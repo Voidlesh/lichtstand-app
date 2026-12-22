@@ -18,6 +18,8 @@ for page in leer stand energie nacht training wasser; do
   xcrun simctl launch "$watch" "$id" -pruefansicht "$page" -AppleLanguages '(de)' -AppleLocale de_DE >/dev/null || { echo "START FEHLGESCHLAGEN: $page"; fail=1; }
   sleep 5
   xcrun simctl io "$watch" screenshot "$out/watch-$page.png" >/dev/null 2>&1
-  xcrun simctl spawn "$watch" launchctl list | grep -q "$id" || { echo "ABGESTÜRZT: $page"; fail=1; }
+  running=$(xcrun simctl spawn "$watch" launchctl list)      # erst sammeln: grep -q schließt die Leitung zu früh, das zählte als Absturz
+  [[ $running == *"$id"* ]] || { echo "ABGESTÜRZT: $page"; fail=1; }
 done
+xcrun simctl shutdown "$watch"      # sonst bremst sie den iPhone-Simulator aus
 exit $fail

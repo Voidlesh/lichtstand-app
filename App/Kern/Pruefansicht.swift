@@ -29,7 +29,7 @@ enum Pruefansicht: String, CaseIterable {
         case .einstellungen: EinstellungenView()
         case .essen: EssenEintragenView(slot: .lunch, day: .today)
         case .nachtragen: TrainingEintragenView()
-        default: NavigationStack { detail(model) }
+        default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }
         }
     }
 

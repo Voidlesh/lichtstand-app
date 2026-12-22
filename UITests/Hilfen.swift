@@ -29,11 +29,13 @@ struct Bediener {
         XCTAssertTrue(element(text).waitForExistence(timeout: timeout), "„\(text)“ erscheint nicht", file: file, line: line)
     }
 
-    /// Knöpfe, die kleiner als 44 × 44 Punkt sind und sich deshalb schlecht treffen lassen.
+    /// Eigene Knöpfe, die kleiner als 44 × 44 Punkt sind. Bedienelemente von iOS legen ihre Trefferfläche selbst fest.
     func smallTargets() -> [String] {
         guard let root = try? app.snapshot() else { return [] }
         var found: [String] = [], open: [any XCUIElementSnapshot] = [root]
+        let system: Set<XCUIElement.ElementType> = [.navigationBar, .toolbar, .tabBar, .segmentedControl, .stepper, .datePicker, .keyboard]
         while let next = open.popLast() {
+            if system.contains(next.elementType) { continue }
             let size = next.frame.size
             if next.elementType == .button, size.width > 0, size.height > 0, min(size.width, size.height) < 43.5 {
                 found.append("\(next.label) (\(Int(size.width)) × \(Int(size.height)))")
@@ -50,12 +52,12 @@ struct Bediener {
 
     /// Ein Bild je Bildschirmhöhe bis zum Seitenende.
     func photograph(_ name: String, pages: Int = 1, in test: XCTestCase) {
-        var last: Data?
+        var last: [String]?
         for page in 1...pages {
-            let shot = app.screenshot(), data = shot.pngRepresentation
-            if data == last { return }
-            last = data
-            let attachment = XCTAttachment(screenshot: shot)
+            let now = pages > 1 ? visibleTexts() : nil
+            if page > 1, now == last { return }      // Seite steht still, das Ende ist erreicht
+            last = now
+            let attachment = XCTAttachment(screenshot: app.screenshot())
             attachment.name = pages == 1 ? name : "\(name)-\(page)"
             attachment.lifetime = .keepAlways
             test.add(attachment)
@@ -64,5 +66,25 @@ struct Bediener {
                 from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3)
             }
         }
+    }
+
+    /// Texte mit ihrer Höhe auf dem Bildschirm, ohne die Leisten.
+    private func visibleTexts() -> [String]? {
+        guard let root = try? app.snapshot() else { return nil }
+        var found: [String] = [], open: [any XCUIElementSnapshot] = [root]
+        while let next = open.popLast() {
+            if [.tabBar, .navigationBar].contains(next.elementType) { continue }
+            if next.elementType == .staticText { found.append("\(next.label)|\(Int(next.frame.minY))") }
+            open += next.children
+        }
+        return found
+    }
+
+    /// Wechselt den Bereich. Nach dem Scrollen ist die Leiste eingeklappt und muss erst wieder aufgehen.
+    func open(tab: String, file: StaticString = #filePath, line: UInt = #line) {
+        let button = app.tabBars.buttons[tab]
+        for _ in 0..<4 where !button.exists { app.swipeDown(velocity: .fast) }
+        guard button.waitForExistence(timeout: 5) else { XCTFail("Bereich „\(tab)“ fehlt", file: file, line: line); return }
+        button.tap()
     }
 }

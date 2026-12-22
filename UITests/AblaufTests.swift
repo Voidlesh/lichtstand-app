@@ -15,7 +15,7 @@ final class AblaufTests: XCTestCase {
         user.photograph("ablauf-start-ende", in: self)
         user.tap("Lichtstand öffnen")
         for tab in ["Heute", "Tagebuch", "Training", "Körper"] {
-            user.app.tabBars.buttons[tab].tap()
+            user.open(tab: tab)
             user.photograph("leer-\(tab)", pages: 4, in: self)
         }
     }
@@ -45,13 +45,13 @@ final class AblaufTests: XCTestCase {
         user.tap("Banane")
         user.photograph("ablauf-essen-menge", in: self)
         user.tap("Eintragen")
-        user.expect("Banane")
+        user.expect("Banane eingetragen")
         user.photograph("ablauf-essen-fertig", in: self)
     }
 
     func testKrafttrainingVonAnfangBisEnde() {
         let user = Bediener("training")
-        user.tap("Starten")
+        user.tap("Ganzkörper A")
         user.expect("Beenden")
         user.photograph("ablauf-kraft-start", pages: 2, in: self)
         user.app.swipeDown(velocity: .fast)
