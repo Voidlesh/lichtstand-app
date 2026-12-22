@@ -10,8 +10,7 @@ struct SchlafView: View {
         let record = model.record(model.selectedDay)
         DetailPage(title: "Schlaf", glow: Theme.sleep) {
             if let sleep = model.selected?.sleep {
-                DetailHero(label: "Schlaf", value: sleep.score, color: Theme.sleep, word: HeuteText.sleepWord(sleep),
-                           wordColor: Theme.color(sleep.standing), headline: sleep.headline)
+                DetailHero(label: "Schlaf", value: sleep.score, color: Theme.sleep, headline: sleep.headline, standing: sleep.standing)
                 facts(sleep)
                 if let session = record?.sleep, session.segments.contains(where: { $0.stage != .inBed }) {
                     CardSection(title: "Verlauf der Nacht") { Hypnogram(session: session) }
@@ -120,10 +119,9 @@ private struct Hypnogram: View {
                     .cornerRadius(4)
             }
         }
-        .chartXScale(domain: session.start...max(session.end, session.start.addingTimeInterval(60)))
         .chartYScale(domain: -0.5...(hasStages ? 3.5 : 1.5))
         .chartXSelection(value: $selection)
-        .hourAxis(every: 2)
+        .hourAxis(session.start...max(session.end, session.start.addingTimeInterval(60)))
         .chartYAxis {
             AxisMarks(position: .leading, values: hasStages ? [0.0, 1.0, 2.0, 3.0] : [0.0, 1.0]) { value in
                 AxisValueLabel {
@@ -180,9 +178,8 @@ private struct SleepBalanceSection: View {
             SectionHeader("Defizit und 14 Nächte") {
                 NavigationLink { VerlaufView(metric: .sleepDuration) } label: {
                     HStack(spacing: Theme.Space.xs) { Text("Mehr"); Image(systemName: "chevron.right").font(.caption.weight(.semibold)) }
-                        .frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).accessibilityLabel("Längeren Verlauf der Schlafdauer öffnen")
+                .accessibilityLabel("Längeren Verlauf der Schlafdauer öffnen")
             }
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 if nights.compactMap(\.value).isEmpty {
@@ -225,10 +222,9 @@ private struct SleepBalanceSection: View {
                 }
             }
         }
-        .chartXScale(domain: model.selectedDay.adding(-13).start()...model.selectedDay.adding(1).start())
         .chartYScale(domain: 0...top)
         .chartXSelection(value: $selection)
-        .dayAxis(every: 4)
+        .dayAxis(model.selectedDay.adding(-13).start()...model.selectedDay.adding(1).start(), every: 4)
         .valueAxis([0, 4, 8]) { "\(Format.number($0)) Std." }
         .frame(height: 160)
         .sensoryFeedback(.selection, trigger: key)

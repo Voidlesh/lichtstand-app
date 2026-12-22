@@ -43,14 +43,20 @@ struct ErnaehrungView: View {
             EmptyNote(symbol: "exclamationmark.triangle", title: "Laden fehlgeschlagen", text: message, actionTitle: "Erneut versuchen") {
                 Task { await model.refresh() }
             }
+            dayContent
         case .ready:
-            summary
-            meals
-            quality
-            SectionHeader("Trinken")
-            TagebuchTrinken(day: day, hint: $hint)
-            ErnaehrungKoffein(day: day)
+            dayContent
         }
+    }
+
+    /// Mahlzeiten liegen in Lichtstand selbst und bleiben auch nach einem Ladefehler benutzbar.
+    @ViewBuilder private var dayContent: some View {
+        summary
+        meals
+        quality
+        SectionHeader("Trinken")
+        TagebuchTrinken(day: day, hint: $hint)
+        ErnaehrungKoffein(day: day)
     }
 
     @ViewBuilder private var summary: some View {

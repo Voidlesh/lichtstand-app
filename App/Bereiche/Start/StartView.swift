@@ -68,23 +68,20 @@ struct StartView: View {
     }
 
     private var profilePage: some View {
-        Form {
-            Section {
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    Text("Ein paar Angaben").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                    Text("Nur, was die Rechnung braucht. Alles ist freiwillig und später änderbar.").foregroundStyle(Theme.textSoft)
-                }
-                .listRowInsets(EdgeInsets())
+        StartSeite(title: "Ein paar Angaben", text: "Nur, was die Rechnung braucht. Alles ist freiwillig und später änderbar.") {
+            EmptyView()
+        } content: {
+            StartFeld(note: "Für Pulszonen, Schlafbedarf und biologisches Alter. Ohne Datum gibt es kein biologisches Alter.") {
+                GeburtsdatumFeld(date: $profile.birthDate)
             }
-            .listRowBackground(Color.clear)
-            Section { GeburtsdatumFeld(date: $profile.birthDate) } footer: { Text("Für Pulszonen, Schlafbedarf und biologisches Alter. Ohne Datum gibt es kein biologisches Alter.") }
-                .listRowBackground(Theme.card)
-            Section { GeschlechtFeld(sex: $profile.sex) } footer: { Text("Vergleichswerte für Tiefschlaf und Ausdauer unterscheiden sich nach Geschlecht. Ohne Angabe gelten mittlere Werte.") }
-                .listRowBackground(Theme.card)
-            Section { ZahlFeld(title: "Größe", unit: "cm", range: 100...230, value: $profile.heightCm) } footer: { Text("Für dein Kalorienziel.") }
-                .listRowBackground(Theme.card)
+            StartFeld(note: "Vergleichswerte für Tiefschlaf und Ausdauer unterscheiden sich nach Geschlecht. Ohne Angabe gelten mittlere Werte.") {
+                GeschlechtFeld(sex: $profile.sex)
+            }
+            StartFeld(note: "Für dein Kalorienziel.") {
+                ZahlFeld(title: "Größe", unit: "cm", range: 100...230, value: $profile.heightCm)
+            }
         }
-        .scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively)
+        .scrollDismissesKeyboard(.interactively)
     }
 
     private var healthPage: some View {
@@ -147,7 +144,7 @@ struct StartView: View {
         Button(action: action) {
             ZStack {
                 Text(title).fontWeight(.semibold).foregroundStyle(Theme.onAccent).opacity(isBusy ? 0 : 1)
-                if isBusy { ProgressView().tint(Theme.onAccent) }
+                if isBusy { ProgressView().tint(Theme.text) }
             }
             .frame(maxWidth: .infinity, minHeight: 36)
         }
@@ -204,6 +201,22 @@ private struct StartSeite<Art: View, Content: View>: View {
             .padding(Theme.Space.xl)
         }
         .scrollBounceBehavior(.basedOnSize)
+    }
+}
+
+/// Eingabekarte mit Erklärung darunter.
+private struct StartFeld<Field: View>: View {
+    let note: String, field: Field
+
+    init(note: String, @ViewBuilder field: () -> Field) { self.note = note; self.field = field() }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            VStack(alignment: .leading, spacing: 0) { field }
+                .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.xs)
+                .glassCard(padding: 0)
+            Text(note).font(.footnote).foregroundStyle(Theme.textSoft).padding(.horizontal, Theme.Space.l)
+        }
     }
 }
 

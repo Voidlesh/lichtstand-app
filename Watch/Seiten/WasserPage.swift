@@ -10,7 +10,7 @@ struct WasserPage: View {
         VStack(spacing: 6) {
             PageTitle("Wasser", detail: "Ziel \(WatchText.liters(model.waterGoalMl)) l")
             HStack(spacing: Theme.Space.m) {
-                ArchMeter(fraction: (model.waterMl ?? 0) / max(model.waterGoalMl, 1), color: Theme.sleep) { EmptyView() }
+                ArchMeter(fraction: (model.waterMl ?? 0) / max(model.waterGoalMl, 1), color: Theme.sleep) { _ in EmptyView() }
                     .frame(width: 58).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(model.waterMl.map(WatchText.liters) ?? "–").font(.figure(36)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
@@ -22,7 +22,7 @@ struct WasserPage: View {
             Button { isEntering = true } label: { Label("Eintragen", systemImage: "plus").frame(maxWidth: .infinity) }
                 .buttonStyle(.glassProminent).tint(Theme.sleep).foregroundStyle(Theme.onAccent)
         }
-        .padding(.horizontal, 4)
+        .pageInset()
         .sheet(isPresented: $isEntering) { WaterEntry() }
     }
 }
@@ -37,15 +37,15 @@ private struct WaterEntry: View {
 
     var body: some View {
         VStack(spacing: Theme.Space.s) {
-            ArchMeter(fraction: amount / 1000, color: Theme.sleep) {
+            ArchMeter(fraction: amount / 1000, color: Theme.sleep) { tone in
                 VStack(spacing: 0) {
                     if isDone {
-                        Image(systemName: "checkmark").font(.title2.weight(.semibold)).foregroundStyle(Theme.text)
+                        Image(systemName: "checkmark").font(.title2.weight(.semibold)).foregroundStyle(tone)
                     } else {
-                        Text("\(milliliters)").font(.figure(30)).foregroundStyle(Theme.text).minimumScaleFactor(0.6).lineLimit(1)
-                        Text("ml").font(.caption2).foregroundStyle(Theme.text)
+                        Text("\(milliliters)").font(.figure(30)).foregroundStyle(tone).minimumScaleFactor(0.6).lineLimit(1)
+                        Text("ml").font(.caption2).foregroundStyle(tone)
                     }
-                }.shadow(color: Theme.night.opacity(0.85), radius: 4)
+                }
             }
             .frame(width: 88)
             .focusable()

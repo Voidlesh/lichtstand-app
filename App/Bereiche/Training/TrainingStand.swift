@@ -6,6 +6,7 @@ import SwiftUI
 /// Fitness gegen Ermüdung und Verteilung der Intensität.
 struct TrainingStandKarte: View {
     let report: TrainingStatusReport?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         SectionHeader("Trainingsstand")
@@ -15,7 +16,8 @@ struct TrainingStandKarte: View {
                     Label(report.phase.trainingName, systemImage: report.phase.trainingSymbol).font(.sectionTitle).foregroundStyle(report.phase == .overreaching ? Theme.attention : Theme.text)
                     Text(report.headline).font(.subheadline).foregroundStyle(Theme.textSoft)
                 }
-                HStack(alignment: .top) {
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.m)) : AnyLayout(HStackLayout(alignment: .top))
+                layout {
                     StatTile("Fitness", value: Format.number(report.fitness), unit: "Pkt.")
                     StatTile("Ermüdung", value: Format.number(report.fatigue), unit: "Pkt.")
                     StatTile("Verhältnis", value: report.ratio.map { Format.number($0, digits: 2) } ?? "–")
@@ -31,7 +33,7 @@ struct TrainingStandKarte: View {
     }
 
     private func chart(_ report: TrainingStatusReport) -> some View {
-        let from = DayKey.today.adding(-90).start()
+        let from = DayKey.today.adding(-90).start(), until = max(report.fitnessCurve.last?.date ?? from, DayKey.today.start())
         let fitness = report.fitnessCurve.filter { $0.date >= from }, fatigue = report.fatigueCurve.filter { $0.date >= from }
         return Chart {
             ForEach(fitness, id: \.date) { sample in line(sample, series: "Fitness") }
@@ -39,7 +41,7 @@ struct TrainingStandKarte: View {
         }
         .chartForegroundStyleScale(["Fitness": Theme.load, "Ermüdung": Theme.sleep])
         .chartLegend(position: .top, alignment: .leading)
-        .trainingAxes()
+        .dateAxis(from...until).trainingValueAxis()
         .frame(height: 200)
         .accessibilityLabel("Fitness und Ermüdung der letzten 90 Tage")
         .accessibilityValue("Fitness von \(Int(fitness.first?.value ?? 0)) auf \(Int(report.fitness)), Ermüdung zuletzt \(Int(report.fatigue))")
@@ -75,7 +77,7 @@ struct TrainingMuskelKarte: View {
     let report: StrengthReport?
 
     var body: some View {
-        SectionHeader("Muskeln") { if let report { NavigationLink("Alle") { TrainingMuskelnView(report: report) }.frame(minHeight: 44) } }
+        SectionHeader("Muskeln") { if let report { NavigationLink("Alle") { TrainingMuskelnView(report: report) } } }
         if let report, !report.weeklySets.isEmpty {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 ForEach(TrainingMuskelZeile.sorted(report).prefix(5)) { muscle in TrainingMuskelZeile(muscle: muscle, report: report) }
@@ -135,6 +137,16 @@ private struct TrainingMuskelZeile: View {
 struct TrainingVolumenKarte: View {
     let report: StrengthReport?
 
+    /// Mitte der Woche, damit Balken und Beschriftung übereinander stehen.
+    private func middle(_ week: Sample) -> Date { week.date.addingTimeInterval(3.5 * 86_400) }
+
+    /// Jede vierte Woche mit ihrem Montag, von der laufenden aus zurückgezählt.
+    private func marks(_ weeks: [Sample], isLarge: Bool) -> [Achsenmarke] {
+        let step = isLarge ? max(weeks.count - 1, 1) : 4
+        let chosen = weeks.reversed().enumerated().filter { $0.offset % step == 0 }.map(\.element)
+        return chosen.reversed().map { Achsenmarke(date: middle($0), text: TrainingText.shortDate($0.date)) }
+    }
+
     var body: some View {
         let weeks = Array((report?.weeklyVolume ?? []).suffix(12))
         SectionHeader("Kraftvolumen") { if let last = weeks.last { Text("Diese Woche \(Format.number(last.value)) kg") } }
@@ -144,10 +156,12 @@ struct TrainingVolumenKarte: View {
     }
 
     private func chart(_ weeks: [Sample]) -> some View {
-        Chart(weeks, id: \.date) { (week: Sample) in
-            BarMark(x: .value("Woche", week.date, unit: .weekOfYear), y: .value("Kilogramm", week.value)).foregroundStyle(Theme.load).cornerRadius(5)
+        let first = weeks.first?.date ?? Date(), last = weeks.last?.date ?? first
+        return Chart(weeks, id: \.date) { (week: Sample) in
+            BarMark(x: .value("Woche", middle(week)), y: .value("Kilogramm", week.value), width: .fixed(15)).foregroundStyle(Theme.load).cornerRadius(5)
         }
-        .trainingAxes()
+        .markAxis(first...last.addingTimeInterval(7 * 86_400)) { isLarge in marks(weeks, isLarge: isLarge) }
+        .trainingValueAxis()
         .frame(height: 180)
         .accessibilityLabel("Kraftvolumen der letzten 12 Wochen")
         .accessibilityValue("Zuletzt \(Format.number(weeks.last?.value ?? 0)) Kilogramm, höchstens \(Format.number(weeks.map(\.value).max() ?? 0))")

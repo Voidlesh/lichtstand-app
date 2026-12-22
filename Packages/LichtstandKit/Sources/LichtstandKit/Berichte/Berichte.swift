@@ -56,6 +56,14 @@ public struct LoadReport: Codable, Sendable {
     public var everyday: Double          // Rohpunkte Alltag (Schritte, aktive Energie außerhalb von Trainings)
     public var zoneMinutes: [Double]     // Index 0 = Zone 1 … 4 = Zone 5
     public var curve: [Sample]           // Score im Tagesverlauf, stündlich
+
+    /// Lage zum Zielbereich. `standing` allein verrät sie nicht: `.okay` steht für „darunter“ und für „knapp darüber“.
+    public enum TargetPosition: Sendable { case below, within, above }
+    /// Verglichen wird gerundet, so wie die Zahlen angezeigt werden.
+    public var targetPosition: TargetPosition {
+        let shown = score.rounded()
+        return shown > targetHigh.rounded() ? .above : shown < targetLow.rounded() ? .below : .within
+    }
 }
 
 public struct StressReport: Codable, Sendable {

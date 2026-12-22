@@ -31,6 +31,16 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
+    /// Kurzform für Listen und Seitentitel, wo der volle Name abgeschnitten würde.
+    var shortName: String {
+        switch self {
+        case .hrv: "Variabilität (HRV)"
+        case .oxygenSaturation: "Sauerstoff"
+        case .wristTemperature: "Temperatur"
+        default: name
+        }
+    }
+
     var symbol: String {
         switch self {
         case .sleepScore: "moon.stars.fill"

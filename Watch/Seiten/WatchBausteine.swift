@@ -17,25 +17,32 @@ struct NightGlow: View {
     }
 }
 
+extension View {
+    /// Einheitlicher Rand der Hauptseiten. Rechts liegen die Seitenpunkte der senkrechten TabView, dort bleibt mehr frei.
+    func pageInset() -> some View { padding(.leading, 4).padding(.trailing, 12) }
+}
+
 /// Bogenfenster ohne eigene Bewegung, für Werte, die sich beim Drehen der Krone sofort ändern.
 struct ArchMeter<Label: View>: View {
-    let fraction: Double, color: Color, label: Label
+    let fraction: Double, color: Color, label: (Color) -> Label
     @Environment(\.isLuminanceReduced) private var isDimmed
-    init(fraction: Double, color: Color, @ViewBuilder label: () -> Label) { self.fraction = fraction; self.color = color; self.label = label() }
+    init(fraction: Double, color: Color, @ViewBuilder label: @escaping (Color) -> Label) { self.fraction = fraction; self.color = color; self.label = label }
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
                 ArchShape().fill(Theme.card)
-                LinearGradient(colors: [color.opacity(0.9), color.opacity(0.4)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: geo.size.height * min(max(fraction, 0), 1))
+                Theme.light(color)
+                    .frame(height: geo.size.height * level)
                     .opacity(isDimmed ? 0.4 : 1)
-                label.frame(maxWidth: .infinity, maxHeight: .infinity)
+                if isDimmed { label(Theme.text).frame(maxWidth: .infinity, maxHeight: .infinity) }
+                else { TwoTone(level: level, content: label) }
             }
             .clipShape(ArchShape())
             .overlay(ArchShape().strokeBorder(Theme.text.opacity(0.25), lineWidth: 1))
         }
     }
+    private var level: Double { min(max(fraction, 0), 1) }
 }
 
 /// Kurve 0…100 über den Tag, mit Uhrzeiten am Rand.
@@ -90,8 +97,34 @@ struct PageTitle: View {
     }
 }
 
+/// Kurzer Satz in einer Zeile. Passt er auch etwas kleiner nicht hinein, bricht er in zwei ähnlich lange Zeilen um.
+struct BalancedLine: View {
+    let text: String
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(text).font(.caption2).lineLimit(1)
+            Text(text).font(.system(size: 12)).lineLimit(1)
+            Text(WatchText.balanced(text)).font(.caption2).lineLimit(2).minimumScaleFactor(0.7)
+        }
+        .foregroundStyle(Theme.textSoft)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 enum WatchText {
     private static let german = Locale(identifier: "de_DE")
+    /// Zeilenumbruch an der Wortgrenze, die der Mitte am nächsten liegt.
+    static func balanced(_ text: String) -> String {
+        let words = text.split(separator: " ").map(String.init)
+        guard words.count > 1 else { return text }
+        var best = text, shortest = Int.max
+        for i in 1..<words.count {
+            let first = words[..<i].joined(separator: " "), second = words[i...].joined(separator: " ")
+            let longer = max(first.count, second.count)
+            if longer < shortest { shortest = longer; best = first + "\n" + second }
+        }
+        return best
+    }
     static func score(_ value: Double?) -> String { value.map { "\(Int($0.rounded()))" } ?? "–" }
     static func weight(_ kg: Double) -> String { kg.formatted(.number.precision(.fractionLength(0...2)).locale(german)) }
     static func liters(_ ml: Double) -> String { (ml / 1000).formatted(.number.precision(.fractionLength(0...2)).locale(german)) }

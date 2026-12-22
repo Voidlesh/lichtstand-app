@@ -11,7 +11,7 @@ struct MarkerDetailView: View {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
                     Label(marker.group.koerperName, systemImage: marker.group.koerperSymbol).font(.subheadline).foregroundStyle(Theme.textSoft)
-                    Text(marker.name).font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                    Text(marker.name).font(.pageTitle).foregroundStyle(Theme.text).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                 }
                 values
                 explanation
@@ -40,12 +40,7 @@ struct MarkerDetailView: View {
     }
 
     private func row(_ label: String, _ value: String, color: Color) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(label).foregroundStyle(Theme.textSoft)
-            Spacer(minLength: Theme.Space.m)
-            Text(value).foregroundStyle(color).multilineTextAlignment(.trailing)
-        }
-        .accessibilityElement(children: .combine)
+        ValueLine(label, value, color: color)
     }
 
     private var explanation: some View {

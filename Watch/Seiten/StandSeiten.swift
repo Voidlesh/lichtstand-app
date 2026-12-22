@@ -1,6 +1,7 @@
 import LichtstandKit
 import LichtstandUI
 import SwiftUI
+import WatchKit
 
 // Die drei Lese-Seiten: Stand, Energie und Stress, heutige Nacht.
 
@@ -25,15 +26,15 @@ struct StandPage: View {
         VStack(alignment: .leading, spacing: 6) {
             PageTitle(model.isStale ? "Zuletzt" : "Heute", detail: "Stand \(Format.time(snapshot.updated))")
             StandNote(snapshot: snapshot)
-            HStack(spacing: 8) {
+            HStack(alignment: .bottom, spacing: 5) {
                 window("Belastung", snapshot.load, Theme.load, target: target)
                 window("Erholung", snapshot.recovery, Theme.recovery)
                 window("Schlaf", snapshot.sleep, Theme.sleep)
             }
             .opacity(model.isStale ? 0.55 : 1)
-            Text(footer).font(.caption2).foregroundStyle(Theme.textSoft).lineLimit(2).minimumScaleFactor(0.8)
+            BalancedLine(text: footer)
         }
-        .padding(.horizontal, 4)
+        .pageInset()
     }
 
     private var target: ClosedRange<Double>? {
@@ -41,17 +42,20 @@ struct StandPage: View {
         return low...high
     }
     private var footer: String {
-        if model.isStale { return "Öffne Lichtstand am iPhone für den heutigen Stand." }
+        if model.isStale { return "Öffne Lichtstand am iPhone." }
         if !snapshot.headline.isEmpty { return snapshot.headline }
         return target.map { "Belastungsziel \(Int($0.lowerBound.rounded())) bis \(Int($0.upperBound.rounded()))" } ?? "Werte vom iPhone"
     }
 
+    /// Eine Größe für alle drei Namen, passend zur Breite der Uhr. Einzeln verkleinert wären die Fenster verschieden hoch.
+    private static let nameSize: CGFloat = (WKInterfaceDevice.current().screenBounds.width * 0.059).rounded(.down)
+
     private func window(_ name: String, _ value: Double?, _ color: Color, target: ClosedRange<Double>? = nil) -> some View {
         VStack(spacing: 4) {
             LightWindow(value: value, color: color, target: target).frame(maxHeight: 104)
-            Text(name).font(.caption2).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.6)
+            Text(name).font(.system(size: Self.nameSize)).foregroundStyle(Theme.textSoft).lineLimit(1).fixedSize()
         }
-        .frame(maxWidth: .infinity)
+        .frame(minWidth: 0, maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
 }
@@ -66,7 +70,7 @@ struct EnergiePage: View {
             row("Energie", snapshot.energy, snapshot.energyCurve, Theme.recovery)
             row("Stress", snapshot.stress, snapshot.stressCurve, Theme.sleep)
         }
-        .padding(.horizontal, 4)
+        .pageInset()
     }
 
     private func row(_ name: String, _ value: Double?, _ curve: [Sample], _ color: Color) -> some View {
@@ -100,8 +104,11 @@ struct NachtPage: View {
                     Text(Format.time(bedtime)).font(.figure(46)).foregroundStyle(Theme.sleep).minimumScaleFactor(0.7).lineLimit(1)
                 }.accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
-                line("Schlafbedarf", snapshot.tonightNeedMinutes.map { Format.duration($0) } ?? "–")
-                line("Letzte Nacht", snapshot.sleepMinutes.map { Format.duration($0) } ?? "–")
+                ViewThatFits(in: .horizontal) {
+                    lines(.footnote)
+                    lines(.system(size: 12))
+                    lines(.system(size: 11)).minimumScaleFactor(0.7)
+                }
             } else {
                 Spacer(minLength: 0)
                 WatchNote(symbol: "moon.zzz", title: "Noch keine Empfehlung", text: model.isStale ? "Öffne Lichtstand am iPhone für den Plan dieser Nacht." : "Sie entsteht, sobald eine Nacht mit der Uhr aufgezeichnet ist.")
@@ -109,15 +116,23 @@ struct NachtPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(.horizontal, 4)
+        .pageInset()
+    }
+
+    /// Beide Zeilen in derselben Größe.
+    private func lines(_ font: Font) -> some View {
+        VStack(spacing: 6) {
+            line("Schlafbedarf", snapshot.tonightNeedMinutes.map { Format.duration($0) } ?? "–")
+            line("Letzte Nacht", snapshot.sleepMinutes.map { Format.duration($0) } ?? "–")
+        }.font(font)
     }
 
     private func line(_ name: String, _ value: String) -> some View {
         HStack {
             Text(name).foregroundStyle(Theme.textSoft)
-            Spacer()
+            Spacer(minLength: 6)
             Text(value).foregroundStyle(Theme.text)
         }
-        .font(.footnote).lineLimit(1).minimumScaleFactor(0.7).accessibilityElement(children: .combine)
+        .lineLimit(1).accessibilityElement(children: .combine)
     }
 }

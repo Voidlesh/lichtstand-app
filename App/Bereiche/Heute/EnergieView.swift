@@ -9,7 +9,7 @@ struct EnergieView: View {
     var body: some View {
         DetailPage(title: "Energie", glow: Theme.recovery) {
             if let energy = model.selected?.energy {
-                DetailHero(label: "Energie", value: energy.current, color: Theme.recovery, word: nil, wordColor: Theme.text, headline: energy.headline)
+                DetailHero(label: "Energie", value: energy.current, color: Theme.recovery, headline: energy.headline)
                 EnergyCurve(energy: energy, day: model.selectedDay)
                 CardSection(title: "So setzt sich der Wert zusammen") {
                     TileGrid {
@@ -65,9 +65,9 @@ private struct EnergyCurve: View {
             EnergyMarks(report: energy, lineWidth: 2.5)
             selectionMark(pick)
         }
-        .chartXScale(domain: day.interval).chartYScale(domain: 0...100)
+        .chartYScale(domain: 0...100)
         .chartXSelection(value: $selection)
-        .hourAxis().valueAxis([0, 50, 100])
+        .hourAxis(day.interval).valueAxis([0, 50, 100])
         .frame(height: 200)
         .sensoryFeedback(.selection, trigger: pick?.date)
         .chartSummary("Energie im Tagesverlauf, beim Aufwachen \(Format.number(energy.atWake)), zuletzt \(Format.number(energy.current))")

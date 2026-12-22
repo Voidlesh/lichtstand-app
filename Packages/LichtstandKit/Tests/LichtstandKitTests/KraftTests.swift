@@ -44,8 +44,8 @@ import Testing
         #expect(run(history(5), strength: [session(exercise: "own", sets: 4)]).strength!.weeklySets.isEmpty)
     }
 
-    @Test func handballBelastetBeineOhneSaetze() {
-        let out = run(history(20) { if $0 == 0 { $1.workouts = [workout(.handball, $1.day, from: 18, minutes: 90, effort: 8)] } }, strength: [session(DayKey(number: lastDay.number - 13), exercise: "dumbbell-curl")])
+    @Test func fussballBelastetBeineOhneSaetze() {
+        let out = run(history(20) { if $0 == 0 { $1.workouts = [workout(.football, $1.day, from: 18, minutes: 90, effort: 8)] } }, strength: [session(DayKey(number: lastDay.number - 13), exercise: "dumbbell-curl")])
         #expect(out.strength!.muscleFreshness[.quads]! < 0.6)
     }
 }

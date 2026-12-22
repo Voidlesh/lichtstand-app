@@ -35,7 +35,12 @@ struct HeuteView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if let report = model.selected {
+        if model.needsHealthAccess {
+            HealthAccessCard()
+            // Ohne Zugriff gibt es nur, was selbst eingetragen ist. Leere Karten bleiben weg.
+            if let report = model.selected, report.load != nil || report.recovery != nil || report.sleep != nil { TodayWindows(report: report) }
+            TodayNutrition(report: model.selected?.nutrition)
+        } else if let report = model.selected {
             TodayWindows(report: report)
             BriefingPager(briefings: report.briefings).id(report.day)
             TodayPulseCards(report: report)

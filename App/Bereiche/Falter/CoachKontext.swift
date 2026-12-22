@@ -25,7 +25,7 @@ enum CoachKontext {
         if let report = model.today {
             parts.append(contentsOf: today(report, size: size))
         } else {
-            parts.append("Für heute liegen noch keine Werte vor.")
+            parts.append(model.needsHealthAccess ? "Für heute liegen keine Werte vor, weil Lichtstand Apple Health noch nicht lesen darf." : "Für heute liegen noch keine Werte vor.")
         }
         if let training = model.output.training { parts.append(self.training(training)) }
         if let plan = self.plan(model) { parts.append(plan) }
@@ -96,8 +96,10 @@ enum CoachKontext {
     private static func plan(_ model: AppModel) -> String? {
         guard let plan = model.activePlan, let week = plan.weekIndex(for: .today) else { return nil }
         let names = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+        let completed = model.completedUnits(in: plan)
         let items: [String] = plan.weeks[week].sorted { $0.weekday < $1.weekday }.map { item in
-            "- \(names[min(max(item.weekday - 1, 0), 6)]): \(item.title), \(item.targetMinutes) Min.\(item.isDone ? ", erledigt" : "")"
+            let done: String = completed.contains(item.id) ? ", erledigt" : ""
+            return "- \(names[min(max(item.weekday - 1, 0), 6)]): \(item.title), \(item.targetMinutes) Min.\(done)"
         }
         guard !items.isEmpty else { return nil }
         return "Trainingsplan diese Woche (\(plan.name)):\n" + items.joined(separator: "\n")

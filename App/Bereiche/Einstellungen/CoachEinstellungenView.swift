@@ -11,6 +11,8 @@ struct CoachEinstellungenView: View {
     @State private var isChecking = false
     @State private var message: String?
 
+    private static let models: [(value: String, name: String)] = ClaudeModell.all.map { ($0.id, $0.name) }
+
     var body: some View {
         Form {
             providers
@@ -56,9 +58,7 @@ struct CoachEinstellungenView: View {
 
     private var modelSection: some View {
         Section {
-            Picker("Modell", selection: selectedModel) {
-                ForEach(ClaudeModell.all) { item in Text(item.name).tag(item.id) }
-            }
+            MenueFeld(title: "Modell", selection: selectedModel, options: Self.models)
             Text(ClaudeModell.find(model.data.settings.claudeModel).note).font(.footnote).foregroundStyle(Theme.textSoft)
         } footer: { Text("Preise von Anthropic, Stand Dezember 2026.") }
         .listRowBackground(Theme.card)

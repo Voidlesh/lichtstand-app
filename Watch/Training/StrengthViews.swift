@@ -127,7 +127,7 @@ private struct RestView: View {
         VStack(spacing: 6) {
             HStack(spacing: Theme.Space.m) {
                 TimelineView(.periodic(from: rest.lowerBound, by: 1)) { context in
-                    ArchMeter(fraction: remaining(at: context.date), color: Theme.sleep) { EmptyView() }
+                    ArchMeter(fraction: remaining(at: context.date), color: Theme.sleep) { _ in EmptyView() }
                 }
                 .frame(width: 60).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {

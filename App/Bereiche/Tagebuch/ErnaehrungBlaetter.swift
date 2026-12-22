@@ -42,13 +42,16 @@ struct ErnaehrungMengeAendern: View {
                         Text("Gib eine Menge zwischen 1 und 5.000 g ein.").foregroundStyle(Theme.textSoft)
                     }
                 }
+                .listRowBackground(Theme.card)
                 Section {
                     Button("Eintrag löschen", systemImage: "trash", role: .destructive) {
                         model.deleteMeal(meal)
                         dismiss()
                     }
                 }
+                .listRowBackground(Theme.card)
             }
+            .lichtForm()
             .navigationTitle(meal.food.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -81,6 +84,7 @@ struct ErnaehrungZieleSheet: View {
                 Section("Protein") {
                     Stepper("\(Format.number(protein, digits: 1)) g je kg Körpergewicht", value: $protein, in: 0.8...3.0, step: 0.1)
                 }
+                .listRowBackground(Theme.card)
                 Section {
                     Toggle("Automatisch aus dem Verbrauch", isOn: $automatic)
                     if !automatic {
@@ -89,10 +93,13 @@ struct ErnaehrungZieleSheet: View {
                 } header: {
                     Text("Kalorien")
                 }
+                .listRowBackground(Theme.card)
                 Section("Wasser") {
                     Stepper("\(Format.number(water)) ml am Tag", value: $water, in: 1000...6000, step: 250)
                 }
+                .listRowBackground(Theme.card)
             }
+            .lichtForm()
             .navigationTitle("Ziele")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -129,6 +136,8 @@ struct ErnaehrungZieleSheet: View {
 struct ErnaehrungKoffein: View {
     @Environment(AppModel.self) private var model
     let day: DayKey
+    /// Platz über dem Diagramm für die Beschriftung der Bettzeit.
+    @ScaledMetric(relativeTo: .caption) private var labelSpace: CGFloat = 20
 
     private var curve: [Sample] { model.report(day)?.nutrition?.caffeineCurve ?? [] }
     private var bedtime: Date? { model.report(day)?.sleep?.tonight.bedtime }
@@ -143,7 +152,7 @@ struct ErnaehrungKoffein: View {
         SectionHeader("Koffein im Körper")
         if curve.contains(where: { $0.value >= 1 }) {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                chart.frame(height: 180)
+                chart.frame(height: 180).padding(.top, bedtime == nil ? 0 : labelSpace)
                 Text(caption).font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .glassCard()
@@ -156,7 +165,7 @@ struct ErnaehrungKoffein: View {
     private var caption: String {
         var parts = ["Schätzung mit 5 Stunden Halbwertszeit."]
         if let bedtime {
-            parts.append("Zubettgehen um \(Format.time(bedtime))" + (atBedtime.map { ", dann noch etwa \(Format.number($0)) mg." } ?? "."))
+            parts.append("Zubettgehen um \(Format.time(bedtime)) Uhr" + (atBedtime.map { ", dann noch etwa \(Format.number($0)) mg." } ?? "."))
         }
         return parts.joined(separator: " ")
     }
@@ -174,7 +183,13 @@ struct ErnaehrungKoffein: View {
                     .foregroundStyle(Theme.sleep)
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
                     .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
-                        Label("Bett", systemImage: "bed.double.fill").font(.caption2).foregroundStyle(Theme.sleep)
+                        HStack(spacing: Theme.Space.xs) {
+                            Image(systemName: "bed.double.fill")
+                            Text("Bett \(Format.time(bedtime))")
+                        }
+                        .font(.caption)
+                        .foregroundStyle(Theme.sleep)
+                        .fixedSize()
                     }
             }
         }

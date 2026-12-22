@@ -35,12 +35,18 @@ struct TagebuchView: View {
             EmptyNote(symbol: "exclamationmark.triangle", title: "Laden fehlgeschlagen", text: message, actionTitle: "Erneut versuchen") {
                 Task { await model.refresh() }
             }
+            entries
         case .ready:
-            SectionHeader(TagebuchDatum.title(model.selectedDay))
-            TagebuchTrinken(day: model.selectedDay, hint: $hint)
-            TagebuchVerweise()
-            groups
+            entries
         }
+    }
+
+    /// Eigene Einträge brauchen keine Messwerte und bleiben auch nach einem Ladefehler benutzbar.
+    @ViewBuilder private var entries: some View {
+        SectionHeader(TagebuchDatum.title(model.selectedDay))
+        TagebuchTrinken(day: model.selectedDay, hint: $hint)
+        TagebuchVerweise()
+        groups
     }
 
     private var activeTags: [JournalTag] { model.data.tags.filter(\.isActive) }
@@ -79,10 +85,16 @@ struct TagebuchView: View {
 /// Wege zu Ernährung und Einblicken.
 private struct TagebuchVerweise: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Bei Bedienungshilfen-Schriftgrößen untereinander, sonst brechen die Titel mitten im Wort um.
+    private var layout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Theme.Space.m)) : AnyLayout(HStackLayout(spacing: Theme.Space.m))
+    }
 
     var body: some View {
         GlassEffectContainer(spacing: Theme.Space.m) {
-            HStack(spacing: Theme.Space.m) {
+            layout {
                 NavigationLink { ErnaehrungView() } label: { tile("Ernährung", "fork.knife", foodText) }
                 NavigationLink { EinblickeView() } label: { tile("Einblicke", "sparkles", insightText) }
             }

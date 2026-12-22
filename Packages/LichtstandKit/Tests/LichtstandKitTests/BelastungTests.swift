@@ -33,19 +33,28 @@ import Testing
         #expect(HeartZones.maxHeartRate(profile: adult, workouts: [spike], on: date, calendar: berlin) < 188)
     }
 
-    @Test func handballOhnePulsZaehltUeberAnstrengung() {
+    @Test func fussballOhnePulsZaehltUeberAnstrengung() {
         // 90 Min. × Anstrengung 8 × 0,5 = 360.
-        let base = today().load!, load = today { $0.workouts = [workout(.handball, from: 19, minutes: 90, effort: 8)] }.load!
+        let base = today().load!, load = today { $0.workouts = [workout(.football, from: 19, minutes: 90, effort: 8)] }.load!
         #expect(load.cardio == 360); #expect(load.zoneMinutes == [0, 0, 0, 0, 0])
         #expect(load.score > base.score + 20)
-        let easier = today { $0.workouts = [workout(.handball, from: 19, minutes: 90, effort: 5)] }.load!
+        let easier = today { $0.workouts = [workout(.football, from: 19, minutes: 90, effort: 5)] }.load!
         #expect(easier.score < load.score)
     }
 
     @Test func ohnePulsUndAnstrengungHinweisStattErfundenerZahl() {
-        let r = today { $0.workouts = [workout(.handball, from: 19, minutes: 90)] }
+        let r = today { $0.workouts = [workout(.football, from: 19, minutes: 90)] }
         #expect(r.load!.cardio == 0)
-        #expect(r.briefings.contains { $0.topic == .load && $0.text.contains("Handball") })
+        #expect(r.briefings.contains { $0.topic == .load && $0.text.contains("Fußball") })
+    }
+
+    /// Knapp über dem Bereich ist die Einstufung noch `.okay`, darf aber nirgends „unter Ziel“ heißen.
+    @Test func lageZumZielbereich() {
+        func report(_ score: Double) -> LoadReport {
+            LoadReport(score: score, targetLow: 77.6, targetHigh: 87.4, standing: .okay, headline: "", cardio: 0, muscular: 0, everyday: 0, zoneMinutes: [], curve: [])
+        }
+        #expect(report(88).targetPosition == .above); #expect(report(87.4).targetPosition == .within); #expect(report(77.5).targetPosition == .within)
+        #expect(report(77.4).targetPosition == .below); #expect(report(100).targetPosition == .above)
     }
 
     @Test func saettigungUndGrenzen() {

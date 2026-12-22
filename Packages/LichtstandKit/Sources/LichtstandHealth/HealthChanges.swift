@@ -51,7 +51,7 @@ private final class ChangeWatcher: @unchecked Sendable {
     private func received(_ type: HKSampleType, failed: Bool) {
         guard !stopped else { return }
         if failed {
-            // Vor der ersten Freigabe lehnt HealthKit ab und beendet die Abfrage. Später erneut versuchen.
+            // Vor der ersten Freigabe lehnt HealthKit ab und beendet die Abfrage. Das ist kein Fehler: später erneut versuchen.
             if let query = running.removeValue(forKey: type) { store.stop(query) }
             queue.asyncAfter(deadline: .now() + 60) { [weak self] in self?.observe(type) }
             return

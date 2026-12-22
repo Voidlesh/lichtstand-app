@@ -63,6 +63,7 @@ struct EinstellungenView: View {
 
     private var healthText: String {
         if model.data.settings.demoMode { return "Pausiert, Demo-Modus ist an" }
+        if model.needsHealthAccess { return "Noch nicht verbunden" }
         if case .failed = model.phase { return "Letztes Laden fehlgeschlagen" }
         return model.lastRefresh.map { "Aktualisiert um \(Format.time($0)) Uhr" } ?? "Noch nicht geladen"
     }

@@ -113,9 +113,9 @@ struct KraftBlockKarte: View {
 
     private var footer: some View {
         HStack {
-            Button("Satz", systemImage: "plus") { perform(.addSet) }.buttonStyle(.glass).accessibilityLabel("Satz hinzufügen")
+            Button { perform(.addSet) } label: { Label("Satz", systemImage: "plus").frame(minHeight: 32) }.buttonStyle(.glass).accessibilityLabel("Satz hinzufügen")
             if exercise?.equipment == .barbell {
-                Button("Scheiben", systemImage: "circle.circle") { perform(.plates(plateTarget)) }.buttonStyle(.glass)
+                Button { perform(.plates(plateTarget)) } label: { Label("Scheiben", systemImage: "circle.circle").frame(minHeight: 32) }.buttonStyle(.glass)
             }
             Spacer()
             restMenu

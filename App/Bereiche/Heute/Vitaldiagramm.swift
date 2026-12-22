@@ -113,7 +113,7 @@ struct VitalCard: View {
                 .buttonStyle(.plain).accessibilityLabel("Längeren Verlauf öffnen: \(vital.name)")
             }
             Text(picked.map { vital.text($0.value) } ?? vital.valueText)
-                .font(.figure(28, relativeTo: .title)).foregroundStyle(Theme.text).contentTransition(.numericText())
+                .scaledFigure(28, relativeTo: .title).foregroundStyle(Theme.text).contentTransition(.numericText())
             Text(picked.map { HeuteText.shortDay($0.date) } ?? vital.positionWord)
                 .font(.footnote).foregroundStyle(picked == nil && vital.standing != .okay ? Theme.color(vital.standing) : Theme.textSoft)
         }
@@ -150,9 +150,9 @@ struct VitalCard: View {
             }
             selectionMark(pick)
         }
-        .chartXScale(domain: days).chartYScale(domain: scale)
+        .chartYScale(domain: scale)
         .chartXSelection(value: $selection)
-        .dayAxis(every: 7)
+        .dayAxis(days, every: 7, atNoon: false)
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
                 AxisGridLine().foregroundStyle(Theme.line)

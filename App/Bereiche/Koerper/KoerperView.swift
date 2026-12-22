@@ -31,6 +31,9 @@ struct KoerperView: View {
             EmptyNote(symbol: "exclamationmark.triangle", title: "Daten konnten nicht geladen werden", text: reason, actionTitle: "Erneut versuchen") {
                 Task { await model.refresh() }
             }
+        } else if model.needsHealthAccess {
+            HealthAccessCard()
+            VerlaufListe(hidesEmpty: true)
         } else if model.output.days.isEmpty, model.isRefreshing {
             ProgressView("Daten werden geladen").foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 300)
         } else {
@@ -53,7 +56,7 @@ private struct AltersKarte: View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Biologisches Alter").font(.subheadline).foregroundStyle(Theme.textSoft)
-                Text(Format.number(report.biological, digits: 1)).font(.figure(64)).foregroundStyle(Theme.text)
+                Text(Format.number(report.biological, digits: 1)).scaledFigure(64, relativeTo: .largeTitle).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Theme.text)
                 Text(differenceSentence).font(.headline).foregroundStyle(differenceColor).fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
@@ -96,12 +99,7 @@ private struct AltersKarte: View {
     }
 
     private func fact(_ label: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(label).foregroundStyle(Theme.textSoft)
-            Spacer(minLength: Theme.Space.m)
-            Text(value).foregroundStyle(Theme.text).multilineTextAlignment(.trailing)
-        }
-        .font(.subheadline).accessibilityElement(children: .combine)
+        ValueLine(label, value).font(.subheadline)
     }
 }
 
@@ -158,18 +156,24 @@ private struct MarkerGruppe: View {
 
 private struct MarkerZeile: View {
     let marker: BioAgeReport.Marker
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: Theme.Space.m) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(marker.name).foregroundStyle(Theme.text)
-                Text(marker.isMeasured ? marker.valueText : "Keine Messwerte").font(.footnote).foregroundStyle(Theme.textFaint)
+        let isLarge = typeSize.isAccessibilitySize
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
+        return HStack(spacing: Theme.Space.m) {
+            layout {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(marker.name).foregroundStyle(Theme.text)
+                    Text(marker.isMeasured ? marker.valueText : "Keine Messwerte").font(.footnote).foregroundStyle(Theme.textFaint)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(marker.koerperEffect).font(.subheadline.monospacedDigit()).foregroundStyle(marker.koerperColor)
+                    .multilineTextAlignment(isLarge ? .leading : .trailing)
             }
-            Spacer(minLength: Theme.Space.s)
-            Text(marker.koerperEffect).font(.subheadline.monospacedDigit()).foregroundStyle(marker.koerperColor).multilineTextAlignment(.trailing)
             Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Theme.textFaint).accessibilityHidden(true)
         }
-        .frame(minHeight: 52).contentShape(.rect).accessibilityElement(children: .combine)
+        .padding(.vertical, Theme.Space.s).frame(minHeight: 52).contentShape(.rect).accessibilityElement(children: .combine)
     }
 }
 
@@ -215,34 +219,49 @@ private struct BioAlterFehlt: View {
 
 private struct VerlaufListe: View {
     @Environment(AppModel.self) private var model
+    /// Zeigt nur Werte mit Einträgen, solange Apple Health nicht verbunden ist.
+    var hidesEmpty = false
+
+    private struct Entry: Identifiable {
+        let metric: TrendMetric, series: TrendSeries
+        var id: String { metric.id }
+    }
+    private var entries: [Entry] {
+        let all = TrendMetric.allCases.map { Entry(metric: $0, series: TrendSeries($0, days: 30, model: model)) }
+        return hidesEmpty ? all.filter { !$0.series.points.isEmpty } : all
+    }
 
     var body: some View {
-        SectionHeader("Verläufe") { Text("30 Tage") }
-        VStack(spacing: 0) {
-            ForEach(TrendMetric.allCases) { metric in
-                NavigationLink { VerlaufView(metric: metric) } label: { VerlaufZeile(metric: metric, series: TrendSeries(metric, days: 30, model: model)) }
-                    .buttonStyle(.plain)
-                if metric != TrendMetric.allCases.last { Divider().overlay(Theme.line) }
+        let entries = self.entries
+        if !entries.isEmpty {
+            SectionHeader("Verläufe") { Text("30 Tage") }
+            VStack(spacing: 0) {
+                ForEach(entries) { entry in
+                    NavigationLink { VerlaufView(metric: entry.metric) } label: { VerlaufZeile(metric: entry.metric, series: entry.series) }
+                        .buttonStyle(.plain)
+                    if entry.id != entries.last?.id { Divider().overlay(Theme.line) }
+                }
             }
+            .glassCard()
         }
-        .glassCard()
     }
 }
 
 private struct VerlaufZeile: View {
     let metric: TrendMetric, series: TrendSeries
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: Theme.Space.m) {
             Image(systemName: metric.symbol).foregroundStyle(metric.color).frame(width: 26).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(metric.name).foregroundStyle(Theme.text)
+                Text(metric.shortName).foregroundStyle(Theme.text).accessibilityLabel(metric.name)
                 Text(series.points.last.map { metric.text($0.value) } ?? "Keine Werte").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
             }
-            Spacer(minLength: Theme.Space.s)
-            if series.points.count > 1 { MiniVerlauf(values: series.points.map(\.average), color: metric.color).frame(width: 72, height: 26) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if series.points.count > 1, !typeSize.isAccessibilitySize { MiniVerlauf(values: series.points.map(\.average), color: metric.color).frame(width: 60, height: 26) }
             Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Theme.textFaint).accessibilityHidden(true)
         }
-        .frame(minHeight: 56).contentShape(.rect).accessibilityElement(children: .combine)
+        .padding(.vertical, Theme.Space.s).frame(minHeight: 56).contentShape(.rect).accessibilityElement(children: .combine)
     }
 }

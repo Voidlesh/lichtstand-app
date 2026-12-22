@@ -31,9 +31,10 @@ struct SchnellEintragSheet: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+            .nightBackground()
             .sheet(item: $sheet) { item in destination(item) }
-            .tagebuchHinweis($hint)
         }
+        .tagebuchHinweis($hint)
     }
 
     private var columns: [GridItem] { [GridItem(.adaptive(minimum: 140), spacing: Theme.Space.m)] }
@@ -76,13 +77,16 @@ struct SchnellEintragSheet: View {
 
     @ViewBuilder private func undo(_ drink: Drink, shown: Bool) -> some View {
         if shown {
-            Button("Letzten Eintrag löschen", systemImage: "arrow.uturn.backward") {
+            Button {
                 Task {
                     let amount = await model.removeLast(drink, on: .today)
                     report("\(Format.number(amount ?? 0)) \(drink == .water ? "ml" : "mg") \(drink.title) gelöscht")
                 }
+            } label: {
+                Label("Letzten Eintrag löschen", systemImage: "arrow.uturn.backward")
+                    .font(.footnote).foregroundStyle(Theme.textSoft).frame(minHeight: 44).contentShape(.rect)
             }
-            .font(.footnote).foregroundStyle(Theme.textSoft).buttonStyle(.plain).frame(minHeight: 44)
+            .buttonStyle(.plain)
         }
     }
 
@@ -173,7 +177,8 @@ private struct SchnellMengeView: View {
                 Stepper("Feinwahl", value: $value, in: range, step: step).labelsHidden()
             }
             .padding(Theme.Space.xl)
-            .frame(maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .nightBackground(strength: 0.14)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -206,7 +211,9 @@ private struct SchnellGewichtView: View {
                 } footer: {
                     Text("Zwischen 20 und 350 kg.")
                 }
+                .listRowBackground(Theme.card)
             }
+            .lichtForm()
             .navigationTitle("Gewicht")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -248,7 +255,8 @@ private struct SchnellStimmungView: View {
                 }
             }
             .padding(Theme.Space.l)
-            .frame(maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .nightBackground(strength: 0.14)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
         }
         .presentationDetents([.medium])

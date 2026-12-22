@@ -16,7 +16,28 @@ final class AblaufTests: XCTestCase {
         user.tap("Lichtstand öffnen")
         for tab in ["Heute", "Tagebuch", "Training", "Körper"] {
             user.open(tab: tab)
+            XCTAssertFalse(user.element("nicht geklappt").exists || user.element("fehlgeschlagen").exists, "\(tab) meldet einen Ladefehler")
             user.photograph("leer-\(tab)", pages: 4, in: self)
+        }
+    }
+
+    /// Geht durch den echten Rechte-Dialog von iOS und lädt danach aus Apple Health.
+    func testAppleHealthVerbinden() {
+        let user = Bediener()
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Zugriff erlauben")
+        Thread.sleep(forTimeInterval: 6)
+        user.photograph("health-dialog", in: self)
+        let all = user.element("Alle aktivieren"), allow = user.app.navigationBars.buttons.element(boundBy: 1)
+        if all.waitForExistence(timeout: 10) { all.tap() }
+        if allow.exists { allow.tap() }
+        Thread.sleep(forTimeInterval: 3)
+        user.photograph("health-danach", in: self)
+        user.tap("Lichtstand öffnen")
+        for tab in ["Heute", "Tagebuch", "Training", "Körper"] {
+            user.open(tab: tab)
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertFalse(user.element("nicht geklappt").exists || user.element("fehlgeschlagen").exists, "\(tab) meldet einen Ladefehler")
+            user.photograph("health-\(tab)", in: self)
         }
     }
 

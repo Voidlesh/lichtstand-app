@@ -71,11 +71,19 @@ struct FalterView: View {
         ScrollView { VStack(alignment: .leading, spacing: Theme.Space.l) { FalterKopf(provider: provider); view }.padding(Theme.Space.l) }
     }
 
+    @ViewBuilder private var start: some View {
+        FalterKopf(provider: provider)
+        FalterFragen { talk.ask($0, model: model) }
+        if model.needsHealthAccess {
+            HealthZugriffHinweis(text: "Ohne Apple Health kennt der Falter deine Messwerte nicht und kann das meiste nur allgemein beantworten.")
+        }
+    }
+
     private var conversation: some View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    if talk.messages.isEmpty { FalterKopf(provider: provider) }
+                    if talk.messages.isEmpty { start }
                     ForEach(talk.messages) { message in NachrichtZeile(message: message) }
                     if let failure = talk.failure {
                         FehlerKarte(failure: failure, retry: { talk.retry(model) }, settings: { showsSettings = true })
@@ -87,11 +95,40 @@ struct FalterView: View {
             .scrollDismissesKeyboard(.interactively)
             .defaultScrollAnchor(.bottom, for: .sizeChanges)
             .onChange(of: talk.messages.count) { withAnimation { reader.scrollTo("ende", anchor: .bottom) } }
+            .id(talk.messages.isEmpty)      // Startseite und Gespräch beginnen jeweils oben
         }
         .safeAreaInset(edge: .bottom) { FalterEingabe(talk: talk) }
         .onChange(of: talk.isAnswering) { _, answering in
             if !answering, let last = talk.messages.last, last.role == .coach { AccessibilityNotification.Announcement(last.text).post() }
         }
+    }
+}
+
+/// Alle Fragen untereinander, solange noch kein Gespräch läuft.
+private struct FalterFragen: View {
+    @Environment(AppModel.self) private var model
+    let ask: (CoachFrage) -> Void
+
+    var body: some View {
+        GlassEffectContainer(spacing: Theme.Space.s) {
+            VStack(spacing: Theme.Space.s) {
+                ForEach(CoachFrage.allCases) { question in row(question) }
+            }
+        }
+    }
+
+    private func row(_ question: CoachFrage) -> some View {
+        Button { ask(question) } label: {
+            HStack(spacing: Theme.Space.m) {
+                Image(systemName: question.symbol).foregroundStyle(Theme.recovery).frame(width: 28).accessibilityHidden(true)
+                Text(question.title(model)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 28)
+            .glassCard(padding: Theme.Space.m, interactive: true)
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -170,14 +207,17 @@ private struct FalterEingabe: View {
     @State private var draft = ""
 
     private var hasTextField: Bool { model.data.settings.coach != .rules }
+    private var hasStarted: Bool { !talk.messages.isEmpty }
     private var canSend: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
-        VStack(spacing: Theme.Space.m) {
-            suggestions
-            if hasTextField { field }
+        if hasStarted || hasTextField {
+            VStack(spacing: Theme.Space.m) {
+                if hasStarted { suggestions }
+                if hasTextField { field }
+            }
+            .padding(.vertical, Theme.Space.m)
         }
-        .padding(.vertical, Theme.Space.m)
     }
 
     private var suggestions: some View {
@@ -206,7 +246,7 @@ private struct FalterEingabe: View {
                 Button { talk.stop() } label: { Image(systemName: "stop.fill").frame(width: 32, height: 32) }
                     .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel("Antwort abbrechen")
             } else {
-                Button(action: send) { Image(systemName: "arrow.up").fontWeight(.semibold).foregroundStyle(Theme.onAccent).frame(width: 32, height: 32) }
+                Button(action: send) { Image(systemName: "arrow.up").fontWeight(.semibold).foregroundStyle(canSend ? Theme.onAccent : Theme.textSoft).frame(width: 32, height: 32) }
                     .buttonStyle(.glassProminent).buttonBorderShape(.circle).disabled(!canSend).accessibilityLabel("Senden")
             }
         }

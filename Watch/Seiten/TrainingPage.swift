@@ -3,10 +3,9 @@ import LichtstandUI
 import SwiftUI
 
 struct TrainingPage: View {
-    @Environment(TrainingRunner.self) private var runner
     @State private var list: ChoiceList?
 
-    enum ChoiceList: String, Identifiable { case strength, endurance, more; var id: String { rawValue } }
+    enum ChoiceList: String, Identifiable { case strength, endurance, ball, more; var id: String { rawValue } }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -17,19 +16,19 @@ struct TrainingPage: View {
                     tile("Ausdauer", "figure.run") { list = .endurance }
                 }
                 GridRow {
-                    tile("Handball", TrainingChoice.handball.symbol) { Task { await runner.start(.handball) } }
+                    tile("Ballsport", "sportscourt.fill") { list = .ball }
                     tile("Weitere", "figure.mixed.cardio") { list = .more }
                 }
             }
         }
-        .padding(.horizontal, 4)
+        .pageInset()
         .sheet(item: $list) { ChoiceSheet(list: $0) }
     }
 
     private func tile(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 4) {
-                Image(systemName: symbol).font(.title3).foregroundStyle(Theme.load)
+                Image(systemName: symbol).font(.title3).foregroundStyle(Theme.load).frame(height: 26)
                 Text(title).font(.footnote).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity, minHeight: 58, maxHeight: .infinity)
@@ -52,6 +51,7 @@ private struct ChoiceSheet: View {
                 switch list {
                 case .strength: strength
                 case .endurance: ForEach(TrainingChoice.endurance) { row($0) }
+                case .ball: ForEach(TrainingChoice.ball) { row($0) }
                 case .more: ForEach(TrainingChoice.more) { row($0) }
                 }
             }
@@ -60,7 +60,7 @@ private struct ChoiceSheet: View {
     }
 
     private var title: String {
-        switch list { case .strength: "Kraft"; case .endurance: "Ausdauer"; case .more: "Weitere" }
+        switch list { case .strength: "Kraft"; case .endurance: "Ausdauer"; case .ball: "Ballsport"; case .more: "Weitere" }
     }
 
     @ViewBuilder private var strength: some View {

@@ -23,6 +23,12 @@ public enum Theme {
     public static let attention = Color(red: 0.965, green: 0.494, blue: 0.451)
     public static let onAccent = Color(red: 0.071, green: 0.059, blue: 0.102)
 
+    /// Füllung der Lichtfenster. Hinter der Zahl bleibt sie kräftig: Die dunkle Zahl hat dort mindestens 4,5:1 Kontrast.
+    public static func light(_ color: Color) -> LinearGradient {
+        LinearGradient(stops: [.init(color: color.opacity(0.95), location: 0), .init(color: color.opacity(0.80), location: 0.65),
+                               .init(color: color.opacity(0.50), location: 1)], startPoint: .top, endPoint: .bottom)
+    }
+
     public static func color(_ s: Standing) -> Color {
         switch s { case .good: good; case .okay: text; case .attention: attention; case .unknown: textFaint }
     }
@@ -45,10 +51,22 @@ public enum Theme {
 
 public extension Font {
     /// Große Werte und Seitentitel: Serifen geben der App ihren eigenen Ton.
-    static func figure(_ size: CGFloat, relativeTo style: Font.TextStyle = .largeTitle) -> Font {
+    /// Feste Größe für Rahmen, die nicht mitwachsen. In Karten und Listen `scaledFigure` benutzen.
+    static func figure(_ size: CGFloat) -> Font {
         .system(size: size, weight: .medium, design: .serif).monospacedDigit()
     }
     static let pageTitle = Font.system(.largeTitle, design: .serif, weight: .medium)
     static let sectionTitle = Font.system(.title3, design: .serif, weight: .medium)
+}
+
+/// Serifenzahl, die mit der Schriftgröße des Systems wächst.
+private struct ScaledFigure: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    init(size: CGFloat, relativeTo style: Font.TextStyle) { _size = ScaledMetric(wrappedValue: size, relativeTo: style) }
+    func body(content: Content) -> some View { content.font(.figure(size)) }
+}
+
+public extension View {
+    func scaledFigure(_ size: CGFloat, relativeTo style: Font.TextStyle = .title2) -> some View { modifier(ScaledFigure(size: size, relativeTo: style)) }
 }
 #endif

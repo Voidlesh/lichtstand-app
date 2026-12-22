@@ -7,6 +7,7 @@ struct TagebuchTrinken: View {
     @Environment(AppModel.self) private var model
     let day: DayKey
     @Binding var hint: TagebuchHinweis?
+    @ScaledMetric(relativeTo: .body) private var symbolWidth = 28.0
 
     /// Orientierungswert für Erwachsene, kein persönliches Ziel.
     private let caffeineReference = 400.0
@@ -42,7 +43,7 @@ struct TagebuchTrinken: View {
                                     @ViewBuilder actions: () -> Actions) -> some View {
         let buttons = actions()
         return HStack(spacing: Theme.Space.m) {
-            Image(systemName: symbol).foregroundStyle(color).frame(width: 26).accessibilityHidden(true)
+            Image(systemName: symbol).foregroundStyle(color).frame(width: symbolWidth).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
                 Text(title).foregroundStyle(Theme.text)
                 Text(value).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)

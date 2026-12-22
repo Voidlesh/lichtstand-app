@@ -12,7 +12,7 @@ import Testing
         #expect(r.sleep != nil && r.recovery != nil && r.load != nil && r.stress != nil && r.energy != nil && r.nutrition != nil)
         #expect(r.vitals.count == 6 && r.vitals.allSatisfy { $0.value != nil && $0.low != nil }); #expect(!r.briefings.isEmpty)
         #expect(out.training != nil && out.bioAge != nil && out.strength != nil && !out.insights.isEmpty); #expect(out.bioAge!.markers.allSatisfy { $0.isMeasured })
-        #expect(demo.routines.count == 4); #expect(demo.plan.status == .active && demo.plan.weekIndex(for: Self.day) == 3)
+        #expect(demo.routines.count == 4); #expect(demo.plan.status == .active && demo.plan.weekIndex(for: Self.day) == 2)
         #expect(out.days.count == 200)
         let s = Snapshot(output: out, day: Self.day, record: demo.input.records[Self.day], profile: demo.input.profile, now: now)
         #expect(s.sleep == r.sleep!.score && s.recovery != nil && s.load != nil && s.energy != nil && s.bedtime != nil && s.tonightNeedMinutes == r.sleep!.tonight.needMinutes)
@@ -26,9 +26,36 @@ import Testing
         #expect(DemoData.make(days: 60, now: now, calendar: berlin, seed: 8).input.records[Self.day]!.overnightHRV != a.input.records[Self.day]!.overnightHRV)
     }
 
-    @Test func handballHatKeinenPulsAberAnstrengung() {
-        let games = DemoData.make(days: 60, now: at(Self.day, 18), calendar: berlin).input.records.values.flatMap(\.workouts).filter { $0.kind == .handball }
-        #expect(games.count > 10 && games.allSatisfy { $0.heartRate.isEmpty && $0.effort != nil && $0.isManual })
+    /// An jedem Wochentag, abends: Das heutige Training kommt von der Uhr und füllt die Pulszonen.
+    @Test(arguments: 0..<7) func heutigesTrainingFuelltPulszonen(offset: Int) throws {
+        let day = Self.day.adding(offset, calendar: berlin), now = at(day, 22), demo = DemoData.make(days: 60, now: now, calendar: berlin)
+        let workouts = demo.input.records[day]!.workouts, load = try #require(Engine.run(demo.input, now: now, calendar: berlin).days[day]?.load)
+        #expect(!workouts.isEmpty && workouts.allSatisfy { !$0.isManual && !$0.heartRate.isEmpty })
+        #expect(load.zoneMinutes.reduce(0, +) >= 25, "\(load.zoneMinutes)")
+        // Der Plan passt zu den aufgezeichneten Einheiten.
+        for past in 0..<14 {
+            let key = day.adding(-past, calendar: berlin), week = demo.plan.weekIndex(for: key)
+            let planned = week.map { demo.plan.weeks[$0].filter { $0.weekday == key.weekday } } ?? []
+            #expect(planned.map(\.kind) == demo.input.records[key]!.workouts.map(\.kind) && planned.allSatisfy(\.isDone))
+        }
+    }
+
+    @Test func seltenEineEinheitOhneUhr() {
+        let all = DemoData.make(days: 60, now: at(Self.day, 22), calendar: berlin).input.records.values.flatMap(\.workouts), manual = all.filter(\.isManual)
+        #expect((1...3).contains(manual.count) && manual.allSatisfy { $0.heartRate.isEmpty && $0.effort != nil })
+        #expect(all.filter { !$0.isManual }.allSatisfy { !$0.heartRate.isEmpty })
+        #expect(Set(all.map(\.kind)).isSuperset(of: [.strength, .running, .cycling, .football]))
+    }
+
+    /// Die Beispieldaten entstehen täglich neu, deshalb gilt das an jedem Starttag.
+    @Test(arguments: 0..<28) func einblickeSindPlausibel(offset: Int) {
+        let day = Self.day.adding(offset, calendar: berlin), now = at(day, 21), found = Engine.run(DemoData.make(now: now, calendar: berlin).input, now: now, calendar: berlin).insights
+        let good: Set = ["morning-light", "stretching", "meditation", "mood"], bad: Set = ["alcohol", "screen-in-bed", "late-caffeine", "stress-day", "illness", "soreness"]
+        let wrong = found.filter { !($0.isHelpful ? good : bad).contains($0.tagID) }
+        #expect(wrong.isEmpty, "\(day): \(wrong.map(\.differenceText))")
+        let helpful = Set(found.filter(\.isHelpful).map(\.tagID)), harmful = Set(found.filter { !$0.isHelpful }.map(\.tagID))
+        #expect(helpful.subtracting(["mood"]).count >= 2, "\(day): \(helpful)")
+        #expect(harmful.isSuperset(of: ["alcohol", "screen-in-bed", "late-caffeine"]), "\(day): \(harmful)")
     }
 
     @Test func vierhundertTageSchnell() {

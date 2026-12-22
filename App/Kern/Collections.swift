@@ -13,8 +13,18 @@ struct UserCollections: Sendable {
     var customExercises: [Exercise] = []
     var sessions: [StrengthSession] = []
     var plans: [TrainingPlan] = []
-    var manualWorkouts: [Workout] = []     // nachgetragen, z. B. Handball ohne Uhr
+    var manualWorkouts: [Workout] = []     // nachgetragen, z. B. Training ohne Uhr
     var efforts: [UUID: Double] = [:]      // Anstrengung zu Trainings aus Apple Health
+    var localValues: [LocalValue] = []     // noch nicht in Apple Health, weil der Zugriff fehlt
+}
+
+/// Getränk oder Gewicht, das nur in der App liegt. Sobald Apple Health es annimmt, zieht es dorthin um.
+struct LocalValue: Codable, Sendable, Identifiable, Hashable {
+    enum Kind: String, Codable, Sendable { case water, caffeine, weight }
+    var id = UUID()
+    var kind: Kind, amount: Double, date: Date
+
+    var drink: Drink? { switch kind { case .water: .water; case .caffeine: .caffeine; case .weight: nil } }
 }
 
 struct AppSettings: Codable, Sendable, Equatable {

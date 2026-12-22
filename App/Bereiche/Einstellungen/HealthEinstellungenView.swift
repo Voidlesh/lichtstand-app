@@ -4,18 +4,56 @@ import LichtstandUI
 import SwiftUI
 import UIKit
 
+/// Hinweis auf Seiten, die ohne Messwerte leer bleiben, solange noch nie nach Apple Health gefragt wurde.
+struct HealthZugriffHinweis: View {
+    @Environment(AppModel.self) private var model
+    let text: String
+    @State private var isAsking = false
+    @State private var message: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            Label {
+                Text(text).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+            } icon: { Image(systemName: "heart.text.square").foregroundStyle(Theme.load) }
+            Button(action: ask) {
+                HStack(spacing: Theme.Space.s) {
+                    Text("Zugriff anfragen")
+                    if isAsking { ProgressView() }
+                }
+                .frame(minHeight: 30)
+            }
+            .buttonStyle(.glass).disabled(isAsking)
+            if let message { Text(message).font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true) }
+        }
+        .font(.subheadline).glassCard()
+    }
+
+    private func ask() {
+        isAsking = true
+        Task {
+            await model.requestHealthAccess()
+            message = model.takeNotice()      // hier zeigen, der Hinweis der App läge hinter dem Blatt
+            isAsking = false
+        }
+    }
+}
+
 /// Rechte, Zeitraum und Stand von Apple Health.
 struct HealthEinstellungenView: View {
     @Environment(AppModel.self) private var model
     @State private var isAsking = false
     @State private var message: String?
 
-    private static let spans: [(days: Int, name: String)] = [(90, "3 Monate"), (180, "6 Monate"), (365, "1 Jahr"), (730, "2 Jahre")]
+    private static let spans: [(value: Int, name: String)] = [(90, "3 Monate"), (180, "6 Monate"), (365, "1 Jahr"), (730, "2 Jahre")]
 
     var body: some View {
         Form {
             if !HealthGateway.isAvailable {
                 Section { Text("Auf diesem Gerät gibt es kein Apple Health. Du kannst Lichtstand mit Beispieldaten ansehen.").foregroundStyle(Theme.textSoft) }.listRowBackground(Theme.card)
+            } else if model.needsHealthAccess {
+                firstAccess
+                state
             } else {
                 access
                 state
@@ -23,6 +61,41 @@ struct HealthEinstellungenView: View {
         }
         .lichtForm()
         .navigationTitle("Apple Health").navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// Noch nie gefragt: Das ist hier der wichtigste Schritt.
+    private var firstAccess: some View {
+        Section {
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                Label {
+                    Text("Noch nicht verbunden").font(.headline).foregroundStyle(Theme.text)
+                } icon: { Image(systemName: "heart.text.square").foregroundStyle(Theme.load) }
+                Text("Mit deiner Erlaubnis berechnet Lichtstand Schlaf, Erholung und Belastung. Tagebuch und Mahlzeiten funktionieren auch ohne.")
+                    .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                Button(action: askFirst) {
+                    HStack(spacing: Theme.Space.s) {
+                        if isAsking { ProgressView().tint(Theme.text) }
+                        Text("Zugriff anfragen").fontWeight(.semibold).foregroundStyle(isAsking ? Theme.text : Theme.onAccent)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 36)
+                }
+                .buttonStyle(.glassProminent).disabled(isAsking)
+                if let message { Text(message).font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true) }
+            }
+            .padding(.vertical, Theme.Space.s)
+        } header: { Text("Rechte") } footer: {
+            Text("Erlaube am besten alles. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen dann einfach.")
+        }
+        .listRowBackground(Theme.card)
+    }
+
+    private func askFirst() {
+        isAsking = true
+        Task {
+            await model.requestHealthAccess()
+            message = model.takeNotice()      // hier zeigen, der Hinweis der App läge hinter dem Blatt
+            isAsking = false
+        }
     }
 
     private var access: some View {
@@ -40,10 +113,7 @@ struct HealthEinstellungenView: View {
 
     private var state: some View {
         Section {
-            Picker("Zeitraum", selection: span) {
-                ForEach(Self.spans, id: \.days) { item in Text(item.name).tag(item.days) }
-            }
-            .disabled(model.isRefreshing)
+            MenueFeld(title: "Zeitraum", selection: span, options: Self.spans).disabled(model.isRefreshing)
             LabeledContent("Letzte Aktualisierung", value: lastRefresh)
             LabeledContent("Tage mit Werten", value: Format.number(Double(model.records.count)))
             if case .failed(let reason) = model.phase { Text(reason).foregroundStyle(Theme.attention) }

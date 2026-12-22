@@ -117,7 +117,7 @@ struct RoutineEditor: View {
                 EmptyNote(symbol: "dumbbell", title: "Noch keine Übung", text: "Wähle die Übungen aus. Sätze, Gewicht und Pause stellst du danach ein.",
                           actionTitle: "Übungen hinzufügen") { sheet = .add }
             } else {
-                Button("Übung hinzufügen", systemImage: "plus") { sheet = .add }.buttonStyle(.glass).frame(maxWidth: .infinity)
+                Button("Übung hinzufügen", systemImage: "plus") { sheet = .add }.buttonStyle(.glass).controlSize(.large).frame(maxWidth: .infinity)
                 Text("Beim Start stehen deine Werte vom letzten Mal drin. Die Zahlen hier gelten, solange es noch keine gibt.").font(.footnote).foregroundStyle(Theme.textSoft)
             }
         }

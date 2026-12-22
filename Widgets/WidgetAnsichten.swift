@@ -120,9 +120,9 @@ struct WasserView: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: Theme.Space.s) {
-            StillWindow(fraction: fraction, color: Theme.sleep) {
-                Text(fraction.map { Format.percent($0) } ?? "–").font(.figure(19)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
-                    .shadow(color: Theme.night.opacity(0.8), radius: 3).padding(.horizontal, 4)
+            StillWindow(fraction: fraction, color: Theme.sleep) { tone in
+                Text(fraction.map { Format.percent($0) } ?? "–").font(.figure(19)).foregroundStyle(tone).lineLimit(1).minimumScaleFactor(0.6)
+                    .padding(.horizontal, 4)
             }.frame(width: 62)
             VStack(alignment: .leading, spacing: 2) {
                 Image(systemName: "drop.fill").foregroundStyle(Theme.sleep).widgetAccentable()

@@ -50,12 +50,13 @@ struct KraftView: View {
                           actionTitle: "Übung hinzufügen") { sheet = .add }
             } else {
                 ForEach(Array(control.session.blocks.enumerated()), id: \.element.id) { index, block in card(block, at: index) }
-                Button("Übung hinzufügen", systemImage: "plus") { sheet = .add }.buttonStyle(.glass).frame(maxWidth: .infinity)
+                Button("Übung hinzufügen", systemImage: "plus") { sheet = .add }.buttonStyle(.glass).controlSize(.large).frame(maxWidth: .infinity)
             }
             noteField
             TrainingHauptknopf("Training beenden", symbol: "flag.checkered") { focus = nil; sheet = .finish }
             Button("Training verwerfen", role: .destructive) { asksDiscard = true }
-                .font(.subheadline).foregroundStyle(Theme.attention).frame(maxWidth: .infinity, minHeight: 44)
+                .buttonStyle(TextButtonStyle())
+                .font(.subheadline).foregroundStyle(Theme.attention).frame(maxWidth: .infinity)
                 .confirmationDialog("Training verwerfen?", isPresented: $asksDiscard, titleVisibility: .visible) {
                     Button("Verwerfen", role: .destructive) { control.discard(); dismiss() }
                 } message: { Text("Alle Sätze dieser Einheit gehen verloren.") }
@@ -231,9 +232,9 @@ private struct KraftPausenleiste: View {
                 }
                 .accessibilityElement(children: .combine)
                 Spacer()
-                Button("−15") { control.extendRest(by: -15) }.accessibilityLabel("15 Sekunden kürzer")
-                Button("+15") { control.extendRest(by: 15) }.accessibilityLabel("15 Sekunden länger")
-                Button("Weiter") { control.stopRest() }.accessibilityLabel("Pause überspringen")
+                Button { control.extendRest(by: -15) } label: { Text("−15").frame(minHeight: 32) }.accessibilityLabel("15 Sekunden kürzer")
+                Button { control.extendRest(by: 15) } label: { Text("+15").frame(minHeight: 32) }.accessibilityLabel("15 Sekunden länger")
+                Button { control.stopRest() } label: { Text("Weiter").frame(minHeight: 32) }.accessibilityLabel("Pause überspringen")
             }
             .buttonStyle(.glass)
             LevelBar(value: rest.total > 0 ? remaining / rest.total : 0, color: Theme.load)

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Erfundener, aber realistischer Verlauf: sportlich, 34 Jahre, Kraft und Laufen mit Uhr, Handball ohne Uhr.
+/// Erfundener, aber realistischer Verlauf: sportlich, 38 Jahre, Kraft, Laufen, Rad und Fußball mit Uhr, selten eine Einheit ohne.
 /// Gleicher `seed` und gleiches `now` ergeben dieselben Messwerte.
 public enum DemoData {
     public static func make(days: Int = 200, now: Date = Date(), calendar: Calendar = .current, seed: UInt64 = 7) -> (input: EngineInput, routines: [Routine], plan: TrainingPlan) {
@@ -28,6 +28,7 @@ private struct DemoMaker {
     /// Was an einem Tag passiert, beeinflusst die folgende Nacht.
     struct DayPlan {
         var key: DayKey, start: Date, training: WorkoutKind?, alcohol = 0.0, isStressful = false, lateCaffeine = false, screen = false, hasNap = false
+        var morningLight = false, stretched = false, meditated = false
         var bed = Date.distantPast, wake = Date.distantPast
         var fatigue = 0.0, isIll = false, progress = 0.0
         var number: Int { key.number }
@@ -71,20 +72,41 @@ private struct DemoMaker {
             records[r.day] = r
         }
         var profile = UserProfile()
-        profile.name = "Demo"; profile.sex = .male; profile.heightCm = 181; profile.weightGoalKg = 80
-        profile.birthDate = calendar.date(byAdding: .day, value: -12_500, to: today.start(calendar))
+        profile.name = "Demo"; profile.sex = .male; profile.heightCm = 176; profile.weightGoalKg = 75
+        profile.birthDate = calendar.date(byAdding: .day, value: -13_900, to: today.start(calendar))
         profile.waterGoalMl = 2800; profile.proteinPerKg = 1.8
         let input = EngineInput(records: records, profile: profile, strength: sessions, journal: journal, tags: DefaultTags.all, meals: meals)
-        return (input, StarterRoutines.all, plan(sessions: sessions))
+        return (input, StarterRoutines.all, plan(trainedToday: records[today]?.workouts.isEmpty == false))
     }
 
     // MARK: Ablauf
 
+    struct Unit { var kind: WorkoutKind, title: String, minutes: Double; var routineID: UUID? = nil }
+
+    /// Woche im Viererrhythmus, von heute aus gezählt: 0 = diese Woche, 1 = Entlastung.
+    func phase(_ key: DayKey) -> Int { (((key.monday.number - today.monday.number) / 7) % 4 + 4) % 4 }
+
+    /// Übliche Einheit eines Tages, auch Grundlage des Plans. Heute steht immer etwas an.
+    func usual(_ key: DayKey) -> Unit? {
+        switch (key.weekday, phase(key)) {
+        case (1, 0): return Unit(kind: .running, title: "Lockerer Lauf", minutes: 45)
+        case (1, 2): return Unit(kind: .hiit, title: "Intervalle auf der Bahn", minutes: 36)
+        case (1, _): return Unit(kind: .cycling, title: "Lockere Radrunde", minutes: 60)
+        case (2, _): return Unit(kind: .strength, title: StarterRoutines.all[0].name, minutes: 65, routineID: StarterRoutines.fullBodyA)
+        case (3, _): return Unit(kind: .football, title: "Fußballtraining", minutes: 75)
+        case (5, 0), (5, 2), (5, 3): return Unit(kind: .strength, title: StarterRoutines.all[1].name, minutes: 65, routineID: StarterRoutines.fullBodyB)
+        case (6, 0), (6, 2): return Unit(kind: .running, title: "Langer Lauf", minutes: 70)
+        case (7, 2): return Unit(kind: .cycling, title: "Lange Radrunde", minutes: 100)
+        case (7, 3): return Unit(kind: .football, title: "Fußballspiel", minutes: 90)
+        default: return key == today ? Unit(kind: .cycling, title: "Ruhige Radrunde", minutes: 45) : nil
+        }
+    }
+
     static func strain(_ p: DayPlan) -> Double {
         switch p.training {
-        case .handball: return 0.45
+        case .football: return 0.4
         case .strength: return 0.35
-        case .running: return 0.25
+        case .running, .cycling: return 0.25
         case .hiit: return 0.4
         default: return 0
         }
@@ -94,17 +116,14 @@ private struct DemoMaker {
         var plans: [DayPlan] = []
         for offset in stride(from: count - 1, through: 0, by: -1) {
             let key = DayKey(number: today.number - offset), weekday = key.weekday
-            var p = DayPlan(key: key, start: key.start(calendar), training: [.strength, .handball, .running, .handball, .strength, .handball, nil][weekday - 1])
+            var p = DayPlan(key: key, start: key.start(calendar), training: usual(key)?.kind)
             p.progress = 1 - Double(offset) / Double(max(count, 120))
-            // Entlastungswoche alle vier Wochen und eine kurze Erkältung.
-            let isEasyWeek = (key.monday.number / 7) % 4 == 0
-            if isEasyWeek, weekday == 5 || weekday == 6 { p.training = nil }
-            if weekday == 6, (key.number / 7) % 3 == 0 { p.training = .running }
-            if weekday == 3, (key.number / 7) % 4 == 1 { p.training = .hiit }
-            if count > 90, (58...62).contains(offset) { p.isIll = true; p.training = nil }
-            if chance(0.06) { p.training = nil }
+            // Eine kurze Erkältung und ab und zu eine ausgefallene Einheit, aber nicht im laufenden Plan.
+            if count > 90, (58...61).contains(offset) { p.isIll = true; p.training = nil }
+            if chance(0.06), offset > 20 { p.training = nil }
             p.alcohol = weekday == 6 && chance(0.6) ? uniform(2, 5).rounded() : weekday == 5 && chance(0.25) ? uniform(1, 3).rounded() : 0
             p.isStressful = weekday <= 5 && chance(0.28); p.lateCaffeine = chance(0.25); p.screen = chance(0.45); p.hasNap = weekday == 7 && chance(0.35)
+            p.morningLight = chance(0.55); p.stretched = chance(0.45); p.meditated = chance(0.4)
             plans.append(p)
         }
         for i in plans.indices {
@@ -112,7 +131,7 @@ private struct DemoMaker {
             var wake = plans[i].start.addingTimeInterval((weekend ? normal(8.3, 0.5) : normal(6.9, 0.25)) * 3600)
             // Heute muss die Nacht schon vorbei sein, damit jede Ansicht etwas zeigt.
             if plans[i].key == today { wake = max(plans[i].start.addingTimeInterval(300), min(wake, now.addingTimeInterval(-4500))) }
-            var hours = normal(8.2, 0.5) - (before?.alcohol ?? 0 > 0 ? 0.45 : 0) - (before?.lateCaffeine == true ? 0.3 : 0) - (before?.screen == true ? 0.2 : 0) + (plans[i].isIll ? 0.8 : 0)
+            var hours = normal(8.1, 0.35) + (before.map(Self.habits)?.hours ?? 0) + (plans[i].isIll ? 0.4 : 0)
             hours = Maths.clamp(hours, 4.8, 9.8)
             plans[i].wake = Self.quarterMinute(wake); plans[i].bed = Self.quarterMinute(wake.addingTimeInterval(-hours * 3600))
         }
@@ -125,12 +144,30 @@ private struct DemoMaker {
 
     /// Erholung der Nacht: 0 = normal, negativ = belastet.
     func shape(_ p: DayPlan, after b: DayPlan?) -> Double {
-        -0.55 * (p.fatigue - 0.55) - (b?.alcohol ?? 0 > 0 ? 0.9 : 0) - (b?.isStressful == true ? 0.35 : 0) - (p.isIll ? 1.6 : 0) + 0.3 * p.progress
+        let body: Double = -0.55 * (p.fatigue - 0.45) - (p.isIll ? 1.6 : 0) + 0.3 * p.progress
+        return body + (b.map(Self.habits)?.recovery ?? 0)
+    }
+    /// Gewohnheiten des Vortags, damit die Einblicke nachvollziehbare Zusammenhänge zeigen.
+    /// `recovery` in Streuungen, `hours` Schlafdauer, `deep` Anteil am üblichen Tiefschlaf.
+    static func habits(_ b: DayPlan) -> (recovery: Double, hours: Double, deep: Double) {
+        var recovery = -0.2, hours = 0.0, deep = 1.0
+        func apply(_ isOn: Bool, _ change: (Double, Double, Double)) {
+            guard isOn else { return }
+            recovery += change.0; hours += change.1; deep *= change.2
+        }
+        apply(b.alcohol > 0, (-0.9, -0.5, 0.6))
+        apply(b.isStressful, (-0.4, -0.25, 0.88))
+        apply(b.lateCaffeine, (-0.5, -0.45, 0.8))
+        apply(b.screen, (-0.35, -0.35, 0.9))
+        apply(b.morningLight, (0.45, 0.2, 1.12))
+        apply(b.stretched, (0.4, 0.15, 1.15))
+        apply(b.meditated, (0.4, 0.2, 1.12))
+        return (recovery, hours, deep)
     }
     func sleepingPulse(_ p: DayPlan) -> Double { 53 - 3 * p.progress }
 
     mutating func addNight(_ p: DayPlan, after b: DayPlan?, to r: inout DayRecord) {
-        let state = shape(p, after: b) + normal(0, 0.35)
+        let state = shape(p, after: b) + normal(0, 0.22), deepShare = b.map(Self.habits)?.deep ?? 1
         var t = p.bed, segments: [SleepSegment] = []
         func append(_ stage: SleepStage, _ m: Double) {
             guard t < p.wake else { return }
@@ -140,7 +177,7 @@ private struct DemoMaker {
         append(.awake, uniform(5, 14) + (b?.screen == true ? 8 : 0))
         var cycle = 0
         while t < p.wake {
-            let deepBase = [30.0, 24, 12, 4, 0, 0][min(cycle, 5)] * (b?.alcohol ?? 0 > 0 ? 0.6 : 1), remBase = [8.0, 18, 26, 32, 34, 30][min(cycle, 5)]
+            let deepBase = [30.0, 24, 12, 4, 0, 0][min(cycle, 5)] * deepShare, remBase = [8.0, 18, 26, 32, 34, 30][min(cycle, 5)]
             append(.core, uniform(14, 24))
             if deepBase > 0 { append(.deep, deepBase * uniform(0.75, 1.2)) }
             append(.core, uniform(16, 26))
@@ -167,17 +204,30 @@ private struct DemoMaker {
     // MARK: Training
 
     mutating func addTraining(_ p: DayPlan, to r: inout DayRecord, sessions: inout [StrengthSession]) {
-        guard let kind = p.training else { return }
-        let hour: Double = kind == .handball ? 19.5 : kind == .strength ? 16.75 : p.key.weekday == 6 ? 10.5 : 17.25
+        guard let kind = p.training, let unit = usual(p.key) else { return }
+        let isWeekend = p.key.weekday > 5
+        let hour: Double = isWeekend ? 10.25 : kind == .football ? 18.25 : 17
         let start = p.start.addingTimeInterval((hour + uniform(-0.25, 0.25)).rounded(toQuarter: true) * 3600)
-        let length: Double = kind == .handball ? 90 : kind == .strength ? uniform(58, 72).rounded() : kind == .hiit ? 36 : (p.key.weekday == 6 ? uniform(58, 75) : uniform(38, 50)).rounded()
+        let length: Double = kind == .hiit || kind == .football ? unit.minutes : (unit.minutes * uniform(0.92, 1.08)).rounded()
         let end = start.addingTimeInterval(length * 60)
         guard end <= now else { return }
-        var w = Workout(id: id(), kind: kind, start: start, end: end)
+        var w = Workout(id: id(), kind: kind, start: start, end: end, title: unit.title)
         switch kind {
-        case .handball:
-            let isGame = p.key.weekday == 6
-            w.title = isGame ? "Handballspiel" : "Handballtraining"; w.effort = isGame ? 8 : normal(6.5, 0.6).rounded(); w.isManual = true
+        case .football:
+            w.effort = isWeekend ? 8 : normal(6.5, 0.6).rounded()
+            // Einmal in vier Wochen fehlt die Uhr, dann ist die Einheit von Hand nachgetragen.
+            if !isWeekend, phase(p.key) == 3 { w.isManual = true; break }
+            let base = isWeekend ? 146.0 : 138
+            w.heartRate = pulseCurve(start: start, minutes: length) { x in
+                let m: Double = x * length
+                if abs(x - 0.5) < 0.05 { return 112 }        // Pause
+                return base + 15 * sin(m / 6 * 2 * .pi) + 8 * sin(m / 1.7 * 2 * .pi)
+            }
+            w.distanceMeters = (length * 95).rounded(); w.energyKcal = (length * 9.5).rounded(); w.heartRateRecovery = normal(35, 3).rounded()
+        case .cycling:
+            w.heartRate = pulseCurve(start: start, minutes: length) { x in 118 - 3 * p.progress + 14 * x + 6 * sin(x * length / 9 * 2 * .pi) }
+            w.distanceMeters = (length * 60 * (6.6 + 0.4 * p.progress)).rounded(); w.energyKcal = (length * 8.5).rounded()
+            w.effort = length > 80 ? 6 : 4
         case .strength:
             w.heartRate = pulseCurve(start: start, minutes: length) { x in 104 + 16 * sin(x * length / 4.2 * 2 * .pi / 2) }
             w.energyKcal = (length * 6.2).rounded(); w.effort = normal(7, 0.6).rounded()
@@ -188,12 +238,12 @@ private struct DemoMaker {
                 let m = x * length
                 return m < 9 ? 120 + m * 2 : m > 30 ? 145 : (m - 9).truncatingRemainder(dividingBy: 5) < 3.2 ? 180 : 155
             }
-            w.title = "Intervalle auf der Bahn"; w.distanceMeters = 6200; w.energyKcal = 480; w.effort = 9; w.heartRateRecovery = normal(38, 3).rounded()
+            w.distanceMeters = 6200; w.energyKcal = 480; w.effort = 9; w.heartRateRecovery = normal(38, 3).rounded()
         default:
-            let base = p.key.weekday == 6 ? 129.0 : 126
+            let base = isWeekend ? 129.0 : 126
             w.heartRate = pulseCurve(start: start, minutes: length) { x in base - 4 * p.progress + 15 * x }
             w.distanceMeters = (length * 60 * (2.85 + 0.25 * p.progress)).rounded(); w.energyKcal = (length * 11.5).rounded()
-            w.title = p.key.weekday == 6 ? "Langer Lauf" : "Lockerer Lauf"; w.effort = 5; w.heartRateRecovery = normal(34, 3).rounded()
+            w.effort = 5; w.heartRateRecovery = normal(34, 3).rounded()
         }
         r.workouts.append(w)
     }
@@ -207,7 +257,7 @@ private struct DemoMaker {
     }
 
     mutating func session(_ p: DayPlan, start: Date, end: Date) -> StrengthSession {
-        let isA = p.key.weekday == 1, routine = StarterRoutines.all[isA ? 0 : 1]
+        let isA = p.key.weekday == 2, routine = StarterRoutines.all[isA ? 0 : 1]
         let starting: [String: Double] = ["barbell-back-squat": 85, "barbell-bench-press": 65, "barbell-row": 57.5, "lateral-raise": 8, "romanian-deadlift": 80, "overhead-press": 40,
                                           "lat-pulldown": 57.5, "bulgarian-split-squat": 14, "dumbbell-curl": 12, "rope-pushdown": 22.5]
         let blocks = routine.blocks.map { b -> ExerciseBlock in
@@ -225,7 +275,7 @@ private struct DemoMaker {
     // MARK: Tag
 
     mutating func addDay(_ p: DayPlan, until end: Date, to r: inout DayRecord) {
-        // Puls je 5 Minuten von Mitternacht an, Schritte je Viertelstunde. Beim Handball liegt die Uhr in der Kabine.
+        // Puls je 5 Minuten von Mitternacht an, Schritte je Viertelstunde. Bei nachgetragenen Einheiten fehlt beides.
         let away = r.workouts.filter(\.isManual).map { ($0.start.addingTimeInterval(-600), $0.end.addingTimeInterval(900)) }
         let charging = (p.start.addingTimeInterval(21.3 * 3600), p.start.addingTimeInterval(22 * 3600))
         let nap = p.hasNap ? (p.start.addingTimeInterval(14 * 3600), p.start.addingTimeInterval(14.6 * 3600)) : nil
@@ -247,7 +297,7 @@ private struct DemoMaker {
                 let commute = p.key.weekday <= 5 && (abs(hour - 7.75) < 0.3 || abs(hour - 15.5) < 0.3), lunch = abs(hour - 12.6) < 0.25
                 walking = commute ? uniform(650, 1150) : lunch ? uniform(300, 700) : chance(0.25) ? uniform(80, 380) : uniform(0, 45)
                 let sport = r.workouts.first { t >= $0.start && t < $0.end }?.kind
-                if sport == .running || sport == .hiit { walking = 2350 } else if sport == .strength { walking = 160 }
+                if sport == .running || sport == .hiit { walking = 2350 } else if sport == .football { walking = 1750 } else if sport == .strength { walking = 160 } else if sport == .cycling { walking = 0 }
                 let wornSteps = away.contains { t >= $0.0 && t < $0.1 } ? 0 : walking
                 steps.append(Sample(t, wornSteps.rounded()))
             }
@@ -283,7 +333,7 @@ private struct DemoMaker {
     }
 
     mutating func addBody(_ p: DayPlan, to r: inout DayRecord) {
-        let weight = 77.2 + 1.6 * p.progress + normal(0, 0.35)
+        let weight = 73.2 + 1.2 * p.progress + normal(0, 0.35)
         if p.number % 2 == 0 || p.key == today {
             r.weightKg = weight.rounded(toTenth: true); r.bodyFat = 0.152 - 0.012 * p.progress + normal(0, 0.003)
             r.leanMassKg = (weight * (1 - (r.bodyFat ?? 0.15))).rounded(toTenth: true)
@@ -318,27 +368,34 @@ private struct DemoMaker {
     mutating func addJournal(_ p: DayPlan, to journal: inout [JournalEntry]) {
         // Abends beantwortet, heute erst, wenn die Uhrzeit erreicht ist.
         let noon = p.start.addingTimeInterval(12 * 3600), evening = p.start.addingTimeInterval(21.5 * 3600)
+        // Ohne Wirkung in den Messwerten, deshalb fast immer gleich beantwortet: So entsteht kein zufälliger Zusammenhang.
+        let isRare = p.number % 30 == 0
         let entries: [(String, Double, Date)] = [
-            ("morning-light", chance(0.6) ? 1 : 0, noon), ("creatine", chance(0.7) ? 1 : 0, noon), ("illness", p.isIll ? 1 : 0, noon),
+            ("morning-light", p.morningLight ? 1 : 0, noon), ("creatine", isRare ? 0 : 1, noon), ("illness", p.isIll ? 1 : 0, noon),
             ("soreness", Maths.clamp((1 + p.fatigue * 2.4).rounded(), 1, 5), noon),
             ("stress-day", p.isStressful ? 1 : 0, evening), ("late-caffeine", p.lateCaffeine ? 1 : 0, evening), ("alcohol", p.alcohol, evening), ("smoking", 0, evening),
-            ("screen-in-bed", p.screen ? 1 : 0, evening), ("stretching", chance(0.4) ? 1 : 0, evening), ("magnesium", chance(0.5) ? 1 : 0, evening),
+            ("screen-in-bed", p.screen ? 1 : 0, evening), ("stretching", p.stretched ? 1 : 0, evening), ("meditation", p.meditated ? 1 : 0, evening), ("magnesium", isRare ? 1 : 0, evening),
             ("mood", Maths.clamp((3.8 - (p.isStressful ? 1 : 0) - (p.isIll ? 1.2 : 0) + normal(0, 0.6)).rounded(), 1, 5), evening),
         ]
         for (tag, value, date) in entries where date <= now { journal.append(JournalEntry(day: p.key, tagID: tag, value: value, updated: date)) }
     }
 
-    /// Laufender Plan in der vierten Woche, vergangene Einheiten sind erledigt.
-    mutating func plan(sessions: [StrengthSession]) -> TrainingPlan {
-        var plan = StarterPlans.all(start: DayKey(number: today.monday.number - 21))[1]
-        plan.id = id(); plan.status = .active
-        for w in plan.weeks.indices {
-            for i in plan.weeks[w].indices {
-                plan.weeks[w][i].id = id()
-                plan.weeks[w][i].isDone = plan.start.number + w * 7 + plan.weeks[w][i].weekday - 1 < today.number
+    /// Laufender Plan in der dritten Woche, passend zu den aufgezeichneten Einheiten. Vergangene sind erledigt.
+    mutating func plan(trainedToday: Bool) -> TrainingPlan {
+        let start = DayKey(number: today.monday.number - 14)
+        var weeks: [[PlannedWorkout]] = []
+        for week in 0..<8 {
+            var units: [PlannedWorkout] = []
+            for weekday in 1...7 {
+                let key = DayKey(number: start.number + week * 7 + weekday - 1)
+                guard let unit = usual(key) else { continue }
+                units.append(PlannedWorkout(id: id(), weekday: weekday, title: unit.title, kind: unit.kind, routineID: unit.routineID, targetMinutes: Int(unit.minutes),
+                                            isDone: key < today || (key == today && trainedToday)))
             }
+            weeks.append(units)
         }
-        return plan
+        return TrainingPlan(id: id(), name: "Kraft, Ausdauer, Fußball", goal: "Zweimal Kraft, dazu Laufen oder Radfahren und Fußball. Jede vierte Woche ist ruhiger.",
+                            start: start, weeks: weeks, status: .active)
     }
 }
 

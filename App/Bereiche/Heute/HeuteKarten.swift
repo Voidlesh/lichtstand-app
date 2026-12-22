@@ -176,7 +176,7 @@ private struct PulseCard<Graph: View>: View {
             }
             graph().frame(height: 54).accessibilityHidden(true)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(value).font(.figure(30)).foregroundStyle(Theme.text)
+                Text(value).scaledFigure(30, relativeTo: .title).foregroundStyle(Theme.text)
                 Text(word).font(.footnote).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
             }
             Text(stamp)
@@ -348,7 +348,7 @@ struct TonightSection: View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Ins Bett gegen").font(.footnote).foregroundStyle(Theme.textSoft)
-                Text("\(Format.time(plan.bedtime)) Uhr").font(.figure(34)).foregroundStyle(Theme.text)
+                Text("\(Format.time(plan.bedtime)) Uhr").scaledFigure(34, relativeTo: .largeTitle).foregroundStyle(Theme.text)
                 Text("\(Format.duration(plan.needMinutes)) Schlafbedarf, Aufwachen um \(Format.time(plan.wakeTime)) Uhr")
                     .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             }
@@ -395,12 +395,13 @@ struct TodayNutrition: View {
     }
 
     private func row(_ name: String, _ value: Double, _ goal: Double, unit: String, digits: Int = 0, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(name).font(.subheadline).foregroundStyle(Theme.text)
-                Spacer()
-                Text(amount(value, goal, unit: unit, digits: digits)).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.textSoft)
+        let sum = Text(amount(value, goal, unit: unit, digits: digits)).monospacedDigit().foregroundStyle(Theme.textSoft)
+        return VStack(alignment: .leading, spacing: 6) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) { Text(name).foregroundStyle(Theme.text); Spacer(minLength: 0); sum }
+                VStack(alignment: .leading, spacing: 2) { Text(name).foregroundStyle(Theme.text); sum }
             }
+            .font(.subheadline)
             LevelBar(value: goal > 0 ? value / goal : 0, color: color)
         }
         .accessibilityElement(children: .combine)

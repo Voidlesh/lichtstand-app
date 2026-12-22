@@ -12,7 +12,8 @@ extension HealthGateway {
     public func deleteLast(_ drink: Drink, from: Date, to: Date) async throws -> Sample? {
         guard Self.isAvailable else { throw HealthProblem.unavailable }
         let type = HKQuantityType(drink.type)
-        guard mayWrite(type) else { throw HealthProblem.denied(drink.title) }
+        guard wasAsked(type) else { return nil }        // Ohne Rechte hat diese App dort nie etwas eingetragen.
+        guard mayWrite(type) else { throw HealthProblem.writeDenied(drink.title) }
         let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
             HKQuery.predicateForSamples(withStart: from, end: to, options: .strictStartDate), HKQuery.predicateForObjects(from: HKSource.default()),
         ])
@@ -32,30 +33,35 @@ extension HealthGateway {
     private func save(_ id: HKQuantityTypeIdentifier, _ value: Double, _ unit: HKUnit, at date: Date, name: String) async throws {
         guard Self.isAvailable else { throw HealthProblem.unavailable }
         let type = HKQuantityType(id)
-        guard mayWrite(type) else { throw HealthProblem.denied(name) }
+        guard wasAsked(type) else { throw HealthProblem.notAsked }
+        guard mayWrite(type) else { throw HealthProblem.writeDenied(name) }
         let sample = HKQuantitySample(type: type, quantity: HKQuantity(unit: unit, doubleValue: value), start: date, end: date,
                                       metadata: [HKMetadataKeyWasUserEntered: true])
         try await finish { self.store.save(sample, withCompletion: $0) }
     }
 
     private func mayWrite(_ type: HKObjectType) -> Bool { store.authorizationStatus(for: type) == .sharingAuthorized }
+    private func wasAsked(_ type: HKObjectType) -> Bool { store.authorizationStatus(for: type) != .notDetermined }
 
     // MARK: Mahlzeiten
 
     /// Mahlzeit als zusammengehörige Nährwerte. Die eigene ID steht in den Metadaten, damit Löschen auch in Apple Health wirkt.
+    /// Wurde nie nach Rechten gefragt, bleibt die Mahlzeit ohne Fehler nur in der App.
     public func saveMeal(_ meal: MealEntry) async throws {
         guard Self.isAvailable else { throw HealthProblem.unavailable }
         let metadata: [String: Any] = [HKMetadataKeyExternalUUID: meal.id.uuidString, HKMetadataKeyFoodType: meal.food.name, HKMetadataKeyWasUserEntered: true]
         let nutrients = meal.nutrients
-        var samples: Set<HKSample> = [], anyAllowed = false
+        var samples: Set<HKSample> = [], anyAllowed = false, anyAsked = false
         for (id, unit, value) in HealthTypes.meal {
             let type = HKQuantityType(id), amount = value(nutrients)
+            anyAsked = anyAsked || wasAsked(type)
             guard mayWrite(type) else { continue }
             anyAllowed = true
             guard amount > 0 else { continue }
             samples.insert(HKQuantitySample(type: type, quantity: HKQuantity(unit: unit, doubleValue: amount), start: meal.date, end: meal.date, metadata: metadata))
         }
-        guard anyAllowed else { throw HealthProblem.denied("Mahlzeiten") }
+        guard anyAsked else { return }
+        guard anyAllowed else { throw HealthProblem.writeDenied("Mahlzeiten") }
         guard !samples.isEmpty else { return }      // z. B. Wasser: nichts, was Health als Nährwert kennt
         let correlation = HKCorrelation(type: HKCorrelationType(.food), start: meal.date, end: meal.date, objects: samples, metadata: metadata)
         try await finish { self.store.save(correlation, withCompletion: $0) }
@@ -76,10 +82,12 @@ extension HealthGateway {
     // MARK: Krafttraining
 
     /// Sichert ein am iPhone geführtes Krafttraining. Hat die Uhr dieselbe Zeit schon als Krafttraining erfasst, bleibt es bei deren Eintrag.
+    /// Wurde nie nach Rechten gefragt, bleibt es ohne Fehler nur in der App.
     public func saveStrengthSession(_ session: StrengthSession, bodyWeightKg: Double?) async throws {
         guard Self.isAvailable else { throw HealthProblem.unavailable }
         guard let end = session.end, end > session.start else { return }
-        guard mayWrite(HKObjectType.workoutType()) else { throw HealthProblem.denied("Trainings") }
+        guard wasAsked(HKObjectType.workoutType()) else { return }
+        guard mayWrite(HKObjectType.workoutType()) else { throw HealthProblem.writeDenied("Trainings") }
         guard try await !alreadyRecorded(session, end: end) else { return }
 
         let configuration = HKWorkoutConfiguration()
@@ -132,9 +140,9 @@ extension HealthGateway {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             start { success, error in
                 // „Nichts da“ beim Löschen ist kein Fehler.
-                if let error, (error as? HKError)?.code != .errorNoData { continuation.resume(throwing: HealthProblem.translate(error)) }
+                if let error, (error as? HKError)?.code != .errorNoData { continuation.resume(throwing: HealthProblem.translate(error, while: .writing)) }
                 else if success || error != nil { continuation.resume() }
-                else { continuation.resume(throwing: HealthProblem.failed("Der Eintrag wurde nicht angenommen.")) }
+                else { continuation.resume(throwing: HealthProblem.writeFailed("Es gab keinen Grund an.")) }
             }
         }
     }

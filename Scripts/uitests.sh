@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Bedient die App im iPhone-Simulator und holt die Bilder aus dem Testergebnis. Aufruf: Scripts/uitests.sh <DerivedData> <Zielordner>
+# Bedient die App im iPhone-Simulator und holt die Bilder aus dem Testergebnis. Aufruf: Scripts/uitests.sh <DerivedData> <Zielordner> [Testklasse, z. B. LichtstandUITests/AblaufTests]
 set -uo pipefail
-data=$1; out=$2; mkdir -p "$out"
+data=$1; out=$2; only=${3:+-only-testing:$3}; mkdir -p "$out"
 phone=$(xcrun simctl list devices available -j | python3 -c "
 import json,sys
 d=[(x['name'],x['udid']) for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for x in l]
@@ -13,7 +13,7 @@ xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
 xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
 rm -rf ergebnis.xcresult
 xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctestrun | head -1)" -destination "id=$phone" \
-  -resultBundlePath ergebnis.xcresult > uitests.log 2>&1
+  $only -resultBundlePath ergebnis.xcresult > uitests.log 2>&1
 result=$?
 grep -E "Test Case .*(passed|failed)|: error:" uitests.log | sed -E 's/^.*(UITests\/)/\1/' | sort -u
 xcrun xcresulttool export attachments --path ergebnis.xcresult --output-path roh >/dev/null && python3 - "$out" <<'PY'

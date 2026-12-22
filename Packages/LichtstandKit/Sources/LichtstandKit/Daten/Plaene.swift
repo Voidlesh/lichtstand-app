@@ -4,7 +4,7 @@ import Foundation
 public enum StarterRoutines {
     static let fullBodyA = UUID(uuidString: "6C1A0001-4C49-4348-5453-54414E440001")!
     static let fullBodyB = UUID(uuidString: "6C1A0001-4C49-4348-5453-54414E440002")!
-    static let handball = UUID(uuidString: "6C1A0001-4C49-4348-5453-54414E440003")!
+    static let ballSport = UUID(uuidString: "6C1A0001-4C49-4348-5453-54414E440003")!
     static let coreMobility = UUID(uuidString: "6C1A0001-4C49-4348-5453-54414E440004")!
 
     public static let all: [Routine] = [
@@ -16,7 +16,7 @@ public enum StarterRoutines {
             block("romanian-deadlift", 3, 8, rest: 180, warmups: 2), block("overhead-press", 3, 6, rest: 150, warmups: 1), block("lat-pulldown", 3, 10, rest: 120),
             block("bulgarian-split-squat", 2, 10, rest: 90), block("dumbbell-curl", 2, 12, rest: 75, superset: 1), block("rope-pushdown", 2, 12, rest: 75, superset: 1),
         ], note: "Bei der bulgarischen Kniebeuge gelten die Wiederholungen je Bein."),
-        Routine(id: handball, name: "Handball Athletik", blocks: [
+        Routine(id: ballSport, name: "Ballsport Athletik", blocks: [
             block("box-jump", 3, 5, rest: 120), block("front-squat", 3, 5, rest: 180, warmups: 2), block("nordic-hamstring-curl", 2, 5, rest: 120),
             block("landmine-press", 3, 8, rest: 90), block("rotational-medicine-ball-throw", 3, 6, rest: 75), block("cable-external-rotation", 2, 15, rest: 60),
             hold("copenhagen-plank", 2, 20, rest: 60),
@@ -42,8 +42,8 @@ public enum StarterPlans {
         return [
             TrainingPlan(name: "Grundkraft", goal: "In acht Wochen in den Grundübungen stärker werden. Steigere das Gewicht um 2,5 kg, sobald du alle Sätze sauber schaffst. In den Entlastungswochen einen Satz je Übung weniger.",
                          start: monday, weeks: strength),
-            TrainingPlan(name: "Handball Athletik", goal: "Sprungkraft, Wurfkraft und stabile Schultern neben zwei Teamtrainings. Steht am Samstag kein Spiel an, ersetze es durch einen lockeren Lauf von 30 Minuten.",
-                         start: monday, weeks: handball),
+            TrainingPlan(name: "Ballsport Athletik", goal: "Sprungkraft, schnelle Richtungswechsel und stabile Schultern für alle Ballsportarten, neben Teamtraining und Spiel. In Wochen ohne Spiel läufst du stattdessen 30 Minuten locker.",
+                         start: monday, weeks: ballSport),
             TrainingPlan(name: "Ausdauerbasis", goal: "Acht Wochen ruhige Kilometer. Lockere Läufe so langsam, dass du dich unterhalten kannst.", start: monday, weeks: endurance),
         ]
     }
@@ -56,15 +56,15 @@ public enum StarterPlans {
         return [full(1, first), full(3, !first), full(5, first), PlannedWorkout(weekday: 6, title: "Lockeres Gehen", kind: .walking, targetMinutes: 40)]
     } }
 
-    private static var handball: [[PlannedWorkout]] { [45, 50, 55, 35, 55, 60, 60, 35].enumerated().map { week, minutes in
+    private static var ballSport: [[PlannedWorkout]] { [45, 50, 55, 35, 55, 60, 60, 35].enumerated().map { week, minutes in
         let easy = week % 4 == 3, suffix = easy ? " (Entlastung)" : ""
         return [
-            PlannedWorkout(weekday: 1, title: "Handball Athletik\(suffix)", kind: .strength, routineID: StarterRoutines.handball, targetMinutes: minutes),
-            PlannedWorkout(weekday: 2, title: "Teamtraining", kind: .handball, targetMinutes: 90),
-            PlannedWorkout(weekday: 3, title: "Beweglichkeit", kind: .mobility, targetMinutes: 20),
-            PlannedWorkout(weekday: 4, title: easy ? "Teamtraining, locker" : "Teamtraining", kind: .handball, targetMinutes: easy ? 60 : 90),
+            PlannedWorkout(weekday: 1, title: "Lockerer Lauf", kind: .running, targetMinutes: easy ? 25 : 30),
+            PlannedWorkout(weekday: 2, title: "Ballsport Athletik\(suffix)", kind: .strength, routineID: StarterRoutines.ballSport, targetMinutes: minutes),
+            PlannedWorkout(weekday: 3, title: easy ? "Teamtraining, locker" : "Teamtraining", kind: .football, targetMinutes: easy ? 60 : 75),
+            PlannedWorkout(weekday: 4, title: "Beweglichkeit", kind: .mobility, targetMinutes: 20),
             PlannedWorkout(weekday: 5, title: "Rumpf und Schulter\(suffix)", kind: .core, routineID: StarterRoutines.coreMobility, targetMinutes: easy ? 20 : 25),
-            PlannedWorkout(weekday: 6, title: "Spiel", kind: .handball, targetMinutes: 60),
+            PlannedWorkout(weekday: 7, title: "Spiel", kind: .football, targetMinutes: 60),
         ]
     } }
 

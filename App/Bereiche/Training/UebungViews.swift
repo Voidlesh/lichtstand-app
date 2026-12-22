@@ -90,7 +90,7 @@ struct UebungsAuswahl: View {
     private var nothingFound: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             Text("Keine passende Übung gefunden.").foregroundStyle(Theme.text)
-            Button("Eigene Übung anlegen") { createsOwn = true }.buttonStyle(.glass)
+            Button("Eigene Übung anlegen") { createsOwn = true }.buttonStyle(.glass).controlSize(.large)
         }
         .padding(.vertical, Theme.Space.s).listRowBackground(Theme.card)
     }

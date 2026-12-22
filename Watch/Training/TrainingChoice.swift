@@ -10,7 +10,6 @@ struct TrainingChoice: Identifiable, Hashable {
     var routine: Routine?
     var id: String { "\(kind.rawValue)-\(location.rawValue)-\(routine?.id.uuidString ?? "")" }
 
-    static let handball = TrainingChoice(kind: .handball, title: "Handball", symbol: "figure.handball", location: .indoor)
     static let freeStrength = TrainingChoice(kind: .strength, title: "Ohne Routine", symbol: "dumbbell.fill", location: .indoor)
     static let endurance: [TrainingChoice] = [
         .init(kind: .running, title: "Laufen draußen", symbol: "figure.run", location: .outdoor),
@@ -22,9 +21,14 @@ struct TrainingChoice: Identifiable, Hashable {
         .init(kind: .rowing, title: "Rudergerät", symbol: "figure.indoor.rowing", location: .indoor),
         .init(kind: .hiit, title: "Intervalle", symbol: "figure.highintensity.intervaltraining"),
     ]
-    static let more: [TrainingChoice] = [
+    static let ball: [TrainingChoice] = [
         .init(kind: .football, title: "Fußball", symbol: "figure.indoor.soccer", location: .outdoor),
+        .init(kind: .football, title: "Hallenfußball", symbol: "figure.indoor.soccer", location: .indoor),
+        .init(kind: .handball, title: "Handball", symbol: "figure.handball", location: .indoor),
         .init(kind: .tennis, title: "Tennis", symbol: "figure.tennis"),
+        .init(kind: .other, title: "Anderer Ballsport", symbol: "sportscourt.fill"),
+    ]
+    static let more: [TrainingChoice] = [
         .init(kind: .core, title: "Rumpf", symbol: "figure.core.training", location: .indoor),
         .init(kind: .yoga, title: "Yoga", symbol: "figure.yoga"),
         .init(kind: .mobility, title: "Beweglichkeit", symbol: "figure.flexibility"),

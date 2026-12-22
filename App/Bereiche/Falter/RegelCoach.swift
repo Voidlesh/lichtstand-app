@@ -7,6 +7,18 @@ enum CoachFrage: String, CaseIterable, Identifiable {
     case training, recovery, bedtime, week, sleep, stress, form
     var id: String { rawValue }
 
+    var symbol: String {
+        switch self {
+        case .training: "figure.run"
+        case .recovery: "sun.max.fill"
+        case .bedtime: "bed.double.fill"
+        case .week: "calendar"
+        case .sleep: "moon.stars.fill"
+        case .stress: "waveform.path"
+        case .form: "chart.line.uptrend.xyaxis"
+        }
+    }
+
     @MainActor func title(_ model: AppModel) -> String {
         switch self {
         case .training: return "Wie hart darf ich heute trainieren?"
@@ -41,36 +53,37 @@ enum RegelCoach {
 
     private static func training(_ model: AppModel) -> String {
         guard let load = model.today?.load else {
-            return "Für heute gibt es noch keinen Zielbereich. Er entsteht aus deiner Erholung und deinen letzten Belastungen, sobald Pulswerte von heute da sind."
+            return missing(model, "Für heute gibt es noch keinen Zielbereich. Er entsteht aus deiner Erholung und deinen letzten Belastungen, sobald Pulswerte von heute da sind.")
         }
-        var lines = ["Dein Zielbereich für die Belastung liegt heute bei \(n(load.targetLow)) bis \(n(load.targetHigh)). Bisher stehst du bei \(n(load.score))."]
-        if load.score < load.targetLow {
-            lines.append("Bis zum Anfang des Bereichs fehlen \(n(load.targetLow - load.score)) Punkte. Da ist Platz für Training.")
-        } else if load.score <= load.targetHigh {
-            lines.append("Du bist schon im Zielbereich. Nach oben bleiben \(n(load.targetHigh - load.score)) Punkte, also eher etwas Lockeres.")
+        // Mit den angezeigten Zahlen rechnen, damit die Abstände dazu passen.
+        let score = whole(load.score), low = whole(load.targetLow), high = whole(load.targetHigh)
+        var lines = ["Dein Zielbereich für die Belastung liegt heute bei \(low) bis \(high). Bisher stehst du bei \(score)."]
+        if score < low {
+            lines.append("Bis zum Anfang des Bereichs \(low - score == 1 ? "fehlt" : "fehlen") \(points(low - score)). Da ist Platz für Training.")
+        } else if score < high {
+            lines.append("Du bist schon im Zielbereich. Nach oben \(high - score == 1 ? "bleibt" : "bleiben") \(points(high - score)), also eher etwas Lockeres.")
+        } else if score == high {
+            lines.append("Du bist genau am oberen Ende des Zielbereichs. Für heute reicht es.")
         } else {
-            lines.append("Du bist \(n(load.score - load.targetHigh)) Punkte darüber. Für heute reicht es.")
+            lines.append("Du bist \(points(score - high)) darüber. Für heute reicht es.")
         }
         if let recovery = model.today?.recovery {
             lines.append("Deine Erholung: \(n(recovery.score)) von 100. \(KoerperText.sentence(recovery.headline))")
         } else {
             lines.append("Deine Erholung von heute fehlt, der Bereich ist deshalb ungenauer.")
         }
-        let planned = plannedToday(model)
-        if !planned.isEmpty { lines.append("Im Plan steht heute: \(planned.joined(separator: ", ")).") }
+        let units = model.plannedUnits(on: .today), completed = model.completedUnits(on: .today)
+        let remaining = units.filter { !completed.contains($0.id) }.map { "\($0.title), \($0.targetMinutes) Min." }
+        let done = units.filter { completed.contains($0.id) }.map(\.title)
+        if !done.isEmpty { lines.append("Aus deinem Plan schon erledigt: \(done.joined(separator: ", ")).") }
+        if !remaining.isEmpty { lines.append("\(done.isEmpty ? "Im Plan steht heute" : "Im Plan noch offen"):\n" + remaining.map { "• \($0)" }.joined(separator: "\n")) }
         lines.append("Bei Schmerzen oder wenn du dich krank fühlst, mach Pause, egal was die Zahlen sagen.")
         return lines.joined(separator: "\n\n")
     }
 
-    private static func plannedToday(_ model: AppModel) -> [String] {
-        guard let plan = model.activePlan, let week = plan.weekIndex(for: .today) else { return [] }
-        let weekday = (Calendar.current.component(.weekday, from: Date()) + 5) % 7 + 1   // 1 = Montag
-        return plan.weeks[week].filter { $0.weekday == weekday && !$0.isDone }.map { "\($0.title) (\($0.targetMinutes) Min.)" }
-    }
-
     private static func recovery(_ model: AppModel) -> String {
         guard let report = model.today?.recovery else {
-            return "Für heute gibt es keinen Erholungswert. Dafür braucht Lichtstand die letzte Nacht mit der Apple Watch und mindestens zwei Nächte davor als Vergleich."
+            return missing(model, "Für heute gibt es keinen Erholungswert. Dafür braucht Lichtstand die letzte Nacht mit der Apple Watch und mindestens zwei Nächte davor als Vergleich.")
         }
         var lines = ["Deine Erholung liegt bei \(n(report.score)) von 100. \(KoerperText.sentence(report.headline))"]
         // Größter Verlust: fehlende Punkte mal Anteil am Ergebnis. Ein ganz üblicher Wert bringt 58 Punkte und gilt nicht als Bremse.
@@ -82,13 +95,13 @@ enum RegelCoach {
         if let best = report.parts.filter({ $0.standing == .good }).max(by: { $0.points * $0.weight < $1.points * $1.weight }) {
             lines.append("Das stützt dich:\n" + bullet(best))
         }
-        if report.baselineCoverage < 1 { lines.append("Deine Vergleichsbasis ist erst zu \(Format.percent(report.baselineCoverage)) gefüllt. Der Wert wird mit jeder Nacht genauer.") }
+        if (report.baselineCoverage * 100).rounded() < 100 { lines.append("Deine Vergleichsbasis ist erst zu \(Format.percent(report.baselineCoverage)) gefüllt. Der Wert wird mit jeder Nacht genauer.") }
         return lines.joined(separator: "\n\n")
     }
 
     private static func bedtime(_ model: AppModel) -> String {
         guard let report = model.today?.sleep else {
-            return "Für eine Empfehlung fehlt die letzte Nacht. Trage die Apple Watch heute beim Schlafen, dann rechnet Lichtstand morgen mit."
+            return missing(model, "Für eine Empfehlung fehlt die letzte Nacht. Trage die Apple Watch heute beim Schlafen, dann rechnet Lichtstand morgen mit.")
         }
         let plan = report.tonight
         var lines = ["Geh gegen \(Format.time(plan.bedtime)) Uhr ins Bett. Dann kommst du bis \(Format.time(plan.wakeTime)) Uhr auf deinen Bedarf von \(Format.duration(plan.needMinutes)) Schlaf."]
@@ -107,7 +120,7 @@ enum RegelCoach {
                 changed.append("• \(metric.name): \(metric.differenceText(change)), jetzt im Schnitt \(metric.text(mean))")
             }
         }
-        if changed.isEmpty && same.isEmpty { return "Für einen Vergleich brauche ich aus beiden Wochen mindestens drei Tage mit Werten. So weit ist es noch nicht." }
+        if changed.isEmpty && same.isEmpty { return missing(model, "Für einen Vergleich brauche ich aus beiden Wochen mindestens drei Tage mit Werten. So weit ist es noch nicht.") }
         var lines: [String] = []
         if changed.isEmpty { lines.append("Deine letzten sieben Tage gleichen den sieben davor.") } else {
             lines.append("Die letzten sieben Tage gegenüber den sieben davor:\n" + changed.joined(separator: "\n"))
@@ -136,7 +149,7 @@ enum RegelCoach {
 
     private static func stress(_ model: AppModel) -> String {
         guard let report = model.today?.stress else {
-            return "Für heute gibt es noch keinen Stresswert. Er braucht Pulswerte von heute und mindestens zwei Nächte und Tage mit der Apple Watch als Vergleich."
+            return missing(model, "Für heute gibt es noch keinen Stresswert. Er braucht Pulswerte von heute und mindestens zwei Nächte und Tage mit der Apple Watch als Vergleich.")
         }
         var lines = ["\(KoerperText.sentence(report.headline)) Im Tagesschnitt liegst du bei \(n(report.average)) von 100, der höchste Wert war \(n(report.highest))."]
         if let current = report.current { lines.append("Zuletzt gemessen: \(n(current))" + (report.updated.map { " um \(Format.time($0)) Uhr." } ?? ".")) }
@@ -146,13 +159,24 @@ enum RegelCoach {
 
     private static func form(_ model: AppModel) -> String {
         guard let report = model.output.training else {
-            return "Für deinen Trainingsstand braucht Lichtstand mindestens 14 Tage mit drei Trainings. So weit ist es noch nicht."
+            return missing(model, "Für deinen Trainingsstand braucht Lichtstand mindestens 14 Tage mit drei Trainings. So weit ist es noch nicht.")
         }
-        var lines = [KoerperText.sentence(report.headline), "• Fitness (42 Tage): \(n(report.fitness))\n• Ermüdung (7 Tage): \(n(report.fatigue))\n• Form: \(Format.signed(report.form, digits: 0))"]
+        // Form ist Fitness minus Ermüdung und muss zu den beiden angezeigten Zahlen passen.
+        let fitness = whole(report.fitness), fatigue = whole(report.fatigue)
+        let form = Format.signed(Double(fitness - fatigue), digits: 0)
+        var lines = [KoerperText.sentence(report.headline), "• Fitness (42 Tage): \(fitness)\n• Ermüdung (7 Tage): \(fatigue)\n• Form (Fitness minus Ermüdung): \(form)"]
         if let ratio = report.ratio { lines.append("Deine letzte Woche entspricht dem \(Format.number(ratio, digits: 2))-Fachen deiner üblichen Belastung.") }
         return lines.joined(separator: "\n\n")
     }
 
+    /// Ohne Zugriff auf Apple Health ist das der Grund, nicht zu wenige Nächte.
+    private static func missing(_ model: AppModel, _ reason: String) -> String {
+        guard model.needsHealthAccess else { return reason }
+        return "Dafür fehlen mir deine Messwerte. Lichtstand darf Apple Health noch nicht lesen. Das änderst du in den Einstellungen unter „Apple Health“."
+    }
+
+    private static func whole(_ value: Double) -> Int { Int(value.rounded()) }
+    private static func points(_ count: Int) -> String { count == 1 ? "1 Punkt" : "\(count) Punkte" }
     private static func n(_ value: Double) -> String { Format.number(value) }
     private static func bullet(_ part: ScorePart) -> String { "• \(part.name): \(part.valueText)" + (part.comparison.map { ", \($0)" } ?? "") }
     private static func bullet(_ insight: JournalInsight) -> String { "• \(insight.differenceText)" }

@@ -39,6 +39,10 @@ enum TrainingText {
         return value
     }
     static func count(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many)" }
+    /// Angaben mit „·“ verbunden. Umbrochen wird nur dazwischen, nicht in „Anstrengung 7“ oder „1 Std. 30 Min.“.
+    static func joined(_ parts: [String]) -> String {
+        parts.map { $0.replacingOccurrences(of: " ", with: "\u{00A0}") }.joined(separator: " · ")
+    }
     static func sets(_ value: Double) -> String { Format.number(value, digits: value.rounded() == value ? 0 : 1) }
 
     static func clock(_ seconds: Int) -> String { String(format: "%d:%02d", max(0, seconds) / 60, max(0, seconds) % 60) }
@@ -99,6 +103,10 @@ extension TrainingPlan.Status {
 extension TrainingPlan {
     var trainingUnits: [PlannedWorkout] { weeks.flatMap { $0 } }
     var trainingLastDay: DayKey { start.adding(max(0, weeks.count * 7 - 1)) }
+    mutating func markDone(_ units: Set<UUID>) {
+        guard !units.isEmpty else { return }
+        for w in weeks.indices { for u in weeks[w].indices where units.contains(weeks[w][u].id) { weeks[w][u].isDone = true } }
+    }
     func trainingDay(week: Int, weekday: Int) -> DayKey { start.adding(week * 7 + weekday - 1) }
     /// Woche, ab der es nach einer Pause weitergeht: die letzte mit erledigten Einheiten, oder die danach, wenn dort nichts mehr offen ist.
     var trainingResumeWeek: Int {
@@ -210,6 +218,17 @@ extension AppModel {
         return plan.weeks[week].filter { $0.weekday == day.trainingWeekday }
     }
 
+    /// Erledigte Einheiten eines Tages im aktiven Plan: abgehakt oder durch ein Training belegt.
+    func completedUnits(on day: DayKey) -> Set<UUID> {
+        PlanMatching.completedUnits(plannedUnits(on: day), workouts: trainingActivities(on: day))
+    }
+
+    /// Nur der laufende Plan gleicht sich mit Trainings ab. Bei allen anderen zählt, was beim Anhalten festgehalten wurde.
+    func completedUnits(in plan: TrainingPlan) -> Set<UUID> {
+        guard plan.status == .active else { return Set(plan.trainingUnits.filter(\.isDone).map(\.id)) }
+        return PlanMatching.completedUnits(in: plan) { day in day > .today ? [] : trainingActivities(on: day) }
+    }
+
     func setUnit(_ unitID: UUID, in planID: UUID, done: Bool) {
         update(\.plans, recompute: false) { plans in
             guard let p = plans.firstIndex(where: { $0.id == planID }) else { return }
@@ -221,15 +240,24 @@ extension AppModel {
 
     /// Sichert einen Plan. Wird er aktiv, pausiert der bisher aktive.
     func savePlan(_ plan: TrainingPlan) {
-        update(\.plans, recompute: false) { plans in
-            if plan.status == .active { for i in plans.indices where plans[i].status == .active && plans[i].id != plan.id { plans[i].status = .paused } }
-            if let i = plans.firstIndex(where: { $0.id == plan.id }) { plans[i] = plan } else { plans.insert(plan, at: 0) }
-        }
+        // Hält ein Plan an, werden erkannte Einheiten fest abgehakt: Beim Fortsetzen verschieben sich seine Tage.
+        let running = activePlan, stops = running?.id == plan.id ? plan.status != .active : plan.status == .active
+        var settled: Set<UUID> = []
+        if stops, let running { settled = completedUnits(in: running) }
+        storePlan(plan, settled: settled, runningID: running?.id)
         guard plan.status == .active else { return }
         // Mitgelieferte Routinen, die der Plan braucht, aber gelöscht wurden, wiederherstellen.
         let needed = Set(plan.trainingUnits.compactMap(\.routineID)).subtracting(data.routines.map(\.id))
         let missing = StarterRoutines.all.filter { needed.contains($0.id) }
         if !missing.isEmpty { update(\.routines, recompute: false) { $0.append(contentsOf: missing) } }
+    }
+
+    private func storePlan(_ plan: TrainingPlan, settled: Set<UUID>, runningID: UUID?) {
+        update(\.plans, recompute: false) { plans in
+            if plan.status == .active { for i in plans.indices where plans[i].status == .active && plans[i].id != plan.id { plans[i].status = .paused } }
+            if let i = plans.firstIndex(where: { $0.id == plan.id }) { plans[i] = plan } else { plans.insert(plan, at: 0) }
+            if let i = plans.firstIndex(where: { $0.id == runningID }) { plans[i].markDone(settled) }
+        }
     }
 
     /// Setzt einen pausierten oder beendeten Plan in dieser Woche fort.

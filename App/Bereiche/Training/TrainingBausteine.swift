@@ -6,6 +6,7 @@ import SwiftUI
 /// Hauptknopf des Bereichs.
 struct TrainingHauptknopf: View {
     let title: String, symbol: String?, action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
     init(_ title: String, symbol: String? = nil, action: @escaping () -> Void) { self.title = title; self.symbol = symbol; self.action = action }
     var body: some View {
         Button(action: action) {
@@ -13,7 +14,7 @@ struct TrainingHauptknopf: View {
                 if let symbol { Image(systemName: symbol) }
                 Text(title)
             }
-            .font(.headline).foregroundStyle(Theme.onAccent).frame(maxWidth: .infinity, minHeight: 32)
+            .font(.headline).foregroundStyle(isEnabled ? Theme.onAccent : Theme.textSoft).frame(maxWidth: .infinity, minHeight: 32)
         }
         .buttonStyle(.glassProminent).tint(Theme.load)
     }
@@ -21,20 +22,21 @@ struct TrainingHauptknopf: View {
 
 /// Zeile mit Symbol, Titel und Unterzeile; Grundform aller Listen im Bereich.
 struct TrainingZeile<Trailing: View>: View {
-    let symbol: String, title: String, detail: String, trailing: Trailing
-    init(symbol: String, title: String, detail: String, @ViewBuilder trailing: () -> Trailing = { EmptyView() }) {
-        self.symbol = symbol; self.title = title; self.detail = detail; self.trailing = trailing()
+    let symbol: String, title: String, detail: String, detailLines: Int?, trailing: Trailing
+    init(symbol: String, title: String, detail: String, detailLines: Int? = nil, @ViewBuilder trailing: () -> Trailing = { EmptyView() }) {
+        self.symbol = symbol; self.title = title; self.detail = detail; self.detailLines = detailLines; self.trailing = trailing()
     }
     var body: some View {
         HStack(spacing: Theme.Space.m) {
-            Image(systemName: symbol).font(.body).foregroundStyle(Theme.load).frame(width: 36, height: 44)
+            Image(systemName: symbol).font(.body).foregroundStyle(Theme.load).dynamicTypeSize(...DynamicTypeSize.xLarge).frame(width: 36, height: 44)
                 .background(ArchShape().fill(Theme.cardStrong)).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.medium)).foregroundStyle(Theme.text)
-                if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Theme.textSoft) }
+                if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Theme.textSoft).lineLimit(detailLines) }
             }
             .multilineTextAlignment(.leading)
-            Spacer(minLength: Theme.Space.s)
+            // Ein Spacer daneben nähme dem Text die halbe Breite weg.
+            .frame(maxWidth: .infinity, alignment: .leading)
             trailing
         }
         .frame(minHeight: 44).contentShape(.rect)
@@ -197,10 +199,15 @@ struct TrainingVerlauf: View {
                 .foregroundStyle(Theme.load).symbolSize(28)
         }
         .chartYScale(domain: .automatic(includesZero: false))
-        .trainingAxes()
+        .dateAxis(period).trainingValueAxis()
         .frame(height: 160)
         .accessibilityLabel("\(name) im Verlauf")
         .accessibilityValue(summary)
+    }
+
+    private var period: ClosedRange<Date> {
+        let dates = samples.map(\.date), first = dates.min() ?? Date(), last = dates.max() ?? first
+        return first...max(last, first.addingTimeInterval(86_400))
     }
 
     private var summary: String {
@@ -210,15 +217,9 @@ struct TrainingVerlauf: View {
 }
 
 extension View {
-    /// Achsen mit wenigen, deutsch beschrifteten Marken.
-    func trainingAxes() -> some View {
-        chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) { (_: AxisValue) in
-                AxisGridLine().foregroundStyle(Theme.line)
-                AxisValueLabel(format: Date.FormatStyle(locale: TrainingText.german).day().month(.abbreviated)).foregroundStyle(Theme.textFaint)
-            }
-        }
-        .chartYAxis {
+    /// Werteachse mit wenigen Marken. Die Zeitachse kommt aus `Diagrammachsen`.
+    func trainingValueAxis() -> some View {
+        chartYAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { (_: AxisValue) in
                 AxisGridLine().foregroundStyle(Theme.line)
                 AxisValueLabel().foregroundStyle(Theme.textFaint)

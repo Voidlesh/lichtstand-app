@@ -46,7 +46,7 @@ struct PlaeneView: View {
     }
     private func progress(_ plan: TrainingPlan) -> String {
         let units = plan.trainingUnits
-        return "\(units.filter(\.isDone).count) von \(TrainingText.count(units.count, "Einheit", "Einheiten")) erledigt"
+        return "\(model.completedUnits(in: plan).count) von \(TrainingText.count(units.count, "Einheit", "Einheiten")) erledigt"
     }
     static func empty() -> TrainingPlan { TrainingPlan(name: "", start: DayKey.today.trainingMonday, weeks: [[]]) }
 }
@@ -116,11 +116,12 @@ struct PlanWochen: View {
     let plan: TrainingPlan, isInteractive: Bool
 
     var body: some View {
+        let completed = isInteractive ? model.completedUnits(in: plan) : []
         ForEach(Array(plan.weeks.enumerated()), id: \.offset) { index, week in
             SectionHeader("Woche \(index + 1)") { if isInteractive { Text(dates(index)) } }
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 if week.isEmpty { Text("Keine Einheiten").font(.subheadline).foregroundStyle(Theme.textSoft) }
-                ForEach(week.sorted { $0.weekday < $1.weekday }) { unit in row(unit, week: index) }
+                ForEach(week.sorted { $0.weekday < $1.weekday }) { unit in row(unit, isCompleted: completed.contains(unit.id)) }
             }
             .glassCard()
         }
@@ -130,21 +131,32 @@ struct PlanWochen: View {
         "\(TrainingText.shortDate(plan.trainingDay(week: index, weekday: 1).start())) bis \(TrainingText.shortDate(plan.trainingDay(week: index, weekday: 7).start()))"
     }
 
-    private func row(_ unit: PlannedWorkout, week: Int) -> some View {
-        TrainingZeile(symbol: unit.kind.symbol, title: unit.title, detail: "\(TrainingText.weekday(unit.weekday)) · \(Format.duration(Double(unit.targetMinutes)))") {
-            if isInteractive { PlanHaken(unit: unit, planID: plan.id) }
+    private func row(_ unit: PlannedWorkout, isCompleted: Bool) -> some View {
+        TrainingZeile(symbol: unit.kind.symbol, title: unit.title, detail: TrainingText.joined([TrainingText.weekday(unit.weekday), Format.duration(Double(unit.targetMinutes))])) {
+            if isInteractive { PlanHaken(unit: unit, planID: plan.id, isCompleted: isCompleted) }
         }
     }
 }
 
-/// Einheit von Hand als erledigt markieren.
+/// Einheit von Hand als erledigt markieren. Hat ein Training sie schon erledigt, steht der Haken fest.
 struct PlanHaken: View {
     @Environment(AppModel.self) private var model
-    let unit: PlannedWorkout, planID: UUID
+    let unit: PlannedWorkout, planID: UUID, isCompleted: Bool
+
     var body: some View {
+        if isCompleted, !unit.isDone {
+            mark(true).accessibilityElement().accessibilityLabel("\(unit.title) durch ein Training erledigt")
+        } else { button }
+    }
+
+    private func mark(_ isOn: Bool) -> some View {
+        Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(isOn ? Theme.good : Theme.textFaint)
+            .frame(width: 44, height: 44).contentShape(.rect)
+    }
+
+    private var button: some View {
         Button { model.setUnit(unit.id, in: planID, done: !unit.isDone) } label: {
-            Image(systemName: unit.isDone ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(unit.isDone ? Theme.good : Theme.textFaint)
-                .frame(width: 44, height: 44).contentShape(.rect)
+            mark(unit.isDone)
         }
         .buttonStyle(.plain).sensoryFeedback(.selection, trigger: unit.isDone)
         .accessibilityLabel("\(unit.title) erledigt").accessibilityAddTraits(unit.isDone ? .isSelected : [])
@@ -179,14 +191,14 @@ struct PlanDetailView: View {
     }
 
     private func content(_ plan: TrainingPlan) -> some View {
-        let units = plan.trainingUnits, done = units.filter(\.isDone).count
+        let units = plan.trainingUnits, done = model.completedUnits(in: plan).count
         return VStack(alignment: .leading, spacing: Theme.Space.l) {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 Text(plan.name).font(.pageTitle).foregroundStyle(Theme.text)
                 if !plan.goal.isEmpty { Text(plan.goal).foregroundStyle(Theme.textSoft) }
             }
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                HStack {
+                TileGrid {
                     StatTile("Status", value: plan.status.trainingName)
                     StatTile("Erledigt", value: "\(done) / \(units.count)")
                 }
@@ -206,7 +218,7 @@ struct PlanDetailView: View {
                 Button("Pausieren", systemImage: "pause.fill") { var next = plan; next.status = .paused; model.savePlan(next) }
                 Button("Beenden", systemImage: "flag.checkered") { asksFinish = true }
             }
-            .buttonStyle(.glass)
+            .buttonStyle(.glass).controlSize(.large)
         case .paused: startButton("Fortsetzen", plan)
         case .draft: startButton("Plan starten", plan)
         case .finished: startButton("Von vorn beginnen", plan)
@@ -286,7 +298,7 @@ struct PlanEditor: View {
             }
             .foregroundStyle(Theme.text).glassCard()
             ForEach(draft.weeks.indices, id: \.self) { index in week(index) }
-            Button("Woche hinzufügen", systemImage: "plus") { draft.weeks.append([]) }.buttonStyle(.glass).frame(maxWidth: .infinity).disabled(draft.weeks.count >= 52)
+            Button("Woche hinzufügen", systemImage: "plus") { draft.weeks.append([]) }.buttonStyle(.glass).controlSize(.large).frame(maxWidth: .infinity).disabled(draft.weeks.count >= 52)
             Text("Tage ohne Einheit sind Ruhetage.").font(.footnote).foregroundStyle(Theme.textSoft)
         }
     }

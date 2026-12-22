@@ -22,6 +22,30 @@ public struct ArchShape: InsettableShape {
     public func inset(by amount: CGFloat) -> ArchShape { var c = self; c.inset += amount; return c }
 }
 
+/// Inhalt vor einem Lichtstand: schlägt an der Füllkante um, hell vor der Nacht und dunkel vor dem Licht. `level` 0…1 ist die Füllhöhe.
+public struct TwoTone<Content: View>: View {
+    let level: Double, content: (Color) -> Content
+    public init(level: Double, @ViewBuilder content: @escaping (Color) -> Content) { self.level = level; self.content = content }
+    public var body: some View {
+        ZStack {
+            layer(Theme.text).mask { LevelShape(level: level, isLit: false) }
+            layer(Theme.onAccent).mask { LevelShape(level: level, isLit: true) }.accessibilityHidden(true)
+        }
+    }
+    private func layer(_ tone: Color) -> some View { content(tone).frame(maxWidth: .infinity, maxHeight: .infinity) }
+}
+
+/// Der Teil eines Fensters unter (`isLit`) oder über der Füllkante.
+private struct LevelShape: Shape {
+    var level: Double
+    let isLit: Bool
+    var animatableData: Double { get { level } set { level = newValue } }
+    func path(in rect: CGRect) -> Path {
+        let edge = rect.maxY - rect.height * min(max(level, 0), 1)
+        return Path(CGRect(x: rect.minX, y: isLit ? edge : rect.minY, width: rect.width, height: isLit ? rect.maxY - edge : edge - rect.minY))
+    }
+}
+
 /// Zeigt einen Wert 0…100 als Lichtstand in einem Bogenfenster.
 /// `target` zeichnet zwei Marken am Rahmen (z. B. Zielbereich der Belastung).
 public struct LightWindow: View {
@@ -38,7 +62,7 @@ public struct LightWindow: View {
             let h = geo.size.height, w = geo.size.width
             ZStack(alignment: .bottom) {
                 ArchShape().fill(Theme.card)
-                LinearGradient(colors: [color.opacity(0.95), color.opacity(0.42)], startPoint: .top, endPoint: .bottom)
+                Theme.light(color)
                     .frame(height: h * shown / 100)
                     .overlay(alignment: .top) {
                         Rectangle().fill(Color.white.opacity(shown > 0 ? 0.75 : 0)).frame(height: max(1, w * 0.012)).shadow(color: color, radius: w * 0.08)
@@ -50,13 +74,7 @@ public struct LightWindow: View {
                         .overlay(alignment: .bottom) { mark }
                         .frame(height: max(3, high - low)).offset(y: -low)
                 }
-                if showsNumber {
-                    Text(value.map { "\(Int($0.rounded()))" } ?? "–")
-                        .font(.figure(w * 0.42)).foregroundStyle(Theme.text)
-                        .shadow(color: Theme.night.opacity(0.85), radius: w * 0.05)
-                        .contentTransition(.numericText())
-                        .frame(maxHeight: .infinity).minimumScaleFactor(0.6).lineLimit(1)
-                }
+                if showsNumber { TwoTone(level: shown / 100) { number($0, width: w) } }
             }
             .clipShape(ArchShape())
             .overlay(ArchShape().strokeBorder(LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.08)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
@@ -65,6 +83,13 @@ public struct LightWindow: View {
         .onChange(of: value) { update(animated: true) }
         .accessibilityElement(children: .ignore)
         .accessibilityValue(value.map { "\(Int($0.rounded())) von 100" } ?? "keine Daten")
+    }
+
+    private func number(_ tone: Color, width: CGFloat) -> some View {
+        Text(value.map { "\(Int($0.rounded()))" } ?? "–")
+            .font(.figure(width * 0.42)).foregroundStyle(tone)
+            .contentTransition(.numericText())
+            .lineLimit(1).minimumScaleFactor(0.6)
     }
 
     private var mark: some View { Rectangle().fill(Color.white.opacity(0.7)).frame(height: 1.5) }

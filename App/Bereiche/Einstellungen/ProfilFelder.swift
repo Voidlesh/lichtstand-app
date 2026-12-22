@@ -2,7 +2,7 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-// Eingabefelder für das Profil, gemeinsam benutzt von Onboarding und Einstellungen.
+// Formularteile für alle Blätter und die Felder des Profils (Onboarding und Einstellungen).
 
 /// Geburtsdatum, das auch fehlen darf.
 struct GeburtsdatumFeld: View {
@@ -14,28 +14,33 @@ struct GeburtsdatumFeld: View {
     var body: some View {
         if let current = date {
             DatePicker("Geburtsdatum", selection: Binding(get: { current }, set: { date = $0 }), in: range, displayedComponents: .date)
+                .foregroundStyle(Theme.text)
                 .environment(\.locale, Locale(identifier: "de_DE"))
-            Button("Geburtsdatum entfernen", role: .destructive) { date = nil }.font(.footnote)
+                .formularZeile()
+            Button(role: .destructive) { date = nil } label: {
+                Text("Geburtsdatum entfernen").font(.footnote).foregroundStyle(Theme.attention).frame(minHeight: 44).contentShape(.rect)
+            }
+            .formularZeile()
         } else {
             Button { date = Self.suggestion } label: {
                 HStack {
                     Text("Geburtsdatum").foregroundStyle(Theme.text)
                     Spacer()
-                    Text("Eintragen")
+                    Text("Eintragen").foregroundStyle(Theme.recovery)
                 }
+                .frame(minHeight: 44).contentShape(.rect)
             }
+            .formularZeile()
         }
     }
 }
 
 struct GeschlechtFeld: View {
     @Binding var sex: Sex
+    private static let options: [(value: Sex, name: String)] = [(.female, "Weiblich"), (.male, "Männlich"), (.unspecified, "Keine Angabe")]
+
     var body: some View {
-        Picker("Biologisches Geschlecht", selection: $sex) {
-            Text("Weiblich").tag(Sex.female)
-            Text("Männlich").tag(Sex.male)
-            Text("Keine Angabe").tag(Sex.unspecified)
-        }
+        MenueFeld(title: "Biologisches Geschlecht", selection: $sex, options: Self.options)
     }
 }
 
@@ -63,6 +68,7 @@ struct ZahlFeld: View {
                     .font(.footnote).foregroundStyle(Theme.attention)
             }
         }
+        .formularZeile()
         .contentShape(.rect)
         .onTapGesture { isFocused = true }
         .onAppear { text = value.map { Format.number($0, digits: $0.rounded() == $0 ? 0 : 1).replacingOccurrences(of: ".", with: "") } ?? "" }
@@ -80,7 +86,56 @@ struct ZahlFeld: View {
     }
 }
 
+/// Auswahl aus wenigen Werten. Anders als der `Picker` von iOS ist die ganze Zeile antippbar und mindestens 44 Punkt hoch.
+struct MenueFeld<Value: Hashable>: View {
+    let title: String
+    @Binding var selection: Value
+    let options: [(value: Value, name: String)]
+    @Environment(\.isEnabled) private var isEnabled
+
+    private var current: String { options.first { $0.value == selection }?.name ?? "–" }
+
+    var body: some View {
+        Menu {
+            Picker(title, selection: $selection) {
+                ForEach(options, id: \.value) { option in Text(option.name).tag(option.value) }
+            }
+        } label: {
+            HStack(spacing: Theme.Space.s) {
+                Text(title).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
+                Spacer(minLength: Theme.Space.s)
+                MenueWert(text: current)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(.rect)
+        }
+        .opacity(isEnabled ? 1 : 0.6)
+        .accessibilityLabel(title)
+        .accessibilityValue(current)
+        .formularZeile()
+    }
+}
+
+/// Gewählter Wert mit dem Zeichen für ein Auswahlmenü.
+struct MenueWert: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(text).multilineTextAlignment(.trailing)
+            Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.medium)).accessibilityHidden(true)
+        }
+        .foregroundStyle(Theme.recovery)
+    }
+}
+
 extension View {
+    /// Zeile mit 44 Punkt Trefferfläche, ohne dass sie höher wird als eine normale Formularzeile.
+    func formularZeile() -> some View {
+        self.frame(minHeight: 44)
+            .listRowInsets(EdgeInsets(top: Theme.Space.xs, leading: Theme.Space.l, bottom: Theme.Space.xs, trailing: Theme.Space.l))
+    }
+
     /// Einheitliches Aussehen aller Formularseiten.
     func lichtForm(_ glow: Color = Theme.recovery) -> some View {
         self.scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively).nightBackground(glow, strength: 0.14)

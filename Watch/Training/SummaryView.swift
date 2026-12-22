@@ -67,8 +67,8 @@ private struct EffortView: View {
         VStack(spacing: 6) {
             Text("Wie anstrengend?").font(.system(.headline, design: .serif)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
             HStack(spacing: Theme.Space.m) {
-                ArchMeter(fraction: Double(level) / 10, color: Theme.load) {
-                    Text("\(level)").font(.figure(32)).foregroundStyle(Theme.text).shadow(color: Theme.night.opacity(0.85), radius: 4)
+                ArchMeter(fraction: Double(level) / 10, color: Theme.load) { tone in
+                    Text("\(level)").font(.figure(32)).foregroundStyle(tone)
                 }.frame(width: 70)
                 Text(WatchText.effort(level)).font(.footnote).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, alignment: .leading)
             }

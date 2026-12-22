@@ -25,6 +25,7 @@ struct EssenBarcodeView: View {
                 manualEntry
             }
             .padding(Theme.Space.l)
+            .nightBackground(strength: 0.14)
             .navigationTitle("Barcode")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
@@ -65,9 +66,11 @@ struct EssenBarcodeView: View {
         HStack {
             TextField("Nummer eingeben", text: $manual)
                 .keyboardType(.numberPad)
-                .textFieldStyle(.roundedBorder)
+                .foregroundStyle(Theme.text)
+                .padding(.horizontal, Theme.Space.l)
                 .frame(minHeight: 44)
-            Button("Suchen") { start(manual.trimmingCharacters(in: .whitespaces)) }
+                .background(Theme.cardStrong, in: Capsule())
+            Button { start(manual.trimmingCharacters(in: .whitespaces)) } label: { Text("Suchen").frame(minHeight: 30) }
                 .buttonStyle(.glass)
                 .disabled(manual.trimmingCharacters(in: .whitespaces).count < 8)
         }

@@ -18,28 +18,32 @@ jobs:
       - run: Scripts/pruefe.sh
       - run: Scripts/kern.sh
   app:
-    name: App, Watch und Widgets (macOS)
+    name: App, Watch und Widgets (macOS, ${{ matrix.teil }})
     if: github.event_name != 'workflow_dispatch' || inputs.app
     runs-on: macos-26
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { teil: [Ablauf, Bilder] }      # nebeneinander, sonst dauert die Bedienung im Simulator eine halbe Stunde
     steps:
       - uses: actions/checkout@v5
       - name: Bauen
         run: |
           set -o pipefail; xcodebuild -version
           xcodebuild build-for-testing -IDEBuildingContinueBuildingAfterErrors=YES -project Lichtstand.xcodeproj -scheme Lichtstand -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 > xcodebuild.log 2>&1 \
+            -derivedDataPath build CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 > xcodebuild.log 2>&1 \
             || { grep -E "error:|\*\*" xcodebuild.log | sort -u | head -200; exit 1; }
           tail -3 xcodebuild.log
+          grep -E "\.swift:[0-9]+:[0-9]+: warning:" xcodebuild.log | sed "s#$PWD/##" | sort -u | head -60 || true
       - name: Watch-Bilder
-        if: "!cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
+        if: "matrix.teil == 'Ablauf' && !cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
         run: Scripts/bilder.sh build/Build/Products bilder
       - name: Oberfläche bedienen
         if: "!cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
-        run: Scripts/uitests.sh build bilder
+        run: Scripts/uitests.sh build bilder "LichtstandUITests/${{ matrix.teil }}Tests"
       - if: always()
         uses: actions/upload-artifact@v5
-        with: { name: bilder, path: bilder, retention-days: 7, if-no-files-found: ignore }
+        with: { name: "bilder-${{ matrix.teil }}", path: bilder, retention-days: 7, if-no-files-found: ignore }
       - if: always()
         uses: actions/upload-artifact@v5
-        with: { name: projekt, path: "xcodebuild.log\nuitests.log", retention-days: 3 }
+        with: { name: "projekt-${{ matrix.teil }}", path: "xcodebuild.log\nuitests.log", retention-days: 3 }

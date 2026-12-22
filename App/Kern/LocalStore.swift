@@ -59,6 +59,7 @@ actor LocalStore {
         Slot("plaene", "Trainingspläne", \.plans),
         Slot("nachgetragen", "Nachgetragene Trainings", \.manualWorkouts),
         Slot("anstrengung", "Anstrengung", \.efforts),
+        Slot("messwerte", "Getränke und Gewicht", \.localValues),
     ]
     /// Zuletzt gelesener oder geschriebener Inhalt je Datei.
     private var written: [String: Data] = [:]

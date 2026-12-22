@@ -303,11 +303,11 @@ extension HealthGateway {
 
     // MARK: Hilfen
 
-    /// „Keine Daten“ und „noch nie gefragt“ sind leere Ergebnisse, alles andere ein verständlicher Fehler.
+    /// „Keine Daten“ und „kein Zugriff“ sind je Datenart leere Ergebnisse, alles andere ein verständlicher Fehler.
     func orEmpty<Value>(_ empty: Value, _ work: () async throws -> Value) async throws -> Value {
         do { return try await work() }
-        catch let error as HKError where error.code == .errorNoData || error.code == .errorAuthorizationNotDetermined { return empty }
-        catch { throw HealthProblem.translate(error) }
+        catch let error as HKError where error.code == .errorNoData || HealthProblem.isMissingAccess(error) { return empty }
+        catch { throw HealthProblem.translate(error, while: .reading) }
     }
 
     private static func median(_ values: [Double]) -> Double? {

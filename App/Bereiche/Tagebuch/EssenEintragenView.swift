@@ -36,15 +36,19 @@ struct EssenEintragenView: View {
     var body: some View {
         NavigationStack {
             List {
-                actions
-                localSections
-                if !trimmed.isEmpty { onlineSection }
-                Section {
-                    Text("Onlinesuche und Barcodes: Open Food Facts (Open Database License).")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.textFaint)
+                Group {
+                    actions
+                    localSections
+                    if !trimmed.isEmpty { onlineSection }
+                    Section {
+                        Text("Onlinesuche und Barcodes: Open Food Facts (Open Database License).")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.textFaint)
+                    }
                 }
+                .listRowBackground(Theme.card)
             }
+            .lichtForm()
             .navigationTitle("Essen eintragen")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Lebensmittel suchen")
@@ -76,19 +80,17 @@ struct EssenEintragenView: View {
                     showOwn = false
                 }
             }
-            .tagebuchHinweis($hint)
         }
+        .tagebuchHinweis($hint)
     }
 
     private var actions: some View {
         Section {
-            Picker("Mahlzeit", selection: $slot) {
-                ForEach(MealSlot.allCases, id: \.self) { Text($0.name).tag($0) }
-            }
+            MenueFeld(title: "Mahlzeit", selection: $slot, options: MealSlot.allCases.map { ($0, $0.name) })
             Button("Barcode scannen", systemImage: "barcode.viewfinder") { showScanner = true }
             Button("Eigenes Lebensmittel anlegen", systemImage: "square.and.pencil") { showOwn = true }
         } footer: {
-            Text("Eintrag für \(TagebuchDatum.title(day))")
+            Text("Eintrag für \(TagebuchDatum.inSentence(day))")
         }
     }
 
@@ -156,6 +158,7 @@ struct EssenEintragenView: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .formularZeile()
         }
     }
 

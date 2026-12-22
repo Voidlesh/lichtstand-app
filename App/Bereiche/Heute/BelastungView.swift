@@ -10,13 +10,13 @@ struct BelastungView: View {
         let workouts = model.record(model.selectedDay)?.workouts ?? []
         DetailPage(title: "Belastung", glow: Theme.load) {
             if let load = model.selected?.load {
-                DetailHero(label: "Belastung", value: load.score, color: Theme.load, word: HeuteText.loadWord(load), wordColor: Theme.color(load.standing),
-                           headline: load.headline, target: min(load.targetLow, load.targetHigh)...max(load.targetLow, load.targetHigh))
+                DetailHero(label: "Belastung", value: load.score, color: Theme.load, headline: load.headline, standing: load.standing,
+                           target: min(load.targetLow, load.targetHigh)...max(load.targetLow, load.targetHigh))
                 Text("Zielbereich: \(Format.number(load.targetLow)) bis \(Format.number(load.targetHigh))")
                     .font(.subheadline).foregroundStyle(Theme.textSoft)
                 LoadCurve(load: load, day: model.selectedDay)
                 ShareSection(load: load)
-                ZoneSection(minutes: load.zoneMinutes)
+                ZoneSection(minutes: load.zoneMinutes, workouts: workouts)
             } else {
                 EmptyNote(symbol: "flame", title: "Keine Belastung berechnet", text: "Dafür braucht Lichtstand Puls, Schritte oder ein Training von diesem Tag.")
             }
@@ -102,9 +102,9 @@ private struct LoadCurve: View {
             }
             selectionMark(pick)
         }
-        .chartXScale(domain: day.interval).chartYScale(domain: 0...100)
+        .chartYScale(domain: 0...100)
         .chartXSelection(value: $selection)
-        .hourAxis().valueAxis([0, 50, 100])
+        .hourAxis(day.interval).valueAxis([0, 50, 100])
         .frame(height: 200)
         .sensoryFeedback(.selection, trigger: pick?.date)
         .chartSummary("Belastung im Tagesverlauf, zuletzt \(Format.number(load.score)), Ziel \(Format.number(load.targetLow)) bis \(Format.number(load.targetHigh))")
@@ -163,14 +163,24 @@ private struct ShareSection: View {
 }
 
 private struct ZoneSection: View {
-    let minutes: [Double]
+    let minutes: [Double], workouts: [Workout]
     private let names = ["sehr locker", "locker", "zügig", "hart", "maximal"]
+
+    /// Nennt den Grund, wenn es ein Training gab, aber keine Zonen.
+    private var emptyText: String {
+        guard !workouts.isEmpty, workouts.allSatisfy(\.heartRate.isEmpty) else { return "An diesem Tag ist keine Zeit in Pulszonen aufgezeichnet." }
+        let single = workouts.count == 1
+        if workouts.allSatisfy(\.isManual) {
+            return "\(single ? "Dein Training wurde" : "Deine Trainings wurden") ohne Uhr eingetragen. Ohne Pulsmessung gibt es keine Zonen, für die Belastung zählen Dauer und Anstrengung."
+        }
+        return "Zu \(single ? "deinem Training" : "deinen Trainings") gibt es keine Pulsmessung, deshalb fehlen die Zonen."
+    }
 
     var body: some View {
         let longest = minutes.max() ?? 0
         CardSection(title: "Zeit in Pulszonen") {
             if longest <= 0 {
-                Text("An diesem Tag ist keine Zeit in Pulszonen aufgezeichnet.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text(emptyText).font(.subheadline).foregroundStyle(Theme.textSoft)
             } else {
                 ForEach(Array(minutes.prefix(5).enumerated()), id: \.offset) { (index: Int, value: Double) in
                     VStack(alignment: .leading, spacing: 6) {

@@ -8,6 +8,7 @@ struct TagebuchVerwaltenView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showNew = false
     @State private var pendingDelete: JournalTag?
+    @ScaledMetric(relativeTo: .body) private var symbolWidth = 28.0
 
     var body: some View {
         NavigationStack {
@@ -25,10 +26,13 @@ struct TagebuchVerwaltenView: View {
                 } footer: {
                     Text("Ziehe die Griffe, um die Reihenfolge zu ändern. Löschen kannst du nur eigene Einträge.")
                 }
+                .listRowBackground(Theme.card)
                 Section {
                     Button("Eigenen Eintrag anlegen", systemImage: "plus") { showNew = true }
                 }
+                .listRowBackground(Theme.card)
             }
+            .lichtForm(Theme.sleep)
             .environment(\.editMode, .constant(.active))
             .navigationTitle("Einträge verwalten")
             .navigationBarTitleDisplayMode(.inline)
@@ -48,7 +52,7 @@ struct TagebuchVerwaltenView: View {
 
     private func row(_ tag: JournalTag) -> some View {
         HStack(spacing: Theme.Space.m) {
-            Image(systemName: tag.symbol).foregroundStyle(tag.isActive ? Theme.sleep : Theme.textFaint).frame(width: 24).accessibilityHidden(true)
+            Image(systemName: tag.symbol).foregroundStyle(tag.isActive ? Theme.sleep : Theme.textFaint).frame(width: symbolWidth).accessibilityHidden(true)
             Text(tag.name).foregroundStyle(tag.isActive ? Theme.text : Theme.textFaint)
             Spacer(minLength: 0)
             Button {
@@ -110,24 +114,23 @@ private struct TagebuchNeuView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Name") { TextField("zum Beispiel Sauna", text: $name) }
-                Section("Symbol") { symbolGrid }
+                Section("Name") { TextField("zum Beispiel Sauna", text: $name) }.listRowBackground(Theme.card)
+                Section("Symbol") { symbolGrid }.listRowBackground(Theme.card)
                 Section("Art") {
-                    Picker("Art", selection: $kind) {
-                        ForEach(TagebuchArt.allCases) { Text($0.rawValue).tag($0) }
-                    }
+                    MenueFeld(title: "Art", selection: $kind, options: TagebuchArt.allCases.map { ($0, $0.rawValue) })
                     if kind == .amount {
                         HStack {
                             Text("Einheit")
                             TextField("Stück", text: $unit).multilineTextAlignment(.trailing)
                         }
+                        .formularZeile()
                         TagebuchZahlFeld(title: "Schrittweite", unit: unit, text: $stepText)
                     }
-                    Picker("Tageszeit", selection: $daypart) {
-                        ForEach(JournalTag.Daypart.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
+                    MenueFeld(title: "Tageszeit", selection: $daypart, options: JournalTag.Daypart.allCases.map { ($0, $0.title) })
                 }
+                .listRowBackground(Theme.card)
             }
+            .lichtForm(Theme.sleep)
             .navigationTitle("Neuer Eintrag")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

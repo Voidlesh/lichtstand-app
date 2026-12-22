@@ -33,7 +33,8 @@ enum HeuteText {
     }
     static func loadWord(_ report: LoadReport?) -> String {
         guard let report else { return "keine Daten" }
-        return switch report.standing { case .good: "im Ziel"; case .okay: "unter Ziel"; case .attention: "über Ziel"; case .unknown: "noch unklar" }
+        guard report.standing != .unknown else { return "noch unklar" }
+        return switch report.targetPosition { case .below: "unter Ziel"; case .within: "im Ziel"; case .above: "über Ziel" }
     }
 }
 
@@ -89,7 +90,7 @@ struct DaySwitcher: View {
                 Text(HeuteText.longDay(model.selectedDay))
                     .font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, Theme.Space.xs).frame(minHeight: 44).contentShape(Rectangle())
+                    .padding(.horizontal, Theme.Space.xs).padding(.vertical, Theme.Space.s).frame(minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityHint("Öffnet den Kalender")
@@ -154,6 +155,33 @@ struct LoadFailureNote: View {
     }
 }
 
+/// Einladung, Apple Health zu verbinden, solange noch nie danach gefragt wurde.
+struct HealthAccessCard: View {
+    @Environment(AppModel.self) private var model
+    @State private var isAsking = false
+
+    var body: some View {
+        VStack(spacing: Theme.Space.m) {
+            Image(systemName: "heart.text.clipboard").font(.title).foregroundStyle(Theme.recovery).accessibilityHidden(true)
+            Text("Apple Health verbinden").font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            Text("Lichtstand liest Schlaf, Puls und Bewegung und berechnet daraus deine Werte für jeden Tag.")
+                .font(.subheadline).foregroundStyle(Theme.textSoft)
+            Button(action: ask) {
+                Text("Zugriff erlauben").font(.headline).foregroundStyle(Theme.onAccent).frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .buttonStyle(.glassProminent).tint(Theme.recovery).disabled(isAsking)
+            .padding(.top, Theme.Space.xs)
+        }
+        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity).glassCard(padding: Theme.Space.xl)
+    }
+
+    private func ask() {
+        isAsking = true
+        Task { await model.requestHealthAccess(); isAsking = false }
+    }
+}
+
 struct DetailPage<Content: View>: View {
     let title: String, glow: Color
     @ViewBuilder let content: () -> Content
@@ -175,8 +203,17 @@ struct DetailPage<Content: View>: View {
 
 /// Großes Fenster mit Einordnung und einem Satz.
 struct DetailHero: View {
-    let label: String, value: Double?, color: Color, word: String?, wordColor: Color, headline: String
+    let label: String, value: Double?, color: Color, headline: String
+    /// Zusatz über der Überschrift, nur wenn er etwas anderes sagt als sie.
+    var word: String?
+    var wordColor = Theme.text
+    /// Zeigt gut oder auffällig als farbiges Zeichen. Die Worte dazu stehen in der Überschrift.
+    var standing = Standing.okay
     var target: ClosedRange<Double>?
+
+    private var sign: String? {
+        switch standing { case .good: "checkmark.circle.fill"; case .attention: "exclamationmark.circle.fill"; case .okay, .unknown: nil }
+    }
 
     var body: some View {
         VStack(spacing: Theme.Space.l) {
@@ -184,6 +221,7 @@ struct DetailHero: View {
                 .frame(width: 168, height: 226)
                 .accessibilityLabel(label)
             VStack(spacing: Theme.Space.s) {
+                if let sign { Image(systemName: sign).font(.title3).foregroundStyle(Theme.color(standing)).accessibilityHidden(true) }
                 if let word { Text(word).font(.subheadline.weight(.semibold)).foregroundStyle(wordColor) }
                 Text(headline).font(.sectionTitle).foregroundStyle(Theme.text)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
@@ -231,8 +269,13 @@ struct MeaningSection: View {
 
 struct TileGrid<Content: View>: View {
     @ViewBuilder let content: () -> Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var columns: [GridItem] {
+        [GridItem(typeSize.isAccessibilitySize ? .flexible() : .adaptive(minimum: 130), spacing: Theme.Space.l, alignment: .topLeading)]
+    }
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: Theme.Space.l, alignment: .topLeading)], alignment: .leading, spacing: Theme.Space.l) { content() }
+        LazyVGrid(columns: columns, alignment: .leading, spacing: Theme.Space.l) { content() }
     }
 }
 
@@ -244,7 +287,7 @@ struct ChartReadout: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(caption).font(.footnote).foregroundStyle(Theme.textSoft)
-            Text(value).font(.figure(24, relativeTo: .title2)).foregroundStyle(Theme.text)
+            Text(value).scaledFigure(24).foregroundStyle(Theme.text)
                 .contentTransition(.numericText()).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -263,44 +306,6 @@ func selectionMark(_ sample: Sample?) -> some ChartContent {
 }
 
 extension View {
-    /// Achse für einen Tagesverlauf: ganze Stunden, ruhige Linien.
-    func hourAxis(every hours: Int = 6) -> some View {
-        chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: hours)) { value in
-                AxisGridLine().foregroundStyle(Theme.line)
-                AxisValueLabel {
-                    if let date = value.as(Date.self) {
-                        Text("\(Calendar.current.component(.hour, from: date)) Uhr").font(.caption2).foregroundStyle(Theme.textFaint)
-                    }
-                }
-            }
-        }
-    }
-
-    func dayAxis(every days: Int) -> some View {
-        chartXAxis {
-            AxisMarks(values: .stride(by: .day, count: days)) { value in
-                AxisValueLabel(centered: days == 1) {
-                    if let date = value.as(Date.self) {
-                        Text(date.formatted(Date.FormatStyle(locale: HeuteText.locale).day().month(.defaultDigits)))
-                            .font(.caption2).foregroundStyle(Theme.textFaint)
-                    }
-                }
-            }
-        }
-    }
-
-    func valueAxis(_ values: [Double], label: @escaping (Double) -> String = { Format.number($0) }) -> some View {
-        chartYAxis {
-            AxisMarks(position: .trailing, values: values) { value in
-                AxisGridLine().foregroundStyle(Theme.line)
-                AxisValueLabel {
-                    if let number = value.as(Double.self) { Text(label(number)).font(.caption2).foregroundStyle(Theme.textFaint) }
-                }
-            }
-        }
-    }
-
     /// Dichte Kurven liest VoiceOver als einen Satz vor statt als hunderte Einzelpunkte.
     func chartSummary(_ text: String) -> some View {
         accessibilityElement(children: .ignore).accessibilityLabel(text)
@@ -335,9 +340,8 @@ struct TwoWeekSection: View {
         if let metric {
             NavigationLink { VerlaufView(metric: metric) } label: {
                 HStack(spacing: Theme.Space.xs) { Text("Mehr"); Image(systemName: "chevron.right").font(.caption.weight(.semibold)) }
-                    .frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).accessibilityLabel("Längeren Verlauf öffnen")
+            .accessibilityLabel("Längeren Verlauf öffnen")
         }
     }
 
@@ -370,10 +374,9 @@ struct TwoWeekSection: View {
                 }
             }
         }
-        .chartXScale(domain: model.selectedDay.adding(-13).start()...model.selectedDay.adding(1).start())
         .chartYScale(domain: 0...100)
         .chartXSelection(value: $selection)
-        .dayAxis(every: 4).valueAxis([0, 50, 100])
+        .dayAxis(model.selectedDay.adding(-13).start()...model.selectedDay.adding(1).start(), every: 4).valueAxis([0, 50, 100])
         .frame(height: 150)
         .sensoryFeedback(.selection, trigger: pick?.day)
         .chartSummary("\(title), Durchschnitt \(Format.number(average(days)))")

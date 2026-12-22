@@ -77,34 +77,38 @@ enum Metric: String, CaseIterable {
     }
 }
 
-/// Bogenfenster ohne Bewegung. In einfarbigen Darstellungen wird das Licht durchscheinend, damit die Zahl lesbar bleibt.
+/// Bogenfenster ohne Bewegung. Der Inhalt bekommt seine Farbe je nach Füllkante; in einfarbigen Darstellungen wird
+/// stattdessen das Licht durchscheinend.
 struct StillWindow<Content: View>: View {
-    let fraction: Double?, color: Color, target: ClosedRange<Double>?, content: Content
+    let fraction: Double?, color: Color, target: ClosedRange<Double>?, content: (Color) -> Content
     @Environment(\.widgetRenderingMode) private var mode
 
-    init(fraction: Double?, color: Color, target: ClosedRange<Double>? = nil, @ViewBuilder content: () -> Content) {
-        self.fraction = fraction; self.color = color; self.target = target; self.content = content()
+    init(fraction: Double?, color: Color, target: ClosedRange<Double>? = nil, @ViewBuilder content: @escaping (Color) -> Content) {
+        self.fraction = fraction; self.color = color; self.target = target; self.content = content
     }
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
                 ArchShape().fill(Theme.cardStrong)
-                light.frame(height: geo.size.height * min(max(fraction ?? 0, 0), 1)).widgetAccentable()
+                light.frame(height: geo.size.height * level).widgetAccentable()
                 if let target {
                     mark.offset(y: -geo.size.height * target.lowerBound / 100)
                     mark.offset(y: -geo.size.height * target.upperBound / 100)
                 }
-                content.frame(maxWidth: .infinity, maxHeight: .infinity)
+                if mode == .fullColor { TwoTone(level: level, content: content) }
+                else { content(Theme.text).frame(maxWidth: .infinity, maxHeight: .infinity) }
             }
             .clipShape(ArchShape())
             .overlay(ArchShape().strokeBorder(Theme.text.opacity(0.3), lineWidth: 1).widgetAccentable())
         }
     }
 
+    private var level: Double { min(max(fraction ?? 0, 0), 1) }
+
     @ViewBuilder private var light: some View {
         if mode == .fullColor {
-            LinearGradient(colors: [color.opacity(0.95), color.opacity(0.42)], startPoint: .top, endPoint: .bottom)
+            Theme.light(color)
         } else {
             Rectangle().fill(color.opacity(0.35))
         }
@@ -118,13 +122,12 @@ struct MetricWindow: View {
     var showsSymbol = false
 
     var body: some View {
-        StillWindow(fraction: metric.value(snapshot).map { $0 / 100 }, color: metric.color, target: metric.target(snapshot)) {
+        StillWindow(fraction: metric.value(snapshot).map { $0 / 100 }, color: metric.color, target: metric.target(snapshot)) { tone in
             VStack(spacing: 0) {
                 Text(metric.text(snapshot)).font(.figure(size)).lineLimit(1).minimumScaleFactor(0.5)
                 if showsSymbol { Image(systemName: metric.symbol).font(.system(size: size * 0.45)) }
             }
-            .foregroundStyle(Theme.text)
-            .shadow(color: Theme.night.opacity(0.8), radius: 3)
+            .foregroundStyle(tone)
             .padding(.horizontal, 2)
         }
         .accessibilityElement(children: .ignore)

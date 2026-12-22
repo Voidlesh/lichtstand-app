@@ -18,6 +18,13 @@ enum TagebuchDatum {
         return long(day)
     }
 
+    /// Für den Satz „Eintrag für …“.
+    static func inSentence(_ day: DayKey) -> String {
+        if day == .today { return "heute" }
+        if day == DayKey.today.adding(-1) { return "gestern" }
+        return long(day)
+    }
+
     static func weekStart(_ day: DayKey) -> DayKey {
         // Calendar zählt Sonntag als 1, die Woche hier beginnt am Montag.
         let weekday = Calendar.current.component(.weekday, from: noon(day))
@@ -119,7 +126,7 @@ extension JournalTag.Daypart {
     }
 }
 
-/// Rückmeldung nach einer Aktion.
+/// Rückmeldung nach einer Aktion. In Blättern außen am `NavigationStack` anbringen, sonst verschwindet sie beim Seitenwechsel.
 struct TagebuchHinweis: Equatable {
     var text: String
     var isError = false
@@ -132,19 +139,12 @@ private struct TagebuchHinweisModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .bottom) {
-                if let hint {
-                    Label(hint.text, systemImage: hint.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(hint.isError ? Theme.attention : Theme.text)
-                        .padding(.horizontal, Theme.Space.l)
-                        .padding(.vertical, Theme.Space.m)
-                        .glassEffect(.regular.tint(Theme.cardStrong), in: .capsule)
-                        .padding(Theme.Space.l)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                        .accessibilityAddTraits(.updatesFrequently)
+                ZStack {
+                    if let hint { capsule(hint) }
                 }
+                .animation(.smooth, value: hint)
+                .allowsHitTesting(false)
             }
-            .animation(.smooth, value: hint)
             .sensoryFeedback(trigger: hint) { _, new in
                 guard let new else { return nil }
                 return new.isError ? .error : .success
@@ -152,9 +152,21 @@ private struct TagebuchHinweisModifier: ViewModifier {
             .task(id: hint) {
                 guard let current = hint else { return }
                 AccessibilityNotification.Announcement(current.text).post()
-                try? await Task.sleep(for: .seconds(current.isError ? 5 : 2))
+                try? await Task.sleep(for: .seconds(current.isError ? 6 : 4))
                 if !Task.isCancelled { hint = nil }
             }
+    }
+
+    private func capsule(_ hint: TagebuchHinweis) -> some View {
+        Label(hint.text, systemImage: hint.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(hint.isError ? Theme.attention : Theme.text)
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.vertical, Theme.Space.m)
+            .background(Theme.nightRaised.opacity(0.9), in: RoundedRectangle(cornerRadius: Theme.Radius.card))
+            .glassEffect(.regular.tint(Theme.cardStrong), in: .rect(cornerRadius: Theme.Radius.card))
+            .padding(Theme.Space.l)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 }
 
@@ -179,6 +191,6 @@ struct TagebuchZahlFeld: View {
                 .accessibilityLabel("\(title) in \(unit)")
             Text(unit).foregroundStyle(Theme.textFaint)
         }
-        .frame(minHeight: 44)
+        .formularZeile()
     }
 }

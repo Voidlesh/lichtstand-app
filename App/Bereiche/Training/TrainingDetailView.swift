@@ -84,7 +84,8 @@ struct TrainingDetailView: View {
 
     private func deleteButton(_ workout: Workout) -> some View {
         Button("Training löschen", role: .destructive) { asksDelete = true }
-            .foregroundStyle(Theme.attention).frame(maxWidth: .infinity, minHeight: 44)
+            .buttonStyle(TextButtonStyle())
+            .foregroundStyle(Theme.attention).frame(maxWidth: .infinity)
             .confirmationDialog("Training löschen?", isPresented: $asksDelete, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) {
                     if workout.isManual { model.deleteManualWorkout(workout.id) } else { model.update(\.sessions) { $0.removeAll { $0.id == workout.id } } }
@@ -98,7 +99,7 @@ private struct TrainingKennzahlen: View {
     let workout: Workout, volume: Double?
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), alignment: .topLeading)], alignment: .leading, spacing: Theme.Space.l) {
+        TileGrid {
             StatTile("Dauer", value: Format.duration(workout.minutes))
             if let km = distance { StatTile("Distanz", value: Format.number(km, digits: 2), unit: "km") }
             if let pace { StatTile(pace.label, value: pace.value, unit: pace.unit) }
@@ -165,12 +166,7 @@ private struct TrainingPuls: View {
             }
         }
         .chartYScale(domain: low...high)
-        .chartXScale(domain: workout.start...max(workout.end, workout.start.addingTimeInterval(60)))
-        .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) { (_: AxisValue) in
-                AxisValueLabel(format: Date.FormatStyle(locale: TrainingText.german).hour(.twoDigits(amPM: .omitted)).minute()).foregroundStyle(Theme.textFaint)
-            }
-        }
+        .clockAxis(workout.start...max(workout.end, workout.start.addingTimeInterval(60)))
         .chartYAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { (_: AxisValue) in AxisGridLine().foregroundStyle(Theme.line); AxisValueLabel().foregroundStyle(Theme.textFaint) }
         }

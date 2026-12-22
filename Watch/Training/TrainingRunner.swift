@@ -60,7 +60,7 @@ final class TrainingRunner {
         phase = .starting
         do {
             try await health.requestAuthorization()
-            guard store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized else { throw HealthProblem.denied("Trainings") }
+            guard store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized else { throw HealthProblem.writeDenied("Trainings") }
             let configuration = choice.configuration
             let session = try HKWorkoutSession(healthStore: store, configuration: configuration)
             attach(session)

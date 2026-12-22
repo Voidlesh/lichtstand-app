@@ -21,7 +21,7 @@ struct VerlaufView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
-                Text(metric.name).font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                title
                 Picker("Zeitraum", selection: $span) {
                     ForEach(Span.allCases) { item in Text(item.label).accessibilityLabel(item.spoken).tag(item) }
                 }
@@ -33,6 +33,16 @@ struct VerlaufView: View {
         .nightBackground(metric.color)
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.refresh() }
+    }
+
+    /// Der Kurzname passt in eine Zeile, der volle Name steht darunter, wenn er mehr sagt.
+    private var title: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(metric.shortName).font(.pageTitle).foregroundStyle(Theme.text).minimumScaleFactor(0.7)
+            if metric.shortName != metric.name { Text(metric.name).font(.subheadline).foregroundStyle(Theme.textSoft) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .ignore).accessibilityLabel(metric.name).accessibilityAddTraits(.isHeader)
     }
 
     @ViewBuilder private var content: some View {
@@ -88,7 +98,7 @@ private struct VerlaufChart: View {
         if let point = selected ?? series.points.last {
             VStack(alignment: .leading, spacing: 2) {
                 Text(KoerperText.weekdayDate(point.day)).font(.footnote).foregroundStyle(Theme.textSoft)
-                Text(metric.text(point.value)).font(.figure(30, relativeTo: .title)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
+                Text(metric.text(point.value)).scaledFigure(30, relativeTo: .title).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
                 Text("7-Tage-Mittel \(metric.text(point.average))").font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .accessibilityElement(children: .combine)
@@ -102,9 +112,11 @@ private struct VerlaufChart: View {
         return floor...(high + room)
     }
 
-    private var axisFormat: Date.FormatStyle {
-        let base = Date.FormatStyle(locale: KoerperText.german)
-        return span == .month || span == .quarter ? base.day().month(.abbreviated) : base.month(.abbreviated).year(.twoDigits)
+    /// Der ganze gewählte Zeitraum, auch wenn am Anfang Werte fehlen. Mittag, weil die Punkte dort stehen.
+    private var period: ClosedRange<Date> {
+        let last = metric.needsFullDay ? DayKey.today.adding(-1) : DayKey.today
+        let noon: TimeInterval = 43_200
+        return last.adding(1 - span.rawValue).start().addingTimeInterval(noon)...last.start().addingTimeInterval(noon)
     }
 
     private var chart: some View {
@@ -129,12 +141,7 @@ private struct VerlaufChart: View {
         }
         .chartYScale(domain: bounds)
         .chartXSelection(value: $touched)
-        .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) { _ in
-                AxisGridLine().foregroundStyle(Theme.line)
-                AxisValueLabel(format: axisFormat).foregroundStyle(Theme.textFaint)
-            }
-        }
+        .dateAxis(period)
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
                 AxisGridLine().foregroundStyle(Theme.line)
@@ -184,11 +191,7 @@ private struct VerlaufKennzahlen: View {
 
     private func row(_ label: String, _ value: String, detail: String? = nil, color: Color = Theme.text) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(label).foregroundStyle(Theme.textSoft)
-                Spacer(minLength: Theme.Space.m)
-                Text(value).font(.body.monospacedDigit()).foregroundStyle(color).multilineTextAlignment(.trailing)
-            }
+            ValueLine(label, value, color: color)
             if let detail { Text(detail).font(.footnote).foregroundStyle(Theme.textFaint) }
         }
         .accessibilityElement(children: .combine)

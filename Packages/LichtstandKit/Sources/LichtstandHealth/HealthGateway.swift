@@ -17,40 +17,69 @@ public final class HealthGateway: @unchecked Sendable {
 
     public func requestAuthorization() async throws {
         guard Self.isAvailable else { throw HealthProblem.unavailable }
-        do { try await store.requestAuthorization(toShare: HealthTypes.share, read: HealthTypes.read) } catch { throw HealthProblem.translate(error) }
+        do { try await store.requestAuthorization(toShare: HealthTypes.share, read: HealthTypes.read) } catch { throw HealthProblem.translate(error, while: .asking) }
     }
 
     /// Ob Apple Health noch nie (oder für neue Datenarten noch nicht) gefragt hat. Eine Ablehnung beim Lesen verrät iOS nicht.
+    /// Gibt iOS keine Auskunft, weil jeder Zugriff fehlt, zählt das ebenso als „noch nicht erlaubt“.
     public func needsAuthorization() async -> Bool {
         guard Self.isAvailable else { return false }
         return await withCheckedContinuation { continuation in
-            store.getRequestStatusForAuthorization(toShare: HealthTypes.share, read: HealthTypes.read) { status, _ in
-                continuation.resume(returning: status == .shouldRequest)
+            store.getRequestStatusForAuthorization(toShare: HealthTypes.share, read: HealthTypes.read) { status, error in
+                continuation.resume(returning: status == .shouldRequest || error.map(HealthProblem.isMissingAccess) == true)
             }
         }
     }
 }
 
 public enum HealthProblem: LocalizedError, Sendable {
-    case unavailable, locked, denied(String), failed(String)
+    case unavailable, locked
+    /// Der Nutzer wurde noch nie gefragt.
+    case notAsked
+    /// Der App fehlt die HealthKit-Berechtigung, z. B. nach einer Installation ohne passende Signatur.
+    case noEntitlement
+    case writeDenied(String)
+    case readFailed(String), writeFailed(String), failed(String)
+
+    /// Wobei ein Fehler auftrat, damit die Meldung dazu passt.
+    enum Activity { case asking, reading, writing }
 
     public var errorDescription: String? {
         switch self {
         case .unavailable: "Auf diesem Gerät gibt es kein Apple Health."
         case .locked: "Apple Health ist gesperrt. Entsperre dein Gerät und versuche es noch einmal."
-        case .denied(let what): "Lichtstand darf \(what) nicht sichern. Du kannst das in der Health-App unter Teilen › Apps › Lichtstand erlauben."
+        case .notAsked: "Lichtstand ist noch nicht mit Apple Health verbunden. Erlaube zuerst den Zugriff."
+        case .noEntitlement: "Diese Installation von Lichtstand darf Apple Health nicht benutzen. Installiere die App neu und mit der Berechtigung für HealthKit."
+        case .writeDenied(let what): "Lichtstand darf \(what) nicht in Apple Health sichern. Du kannst das in der Health-App erlauben: Profilbild antippen, dann „Apps“ und „Lichtstand“."
+        case .readFailed(let text): "Deine Werte ließen sich nicht aus Apple Health lesen: \(text)"
+        case .writeFailed(let text): "Apple Health hat den Eintrag nicht angenommen: \(text)"
         case .failed(let text): "Apple Health meldet einen Fehler: \(text)"
         }
     }
 
-    static func translate(_ error: Error) -> Error {
+    /// Nie gefragt oder Zugriff ganz gesperrt. Beim Lesen heißt das „keine Werte“, eine einzelne Ablehnung verschweigt iOS.
+    static func isMissingAccess(_ error: Error) -> Bool {
+        guard let code = (error as? HKError)?.code else { return false }
+        return code == .errorAuthorizationNotDetermined || code == .errorAuthorizationDenied
+    }
+
+    static func translate(_ error: Error, while activity: Activity) -> Error {
         if error is HealthProblem || error is CancellationError { return error }
-        guard let health = error as? HKError else { return HealthProblem.failed(error.localizedDescription) }
+        guard let health = error as? HKError else { return general(error.localizedDescription, activity) }
         switch health.code {
         case .errorDatabaseInaccessible: return HealthProblem.locked
         case .errorHealthDataUnavailable, .errorHealthDataRestricted: return HealthProblem.unavailable
-        case .errorAuthorizationDenied, .errorAuthorizationNotDetermined: return HealthProblem.denied("diese Daten")
-        default: return HealthProblem.failed(health.localizedDescription)
+        case .errorAuthorizationNotDetermined: return HealthProblem.notAsked
+        case .errorAuthorizationDenied: return activity == .writing ? HealthProblem.writeDenied("diesen Eintrag") : HealthProblem.noEntitlement
+        default: return general(health.localizedDescription, activity)
+        }
+    }
+
+    private static func general(_ text: String, _ activity: Activity) -> HealthProblem {
+        switch activity {
+        case .asking: return .failed(text)
+        case .reading: return .readFailed(text)
+        case .writing: return .writeFailed(text)
         }
     }
 }

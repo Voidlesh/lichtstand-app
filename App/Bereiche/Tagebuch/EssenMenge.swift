@@ -11,6 +11,10 @@ struct EssenMengeView: View {
     @State private var text = "100"
 
     private var serving: Double? { food.servingGrams.flatMap { $0 > 0 ? $0 : nil } }
+    private var unit: String {
+        guard usesServings else { return "g" }
+        return TagebuchZahl.parse(text) == 1 ? "Portion" : "Portionen"
+    }
     private var grams: Double? {
         guard let value = TagebuchZahl.parse(text), value > 0 else { return nil }
         let result = usesServings ? value * (serving ?? 100) : value
@@ -21,18 +25,15 @@ struct EssenMengeView: View {
         Form {
             Section {
                 if let serving {
-                    Picker("Einheit", selection: $usesServings) {
-                        Text("Gramm").tag(false)
-                        Text("Portionen (\(TagebuchZahl.text(serving)) g)").tag(true)
-                    }
+                    MenueFeld(title: "Einheit", selection: $usesServings,
+                              options: [(false, "Gramm"), (true, "Portion (\(TagebuchZahl.text(serving)) g)")])
                 }
-                TagebuchZahlFeld(title: "Menge", unit: usesServings ? "Portionen" : "g", text: $text)
-                Picker("Mahlzeit", selection: $slot) {
-                    ForEach(MealSlot.allCases, id: \.self) { Text($0.name).tag($0) }
-                }
+                TagebuchZahlFeld(title: "Menge", unit: unit, text: $text)
+                MenueFeld(title: "Mahlzeit", selection: $slot, options: MealSlot.allCases.map { ($0, $0.name) })
             } header: {
                 Text(food.brand ?? "Menge")
             }
+            .listRowBackground(Theme.card)
             Section("Nährwerte für diese Menge") {
                 if let grams {
                     let values = food.per100g * (grams / 100)
@@ -44,7 +45,9 @@ struct EssenMengeView: View {
                     Text("Gib eine Menge bis höchstens 5.000 g ein.").foregroundStyle(Theme.textSoft)
                 }
             }
+            .listRowBackground(Theme.card)
         }
+        .lichtForm()
         .navigationTitle(food.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -96,6 +99,7 @@ struct EssenEigenesView: View {
                     TextField("Name", text: $name)
                     TextField("Marke (freiwillig)", text: $brand)
                 }
+                .listRowBackground(Theme.card)
                 Section {
                     TagebuchZahlFeld(title: "Energie", unit: "kcal", text: $kcal)
                     TagebuchZahlFeld(title: "Protein", unit: "g", text: $protein)
@@ -110,10 +114,13 @@ struct EssenEigenesView: View {
                 } footer: {
                     Text("Name und Energie (bis 900 kcal) sind nötig. Leere Felder zählen als 0.")
                 }
+                .listRowBackground(Theme.card)
                 Section("Portion (freiwillig)") {
                     TagebuchZahlFeld(title: "Gewicht", unit: "g", text: $serving)
                 }
+                .listRowBackground(Theme.card)
             }
+            .lichtForm()
             .navigationTitle("Eigenes Lebensmittel")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -106,7 +106,7 @@ final class WatchModel {
             try await health.requestAuthorization()
             try await health.save(.water, ml, at: now)
         } catch {
-            notice = "Apple Health hat das Wasser nicht angenommen: \(error.localizedDescription)"
+            notice = "Das Wasser ist nicht eingetragen. \(error.localizedDescription)"
             return false
         }
         refreshDay()

@@ -2,12 +2,12 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Training ohne Uhr nachtragen, z. B. Handball. Als Sheet gedacht, bringt seinen NavigationStack mit.
+/// Training ohne Uhr nachtragen, z. B. eine Runde Tennis. Als Sheet gedacht, bringt seinen NavigationStack mit.
 struct TrainingEintragenView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     private let preset: TrainingEintragVorgabe?
-    @State private var kind: WorkoutKind = .handball
+    @State private var kind: WorkoutKind = .running
     @State private var start = Date()
     @State private var minutes = 60
     @State private var effort: Double?
@@ -56,7 +56,7 @@ struct TrainingEintragenView: View {
             } label: { Text("Art").foregroundStyle(Theme.text) }
                 .pickerStyle(.navigationLink).frame(minHeight: 44)
             Divider().overlay(Theme.line)
-            TextField("Titel oder Notiz, z. B. Heimspiel", text: $title, axis: .vertical).foregroundStyle(Theme.text).frame(minHeight: 44)
+            TextField("Titel oder Notiz, z. B. Abendrunde", text: $title, axis: .vertical).foregroundStyle(Theme.text).frame(minHeight: 44)
         }
         .glassCard()
     }
@@ -96,7 +96,7 @@ struct TrainingEintragenView: View {
     private func prepare() {
         guard !isPrepared else { return }
         isPrepared = true
-        kind = preset?.kind ?? model.data.manualWorkouts.last?.kind ?? .handball
+        kind = preset?.kind ?? model.data.manualWorkouts.last?.kind ?? .running
         minutes = min(max(preset?.minutes ?? 60, 5), 600)
         title = preset?.title ?? ""
         let day = preset?.day ?? .today

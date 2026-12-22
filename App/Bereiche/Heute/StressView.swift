@@ -12,7 +12,7 @@ struct StressView: View {
                 let level = StressLevel(stress.current ?? stress.average)
                 // Ohne frische Messung steht hier das Tagesmittel statt eines veralteten Werts.
                 DetailHero(label: stress.current == nil ? "Stress, Tagesmittel" : "Stress, jetzt", value: stress.current ?? stress.average, color: level.color,
-                           word: stress.current == nil ? "Tagesmittel: \(level.name)" : "Jetzt \(level.name)", wordColor: level.color, headline: stress.headline)
+                           headline: stress.headline, word: stress.current == nil ? "Tagesmittel: \(level.name)" : "Jetzt \(level.name)", wordColor: level.color)
                 if let updated = stress.updated {
                     Text("Letzte Messung um \(Format.time(updated)) Uhr").font(.subheadline).foregroundStyle(Theme.textSoft)
                 }
@@ -89,9 +89,9 @@ private struct StressCurve: View {
                     .foregroundStyle(StressLevel(s.value).color.opacity(pick == nil || pick?.date == s.date ? 1 : 0.4)).cornerRadius(1)
             }
         }
-        .chartXScale(domain: day.interval).chartYScale(domain: 0...100)
+        .chartYScale(domain: 0...100)
         .chartXSelection(value: $selection)
-        .hourAxis()
+        .hourAxis(day.interval)
         .chartYAxis {
             AxisMarks(position: .trailing, values: [20.0, 55.0, 85.0]) { value in
                 AxisValueLabel {

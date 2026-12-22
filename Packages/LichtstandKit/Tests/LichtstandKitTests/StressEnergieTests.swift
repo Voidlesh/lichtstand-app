@@ -61,7 +61,7 @@ import Testing
         let normal = today(raisedDays: { _ in }).energy!
         #expect(today(raisedDays: { $0.sleep = sleep(until: at(lastDay, 7), hours: 4) }).energy!.atWake < normal.atWake)
         #expect(today(raisedDays: raised(15)).energy!.current < normal.current)
-        #expect(today(raisedDays: { $0.workouts = [workout(.handball, from: 18, minutes: 90, effort: 8)] }).energy!.current < normal.current)
+        #expect(today(raisedDays: { $0.workouts = [workout(.football, from: 18, minutes: 90, effort: 8)] }).energy!.current < normal.current)
     }
 
     @Test func energieNichtlinearAnDenRaendern() {
