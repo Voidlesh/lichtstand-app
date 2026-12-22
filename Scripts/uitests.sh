@@ -16,6 +16,7 @@ xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctes
   -resultBundlePath ergebnis.xcresult > uitests.log 2>&1
 result=$?
 grep -E "Test Case .*(passed|failed)|: error:" uitests.log | sed -E 's/^.*(UITests\/)/\1/' | sort -u
+grep -h "KLEINES ZIEL" uitests.log | sort -u
 xcrun xcresulttool export attachments --path ergebnis.xcresult --output-path roh >/dev/null && python3 - "$out" <<'PY'
 import json, re, shutil, sys
 for test in json.load(open('roh/manifest.json')):

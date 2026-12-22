@@ -13,7 +13,7 @@ public enum Theme {
     // Text
     public static let text = Color(red: 0.965, green: 0.949, blue: 0.980)
     public static let textSoft = Color(red: 0.745, green: 0.714, blue: 0.796)
-    public static let textFaint = Color(red: 0.604, green: 0.573, blue: 0.663)
+    public static let textFaint = Color(red: 0.651, green: 0.620, blue: 0.710)
     // Die drei Hauptwerte
     public static let load = Color(red: 0.878, green: 0.549, blue: 0.886)      // Orchidee
     public static let recovery = Color(red: 0.969, green: 0.776, blue: 0.357)  // Sonne

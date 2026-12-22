@@ -29,6 +29,20 @@ struct Bediener {
         XCTAssertTrue(element(text).waitForExistence(timeout: timeout), "„\(text)“ erscheint nicht", file: file, line: line)
     }
 
+    /// Knöpfe, die kleiner als 44 × 44 Punkt sind und sich deshalb schlecht treffen lassen.
+    func smallTargets() -> [String] {
+        guard let root = try? app.snapshot() else { return [] }
+        var found: [String] = [], open: [any XCUIElementSnapshot] = [root]
+        while let next = open.popLast() {
+            let size = next.frame.size
+            if next.elementType == .button, size.width > 0, size.height > 0, min(size.width, size.height) < 43.5 {
+                found.append("\(next.label) (\(Int(size.width)) × \(Int(size.height)))")
+            }
+            open += next.children
+        }
+        return found
+    }
+
     private func scroll(to target: XCUIElement) -> Bool {
         for _ in 0..<8 { if target.exists && target.isHittable { return true }; app.swipeUp(velocity: .slow) }
         return target.exists && target.isHittable

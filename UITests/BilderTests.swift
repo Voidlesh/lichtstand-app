@@ -22,6 +22,7 @@ final class BilderTests: XCTestCase {
             XCTAssertTrue(user.app.staticTexts.firstMatch.waitForExistence(timeout: 20), "\(screen) bleibt leer")
             _ = user.app.otherElements["Lichtstand lädt"].waitForNonExistence(timeout: 20)
             Thread.sleep(forTimeInterval: 1.2)      // Balken und Bögen laufen beim Erscheinen ein
+            for target in user.smallTargets() { print("KLEINES ZIEL \(prefix)\(screen): \(target)") }
             user.photograph(prefix + screen, pages: pages, in: self)
             XCTAssertEqual(user.app.state, .runningForeground, "\(screen) ist abgestürzt")
         }
