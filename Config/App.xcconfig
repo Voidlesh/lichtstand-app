@@ -1,0 +1,4 @@
+// Auf dem Mac nur hier anpassen: eigener Prefix und (optional) Team-ID.
+BUNDLE_PREFIX = de.voidlesh
+DEVELOPMENT_TEAM =
+#include? "Local.xcconfig"

@@ -1,0 +1,5 @@
+{
+  "name": "swift",
+  "image": "swift:6.2",
+  "features": { "ghcr.io/devcontainers/features/sshd:1": {} }
+}
