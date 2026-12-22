@@ -6,6 +6,7 @@ import SwiftUI
 final class AppRouter {
     enum Section: Hashable { case heute, tagebuch, training, koerper }
     enum Sheet: String, Identifiable { case schnellEintrag, falter, einstellungen; var id: String { rawValue } }
-    var section: Section = .heute
+    var section: Section
     var sheet: Sheet?
+    init(section: Section = .heute) { self.section = section }
 }

@@ -27,6 +27,11 @@ final class AppModel {
     @ObservationIgnored private var disk = UserCollections()
     @ObservationIgnored private var demoLoadedFor: DayKey?
     @ObservationIgnored private var observer: Task<Void, Never>?
+    @ObservationIgnored private var refreshAgain = false
+    /// Zählt Berechnungen, damit eine langsame ältere kein neueres Ergebnis überschreibt.
+    @ObservationIgnored private var computeRun = 0
+    /// Im Demo-Modus eingetragene Getränke; nur sie lassen sich dort zurücknehmen.
+    @ObservationIgnored private var demoDrinks: [(drink: Drink, amount: Double, date: Date)] = []
 
     init(health: HealthGateway = HealthGateway(), store: LocalStore = LocalStore()) { self.health = health; self.store = store }
 
@@ -48,16 +53,33 @@ final class AppModel {
     // MARK: Laden
 
     func start() async {
-        do { disk = try await store.load(); data = disk } catch { notice = "Gespeicherte Einträge konnten nicht gelesen werden: \(error.localizedDescription)" }
+        #if DEBUG
+        if Pruefansicht.isFresh { try? await store.erase() }
+        #endif
+        do { disk = try await store.load(); data = disk }
+        catch let problem as LocalStore.LoadProblem { disk = problem.collections; data = disk; notice = problem.localizedDescription }
+        catch { notice = "Gespeicherte Einträge konnten nicht gelesen werden: \(error.localizedDescription)" }
+        #if DEBUG
+        if Pruefansicht.current != nil { data.settings.onboardingDone = true; data.settings.demoMode = true; disk.settings = data.settings }
+        #endif
+        connectWatch()
         await refresh()
+        observer?.cancel()
         observer = Task { [weak self, health] in
             for await _ in health.changes() { await self?.refresh() }
         }
     }
 
+    private func connectWatch() { PhoneLink.shared.onEvent = { [weak self] event in self?.receive(event) } }
+
+    /// Lädt neu. Kommt währenddessen eine weitere Anfrage, läuft danach genau ein weiterer Durchgang.
     func refresh() async {
-        guard !isRefreshing else { return }
+        guard !isRefreshing else { refreshAgain = true; return }
         isRefreshing = true; defer { isRefreshing = false }
+        repeat { refreshAgain = false; await load() } while refreshAgain
+    }
+
+    private func load() async {
         if data.settings.demoMode {
             if demoLoadedFor != .today { await loadDemo() }
             await compute()
@@ -68,6 +90,7 @@ final class AppModel {
             } catch { phase = .failed(error.localizedDescription); return }
         }
         lastRefresh = Date(); phase = .ready
+        await Reminders.reschedule(settings: data.settings, today: today)
     }
 
     private func loadDemo() async {
@@ -81,6 +104,8 @@ final class AppModel {
     }
 
     private func compute() async {
+        computeRun += 1
+        let run = computeRun
         var merged = healthRecords
         for workout in data.manualWorkouts {
             let day = DayKey(workout.start)
@@ -95,7 +120,7 @@ final class AppModel {
             records: merged, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
             journal: data.journal, tags: data.tags, meals: data.meals)
         let result = await Task.detached(priority: .userInitiated) { Engine.run(input) }.value
-        guard !Task.isCancelled else { return }
+        guard run == computeRun else { return }
         records = merged; output = result
         let snapshot = Snapshot(output: result, day: .today, record: merged[.today], profile: input.profile, now: Date())
         SnapshotPublisher.publish(snapshot, routines: data.routines, profile: data.profile, exercises: exercises)
@@ -131,16 +156,43 @@ final class AppModel {
         }
     }
 
-    func addWater(_ ml: Double, at date: Date = Date()) async { await writeQuantity { try await $0.saveWater(ml, at: date) } apply: { $0.waterMl = ($0.waterMl ?? 0) + ml } on: DayKey(date) }
-    func addCaffeine(_ mg: Double, at date: Date = Date()) async { await writeQuantity { try await $0.saveCaffeine(mg, at: date) } apply: { $0.caffeineMg = ($0.caffeineMg ?? 0) + mg } on: DayKey(date) }
-    func addWeight(_ kg: Double, at date: Date = Date()) async { await writeQuantity { try await $0.saveWeight(kg, at: date) } apply: { $0.weightKg = kg } on: DayKey(date) }
-
-    private func writeQuantity(_ write: (HealthGateway) async throws -> Void, apply: (inout DayRecord) -> Void, on day: DayKey) async {
-        if !data.settings.demoMode {
-            do { try await write(health) } catch { notice = "Apple Health hat den Eintrag nicht angenommen: \(error.localizedDescription)"; return }
-        }
-        apply(&healthRecords[day, default: DayRecord(day: day)])
+    func addWater(_ ml: Double, at date: Date = Date()) async { await add(.water, ml, at: date) }
+    func addCaffeine(_ mg: Double, at date: Date = Date()) async { await add(.caffeine, mg, at: date) }
+    func addWeight(_ kg: Double, at date: Date = Date()) async {
+        guard await wroteToHealth({ try await $0.saveWeight(kg, at: date) }) else { return }
+        healthRecords[DayKey(date), default: DayRecord(day: DayKey(date))].weightKg = kg
         await compute()
+    }
+
+    private func add(_ drink: Drink, _ amount: Double, at date: Date) async {
+        if data.settings.demoMode { demoDrinks.append((drink, amount, date)) }
+        else if await !wroteToHealth({ try await $0.save(drink, amount, at: date) }) { return }
+        healthRecords[DayKey(date), default: DayRecord(day: DayKey(date))].add(drink, amount, at: date)
+        await compute()
+    }
+
+    /// Nimmt den letzten Eintrag des Tages zurück, den diese App gemacht hat. Liefert die Menge oder `nil`, wenn es keinen gibt.
+    @discardableResult
+    func removeLast(_ drink: Drink, on day: DayKey) async -> Double? {
+        let removed: Sample?
+        if data.settings.demoMode {
+            let index = demoDrinks.lastIndex { $0.drink == drink && DayKey($0.date) == day }
+            removed = index.map { let entry = demoDrinks.remove(at: $0); return Sample(entry.date, entry.amount) }
+        } else {
+            do { removed = try await health.deleteLast(drink, from: day.start(), to: day.adding(1).start()) }
+            catch { notice = "Der Eintrag ließ sich nicht löschen: \(error.localizedDescription)"; return nil }
+        }
+        guard let removed else { notice = "An diesem Tag gibt es keinen \(drink.title)-Eintrag aus Lichtstand. Einträge anderer Apps löschst du in Apple Health."; return nil }
+        healthRecords[day]?.remove(drink, removed)
+        await compute()
+        return removed.value
+    }
+
+    /// Schreibt nach Apple Health; im Demo-Modus nicht. `false`: hat nicht geklappt, der Hinweis ist gesetzt.
+    private func wroteToHealth(_ write: (HealthGateway) async throws -> Void) async -> Bool {
+        guard !data.settings.demoMode else { return true }
+        do { try await write(health); return true }
+        catch { notice = "Apple Health hat den Eintrag nicht angenommen: \(error.localizedDescription)"; return false }
     }
 
     func addMeal(_ meal: MealEntry) {
@@ -179,9 +231,10 @@ final class AppModel {
     func setDemoMode(_ on: Bool) async {
         update(\.settings, recompute: false) { $0.demoMode = on }
         if !on { data = disk }
-        demoLoadedFor = nil
+        demoLoadedFor = nil; demoDrinks = []
         healthRecords = [:]; records = [:]; output = EngineOutput(); phase = .loading
         await refresh()
+        if !on { connectWatch() }      // liefert nach, was die Uhr im Demo-Modus geschickt hat
     }
     func eraseAll() async {
         do { try await store.erase(); data = UserCollections(); disk = data; demoLoadedFor = nil; healthRecords = [:]; records = [:]; output = EngineOutput(); phase = .ready }

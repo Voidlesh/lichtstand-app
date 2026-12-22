@@ -1,7 +1,34 @@
-import LichtstandKit
+import LichtstandUI
 import SwiftUI
+import WatchKit
 
 @main
 struct LichtstandWatchApp: App {
-    var body: some Scene { WindowGroup { Text("Lichtstand") } }
+    @WKApplicationDelegateAdaptor private var delegate: WatchAppDelegate
+
+    var body: some Scene {
+        WindowGroup {
+            WatchRootView()
+                .environment(delegate.model)
+                .environment(delegate.runner)
+                .tint(Theme.recovery)
+        }
+        .backgroundTask(.watchConnectivity) { await delegate.model.receiveInBackground() }
+    }
+}
+
+/// Hält Zustand und Training, damit beides auch bei einem Start im Hintergrund da ist.
+@MainActor
+final class WatchAppDelegate: NSObject, WKApplicationDelegate {
+    let model = WatchModel()
+    let runner = TrainingRunner()
+
+    func applicationDidFinishLaunching() {
+        runner.onEvent = { [weak model] event in model?.send(event) }
+        model.start()
+        Task { await runner.restore() }
+    }
+
+    /// Das System startet die App nach einem Absturz während eines Trainings hierüber neu.
+    func handleActiveWorkoutRecovery() { Task { await runner.restore() } }
 }

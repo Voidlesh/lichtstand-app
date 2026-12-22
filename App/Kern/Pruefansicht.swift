@@ -1,0 +1,53 @@
+#if DEBUG
+import LichtstandKit
+import SwiftUI
+
+/// Nur im Debug-Build: öffnet eine Ansicht direkt mit Beispieldaten, damit die CI jede Seite fotografieren kann.
+/// Start: `-pruefansicht schlaf`
+enum Pruefansicht: String, CaseIterable {
+    case heute, tagebuch, training, koerper, start, eintrag, falter, einstellungen
+    case schlaf, erholung, belastung, stress, energie, vitalwerte, ernaehrung, einblicke, verlauf, trainingsdetail, essen, nachtragen
+
+    static let current: Pruefansicht? = {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-pruefansicht"), args.indices.contains(i + 1) else { return nil }
+        return Pruefansicht(rawValue: args[i + 1])
+    }()
+
+    /// `-frisch`: eigene Daten vor dem Start löschen, wie nach einer Neuinstallation.
+    static let isFresh = ProcessInfo.processInfo.arguments.contains("-frisch")
+
+    var section: AppRouter.Section? {
+        switch self { case .heute: .heute; case .tagebuch: .tagebuch; case .training: .training; case .koerper: .koerper; default: nil }
+    }
+
+    @MainActor @ViewBuilder func view(_ model: AppModel) -> some View {
+        switch self {
+        case .start: StartView()
+        case .eintrag: SchnellEintragSheet()
+        case .falter: FalterView()
+        case .einstellungen: EinstellungenView()
+        case .essen: EssenEintragenView(slot: .lunch, day: .today)
+        case .nachtragen: TrainingEintragenView()
+        default: NavigationStack { detail(model) }
+        }
+    }
+
+    @MainActor @ViewBuilder private func detail(_ model: AppModel) -> some View {
+        switch self {
+        case .schlaf: SchlafView()
+        case .erholung: ErholungView()
+        case .belastung: BelastungView()
+        case .stress: StressView()
+        case .energie: EnergieView()
+        case .vitalwerte: VitalwerteView()
+        case .ernaehrung: ErnaehrungView()
+        case .einblicke: EinblickeView()
+        case .verlauf: VerlaufView(metric: .hrv)
+        case .trainingsdetail:
+            if let workout = model.allWorkouts.first(where: { !$0.heartRate.isEmpty }) { TrainingDetailView(workout: workout) } else { Text("kein Training mit Puls") }
+        default: EmptyView()
+        }
+    }
+}
+#endif

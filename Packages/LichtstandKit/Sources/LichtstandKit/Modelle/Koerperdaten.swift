@@ -30,6 +30,12 @@ public struct Sample: Codable, Sendable, Hashable {
     public init(_ date: Date, _ value: Double) { self.date = date; self.value = value }
 }
 
+/// Getränke, die sich einzeln eintragen und zurücknehmen lassen. Wasser in ml, Koffein in mg.
+public enum Drink: String, Sendable {
+    case water, caffeine
+    public var title: String { self == .water ? "Wasser" : "Koffein" }
+}
+
 public enum WorkoutKind: String, Codable, Sendable, CaseIterable, Identifiable {
     case strength, running, cycling, walking, hiking, swimming, rowing, hiit, handball, football, tennis, yoga, core, mobility, other
     public var id: String { rawValue }
@@ -79,6 +85,8 @@ public struct DayRecord: Codable, Sendable, Identifiable {
     public var oxygenSaturation: Double?     // 0…1, im Schlaf
     public var wristTemperature: Double?     // °C, absolut, im Schlaf
     public var steps: Double?
+    /// Schritte je Viertelstunde (Datum = Beginn). Trennt Bewegung von Stress; `nil` = nicht geliefert, dann zählt nur der Puls.
+    public var stepSamples: [Sample]?
     public var distanceMeters: Double?
     public var activeKcal: Double?
     public var basalKcal: Double?
@@ -95,7 +103,30 @@ public struct DayRecord: Codable, Sendable, Identifiable {
     public var diastolic: Double?
     public var waterMl: Double?
     public var caffeineMg: Double?
+    /// Einzelne Koffein-Einträge in mg mit Uhrzeit; `nil` = nur die Tagessumme ist bekannt.
+    public var caffeineSamples: [Sample]?
     public init(day: DayKey) { self.day = day }
+
+    public mutating func add(_ drink: Drink, _ amount: Double, at date: Date) {
+        switch drink {
+        case .water: waterMl = (waterMl ?? 0) + amount
+        case .caffeine:
+            // Fehlten Uhrzeiten bisher, bleibt es bei der Tagessumme: Eine halbe Liste würde den Rest verschweigen.
+            if caffeineMg == nil || caffeineSamples != nil { caffeineSamples = (caffeineSamples ?? []) + [Sample(date, amount)] }
+            caffeineMg = (caffeineMg ?? 0) + amount
+        }
+    }
+
+    public mutating func remove(_ drink: Drink, _ entry: Sample) {
+        switch drink {
+        case .water: waterMl = waterMl.map { max(0, $0 - entry.value) }
+        case .caffeine:
+            caffeineMg = caffeineMg.map { max(0, $0 - entry.value) }
+            if let index = caffeineSamples?.lastIndex(where: { abs($0.date.timeIntervalSince(entry.date)) < 1 && abs($0.value - entry.value) < 0.01 }) {
+                caffeineSamples?.remove(at: index)
+            }
+        }
+    }
 }
 
 public enum Sex: String, Codable, Sendable, CaseIterable { case female, male, unspecified }

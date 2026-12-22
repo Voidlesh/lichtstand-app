@@ -23,11 +23,17 @@ struct RootView: View {
     @ViewBuilder private var content: some View {
         if model.phase == .loading {
             ZStack { Theme.night.ignoresSafeArea(); MothMark().frame(width: 72, height: 72) }.accessibilityLabel("Lichtstand lädt")
-        } else if !model.data.settings.onboardingDone {
-            StartView()
         } else {
-            tabs
+            #if DEBUG
+            if let screen = Pruefansicht.current, screen.section == nil { screen.view(model) } else { main }
+            #else
+            main
+            #endif
         }
+    }
+
+    @ViewBuilder private var main: some View {
+        if model.data.settings.onboardingDone { tabs } else { StartView() }
     }
 
     private var tabs: some View {

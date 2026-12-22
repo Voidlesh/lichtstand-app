@@ -1,0 +1,68 @@
+import HealthKit
+import LichtstandKit
+
+/// Was auf der Uhr gestartet werden kann.
+struct TrainingChoice: Identifiable, Hashable {
+    var kind: WorkoutKind
+    var title: String
+    var symbol: String
+    var location: HKWorkoutSessionLocationType = .unknown
+    var routine: Routine?
+    var id: String { "\(kind.rawValue)-\(location.rawValue)-\(routine?.id.uuidString ?? "")" }
+
+    static let handball = TrainingChoice(kind: .handball, title: "Handball", symbol: "figure.handball", location: .indoor)
+    static let freeStrength = TrainingChoice(kind: .strength, title: "Ohne Routine", symbol: "dumbbell.fill", location: .indoor)
+    static let endurance: [TrainingChoice] = [
+        .init(kind: .running, title: "Laufen draußen", symbol: "figure.run", location: .outdoor),
+        .init(kind: .running, title: "Laufband", symbol: "figure.run.treadmill", location: .indoor),
+        .init(kind: .cycling, title: "Rad draußen", symbol: "figure.outdoor.cycle", location: .outdoor),
+        .init(kind: .cycling, title: "Ergometer", symbol: "figure.indoor.cycle", location: .indoor),
+        .init(kind: .walking, title: "Gehen", symbol: "figure.walk", location: .outdoor),
+        .init(kind: .hiking, title: "Wandern", symbol: "figure.hiking", location: .outdoor),
+        .init(kind: .rowing, title: "Rudergerät", symbol: "figure.indoor.rowing", location: .indoor),
+        .init(kind: .hiit, title: "Intervalle", symbol: "figure.highintensity.intervaltraining"),
+    ]
+    static let more: [TrainingChoice] = [
+        .init(kind: .football, title: "Fußball", symbol: "figure.indoor.soccer", location: .outdoor),
+        .init(kind: .tennis, title: "Tennis", symbol: "figure.tennis"),
+        .init(kind: .core, title: "Rumpf", symbol: "figure.core.training", location: .indoor),
+        .init(kind: .yoga, title: "Yoga", symbol: "figure.yoga"),
+        .init(kind: .mobility, title: "Beweglichkeit", symbol: "figure.flexibility"),
+        .init(kind: .other, title: "Sonstiges", symbol: "figure.mixed.cardio"),
+    ]
+    static func strength(_ routine: Routine) -> TrainingChoice {
+        .init(kind: .strength, title: routine.name, symbol: "dumbbell.fill", location: .indoor, routine: routine)
+    }
+
+    var configuration: HKWorkoutConfiguration {
+        let result = HKWorkoutConfiguration()
+        result.activityType = kind.healthType
+        result.locationType = location
+        return result
+    }
+}
+
+extension WorkoutKind {
+    var healthType: HKWorkoutActivityType {
+        switch self {
+        case .strength: .traditionalStrengthTraining
+        case .running: .running
+        case .cycling: .cycling
+        case .walking: .walking
+        case .hiking: .hiking
+        case .swimming: .swimming
+        case .rowing: .rowing
+        case .hiit: .highIntensityIntervalTraining
+        case .handball: .handball
+        case .football: .soccer
+        case .tennis: .tennis
+        case .yoga: .yoga
+        case .core: .coreTraining
+        case .mobility: .flexibility
+        case .other: .other
+        }
+    }
+    init(healthType: HKWorkoutActivityType) { self = WorkoutKind.allCases.first { $0.healthType == healthType } ?? .other }
+    /// Sportarten, bei denen die Uhr eine Strecke misst.
+    var hasDistance: Bool { [.running, .cycling, .walking, .hiking, .rowing].contains(self) }
+}

@@ -22,6 +22,20 @@
                ReferencedContainer = "container:Lichtstand.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "BF35FD3C722BCFA512D68763"
+               BuildableName = "LichtstandUITests.xctest"
+               BlueprintName = "LichtstandUITests"
+               ReferencedContainer = "container:Lichtstand.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -40,7 +54,20 @@
          </BuildableReference>
       </MacroExpansion>
       <Testables>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "BF35FD3C722BCFA512D68763"
+               BuildableName = "LichtstandUITests.xctest"
+               BlueprintName = "LichtstandUITests"
+               ReferencedContainer = "container:Lichtstand.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
+      <CommandLineArguments>
+      </CommandLineArguments>
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"

@@ -64,6 +64,8 @@ public struct StressReport: Codable, Sendable {
     public var updated: Date?
     public var curve: [Sample]           // je 15 Minuten; Trainings sind ausgelassen
     public var minutesLow: Double, minutesMedium: Double, minutesHigh: Double
+    /// Grenzen der Stufen „angeregt“ und „hoch“.
+    public static let mediumStart = 40.0, highStart = 70.0
 }
 
 public struct EnergyReport: Codable, Sendable {
@@ -177,7 +179,9 @@ public struct Snapshot: Codable, Sendable, Equatable {
     public var headline: String
     public var waterMl: Double, waterGoalMl: Double
     public var bedtime: Date?
-    public init(day: DayKey, updated: Date = Date(), sleep: Double? = nil, recovery: Double? = nil, load: Double? = nil, targetLow: Double? = nil, targetHigh: Double? = nil, stress: Double? = nil, energy: Double? = nil, sleepMinutes: Double? = nil, needMinutes: Double? = nil, energyCurve: [Sample] = [], stressCurve: [Sample] = [], headline: String = "", waterMl: Double = 0, waterGoalMl: Double = 2500, bedtime: Date? = nil) {
-        self.day = day; self.updated = updated; self.sleep = sleep; self.recovery = recovery; self.load = load; self.targetLow = targetLow; self.targetHigh = targetHigh; self.stress = stress; self.energy = energy; self.sleepMinutes = sleepMinutes; self.needMinutes = needMinutes; self.energyCurve = energyCurve; self.stressCurve = stressCurve; self.headline = headline; self.waterMl = waterMl; self.waterGoalMl = waterGoalMl; self.bedtime = bedtime
+    /// Schlafbedarf der kommenden Nacht; `needMinutes` gehört zur letzten Nacht.
+    public var tonightNeedMinutes: Double?
+    public init(day: DayKey, updated: Date = Date(), sleep: Double? = nil, recovery: Double? = nil, load: Double? = nil, targetLow: Double? = nil, targetHigh: Double? = nil, stress: Double? = nil, energy: Double? = nil, sleepMinutes: Double? = nil, needMinutes: Double? = nil, energyCurve: [Sample] = [], stressCurve: [Sample] = [], headline: String = "", waterMl: Double = 0, waterGoalMl: Double = 2500, bedtime: Date? = nil, tonightNeedMinutes: Double? = nil) {
+        self.day = day; self.updated = updated; self.sleep = sleep; self.recovery = recovery; self.load = load; self.targetLow = targetLow; self.targetHigh = targetHigh; self.stress = stress; self.energy = energy; self.sleepMinutes = sleepMinutes; self.needMinutes = needMinutes; self.energyCurve = energyCurve; self.stressCurve = stressCurve; self.headline = headline; self.waterMl = waterMl; self.waterGoalMl = waterGoalMl; self.bedtime = bedtime; self.tonightNeedMinutes = tonightNeedMinutes
     }
 }

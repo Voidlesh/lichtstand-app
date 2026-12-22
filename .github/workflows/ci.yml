@@ -5,7 +5,6 @@ on:
   workflow_dispatch:
     inputs:
       app: { description: "App auf macOS bauen (kostet Mac-Minuten)", type: boolean, default: true }
-      bilder: { description: "Simulator-Bilder aufnehmen", type: boolean, default: false }
 concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
@@ -16,26 +15,31 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+      - run: Scripts/pruefe.sh
       - run: swift test --package-path Packages/LichtstandKit
   app:
     name: App, Watch und Widgets (macOS)
     if: github.event_name != 'workflow_dispatch' || inputs.app
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-      - name: Projekt erzeugen
-        run: |
-          xcodebuild -version
-          command -v xcodegen || brew install --quiet xcodegen
-          xcodegen generate
       - name: Bauen
         run: |
-          set -o pipefail
-          xcodebuild build -project Lichtstand.xcodeproj -scheme Lichtstand -destination 'generic/platform=iOS Simulator' \
+          set -o pipefail; xcodebuild -version
+          xcodebuild build-for-testing -project Lichtstand.xcodeproj -scheme Lichtstand -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 > xcodebuild.log 2>&1 \
             || { grep -E "error:|\*\*" xcodebuild.log | sort -u | head -200; exit 1; }
           tail -3 xcodebuild.log
+      - name: Watch-Bilder
+        if: "!cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
+        run: Scripts/bilder.sh build/Build/Products bilder
+      - name: Oberfläche bedienen
+        if: "!cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
+        run: Scripts/uitests.sh build bilder
       - if: always()
         uses: actions/upload-artifact@v5
-        with: { name: projekt, path: "Lichtstand.xcodeproj\nxcodebuild.log", retention-days: 3 }
+        with: { name: bilder, path: bilder, retention-days: 7, if-no-files-found: ignore }
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with: { name: projekt, path: "xcodebuild.log\nuitests.log", retention-days: 3 }

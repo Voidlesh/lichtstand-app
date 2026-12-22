@@ -1,0 +1,115 @@
+import Foundation
+import LichtstandKit
+import Observation
+
+/// Ein Gespräch mit dem Falter. Lebt nur im Arbeitsspeicher und endet mit Tag, Anbieter oder Datenquelle.
+@MainActor @Observable
+final class CoachGespraech {
+    static let shared = CoachGespraech()
+
+    struct Message: Identifiable, Equatable {
+        enum Role { case user, coach }
+        enum State { case done, running, stopped }
+        let id = UUID()
+        let role: Role
+        var text: String
+        var state: State = .done
+    }
+
+    private(set) var messages: [Message] = []
+    private(set) var failure: CoachFehler?
+    var isAnswering: Bool { messages.last?.state == .running }
+
+    @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var identity = ""
+    /// Stand der Werte zu Beginn des Gesprächs. Bleibt gleich, damit Antworten zueinander passen.
+    @ObservationIgnored private var context: String?
+
+    func reset() {
+        task?.cancel(); task = nil
+        messages = []; failure = nil; context = nil
+    }
+
+    /// Verwirft das Gespräch, wenn es nicht mehr zu Tag, Anbieter oder Datenquelle passt.
+    func prepare(for model: AppModel) {
+        let settings = model.data.settings
+        let current = "\(DayKey.today)|\(settings.coach.rawValue)|\(settings.demoMode)"
+        if current != identity { reset(); identity = current }
+    }
+
+    func ask(_ question: CoachFrage, model: AppModel) {
+        guard !isAnswering else { return }
+        if model.data.settings.coach == .rules {
+            messages.append(Message(role: .user, text: question.title(model)))
+            messages.append(Message(role: .coach, text: RegelCoach.answer(question, model: model)))
+        } else {
+            ask(question.title(model), model: model)
+        }
+    }
+
+    func ask(_ text: String, model: AppModel) {
+        let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !isAnswering, !question.isEmpty, model.data.settings.coach != .rules else { return }
+        messages.append(Message(role: .user, text: question))
+        respond(model)
+    }
+
+    func retry(_ model: AppModel) {
+        guard !isAnswering, messages.last?.role == .user else { return }
+        respond(model)
+    }
+
+    func stop() { task?.cancel() }
+
+    private func respond(_ model: AppModel) {
+        guard let question = messages.last?.text else { return }
+        failure = nil
+        let history = rounds()
+        let settings = model.data.settings
+        let values = context ?? CoachKontext.text(model, size: settings.coach == .onDevice ? .short : .full)
+        context = values
+        let reply = Message(role: .coach, text: "", state: .running)
+        messages.append(reply)
+        task = Task { [weak self] in
+            do {
+                let show: (String) -> Void = { text in self?.show(text, in: reply.id) }
+                switch settings.coach {
+                case .onDevice: try await GeraeteCoach.answer(question, context: values, history: history, onText: show)
+                case .claude: try await ClaudeCoach.answer(question, context: values, history: history, model: .find(settings.claudeModel), onText: show)
+                case .rules: break
+                }
+                self?.finish(reply.id, state: .done, failure: nil)
+            } catch is CancellationError {
+                self?.finish(reply.id, state: .stopped, failure: nil)
+            } catch {
+                self?.finish(reply.id, state: .stopped, failure: error as? CoachFehler ?? CoachFehler(message: error.localizedDescription, remedy: .retry))
+            }
+        }
+    }
+
+    private func show(_ text: String, in id: UUID) {
+        guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
+        messages[index].text = text
+    }
+
+    /// Schließt eine Antwort ab. Nach einem Fehler verschwindet das Bruchstück, damit „Erneut versuchen“ sauber neu fragt.
+    private func finish(_ id: UUID, state: Message.State, failure: CoachFehler?) {
+        guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
+        if failure != nil || messages[index].text.isEmpty { messages.remove(at: index) } else { messages[index].state = state }
+        self.failure = failure
+    }
+
+    /// Bisherige Fragen mit Antwort, ohne die offene letzte Frage.
+    private func rounds() -> [CoachRunde] {
+        var result: [CoachRunde] = [], question: String?
+        for message in messages {
+            switch message.role {
+            case .user: question = message.text
+            case .coach:
+                if let asked = question { result.append(CoachRunde(question: asked, answer: message.text)) }
+                question = nil
+            }
+        }
+        return result
+    }
+}
