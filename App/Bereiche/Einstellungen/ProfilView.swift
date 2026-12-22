@@ -8,6 +8,7 @@ struct ProfilView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var draft = UserProfile()
     @State private var isLoaded = false
+    @State private var computedPulse: Double?
 
     var body: some View {
         Form {
@@ -19,7 +20,8 @@ struct ProfilView: View {
         }
         .lichtForm()
         .navigationTitle("Profil").navigationBarTitleDisplayMode(.inline)
-        .onAppear { if !isLoaded { draft = model.data.profile; isLoaded = true } }
+        .onAppear { if !isLoaded { draft = model.data.profile; isLoaded = true }; updatePulse() }
+        .onChange(of: draft.birthDate) { updatePulse() }
         .onDisappear(perform: save)
         .onChange(of: scenePhase) { _, phase in if phase != .active { save() } }
     }
@@ -45,10 +47,10 @@ struct ProfilView: View {
                     Text("\(Format.number(own)) S/min").monospacedDigit()
                 }
             } else {
-                LabeledContent("Geschätzt", value: "\(Format.number(estimatedPulse)) S/min")
+                LabeledContent(isPulseMeasured ? "Im Training gemessen" : "Geschätzt", value: "\(Format.number(automaticValue)) S/min")
             }
         } footer: {
-            Text("Automatisch gilt die Formel 208 minus 0,7 mal Alter\(draft.birthDate == nil ? ", ohne Geburtsdatum mit 30 Jahren" : ""). S/min steht für Schläge pro Minute. Kennst du deinen gemessenen Maximalpuls, trage ihn ein. Er bestimmt deine Pulszonen.")
+            Text("Automatisch gilt die Formel 208 minus 0,7 mal Alter\(draft.birthDate == nil ? ", ohne Geburtsdatum mit 30 Jahren" : "") oder der höhere Puls, den du in einem Training sicher erreicht hast. S/min steht für Schläge pro Minute. Kennst du deinen gemessenen Maximalpuls, trage ihn ein. Er bestimmt deine Pulszonen.")
         }
         .listRowBackground(Theme.card)
 
@@ -66,9 +68,19 @@ struct ProfilView: View {
     }
 
     private var estimatedPulse: Double { HeartZones.estimatedMaximum(age: draft.age()) }
+    /// Was die Automatik ergibt, mit derselben Regel wie im Rechenkern.
+    private var automaticValue: Double { computedPulse ?? estimatedPulse }
+    private var isPulseMeasured: Bool { automaticValue > estimatedPulse + 0.5 }
+
+    /// Geht alle Trainings durch, deshalb nur beim Öffnen und nach einer Änderung des Geburtsdatums.
+    private func updatePulse() {
+        var profile = draft
+        profile.maxHeartRateOverride = nil
+        computedPulse = HeartZones.maxHeartRate(profile: profile, workouts: model.allWorkouts, on: Date())
+    }
 
     private var automaticPulse: Binding<Bool> {
-        Binding(get: { draft.maxHeartRateOverride == nil }, set: { draft.maxHeartRateOverride = $0 ? nil : estimatedPulse.rounded() })
+        Binding(get: { draft.maxHeartRateOverride == nil }, set: { draft.maxHeartRateOverride = $0 ? nil : automaticValue.rounded() })
     }
     private var automaticSleep: Binding<Bool> {
         Binding(get: { draft.sleepNeedOverride == nil }, set: { draft.sleepNeedOverride = $0 ? nil : 480 })

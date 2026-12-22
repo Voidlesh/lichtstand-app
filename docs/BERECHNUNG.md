@@ -1,0 +1,221 @@
+# So rechnet Lichtstand
+
+Dieses Dokument beschreibt jeden Wert der App: Eingaben, Formel, Begründung, Quellen und Grenzen.
+Der Code dazu liegt in `Packages/LichtstandKit/Sources/LichtstandKit/Rechnung/`.
+
+**Was ist Wissenschaft, was ist eigene Festlegung?**
+
+- Mit **[Q]** markierte Zahlen stammen aus der verlinkten Quelle.
+- **Alles andere ist eine eigene Festlegung:** alle Gewichte, Punktekurven, Schwellen, Deckel und die Skala 0 bis 100. Sie sind begründet und mit Tests abgesichert, aber nicht an echten Nutzerdaten geprüft. Die Scores sind mit denen anderer Apps nicht vergleichbar.
+- Lichtstand ist kein Medizinprodukt. Kein Wert ist eine Diagnose.
+
+## Grundregeln
+
+- **Fehlt eine Messung, fehlt der Wert** (`nil`), nie eine 0. Fehlt ein Bestandteil eines Scores, verteilt sich sein Gewicht anteilig auf die übrigen.
+- **Kurven** sind Stützpunkte `x→Punkte`, dazwischen linear, außerhalb gilt der Randwert.
+- **Persönlicher Normalbereich:** Mittel und Streuung der 60 Tage *vor* dem bewerteten Tag, der Tag selbst zählt nicht. Bei wenigen Nächten wird die Streuung zu einem festen Vorwert gezogen, der wie 5 zusätzliche Nächte wirkt. So entstehen am Anfang keine Ausschläge aus Zufall. `z` ist der Abstand vom Mittel in Streuungen.
+- **HRV wird logarithmiert**, weil sie schief verteilt ist. Üblich in der Sportforschung: [Plews 2013](https://pubmed.ncbi.nlm.nih.gov/23852425/).
+- **Tage** folgen dem Kalender, auch mit 23 oder 25 Stunden bei der Zeitumstellung. Eine Nacht gehört zum Tag des Aufwachens.
+- Doppelt erfasste Trainings (über 50 % Überlappung) zählen einmal. Unmögliche Messwerte werden verworfen.
+
+## Schlaf
+
+**Eingaben:** Schlafphasen, Bettzeit, Puls, Nickerchen, Belastung des Vortags, Alter, Geschlecht, eigenes Schlafziel.
+
+### Score
+
+| Teil | Gewicht | Kurve |
+|---|---|---|
+| Schlafdauer ÷ Bedarf | 50 % | 0,3→0 · 0,5→18 · 0,7→43 · 0,8→60 · 0,9→80 · 1→97 · 1,05→100 |
+| Tiefschlaf ÷ Ziel | 12 % | 0→0 · 0,5→45 · 0,8→80 · 1→95 · 1,2→100 |
+| REM ÷ Ziel | 12 % | wie Tiefschlaf |
+| Durchschlafen | 9 % | 60 % Wachzeit in Min. (0→100 · 20→90 · 40→60 · 60→35 · 120→0), 40 % Wachphasen ab 5 Min. (0→100 · 1→90 · 2→70 · 4→35 · 8→0) |
+| Effizienz (Schlaf ÷ Bettzeit) | 9 % | 50 %→0 · 70 %→30 · 80 %→60 · 85 %→78 · 90 %→92 · 95 %→100 |
+| Pulsabsenkung | 8 % | −5 %→0 · 0→20 · 5 %→45 · 10 %→75 · 15 %→92 · 20 %→100 |
+
+Gut ab 85, okay ab 70.
+
+**Begründung:** Dauer ist am zuverlässigsten messbar und am besten untersucht, daher die Hälfte. Schlafphasen schätzt eine Uhr nur ungefähr, deshalb zusammen unter einem Viertel. Effizienz und Wachzeit orientieren sich an den Bereichen der [National Sleep Foundation 2017](https://pubmed.ncbi.nlm.nih.gov/28346153/).
+
+- **Tiefschlafziel:** 13 % (Mann) bzw. 14 % (Frau) des Bedarfs bis 30 Jahre, fällt bis 70 um 4 Prozentpunkte. Unbekannt: 12,5 %.
+- **REM-Ziel:** 21 % des Bedarfs.
+- **Pulsabsenkung:** 1 − Puls im Schlaf ÷ Wachpuls der 16 Stunden davor, ohne Trainings und die 30 Minuten danach. Braucht mindestens 24 Wachmessungen.
+
+### Schlafbedarf
+
+`Bedarf = Grundbedarf + Belastung + Defizit − Nickerchen`, auf 5 Minuten gerundet.
+
+- **Grundbedarf:** unter 18 Jahren 9 Std., 18 bis 64 Jahre 8 Std., ab 65 Jahren 7,5 Std., jeweils die Mitte der [empfohlenen Bereiche](https://pubmed.ncbi.nlm.nih.gov/29073412/) [Q]. Ab 14 Nächten fließen zu 30 % deine längeren Nächte ein (75. Perzentil, höchstens 60 Min. Abstand). Ein eigenes Ziel (4 bis 12 Std.) ersetzt beides.
+- **Belastung am Vortag:** Score 40→0 · 60→8 · 80→18 · 100→30 Min.
+- **Defizit:** ein Achtel des Schlafdefizits, höchstens 45 Min. Mehr lässt sich in einer Nacht kaum nachholen.
+- **Nickerchen:** die Hälfte, höchstens 45 Min.
+
+**Schlafdefizit:** Summe aus Bedarf minus Schlaf über 14 Nächte. Jede Nacht zählt 15 % weniger als die folgende. Je Nacht gehen höchstens 5 Std. Fehlschlaf und 1 Std. Überschuss ein. Nicht gemessene Nächte zählen nicht.
+
+### Empfohlene Bettzeit
+
+Übliche Aufstehzeit (Mittel der letzten 28 Tage, Werktage und Wochenende getrennt, sonst 7 Uhr) minus Bedarf und Wachzeit im Bett. Ohne gemessene Effizienz gilt 90 %. Die Effizienz verschiebt nur die Bettzeit, der angezeigte Bedarf ist reine Schlafzeit.
+
+**Grenzen:** Wer Schichten arbeitet, bekommt eine ungenaue Aufstehzeit. Ohne Schlafphasen zählen nur die übrigen Teile.
+
+## Erholung
+
+**Eingaben:** Werte der letzten Nacht im Vergleich zum persönlichen Normalbereich. Der Score erscheint ab 2 Nächten Vergleich.
+
+| Teil | Gewicht | Bewertung |
+|---|---|---|
+| HRV in der Nacht (ln) | 40 % | höher ist besser |
+| Puls im Schlaf, ersatzweise Ruhepuls | 20 % | niedriger ist besser |
+| Schlafscore | 25 % | direkt |
+| Atemfrequenz | 7 % | z nach oben 0→95 · 0,5→90 · 1→75 · 2→40 · 3→10 |
+| Handgelenktemperatur, ab 5 Nächten | 5 % | z 0→95 · 1→80 · 2→45 · 3→10, Abweichung nach unten zählt halb |
+| Sauerstoffsättigung | 3 % | 88 %→5 · 93 %→45 · 95 %→80 · 97 %→100 |
+
+Kurve für HRV und Puls: z −2,5→2 · −1,5→17 · −0,75→37 · 0→58 · 0,75→79 · 1,5→94 · 2,25→100. Gut ab 70, okay ab 45.
+
+**Begründung:** Ein ganz normaler Tag soll im mittleren Bereich landen, deshalb bekommt z = 0 bei HRV und Puls 58 Punkte. HRV reagiert am deutlichsten auf Belastung und Stress. Atmung, Temperatur und Sauerstoff ändern sich selten und dienen vor allem als Warnzeichen.
+
+**Vorwerte der Streuung:** ln-HRV 0,18 · Puls 3 S/min · Atmung 0,6/min · Temperatur 0,25 °C. Die Datenlage gilt nach 30 Nächten als vollständig.
+
+**Grenzen:** Alkohol, Krankheit, Zyklus und ein anderer Sitz der Uhr verändern die Werte ebenfalls. Der Score erkennt die Abweichung, nicht den Grund.
+
+## Belastung
+
+**Eingaben:** Puls, Trainings, Kraftsätze, Schritte, aktive Energie.
+
+**Maximalpuls:** eigener Wert, sonst der höhere Wert aus `208 − 0,7 × Alter` ([Tanaka 2001](https://pubmed.ncbi.nlm.nih.gov/11153730/) [Q]) und dem dritthöchsten in Trainings gemessenen Wert (bis 225). Ein einzelner Messfehler ändert so nichts. Ohne Alter wird mit 30 Jahren gerechnet.
+
+**Rohpunkte:**
+
+1. **Ausdauer:** Minuten je Pulszone × Zonennummer 1 bis 5, Grenzen 50/60/70/80/90 % des Maximalpulses. Das Verfahren geht auf Edwards zurück ([Überblick über Verfahren zur Trainingslast](https://arxiv.org/abs/2508.11613)) [Q]. Messlücken werden ab 50 % Abdeckung hochgerechnet.
+2. **Training ohne Puls:** Minuten × Anstrengung (0 bis 10) × 0,5. Die Idee, Dauer mal Anstrengung, stammt von [Foster 2001](https://pubmed.ncbi.nlm.nih.gov/11708692/), der Faktor 0,5 bringt sie auf die Skala der Pulszonen.
+3. **Kraft:** je Satz 5,5 Punkte × Satzart (bis zum Versagen 1,2, Dropsatz 0,8) × Wiederholungen (1→0,6 · 5→0,9 · 8→1 · 15→1,15) × Last zum eigenen Bestwert (50 %→0,6 · 85 %→1 · 100 %→1,15) × Muskelgröße (0,7 bis 1,2) × Anstrengung ÷ 7 (0,4 bis 1,4, ohne Angabe 1). Halteübungen zählen nach Sekunden (10→0,4 · 30→0,8 · 60→1,1). Aufwärmsätze zählen nicht. Ohne eingetragene Sätze: Minuten × Anstrengung × 0,3.
+4. **Alltag:** der höhere Wert aus Puls außerhalb der Trainings (Zone 1 halb) und Schritten (5 Punkte je 1000), notfalls aktive Energie (0,08 je kcal).
+
+**Score:** `100 × ln(1 + Rohpunkte ÷ 60) ÷ ln(1 + 500 ÷ 60)`, höchstens 100. Die ersten Punkte zählen mehr als die letzten, 500 Rohpunkte sind ein extremer Tag.
+
+**Zielbereich:** Mittel der letzten 14 Tage (unter 3 Tagen: 45) + (Erholung − 60) × 0,4, höchstens ±16. Der Bereich reicht 10 Punkte nach oben und unten, die Mitte bleibt zwischen 15 und 85.
+
+**Grenzen:** Ein Training ohne Puls und ohne Anstrengung zählt nicht; die App bittet dann um die Anstrengung. Der Zielbereich ist eine Orientierung, kein Trainingsplan.
+
+## Stress
+
+**Eingaben:** Puls und HRV im Wachzustand, je 15 Minuten.
+
+1. Der Puls wird mit deinem ruhigen Wachpuls der letzten 60 Tage verglichen (Streuung mindestens 4 S/min).
+2. Liegt eine HRV-Messung höchstens 60 Minuten entfernt, zählt sie mit 30 %.
+3. `Stress = 100 ÷ (1 + e^(−1,1 × (z − 0,7)))`. Ein normaler ruhiger Moment ergibt rund 32.
+
+Ausgelassen werden Schlaf, Trainings und 30 Minuten danach, Viertelstunden ab 600 Schritten und Puls ab 40 % der Pulsreserve. Knapp darunter wird der Wert gedämpft, weil Bewegung den Puls ebenfalls hebt. Ruhig unter 40, mittel bis 70, darüber hoch. „Aktuell“ gibt es nur, wenn die Messung höchstens 90 Minuten alt ist.
+
+**Ab wann:** nach 2 Nächten mit mindestens 3 Stunden Schlaf und Puls sowie 2 Vergleichstagen.
+
+**Grenzen:** Gemessen wird körperliche Anspannung. Kaffee, Hitze, Freude oder ein Infekt sehen gleich aus. Alle Zahlen sind eigene Festlegungen.
+
+## Energie
+
+Ein Speicher von 0 bis 100, gerechnet in 15-Minuten-Schritten. Alle Raten sind eigene Festlegungen, so gewählt, dass eine gute Nacht fast füllt und ein normaler Tag bis zum Abend deutlich leert.
+
+- **Laden im Schlaf:** `(100 − E) × 0,22 je Std. × Qualität`. Qualität = 0,55 + 0,006 × Mittel aus Schlaf und Erholung (0,55 bis 1,15), Nickerchen 0,9.
+- **Laden in Ruhe:** bei Stress unter 25 mit höchstens 0,06 je Std.
+- **Verbrauch:** 1,5 Punkte je wacher Stunde + 0,07 je Stresspunkt über 25 und Stunde + 0,10 je Rohpunkt Belastung. Ist der Speicher fast leer, sinkt der Verbrauch (`1 − e^(−E ÷ 12)`).
+- **Start** bei 50. Nach Tagen ohne Daten nähert sich der Wert wieder 50.
+- **Nacht nicht gemessen:** angenommen wird Schlaf von 0 bis 7 Uhr mit Qualität 0,8, der Text nennt den Wert dann geschätzt.
+- **Prognose bis Tagesende:** ohne weiteres Training, ab der empfohlenen Bettzeit ladend.
+
+**Grenzen:** ein Modell, keine Messung.
+
+## Vitalwerte
+
+Ruhepuls, HRV, Atemfrequenz, Sauerstoff, Temperatur und Schlafdauer gegen den Normalbereich aus 60 Tagen: Mittel ± 1,5 Streuungen, ab 5 Nächten. Bei unauffälligen Tagen liegen so etwa 87 % der Werte im Bereich (Normalverteilung).
+
+Eine Sauerstoffsättigung unter 92 % gilt immer als auffällig. Das ist eine eigene, vorsichtige Schwelle. Die Uhr misst Sauerstoff nur ungefähr; bei Beschwerden zählt die ärztliche Messung.
+
+## Trainingsstand
+
+**Eingaben:** Rohpunkte aus Trainings (Ausdauer und Kraft), ohne Alltag. Ab 14 Tagen und 3 Trainings.
+
+- **Ermüdung** und **Fitness:** exponentiell gleitende Mittel mit 7 und 42 Tagen Zeitkonstante, am Anfang korrigiert, damit wenige Tage nicht zu niedrig wirken.
+- **Verhältnis = Ermüdung ÷ Fitness:**
+
+| Verhältnis | Stand |
+|---|---|
+| über 1,5 | Zu viel auf einmal |
+| 1,1 bis 1,5 | Aufbau |
+| 0,8 bis 1,1 | Erhalt |
+| 0,5 bis 0,8 und Fitness ab 88 % des Höchstwerts | Bestform |
+| unter 0,4 oder über 10 Tage Pause | Form lässt nach |
+| sonst | Entlastung |
+
+Die Grenzen 0,8 und 1,5 orientieren sich an [Gabbett 2016](https://pubmed.ncbi.nlm.nih.gov/26758673/) [Q]. Wie gut das Verhältnis Verletzungen vorhersagt, ist umstritten; die App nutzt es nur zur Beschreibung.
+
+**Fokus:** Anteil der Ausdauerminuten in Zone 0 bis 2 (locker), 3 bis 4 (hart) und 5 (sehr hart).
+
+## Biologisches Alter
+
+Wird jeden Montag aus den 28 Tagen davor berechnet. Nötig: Geburtsdatum, 18 Jahre, 20 Messtage, 4 Marker.
+
+**Rechenweg:** Studien nennen für jede Gewohnheit ein relatives Sterberisiko (HR). Das Risiko verdoppelt sich etwa alle 8 Lebensjahre ([Gompertz-Gesetz](https://en.wikipedia.org/wiki/Gompertz%E2%80%93Makeham_law_of_mortality)) [Q]. Daraus folgt `Jahre = ln(HR) ÷ (ln 2 ÷ 8)`. HR 1,09 entspricht etwa einem Jahr. Jede Kurve wird durch ihren Wert am neutralen Punkt geteilt, dort ist der Einfluss null.
+
+| Marker | HR-Kurve | Neutral | Deckel |
+|---|---|---|---|
+| Schlafdauer (Std.) | 4→1,45 · 5→1,29 · 6→1,13 · 7→1 · 7,5→0,97 · 8→0,96 · 8,75→0,98 · 9,25→1,08 · 10→1,30, angelehnt an [Cappuccio 2010](https://pubmed.ncbi.nlm.nih.gov/20469800/) | 7 | 2,5 J. |
+| Schlafregelmäßigkeit (SRI) | 41→1,53 · 60→1 · 75→0,90 [Q: [Cribb 2023](https://pubmed.ncbi.nlm.nih.gov/37995126/)] | 60 | 3 J. |
+| Schritte am Tag | 3553→1 · 5801→0,60 · 7842→0,55 · 10 901→0,47 [Q: [Paluch 2022](https://pubmed.ncbi.nlm.nih.gov/35247352/)] | 8000, ab 60 Jahren 6000 | 2,5 J. |
+| Moderate Bewegung (Min./Woche) | 0→1 · 75→0,80 · 225→0,69 · 375→0,63 · 600→0,61 [Q: [Arem 2015](https://pubmed.ncbi.nlm.nih.gov/25844730/)] | 150 | 2 J. |
+| Intensive Bewegung (Min./Woche) | 2,2→1 · 15→0,82 · 54→0,64 [Q: [Ahmadi 2022](https://pubmed.ncbi.nlm.nih.gov/36302460/)] | 15 | 2 J. |
+| Krafttraining (Min./Woche) | 0→1 · 30 bis 60→0,85 · 140→0,90, angelehnt an [Momma 2022](https://pubmed.ncbi.nlm.nih.gov/35228201/) | 10 | 1,5 J. |
+| VO₂max | 0,87 je 3,5 ml/kg/min über dem Median [Q: [Kodama 2009](https://pubmed.ncbi.nlm.nih.gov/19454641/)] | [Median nach Alter und Geschlecht](https://pmc.ncbi.nlm.nih.gov/articles/PMC4919021/) [Q] | 4 J. |
+| Ruhepuls | 1,09 je 10 S/min [Q: [Zhang 2016](https://pubmed.ncbi.nlm.nih.gov/26598376/)] | 62 | 2,5 J. |
+| Körperfett | 1,11 je 10 Prozentpunkte [Q: [Jayedi 2022](https://pubmed.ncbi.nlm.nih.gov/35717418/)] | 20 % (m), 28 % (w), 24 % (offen) | 2 J. |
+| Magermasse, falls kein Körperfett vorliegt | 1 Jahr je kg/m² unter 17 (m), 15 (w), 16 (offen); eigene Festlegung | an der Grenze | 2 J. |
+| Alkohol (g/Woche) | Lebensjahre direkt: 100→0 · 150→0,5 · 275→1,5 · 425→4,5, angelehnt an [Wood 2018](https://pubmed.ncbi.nlm.nih.gov/29676281/); 1 Glas = 12 g | 100 | 4,5 J. |
+| Rauchen (Zigaretten/Tag) | 0,5→1,64 · 5→1,87 [Q: [Inoue-Choi 2017](https://pubmed.ncbi.nlm.nih.gov/27918784/)] · 20→2,85, angelehnt an [Jha 2013](https://pubmed.ncbi.nlm.nih.gov/23343063/) | 0 | 6 J. |
+
+Der [Schlafregelmäßigkeitsindex](https://pubmed.ncbi.nlm.nih.gov/28607474/) vergleicht, ob du zur gleichen Uhrzeit an zwei Folgetagen schläfst oder wach bist (100 = immer gleich).
+
+**Eigene Festlegungen gegen Überschätzung:**
+
+- **Neutrale Punkte und Deckel** je Marker wie in der Tabelle.
+- **Doppelzählung:** Schritte, Training, VO₂max und Ruhepuls hängen zusammen. In jedem Verbund (Schlaf · Bewegung, Fitness und Körper · Gewohnheiten) zählt der stärkste Marker voll, jeder weitere halb so viel wie der davor, mindestens 20 %.
+- **Lücken:** Jeder Marker zählt mit dem Anteil seiner Messtage (20 Tage = voll). VO₂max und Körperwerte gelten bis zu 90 Tage weiter, dann mit halbem Gewicht. Alkohol und Rauchen brauchen 14 beantwortete Tage.
+- **Weiche Gesamtgrenze:** höchstens 15 % des Alters jünger (max. 10 Jahre) und 25 % älter (max. 15 Jahre). Die Jahre der Marker ergeben zusammen genau den angezeigten Unterschied.
+- **Datenlage:** gewichteter Anteil vorhandener Messungen. Gut ab 80 %, mittel ab 55 %.
+
+**Grenzen:** Die Studien zeigen Zusammenhänge, keine Ursachen, und untersuchten überwiegend Menschen ab etwa 40 Jahren. Unter 30 Jahren folgt die Sterblichkeit dem Gompertz-Gesetz nur schlecht, dort ist der Wert vor allem eine Orientierung an Gewohnheiten.
+
+## Einsichten aus dem Tagebuch
+
+Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an der folgenden Nacht und der Erholung am Folgetag.
+
+- Je Gruppe mindestens 5 Tage. Unbeantwortete Tage zählen nicht als „ohne“. Skalen: 4 bis 5 gegen 1 bis 2.
+- Welch-t-Test mit mindestens 95 % Sicherheit und Korrektur für viele Vergleiche (Benjamini-Hochberg, 10 %).
+- Mindestunterschied: 3 Punkte bei Schlaf und Erholung, 2,5 ms HRV, 1 S/min Puls im Schlaf, 5 Minuten Tiefschlaf.
+
+**Grenzen:** Ein Zusammenhang ist kein Beweis für eine Ursache. Angezeigt werden höchstens 99 % Sicherheit.
+
+## Ernährung
+
+**Kalorienziel,** erste verfügbare Quelle: eigenes Ziel · mittlerer Verbrauch der letzten 14 Tage (ab 3 Tagen) · [Mifflin-St Jeor](https://pubmed.ncbi.nlm.nih.gov/2305711/) [Q] × 1,5 · 2500 (m), 2000 (w) oder 2250 kcal. Weicht das Gewichtsziel um mehr als 1 kg ab, ändert sich das berechnete Ziel um −300 bzw. +250 kcal. Es bleibt zwischen 1400 und 5000 kcal.
+
+**Verteilung:** Protein nach g je kg aus dem Profil (höchstens 40 % der Kalorien; ohne Gewicht wird es aus der Körpergröße geschätzt, sonst 72 kg), 30 % Fett, Rest Kohlenhydrate. Ballaststoffe 12,5 g je 1000 kcal, mindestens 30 g. Obergrenzen: Zucker 90 g und gesättigte Fette 22 g je 2000 kcal, Salz 6 g.
+
+**Score** ab einem Drittel des Kalorienziels, gemessen am bisher gegessenen Anteil:
+
+| Teil | Gewicht | Kurve |
+|---|---|---|
+| Protein, Ballaststoffe | je 25 % | Anteil am Ziel 0→0 · 0,5→50 · 0,8→85 · 1→100 |
+| Zucker | 20 % | Anteil an der Obergrenze 0,7→100 · 1→80 · 1,5→40 · 2,5→0 |
+| Gesättigte Fette, Salz | je 15 % | wie Zucker |
+
+**Koffein:** halbiert sich alle 5 Stunden. Das ist ein gängiger Mittelwert, von Mensch zu Mensch sind große Abweichungen möglich. Ohne Uhrzeiten nimmt die App je die Hälfte 1 und 6 Stunden nach dem Aufstehen an.
+
+**Grenzen:** Die eingebauten Lebensmittel sind gerundete Durchschnittswerte je 100 g ohne Einzelquelle. Genauer ist die Packungsangabe.
+
+## Kraft
+
+- **Geschätzter Bestwert (1RM):** Epley, `Gewicht × (1 + Wiederholungen ÷ 30)`, bei einer Wiederholung das Gewicht selbst. Für Bestwerte zählen nur Sätze mit 1 bis 12 Wiederholungen, darüber wird die Schätzung ungenau.
+- **Muskelfrische:** `e^(−Ermüdung ÷ 7)`. Jeder harte Satz ermüdet den Hauptmuskel voll und Hilfsmuskeln halb. Die Ermüdung klingt mit einer Zeitkonstante von 38 Std. (große Muskeln) bzw. 28 Std. (kleine) ab. Ausdauer zählt mit: 40 Rohpunkte entsprechen etwa einem Satz. Eigene Festlegungen.
+- **Scheiben:** größte zuerst, je Seite. Geht ein Gewicht nicht genau auf, zeigt die App die nächstkleinere mögliche Beladung.
+
+**Grenzen:** Die Frische beschreibt nur erfasstes Training, keinen Muskelkater und keine Verletzung.

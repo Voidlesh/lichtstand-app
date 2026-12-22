@@ -1,6 +1,6 @@
 import Foundation
 
-/// Erfundener, aber realistischer Verlauf: sportlich, 20 Jahre, Kraft und Laufen mit Uhr, Handball ohne Uhr.
+/// Erfundener, aber realistischer Verlauf: sportlich, 34 Jahre, Kraft und Laufen mit Uhr, Handball ohne Uhr.
 /// Gleicher `seed` und gleiches `now` ergeben dieselben Messwerte.
 public enum DemoData {
     public static func make(days: Int = 200, now: Date = Date(), calendar: Calendar = .current, seed: UInt64 = 7) -> (input: EngineInput, routines: [Routine], plan: TrainingPlan) {
@@ -71,8 +71,8 @@ private struct DemoMaker {
             records[r.day] = r
         }
         var profile = UserProfile()
-        profile.name = "Demo"; profile.sex = .male; profile.heightCm = 184; profile.weightGoalKg = 80
-        profile.birthDate = calendar.date(byAdding: .day, value: -7480, to: today.start(calendar))
+        profile.name = "Demo"; profile.sex = .male; profile.heightCm = 181; profile.weightGoalKg = 80
+        profile.birthDate = calendar.date(byAdding: .day, value: -12_500, to: today.start(calendar))
         profile.waterGoalMl = 2800; profile.proteinPerKg = 1.8
         let input = EngineInput(records: records, profile: profile, strength: sessions, journal: journal, tags: DefaultTags.all, meals: meals)
         return (input, StarterRoutines.all, plan(sessions: sessions))

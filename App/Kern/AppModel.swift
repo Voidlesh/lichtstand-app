@@ -118,7 +118,7 @@ final class AppModel {
         }
         let input = EngineInput(
             records: merged, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
-            journal: data.journal, tags: data.tags, meals: data.meals)
+            journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises)
         let result = await Task.detached(priority: .userInitiated) { Engine.run(input) }.value
         guard run == computeRun else { return }
         records = merged; output = result
