@@ -124,10 +124,10 @@ struct PulseRow: View {
         .accessibilityValue(runner.reading.heartRate.map { "\(Int($0.rounded())) Schläge pro Minute, \(zoneText)" } ?? "keine Messung")
     }
 
-    /// 0 = unter Zone 1; Grenzen bei 50, 60, 70, 80 und 90 % wie im Rechenkern.
+    /// 0 = unter Zone 1.
     private var zone: Int? {
         guard let pulse = runner.reading.heartRate, let highest = model.state?.maxHeartRate, highest > 0 else { return nil }
-        return min(5, max(0, Int((pulse / highest * 10 + 1e-9).rounded(.down)) - 4))
+        return HeartZones.zone(pulse, maximum: highest)
     }
     private var zoneText: String { zone.map { $0 == 0 ? "locker" : "Zone \($0)" } ?? "Zone –" }
 }

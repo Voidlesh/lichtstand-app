@@ -30,7 +30,8 @@ public struct EngineOutput: Sendable {
 public enum Engine {
     public static func run(_ input: EngineInput, now: Date = Date(), calendar: Calendar = .current) -> EngineOutput {
         let today = DayKey(now, calendar: calendar)
-        let sessions = input.strength.filter { s in s.start <= now && s.blocks.contains { $0.sets.contains(where: \.done) } }.sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }
+        let sessions = input.strength.filter { s in s.start <= now && s.blocks.contains { $0.sets.contains(where: \.done) } }
+            .map(\.sanitized).sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }
         var days = prepare(input, sessions: sessions, today: today, now: now, calendar: calendar)
         guard !days.isEmpty else { return EngineOutput() }
 
@@ -112,7 +113,7 @@ public enum Engine {
     /// Alle Tage mit Daten bis heute, dazu heute selbst, sobald es überhaupt Daten gibt (Ziele und Plan sollen sichtbar sein).
     private static func prepare(_ input: EngineInput, sessions: [StrengthSession], today: DayKey, now: Date, calendar: Calendar) -> [DayContext] {
         let sessionsByDay = Dictionary(grouping: sessions) { DayKey($0.start, calendar: calendar) }
-        let mealsByDay = Dictionary(grouping: input.meals.filter { $0.date <= now }) { DayKey($0.date, calendar: calendar) }
+        let mealsByDay = Dictionary(grouping: input.meals.filter { $0.date <= now && $0.grams >= 0 && $0.nutrients.kcal.isFinite }) { DayKey($0.date, calendar: calendar) }
         var keys = Set(input.records.filter { !$0.value.isEmpty }.keys).union(sessionsByDay.keys).union(mealsByDay.keys).filter { $0 <= today }
         if !keys.isEmpty { keys.insert(today) }
         return keys.sorted().map { key in

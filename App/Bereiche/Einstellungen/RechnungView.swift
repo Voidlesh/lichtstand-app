@@ -15,7 +15,7 @@ struct RechnungView: View {
               shares: [("Schlafdauer", 50), ("Tiefschlaf", 12), ("REM-Schlaf", 12), ("Schlafeffizienz", 9), ("Durchschlafen", 9), ("Pulsabsenkung", 8)],
               own: "Die Anteile, die Punktekurven und die Zuschläge."),
         Topic(id: "Erholung", symbol: "sun.max.fill",
-              text: "Die Werte der letzten Nacht werden mit deinen eigenen der 60 Tage davor verglichen, nicht mit denen anderer Menschen. Ein Tag, an dem Herzfrequenzvariabilität und Puls genau wie üblich sind, bringt für beide 64 Punkte. Die Rechnung beginnt nach zwei Nächten und ist nach 30 Nächten vollständig gestützt.",
+              text: "Die Werte der letzten Nacht werden mit deinen eigenen der 60 Tage davor verglichen, nicht mit denen anderer Menschen. Ein Tag, an dem Herzfrequenzvariabilität und Puls genau wie üblich sind, bringt für beide 58 Punkte. Die Rechnung beginnt nach zwei Nächten und ist nach 30 Nächten vollständig gestützt.",
               shares: [("Herzfrequenzvariabilität", 40), ("Schlafwert", 25), ("Puls im Schlaf", 20), ("Atemfrequenz", 7), ("Handgelenktemperatur", 5), ("Sauerstoffsättigung", 3)],
               own: "Die Anteile und wie stark eine Abweichung zählt."),
         Topic(id: "Belastung", symbol: "flame.fill",
@@ -34,10 +34,10 @@ struct RechnungView: View {
               text: "Jeden Montag schaut Lichtstand auf die vier Wochen davor. Veröffentlichte Studien sagen, wie stark zum Beispiel Schritte oder Ruhepuls mit dem Sterberisiko zusammenhängen. Dieses Risiko wird in Jahre umgerechnet, mit der Faustregel, dass es sich etwa alle acht Lebensjahre verdoppelt.\n\nVerwandte Marker messen teils dasselbe. Deshalb zählt der stärkste voll und jeder weitere nur noch zum Teil. Das Ergebnis liegt höchstens 10 Jahre unter und 15 Jahre über deinem Kalenderalter, bei jüngeren Menschen weniger.",
               own: "Die Abschwächung verwandter Marker, die Höchstgrenzen und die Sicherheit in Prozent."),
         Topic(id: "Einsichten aus dem Tagebuch", symbol: "lightbulb.fill",
-              text: "Lichtstand vergleicht Nächte nach Tagen mit einem Eintrag mit Nächten nach Tagen ohne ihn, über 90 Tage. Beide Gruppen brauchen mindestens fünf Tage. Gezeigt wird nur, was in einem statistischen Test mindestens 90 Prozent Sicherheit erreicht und auch die Korrektur für viele Vergleiche übersteht.\n\nEin Zusammenhang beweist keine Ursache.",
+              text: "Lichtstand vergleicht Nächte nach Tagen mit einem Eintrag mit Nächten nach Tagen ohne ihn, über 90 Tage. Beide Gruppen brauchen mindestens fünf Tage. Gezeigt wird nur, was in einem statistischen Test mindestens 95 Prozent Sicherheit erreicht und auch die Korrektur für viele Vergleiche übersteht.\n\nEin Zusammenhang beweist keine Ursache.",
               own: "Die Mindestzahl an Tagen und die Schwellen."),
         Topic(id: "Pulszonen und Normalbereiche", symbol: "heart.fill",
-              text: "Deine fünf Pulszonen beginnen bei 50, 60, 70, 80 und 90 Prozent des Maximalpulses. Ohne eigene Angabe gilt die Formel 208 minus 0,7 mal Alter nach Tanaka. Dein Normalbereich bei Vitalwerten entsteht ab fünf Nächten aus deinen letzten 60 Tagen.",
+              text: "Deine fünf Pulszonen beginnen bei 50, 60, 70, 80 und 90 Prozent des Maximalpulses. Ohne eigene Angabe gilt die Formel 208 minus 0,7 mal Alter nach Tanaka oder der höhere Puls, den du in einem Training sicher erreicht hast. Dein Normalbereich bei Vitalwerten entsteht ab fünf Nächten aus deinen letzten 60 Tagen.",
               own: "Die Breite der Normalbereiche.")
     ]
 

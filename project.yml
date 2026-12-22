@@ -38,7 +38,7 @@ targets:
   LichtstandWidgets:
     type: app-extension
     platform: iOS
-    sources: [{ path: Widgets, type: syncedFolder, excludes: [Info.plist, Widgets.entitlements] }]
+    sources: [{ path: Widgets, type: syncedFolder, excludes: [Info.plist, Widgets.entitlements] }, { path: WidgetsGemeinsam, type: syncedFolder }]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).lichtstand.widgets
@@ -67,7 +67,7 @@ targets:
   LichtstandWatchWidgets:
     type: app-extension
     platform: watchOS
-    sources: [{ path: WatchWidgets, type: syncedFolder, excludes: [Info.plist, WatchWidgets.entitlements] }]
+    sources: [{ path: WatchWidgets, type: syncedFolder, excludes: [Info.plist, WatchWidgets.entitlements] }, { path: WidgetsGemeinsam, type: syncedFolder }]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).lichtstand.watch.widgets

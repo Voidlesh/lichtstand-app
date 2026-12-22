@@ -74,7 +74,7 @@ enum CoachKontext {
             }
             if !vitals.isEmpty { lines.append("Vitalwerte:\n" + vitals.joined(separator: "\n")) }
             if let food = report.nutrition, food.totals.kcal > 0 {
-                lines.append("Ernährung heute bisher: \(whole(food.totals.kcal)) von \(whole(food.goal.kcal)) kcal, Eiweiß \(whole(food.totals.protein)) von \(whole(food.goal.protein)) g, Wasser \(whole(food.waterMl)) von \(whole(food.waterGoalMl)) ml, Koffein \(whole(food.caffeineMg)) mg.")
+                lines.append("Ernährung heute bisher: \(whole(food.totals.kcal)) von \(whole(food.goal.kcal)) kcal, Protein \(whole(food.totals.protein)) von \(whole(food.goal.protein)) g, Wasser \(whole(food.waterMl)) von \(whole(food.waterGoalMl)) ml, Koffein \(whole(food.caffeineMg)) mg.")
             }
         }
         return lines

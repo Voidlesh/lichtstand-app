@@ -42,13 +42,13 @@ struct ProfilView: View {
             Toggle("Maximalpuls automatisch", isOn: automaticPulse)
             if let own = draft.maxHeartRateOverride {
                 Stepper(value: Binding(get: { own }, set: { draft.maxHeartRateOverride = $0 }), in: 120...230, step: 1) {
-                    Text("\(Format.number(own)) Schläge/Min.").monospacedDigit()
+                    Text("\(Format.number(own)) S/min").monospacedDigit()
                 }
             } else {
-                LabeledContent("Geschätzt", value: "\(Format.number(estimatedPulse)) Schläge/Min.")
+                LabeledContent("Geschätzt", value: "\(Format.number(estimatedPulse)) S/min")
             }
         } footer: {
-            Text("Automatisch gilt die Formel 208 minus 0,7 mal Alter\(draft.birthDate == nil ? ", ohne Geburtsdatum mit 30 Jahren" : ""). Kennst du deinen gemessenen Maximalpuls, trage ihn ein. Er bestimmt deine Pulszonen.")
+            Text("Automatisch gilt die Formel 208 minus 0,7 mal Alter\(draft.birthDate == nil ? ", ohne Geburtsdatum mit 30 Jahren" : ""). S/min steht für Schläge pro Minute. Kennst du deinen gemessenen Maximalpuls, trage ihn ein. Er bestimmt deine Pulszonen.")
         }
         .listRowBackground(Theme.card)
 
@@ -65,7 +65,7 @@ struct ProfilView: View {
         .listRowBackground(Theme.card)
     }
 
-    private var estimatedPulse: Double { 208 - 0.7 * (draft.age() ?? 30) }
+    private var estimatedPulse: Double { HeartZones.estimatedMaximum(age: draft.age()) }
 
     private var automaticPulse: Binding<Bool> {
         Binding(get: { draft.maxHeartRateOverride == nil }, set: { draft.maxHeartRateOverride = $0 ? nil : estimatedPulse.rounded() })

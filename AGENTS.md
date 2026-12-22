@@ -10,6 +10,6 @@
 | Farben nur aus `Theme` | `Scripts/pruefe.sh` |
 | Keine TODO, Platzhalter oder leeren Knöpfe | `Scripts/pruefe.sh` |
 | Jede Datei ist gültiges Swift | `Scripts/pruefe.sh` (`swiftc -parse`) und CI-Job „App“ |
-| Formeln haben Tests | `swift test --package-path Packages/LichtstandKit` |
+| Formeln haben Tests | `Scripts/kern.sh` |
 
 Neue Swift-Dateien einfach in den passenden Ordner legen. Die Ordner sind im Xcode-Projekt synchronisiert, `project.yml` muss dafür nicht geändert werden.

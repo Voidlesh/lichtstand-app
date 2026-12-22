@@ -123,7 +123,8 @@ final class AppModel {
         guard run == computeRun else { return }
         records = merged; output = result
         let snapshot = Snapshot(output: result, day: .today, record: merged[.today], profile: input.profile, now: Date())
-        SnapshotPublisher.publish(snapshot, routines: data.routines, profile: data.profile, exercises: exercises)
+        SnapshotPublisher.publish(snapshot, routines: data.routines, exercises: exercises,
+                                  maxHeartRate: HeartZones.maxHeartRate(profile: input.profile, workouts: allWorkouts, on: Date()))
     }
 
     /// Rechnet nach Eingaben neu, zusammengefasst nach kurzer Pause.

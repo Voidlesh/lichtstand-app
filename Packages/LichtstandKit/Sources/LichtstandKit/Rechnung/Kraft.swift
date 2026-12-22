@@ -30,7 +30,8 @@ public enum StrengthMath {
     public static func plates(for total: Double, bar: Double, available: [Double]) -> [Double] {
         let unit = 0.05
         guard total.isFinite, bar.isFinite, total > bar else { return [] }
-        let target = Int((min(total - bar, 1000) / 2 / unit + 1e-6).rounded(.down))
+        let perSide: Double = min(total - bar, 1000) / 2
+        let target = Int((perSide / unit + 1e-6).rounded(.down))
         let sizes = Set(available.filter { $0.isFinite && $0 >= unit }).sorted(by: >).map { (kg: $0, units: Int(($0 / unit).rounded())) }
         guard target > 0, !sizes.isEmpty else { return [] }
         // Wenigste Scheiben je erreichbarem Gewicht, bei Gleichstand die schwerere zuletzt gewählte Scheibe.

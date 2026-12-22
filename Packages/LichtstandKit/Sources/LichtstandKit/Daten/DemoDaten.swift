@@ -37,10 +37,14 @@ private struct DemoMaker {
         self.count = count; self.now = now; self.calendar = calendar; today = DayKey(now, calendar: calendar); random = SeededGenerator(state: seed)
     }
 
-    mutating func uniform(_ low: Double, _ high: Double) -> Double { low + (high - low) * Double(random.next() >> 11) / Double(1 << 53) }
+    mutating func uniform(_ low: Double, _ high: Double) -> Double {
+        let share: Double = Double(random.next() >> 11) * 0x1p-53
+        return low + (high - low) * share
+    }
     mutating func chance(_ p: Double) -> Bool { uniform(0, 1) < p }
     mutating func normal(_ mean: Double, _ deviation: Double) -> Double {
-        let z = (-2 * log(max(uniform(0, 1), 1e-12))).squareRoot() * cos(2 * .pi * uniform(0, 1))
+        let radius: Double = (-2 * log(max(uniform(0, 1), 1e-12))).squareRoot()
+        let z: Double = radius * cos(2 * Double.pi * uniform(0, 1))
         return mean + deviation * Maths.clamp(z, -2.6, 2.6)
     }
     mutating func id() -> UUID {

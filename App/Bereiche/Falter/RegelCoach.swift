@@ -73,10 +73,10 @@ enum RegelCoach {
             return "Für heute gibt es keinen Erholungswert. Dafür braucht Lichtstand die letzte Nacht mit der Apple Watch und mindestens zwei Nächte davor als Vergleich."
         }
         var lines = ["Deine Erholung liegt bei \(n(report.score)) von 100. \(KoerperText.sentence(report.headline))"]
-        // Größter Verlust: fehlende Punkte mal Anteil am Ergebnis.
+        // Größter Verlust: fehlende Punkte mal Anteil am Ergebnis. Ein ganz üblicher Wert bringt 58 Punkte und gilt nicht als Bremse.
         let sorted = report.parts.sorted { (100 - $0.points) * $0.weight > (100 - $1.points) * $1.weight }
-        let losing = sorted.filter { (100 - $0.points) * $0.weight >= 3 }.prefix(2)
-        if losing.isEmpty { lines.append("Kein Bestandteil zieht den Wert nennenswert herunter.") } else {
+        let losing = sorted.filter { $0.points < 55 && (100 - $0.points) * $0.weight >= 3 }.prefix(2)
+        if losing.isEmpty { lines.append("Kein Bestandteil zieht den Wert deutlich herunter.") } else {
             lines.append("Das kostet dich am meisten:\n" + losing.map(bullet).joined(separator: "\n"))
         }
         if let best = report.parts.filter({ $0.standing == .good }).max(by: { $0.points * $0.weight < $1.points * $1.weight }) {
@@ -93,7 +93,7 @@ enum RegelCoach {
         let plan = report.tonight
         var lines = ["Geh gegen \(Format.time(plan.bedtime)) Uhr ins Bett. Dann kommst du bis \(Format.time(plan.wakeTime)) Uhr auf deinen Bedarf von \(Format.duration(plan.needMinutes)) Schlaf."]
         if !plan.reasons.isEmpty { lines.append("So kommt der Bedarf zustande:\n" + plan.reasons.map { "• \($0)" }.joined(separator: "\n")) }
-        if report.debtMinutes >= 15 { lines.append("Deine Schlafschuld der letzten 14 Nächte beträgt \(Format.duration(report.debtMinutes)).") }
+        if report.debtMinutes >= 15 { lines.append(KoerperText.sentence("Deine Schlafschuld der letzten 14 Nächte beträgt \(Format.duration(report.debtMinutes))")) }
         return lines.joined(separator: "\n\n")
     }
 
@@ -126,7 +126,7 @@ enum RegelCoach {
         if relevant.isEmpty {
             lines.append("Dein Tagebuch zeigt noch keinen klaren Zusammenhang mit deinem Schlaf. Trage Gewohnheiten regelmäßig ein, auch an Tagen ohne sie, dann kann Lichtstand vergleichen.")
         } else {
-            lines.append("Das sind Zusammenhänge, keine Beweise.")
+            lines.append("Das sind Zusammenhänge, keine Beweise für eine Ursache.")
         }
         if let report = model.today?.sleep, let weakest = report.parts.max(by: { (100 - $0.points) * $0.weight < (100 - $1.points) * $1.weight }), weakest.points < 80 {
             lines.append("Letzte Nacht war der größte Hebel:\n" + bullet(weakest))

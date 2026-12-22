@@ -3,7 +3,7 @@ import Foundation
 /// Zusammenhänge zwischen Tagebuch und der folgenden Nacht. Zeigt nie eine Ursache, nur einen Unterschied.
 enum Insights {
     static let window = 90, minimumDays = 5
-    static let certainty = 0.90, falseDiscoveryRate = 0.20
+    static let certainty = 0.95, falseDiscoveryRate = 0.10
 
     struct Rule { var outcome: JournalInsight.Outcome, name: String, unit: (one: String, many: String), digits: Int, minimum: Double, higherIsBetter: Bool }
     static let rules: [Rule] = [

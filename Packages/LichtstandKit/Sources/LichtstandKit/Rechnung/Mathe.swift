@@ -67,8 +67,11 @@ enum Maths {
     static func incompleteBeta(_ x: Double, _ a: Double, _ b: Double) -> Double {
         if x <= 0 { return 0 }
         if x >= 1 { return 1 }
-        let front = exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * log(x) + b * log(1 - x))
-        return x < (a + 1) / (a + b + 2) ? front * betaFraction(x, a, b) / a : 1 - front * betaFraction(1 - x, b, a) / b
+        let gammas: Double = lgamma(a + b) - lgamma(a) - lgamma(b)
+        let powers: Double = a * log(x) + b * log(1 - x)
+        let front: Double = exp(gammas + powers), turn: Double = (a + 1) / (a + b + 2)
+        if x < turn { return front * betaFraction(x, a, b) / a }
+        return 1 - front * betaFraction(1 - x, b, a) / b
     }
 
     private static func betaFraction(_ x: Double, _ a: Double, _ b: Double) -> Double {

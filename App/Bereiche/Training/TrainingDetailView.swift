@@ -34,7 +34,7 @@ struct TrainingDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             effort = workout.effort ?? session?.effort
-            maximum = model.trainingMaxHeartRate(on: workout.start)
+            maximum = HeartZones.maxHeartRate(profile: model.data.profile, workouts: model.allWorkouts, on: workout.start)
         }
     }
 
@@ -91,41 +91,6 @@ struct TrainingDetailView: View {
                     dismiss()
                 }
             } message: { Text("Deine Belastung wird danach neu berechnet.") }
-    }
-}
-
-/// Pulszonen wie im Rechenkern: 50, 60, 70, 80, 90 % des Maximalpulses. Index 0 = Zone 1.
-enum TrainingZonen {
-    static func lower(_ zone: Int, maximum: Double) -> Double { maximum * (0.5 + 0.1 * Double(zone)) }
-    static func range(_ zone: Int, maximum: Double) -> String {
-        let from = Int(lower(zone, maximum: maximum).rounded(.up))
-        return zone == 4 ? "ab \(from)" : "\(from)–\(Int(lower(zone + 1, maximum: maximum).rounded(.up)) - 1)"
-    }
-    /// Eine Messung gilt bis zur nächsten, höchstens fünf Minuten. Unter Zone 1 zählt nichts.
-    static func minutes(_ samples: [Sample], start: Date, end: Date, maximum: Double) -> [Double] {
-        var result = [Double](repeating: 0, count: 5)
-        for (i, sample) in samples.enumerated() {
-            let zone = min(4, Int((sample.value / maximum * 10 + 1e-9).rounded(.down)) - 5)
-            guard zone >= 0 else { continue }
-            let next = i + 1 < samples.count ? samples[i + 1].date : end
-            var seconds = min(max(next.timeIntervalSince(sample.date), 0), 300)
-            if i == 0 { let lead = sample.date.timeIntervalSince(start); if lead > 0, lead <= 300 { seconds += lead } }
-            result[zone] += seconds / 60
-        }
-        return result
-    }
-}
-
-extension AppModel {
-    /// Maximalpuls zum Zeitpunkt eines Trainings, nach derselben Regel wie die Belastung.
-    func trainingMaxHeartRate(on date: Date) -> Double {
-        if let own = data.profile.maxHeartRateOverride, (100...230).contains(own) { return own }
-        let age = data.profile.age(on: date).flatMap { $0 >= 0 && $0 < 130 ? $0 : nil } ?? 30
-        let estimate = 208 - 0.7 * min(max(age, 10), 100)
-        // Der dritthöchste Wert eines Trainings, damit ein einzelner Ausreißer nicht zählt.
-        let observed = allWorkouts.filter { DayKey($0.start) <= DayKey(date) && $0.heartRate.count >= 3 }
-            .map { $0.heartRate.map(\.value).sorted(by: >)[2] }.filter { $0 <= 225 }.max() ?? 0
-        return max(estimate, observed)
     }
 }
 
@@ -187,7 +152,7 @@ private struct TrainingPuls: View {
         let samples = self.samples
         let low = max(30, (samples.map(\.value).min() ?? 60) - 8), high = (samples.map(\.value).max() ?? 180) + 8
         let bands = (0..<5).compactMap { zone -> Band? in
-            let from = max(low, zone == 0 ? 0 : TrainingZonen.lower(zone, maximum: maximum)), to = min(high, zone == 4 ? .infinity : TrainingZonen.lower(zone + 1, maximum: maximum))
+            let from = max(low, HeartZones.lowerBound(zone: zone + 1, maximum: maximum)), to = min(high, zone == 4 ? .infinity : HeartZones.lowerBound(zone: zone + 2, maximum: maximum))
             return to > from ? Band(id: zone, low: from, high: to) : nil
         }
         return Chart {
@@ -214,14 +179,20 @@ private struct TrainingPuls: View {
         .accessibilityValue("Im Mittel \(Int(workout.averageHeartRate ?? 0)), höchstens \(Int(workout.maxHeartRate ?? 0)) Schläge pro Minute")
     }
 
+    /// Pulsbereich einer Zone in ganzen Schlägen, z. B. „114–132“.
+    private func range(_ zone: Int) -> String {
+        func start(_ zone: Int) -> Int { Int(HeartZones.lowerBound(zone: zone, maximum: maximum).rounded(.up)) }
+        return zone == 5 ? "ab \(start(5))" : "\(start(zone))–\(start(zone + 1) - 1)"
+    }
+
     private var zones: some View {
-        let minutes = TrainingZonen.minutes(workout.heartRate, start: workout.start, end: workout.end, maximum: maximum), longest = max(minutes.max() ?? 0, 1)
+        let minutes = HeartZones.minutes(in: workout, maximum: maximum), longest = max(minutes.max() ?? 0, 1)
         return VStack(alignment: .leading, spacing: Theme.Space.m) {
             ForEach((0..<5).reversed(), id: \.self) { zone in
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
                     HStack {
                         Text("Zone \(zone + 1)").foregroundStyle(Theme.text)
-                        Text(TrainingZonen.range(zone, maximum: maximum)).font(.footnote).foregroundStyle(Theme.textFaint)
+                        Text(range(zone + 1)).font(.footnote).foregroundStyle(Theme.textFaint)
                         Spacer()
                         Text(Format.duration(minutes[zone])).monospacedDigit().foregroundStyle(Theme.text)
                     }

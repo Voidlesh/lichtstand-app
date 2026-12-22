@@ -4,7 +4,7 @@ import LichtstandUI
 import SwiftUI
 import WidgetKit
 
-// Gemeinsame Grundlage der Widgets. Dieselbe Datei liegt in Widgets/ und WatchWidgets/ (getrennte Targets).
+// Gemeinsame Grundlage der Widgets auf iPhone und Uhr.
 
 /// Stand zu einem Zeitpunkt. An einem anderen Tag als dem des Stands gibt es keine Werte.
 struct StandEntry: TimelineEntry {

@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: Scripts/pruefe.sh
-      - run: swift test --package-path Packages/LichtstandKit
+      - run: Scripts/kern.sh
   app:
     name: App, Watch und Widgets (macOS)
     if: github.event_name != 'workflow_dispatch' || inputs.app
@@ -27,7 +27,7 @@ jobs:
       - name: Bauen
         run: |
           set -o pipefail; xcodebuild -version
-          xcodebuild build-for-testing -project Lichtstand.xcodeproj -scheme Lichtstand -destination 'generic/platform=iOS Simulator' \
+          xcodebuild build-for-testing -IDEBuildingContinueBuildingAfterErrors=YES -project Lichtstand.xcodeproj -scheme Lichtstand -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 > xcodebuild.log 2>&1 \
             || { grep -E "error:|\*\*" xcodebuild.log | sort -u | head -200; exit 1; }
           tail -3 xcodebuild.log

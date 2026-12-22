@@ -180,6 +180,15 @@
 			path = WatchWidgets;
 			sourceTree = "<group>";
 		};
+		B016054B8E65E4A29DFFDBA6 /* WidgetsGemeinsam */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = WidgetsGemeinsam;
+			sourceTree = "<group>";
+		};
 		EB1D97753B3D3536922DC88A /* App */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -266,6 +275,7 @@
 				2F87C4DF1834B9F3723393F2 /* Watch */,
 				AFB0415DAF72FAAD89A40AEF /* WatchWidgets */,
 				8F6D3C00126ECFEA26082CE8 /* Widgets */,
+				B016054B8E65E4A29DFFDBA6 /* WidgetsGemeinsam */,
 				385B6A462881F53B66416C2C /* Products */,
 			);
 			sourceTree = "<group>";
@@ -295,6 +305,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				8F6D3C00126ECFEA26082CE8 /* Widgets */,
+				B016054B8E65E4A29DFFDBA6 /* WidgetsGemeinsam */,
 			);
 			name = LichtstandWidgets;
 			packageProductDependencies = (
@@ -370,6 +381,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				AFB0415DAF72FAAD89A40AEF /* WatchWidgets */,
+				B016054B8E65E4A29DFFDBA6 /* WidgetsGemeinsam */,
 			);
 			name = LichtstandWatchWidgets;
 			packageProductDependencies = (

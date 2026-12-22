@@ -124,6 +124,16 @@ extension DayRecord {
 }
 
 extension StrengthSession {
+    /// Unmögliche Gewichte zählen als „ohne Gewicht“, unmögliche Anstrengung als nicht angegeben.
+    var sanitized: StrengthSession {
+        var s = self
+        if let e = effort, !(0.5...10).contains(e) { s.effort = nil }
+        for b in s.blocks.indices {
+            for i in s.blocks[b].sets.indices where !(0...1000).contains(s.blocks[b].sets[i].weightKg) { s.blocks[b].sets[i].weightKg = 0 }
+        }
+        return s
+    }
+
     /// Offene Sitzungen gelten als einstündig.
     var plausibleEnd: Date { max(start, end ?? start.addingTimeInterval(3600)) }
 }

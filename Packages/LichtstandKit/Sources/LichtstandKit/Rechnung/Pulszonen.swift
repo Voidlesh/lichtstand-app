@@ -45,7 +45,8 @@ public enum HeartZones {
 
     /// Dritthöchster Wert eines Trainings, damit ein einzelner Ausreißer nicht zählt.
     static func observedPeak(_ w: Workout) -> Double? {
-        let values = w.heartRate.map(\.value).filter { $0 >= 25 && $0 <= 240 }.sorted(by: >)
+        let plausible: ClosedRange<Double> = 25...240
+        let values: [Double] = w.heartRate.map(\.value).filter(plausible.contains).sorted(by: >)
         return values.count >= 3 && values[2] <= 225 ? values[2] : nil
     }
 

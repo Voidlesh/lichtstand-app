@@ -26,7 +26,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         case .weight: "Gewicht"
         case .bodyFat: "Körperfett"
         case .respiratoryRate: "Atemfrequenz"
-        case .oxygenSaturation: "Blutsauerstoff"
+        case .oxygenSaturation: "Sauerstoffsättigung"
         case .wristTemperature: "Handgelenktemperatur"
         }
     }
@@ -78,14 +78,14 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         case .energy: "Wie voll dein Energievorrat am Morgen war, von 0 bis 100. Schlaf füllt ihn, Belastung und Stress des Vortags leeren ihn."
         case .stress: "Der Tagesdurchschnitt deiner körperlichen Anspannung aus Puls und Herzfrequenzvariabilität. Trainings zählen nicht mit."
         case .hrv: "Wie unterschiedlich lang die Abstände zwischen deinen Herzschlägen sind (SDNN). Vergleiche den Wert nur mit dir selbst."
-        case .restingHeartRate: "Dein Puls in Ruhe. Sinkt er über Wochen, ist das oft ein Zeichen besserer Ausdauer."
+        case .restingHeartRate: "Dein Puls in Ruhe, in Schlägen pro Minute (S/min). Sinkt er über Wochen, ist das oft ein Zeichen besserer Ausdauer."
         case .sleepDuration: "Die Zeit, die du im Hauptschlaf wirklich geschlafen hast, ohne Wachphasen."
         case .steps: "Schritte pro Tag von iPhone und Apple Watch."
         case .vo2Max: "Schätzung deiner Ausdauer durch die Apple Watch. Sie entsteht bei Läufen, Wanderungen und zügigem Gehen im Freien."
         case .weight: "Dein Gewicht aus Apple Health. Einzelne Tage schwanken durch Wasser und Essen, achte auf die Linie."
         case .bodyFat: "Körperfettanteil aus Apple Health, meist von einer Waage gemessen."
         case .respiratoryRate: "Atemzüge pro Minute im Schlaf. Der Wert ist normalerweise sehr stabil."
-        case .oxygenSaturation: "Sauerstoffsättigung deines Blutes im Schlaf."
+        case .oxygenSaturation: "Wie viel Prozent deines roten Blutfarbstoffs im Schlaf Sauerstoff tragen."
         case .wristTemperature: "Temperatur am Handgelenk im Schlaf. Aussagekräftig ist die Abweichung von deinen üblichen Nächten."
         }
     }
@@ -139,11 +139,11 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .sleepScore, .recovery, .load, .energy, .stress, .sleepDuration, .steps: ""
         case .hrv: " ms"
-        case .restingHeartRate: " Schl./Min."
-        case .vo2Max: " ml/kg/Min."
+        case .restingHeartRate: " S/min"
+        case .vo2Max: " ml/kg/min"
         case .weight: " kg"
         case .bodyFat, .oxygenSaturation: " %"
-        case .respiratoryRate: " Atemz./Min."
+        case .respiratoryRate: " /min"
         case .wristTemperature: " °C"
         }
     }

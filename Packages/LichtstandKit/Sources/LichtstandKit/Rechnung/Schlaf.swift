@@ -40,7 +40,9 @@ struct Night {
         let asleepSpan = Span(start: onset, end: wake)
         let samples: [Sample] = (previous?.record.heartRate ?? []) + day.record.heartRate
         let pulse = samples.filter { asleepSpan.contains($0.date) }.map(\.value)
-        heartRate = day.record.overnightHeartRate ?? (pulse.count >= 12 ? Maths.mean(pulse) : nil)
+        // Eigenes Mittel nur, wenn mindestens die halbe Nacht gemessen ist (ein Wert je 5 Minuten).
+        let isCovered: Bool = Double(pulse.count) * 10 >= asleep
+        heartRate = day.record.overnightHeartRate ?? (isCovered ? Maths.mean(pulse) : nil)
         let variability: [Sample] = (previous?.record.hrv ?? []) + day.record.hrv
         hrv = day.record.overnightHRV ?? Maths.quantile(variability.filter { asleepSpan.contains($0.date) }.map(\.value), 0.5)
 
@@ -104,7 +106,8 @@ struct SleepModel {
         if night.awakeAfterOnset != nil { efficiencies.add(day.number, night.efficiency) }
         if let l = night.latency { latencies.add(day.number, min(l, 60)) }
         let c = calendar.dateComponents([.hour, .minute], from: night.session.end)
-        wakeTimes.append((day.number, day.key.weekday > 5, Double((c.hour ?? 7) * 60 + (c.minute ?? 0))))
+        let wakeMinute: Int = (c.hour ?? 7) * 60 + (c.minute ?? 0)
+        wakeTimes.append((day.number, day.key.weekday > 5, Double(wakeMinute)))
     }
 
     /// Plan für die Nacht nach `day`. Aufstehzeit: übliche Zeit an gleichen Wochentagen (Arbeitstag oder Wochenende).

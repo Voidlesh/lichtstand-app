@@ -70,8 +70,8 @@ struct ZahlFeld: View {
             if text.isEmpty { value = nil } else if let parsed, range.contains(parsed) { value = parsed }
         }
         .toolbar {
-            if isFocused {
-                ToolbarItemGroup(placement: .keyboard) {
+            ToolbarItemGroup(placement: .keyboard) {
+                if isFocused {
                     Spacer()
                     Button("Fertig") { isFocused = false }
                 }
