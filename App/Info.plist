@@ -54,5 +54,7 @@
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Mit der Kamera liest Lichtstand Strichcodes von Lebensmitteln. Es werden keine Bilder gespeichert.</string>
 </dict>
 </plist>

@@ -1,0 +1,120 @@
+import Foundation
+
+public enum SleepStage: String, Codable, Sendable, CaseIterable { case awake, rem, core, deep, asleep, inBed
+    /// `asleep` steht für Schlaf ohne Phasenangabe (ältere Uhren, andere Apps).
+    public var isAsleep: Bool { self != .awake && self != .inBed }
+}
+
+public struct SleepSegment: Codable, Sendable, Hashable {
+    public var start: Date, end: Date, stage: SleepStage
+    public init(start: Date, end: Date, stage: SleepStage) { self.start = start; self.end = end; self.stage = stage }
+    public var minutes: Double { max(0, end.timeIntervalSince(start) / 60) }
+}
+
+public struct SleepSession: Codable, Sendable, Identifiable, Hashable {
+    public var id: UUID, segments: [SleepSegment], isNap: Bool
+    /// `segments` sind zeitlich sortiert und überlappen nicht.
+    public init(id: UUID = UUID(), segments: [SleepSegment], isNap: Bool = false) {
+        self.id = id; self.segments = segments.sorted { $0.start < $1.start }; self.isNap = isNap
+    }
+    public var start: Date { segments.first?.start ?? .distantPast }
+    public var end: Date { segments.last?.end ?? .distantPast }
+    public func minutes(_ stage: SleepStage) -> Double { segments.filter { $0.stage == stage }.reduce(0) { $0 + $1.minutes } }
+    public var asleepMinutes: Double { segments.filter(\.stage.isAsleep).reduce(0) { $0 + $1.minutes } }
+    public var inBedMinutes: Double { max(asleepMinutes, end.timeIntervalSince(start) / 60) }
+    public var hasStages: Bool { segments.contains { $0.stage == .deep || $0.stage == .rem } }
+}
+
+public struct Sample: Codable, Sendable, Hashable {
+    public var date: Date, value: Double
+    public init(_ date: Date, _ value: Double) { self.date = date; self.value = value }
+}
+
+public enum WorkoutKind: String, Codable, Sendable, CaseIterable, Identifiable {
+    case strength, running, cycling, walking, hiking, swimming, rowing, hiit, handball, football, tennis, yoga, core, mobility, other
+    public var id: String { rawValue }
+    public var isStrength: Bool { self == .strength || self == .core }
+    public var isCardio: Bool { [.running, .cycling, .walking, .hiking, .swimming, .rowing, .hiit, .handball, .football, .tennis].contains(self) }
+}
+
+public struct Workout: Codable, Sendable, Identifiable, Hashable {
+    public var id: UUID, kind: WorkoutKind, start: Date, end: Date
+    public var title: String?
+    public var energyKcal: Double?, distanceMeters: Double?
+    /// Pulsverlauf während des Trainings; leer, wenn keine Uhr getragen wurde.
+    public var heartRate: [Sample]
+    /// Gefühlte Anstrengung 1–10. Pflicht bei nachgetragenen Trainings ohne Puls.
+    public var effort: Double?
+    /// Pulsabfall eine Minute nach Belastungsende.
+    public var heartRateRecovery: Double?
+    public var strengthSessionID: UUID?
+    /// In Lichtstand nachgetragen, nicht von einer Uhr gemessen.
+    public var isManual: Bool
+
+    public init(id: UUID = UUID(), kind: WorkoutKind, start: Date, end: Date, title: String? = nil, energyKcal: Double? = nil,
+                distanceMeters: Double? = nil, heartRate: [Sample] = [], effort: Double? = nil, heartRateRecovery: Double? = nil,
+                strengthSessionID: UUID? = nil, isManual: Bool = false) {
+        self.id = id; self.kind = kind; self.start = start; self.end = end; self.title = title; self.energyKcal = energyKcal
+        self.distanceMeters = distanceMeters; self.heartRate = heartRate; self.effort = effort
+        self.heartRateRecovery = heartRateRecovery; self.strengthSessionID = strengthSessionID; self.isManual = isManual
+    }
+    public var minutes: Double { max(0, end.timeIntervalSince(start) / 60) }
+    public var averageHeartRate: Double? { heartRate.isEmpty ? nil : heartRate.map(\.value).reduce(0, +) / Double(heartRate.count) }
+    public var maxHeartRate: Double? { heartRate.map(\.value).max() }
+}
+
+/// Alles, was an einem Kalendertag gemessen wurde. `nil` heißt „nicht gemessen“, nie 0.
+public struct DayRecord: Codable, Sendable, Identifiable {
+    public var day: DayKey
+    public var id: DayKey { day }
+    public var sleep: SleepSession?          // Hauptschlaf, der an diesem Tag endet
+    public var naps: [SleepSession] = []
+    public var workouts: [Workout] = []
+    public var heartRate: [Sample] = []      // Mittel je 5 Minuten, ganzer Tag
+    public var hrv: [Sample] = []            // SDNN in ms, einzelne Messungen des Tages (auch nachts)
+    public var overnightHRV: Double?         // Median während des Hauptschlafs
+    public var overnightHeartRate: Double?   // Mittel während des Hauptschlafs
+    public var restingHeartRate: Double?
+    public var respiratoryRate: Double?      // Atemzüge/min im Schlaf
+    public var oxygenSaturation: Double?     // 0…1, im Schlaf
+    public var wristTemperature: Double?     // °C, absolut, im Schlaf
+    public var steps: Double?
+    public var distanceMeters: Double?
+    public var activeKcal: Double?
+    public var basalKcal: Double?
+    public var exerciseMinutes: Double?
+    public var standHours: Double?
+    public var daylightMinutes: Double?
+    public var vo2Max: Double?
+    public var walkingHeartRate: Double?
+    public var walkingSpeed: Double?         // m/s
+    public var weightKg: Double?
+    public var bodyFat: Double?              // 0…1
+    public var leanMassKg: Double?
+    public var systolic: Double?
+    public var diastolic: Double?
+    public var waterMl: Double?
+    public var caffeineMg: Double?
+    public init(day: DayKey) { self.day = day }
+}
+
+public enum Sex: String, Codable, Sendable, CaseIterable { case female, male, unspecified }
+
+public struct UserProfile: Codable, Sendable, Equatable {
+    public var name = ""
+    public var birthDate: Date?
+    public var sex: Sex = .unspecified
+    public var heightCm: Double?
+    public var maxHeartRateOverride: Double?
+    /// Persönlicher Schlafbedarf in Minuten; `nil` = automatisch nach Alter und Verlauf.
+    public var sleepNeedOverride: Double?
+    public var waterGoalMl: Double = 2500
+    public var kcalGoal: Double?             // nil = automatisch aus Verbrauch
+    public var proteinPerKg: Double = 1.6
+    public var weightGoalKg: Double?
+    public init() {}
+
+    public func age(on date: Date = Date(), calendar: Calendar = .current) -> Double? {
+        birthDate.map { date.timeIntervalSince($0) / (365.2425 * 86_400) }
+    }
+}

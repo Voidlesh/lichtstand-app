@@ -1,0 +1,50 @@
+import LichtstandUI
+import SwiftUI
+
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(AppRouter.self) private var router
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        content
+            .tint(Theme.recovery)
+            .preferredColorScheme(.dark)
+            .task { await model.start() }
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .active, let last = model.lastRefresh, Date().timeIntervalSince(last) > 300 else { return }
+                Task { await model.refresh() }
+            }
+            .alert("Hinweis", isPresented: noticeShown, actions: { Button("Verstanden") { model.notice = nil } }, message: { Text(model.notice ?? "") })
+    }
+
+    private var noticeShown: Binding<Bool> { Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } }) }
+
+    @ViewBuilder private var content: some View {
+        if model.phase == .loading {
+            ZStack { Theme.night.ignoresSafeArea(); MothMark().frame(width: 72, height: 72) }.accessibilityLabel("Lichtstand lädt")
+        } else if !model.data.settings.onboardingDone {
+            StartView()
+        } else {
+            tabs
+        }
+    }
+
+    private var tabs: some View {
+        @Bindable var router = router
+        return TabView(selection: $router.section) {
+            Tab("Heute", systemImage: "sun.horizon.fill", value: AppRouter.Section.heute) { HeuteView() }
+            Tab("Tagebuch", systemImage: "text.book.closed.fill", value: AppRouter.Section.tagebuch) { TagebuchView() }
+            Tab("Training", systemImage: "dumbbell.fill", value: AppRouter.Section.training) { TrainingView() }
+            Tab("Körper", systemImage: "figure.stand", value: AppRouter.Section.koerper) { KoerperView() }
+        }
+        .tabBarMinimizeBehavior(.onScrollDown)
+        .sheet(item: $router.sheet) { sheet in
+            switch sheet {
+            case .schnellEintrag: SchnellEintragSheet()
+            case .falter: FalterView()
+            case .einstellungen: EinstellungenView()
+            }
+        }
+    }
+}

@@ -1,0 +1,34 @@
+import Foundation
+
+/// Kalendertag ohne Uhrzeit. Schlaf zählt zu dem Tag, an dem man aufwacht.
+public struct DayKey: Hashable, Comparable, Codable, Sendable, CustomStringConvertible, Identifiable {
+    public let year: Int, month: Int, day: Int
+
+    public init(year: Int, month: Int, day: Int) { self.year = year; self.month = month; self.day = day }
+
+    public init(_ date: Date, calendar: Calendar = .current) {
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        self.init(year: c.year ?? 2000, month: c.month ?? 1, day: c.day ?? 1)
+    }
+
+    public static var today: DayKey { DayKey(Date()) }
+    public var id: Int { year * 10_000 + month * 100 + day }
+    public var description: String { String(format: "%04d-%02d-%02d", year, month, day) }
+
+    /// Beginn des Tages in der Zeitzone des Kalenders.
+    public func start(_ calendar: Calendar = .current) -> Date {
+        calendar.date(from: DateComponents(year: year, month: month, day: day)) ?? Date(timeIntervalSince1970: 0)
+    }
+
+    public func adding(_ days: Int, calendar: Calendar = .current) -> DayKey {
+        // Mittag statt Mitternacht: übersteht Tage mit Zeitumstellung.
+        let noon = start(calendar).addingTimeInterval(43_200)
+        return DayKey(calendar.date(byAdding: .day, value: days, to: noon) ?? noon, calendar: calendar)
+    }
+
+    public func days(since other: DayKey, calendar: Calendar = .current) -> Int {
+        calendar.dateComponents([.day], from: other.start(calendar), to: start(calendar)).day ?? 0
+    }
+
+    public static func < (a: DayKey, b: DayKey) -> Bool { a.id < b.id }
+}
