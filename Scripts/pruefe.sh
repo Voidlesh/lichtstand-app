@@ -18,11 +18,6 @@ hits=$(grep -rniE '\bbevel\b|\bwhoop\b|\boura\b' "${src[@]}" --include='*.swift'
 hits=$(grep -rnE '(^|[^A-Za-z])TextField\(' App --include='*.swift' | grep -vE 'TextField\(leise:')
 [ -n "$hits" ] && report "Platzhalter zu blass. Lösung: TextField(leise: …) benutzen." "$hits"
 
-# Laborwerte sind für keine KI, keine Uhr und kein Widget bestimmt.
-hits=$(grep -rnE 'labResults|labMarkers|\bLab[A-Z]|PhenoAge|Labor[A-Z]' App/Bereiche/Assistent Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten KomplikationAnsichten \
-  Packages/LichtstandKit/Sources/LichtstandKit/Modelle/Austausch.swift --include='*.swift')
-[ -n "$hits" ] && report "Laborwerte verlassen die eigenen Seiten. Lösung: Zugriff entfernen; Laborwerte und das Alter aus Blutwerten bleiben in App/Bereiche/Labor und gehen nie an den Coach, die Uhr oder Widgets." "$hits"
-
 # Jede gespeicherte Messgröße aus DayRecord braucht eine Stelle, die sie zeigt oder rechnet. Gesucht wird der Zugriff auf einen
 # Wert (record.steps, \.steps); gleichnamige enum-Fälle, Trainings (workout., w.) und das Bereinigen mit inRange zählen nicht.
 kit=Packages/LichtstandKit/Sources/LichtstandKit
@@ -33,6 +28,34 @@ for name in $(sed -n '/struct DayRecord/,/init(/p' "$kit/Modelle/Koerperdaten.sw
     | grep -oE "(\\\\|[A-Za-z0-9_\$)]+[]?!]*)\.$name([^A-Za-z0-9_]|\$)" | grep -qvE '^(workout|w|[A-Z][A-Za-z]*)[?!]?\.' || hits+="$name"$'\n'
 done
 [ -n "$hits" ] && report "Messgröße in DayRecord, die niemand benutzt. Lösung: in App/Bereiche zeigen (z. B. TrendMetric) oder in $kit/Rechnung verrechnen, sonst aus DayRecord und HealthRead entfernen." "${hits%$'\n'}"
+
+# Geschützte Daten: Ihre Namen sind überall verboten, außer in einer festen Liste von Dateien. Eine weitere Datenart ist ein
+# weiterer Aufruf. Eine Datei aus der Liste, die es nicht mehr gibt, ist ein Fehler, damit die Liste nicht veraltet.
+# Aufruf: guarded <Name> <Muster> <Lösung> <erlaubte Datei oder Ordner/> …
+guarded() {
+  local name=$1 pattern=$2 fix=$3 path found="" missing=""; shift 3
+  for path in "$@"; do [ -e "$path" ] || missing+="$path"$'\n'; done
+  [ -n "$missing" ] && report "$name: Datei aus der Erlaubnisliste fehlt. Lösung: Liste in Scripts/pruefe.sh anpassen." "${missing%$'\n'}"
+  # Die beiden Symbolnamen werden vor der Suche entfernt, der Rest der Zeile zählt.
+  found=$(grep -rnE '' "${src[@]}" --include='*.swift' | sed -E 's/figure\.(outdoor|indoor)\.cycle//g' | grep -E "$pattern" \
+    | awk -F: -v allowed="$*" 'BEGIN { n = split(allowed, list, " ") }
+        { for (i = 1; i <= n; i++) if ($1 == list[i] || (list[i] ~ /\/$/ && index($1, list[i]) == 1)) next; print }')
+  [ -n "$found" ] && report "$name außerhalb des geschützten Bereichs. Lösung: $fix" "$found"
+}
+
+kit=Packages/LichtstandKit/Sources/LichtstandKit
+guarded "Laborwerte" \
+  '[Ll]ab[A-Z]|[a-z]Lab([^a-z]|$)|Labor[A-Z]|[Pp]henoAge|laborwerte' \
+  "Laborwerte und das Alter aus Blutwerten bleiben in App/Bereiche/Labor und gehen nie an Coach, Uhr, Widgets, Mitteilungen oder Austausch." \
+  App/Bereiche/Labor/ "$kit"/Daten/{Laborwerte,Laborliste}.swift "$kit"/Rechnung/{Laborverlauf,PhenoAge}.swift \
+  "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten}.swift App/Kern/Pruefansicht.swift \
+  App/Bereiche/Koerper/KoerperView.swift App/Bereiche/Einstellungen/RechnungView.swift
+
+# Wege, die alle eigenen Daten auf einmal mitnehmen, darin auch die Laborwerte.
+guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." \
+  "$kit"/Daten/Ablage.swift App/Bereiche/Einstellungen/{EinstellungenView,DatenExport}.swift
+guarded "Alle eigenen Daten" '[.]userData([^A-Za-z]|$)|UserCollections[.]files' "Nur die einzelnen Angaben lesen, die gebraucht werden." \
+  "$kit"/Daten/Ablage.swift App/Kern/{AppModel,LocalStore}.swift App/Bereiche/Einstellungen/EinstellungenView.swift
 
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.

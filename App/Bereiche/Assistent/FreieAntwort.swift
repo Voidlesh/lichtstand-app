@@ -11,11 +11,10 @@ struct RegelAntwort {
 /// Frei getippte Fragen und Rückfragen zu Hinweisen. Welche Themen gemeint sind, entscheidet `QuestionTopic`.
 extension RegelCoach {
     static func answer(_ text: String, model: AppModel) -> RegelAntwort {
+        if let first = bloodPriorityAnswer(text, model: model) { return first }
         if let fixed = CoachFrage.allCases.first(where: { $0.title(model) == text }) { return RegelAntwort(text: answer(fixed, model: model)) }
         if let hint = hint(in: text, model: model) { return RegelAntwort(text: section(hint.topic, on: hint.day, model: model)) }
         let topics = QuestionTopic.topics(in: text)
-        // Beschwerden gehen vor, Blutwerte werden nie gedeutet.
-        if topics != [.symptoms], QuestionTopic.mentionsBloodReport(text) { return RegelAntwort(text: bloodReport) }
         guard !topics.isEmpty else {
             return RegelAntwort(text: "Darauf habe ich ohne Sprachmodell keine Antwort. Ich kenne deine Werte zu Schlaf, Erholung, Training, Stress, Energie, Ernährung und Körper. Bei starken Beschwerden ruf die 112. Frag mich sonst zum Beispiel das hier.",
                                 suggestions: suggestions(model))
@@ -86,7 +85,21 @@ extension RegelCoach {
         }
     }
 
-    private static let bloodReport = "Werte aus Blutbefunden bekomme ich nicht und deute sie nicht. Deine stehen unter Biologie auf der Seite Laborwerte. Was sie für dich bedeuten, sagt dir deine Arztpraxis."
+    // MARK: Vor allem anderen
+
+    /// Erst Beschwerden, dann Fragen zu Blutwerten. Die werden nie gedeutet.
+    private static func bloodPriorityAnswer(_ text: String, model: AppModel) -> RegelAntwort? {
+        // Unsere eigenen Hinweistexte in einer Rückfrage sind nichts, was jemand selbst geschrieben hat.
+        var typed = text
+        let hints = model.output.days.values.flatMap(\.briefings) + [model.todayTrainingHint].compactMap { $0 }
+        for hint in hints { typed = typed.replacingOccurrences(of: hint.title, with: "").replacingOccurrences(of: hint.text, with: "") }
+        switch QuestionTopic.bloodPriority(typed) {
+        case .suicide: return RegelAntwort(text: "Es tut mir leid, dass es dir so geht. Du musst damit nicht allein bleiben. Wenn du in Gefahr bist, ruf sofort die 112. Die TelefonSeelsorge erreichst du kostenlos und anonym unter 0800 111 0 111, Tag und Nacht.")
+        case .symptoms: return RegelAntwort(text: symptoms)
+        case .report: return RegelAntwort(text: "Werte aus Blutbefunden bekomme ich nicht und deute sie nicht. Deine stehen unter Biologie auf der Seite Laborwerte. Was sie für dich bedeuten, sagt dir deine Arztpraxis. Bei starken Beschwerden ruf die 112.")
+        case nil: return nil
+        }
+    }
 
     // MARK: Überblick
 
