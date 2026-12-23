@@ -74,6 +74,11 @@ Die Oberflächentests legen in der App Daten an und löschen sie. Die Startargum
 
 Die CI prüft bei jedem Pull Request Regeln, Rechenkern, Bau und Bedienung und legt Bilder jeder Ansicht als Artefakte „bilder-…“ ab.
 
+Die Mac-Jobs laufen auf den Maschinen von GitHub. Einzelne Teile lassen sich zusätzlich zu [Blacksmith](https://docs.blacksmith.sh/) geben, damit weniger Jobs auf eine freie Maschine warten. Das geht nur, wenn das Repo einer GitHub-Organisation gehört und dort die Blacksmith-App installiert ist:
+
+- Einschalten: `gh variable set BLACKSMITH_TEILE --body '["Schrift"]'`
+- Ausschalten, zum Beispiel wenn die Freiminuten verbraucht sind: `gh variable delete BLACKSMITH_TEILE`
+
 ## Fremde Dienste
 
 - Wetter (abschaltbar): [Open-Meteo](https://open-meteo.com/), CC BY 4.0. Übertragen wird nur ein auf etwa einen Kilometer gerundeter Standort. Denselben gerundeten Standort bekommt Apple, um den Ortsnamen zu liefern.
