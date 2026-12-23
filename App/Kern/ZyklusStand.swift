@@ -7,7 +7,8 @@ import Observation
 @MainActor @Observable
 final class ZyklusStand {
     fileprivate(set) var report: CycleReport?            // nil = ausgeschaltet
-    fileprivate(set) var needsAccess = false, isLoaded = false
+    fileprivate(set) var needsAccess = false
+    fileprivate(set) var isLoaded = false
     fileprivate(set) var problem: String?
     @ObservationIgnored fileprivate var values = CycleData()   // aus Apple Health
     @ObservationIgnored fileprivate var isWriting = false
