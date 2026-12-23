@@ -61,6 +61,7 @@ final class ZyklusTests: XCTestCase {
         user.tap("Abbrechen")
         XCTAssertFalse(user.element("Mittel").waitForExistence(timeout: 3))
 
+        user.open(tab: "Übersicht")                             // nur dort liegen die Einstellungen
         user.tap("Einstellungen")
         user.tap("Zyklus")
         user.toggle("Zykluskalender")

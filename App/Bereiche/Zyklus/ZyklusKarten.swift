@@ -54,14 +54,15 @@ struct ZyklusStandKarte: View {
         if report.state == .empty {
             EmptyNote(symbol: "calendar", title: words.title, text: words.text)
         } else {
-            HStack(alignment: .top, spacing: 15) {
-                IconRing("calendar", color: Theme.food, fraction: fraction).frame(width: 56, height: 56)
-                VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    Text(words.title).font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
-                    Text(words.text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            // Ring daneben als Auflage: In einem `HStack` maß SwiftUI die Höhe zu knapp und kürzte den Text mit „…“.
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                Text(words.title).font(.headline).foregroundStyle(Theme.text)
+                Text(words.text).font(.subheadline).foregroundStyle(Theme.textSoft)
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .topLeading)
+            .padding(.leading, 71)
+            .overlay(alignment: .topLeading) { IconRing("calendar", color: Theme.food, fraction: fraction).frame(width: 56, height: 56) }
             .glassCard()
             .accessibilityElement(children: .combine)
         }
