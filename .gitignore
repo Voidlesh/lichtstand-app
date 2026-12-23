@@ -7,6 +7,10 @@ xcuserdata/
 .swiftpm/
 .env*
 Config/Local.xcconfig
+*.p8
+*.p12
+*.mobileprovision
+*.enc
 ergebnis.xcresult
 roh/
 bilder/

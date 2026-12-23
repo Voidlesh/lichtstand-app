@@ -67,7 +67,7 @@ Der Lauf nennt Ursache und Schritt. Zwei Fälle brauchen mehr:
 - **Build-Nummer schon benutzt**, auch nach einem neuen Start: Dann wurde von Hand eine höhere hochgeladen. `MARKETING_VERSION` in `project.yml` erhöhen und das Projekt neu erzeugen.
 - **Unbekannte Ursache:** das vollständige Protokoll ansehen.
 
-Das Protokoll auf GitHub ist öffentlich, und Apples Meldungen können deinen echten Namen enthalten. Es zeigt deshalb nur feste Hinweise und Apples Fehlernummern. Das vollständige Protokoll hängt verschlüsselt als Artefakt „protokoll“ am Lauf und lässt sich mit der `.p8`-Datei lesen:
+Das Protokoll auf GitHub ist öffentlich, und Apples Meldungen können deinen echten Namen enthalten. Es zeigt deshalb nur feste Hinweise und Apples Fehlernummern. Das vollständige Protokoll hängt verschlüsselt als Artefakt „protokoll“ am Lauf und lässt sich mit der `.p8`-Datei lesen (im Ordner des Repos ausführen):
 
 ```
 gh run download <Nummer des Laufs> --name protokoll
