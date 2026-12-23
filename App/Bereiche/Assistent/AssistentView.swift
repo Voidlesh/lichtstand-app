@@ -51,13 +51,13 @@ struct AssistentView: View {
         .onChange(of: canAsk) { askPending() }
         .onChange(of: talk.isAnswering) { _, answering in
             guard !answering else { return }
-            if let last = talk.messages.last, last.role == .coach { AccessibilityNotification.Announcement(last.text).post() }
+            if let last = talk.messages.last, last.role == .coach { AccessibilityNotification.Announcement([last.text, last.note].compactMap { $0 }.joined(separator: " ")).post() }
             askPending()
         }
         .onChange(of: talk.messages.count) {
             // Antworten ohne Sprachmodell sind sofort da, `isAnswering` ändert sich dabei nicht.
             guard provider == .rules, let last = talk.messages.last, last.role == .coach else { return }
-            AccessibilityNotification.Announcement(last.text).post()
+            AccessibilityNotification.Announcement([last.text, last.note].compactMap { $0 }.joined(separator: " ")).post()
         }
     }
 
@@ -290,6 +290,7 @@ private struct NachrichtZeile: View {
                     } else {
                         Text(formatted).font(.subheadline).lineSpacing(4).foregroundStyle(Theme.text).textSelection(.enabled).padding(.top, 4)
                     }
+                    if let note = message.note { Text(note).font(.caption).foregroundStyle(Theme.textSoft) }
                     if message.state == .stopped { Text("Abgebrochen").font(.footnote).foregroundStyle(Theme.textFaint) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
