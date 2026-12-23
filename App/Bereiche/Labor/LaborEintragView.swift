@@ -178,6 +178,7 @@ struct LaborEintragView: View {
     private let preset: [String]
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var date: Date
     @State private var drafts: [String: LabDraft] = [:]
     @State private var added: [LabMarker] = []
@@ -193,6 +194,8 @@ struct LaborEintragView: View {
     }
 
     private var day: DayKey { DayKey(date) }
+    /// Neben „Sichern (2)“ oder bei sehr großer Schrift passt nur das kurze Wort.
+    private var title: String { filled.isEmpty && !typeSize.isAccessibilitySize ? "Befund eintragen" : "Befund" }
     private var markers: [LabMarker] { model.labMarkers + added }
     private var filled: [LabDraft] { markers.compactMap { drafts[$0.id] }.filter { !$0.isEmpty } }
     /// Die Werte des jüngsten Befunds.
@@ -231,7 +234,7 @@ struct LaborEintragView: View {
                         LaborTastatur(showsSigns: focus?.part == .value, sign: sign, next: focus?.part == .value ? { next(proxy) } : nil) { focus = nil }
                     }
             }
-            .navigationTitle("Befund eintragen").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Wert suchen, z. B. LDL")
             // „Sichern“ bleibt auch beim Suchen erreichbar.
             .searchPresentationToolbarBehavior(.avoidHidingContent)
