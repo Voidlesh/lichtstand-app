@@ -70,19 +70,6 @@ final class ZyklusTests: XCTestCase {
         XCTAssertFalse(user.element("Periode").exists)
     }
 
-    func testDialogAbgelehnt() {
-        let user = start()
-        enable(user)
-        user.tapFirst(["Don’t Allow", "Don't Allow", "Nicht erlauben"])
-        user.expect("Nächste Periode schätzen", timeout: 20)
-        close(user)
-        user.open(tab: "Journal")
-        user.tap("Periode")
-        user.tap("Mittel")
-        user.expect("nur in Lichtstand")
-        user.photograph("zyklus-ohne-zugriff", in: self)
-    }
-
     func testDemoSchreibtNicht() {
         let user = Bediener("heute", options: ["-zyklus"])
         user.settle()
@@ -98,21 +85,43 @@ final class ZyklusTests: XCTestCase {
         user.expect("Noch keine Periode eingetragen")
         user.photograph("zyklus-demo-aus", in: self)
     }
+}
 
-    private func start() -> Bediener {
+/// Den Health-Dialog zeigt iOS nur einmal. `Scripts/uitests.sh` setzt den Simulator deshalb vor dieser Klasse zurück.
+@MainActor
+final class ZyklusAblehnenTests: XCTestCase {
+    override func setUp() { continueAfterFailure = true }
+
+    func testDialogAbgelehnt() {
+        let user = start()
+        enable(user)
+        user.tapFirst(["Don’t Allow", "Don't Allow", "Nicht erlauben"])
+        user.expect("Nächste Periode schätzen", timeout: 20)
+        close(user)
+        user.open(tab: "Journal")
+        user.tap("Periode")
+        user.tap("Mittel")
+        user.expect("nur in Lichtstand")
+        user.photograph("zyklus-ohne-zugriff", in: self)
+    }
+}
+
+@MainActor
+private extension XCTestCase {
+    func start() -> Bediener {
         let user = Bediener()
         user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
         return user
     }
 
-    private func enable(_ user: Bediener) {
+    func enable(_ user: Bediener) {
         user.tap("Einstellungen")
         user.tap("Zyklus")
         user.tap("Zyklus einschalten")
         Thread.sleep(forTimeInterval: 5)
     }
 
-    private func close(_ user: Bediener) {
+    func close(_ user: Bediener) {
         user.app.navigationBars.buttons.firstMatch.tap()       // zurück zu den Einstellungen
         user.tap("Schließen")
     }

@@ -57,10 +57,10 @@ struct ZyklusStandKarte: View {
             HStack(alignment: .top, spacing: 15) {
                 IconRing("calendar", color: Theme.food, fraction: fraction).frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    Text(words.title).font(.headline).foregroundStyle(Theme.text)
-                    Text(words.text).font(.subheadline).foregroundStyle(Theme.textSoft)
+                    Text(words.title).font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                    Text(words.text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
-                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .glassCard()
             .accessibilityElement(children: .combine)
