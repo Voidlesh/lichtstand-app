@@ -9,6 +9,7 @@ enum Pruefansicht: String, CaseIterable {
     case schlaf, erholung, belastung, stress, energie, vitalwerte, ernaehrung, einblicke, verlauf, trainingsdetail, essen, nachtragen
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
     case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
+    case wecker, weckerStellen
 
     /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch den Demo-Modus einschalten.
     private static let arguments: [String] = {
@@ -30,6 +31,12 @@ enum Pruefansicht: String, CaseIterable {
 
     /// `-wetter`: Wetter eingeschaltet, mit festen Werten.
     static let hasWeather = arguments.contains("-wetter")
+
+    /// `-weckerprobe <zustand>`: ersetzt die Wecker des Systems, siehe `WeckerProbe`.
+    static let alarmProbe: String? = {
+        guard let i = arguments.firstIndex(of: "-weckerprobe"), arguments.indices.contains(i + 1) else { return nil }
+        return arguments[i + 1]
+    }()
 
     var section: AppRouter.Section? {
         switch self { case .heute: .heute; case .tagebuch: .tagebuch; case .training: .training; case .koerper: .koerper; default: nil }
@@ -56,6 +63,7 @@ enum Pruefansicht: String, CaseIterable {
         case .schaetzung: EssenSchaetzungView(slot: .lunch, day: .today) { _ in }
         case .scheiben: ScheibenRechner(weight: 92.5)
         case .barcode: EssenBarcodeView { _ in }
+        case .weckerStellen: WeckerStellenSheet()
         default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }.environment(TrainingAblauf())
         }
     }
@@ -82,6 +90,7 @@ enum Pruefansicht: String, CaseIterable {
         case .katalog: UebungenView()
         case .puls: PulsView()
         case .altersverlauf: if let report = model.output.bioAge { AltersVerlaufView(report: report) }
+        case .wecker: WeckerView()
         case .muskeln: if let report = model.output.strength { TrainingMuskelnView(report: report) }
         case .gemischt: BiomarkerGruppeView(group: .sleep, markers: Self.mixed(model.output.bioAge?.markers ?? []))
         case .marker: if let marker = model.output.bioAge?.markers.first(where: \.isMeasured) { MarkerDetailView(marker: marker) }

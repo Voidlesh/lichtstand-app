@@ -25,6 +25,7 @@ struct SchlafView: View {
             }
             if let naps = record?.naps, !naps.isEmpty { napSection(naps) }
             SleepBalanceSection(debt: model.selected?.sleep?.debtMinutes)
+            if model.selectedDay == .today { WeckerAbschnitt() }
             if model.selectedDay == .today { TonightSection(plan: model.selected?.sleep?.tonight) }
             TwoWeekSection(title: "Schlafwert, 14 Tage", ramp: .sleep, metric: .sleepScore, text: { "\(Format.number($0)) %" }) { $0.sleep?.score }
         }

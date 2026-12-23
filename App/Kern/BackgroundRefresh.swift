@@ -22,6 +22,7 @@ enum BackgroundRefresh {
 
     static func run(_ model: AppModel) async {
         schedule()
+        await Wecker.shared.refresh()
         // Bei gesperrtem Gerät ist Apple Health verschlüsselt; der nächste Lauf versucht es wieder.
         guard UIApplication.shared.isProtectedDataAvailable else { return }
         await model.start()

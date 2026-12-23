@@ -76,6 +76,8 @@ final class AppModel {
             userData = UserData(own: problem.collections); isLoaded = problem.locked.isEmpty; notice = problem.localizedDescription
         }
         catch { notice = "Gespeicherte Einträge konnten nicht gelesen werden: \(error.localizedDescription)" }
+        let ownAlarm = await Wecker.shared.follow(userData.own.wakeAlarm)
+        if ownAlarm != userData.own.wakeAlarm { userData.adopt(ownAlarm); if isLoaded { save() } }
         #if DEBUG
         if Pruefansicht.current != nil {
             userData.change(\.settings) { $0.onboardingDone = true; $0.demoMode = true; $0.weatherEnabled = Pruefansicht.hasWeather }
@@ -177,7 +179,7 @@ final class AppModel {
         }
         let input = EngineInput(
             records: merged, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
-            journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises)
+            journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises, wakeAlarm: data.wakeAlarm)
         let isDemo = userData.isDemo, now = clock
         let result = await Task.detached(priority: .userInitiated) { Engine.run(input, now: now) }.value
         guard run == computeRun else { return }

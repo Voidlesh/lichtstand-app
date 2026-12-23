@@ -94,6 +94,8 @@ actor LocalStore {
         if FileManager.default.fileExists(atPath: Self.folder.path) { try FileManager.default.removeItem(at: Self.folder) }
         written = [:]; unread = []
         if let app = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: app) }
+        await Wecker.shared.eraseAll()
+        await PhoneLink.shared.forget()
         await SnapshotPublisher.clear()
         await PhoneLink.shared.forgetPending()
         await Reminders.cancelAll()
