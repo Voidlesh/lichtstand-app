@@ -16,7 +16,7 @@ struct WasserPage: View {
                 }.frame(width: Self.ringSize, height: Self.ringSize).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(model.waterMl.map(WatchText.liters) ?? "–").font(.figure(36)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(model.waterMl == nil ? "Liter, heute noch unbekannt" : "Liter heute").font(.caption2).foregroundStyle(Theme.textSoft)
+                    Text(model.waterMl == nil ? "Liter, heute noch unbekannt" : "Liter heute").font(.caption2).foregroundStyle(Theme.textSoft).minimumScaleFactor(0.75)
                 }.accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
             }

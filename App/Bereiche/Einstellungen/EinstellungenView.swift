@@ -170,7 +170,7 @@ private struct WetterAbschnitt: View {
         Section {
             Toggle(isOn: Binding(get: { model.data.settings.weatherEnabled }, set: { isOn in
                 model.update(\.settings, recompute: false) { $0.weatherEnabled = isOn }
-                if isOn { Task { await WeatherService.shared.refresh() } }
+                if isOn { Task { await WeatherService.shared.refresh() } } else { WeatherService.shared.stop() }
             })) { FarbLabel("Wetter anzeigen", "cloud.sun.fill", Theme.water) }
             if model.data.settings.weatherEnabled, let problem = WeatherService.shared.problem {
                 Text(problem).font(.footnote).foregroundStyle(Theme.attention)

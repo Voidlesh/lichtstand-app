@@ -37,7 +37,7 @@ struct BiomarkerSumme {
 
     private var measured: Int { markers.filter(\.isMeasured).count }
     private var years: Double { markers.reduce(0) { $0 + $1.years } }
-    /// Je Marker ein Stück des Rings in der Farbe seiner Wirkung, nicht gemessene bleiben grau.
+    /// Je Wirkung ein Stück des Rings, so lang wie ihr Anteil an den Markern. Nicht gemessene bleiben dunkel.
     var ring: [IconRing.Part] {
         let found = markers.filter(\.isMeasured)
         let counts = [(Theme.accent, found.filter { $0.years <= -0.05 }.count), (Theme.attention, found.filter { $0.years >= 0.05 }.count), (Theme.textSoft, found.filter { abs($0.years) < 0.05 }.count)]
@@ -61,7 +61,7 @@ struct BiomarkerGruppeView: View {
                 ForEach(markers) { marker in
                     NavigationLink { MarkerDetailView(marker: marker) } label: { MarkerKarte(marker: marker) }.buttonStyle(.card)
                 }
-                Text("Im Ring steht jedes Stück für einen Wert: Grün macht dich jünger, Orange älter. Überschneiden sich Marker, zählt der schwächere nur teilweise.").font(.footnote).foregroundStyle(Theme.textFaint)
+                Text("Der Ring zeigt, wie viele Werte dich jünger (grün) oder älter (orange) machen. Hellgrau heißt ohne Unterschied, dunkel nicht gemessen. Überschneiden sich Marker, zählt der schwächere nur teilweise.").font(.footnote).foregroundStyle(Theme.textFaint)
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs)
             }
             .padding(Theme.Space.l)

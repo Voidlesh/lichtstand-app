@@ -254,7 +254,7 @@ private struct StartWetter: View {
             if isOn, let problem = WeatherService.shared.problem { Text(problem).font(.footnote).foregroundStyle(Theme.attention) }
         }
         .glassCard(padding: 14, radius: 22)
-        .onChange(of: isOn) { if isOn { Task { await WeatherService.shared.refresh() } } }
+        .onChange(of: isOn) { _, isOn in if isOn { Task { await WeatherService.shared.refresh() } } else { WeatherService.shared.stop() } }
     }
 }
 

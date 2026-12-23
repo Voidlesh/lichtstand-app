@@ -17,7 +17,11 @@ struct RootView: View {
             .preferredColorScheme(.dark)
             .task { await model.start() }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { showNotice() }
+                if phase == .active {
+                    showNotice()
+                    // Vielleicht wurde der Standort gerade in den iOS-Einstellungen erlaubt.
+                    if model.data.settings.weatherEnabled { Task { await WeatherService.shared.refresh() } }
+                }
                 guard phase == .active, let last = model.lastRefresh, Date().timeIntervalSince(last) > 300 else { return }
                 Task { await model.refresh() }
             }

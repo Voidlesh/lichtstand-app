@@ -175,6 +175,8 @@ public struct PillPicker<Item: Hashable>: View {
 public struct InsightCard: View {
     let emoji: String, title: String, text: String, stamp: String?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var fullHeight: CGFloat = 0
+    @State private var shownHeight: CGFloat = 0
     public init(emoji: String, title: String, text: String, stamp: String? = nil) { self.emoji = emoji; self.title = title; self.text = text; self.stamp = stamp }
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
@@ -182,9 +184,13 @@ public struct InsightCard: View {
                 .font(.headline).foregroundStyle(Theme.text)
             // Der unsichtbare Text gibt vier Zeilen Höhe vor, der sichtbare läuft darin aus, ohne „…“ am Ende.
             Text(text).lineLimit(4, reservesSpace: true).hidden().frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(alignment: .topLeading) { Text(text).foregroundStyle(Theme.text.opacity(0.92)).fixedSize(horizontal: false, vertical: true) }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
+                .overlay(alignment: .topLeading) {
+                    Text(text).foregroundStyle(Theme.text.opacity(0.92)).fixedSize(horizontal: false, vertical: true)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+                }
                 .clipped()
-                .mask { LinearGradient(stops: [.init(color: .black, location: 0.62), .init(color: .black.opacity(0.12), location: 1)], startPoint: .top, endPoint: .bottom) }
+                .mask { LinearGradient(stops: [.init(color: .black, location: 0.62), .init(color: .black.opacity(isCut ? 0.12 : 1), location: 1)], startPoint: .top, endPoint: .bottom) }
                 .font(.system(.subheadline)).lineSpacing(4)
             HStack {
                 if let stamp { Text(stamp).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint) }
@@ -196,6 +202,8 @@ public struct InsightCard: View {
         .glassCard(featured: true)
         .accessibilityElement(children: .ignore).accessibilityLabel("\(title). \(text)")
     }
+    /// Der Text ist länger als die vier Zeilen der Karte.
+    private var isCut: Bool { fullHeight > shownHeight + 1 }
 }
 
 /// Messwert als Karte: Name, Wert, Einordnung und kleine Kurve mit persönlichem Bereich.

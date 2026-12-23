@@ -340,7 +340,7 @@ final class AppModel {
         let before = userData
         userData = UserData(); forgetValues(); needsHealthAccess = false; phase = .ready
         saveNumber += 1
-        do { try await store.erase(number: saveNumber) }
+        do { try await store.erase(number: saveNumber); WeatherService.shared.stop() }
         catch {
             userData = before; save()
             await refresh()

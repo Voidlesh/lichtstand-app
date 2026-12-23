@@ -18,6 +18,8 @@ final class WeatherService {
 
     @ObservationIgnored private var loaded: Date?
     @ObservationIgnored private var isLoading = false
+    /// Falsch, sobald das Wetter ausgeschaltet ist. Eine laufende Abfrage hört dann auf, bevor der Standort das iPhone verlässt.
+    @ObservationIgnored private var isWanted = false
     @ObservationIgnored private let locator = Locator()
     private static let lifetime: TimeInterval = 30 * 60
 
@@ -28,20 +30,28 @@ final class WeatherService {
     func show(_ sample: Current) { current = sample; loaded = Date() }
     #endif
 
+    /// Nach dem Ausschalten: laufende Abfrage verwerfen, Werte vergessen.
+    func stop() { isWanted = false; current = nil; problem = nil; loaded = nil }
+
     func refresh() async {
+        isWanted = true
         if let loaded, Date().timeIntervalSince(loaded) < Self.lifetime { return }
         guard !isLoading else { return }
         isLoading = true; defer { isLoading = false }
         do {
             let exact = try await locator.locate()
+            guard isWanted else { return }
             let latitude = Self.rounded(exact.coordinate.latitude), longitude = Self.rounded(exact.coordinate.longitude)
             async let place = Self.placeName(latitude: latitude, longitude: longitude)
             let answer = try await Self.fetch(latitude: latitude, longitude: longitude)
             let (symbol, text) = Self.describe(answer.current.weather_code, isDay: answer.current.is_day == 1)
-            current = Current(temperature: answer.current.temperature_2m, symbol: symbol, text: text, place: await place)
+            let name = await place
+            guard isWanted else { return }
+            current = Current(temperature: answer.current.temperature_2m, symbol: symbol, text: text, place: name)
             problem = nil; loaded = Date()
         } catch is CancellationError {
         } catch {
+            guard isWanted else { return }
             // Ein paar Stunden altes Wetter hilft nicht mehr weiter.
             if loaded.map({ Date().timeIntervalSince($0) > 2 * 3600 }) ?? true { current = nil }
             problem = NetworkText.german(error)

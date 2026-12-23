@@ -14,13 +14,16 @@ public enum TrainingHint {
         let isReached = load?.targetPosition == .within && load?.isLimitOnly == false
         let upcoming = next.map { announce($0.unit, in: $0.day.days(since: day, calendar: calendar), weekday: $0.unit.weekday) }
         let title: String, sentences: [String?]
+        // Nennt der Text den Stand der Belastung, gilt er für jetzt, sonst seit dem letzten Training oder dem Aufstehen.
+        var tellsLoad = state != nil
 
         if !open.isEmpty {
             let reason = caution(report, phase: phase, isKnown: isKnown), several = open.count > 1
+            tellsLoad = reason?.tellsLoad ?? (tellsLoad || isReached)
             let plan = "In deinem Plan \(several ? "stehen" : "steht") \(names(open.map(\.title))), \(several ? "zusammen " : "")etwa \(Text.duration(Double(open.reduce(0) { $0 + $1.targetMinutes })))"
             title = reason == nil ? "Dein Training für heute" : "Heute lieber leichter"
             if let reason {
-                sentences = [Text.sentence(plan), "\(reason) Trainier locker oder verschieb die \(several ? "Einheiten" : "Einheit")."]
+                sentences = [Text.sentence(plan), "\(reason.text) Trainier locker oder verschieb die \(several ? "Einheiten" : "Einheit")."]
             } else {
                 sentences = [Text.sentence(plan), recovery.map { r in
                     "Deine Erholung liegt bei \(Text.number(r.score)) %\(isReached ? "." : r.standing == .good ? ", das passt gut." : ". Steigere dich nur, wenn es sich gut anfühlt.")"
@@ -37,27 +40,26 @@ public enum TrainingHint {
             sentences = ["Für heute ist nichts geplant.", upcoming, state]
         } else if let recovery {
             let reason = caution(report, phase: phase, isKnown: isKnown)
+            tellsLoad = reason?.tellsLoad ?? (tellsLoad || isReached)
             title = reason != nil ? "Heute lieber ruhiger" : isReached ? "Dein Zielbereich ist erreicht" : recovery.standing == .good ? "Guter Tag für ein Training" : "Ein mittlerer Tag passt gut"
-            sentences = reason.map { [$0, "Gut passen ein Spaziergang oder Dehnen."] } ?? ["Deine Erholung liegt bei \(Text.number(recovery.score)) %.", state, isReached ? "Mehr als etwas Lockeres braucht es nicht." : nil]
+            sentences = reason.map { [$0.text, "Gut passen ein Spaziergang oder Dehnen."] } ?? ["Deine Erholung liegt bei \(Text.number(recovery.score)) %.", state, isReached ? "Mehr als etwas Lockeres braucht es nicht." : nil]
         } else {
             return nil
         }
         let morning = report?.sleep?.wakeTime ?? day.start(calendar).addingTimeInterval(8 * 3600)
-        // Wer den Stand der Belastung nennt, gilt für jetzt, sonst seit dem letzten Training oder dem Aufstehen.
-        let tellsLoad = load != nil && (!isKnown || isReached || load?.targetPosition == .above)
         let date = tellsLoad ? now : open.isEmpty ? workouts.map(\.end).max() ?? morning : morning
         return Briefing(id: "\(day)-training-heute", topic: .training, title: title, text: sentences.compactMap { $0 }.joined(separator: " "), date: min(date, now))
     }
 
     /// Grund, heute kürzerzutreten, das Wichtigste zuerst.
-    private static func caution(_ report: DayReport?, phase: TrainingStatusReport.Phase?, isKnown: Bool) -> String? {
+    private static func caution(_ report: DayReport?, phase: TrainingStatusReport.Phase?, isKnown: Bool) -> (text: String, tellsLoad: Bool)? {
         if let load = report?.load, load.targetPosition == .above {
             let target = load.isLimitOnly ? "der Obergrenze" : "deinem Zielbereich"
-            return isKnown ? "Deine Belastung liegt schon über \(target)." : "Deine Belastung liegt mit \(Text.number(load.score)) % schon über \(target) von \(range(load))."
+            return (isKnown ? "Deine Belastung liegt schon über \(target)." : "Deine Belastung liegt mit \(Text.number(load.score)) % schon über \(target) von \(range(load)).", true)
         }
-        if let load = report?.load, load.isLimitOnly { return "Dein Körper braucht heute Ruhe, deine Obergrenze liegt bei \(range(load)) Belastung." }
-        if let recovery = report?.recovery, recovery.standing == .attention { return "Deine Erholung liegt nur bei \(Text.number(recovery.score)) %." }
-        return phase == .overreaching ? "Deine letzten 7 Tage waren deutlich härter als gewohnt." : nil
+        if let load = report?.load, load.isLimitOnly { return ("Dein Körper braucht heute Ruhe, deine Obergrenze liegt bei \(range(load)) Belastung.", false) }
+        if let recovery = report?.recovery, recovery.standing == .attention { return ("Deine Erholung liegt nur bei \(Text.number(recovery.score)) %.", false) }
+        return phase == .overreaching ? ("Deine letzten 7 Tage waren deutlich härter als gewohnt.", false) : nil
     }
 
     private static func describe(_ load: LoadReport) -> String {

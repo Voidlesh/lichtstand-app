@@ -55,6 +55,10 @@ import Testing
         #expect(hint(nil, units: [plan])!.date == at(lastDay, 8) && hint(nil, workouts: [run])!.date == run.end)
         #expect(hint(report(recovery: 74, briefings: [known]), units: [plan])!.date == at(lastDay, 8))
         #expect(hint(report(recovery: 74, score: 55, briefings: [known]), units: [plan])!.date == at(lastDay, 19))
+        // Erledigt oder ein Grund ohne Belastung: Die Uhr läuft nicht mit.
+        #expect(hint(report(recovery: 74, score: 55, briefings: [known]), units: [plan], completed: [plan.id], workouts: [run])!.date == run.end)
+        #expect(hint(report(recovery: 80), units: [plan], phase: .overreaching)!.date == at(lastDay, 8))
+        #expect(hint(report(recovery: 80, score: 78), units: [plan])!.date == at(lastDay, 19))
     }
 
     @Test func ohnePlanUndErholungKeinHinweis() {
