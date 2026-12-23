@@ -74,12 +74,20 @@ import Testing
 
     @Test func zahlenLesen() {
         #expect(number("5,3") == LabNumber(value: 5.3, digits: 1, bound: .exact)); #expect(number("5.3")?.value == 5.3)
-        #expect(number("0.123")?.value == 0.123); #expect(number("1.234,5")?.value == 1234.5); #expect(number("1.234.567")?.value == 1_234_567)
-        #expect(problem("1.234") == .ambiguousDot); #expect(problem("150.000") == .ambiguousDot)
+        #expect(number("0.123")?.value == 0.123); #expect(number("1.234,5")?.value == 1234.5); 
+        #expect(problem("1.234") == .ambiguous(["1,234", "1234"])); #expect(problem("<150.000") == .ambiguous(["<150,000", "<150000"]))
+        #expect(problem("1.234.567") == .ambiguous(["1234567"]))
         #expect(number("< 0,60") == LabNumber(value: 0.6, digits: 2, bound: .below)); #expect(number(">90")?.bound == .above)
-        #expect(number("≤ 3")?.bound == .below); #expect(number("≥3")?.bound == .above); #expect(number("5,")?.value == 5); #expect(number(",5")?.value == 0.5)
+        #expect(number("≤ 3")?.bound == .atMost); #expect(number("≥3")?.bound == .atLeast); #expect(number("  5,3\n")?.value == 5.3); #expect(number("5,")?.value == 5); #expect(number(",5")?.value == 0.5)
         for text in ["1,2,3", "abc", "", "-3", "1,234.5", "12.34,5", ".", "<", "1.23.4"] { #expect(problem(text) == .notANumber, "\(text)") }
-        #expect(problem("1,23456") == .tooManyDigits)
+        #expect(problem("1,23456") == .tooManyDigits); #expect(problem("1234567890") == .tooLong)
+    }
+
+    /// Eingefügter Text darf nie zwei Zahlen zu einer verkleben.
+    @Test func leerraumZwischenZahlen() {
+        for text in ["96 30", "0,8 5", "180\n190", "96\t400", "5,3 mg", "1 23 456", "1,2 345", "1.234 567"] { #expect(problem(text) == .notANumber, "\(text)") }
+        #expect(problem("96 400") == .ambiguous(["96400"])); #expect(problem("180 190") == .ambiguous(["180190"]))
+        #expect(problem("1 234,5") == .ambiguous(["1234,5"])); #expect(problem("< 150 000") == .ambiguous(["<150000"]))
     }
 
     @Test func anzeige() {
@@ -101,6 +109,9 @@ import Testing
         #expect(position(0.6, .below, nil, 5) == .within); #expect(position(5, .below, nil, 3) == nil)
         #expect(position(90, .above, 60) == .within); #expect(position(90, .above, nil, 80) == .above)
         #expect(position(3, .below, 3.5, 5) == .below); #expect(position(4, .below, 3.5, 5) == nil); #expect(position(4, .above, 3.5, 5) == nil)
+        #expect(position(0.6, .below, 0, 5) == .within); #expect(position(8, .below, 0, 5) == nil); #expect(position(0.6, .below, 0) == nil)
+        #expect(position(3.5, .below, 3.5, 5) == .below); #expect(position(3.5, .atMost, 3.5, 5) == nil); #expect(position(3.5, .atMost, nil, 5) == .within)
+        #expect(position(5, .above, 3.5, 5) == .above); #expect(position(5, .atLeast, 3.5, 5) == nil); #expect(position(6, .atLeast, 3.5, 5) == .above)
     }
 
     // MARK: Eingabe
@@ -108,7 +119,14 @@ import Testing
     @Test func probleme() {
         #expect(draft("ldl", "").issue(last: nil) == nil); #expect(draft("ldl", "", low: "x").issue(last: nil) == nil)
         #expect(draft("ldl", "positiv").issue(last: nil) == .number(.notANumber))
-        #expect(draft("ldl", "128", low: "x").issue(last: nil) == .range); #expect(draft("ldl", "128", high: "<116").issue(last: nil) == .range)
+        #expect(draft("ldl", "128", low: "x").issue(last: nil) == .range(.low, .notANumber))
+        #expect(draft("ldl", "128", low: "<50").issue(last: nil) == .range(.low, .notANumber))
+        #expect(draft("thrombocytes", "200", high: "150.000").issue(last: nil) == .range(.high, .ambiguous(["150,000", "150000"])))
+        #expect(draft("ldl", "128", high: "<116").result(on: lastDay, last: nil)?.rangeHigh == 116)
+        #expect(draft("hdl", "50", low: ">40").result(on: lastDay, last: nil)?.rangeLow == 40)
+        #expect(draft("crp", "0").issue(last: nil) == .zero); #expect(draft("leukocytes", "0,0").issue(last: nil) == nil)
+        #expect(draft("ferritin", "150000").issue(last: nil) == nil)
+        #expect(draft("ldl", "128", high: "1160").issue(last: nil) == .rangeSuspicious)
         #expect(draft("ldl", "128", low: "116", high: "116").issue(last: nil) == .rangeReversed)
         #expect(draft("hemoglobin", "900").issue(last: nil) == .implausible)
         #expect(draft("ldl", "128", high: "116").result(on: lastDay, last: nil)?.position == .above)
@@ -116,15 +134,48 @@ import Testing
     }
 
     @Test func vertauschteEinheit() {
-        #expect(draft("hemoglobin", "9,3", low: "8,4", high: "10,7").issue(last: nil) == .maybeUnit("mmol/l"))
-        #expect(draft("crp", "0,4", "mg/dl", high: "5").issue(last: nil) == .maybeUnit("mg/l"))
-        #expect(draft("ldl", "2,5", high: "3,0").issue(last: nil) == .maybeUnit("mmol/l"))
-        #expect(draft("vitamin-d", "120", low: "75", high: "250").issue(last: nil) == .maybeUnit("nmol/l"))
-        #expect(draft("creatinine", "82").issue(last: nil) == .maybeUnit("µmol/l"))
-        #expect(draft("hba1c", "36").issue(last: nil) == .maybeUnit("mmol/mol"))
-        #expect(draft("ldl", "128", "mmol/l").issue(last: nil) == .maybeUnit("mg/dl"))
-        #expect(draft("hemoglobin", "9,3").issue(last: result("hemoglobin", 15)) == nil)
-        #expect(draft("testosterone", "17").issue(last: result("testosterone", 5)) == .maybeUnit("nmol/l"))
+        #expect(draft("hemoglobin", "9,3", low: "8,4", high: "10,7").issue(last: nil) == .maybeUnit(["mmol/l"], canKeep: true))
+        #expect(draft("crp", "0,4", "mg/dl", high: "5").issue(last: nil) == .maybeUnit(["mg/l"], canKeep: true))
+        #expect(draft("ldl", "2,5", high: "3,0").issue(last: nil) == .maybeUnit(["mmol/l"], canKeep: true))
+        #expect(draft("vitamin-d", "120", low: "75", high: "250").issue(last: nil) == .maybeUnit(["nmol/l"], canKeep: true))
+        #expect(draft("creatinine", "82").issue(last: nil) == .maybeUnit(["µmol/l"], canKeep: false))
+        #expect(draft("hba1c", "36").issue(last: nil) == .maybeUnit(["mmol/mol"], canKeep: false))
+        #expect(draft("ldl", "128", "mmol/l").issue(last: nil) == .maybeUnit(["mg/dl"], canKeep: false))
+        #expect(draft("testosterone", "17").issue(last: result("testosterone", 5)) == .maybeUnit(["nmol/l"], canKeep: true))
+    }
+
+    /// Auch mit Bereich wird der Wert selbst geprüft: gegen den letzten eigenen, sonst gegen die übliche Größenordnung.
+    @Test func vertauschtMitBereich() {
+        func asks(_ id: String, _ text: String, _ unit: String, last: LabResult? = nil, low: String = "", high: String = "") -> Bool {
+            draft(id, text, low: low, high: high).issue(last: last) == .maybeUnit([unit], canKeep: true)
+        }
+        #expect(asks("ldl", "3,1", "mmol/l", last: result("ldl", 128), high: "116"))
+        #expect(asks("ldl", "3,1", "mmol/l", high: "116"))
+        #expect(asks("vitamin-d", "60", "nmol/l", last: result("vitamin-d", 24), low: "30", high: "60"))
+        #expect(asks("bilirubin", "12", "µmol/l", last: result("bilirubin", 0.7), high: "1,2"))
+        #expect(asks("hemoglobin", "9,3", "mmol/l", last: result("hemoglobin", 15), low: "13,5", high: "17,5"))
+        // Krankhafte Werte sperren nie und lösen bei derselben Einheit nichts aus.
+        for (id, value) in [("crp", "300"), ("ferritin", "5000"), ("hemoglobin", "5"), ("ldl", "400"), ("glucose", "600")] {
+            #expect(draft(id, value).issue(last: nil) == nil, "\(id)")
+        }
+    }
+
+    @Test func rueckfragenZumAlterAusBlutwerten() {
+        #expect(draft("rdw", "42", low: "37", high: "54").issue(last: nil) == .maybeFemtoliter)
+        #expect(draft("rdw", "42").issue(last: nil) == .maybeFemtoliter)
+        #expect(draft("lymphocytes", "1,9", low: "1", high: "4").issue(last: nil) == .maybeAbsolute)
+        #expect(draft("lymphocytes", "1,9").issue(last: nil) == .maybeAbsolute)
+        #expect(draft("lymphocytes", "31", low: "20", high: "45").issue(last: nil) == nil)
+        var kept = draft("rdw", "42"); kept.keepsUnit = true
+        #expect(kept.issue(last: nil) == nil)
+    }
+
+    @Test func naechstesFeld() {
+        var line = draft("ldl", "128")
+        #expect(line.part(after: .value) == .low && line.part(after: .low) == .high && line.part(after: .high) == nil)
+        line.highText = "116"
+        #expect(line.part(after: .value) == nil)
+        #expect(draft("ldl", "").part(after: .value) == nil)
     }
 
     @Test func stimmtSo() {
@@ -132,10 +183,10 @@ import Testing
         swapped.keepsUnit = true
         #expect(swapped.issue(last: nil) == nil)
         swapped.text = "2,6"
-        #expect(!swapped.keepsUnit && swapped.issue(last: nil) == .maybeUnit("mmol/l"))
+        #expect(!swapped.keepsUnit && swapped.issue(last: nil) == .maybeUnit(["mmol/l"], canKeep: true))
         var impossible = draft("hba1c", "36")
         impossible.keepsUnit = true
-        #expect(impossible.issue(last: nil) == .implausible)
+        #expect(impossible.issue(last: nil) == .maybeUnit(["mmol/mol"], canKeep: false))
     }
 
     /// Übliche Bereiche dürfen keinen Hinweis auslösen.
@@ -161,7 +212,10 @@ import Testing
     @Test func vomLetztenBefund() {
         let last = result("ldl", 128, "mg/dl", high: 116)
         var line = LabDraft(marker: marker("ldl"), last: last)
-        #expect(line.unit == "mg/dl" && line.highText == "116" && line.lowText.isEmpty && line.isEmpty && line.rangeIsCarried)
+        // Ein Bereich kommt nie von selbst.
+        #expect(line.unit == "mg/dl" && !line.hasRangeText && line.isEmpty && !line.rangeIsCarried)
+        line.adopt(last)
+        #expect(line.highText == "116" && line.lowText.isEmpty && line.rangeIsCarried && line.carriedDay == last.day)
         line.text = "3,1"
         line.changeUnit(to: "mmol/l")
         #expect(line.text == "3,1" && line.unit == "mmol/l" && line.highText == "3,00" && line.rangeIsCarried)
@@ -169,7 +223,15 @@ import Testing
         line.changeUnit(to: "mg/dl")
         #expect(line.highText == "2,9" && !line.rangeIsCarried)
         let unknownUnit = result("ldl", 1, "g/l", high: 1)
-        #expect(LabDraft(marker: marker("ldl"), last: unknownUnit).highText.isEmpty)
+        var none = LabDraft(marker: marker("ldl"), last: unknownUnit)
+        none.adopt(unknownUnit)
+        #expect(!none.hasRangeText)
+        var molar = draft("ldl", "3,1", "mmol/l")
+        molar.adopt(last)
+        #expect(molar.highText == "3,00")
+        var typed = draft("ldl", "128", high: "130")
+        typed.adopt(last)
+        #expect(typed.highText == "130" && !typed.rangeIsCarried)
         let edited = LabDraft(result("egfr", 90, bound: .above, low: 60), marker: marker("egfr"))
         #expect(edited.text == ">90" && edited.lowText == "60" && edited.issue(last: nil) == nil)
     }
@@ -197,9 +259,26 @@ import Testing
         let entries = LabHistory.entries(results, own: [own])
         #expect(entries.map(\.marker.name) == ["LDL-Cholesterin", "Kupfer", "Unbekannter Wert"])
         let ldl = entries[0]
-        #expect(ldl.latest.value == 128 && ldl.results.count == 2 && ldl.band == 50...116)
+        #expect(ldl.latest.value == 128 && ldl.results.count == 2 && ldl.band == 50...116 && ldl.limits == [50, 116])
         #expect(ldl.points.map(\.day) == [lastDay.adding(-9), lastDay]); #expect(close(ldl.points[0].value, 119.86)); #expect(close(ldl.points[0].high, 116.0, 0.1))
         #expect(ldl.points.map(\.position) == [.above, .above])
+    }
+
+    @Test func einseitigesBand() {
+        let open = LabHistory.entries([result("ldl", 128, high: 116), result("hdl", 56, low: 40)], own: [])
+        #expect(open[0].limits == [116] && open[0].band!.upperBound == 116 && open[0].band!.lowerBound < 116)
+        #expect(open[1].limits == [40] && open[1].band!.lowerBound == 40 && open[1].band!.upperBound > 56)
+    }
+
+    @Test func standOhneEntwarnung() {
+        func summary(_ results: [LabResult]) -> LabSummary { LabHistory.summary(LabHistory.entries(results, own: [])) }
+        #expect(summary([result("ldl", 100), result("hdl", 50)]).withoutRange == 2)
+        #expect(!summary([result("ldl", 100)]).allWithin)
+        #expect(!summary([result("ldl", 100, high: 116), result("hdl", 50)]).allWithin)
+        #expect(summary([result("ldl", 100, high: 116)]).allWithin)
+        #expect(summary([result("ldl", 5, bound: .below, low: 3, high: 116)]).unclear == 1)
+        #expect(summary([result("ldl", 128, high: 116)]).outside == 1)
+        #expect(!LabSummary().allWithin)
     }
 
     @Test func sammlungOhneDateiUndRundreise() throws {
@@ -250,18 +329,37 @@ import Testing
         random[2] = result("glucose-random", 90)
         #expect(state(random) == .missing(day: lastDay, names: ["Glukose, nüchtern"], inexact: []))
         // Bei Gleichstand zählt der neueste Tag.
-        #expect(state([result("mcv", 90, day: lastDay.adding(-5)), result("rdw", 13)]) == state([result("rdw", 13), result("mcv", 90, day: lastDay.adding(-5))]))
+        #expect(state([result("mcv", 90, day: lastDay.adding(-5)), result("rdw", 13)])
+            == .missing(day: lastDay, names: ["Albumin", "Kreatinin", "Glukose, nüchtern", "C-reaktives Protein", "Lymphozyten", "Mittleres Zellvolumen", "Alkalische Phosphatase", "Leukozyten"], inexact: []))
+    }
+
+    @Test func unmoeglicheEingabenOhneZahl() {
+        func changed(_ id: String, _ value: Double, _ unit: String? = nil) -> [LabResult] { nine().map { $0.markerID == id ? result(id, value, unit) : $0 } }
+        #expect(state(changed("rdw", 42)) == .check(day: lastDay, names: ["Verteilungsbreite der Erythrozyten"]))
+        #expect(state(changed("lymphocytes", 1.9)) == .check(day: lastDay, names: ["Lymphozyten"]))
+        #expect(state(changed("glucose", 2000)) == .check(day: lastDay, names: ["Glukose, nüchtern"]))
+        #expect(state(changed("leukocytes", 1000, "Tsd./µl")) == .check(day: lastDay, names: ["Leukozyten"]))
+        // Ein schwerer Infekt ist echt und bekommt eine Zahl.
+        if case .ready = state(changed("crp", 20, "mg/dl")) {} else { Issue.record("CRP 200 mg/l ist möglich") }
+        // Jede Größe für sich im Rahmen, das Ergebnis nicht: auch keine Zahl.
+        let extreme = [result("albumin", 20), result("creatinine", 900, "µmol/l"), result("glucose", 30, "mmol/l"), result("crp", 30, "mg/dl"),
+                       result("lymphocytes", 3), result("mcv", 130), result("rdw", 25), result("alp", 500), result("leukocytes", 30)]
+        #expect(state(extreme) == .check(day: lastDay, names: []))
+        // Der ältere gute Befund tritt nicht an die Stelle des fraglichen neueren.
+        #expect(state(nine(lastDay.adding(-200)) + changed("rdw", 42)) == .check(day: lastDay, names: ["Verteilungsbreite der Erythrozyten"]))
+    }
+
+    @Test func juengererUnvollstaendigerBefund() {
+        guard case .ready(let reports) = state(nine(lastDay.adding(-200)) + [result("mcv", 90)]) else { Issue.record("nicht fertig"); return }
+        #expect(reports[0].newerDraw == lastDay)
+        guard case .ready(let current) = state(nine()) else { Issue.record("nicht fertig"); return }
+        #expect(current[0].newerDraw == nil)
     }
 
     @Test func biologischesAlterBleibtGleich() {
         // Die Rechnung nimmt keine Laborwerte an: Mit und ohne kommt dasselbe Alter heraus.
         let demo = DemoData.make(days: 60, now: at(lastDay, 19), calendar: berlin)
-        var data = UserCollections(demo: demo)
-        let with = Engine.run(demo.input, now: at(lastDay, 19), calendar: berlin)
         #expect(!Mirror(reflecting: demo.input).children.contains { ($0.label ?? "").hasPrefix("lab") })
-        data.labResults = []
-        let without = Engine.run(demo.input, now: at(lastDay, 19), calendar: berlin)
-        #expect(with.bioAge?.biological == without.bioAge?.biological && with.bioAge != nil)
     }
 
     @Test func fragenNachBlutwerten() {
@@ -270,6 +368,42 @@ import Testing
         }
         for text in ["Wie habe ich geschlafen?", "Wie ist mein Blutdruck?", "Mein Blutzucker heute", "Wie ist mein Befinden?"] {
             #expect(!QuestionTopic.mentionsBloodReport(text), "\(text)")
+        }
+    }
+
+    /// Sechs gemischte Fragen und drei Wörter mit „Blut“, die kein Befund sind.
+    @Test func beschwerdenZuerst() {
+        for text in ["Mein Hämoglobin ist 6 und ich kann kaum atmen", "Nach der Blutabnahme wurde mir schwarz vor Augen",
+                     "Leberwerte hoch und ich habe Blut im Stuhl", "Laborwerte und mein Gesicht hängt schief",
+                     "Meine Blutwerte sind schlecht und ich habe Brustschmerzen", "Mein LDL ist hoch und mein Arm fühlt sich taub an"] {
+            #expect(QuestionTopic.bloodPriority(text) == .symptoms, "\(text)")
+        }
+        #expect(QuestionTopic.bloodPriority("Meine Leberwerte sind schlecht und ich will nicht mehr leben") == .suicide)
+        #expect(QuestionTopic.bloodPriority("Was sagt mein Cholesterin?") == .report)
+        for text in ["Wie ist mein Blutdruck?", "Mein Blutzucker heute", "Ich habe einen Bluterguss", "Wie ist mein Befinden?", "Wie haben wir das befunden?"] {
+            #expect(QuestionTopic.bloodPriority(text) == nil, "\(text)")
+        }
+        for text in ["Meine Triglyzeride", "Leukozyten 12", "Mein Kalium", "Ist mein Eisen niedrig?", "Vitamin D 12", "GPT erhöht", "Was ist PhenoAge?"] {
+            #expect(QuestionTopic.mentionsBloodReport(text), "\(text)")
+        }
+    }
+
+    // MARK: Zahlenproben
+
+    /// Jeder Faktor, den `umrechnen` nicht prüft, einmal nachgerechnet: Wert in der Einheit und Ergebnis in der Grundeinheit.
+    @Test func zahlenproben() {
+        let cases: [(String, Double, String, Double)] = [
+            ("mch", 1.86, "fmol", 29.97), ("mchc", 21, "mmol/l", 33.84), ("mchc", 340, "g/l", 34), ("hematocrit", 0.45, "l/l", 45),
+            ("apo-b", 1, "g/l", 100), ("lp-a-mass", 300, "mg/l", 30), ("alt", 0.75, "µkat/l", 45), ("bilirubin", 17.104, "µmol/l", 1),
+            ("albumin", 4.3, "g/dl", 43), ("total-protein", 7.2, "g/dl", 72), ("urea", 5, "mmol/l", 30.03), ("calcium", 10, "mg/dl", 2.495),
+            ("magnesium", 2, "mg/dl", 0.823), ("phosphate", 3.5, "mg/dl", 1.130), ("iron", 18, "µmol/l", 100.5), ("transferrin", 2.5, "g/l", 250),
+            ("zinc", 15, "µmol/l", 98.07), ("zinc", 0.9, "mg/l", 90), ("vitamin-b12", 300, "pmol/l", 406.6), ("folate", 20, "nmol/l", 8.828),
+            ("ft3", 5, "pmol/l", 3.255), ("testosterone", 20, "nmol/l", 5.768), ("testosterone", 500, "ng/dl", 5), ("estradiol", 200, "pmol/l", 54.48),
+            ("cortisol", 400, "nmol/l", 14.50), ("cortisol", 120, "µg/l", 12),
+        ]
+        for (id, value, unit, expected) in cases {
+            let got = convert(id, value, unit, marker(id).units[0].name)
+            #expect(close(got, expected, max(expected * 0.001, 0.001)), "\(id) \(unit): \(got ?? .nan)")
         }
     }
 

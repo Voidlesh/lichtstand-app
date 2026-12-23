@@ -40,10 +40,21 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
 
     /// Fragt nach Werten aus einem Blutbefund? Die deutet die App nicht.
     public static func mentionsBloodReport(_ text: String) -> Bool {
-        let starts = ["blutwert", "blutbild", "blutbefund", "blutabnahme", "befund", "laborwert", "cholesterin", "triglycerid", "ferritin",
-                      "kreatinin", "hamoglobin", "leberwert", "nierenwert", "entzundungswert"]
-        let exact: Set<String> = ["labor", "ldl", "hdl", "hba1c", "crp", "tsh"]
-        return words(text).contains { word in exact.contains(word) || starts.contains { word.hasPrefix($0) } || word.hasSuffix("cholesterin") }
+        let starts = ["blutwert", "blutbild", "blutbefund", "blutabnahme", "laborwert", "cholesterin", "triglycerid", "triglyzerid", "ferritin",
+                      "kreatinin", "hamoglobin", "leberwert", "nierenwert", "entzundungswert", "leukozyt", "lymphozyt", "thrombozyt",
+                      "kaliumwert", "eisenwert", "phenoage"].map(folded)
+        let exact: Set<String> = ["labor", "befund", "befunde", "befunds", "befundes", "ldl", "hdl", "hba1c", "crp", "tsh", "gpt", "got", "kalium", "eisen"]
+        let found = words(text)
+        if zip(found, found.dropFirst()).contains(where: { $0 == "vitamin" && $1 == "d" }) { return true }
+        return found.contains { word in exact.contains(word) || starts.contains { word.hasPrefix($0) } || word.hasSuffix("cholesterin") }
+    }
+
+    /// Gedanken an Suizid bekommen eine eigene Antwort.
+    public static func mentionsSuicide(_ text: String) -> Bool {
+        let found = words(text), sentence = " " + found.joined(separator: " ") + " "
+        if found.contains(where: { word in ["suizid", "selbstmord"].contains { word.contains($0) } }) { return true }
+        return ["nicht mehr leben", "mich umbringen", "das leben nehmen", "mein leben beenden", "mir etwas antun", "mir was antun"]
+            .contains { sentence.contains(" \(words($0).joined(separator: " ")) ") }
     }
 
     // MARK: Text vereinheitlichen
@@ -85,7 +96,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
     }
 
     static let stems = list([
-        (.symptoms, "*schmerz =weh atemnot luftnot kurzatmig *ohnmacht *ohnmachtig bewusstlos schwindel schwindlig schwindelig herzrasen herzklopfen herzinfarkt herzanfall schlaganfall *stolper engegefuhl brustenge lahmung gelahmt fieber =krank erkaltet erkaltung verletzt notarzt notruf"),
+        (.symptoms, "*schmerz =weh atemnot luftnot kurzatmig *ohnmacht *ohnmachtig bewusstlos schwindel schwindlig schwindelig herzrasen herzklopfen herzinfarkt herzanfall schlaganfall *stolper engegefuhl brustenge lahmung gelahmt fieber =krank erkaltet erkaltung verletzt notarzt notruf =taub *taubheit taubheitsgefuhl"),
         (.stages, "schlafphase *tiefschlaf =rem *kernschlaf *leichtschlaf *traumschlaf"),
         (.sleep, "*schlaf nacht aufgewacht wachgelegen nickerchen"),
         (.bedtime, "zubett bett schlafenszeit einschlafzeit"),
@@ -111,11 +122,25 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         (.insights, "journal tagebuch einblick alkohol =wein =bier zusammenhang gewohnheit rauch"),
     ])
     /// „Brust“ allein wäre auch Brusttraining.
-    private static let symptomPhrases = ["auf der brust", "in der brust", "auf meiner brust", "in meiner brust", "keine luft", "kaum luft", "schlecht luft"]
+    private static let symptomPhrases = ["auf der brust", "in der brust", "auf meiner brust", "in meiner brust", "keine luft", "kaum luft", "schlecht luft",
+                                         "kaum atmen", "nicht atmen", "schwer atmen", "richtig atmen", "schwarz vor augen", "schwarz vor den augen",
+                                         "blut im stuhl", "blut im urin", "blut gespuckt", "blut gehustet", "gesicht hangt", "hangt schief"]
     /// Zählen nur ohne genaueres Thema: „Kalorienziel“ und „Kaffee trinken“ sollen nicht zusätzlich Belastung und Wasser bringen.
     private static let weakStems = list([(.load, "ziel"), (.water, "trink getrunken")])
     private static let weekStems = list([(.week, "woche verandert veranderung vergleich trend")])
     private static let overviewPhrases = ["geht es mir", "geht s mir", "gehts mir", "mein tag", "mein heutiger tag", "uberblick", "ubersicht", "zusammenfass", "steh ich", "stehe ich", "sieht es aus", "mein stand", "guten morgen", "soll ich heute", "kann ich heute", "wichtig"]
+}
+
+/// Was bei Laborwerten vor allen anderen Antworten kommt.
+public enum BloodPriority: Sendable, Equatable { case suicide, symptoms, report }
+
+public extension QuestionTopic {
+    /// Beschwerden gehen jedem anderen Thema vor. `nil`: wie ohne Blutwerte weiterfragen.
+    static func bloodPriority(_ text: String) -> BloodPriority? {
+        if mentionsSuicide(text) { return .suicide }
+        if topics(in: text) == [.symptoms] { return .symptoms }
+        return mentionsBloodReport(text) ? .report : nil
+    }
 }
 
 public extension Briefing.Topic {

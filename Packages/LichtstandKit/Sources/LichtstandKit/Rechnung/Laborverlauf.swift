@@ -15,8 +15,17 @@ public struct LabEntry: Sendable, Identifiable {
     public var latest: LabResult
     /// Älteste zuerst, alles in der Einheit von `latest`.
     public var points: [LabPoint]
-    /// Bereich von `latest`, nur wenn beide Grenzen da sind.
+    /// Bereich von `latest` für die kleine Kurve. Eine offene Seite reicht bis an den Rand.
     public var band: ClosedRange<Double>?
+    /// Die Grenzen, die wirklich im Befund stehen.
+    public var limits: [Double]
+}
+
+public struct LabSummary: Sendable, Equatable {
+    public var outside = 0, within = 0, unclear = 0, withoutRange = 0
+    public init() {}
+    /// Nur dann darf ein Haken stehen.
+    public var allWithin: Bool { within > 0 && outside == 0 && unclear == 0 && withoutRange == 0 }
 }
 
 public enum LabHistory {
@@ -37,6 +46,19 @@ public enum LabHistory {
         }
     }
 
+    /// Stand der letzten Werte. Ohne Bereich wird nichts verglichen, das darf nie nach Entwarnung aussehen.
+    public static func summary(_ entries: [LabEntry]) -> LabSummary {
+        var summary = LabSummary()
+        for entry in entries {
+            switch entry.latest.position {
+            case .above, .below: summary.outside += 1
+            case .within: summary.within += 1
+            case nil: if entry.latest.hasRange { summary.unclear += 1 } else { summary.withoutRange += 1 }
+            }
+        }
+        return summary
+    }
+
     private static func entry(_ marker: LabMarker, _ list: [LabResult]) -> LabEntry {
         let newestFirst = list.sorted { $0.day > $1.day }
         let latest = newestFirst[0]
@@ -46,8 +68,14 @@ public enum LabHistory {
             return LabPoint(id: result.id, day: result.day, value: value, low: result.rangeLow.flatMap(shown),
                             high: result.rangeHigh.flatMap(shown), bound: result.bound, position: result.position)
         }
+        let limits = [latest.rangeLow, latest.rangeHigh].compactMap { $0 }
         var band: ClosedRange<Double>?
         if let low = latest.rangeLow, let high = latest.rangeHigh, low <= high { band = low...high }
-        return LabEntry(marker: marker, results: newestFirst, latest: latest, points: points, band: band)
+        else if !limits.isEmpty {
+            let all = points.map(\.value) + limits
+            let room = max((all.max()! - all.min()!) * 0.25, abs(limits[0]) * 0.02)
+            band = latest.rangeHigh.map { min(all.min()!, $0) - room...$0 } ?? limits[0]...max(all.max()!, limits[0]) + room
+        }
+        return LabEntry(marker: marker, results: newestFirst, latest: latest, points: points, band: band, limits: limits)
     }
 }

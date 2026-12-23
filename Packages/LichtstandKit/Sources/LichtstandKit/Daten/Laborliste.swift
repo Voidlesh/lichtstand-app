@@ -41,15 +41,15 @@ public enum LabCatalog {
     }
 
     private static let blood: [LabMarker] = [
-        m("leukocytes", "Leukozyten", "WBC", .blood, [u("Tsd./µl"), u("G/l"), u("/nl"), u("/µl", 0.001)], 0.05...1000, 7, "Weiße Blutkörperchen, ein Teil der Abwehr."),
-        m("erythrocytes", "Erythrozyten", "RBC", .blood, [u("Mio./µl"), u("T/l"), u("/pl")], 0.5...12, nil, "Rote Blutkörperchen, sie tragen den Sauerstoff."),
+        m("leukocytes", "Leukozyten", "WBC", .blood, [u("Tsd./µl"), u("G/l"), u("/nl"), u("10^9/l"), u("/µl", 0.001)], 0...1000, 7, "Weiße Blutkörperchen, ein Teil der Abwehr."),
+        m("erythrocytes", "Erythrozyten", "RBC", .blood, [u("Mio./µl"), u("T/l"), u("/pl"), u("10^12/l")], 0.5...12, nil, "Rote Blutkörperchen, sie tragen den Sauerstoff."),
         m("hemoglobin", "Hämoglobin", "Hb", .blood, [u("g/dl"), u("mmol/l", 1.61145), u("g/l", 0.1)], 1...30, 14.5, "Der rote Blutfarbstoff, er bindet den Sauerstoff."),
         m("hematocrit", "Hämatokrit", "Hkt", .blood, [u("%"), u("l/l", 100)], 3...85, 44, "Anteil der Blutzellen am Blut."),
         m("mcv", "Mittleres Zellvolumen", "MCV", .blood, [u("fl")], 30...200, nil, "Durchschnittliche Größe der roten Blutkörperchen."),
         m("mch", "Hämoglobin je Zelle", "MCH", .blood, [u("pg"), u("fmol", 16.1145)], 5...80, 30, "Wie viel Hämoglobin ein rotes Blutkörperchen im Schnitt enthält."),
         m("mchc", "Hämoglobinkonzentration der Zellen", "MCHC", .blood, [u("g/dl"), u("mmol/l", 1.61145), u("g/l", 0.1)], 10...60, 34, "Wie dicht das Hämoglobin in den roten Blutkörperchen gepackt ist."),
         m("rdw", "Verteilungsbreite der Erythrozyten", "RDW", .blood, [u("%")], 5...60, nil, "Wie unterschiedlich groß die roten Blutkörperchen sind. Gemeint ist die Angabe in Prozent (RDW-CV)."),
-        m("thrombocytes", "Thrombozyten", "PLT", .blood, [u("Tsd./µl"), u("G/l"), u("/nl"), u("/µl", 0.001)], 1...5000, 260, "Blutplättchen, sie helfen bei der Blutgerinnung."),
+        m("thrombocytes", "Thrombozyten", "PLT", .blood, [u("Tsd./µl"), u("G/l"), u("/nl"), u("10^9/l"), u("/µl", 0.001)], 0...5000, 260, "Blutplättchen, sie helfen bei der Blutgerinnung."),
     ]
     private static let differential: [LabMarker] = [
         m("lymphocytes", "Lymphozyten", "Lym", .differential, [u("%")], 0...100, nil, "Anteil dieser Abwehrzellen an allen weißen Blutkörperchen. Gemeint ist der Wert in Prozent."),
@@ -94,17 +94,17 @@ public enum LabCatalog {
         m("uric-acid", "Harnsäure", "HS", .kidney, [u("mg/dl"), u("µmol/l", 1 / 59.485)], 0.2...40, 5.5, "Abbauprodukt von Purinen aus Zellen und Nahrung."),
     ]
     private static let minerals: [LabMarker] = [
-        m("sodium", "Natrium", "Na", .minerals, [u("mmol/l")], 80...220, nil, "Mineralstoff, der den Wasserhaushalt regelt."),
-        m("potassium", "Kalium", "K", .minerals, [u("mmol/l")], 1...12, nil, "Mineralstoff für Nerven, Muskeln und Herz."),
-        m("chloride", "Chlorid", "Cl", .minerals, [u("mmol/l")], 50...170, nil, "Mineralstoff, der mit Natrium den Wasserhaushalt regelt."),
+        m("sodium", "Natrium", "Na", .minerals, [u("mmol/l"), u("mval/l")], 80...220, nil, "Mineralstoff, der den Wasserhaushalt regelt."),
+        m("potassium", "Kalium", "K", .minerals, [u("mmol/l"), u("mval/l")], 1...12, nil, "Mineralstoff für Nerven, Muskeln und Herz."),
+        m("chloride", "Chlorid", "Cl", .minerals, [u("mmol/l"), u("mval/l")], 50...170, nil, "Mineralstoff, der mit Natrium den Wasserhaushalt regelt."),
         m("calcium", "Kalzium", "Ca", .minerals, [u("mmol/l"), u("mg/dl", 1 / 4.0078)], 0.5...6, 2.35, "Mineralstoff für Knochen, Nerven und Muskeln."),
         m("magnesium", "Magnesium", "Mg", .minerals, [u("mmol/l"), u("mg/dl", 1 / 2.4305)], 0.1...8, 0.85, "Mineralstoff für Muskeln und Nerven."),
         m("phosphate", "Phosphat", "PO₄", .minerals, [u("mmol/l"), u("mg/dl", 1 / 3.0974)], 0.1...8, 1.15, "Mineralstoff für Knochen und Energiestoffwechsel."),
         m("iron", "Eisen", "Fe", .minerals, [u("µg/dl"), u("µmol/l", 5.5845)], 1...3000, 105, "Eisen, das gerade im Blut unterwegs ist. Es schwankt stark über den Tag."),
-        m("ferritin", "Ferritin", "Ferr", .minerals, [u("µg/l"), u("ng/ml")], 0.5...100_000, nil, "Speicherform des Eisens. Bei Entzündungen kann es erhöht sein."),
+        m("ferritin", "Ferritin", "Ferr", .minerals, [u("µg/l"), u("ng/ml")], 0.5...1_000_000, nil, "Speicherform des Eisens. Bei Entzündungen kann es erhöht sein."),
         m("transferrin", "Transferrin", "Trf", .minerals, [u("mg/dl"), u("g/l", 100)], 20...1000, 280, "Eiweiß, das Eisen durch das Blut trägt."),
         m("transferrin-saturation", "Transferrinsättigung", "TSAT", .minerals, [u("%")], 0...150, nil, "Welcher Anteil des Transferrins mit Eisen beladen ist."),
-        m("zinc", "Zink", "Zn", .minerals, [u("µg/dl"), u("µmol/l", 6.538)], 5...1500, 90, "Spurenelement für Abwehr und Wundheilung."),
+        m("zinc", "Zink", "Zn", .minerals, [u("µg/dl"), u("µmol/l", 6.538), u("mg/l", 100)], 5...1500, 90, "Spurenelement für Abwehr und Wundheilung."),
     ]
     private static let vitamins: [LabMarker] = [
         m("vitamin-b12", "Vitamin B12", "B12", .vitamins, [u("pg/ml"), u("ng/l"), u("pmol/l", 1.35537)], 20...50_000, 500, "Vitamin für Blutbildung und Nerven."),

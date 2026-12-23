@@ -64,8 +64,10 @@ public struct LabMarker: Codable, Sendable, Identifiable, Hashable {
 
 /// „<0,6“ steht im Befund, wenn das Labor nicht genauer messen kann.
 public enum LabBound: String, Codable, Sendable {
-    case exact, below, above
-    public var sign: String { switch self { case .exact: return ""; case .below: return "<"; case .above: return ">" } }
+    case exact, below, above, atMost, atLeast
+    public var sign: String {
+        switch self { case .exact: return ""; case .below: return "<"; case .above: return ">"; case .atMost: return "≤"; case .atLeast: return "≥" }
+    }
 }
 
 public enum LabPosition: String, Sendable { case below, within, above }
@@ -86,7 +88,7 @@ public struct LabResult: Codable, Sendable, Identifiable, Hashable {
 
     public var hasRange: Bool { rangeLow != nil || rangeHigh != nil }
 
-    /// Lage zum Bereich aus dem Befund, Grenzen gehören dazu. `nil` ohne Bereich oder wenn „<“ und „>“ nichts Sicheres sagen.
+    /// Lage zum Bereich aus dem Befund, Grenzen gehören dazu. `nil` ohne Bereich oder wenn eine Grenze im offenen Teil liegt.
     public var position: LabPosition? {
         guard hasRange else { return nil }
         switch bound {
@@ -94,12 +96,13 @@ public struct LabResult: Codable, Sendable, Identifiable, Hashable {
             if let low = rangeLow, value < low { return .below }
             if let high = rangeHigh, value > high { return .above }
             return .within
-        case .below:
-            if let low = rangeLow { return value <= low ? .below : nil }
+        case .below, .atMost:
+            // Gemessen wird nie unter null: Eine Untergrenze 0 begrenzt nichts.
+            if let low = rangeLow, low > 0 { return value < low || (bound == .below && value == low) ? .below : nil }
             if let high = rangeHigh, value <= high { return .within }
             return nil
-        case .above:
-            if let high = rangeHigh { return value >= high ? .above : nil }
+        case .above, .atLeast:
+            if let high = rangeHigh { return value > high || (bound == .above && value == high) ? .above : nil }
             if let low = rangeLow, value >= low { return .within }
             return nil
         }
@@ -119,17 +122,30 @@ public extension [LabResult] {
 
 // MARK: Zahlen lesen
 
-/// Eine Zahl, wie sie im Befund steht: deutsches Komma, Tausenderpunkt, „<“ und „>“.
+/// Eine Zahl, wie sie im Befund steht: deutsches Komma, „<“ und „>“. Mehrdeutiges wird nie geraten.
 public struct LabNumber: Sendable, Equatable {
     public var value: Double, digits: Int, bound: LabBound
-    public enum Problem: Error, Equatable, Sendable { case notANumber, tooManyDigits, ambiguousDot }
+    public enum Problem: Error, Equatable, Sendable {
+        case notANumber, tooManyDigits, tooLong
+        /// Tausender oder Komma? Die möglichen Lesarten, so wie man sie ins Feld schreibt.
+        case ambiguous([String])
+    }
 
     public static func parse(_ text: String) -> Result<LabNumber, Problem> {
-        var rest = text.filter { !$0.isWhitespace }
-        var bound = LabBound.exact
+        var rest = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var bound = LabBound.exact, sign = ""
         if let first = rest.first, "<≤>≥".contains(first) {
-            bound = "<≤".contains(first) ? .below : .above
-            rest.removeFirst()
+            bound = first == "<" ? .below : first == "≤" ? .atMost : first == ">" ? .above : .atLeast
+            sign = String(first)
+            rest = String(rest.dropFirst()).trimmingCharacters(in: .whitespaces)
+        }
+        // Leerraum mitten in der Zahl: nur saubere Dreiergruppen, und auch die erst nach Rückfrage.
+        if rest.contains(where: \.isWhitespace) {
+            let halves = rest.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
+            let groups = halves[0].split(omittingEmptySubsequences: false, whereSeparator: { $0 == " " || $0 == "\u{a0}" || $0 == "\u{202f}" }).map(String.init)
+            guard halves.count <= 2, groups.count > 1, groups.allSatisfy(isDigits), isGrouped(groups),
+                  halves.count == 1 || isDigits(halves[1]) else { return .failure(.notANumber) }
+            return .failure(.ambiguous([sign + groups.joined() + (halves.count > 1 ? "," + halves[1] : "")]))
         }
         let allowed = rest.allSatisfy { "0123456789.,".contains($0) }
         let parts = rest.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
@@ -141,16 +157,21 @@ public struct LabNumber: Sendable, Equatable {
             guard !fraction.contains("."), groups.count == 1 || isGrouped(groups) else { return .failure(.notANumber) }
             whole = groups.joined()
         } else if groups.count == 2 {
-            if groups[1].count == 3, (1...3).contains(groups[0].count), groups[0] != "0" { return .failure(.ambiguousDot) }
+            if groups[1].count == 3, (1...3).contains(groups[0].count), groups[0] != "0" {
+                return .failure(.ambiguous([sign + groups.joined(separator: ","), sign + groups.joined()]))
+            }
             whole = groups[0]; fraction = groups[1]
         } else if groups.count > 2 {
             guard isGrouped(groups) else { return .failure(.notANumber) }
-            whole = groups.joined()
+            return .failure(.ambiguous([sign + groups.joined()]))
         }
         guard fraction.count <= 4 else { return .failure(.tooManyDigits) }
+        guard whole.count <= 9 else { return .failure(.tooLong) }
         guard let value = Double((whole.isEmpty ? "0" : whole) + "." + (fraction.isEmpty ? "0" : fraction)) else { return .failure(.notANumber) }
         return .success(LabNumber(value: value, digits: fraction.count, bound: bound))
     }
+
+    private static func isDigits(_ text: String) -> Bool { !text.isEmpty && text.allSatisfy { "0123456789".contains($0) } }
 
     /// Saubere Dreiergruppen wie in „1.234.567“.
     private static func isGrouped(_ groups: [String]) -> Bool {
@@ -202,10 +223,23 @@ public enum LabText {
 
 // MARK: Eine Zeile beim Eintragen
 
+/// Teil der Zeile, in dem gerade getippt wird.
+public enum LabPart: String, Sendable, Hashable, Codable { case value, low, high }
+
 public enum LabIssue: Equatable, Sendable {
-    case number(LabNumber.Problem), range, rangeReversed, implausible
-    /// Vorschlag einer Einheit, als einziges bestätigbar.
-    case maybeUnit(String)
+    case number(LabNumber.Problem), range(LabPart, LabNumber.Problem), rangeReversed, implausible, zero
+    /// Vorschläge für die Einheit. `canKeep`: Der Wert lässt sich auch so sichern.
+    case maybeUnit([String], canKeep: Bool)
+    /// Diese drei sind Rückfragen und mit „Stimmt so“ zu bestätigen.
+    case rangeSuspicious, maybeAbsolute, maybeFemtoliter
+
+    public var canKeep: Bool {
+        switch self {
+        case .maybeUnit(_, let canKeep): return canKeep
+        case .rangeSuspicious, .maybeAbsolute, .maybeFemtoliter: return true
+        default: return false
+        }
+    }
 }
 
 public struct LabDraft: Sendable, Hashable, Identifiable {
@@ -216,18 +250,15 @@ public struct LabDraft: Sendable, Hashable, Identifiable {
     public var highText = "" { didSet { if highText != oldValue { keepsUnit = false } } }
     /// Nutzer hat „Stimmt so“ getippt. Jede spätere Änderung fragt neu.
     public var keepsUnit = false
-    /// Bereich, wie er vom letzten Eintrag kam.
+    /// Bereich, wie er auf Wunsch von einem früheren Befund kam, und dessen Tag.
     private var carried: [String]?
+    public private(set) var carriedDay: DayKey?
     public var id: String { marker.id }
 
-    /// Einheit und Bereich vom letzten Eintrag, sonst die erste Einheit.
+    /// Die Einheit vom letzten Eintrag, sonst die erste. Ein Bereich kommt nie von selbst.
     public init(marker: LabMarker, last: LabResult? = nil) {
         self.marker = marker
-        let known = last.flatMap { marker.unit($0.unit) }
-        unit = known?.name ?? marker.units.first?.name ?? ""
-        guard let last, known != nil, last.hasRange else { return }
-        lowText = Self.rangeInput(last.rangeLow); highText = Self.rangeInput(last.rangeHigh)
-        carried = [lowText, highText]
+        unit = last.flatMap { marker.unit($0.unit) }?.name ?? marker.units.first?.name ?? ""
     }
 
     /// Zum Bearbeiten.
@@ -242,7 +273,19 @@ public struct LabDraft: Sendable, Hashable, Identifiable {
 
     /// Wertfeld leer; ein Bereich allein zählt nicht.
     public var isEmpty: Bool { text.allSatisfy(\.isWhitespace) }
+    public var hasRangeText: Bool { !(lowText + highText).allSatisfy(\.isWhitespace) }
     public var rangeIsCarried: Bool { carried == [lowText, highText] }
+
+    /// Übernimmt den Bereich eines früheren Befunds, umgerechnet in die gewählte Einheit. Getipptes bleibt.
+    public mutating func adopt(_ earlier: LabResult) {
+        guard !hasRangeText, earlier.hasRange, marker.unit(earlier.unit) != nil else { return }
+        func text(_ value: Double?) -> String {
+            guard let value, let converted = marker.convert(value, from: earlier.unit, to: unit) else { return "" }
+            return converted == value ? Self.rangeInput(value) : LabText.input(converted, digits: LabText.convertedDigits(converted))
+        }
+        lowText = text(earlier.rangeLow); highText = text(earlier.rangeHigh)
+        carried = [lowText, highText]; carriedDay = earlier.day
+    }
 
     /// Wechsel durch den Nutzer: Die Ziffern bleiben, ein übernommener Bereich wird mit umgerechnet, ein getippter nicht.
     public mutating func changeUnit(to name: String) {
@@ -260,14 +303,28 @@ public struct LabDraft: Sendable, Hashable, Identifiable {
         return LabText.input(value, digits: LabText.convertedDigits(value))
     }
 
-    /// Bereichsfeld: leer ist erlaubt, „<“ und „>“ nicht.
-    private static func limit(_ field: String) -> (value: Double?, isValid: Bool) {
-        if field.allSatisfy(\.isWhitespace) { return (nil, true) }
-        guard case .success(let number) = LabNumber.parse(field), number.bound == .exact else { return (nil, false) }
-        return (number.value, true)
+    /// Reihenfolge beim Eintragen: Wert, „von“, „bis“. Ein schon gefüllter Bereich wird übersprungen. `nil`: nächster Wert.
+    public func part(after part: LabPart) -> LabPart? {
+        switch part {
+        case .value: return isEmpty || hasRangeText ? nil : .low
+        case .low: return .high
+        case .high: return nil
+        }
     }
 
-    /// Erstes Problem der Zeile.
+    /// Bereichsfeld: leer ist erlaubt. „bis“ darf mit „<“ abgeschrieben sein, „von“ mit „>“.
+    private func limit(_ part: LabPart) -> Result<Double?, LabNumber.Problem> {
+        let field = part == .low ? lowText : highText
+        if field.allSatisfy(\.isWhitespace) { return .success(nil) }
+        switch LabNumber.parse(field) {
+        case .failure(let problem): return .failure(problem)
+        case .success(let number):
+            let fits: [LabBound] = part == .low ? [.exact, .above, .atLeast] : [.exact, .below, .atMost]
+            return fits.contains(number.bound) ? .success(number.value) : .failure(.notANumber)
+        }
+    }
+
+    /// Erstes Problem der Zeile. `last`: letzter eigener Eintrag mit genauer Zahl.
     public func issue(last: LabResult?) -> LabIssue? {
         if isEmpty { return nil }
         let number: LabNumber
@@ -275,51 +332,71 @@ public struct LabDraft: Sendable, Hashable, Identifiable {
         case .failure(let problem): return .number(problem)
         case .success(let value): number = value
         }
-        let low = Self.limit(lowText), high = Self.limit(highText)
-        if !low.isValid || !high.isValid { return .range }
-        if let a = low.value, let b = high.value, a >= b { return .rangeReversed }
+        var bounds: [Double?] = []
+        for part in [LabPart.low, .high] {
+            switch limit(part) {
+            case .failure(let problem): return .range(part, problem)
+            case .success(let value): bounds.append(value)
+            }
+        }
+        let low = bounds[0], high = bounds[1]
+        if let low, let high, low >= high { return .rangeReversed }
         guard let chosen = marker.unit(unit) else { return nil }
         let others = marker.units.filter { !$0.computesLike(chosen) }
         let limits = marker.low...marker.high
         if !limits.contains(chosen.toBase(number.value)) {
-            let fitting = others.filter { limits.contains($0.toBase(number.value)) }
-            // Nur ein Vorschlag, wenn genau eine Umrechnung passt, und „Stimmt so“ hilft hier nicht.
-            if !keepsUnit, let first = fitting.first, fitting.allSatisfy({ $0.computesLike(first) }) { return .maybeUnit(first.name) }
-            return .implausible
+            let fitting = Self.distinct(others.filter { limits.contains($0.toBase(number.value)) })
+            if !fitting.isEmpty { return .maybeUnit(fitting, canKeep: false) }
+            return number.value == 0 ? .zero : .implausible
         }
         if keepsUnit { return nil }
-        if low.value != nil || high.value != nil {
-            guard let anchor = marker.anchor else { return nil }
-            return swapped(low.value, high.value, anchor: anchor, chosen: chosen, others: others)
-        }
-        return swapped(number.value, comparedTo: last, chosen: chosen, others: others)
+        // RDW gibt es auch in fl (RDW-SD), Lymphozyten auch als absolute Zahl. Beides ist hier nicht gemeint.
+        if marker.id == "rdw", max(number.value, high ?? 0) > 25 { return .maybeFemtoliter }
+        if marker.id == "lymphocytes", high.map({ $0 <= 10 }) ?? (number.value < 5) { return .maybeAbsolute }
+        if let units = swapped(number.value, last: last, chosen: chosen, others: others) { return .maybeUnit(units, canKeep: true) }
+        guard let anchor = marker.anchor, low != nil || high != nil else { return nil }
+        if let units = swapped(low, high, anchor: anchor, chosen: chosen, others: others) { return .maybeUnit(units, canKeep: true) }
+        if let top = [low, high].compactMap({ $0 }).max(), chosen.toBase(top) > anchor * 6 { return .rangeSuspicious }
+        return nil
+    }
+
+    private static func distinct(_ units: [LabUnit]) -> [String] {
+        var seen: [LabUnit] = []
+        for unit in units where !seen.contains(where: { $0.computesLike(unit) }) { seen.append(unit) }
+        return seen.map(\.name)
     }
 
     /// Passt der eingetragene Bereich zu einer anderen Einheit viel besser zur üblichen Größenordnung?
-    private func swapped(_ low: Double?, _ high: Double?, anchor: Double, chosen: LabUnit, others: [LabUnit]) -> LabIssue? {
+    private func swapped(_ low: Double?, _ high: Double?, anchor: Double, chosen: LabUnit, others: [LabUnit]) -> [String]? {
         let middle: Double
         if let low, let high, low != 0 { middle = (low + high) / 2 } else { middle = high ?? low ?? 0 }
         guard middle > 0 else { return nil }
         func distance(_ u: LabUnit) -> Double { let base = u.toBase(middle); return base > 0 ? abs(log(base / anchor)) : .infinity }
         let current = distance(chosen)
         guard current > log(1.4), let best = others.min(by: { distance($0) < distance($1) }), distance(best) < current / 2 else { return nil }
-        return .maybeUnit(best.name)
+        return [best.name]
     }
 
-    /// Passt der Wert in einer anderen Einheit viel besser zum letzten genauen Eintrag?
-    private func swapped(_ value: Double, comparedTo last: LabResult?, chosen: LabUnit, others: [LabUnit]) -> LabIssue? {
-        guard let last, last.bound == .exact, last.value > 0, value > 0, let lastUnit = marker.unit(last.unit) else { return nil }
-        let before = lastUnit.toBase(last.value)
-        guard before > 0 else { return nil }
-        func distance(_ u: LabUnit) -> Double { let base = u.toBase(value); return base > 0 ? abs(log(base / before)) : .infinity }
-        guard distance(chosen) > log(2), let best = others.min(by: { distance($0) < distance($1) }), distance(best) < log(1.3) else { return nil }
-        return .maybeUnit(best.name)
+    /// Passt der Wert selbst in einer anderen Einheit viel besser? Verglichen wird mit dem letzten eigenen Wert,
+    /// sonst, mit weiter Schwelle, mit der üblichen Größenordnung. Nur eine Rückfrage, krankhafte Werte sind echt.
+    private func swapped(_ value: Double, last: LabResult?, chosen: LabUnit, others: [LabUnit]) -> [String]? {
+        guard value > 0 else { return nil }
+        var reference = marker.anchor, far = log(8.0), near = log(3.0)
+        if let last, last.bound == .exact, last.value > 0, let lastUnit = marker.unit(last.unit), lastUnit.toBase(last.value) > 0 {
+            reference = lastUnit.toBase(last.value); far = log(1.4); near = log(1.3)
+        }
+        guard let reference else { return nil }
+        func distance(_ u: LabUnit) -> Double { let base = u.toBase(value); return base > 0 ? abs(log(base / reference)) : .infinity }
+        let current = distance(chosen)
+        guard current > far, let best = others.min(by: { distance($0) < distance($1) }), distance(best) < min(near, current / 3) else { return nil }
+        return [best.name]
     }
 
     /// `nil` bei leerer Zeile oder Problem.
     public func result(on day: DayKey, id: UUID = UUID(), last: LabResult?) -> LabResult? {
-        guard !isEmpty, issue(last: last) == nil, case .success(let number) = LabNumber.parse(text) else { return nil }
+        guard !isEmpty, issue(last: last) == nil, case .success(let number) = LabNumber.parse(text),
+              case .success(let low) = limit(.low), case .success(let high) = limit(.high) else { return nil }
         return LabResult(id: id, markerID: marker.id, day: day, value: number.value, digits: number.digits, bound: number.bound, unit: unit,
-                         rangeLow: Self.limit(lowText).value, rangeHigh: Self.limit(highText).value)
+                         rangeLow: low, rangeHigh: high)
     }
 }
