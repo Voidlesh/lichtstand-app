@@ -32,7 +32,7 @@ Du brauchst einen Mac mit Xcode 26 aus dem App Store, ein iPhone mit iOS 26 samt
 Im Programm „Terminal“ eingeben. Ersetze `deinname` durch einen eigenen Namen aus Kleinbuchstaben; er macht die App bei Apple eindeutig.
 
 ```
-git clone https://github.com/Voidlesh/lichtstand-app.git
+git clone https://github.com/voidorga/lichtstand-app.git
 cd lichtstand-app
 echo "BUNDLE_PREFIX = de.deinname" > Config/Local.xcconfig
 open Lichtstand.xcodeproj
