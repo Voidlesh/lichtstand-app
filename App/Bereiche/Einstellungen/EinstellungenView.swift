@@ -106,7 +106,6 @@ struct FarbLabel: View {
                 if let detail { Text(detail).font(.footnote).foregroundStyle(Theme.textSoft) }
             }
         }
-        .accessibilityElement(children: .combine)
     }
 }
 
