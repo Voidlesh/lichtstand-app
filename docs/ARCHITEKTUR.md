@@ -32,6 +32,10 @@ Fehler und Hinweise gehen an `AppModel.notice`. Offene Journal-Blätter zeigen s
 
 Aus Text oder Foto entsteht ein `MealEstimate`, von Claude (eigener Schlüssel, eigene Zustimmung) oder nur aus Text vom Modell auf dem iPhone. `EstimateCheck` verwirft unmögliche Werte und nimmt, wo es passt, Nährwerte aus eigenen Lebensmitteln und der Grundliste. Eingetragen wird erst, was der Nutzer geprüft hat. Eigene Gerichte sind `Recipe`; eingetragen werden sie als normales `Food`.
 
+## Verteilen
+
+`Scripts/testflight.sh` baut das Archiv und lädt es hoch, die CI und der Workflow „TestFlight“ benutzen dasselbe Skript. Version steht in `project.yml`, die Build-Nummer kommt vom Workflow. `App/PrivacyInfo.xcprivacy` nennt Apple die benutzten Schnittstellen und die Daten, die mit Zustimmung an Claude gehen; ändert sich, was die App sendet, ändert sich diese Datei mit. Einrichtung: [TESTFLIGHT.md](TESTFLIGHT.md).
+
 ## Prüfen im Simulator
 
 `-pruefansicht <name>` öffnet eine Ansicht mit Beispieldaten, `-frisch` startet ohne Daten. Beides gibt es nur im Debug-Build und nur im Simulator. Eine neue Ansicht bekommt einen Fall in `Pruefansicht` und steht in den UI-Tests.

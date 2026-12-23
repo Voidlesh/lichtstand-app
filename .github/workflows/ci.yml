@@ -49,3 +49,11 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v5
         with: { name: "projekt-${{ matrix.teil }}", path: "xcodebuild.log\nuitests.log", retention-days: 3 }
+  archiv:
+    name: Archiv für TestFlight (macOS)
+    runs-on: ${{ inputs.mac || 'macos-26' }}
+    timeout-minutes: 45
+    env: { DEVELOPER_DIR: "${{ inputs.mac == 'macos-15' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode.app/Contents/Developer' }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - run: Scripts/testflight.sh archiv
