@@ -226,7 +226,7 @@ private struct DatenAbschnitt: View {
                 .alert("Alle eigenen Daten löschen?", isPresented: $asksToErase) {
                     Button("Löschen", role: .destructive, action: erase)
                     Button("Abbrechen", role: .cancel) { asksToErase = false }
-                } message: { Text("Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
+                } message: { Text("Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Laborwerte und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
         } footer: {
             Text("Löscht alles, was Lichtstand gespeichert hat, auch den Claude-Schlüssel. Was in Apple Health steht, bleibt dort.")
         }
