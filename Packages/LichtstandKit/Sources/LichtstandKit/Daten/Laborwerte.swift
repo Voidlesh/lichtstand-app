@@ -190,7 +190,7 @@ public enum LabText {
 
     static func convertedDigits(_ value: Double) -> Int {
         let size = abs(value)
-        return size >= 100 ? 0 : size >= 10 ? 1 : size >= 1 ? 2 : 3
+        return size >= 100 || size == 0 ? 0 : size >= 10 ? 1 : size >= 1 ? 2 : 3
     }
 
     /// „3,5 bis 5,1“, „bis 5“, „ab 40“, `nil` ohne Bereich.

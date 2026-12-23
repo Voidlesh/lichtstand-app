@@ -169,7 +169,7 @@ final class LaborTests: XCTestCase {
 
     private func openSheet(_ user: Bediener) {
         user.tap("Befund eintragen")
-        XCTAssertTrue(user.app.navigationBars["Befund eintragen"].waitForExistence(timeout: 8))
+        XCTAssertTrue(user.app.navigationBars["Befund"].waitForExistence(timeout: 8))
     }
 
     private func search(_ text: String, _ user: Bediener) {

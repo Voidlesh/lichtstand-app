@@ -54,6 +54,8 @@ struct LaborFeld: View {
                     .focused(focus, equals: LaborFocus(id: draft.id, part: .value))
                     .padding(.horizontal, 10).frame(minHeight: 36).background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.small))
                     .frame(minWidth: 72, maxWidth: typeSize.isAccessibilitySize ? .infinity : 84, minHeight: 44)
+                    // Auch der Rand des sichtbaren Felds setzt den Cursor.
+                    .contentShape(.rect).onTapGesture { focus.wrappedValue = LaborFocus(id: draft.id, part: .value) }
                     .accessibilityLabel(draft.marker.name).accessibilityIdentifier("labor-\(draft.id)")
                 unit.frame(width: typeSize.isAccessibilitySize ? nil : 76, alignment: .trailing)
             }
@@ -98,7 +100,8 @@ struct LaborFeld: View {
                 .keyboardType(.decimalPad).font(.body.monospacedDigit())
                 .focused(focus, equals: LaborFocus(id: draft.id, part: part))
                 .padding(.horizontal, 10).frame(minHeight: 36).background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.small))
-                .frame(minHeight: 44).accessibilityLabel("Bereich \(title), \(draft.marker.name)")
+                .frame(minHeight: 44).contentShape(.rect).onTapGesture { focus.wrappedValue = LaborFocus(id: draft.id, part: part) }
+                .accessibilityLabel("Bereich \(title), \(draft.marker.name)")
                 .accessibilityIdentifier("labor-\(draft.id)-\(title)")
         }
         .frame(maxWidth: .infinity)
@@ -257,8 +260,6 @@ struct LaborEintragView: View {
     private var day: DayKey { DayKey(date) }
     private var markers: [LabMarker] { model.labMarkers + added }
     private var filled: [LabDraft] { markers.compactMap { drafts[$0.id] }.filter { !$0.isEmpty } }
-    /// Neben „Sichern (2)“ oder bei sehr großer Schrift passt nur das kurze Wort.
-    private var title: String { filled.isEmpty && !typeSize.isAccessibilitySize ? "Befund eintragen" : "Befund" }
     /// Die Werte des jüngsten Befunds.
     private var lastDraw: Set<String> {
         guard let newest = model.data.labResults.map(\.day).max() else { return [] }
@@ -305,7 +306,8 @@ struct LaborEintragView: View {
                     }
             }
             .safeAreaInset(edge: .top, spacing: 0) { if search.isEmpty { head } }
-            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            // Auf kleinen iPhones und neben „Sichern (2)“ passt nur das kurze Wort.
+            .navigationTitle("Befund").navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: typeSize.isAccessibilitySize ? "Wert suchen" : "Wert suchen, z. B. LDL")
             // „Sichern“ bleibt auch beim Suchen erreichbar.
             .searchPresentationToolbarBehavior(.avoidHidingContent)
