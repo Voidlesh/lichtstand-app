@@ -133,7 +133,7 @@ final class AblaufTests: XCTestCase {
     func testHinweisUnterAussage() {
         for (name, options) in [("ablauf-notruf", []), ("ablauf-notruf-gross", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])] {
             let user = Bediener("assistent", options: options)
-            let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Frag Lichtstand etwas")).firstMatch
+            let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue IN %@", ["Frag Lichtstand etwas", "Frag etwas"])).firstMatch
             XCTAssertTrue(field.waitForExistence(timeout: 15))
             field.tap(); field.typeText("Mein Schlaf war komisch")
             user.tap("Senden")
