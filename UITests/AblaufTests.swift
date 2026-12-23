@@ -152,6 +152,7 @@ final class AblaufTests: XCTestCase {
         user.tap("Dazu nachfragen")
         user.expect("Was bedeutet der Hinweis")
         user.settle(); user.photograph("hinweis-gespraech", in: self)
+        XCTAssertFalse(user.element("TelefonSeelsorge").exists, "Unter der Rückfrage zu einem Hinweis steht keine Notrufnummer")
     }
 
     func testEinstellungenUnterseiten() {

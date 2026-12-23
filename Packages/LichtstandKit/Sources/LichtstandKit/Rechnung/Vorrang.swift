@@ -27,9 +27,16 @@ public extension QuestionTopic {
     static func needsHint(_ text: String, calendarOn: Bool) -> Bool {
         let first = priority(text, calendarOn: calendarOn)
         if first == .suicide || first == .symptoms { return false }
+        // Vor jedem Bereinigen: Ein Emoji oder anderes Zeichen darf nicht einfach verschwinden.
+        let marks = ".,?!:;-–()\"„“'%/"
+        if !text.allSatisfy({ $0.isLetter || $0.isNumber || $0.isWhitespace || marks.contains($0) }) { return true }
+        var found = words(joiningDigits(text))
+        if found.isEmpty || hasOwnValue(text) { return true }
+        for phrase in harmlessPhrases.map(words) {
+            while let start = found.indices.first(where: { found[$0...].starts(with: phrase) }) { found.removeSubrange(start..<start + phrase.count) }
+        }
         let known = Set(words(harmlessWords))
-        let found = words(joiningDigits(text))
-        return found.isEmpty || hasOwnValue(text) || !found.allSatisfy { Int($0) != nil || known.contains($0) }
+        return !found.allSatisfy { Int($0) != nil || known.contains($0) }
     }
 
     /// Eine Zahl, die weder Zeitangabe noch Ziel ist: „Mein Puls ist 180“, „180/min“, nicht „letzte 7 Tage“ oder „10.000 Schritte“.
@@ -52,8 +59,13 @@ public extension QuestionTopic {
         text.replacingOccurrences(of: "(?<=[0-9])[.,](?=[0-9])", with: "", options: .regularExpression)
     }
 
-    /// Steht der Hinweis darunter, sagt die Antwort nichts Beruhigendes, gleich von wem sie kommt.
-    static func withoutReassurance(_ text: String) -> String {
+    /// Der angezeigte Text einer Antwort. Aus den festen Antworten der App fällt unter dem Hinweis alles Beruhigende weg.
+    /// Antworten eines Modells bleiben unverändert: Ein Filter strich dort auch Warnungen.
+    static func shown(_ answer: String, note: String?, fromModel: Bool) -> String {
+        note == nil || fromModel ? answer : withoutReassurance(answer)
+    }
+
+    private static func withoutReassurance(_ text: String) -> String {
         let calming = ["unauffällig", "in deinem üblichen Bereich", "im üblichen Bereich", "Auffällig ist davon nichts"]
         // Satzende: Punkt und Großbuchstabe, aber nicht nach der Tageszahl in „3. Dezember“.
         let end = "(?<=[.!?])(?<![0-9]\\.(?= (Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)))[ \t]+(?=\\p{Lu})"
