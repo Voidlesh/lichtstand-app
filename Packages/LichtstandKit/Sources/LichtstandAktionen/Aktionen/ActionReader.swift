@@ -184,14 +184,22 @@ public enum ActionReader {
         ]
         if usesWeeks(period, channel) {
             let weeks = Dictionary(grouping: entries) { $0.day.monday }
-            fields["weeks"] = .array(weeks.keys.sorted().map { monday in
-                let tags = Dictionary(grouping: weeks[monday] ?? [], by: \.tagID).sorted { $0.key < $1.key }.map { id, own -> JSONValue in
-                    ["tag_id": .string(id), "days": .number(Double(own.count)), "mean": .number(Format.rounded(own.reduce(0) { $0 + $1.value } / Double(own.count), 2))]
-                }
-                return ["from": .string(max(monday, period.from).description), "to": .string(min(monday.adding(6), period.to).description), "tags": .array(tags)]
+            fields["weeks"] = .array(weeks.keys.sorted().map { monday -> JSONValue in
+                let from = max(monday, period.from), to = min(monday.adding(6), period.to)
+                return ["from": .string(from.description), "to": .string(to.description), "tags": .array(means(weeks[monday] ?? []))]
             })
         } else { fields["entries"] = .array(entries.map(Tables.entry.object)) }
         return frame(period, context, fields)
+    }
+
+    /// Je Eintrag die Zahl der Tage und das Mittel.
+    private static func means(_ entries: [JournalEntry]) -> [JSONValue] {
+        let byTag = Dictionary(grouping: entries, by: \.tagID)
+        return byTag.keys.sorted().map { id -> JSONValue in
+            let values: [Double] = (byTag[id] ?? []).map(\.value), count = Double(values.count)
+            let mean: Double = values.reduce(0, +) / count
+            return ["tag_id": .string(id), "days": .number(count), "mean": .number(Format.rounded(mean, 2))]
+        }
     }
 
     // MARK: Übersicht
