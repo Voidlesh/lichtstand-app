@@ -128,6 +128,8 @@ struct UebungsAuswahl: View {
     var body: some View {
         NavigationStack {
             UebungsListe(filter: $filter, create: { createsOwn = true }) { exercise in row(exercise) }
+                // „hinzufügen“ bleibt auch während der Suche erreichbar.
+                .searchPresentationToolbarBehavior(.avoidHidingContent)
                 .trainingScreen()
                 .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
                 .toolbar { bar }
