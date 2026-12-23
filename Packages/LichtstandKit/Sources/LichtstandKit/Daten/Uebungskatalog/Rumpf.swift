@@ -5,7 +5,7 @@ extension ExerciseLibrary {
         e("three-quarter-sit-up", "Dreiviertel-Sit-up", [.abs], [], .bodyweight, "Nur bis etwa drei Viertel aufrichten und nicht ganz ablegen. Hände hinter den Ohren, nicht am Nacken ziehen."),
         e("ab-crunch-machine", "Crunchmaschine", [.abs], [], .machine, "Polster auf die Brust, aus dem Bauch einrollen, nicht aus den Hüften."),
         e("barbell-rollout", "Ausrollen mit Langhantel aus dem Stand", [.abs], [.lats, .shoulders, .lowerBack], .barbell, "Nur mit sehr starkem Rumpf: auf den Zehen stehen, Becken nach hinten gekippt. Zuerst aus den Knien üben."),
-        e("barbell-rollout-kneeling", "Ausrollen mit Langhantel aus den Knien", [.abs], [.lats, .shoulders], .barbell, "Bauch anspannen, die Hüfte nicht durchhängen lassen, nur so weit wie das Becken stabil bleibt."),
+        e("barbell-rollout-kneeling", "Ausrollen mit Langhantel aus den Knien", [.abs], [.lats, .shoulders], .barbell, "Bauch anspannen, die Hüfte nicht durchhängen lassen, nur so weit, wie das Becken stabil bleibt."),
         e("barbell-rollout-bench", "Ausrollen mit Langhantel von der Bank", [.abs], [.lats, .shoulders], .barbell, "Die Hände auf der Stange, Knie auf der Bank. Der Weg nach vorn ist kürzer als am Boden."),
         e("suspension-fallout", "Fallout an Schlingen", [.abs], [.lats, .shoulders], .other, "Mit gestreckten Armen nach vorn fallen lassen und aus dem Bauch zurückziehen. Je flacher, desto härter."),
         e("overhead-crunch", "Crunch mit Armen über Kopf", [.abs], [], .bodyweight, "Arme gestreckt neben den Ohren machen den Hebel länger. Die unteren Rippen Richtung Becken ziehen."),

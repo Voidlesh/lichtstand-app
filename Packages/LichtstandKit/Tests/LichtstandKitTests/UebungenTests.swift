@@ -268,11 +268,58 @@ private let firstLibrary: [(String, String, UInt64)] = [
 
     @Test func abschnitteNachBuchstaben() {
         let list = ExerciseSearch().matches()
-        let sections = ExerciseSearch.sections(list)
+        let sections = ExerciseSearch().sections(list)
         #expect(sections.flatMap(\.exercises) == list)
         #expect(sections.map(\.id) == sections.map(\.id).sorted())
         #expect(sections.first?.id == "A")
         #expect(sections.contains { $0.id == "U" && $0.exercises.contains { $0.name.hasPrefix("Ü") } })
+    }
+
+    /// Gängige Suchwörter und was ganz oben stehen muss: eine Übung oder mit „@“ deren Hauptmuskel.
+    @Test(arguments: [
+        ("Bankdrücken", "barbell-bench-press"), ("bench press", "barbell-bench-press"), ("bench", "barbell-bench-press"),
+        ("Kniebeuge", "barbell-back-squat"), ("Kniebeugen", "barbell-back-squat"), ("squat", "barbell-back-squat"), ("squats", "barbell-back-squat"),
+        ("front squat", "front-squat"), ("Frontkniebeugen", "front-squat"), ("Kreuzheben", "deadlift"), ("deadlift", "deadlift"),
+        ("rdl", "romanian-deadlift"), ("Rumänisches Kreuzheben", "romanian-deadlift"), ("Klimmzug", "pull-up"), ("Klimmzüge", "pull-up"),
+        ("pull up", "pull-up"), ("Pull-ups", "pull-up"), ("pullups", "pull-up"), ("Klimmzug weit", "pull-up"), ("chin up", "chin-up"),
+        ("chin ups", "chin-up"), ("Liegestütz", "push-up"), ("Liegestütze", "push-up"), ("push up", "push-up"), ("Push-ups", "push-up"),
+        ("pushups", "push-up"), ("Sit-up", "sit-up"), ("Sit-ups", "sit-up"), ("situps", "sit-up"), ("Crunches", "crunch"),
+        ("Dips", "dips"), ("leg press", "leg-press"), ("leg press machine", "leg-press"), ("Beinpresse", "leg-press"),
+        ("leg extension", "leg-extension"), ("Beinstrecker", "leg-extension"), ("leg curl", "@hamstrings"), ("Rudern", "@upperBack"),
+        ("row", "@upperBack"), ("Langhantelrudern", "barbell-row"), ("barbell row", "barbell-row"), ("Kurzhantelrudern", "dumbbell-row"),
+        ("Kabelrudern", "seated-cable-row"), ("Rudern eng", "seated-cable-row"), ("Latzug", "lat-pulldown"), ("Latziehen", "lat-pulldown"),
+        ("lat pulldown", "lat-pulldown"), ("Latzug breit", "wide-grip-lat-pulldown"), ("Schulterdrücken", "overhead-press"),
+        ("overhead press", "overhead-press"), ("military press", "overhead-press"), ("OHP", "overhead-press"), ("shoulder press", "@shoulders"),
+        ("Seitheben", "lateral-raise"), ("lateral raise", "lateral-raise"), ("Frontheben", "front-raise"), ("Wadenheben", "@calves"),
+        ("calf raise", "@calves"), ("Ausfallschritt", "@quads"), ("lunges", "@quads"), ("Unterarmstütz", "plank"), ("plank", "plank"),
+        ("Butterfly", "pec-deck"), ("chest fly", "dumbbell-fly"), ("Fliegende", "dumbbell-fly"), ("hip thrust", "hip-thrust"),
+        ("face pull", "face-pull"), ("Hyperextension", "back-extension"), ("trap bar", "trap-bar-deadlift"), ("hex bar", "trap-bar-deadlift"),
+        ("hexbar", "trap-bar-deadlift"), ("bicep curl", "@biceps"), ("biceps curls", "@biceps"), ("bicep", "@biceps"), ("biceps", "@biceps"),
+        ("Bizeps", "@biceps"), ("Bizepscurl", "@biceps"), ("Bizepscurl Kabel", "cable-curl"), ("Bizepscurls am Kabel", "cable-curl"),
+        ("Bizepscurl Maschine", "@biceps"), ("Kurzhantelcurls", "dumbbell-curl"), ("Kurzhantelbankdrücken", "dumbbell-bench-press"),
+        ("triceps", "@triceps"), ("Trizeps", "@triceps"), ("Bauchmuskeln", "@abs"), ("Bauch", "@abs"), ("abs", "@abs"), ("core", "@abs"),
+        ("quads", "@quads"), ("calves", "@calves"), ("Waden", "@calves"), ("Brust", "@chest"), ("chest", "@chest"), ("Rücken", "@upperBack"),
+        ("Gesäß", "@glutes"), ("glutes", "@glutes"), ("hamstrings", "@hamstrings"), ("Schultern", "@shoulders"),
+        ("Bankdrüken", "barbell-bench-press"), ("Trizepsdrüken", "@triceps"),
+    ]) func gaengigesSuchwort(_ query: String, _ expected: String) throws {
+        let first = try #require(ExerciseSearch().matches(query).first, "Nichts zu „\(query)“")
+        if expected.hasPrefix("@") {
+            let back: Set<Muscle> = [.upperBack, .lats, .lowerBack]
+            #expect(first.primary.contains { "@\($0)" == expected || expected == "@upperBack" && back.contains($0) }, "\(first.name)")
+        } else {
+            #expect(first.id == expected, "\(first.name)")
+        }
+    }
+
+    @Test(arguments: [
+        ("Widerstandsbänder", Equipment.band), ("Eigengewicht", .bodyweight), ("smith machine", .machine),
+    ]) func geraetUnterAnderemNamen(_ query: String, _ equipment: Equipment) {
+        #expect(ExerciseSearch().matches(query).first?.equipment == equipment)
+    }
+
+    @Test func jederVolleNameStehtOben() {
+        let search = ExerciseSearch()
+        #expect(all.filter { search.matches($0.name).first?.id != $0.id }.map(\.name) == [])
     }
 
     @Test func nurZeichenOhneTreffer() {

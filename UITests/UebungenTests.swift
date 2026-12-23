@@ -39,14 +39,19 @@ final class UebungenTests: XCTestCase {
         XCTAssertTrue(user.app.buttons["Waden"].waitForExistence(timeout: 8)); user.settle()
         user.photograph("uebungen-filtermenue", in: self)
         user.app.buttons["Waden"].tap()
-        user.tap("Gerät"); user.app.buttons["Kurzhantel"].tap()
-        user.expect("Treffer"); user.settle()
-        XCTAssertTrue((1..<100).contains(count(user)))
+        user.tap("Gerät")
+        XCTAssertTrue(user.app.buttons["Kurzhantel"].waitForExistence(timeout: 8)); user.settle()
+        user.photograph("uebungen-geraetemenue", in: self)
+        user.app.buttons["Kurzhantel"].tap()
+        user.expect("Auch beteiligt"); user.settle()
+        // Jede Überschrift zählt nur ihren Abschnitt: drei mit Waden als Hauptmuskel, vier weitere.
+        XCTAssertTrue(user.app.staticTexts["3"].exists && user.app.staticTexts["4"].exists)
+        XCTAssertFalse(user.app.staticTexts["7"].exists)
         XCTAssertTrue(user.smallTargets().isEmpty)
         user.photograph("uebungen-filter", in: self)
         search(user, "xyzq")
         user.expect("Keine passende Übung"); user.settle()
-        XCTAssertEqual(count(user), 0)
+        XCTAssertFalse(user.app.staticTexts["Treffer"].exists, "Leerer Abschnitt mit Überschrift")
         user.photograph("uebungen-kein-treffer", in: self)
     }
 

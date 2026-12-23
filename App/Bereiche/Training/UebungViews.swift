@@ -14,6 +14,7 @@ struct UebungsFilter: Equatable {
 /// Durchsuchbare Liste aller Übungen, zuletzt benutzte zuerst. Die Zeilen baut die aufrufende Seite.
 private struct UebungsListe<Row: View>: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var filter: UebungsFilter
     let create: () -> Void
     @ViewBuilder let row: (Exercise) -> Row
@@ -40,9 +41,7 @@ private struct UebungsListe<Row: View>: View {
                     SectionHeader("Zuletzt benutzt")
                     ForEach(recent) { item in row(item.exercise) }
                 }
-                // Abstand nur unter „Zuletzt benutzt“, sonst springt die erste Karte beim Filtern.
-                SectionHeader(filter.isActive ? "Treffer" : "Alle Übungen") { count(matches) }.padding(.top, showsRecent ? Theme.Space.s : 0)
-                results(matches)
+                results(matches, below: showsRecent)
                 if matches.isEmpty { noResult }
             }
             .padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xxl)
@@ -55,26 +54,32 @@ private struct UebungsListe<Row: View>: View {
         // Neue Suche, neuer Anfang: Sonst stünde man mitten oder am Ende der Treffer.
         .scrollPosition($position)
         .onChange(of: filter) { position.scrollTo(edge: .top) }
+        // In sehr großer Schrift schiene die angeschnittene Zeile sonst fast hell unter den Filtern durch.
+        .scrollEdgeEffectStyle(typeSize.isAccessibilitySize ? .hard : .automatic, for: .top)
         .scrollDismissesKeyboard(.immediately)
         .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, Muskel, Gerät")
     }
 
-    /// Ohne Filter nach Buchstaben, mit Muskelfilter der Hauptmuskel zuerst.
-    @ViewBuilder private func results(_ matches: [Exercise]) -> some View {
+    /// Ohne Filter nach Buchstaben, mit Muskelfilter der Hauptmuskel zuerst. Jede Überschrift zählt nur ihren Abschnitt.
+    @ViewBuilder private func results(_ matches: [Exercise], below recent: Bool) -> some View {
         if !filter.isActive {
-            ForEach(ExerciseSearch.sections(matches)) { section in
+            // Abstand nur unter „Zuletzt benutzt“, sonst springt die erste Karte beim Filtern.
+            SectionHeader("Alle Übungen") { count(matches) }.padding(.top, recent ? Theme.Space.s : 0)
+            ForEach(search.sections(matches)) { section in
                 Text(section.id).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft).padding(.top, Theme.Space.xs).accessibilityAddTraits(.isHeader)
                 ForEach(section.exercises) { exercise in row(exercise) }
             }
-        } else if let muscle = filter.muscle {
-            ForEach(matches.filter { $0.primary.contains(muscle) }) { exercise in row(exercise) }
-            let also = matches.filter { !$0.primary.contains(muscle) }
+        } else {
+            let main = filter.muscle.map { muscle in matches.filter { $0.primary.contains(muscle) } } ?? matches
+            let also = filter.muscle.map { muscle in matches.filter { !$0.primary.contains(muscle) } } ?? []
+            if !main.isEmpty {
+                SectionHeader("Treffer") { count(main) }
+                ForEach(main) { exercise in row(exercise) }
+            }
             if !also.isEmpty {
-                SectionHeader("Auch beteiligt") { count(also) }.padding(.top, Theme.Space.s)
+                SectionHeader("Auch beteiligt") { count(also) }.padding(.top, main.isEmpty ? 0 : Theme.Space.s)
                 ForEach(also) { exercise in row(exercise) }
             }
-        } else {
-            ForEach(matches) { exercise in row(exercise) }
         }
     }
 

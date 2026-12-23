@@ -3,7 +3,7 @@
 extension ExerciseLibrary {
     static let legCatalog1: [Exercise] = [
         e("olympic-squat", "Kniebeuge mit hoher Stange, tief", [.quads, .glutes], [.hamstrings, .adductors, .abs], .barbell, "Stange hoch auf dem Trapez, aufrecht bleiben und so tief wie möglich mit neutralem Rücken. Fersen fest."),
-        e("narrow-stance-squat", "Kniebeuge mit engem Stand", [.quads], [.glutes], .barbell, "Füße enger als die Hüfte, Zehen leicht nach außen. Knie weit nach vorn, nur so tief wie die Fersen bleiben."),
+        e("narrow-stance-squat", "Kniebeuge mit engem Stand", [.quads], [.glutes], .barbell, "Füße enger als die Hüfte, Zehen leicht nach außen. Knie weit nach vorn, nur so tief, wie die Fersen am Boden bleiben."),
         e("wide-stance-squat", "Kniebeuge mit breitem Stand", [.quads, .glutes, .adductors], [.hamstrings, .lowerBack], .barbell, "Stand deutlich breiter, Zehen nach außen, Hüfte nach hinten. Die Knie nicht nach innen fallen lassen."),
         e("banded-box-squat", "Box-Kniebeuge mit Bändern", [.quads, .glutes], [.hamstrings, .lowerBack], .barbell, "Die Bänder unten fest verankern, so wird der obere Teil schwerer. Auf der Box kurz absetzen."),
         e("chain-box-squat", "Box-Kniebeuge mit Ketten", [.quads, .glutes], [.hamstrings, .lowerBack], .barbell, "Ketten so einhängen, dass oben die letzten Glieder noch den Boden berühren, sonst pendeln sie. Explosiv aus der Box."),
@@ -24,7 +24,7 @@ extension ExerciseLibrary {
         e("weighted-squat-belt", "Kniebeuge mit Gewichtsgürtel", [.quads, .glutes], [.hamstrings], .other, "Gewicht an der Hüfte hängen lassen, auf zwei Kästen stehen. Der Rücken wird geschont."),
         e("narrow-hack-squat", "Hackenschmidt mit engem Stand", [.quads], [], .machine, "Füße eng auf der Plattform, Rücken am Polster. Nur so tief, wie das Becken anliegt."),
         e("lying-squat-machine", "Liegende Kniebeugemaschine", [.quads, .glutes], [.hamstrings], .machine, "Schultern unter die Polster, Füße auf der Platte hüftbreit. Oben die Knie nicht hart durchdrücken."),
-        e("machine-chair-squat", "Maschinenkniebeuge mit Rückenlehne", [.quads, .glutes], [], .machine, "Rücken anlehnen, die Füße vor dem Körper. Zum Sitzen hin kontrollieren."),
+        e("machine-chair-squat", "Maschinenkniebeuge mit Rückenlehne", [.quads, .glutes], [], .machine, "Rücken anlehnen, die Füße vor dem Körper. Langsam und kontrolliert absenken."),
         e("narrow-leg-press", "Beinpresse mit engem Stand", [.quads], [.glutes], .machine, "Füße tief und eng, so wird der vordere Oberschenkel stärker belastet. Knie folgen den Zehen."),
         e("smith-squat", "Kniebeuge an der Multipresse", [.quads, .glutes], [.hamstrings], .machine, "Füße etwas vor die Stange stellen, so bleibt der Rücken aufrecht. Fangstopper setzen."),
         e("smith-pistol-squat", "Einbeinige Kniebeuge an der Multipresse", [.quads, .glutes], [], .machine, "Ein Bein nach vorn gestreckt, mit dem anderen beugen. Die Stange nur so tief führen, wie du kontrollieren kannst."),
