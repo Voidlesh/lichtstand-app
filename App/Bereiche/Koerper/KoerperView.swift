@@ -7,6 +7,7 @@ struct KoerperView: View {
     @Environment(AppModel.self) private var model
     @State private var showsProfile = false
     @State private var showsMath = false
+    @State private var entersLab = false
     @State private var picture: AltersBild?
 
     init() {}
@@ -20,6 +21,7 @@ struct KoerperView: View {
                 .refreshable { await model.refresh() }
                 .navigationDestination(isPresented: $showsProfile) { ProfilView() }
                 .navigationDestination(isPresented: $showsMath) { RechnungView() }
+                .sheet(isPresented: $entersLab) { LaborEintragView() }
                 .task(id: pictureKey) { picture = report.flatMap { AltersBild($0, isDemo: model.data.settings.demoMode) } }
         }
     }
@@ -36,7 +38,10 @@ struct KoerperView: View {
             if let picture, report != nil, !model.needsHealthAccess {
                 ShareLink(item: picture, preview: SharePreview("Biologisches Alter", image: picture.image)) { Label("Teilen", systemImage: "square.and.arrow.up") }
             }
-            MehrMenu { Button("Wie wird gerechnet?", systemImage: "function") { showsMath = true } }
+            MehrMenu {
+                Button("Befund eintragen", systemImage: "testtube.2") { entersLab = true }
+                Button("Wie wird gerechnet?", systemImage: "function") { showsMath = true }
+            }
         }
     }
 
@@ -47,6 +52,8 @@ struct KoerperView: View {
                 section {
                     VertrauenKarte(report: report)
                     BiomarkerListe(report: report)
+                    LaborAbschnitt()
+                    ZyklusEinstieg()
                     VerlaufListe()
                 }
                 .padding(.top, Theme.Space.l)
@@ -55,6 +62,7 @@ struct KoerperView: View {
             section {
                 PageTitle("Biologie", alignment: .center).padding(.bottom, Theme.Space.l)
                 withoutReport
+                ZyklusEinstieg()
             }
         }
     }
@@ -70,11 +78,13 @@ struct KoerperView: View {
             }
         } else if model.needsHealthAccess {
             HealthAccessCard()
+            LaborAbschnitt()
             VerlaufListe(hidesEmpty: true)
         } else if model.output.days.isEmpty, model.isRefreshing {
             ProgressView("Daten werden geladen").foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 300)
         } else {
             BioAlterFehlt(showProfile: { showsProfile = true })
+            LaborAbschnitt()
             VerlaufListe()
         }
     }
@@ -204,7 +214,10 @@ private struct BiomarkerListe: View {
             if !markers.isEmpty {
                 NavigationLink {
                     if markers.count == 1 { MarkerDetailView(marker: markers[0]) } else { BiomarkerGruppeView(group: group, markers: markers) }
-                } label: { BiomarkerKapsel(summary: BiomarkerSumme(group: group, markers: markers)) }
+                } label: {
+                    let summary = BiomarkerSumme(group: group, markers: markers)
+                    RingKapsel(symbol: group.koerperSymbol, parts: summary.ring, color: summary.color, title: group.koerperName, text: summary.text)
+                }
                 .buttonStyle(.card)
             }
         }
@@ -213,15 +226,17 @@ private struct BiomarkerListe: View {
     }
 }
 
-private struct BiomarkerKapsel: View {
-    let summary: BiomarkerSumme
+/// Kapsel mit Ring, Titel und einer Zeile darunter, für Alters-Biomarker und Laborwerte.
+struct RingKapsel: View {
+    let symbol: String, parts: [IconRing.Part], color: Color, title: String, text: String
+    var textColor: Color? = nil
 
     var body: some View {
         HStack(spacing: 15) {
-            IconRing(summary.group.koerperSymbol, color: summary.color, parts: summary.ring).frame(width: 56, height: 56)
+            IconRing(symbol, color: color, parts: parts).frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 1) {
-                Text(summary.group.koerperName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text(summary.text).font(.subheadline.weight(.medium)).foregroundStyle(summary.color)
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text(text).font(.subheadline.weight(.medium)).foregroundStyle(textColor ?? color)
             }
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.right").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textFaint).accessibilityHidden(true)

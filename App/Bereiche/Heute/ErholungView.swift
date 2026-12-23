@@ -16,6 +16,7 @@ struct ErholungView: View {
                 DetailHero(label: "Erholung", value: recovery.score, ramp: .recovery, headline: recovery.headline, standing: recovery.standing)
             }
             heart(report?.vitals ?? [])
+            ZyklusHinweis(vitals: report?.vitals ?? [])
             if let recovery = report?.recovery {
                 HinweisStapel(briefings: (report?.briefings ?? []).filter { $0.topic == .recovery || $0.topic == .vitals }).id(model.selectedDay)
                 if recovery.baselineCoverage < 0.995 { baselineNote(recovery.baselineCoverage) }

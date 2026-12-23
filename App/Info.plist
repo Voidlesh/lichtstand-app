@@ -34,9 +34,9 @@
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Lichtstand liest Schlaf, Puls, Herzfrequenzvariabilität, Atmung, Blutsauerstoff, Temperatur am Handgelenk, Blutdruck, Blutzucker, Gewicht, Körperfett, Magermasse, Ausdauer (VO₂max), Trainings samt Anstrengung, Bewegung, Energieverbrauch, Stehstunden, Tageslicht, Wasser und Koffein. Daraus berechnet die App deine Tageswerte auf dem Gerät.</string>
+	<string>Lichtstand liest Schlaf, Puls, Herzfrequenzvariabilität, Atmung, Blutsauerstoff, Temperatur am Handgelenk, Blutdruck, Blutzucker, Gewicht, Körperfett, Magermasse, Ausdauer (VO₂max), Trainings samt Anstrengung, Bewegung, Energieverbrauch, Stehstunden, Tageslicht, Wasser und Koffein. Daraus berechnet die App deine Tageswerte auf dem Gerät. Nur wenn du den Zykluskalender einschaltest, liest es auch Periode, Zwischenblutung, Schwangerschaft, Stillzeit und Verhütung.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Lichtstand speichert Trainings, Wasser, Koffein, Ernährung und Gewicht, die du hier einträgst, in Apple Health.</string>
+	<string>Lichtstand speichert Trainings, Wasser, Koffein, Ernährung und Gewicht, die du hier einträgst, in Apple Health. Mit eingeschaltetem Zykluskalender auch Periode und Zwischenblutung.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Lichtstand zeigt das Wetter an deinem Ort. Dafür wird nur der ungefähre Standort benutzt.</string>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>

@@ -92,8 +92,11 @@ public struct LevelBar: View {
 
 /// Kleine Verlaufslinie mit persönlichem Bereich dahinter und Punkt am letzten Wert. Lücken (`nil`) werden überbrückt.
 public struct Sparkline: View {
-    let values: [Double?], band: ClosedRange<Double>?, color: Color
-    public init(_ values: [Double?], band: ClosedRange<Double>? = nil, color: Color) { self.values = values; self.band = band; self.color = color }
+    let values: [Double?], band: ClosedRange<Double>?, limits: [Double], color: Color
+    /// `limits`: Grenzen, die als feine Linie gezeichnet werden.
+    public init(_ values: [Double?], band: ClosedRange<Double>? = nil, limits: [Double] = [], color: Color) {
+        self.values = values; self.band = band; self.limits = limits; self.color = color
+    }
 
     public var body: some View {
         Canvas { context, size in
@@ -109,6 +112,10 @@ public struct Sparkline: View {
             if let band {
                 let top = height(band.upperBound), bottom = height(band.lowerBound)
                 context.fill(Path(roundedRect: CGRect(x: 0, y: top, width: size.width, height: max(bottom - top, 2)), cornerRadius: 4), with: .color(color.opacity(0.13)))
+            }
+            for limit in limits {
+                var edge = Path(); edge.move(to: CGPoint(x: 0, y: height(limit))); edge.addLine(to: CGPoint(x: size.width, y: height(limit)))
+                context.stroke(edge, with: .color(color.opacity(0.75)), lineWidth: 1)
             }
             var line = Path(); line.addLines(known.map(point))
             context.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))

@@ -25,17 +25,17 @@ extension AppModel {
         }
         #endif
         let real = Wecker.shared.display
-        guard userData.isDemo else { return WeckerLage(display: real) }
+        guard data.settings.demoMode else { return WeckerLage(display: real) }
         let sample = data.wakeAlarm, status = sample.next(after: Date()).map { WakeStatus.armed(next: $0) } ?? .off
         return WeckerLage(display: WakeDisplay(alarm: sample, status: status, watch: real.watch, expiry: real.expiry, own: .init(alarm: real.alarm, status: real.status)))
     }
 
     /// Stellt den Wecker oder schaltet ihn aus. Im Demo-Modus ändert sich nur das Beispiel. `false`: `Wecker.problem` sagt, was gilt.
     func setWakeAlarm(_ alarm: WakeAlarm) async -> Bool {
-        if userData.isDemo { update(\.wakeAlarm) { $0 = alarm }; return true }
+        if data.settings.demoMode { update(\.wakeAlarm) { $0 = alarm }; return true }
         guard await Wecker.shared.set(alarm) else { return false }
         // Wurde inzwischen der Demo-Modus eingeschaltet, holt der nächste Start den neueren Stand nach.
-        if !userData.isDemo { update(\.wakeAlarm) { $0 = alarm } }
+        if !data.settings.demoMode { update(\.wakeAlarm) { $0 = alarm } }
         // Läuft die App bald ab, kann nur eine Mitteilung rechtzeitig daran erinnern.
         if alarm.isOn, Wecker.expiry != nil { Task { if await Reminders.requestPermission() { await Wecker.shared.refresh() } } }
         return true

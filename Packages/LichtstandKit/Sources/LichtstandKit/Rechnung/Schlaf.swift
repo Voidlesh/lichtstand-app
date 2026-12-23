@@ -137,8 +137,7 @@ struct SleepModel {
         if need.debt > 0 { reasons.append("+\(Text.duration(need.debt)) für dein Schlafdefizit") }
         if need.nap > 0 { reasons.append("−\(Text.duration(need.nap)) durch dein Nickerchen") }
         if inBedExtra > 0 { reasons.append("\(Text.duration(inBedExtra)) früher ins Bett für Einschlafen und Wachzeiten") }
-        if let rings { reasons.append("Aufstehen mit deinem Wecker um \(Text.time(rings, calendar))") }
-        return TonightPlan(needMinutes: need.total, bedtime: wake.addingTimeInterval(-(need.total + inBedExtra) * 60), wakeTime: wake, reasons: reasons)
+        return TonightPlan(needMinutes: need.total, bedtime: wake.addingTimeInterval(-(need.total + inBedExtra) * 60), wakeTime: wake, reasons: reasons, followsAlarm: rings != nil)
     }
 
     static func round5(_ x: Double) -> Double { (x / 5).rounded() * 5 }

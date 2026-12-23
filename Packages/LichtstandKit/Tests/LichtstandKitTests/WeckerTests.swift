@@ -362,13 +362,23 @@ import Testing
         }
         let plain = output(nil), usual = try #require(plain.days[lastDay]?.sleep?.tonight), next = lastDay.adding(1, calendar: berlin)
         let early = output(alarm(6, 30)), plan = try #require(early.days[lastDay]?.sleep?.tonight)
-        #expect(plan.wakeTime == at(next, 6.5) && plan.reasons.last == "Aufstehen mit deinem Wecker um 06:30")
+        #expect(plan.wakeTime == at(next, 6.5) && plan.followsAlarm && plan.reasons == usual.reasons)
         #expect(plan.bedtime == usual.bedtime.addingTimeInterval(plan.wakeTime.timeIntervalSince(usual.wakeTime)) && plan.needMinutes == usual.needMinutes)
         for other in [alarm(15), alarm(6, 30, days: [1]), alarm(6, 30).turnedOff(at: now)] {
             let same = try #require(output(other).days[lastDay]?.sleep?.tonight)
-            #expect(same.wakeTime == usual.wakeTime && same.reasons == usual.reasons)
+            #expect(same.wakeTime == usual.wakeTime && same.reasons == usual.reasons && !same.followsAlarm)
         }
         #expect(early.days[tuesday]?.sleep?.tonight.wakeTime == plain.days[tuesday]?.sleep?.tonight.wakeTime)
+    }
+
+    /// Zu Hinweisen kann man den Assistenten fragen: Nach einer kurzen Nacht verraten sie die Weckzeit nicht, auch nicht über die Schlafenszeit.
+    @Test func hinweiseOhneWeckzeit() {
+        let records = history(40) { if $0 == 0 { $1.sleep = sleep(until: at($1.day, 7), hours: 5) } }
+        func hint(_ alarm: WakeAlarm?) -> String? {
+            Engine.run(EngineInput(records: records, profile: adult, wakeAlarm: alarm), now: at(lastDay, 18), calendar: berlin).days[lastDay]?.briefings.first { $0.topic == .sleep }?.text
+        }
+        #expect(hint(nil)?.contains("Mit Licht aus um") == true)
+        #expect(hint(alarm(6, 30))?.contains("Heute Nacht brauchst du") == true && hint(alarm(6, 30)) == hint(alarm(6, 7)))
     }
 
     @Test func ablage() throws {

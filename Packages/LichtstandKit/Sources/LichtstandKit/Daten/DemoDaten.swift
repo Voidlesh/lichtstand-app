@@ -180,15 +180,15 @@ private struct DemoMaker {
             segments.append(SleepSegment(start: t, end: end, stage: stage)); t = end
         }
         append(.awake, uniform(5, 14) + (b?.screen == true ? 8 : 0))
-        var cycle = 0
+        var phaseIndex = 0
         while t < p.wake {
-            let deepBase = [30.0, 24, 12, 4, 0, 0][min(cycle, 5)] * deepShare, remBase = [8.0, 18, 26, 32, 34, 30][min(cycle, 5)]
+            let deepBase = [30.0, 24, 12, 4, 0, 0][min(phaseIndex, 5)] * deepShare, remBase = [8.0, 18, 26, 32, 34, 30][min(phaseIndex, 5)]
             append(.core, uniform(14, 24))
             if deepBase > 0 { append(.deep, deepBase * uniform(0.75, 1.2)) }
             append(.core, uniform(16, 26))
             append(.rem, remBase * uniform(0.75, 1.2))
             if chance(b?.alcohol ?? 0 > 0 ? 0.75 : 0.4) { append(.awake, uniform(1, chance(0.3) ? 14 : 5)) }
-            cycle += 1
+            phaseIndex += 1
         }
         if let last = segments.last, last.stage == .awake { segments[segments.count - 1].stage = .core }
         r.sleep = SleepSession(id: id(), segments: segments)
@@ -411,4 +411,53 @@ private struct DemoMaker {
 private extension Double {
     func rounded(toTenth: Bool) -> Double { (self * 10).rounded() / 10 }
     func rounded(toQuarter: Bool) -> Double { (self * 4).rounded() / 4 }
+}
+
+// MARK: Laborwerte
+
+public extension DemoData {
+    /// Drei frei erfundene Blutabnahmen. Zeilen: Wert, Einheit, Zahl, Bereich von, Bereich bis (wie im Befund geschrieben).
+    static func labResults(today: DayKey) -> (results: [LabResult], own: [LabMarker]) {
+        var copper = LabMarker.own(name: "Kupfer", unit: "µg/dl")
+        copper.id = "eigen-00000000-0000-4000-8000-000000000001"
+        let draws: [(daysAgo: Int, rows: [[String]])] = [(20, latestDraw + [[copper.id, "µg/dl", "98", "70", "140"]]), (200, otherLabDraw), (390, firstDraw)]
+        var results: [LabResult] = []
+        for draw in draws {
+            let day = today.adding(-draw.daysAgo)
+            results.save(draw.rows.compactMap { row in
+                guard let marker = row[0] == copper.id ? copper : LabCatalog.find(row[0]) else { return nil }
+                var field = LabDraft(marker: marker)
+                field.unit = row[1]; field.text = row[2]; field.lowText = row[3]; field.highText = row[4]
+                return field.result(on: day, last: nil)
+            })
+        }
+        return (results, [copper])
+    }
+
+    private static let latestDraw: [[String]] = [
+        ["leukocytes", "Tsd./µl", "6,2", "4,0", "10,0"], ["erythrocytes", "Mio./µl", "5,0", "4,4", "5,9"],
+        ["hemoglobin", "g/dl", "15,1", "13,5", "17,5"], ["hematocrit", "%", "45", "40", "52"], ["mcv", "fl", "90", "80", "96"],
+        ["mch", "pg", "30,2", "28", "33"], ["mchc", "g/dl", "33,6", "32", "36"], ["rdw", "%", "13,1", "11,5", "14,5"],
+        ["thrombocytes", "Tsd./µl", "245", "150", "400"], ["lymphocytes", "%", "31", "20", "45"], ["glucose", "mg/dl", "91", "70", "99"],
+        ["hba1c", "%", "5,3", "", "5,6"], ["cholesterol", "mg/dl", "204", "", ""], ["ldl", "mg/dl", "128", "", "116"],
+        ["hdl", "mg/dl", "56", "40", ""], ["triglycerides", "mg/dl", "98", "", "150"], ["alt", "U/l", "28", "", "50"],
+        ["ggt", "U/l", "24", "", "60"], ["alp", "U/l", "62", "40", "130"], ["albumin", "g/l", "45", "35", "52"],
+        ["creatinine", "mg/dl", "0,94", "0,70", "1,20"], ["egfr", "ml/min/1,73 m²", ">90", "60", ""], ["crp", "mg/l", "0,8", "", "5,0"],
+        ["ferritin", "µg/l", "96", "30", "400"], ["vitamin-d", "ng/ml", "24", "30", "60"], ["tsh", "mU/l", "1,8", "0,4", "4,0"],
+    ]
+
+    private static let otherLabDraw: [[String]] = [
+        ["hemoglobin", "g/dl", "14,9", "13,5", "17,5"], ["glucose", "mmol/l", "5,1", "3,9", "5,5"], ["hba1c", "mmol/mol", "34", "", "38"],
+        ["cholesterol", "mmol/l", "5,1", "", ""], ["ldl", "mmol/l", "3,1", "", "3,0"], ["creatinine", "µmol/l", "82", "62", "106"],
+        ["ferritin", "ng/ml", "88", "20", "300"], ["vitamin-d", "nmol/l", "78", "75", "150"], ["tsh", "mU/l", "2,1", "0,4", "4,0"],
+    ]
+
+    private static let firstDraw: [[String]] = [
+        ["leukocytes", "Tsd./µl", "5,8", "4,0", "10,0"], ["hemoglobin", "g/dl", "15,0", "13,5", "17,5"], ["mcv", "fl", "89", "80", "96"],
+        ["rdw", "%", "13,3", "11,5", "14,5"], ["lymphocytes", "%", "33", "20", "45"], ["glucose", "mg/dl", "94", "70", "99"],
+        ["hba1c", "%", "5,4", "", "5,6"], ["cholesterol", "mg/dl", "196", "", ""], ["ldl", "mg/dl", "121", "", "116"],
+        ["hdl", "mg/dl", "53", "40", ""], ["triglycerides", "mg/dl", "110", "", "150"], ["alp", "U/l", "66", "40", "130"],
+        ["albumin", "g/l", "44", "35", "52"], ["creatinine", "mg/dl", "0,91", "0,70", "1,20"], ["crp", "mg/l", "1,1", "", "5,0"],
+        ["ferritin", "µg/l", "74", "30", "400"], ["vitamin-d", "ng/ml", "19", "30", "60"], ["tsh", "mU/l", "1,9", "0,4", "4,0"],
+    ]
 }

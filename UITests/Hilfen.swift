@@ -15,6 +15,16 @@ struct Bediener {
         #endif
     }
 
+    /// Startet mit genau diesen Argumenten, z. B. ein zweites Mal mit den gesicherten Daten.
+    init(launching arguments: [String]) {
+        app.launchArguments = arguments
+        #if targetEnvironment(simulator)
+        app.launch()
+        #else
+        fatalError("Diese Tests legen Daten an und löschen sie. Starte sie nur im Simulator.")
+        #endif
+    }
+
     /// Wartet, bis geladen ist und Balken und Bögen eingelaufen sind.
     func settle() {
         _ = app.otherElements["Lichtstand lädt"].waitForNonExistence(timeout: 20)

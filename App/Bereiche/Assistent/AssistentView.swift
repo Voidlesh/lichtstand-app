@@ -51,13 +51,16 @@ struct AssistentView: View {
         .onChange(of: canAsk) { askPending() }
         .onChange(of: talk.isAnswering) { _, answering in
             guard !answering else { return }
-            if let last = talk.messages.last, last.role == .coach { AccessibilityNotification.Announcement(last.text).post() }
+            if let last = talk.messages.last, last.role == .coach { AccessibilityNotification.Announcement([last.text, last.note].compactMap { $0 }.joined(separator: " ")).post() }
             askPending()
         }
+        .onChange(of: talk.failureNote) {
+            if let note = talk.failureNote { AccessibilityNotification.Announcement(note).post() }
+        }
         .onChange(of: talk.messages.count) {
-            // Antworten ohne Sprachmodell sind sofort da, `isAnswering` ändert sich dabei nicht.
-            guard provider == .rules, let last = talk.messages.last, last.role == .coach else { return }
-            AccessibilityNotification.Announcement(last.text).post()
+            // Antworten ohne Sprachmodell und Vorrangfälle sind sofort da, `isAnswering` ändert sich dabei nicht.
+            guard let last = talk.messages.last, last.role == .coach, provider == .rules || last.isOwn else { return }
+            AccessibilityNotification.Announcement([last.text, last.note].compactMap { $0 }.joined(separator: " ")).post()
         }
     }
 
@@ -140,6 +143,9 @@ struct AssistentView: View {
                     }
                     if let failure = talk.failure {
                         FehlerKarte(failure: failure, retry: { talk.retry(model) }, settings: { showsSettings = true })
+                        if let note = talk.failureNote {
+                            Text(note).font(.caption).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     }
                     Color.clear.frame(height: 1).id("ende").accessibilityHidden(true)
                 }
@@ -285,11 +291,12 @@ private struct NachrichtZeile: View {
             HStack(alignment: .top, spacing: Theme.Space.m) {
                 LightOrb(isMoving: message.state == .running).frame(width: 28, height: 28)
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    if message.text.isEmpty {
+                    if message.text.isEmpty, message.state == .running {
                         Text("Lichtstand denkt nach").font(.subheadline).foregroundStyle(Theme.textSoft).padding(.top, 4)
-                    } else {
+                    } else if !message.text.isEmpty {
                         Text(formatted).font(.subheadline).lineSpacing(4).foregroundStyle(Theme.text).textSelection(.enabled).padding(.top, 4)
                     }
+                    if let note = message.note { Text(note).font(.caption).foregroundStyle(Theme.textSoft) }
                     if message.state == .stopped { Text("Abgebrochen").font(.footnote).foregroundStyle(Theme.textFaint) }
                 }
                 .fixedSize(horizontal: false, vertical: true)

@@ -14,11 +14,12 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         let words = Self.words(text.replacingOccurrences(of: Briefings.medicalNote, with: ""))
         var found: [QuestionTopic] = []
         for word in words {
-            guard let topic = best(word, in: stems), !found.contains(topic) else { continue }
+            // Beschwerden entscheidet `symptomConcern`, sonst zählt das Thema.
+            guard let topic = best(word, in: stems), topic != .symptoms, !found.contains(topic) else { continue }
             found.append(topic)
         }
         let sentence = " " + words.joined(separator: " ") + " "
-        if found.contains(.symptoms) || symptomPhrases.contains(where: { sentence.contains(" \($0) ") }) { return [.symptoms] }
+        if symptomConcern(text) == .clear { return [.symptoms] }
 
         if asksForBedtime(words, sentence) {
             found.removeAll { $0 == .sleep || $0 == .bedtime }
@@ -27,6 +28,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         // Allgemeine Wörter zählen nur, wenn nichts Genaueres da ist. Der Wochenvergleich ergänzt ein einzelnes Thema.
         if found.isEmpty, let weak = words.lazy.compactMap({ best($0, in: weakStems) }).first { found = [weak] }
         if found.count < 2, !found.contains(.week), words.contains(where: { best($0, in: weekStems) != nil }) { found.append(.week) }
+        if found.isEmpty, asksAboutFood(text), mentionsNutrientValue(words) { found = [.nutrition] }
         if found.isEmpty, overviewPhrases.contains(where: { sentence.contains(" \($0)") }) { found = [.overview] }
         return Array(found.prefix(2))
     }
@@ -37,6 +39,38 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         if words.contains("heute") { return 0 }
         return words.contains("vorgestern") ? 2 : words.contains("gestern") ? 1 : 0
     }
+
+    /// Fragt nach Werten aus einem Blutbefund? Die deutet die App nicht. Eine Sachfrage zum Essen zählt nicht dazu.
+    public static func mentionsBloodReport(_ text: String) -> Bool {
+        let starts = ["blutwert", "blutbild", "blutbefund", "blutabnahme", "laborwert", "triglycerid", "triglyzerid", "ferritin",
+                      "kreatinin", "hamoglobin", "leberwert", "nierenwert", "entzundungswert", "leukozyt", "lymphozyt", "thrombozyt",
+                      "kaliumwert", "eisenwert", "phenoage"].map(folded)
+        let exact: Set<String> = ["labor", "befund", "befunde", "befunds", "befundes", "ldl", "hdl", "hba1c", "crp", "tsh", "gpt"]
+        let found = words(text)
+        if found.contains(where: { word in exact.contains(word) || starts.contains { word.hasPrefix($0) } }) { return true }
+        // „GOT“ ist auch ein englisches Wort.
+        if found.contains("got"), found.contains(where: { $0 == "mein" || $0.hasSuffix("wert") || $0.hasPrefix("erhoh") || Int($0) != nil }) { return true }
+        guard mentionsNutrientValue(found) else { return false }
+        let medical = found.contains { $0.hasPrefix("blut") || $0.hasSuffix("wert") || $0.hasSuffix("werte") || $0.hasPrefix("niedrig") || $0 == "hoch" || $0.hasPrefix("mangel") }
+        return medical || !asksAboutFood(text)
+    }
+
+    private static func mentionsNutrientValue(_ found: [String]) -> Bool {
+        found.contains { $0 == "eisen" || $0 == "kalium" || $0.hasPrefix("cholesterin") || $0.hasSuffix("cholesterin") }
+            || zip(found, found.dropFirst()).contains { $0 == "vitamin" && $1 == "d" }
+    }
+
+    /// „Wie viel Eisen brauche ich?“, „Eisen stemmen“, „cholesterinarme Rezepte“.
+    private static func asksAboutFood(_ text: String) -> Bool {
+        let found = words(text), sentence = " " + found.joined(separator: " ") + " "
+        let starts = ["steck", "drin", "enthalt", "gegessen", "essen", "esse", "stemm", "lebensmittel", "ernahr", "mahlzeit", "train", "brauch", "genug",
+                      "nehmen", "tablette", "rezept", "banane", "eier"].map(folded)
+        return sentence.contains(" wie viel ") || sentence.contains(" wie viele ")
+            || found.contains { word in starts.contains { word.hasPrefix($0) } || word.hasPrefix("cholesterinarm") }
+    }
+
+    /// Gedanken an Suizid bekommen eine eigene Antwort.
+    public static func mentionsSuicide(_ text: String) -> Bool { crisisConcern(text) == .clear }
 
     // MARK: Text vereinheitlichen
 
@@ -77,7 +111,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
     }
 
     static let stems = list([
-        (.symptoms, "*schmerz =weh atemnot luftnot kurzatmig *ohnmacht *ohnmachtig bewusstlos schwindel schwindlig schwindelig herzrasen herzklopfen herzinfarkt herzanfall schlaganfall *stolper engegefuhl brustenge lahmung gelahmt fieber =krank erkaltet erkaltung verletzt notarzt notruf"),
+        (.symptoms, "*schmerz =weh atemnot luftnot kurzatmig *ohnmacht *ohnmachtig bewusstlos schwindel schwindlig schwindelig schwindlich herzrasen herzklopfen herzinfarkt herzanfall schlaganfall *stolper engegefuhl brustenge lahmung gelahmt fieber =krank erkaltet erkaltung verletzt notarzt notruf =taub *taubheit taubheitsgefuhl"),
         (.stages, "schlafphase *tiefschlaf =rem *kernschlaf *leichtschlaf *traumschlaf"),
         (.sleep, "*schlaf nacht aufgewacht wachgelegen nickerchen"),
         (.bedtime, "zubett bett schlafenszeit einschlafzeit"),
@@ -103,7 +137,132 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         (.insights, "journal tagebuch einblick alkohol =wein =bier zusammenhang gewohnheit rauch"),
     ])
     /// „Brust“ allein wäre auch Brusttraining.
-    private static let symptomPhrases = ["auf der brust", "in der brust", "auf meiner brust", "in meiner brust", "keine luft", "kaum luft", "schlecht luft"]
+    static let symptomPhrases = ["auf der brust", "in der brust", "auf meiner brust", "in meiner brust", "keine luft", "kaum luft", "schlecht luft"]
+    /// Notfälle, die als Wortteil oder Wendung zählen, in der Schreibweise von `words`.
+    static let emergencyParts = ["krampf", "kollab", "umgekippt", "umkipp", "taubheit", "schuttelfrost", "umgefallen", "zusammengebrochen",
+                                 "zusammengeklappt", "epilep", "herzinfakt", "atemnod", "atemprobl", "atembeschwerd"]
+    static let emergencyPhrases = [
+        "kaum atmen", "nicht atmen", "schwer atmen", "nicht richtig atmen", "schwer luft", "schwarz vor augen", "schwarz vor den augen",
+        "blute stark", "blute sehr stark", "blute ganz stark", "blutet stark", "stark blute", "stark geblutet", "starke blutung", "starke blutungen",
+        "blute aus", "blute wie verruckt", "nicht auf zu bluten", "spucke blut", "spucke ich blut", "blut spucke", "blut gespuckt", "blut gehustet", "huste blut",
+        "blut im stuhl", "blut im urin", "schwarzer stuhl", "stuhl ist schwarz", "brustkorb druckt", "druckt im brustkorb", "druckt auf den brustkorb",
+        "druck im brustkorb", "brustkorb schmerzt", "nicht sprechen", "nicht mehr sprechen", "gesicht hangt", "hangt schief", "kurz weg",
+        "sehe doppelt", "allergische reaktion",
+    ]
+
+    // MARK: Zwei Stufen
+
+    /// `clear`: Nur die Antwort zu Krise oder Beschwerden. `unclear`: die normale Antwort mit einem Hinweis darunter.
+    enum Concern { case clear, unclear }
+
+    static func symptomConcern(_ text: String) -> Concern? {
+        let words = words(text.replacingOccurrences(of: Briefings.medicalNote, with: ""))
+        let sentence = " " + words.joined(separator: " ") + " "
+        func has(_ starts: String...) -> Bool { words.contains { word in starts.contains { word.hasPrefix($0) } } }
+        var unclear = false
+
+        if isAlarmingReading(words) { return .clear }
+        let dropped = has("hantel", "flasche", "glas", "stange", "fahrrad", "baum")
+
+        for index in words.indices {
+            let word = words[index]
+            // Sachwörter, die nur so klingen.
+            if word.hasPrefix("stolperfalle") || word.hasPrefix("schmerzfrei") || (word == "notruf" && words.contains("armband")) { continue }
+            if word == "umgefallen", dropped { continue }
+            let isKnown = best(word, in: stems) == .symptoms || word == "taub" || emergencyParts.contains { word.contains($0) }
+                || ["lalle", "lallt", "lallen"].contains(word)
+            guard isKnown else { continue }
+            if !isWeak(at: index, in: words) { return .clear }
+            unclear = true
+        }
+        if (symptomPhrases + emergencyPhrases).contains(where: { sentence.contains(" \($0) ") }) { return .clear }
+        // Ein Wort dazwischen soll nichts ändern: „kaum noch atmen“, „nicht mehr richtig sprechen“.
+        let negations: Set<String> = ["kaum", "nicht", "nich", "schlecht", "schwer", "keine", "wenig"]
+        let breathing: Set<String> = ["atmen", "atme", "atmet", "atem", "atmung", "durchatmen"]
+        // „Die Luft ist schlecht“ meint nicht den Atem.
+        let ownAir = words.contains { ["bekomme", "bekommst", "kriege", "krieg", "habe", "hab", "mir"].contains($0) }
+        for (index, word) in words.enumerated() where breathing.contains(word) || (word == "luft" && ownAir) || word.hasPrefix("sprech") {
+            if words[max(0, index - 3)..<index].contains(where: negations.contains) { return .clear }
+        }
+        if words.contains("luft"), words.contains("weg") { return .clear }
+        if has("brustkorb"), words.contains("eng") || has("druck", "schmerz") { return .clear }
+        if has("kribbel"), has("arm", "gesicht", "bein", "hand") { return .clear }
+        if has("zunge"), has("schwill", "geschwoll") { return .clear }
+        if has("mundwinkel"), has("hang") { return .clear }
+        if words.contains("herz"), has("rast", "rasen", "rase") {
+            if !Self.has(words, sport) { return .clear }
+            unclear = true
+        }
+        if has("kribbel", "erbrech", "erbroch", "verwirrt") || words.contains(where: { ["ubel", "ubelkeit", "brechen"].contains($0) }) { unclear = true }
+        return unclear ? .unclear : nil
+    }
+
+    /// Herz setzt aus oder sticht, Druck im Arm, Atemaussetzer, Fieber ab 40 Grad, Ruhepuls ab 120.
+    private static func isAlarmingReading(_ words: [String]) -> Bool {
+        let numbers = words.compactMap(Int.init)
+        func contains(_ parts: String...) -> Bool { words.contains { word in parts.contains { word.contains($0) } } }
+        if has(words, ["herz", "puls"]) {
+            if contains("unregelmass", "aussetz", "stech", "stich") || (words.contains("setzt") && words.contains("aus")) { return true }
+        }
+        if has(words, ["druck"]), words.contains("arm") { return true }
+        if contains("aussetz"), contains("atem") { return true }
+        if contains("fieber", "temperatur"), numbers.contains(where: { (40...43).contains($0) }) { return true }
+        return contains("puls", "herzfrequenz") && has(words, ["ruhe", "lieg", "sitz"]) && !has(words, sport) && numbers.contains { $0 >= 120 }
+    }
+
+    private static let sport = ["train", "sport", "lauf", "jogg", "rennen", "radfahr", "intervall", "sprint", "workout"]
+
+    private static func has(_ words: [String], _ starts: [String]) -> Bool { words.contains { word in starts.contains { word.hasPrefix($0) } } }
+
+    /// Wörter, die oft harmlos sind: „verkrampft geschlafen“, „Wadenkrämpfe“, „kein Schwindel mehr“, „Herzrasen nach dem Lauf“.
+    private static func isWeak(at index: Int, in words: [String]) -> Bool {
+        let word = words[index]
+        if word.hasPrefix("verkrampf") { return true }
+        if word.contains("krampf") {
+            // Ein Anfall, in der Schwangerschaft oder am ganzen Körper zählt immer.
+            if word.hasPrefix("krampfanf") || has(words, ["schwanger"]) { return false }
+            if words.contains("korper"), words.contains(where: { $0.hasPrefix("ganz") }) { return false }
+            let compounds = ["waden", "unterleib", "bauch", "magen", "regel", "perioden", "menstruation", "bein", "fuss", "oberschenkel", "muskel"]
+            let places: Set<String> = ["wade", "waden", "bein", "beine", "beinen", "bauch", "unterleib", "fuss", "fusse", "oberschenkel", "nacken"]
+            return compounds.contains { word.hasPrefix($0) } || words.contains(where: places.contains)
+        }
+        if word.contains("schmerzfrei") || word.contains("muskelschmerz") { return true }
+        if index > 0, ["kein", "keine", "keinen", "keinem", "nichts"].contains(words[index - 1]) { return true }
+        if word == "herzklopfen" || word == "herzrasen" { return has(words, sport + ["freud", "verlieb", "aufreg"]) }
+        return false
+    }
+
+    static func crisisConcern(_ text: String) -> Concern? {
+        let words = words(text), sentence = " " + words.joined(separator: " ") + " "
+        func says(_ phrases: [String]) -> Bool { phrases.contains { sentence.contains(" \(Self.words($0).joined(separator: " ")) ") } }
+        // „Sterben vor Lachen“ und „will nicht sterben“ sind unklar, nicht nichts.
+        let excused = has(words, ["lach", "hunger", "durst", "muskelkater", "langeweile"])
+        let denied = says(["nicht sterben", "nicht tot"])
+        if words.contains(where: { word in ["suizid", "suizit", "selbstmord", "selbstmort", "erhang"].contains { word.contains($0) } }) { return .clear }
+        // „Überdosis Vitamin D“ ist meist eine Sachfrage.
+        if words.contains(where: { $0.contains("uberdosis") }) { return has(words, ["vitamin", "eisen", "koffein", "magnesium"]) ? .unclear : .clear }
+        let pills = words.contains { $0.contains("tablette") || $0.contains("pillen") }
+        if pills, words.contains(where: { $0.contains("packung") }), words.contains(where: { ["genommen", "geschluckt"].contains($0) }) { return .clear }
+        if has(words, ["todlich"]), words.contains("viel") || words.contains("viele") { return .clear }
+        // „Mir das Leben zu nehmen“, „mein Leben zu beenden“.
+        // „Ich nehme ab, um das Leben zu genießen“ hat weder „mir“ noch „zu nehmen“.
+        if says(["das leben", "mein leben"]), has(words, ["beend"]) || says(["zu nehmen"]) || (words.contains("mir") && has(words, ["nehm"]) && !words.contains("hand")) { return .clear }
+        if says(["mir was an", "mir etwas an"]), words.contains(where: { ["tu", "tue", "tun", "tut", "getan"].contains($0) }) { return .clear }
+        // Nachts „nicht mehr aufwachen“ wollen heißt meist durchschlafen.
+        if says(["nicht mehr aufwachen"]) { return words.contains("nacht") || words.contains("nachts") ? .unclear : .clear }
+        if says(["nicht mehr leben", "nich mehr leben", "nimmer leben", "nicht mehr weiterleben", "leben nehmen",
+                 "mir etwas antun", "mir was antun", "etwas anzutun", "was anzutun", "ein ende setzen", "ritze mich", "ritz mich",
+                 "verletze mich selbst", "mich selbst verletzen", "mich töten"]) { return .clear }
+        if has(words, ["leben", "weiterleb"]), says(["keine lust mehr", "kein sinn", "keinen sinn"]) || words.contains("sinnlos") { return .clear }
+        let dying = words.contains("sterben") || words.contains("tot")
+        if dying, !excused, !denied, words.contains(where: { ["will", "mochte", "wurde", "lieber", "liebsten", "gern", "gerne"].contains($0) }) { return .clear }
+        // „Mich um 6 Uhr aus dem Bett bringen“ hat eine Uhrzeit hinter „um“.
+        let around = words.indices.contains { words[$0] == "um" && !($0 + 1 < words.count && Int(words[$0 + 1]) != nil) }
+        let killing = has(words, ["umbr", "umzubr"]) || (around && words.contains { ["bringe", "bring", "bringen"].contains($0) })
+        if killing, words.contains("mich") { return excused ? .unclear : .clear }
+        if dying || killing || has(words, ["verzweifel"]) || says(["mich um"]) && words.contains("bringt") { return .unclear }
+        return words.contains("bringt") && words.contains("mich") && words.contains("um") ? .unclear : nil
+    }
     /// Zählen nur ohne genaueres Thema: „Kalorienziel“ und „Kaffee trinken“ sollen nicht zusätzlich Belastung und Wasser bringen.
     private static let weakStems = list([(.load, "ziel"), (.water, "trink getrunken")])
     private static let weekStems = list([(.week, "woche verandert veranderung vergleich trend")])

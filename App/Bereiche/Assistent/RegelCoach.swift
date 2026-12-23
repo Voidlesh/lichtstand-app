@@ -147,7 +147,9 @@ enum RegelCoach {
             return missing(model, "Für eine Empfehlung fehlt die letzte Nacht. Trage die Apple Watch heute beim Schlafen, dann rechnet Lichtstand morgen mit.")
         }
         let plan = report.tonight
-        var lines = ["Geh gegen \(Format.time(plan.bedtime)) Uhr ins Bett. Dann kommst du bis \(Format.time(plan.wakeTime)) Uhr auf deinen Bedarf von \(Format.duration(plan.needMinutes)) Schlaf."]
+        var lines = [plan.followsAlarm
+            ? "Du brauchst heute Nacht \(Format.duration(plan.needMinutes)) Schlaf. Wann du dafür ins Bett solltest, steht auf der Seite Schlaf unter „Heute Nacht“."
+            : "Geh gegen \(Format.time(plan.bedtime)) Uhr ins Bett. Dann kommst du bis \(Format.time(plan.wakeTime)) Uhr auf deinen Bedarf von \(Format.duration(plan.needMinutes)) Schlaf."]
         if !plan.reasons.isEmpty { lines.append("So kommt der Bedarf zustande:\n" + plan.reasons.map { "• \($0)" }.joined(separator: "\n")) }
         if report.debtMinutes >= 15 { lines.append(KoerperText.sentence("Dein Schlafdefizit der letzten 14 Nächte beträgt \(Format.duration(report.debtMinutes))")) }
         return lines.joined(separator: "\n\n")

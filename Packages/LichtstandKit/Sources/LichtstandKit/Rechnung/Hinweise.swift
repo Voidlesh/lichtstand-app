@@ -41,7 +41,11 @@ enum Briefings {
             let gap = sleep.needMinutes - sleep.asleepMinutes
             var text = "Du hast \(Text.duration(sleep.asleepMinutes)) geschlafen, "
             text += abs(gap) < 5 ? "genau dein Bedarf." : "\(Text.duration(abs(gap))) \(gap > 0 ? "unter" : "über") deinem Bedarf."
-            if isToday, sleep.tonight.bedtime > now, gap >= 20 || sleep.debtMinutes >= 60 {
+            let isShort = isToday && (gap >= 20 || sleep.debtMinutes >= 60)
+            if isShort, sleep.tonight.followsAlarm {
+                // Zu Hinweisen kann man den Assistenten fragen, die Weckzeit gehört dort nicht hin.
+                text += Text.sentence(" Heute Nacht brauchst du \(Text.duration(sleep.tonight.needMinutes)) Schlaf")
+            } else if isShort, sleep.tonight.bedtime > now {
                 text += Text.sentence(" Mit Licht aus um \(Text.time(sleep.tonight.bedtime, calendar)) kommst du heute Nacht auf \(Text.duration(sleep.tonight.needMinutes))")
             } else if let weak = sleep.parts.filter({ $0.id != "duration" }).min(by: { $0.points < $1.points }), weak.standing == .attention {
                 text += Text.sentence(" Am schwächsten: \(weak.name) mit \(weak.valueText)")

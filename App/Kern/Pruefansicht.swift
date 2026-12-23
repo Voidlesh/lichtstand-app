@@ -10,6 +10,8 @@ enum Pruefansicht: String, CaseIterable {
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
     case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
     case wecker, weckerStellen
+    case labor, laborwert, laborwechsel, blutalter, laborEintrag
+    case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
 
     /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch den Demo-Modus einschalten.
     private static let arguments: [String] = {
@@ -37,6 +39,8 @@ enum Pruefansicht: String, CaseIterable {
         guard let i = arguments.firstIndex(of: "-weckerprobe"), arguments.indices.contains(i + 1) else { return nil }
         return arguments[i + 1]
     }()
+    /// `-zyklus` oder eine Zyklus-Ansicht: Zykluskalender eingeschaltet.
+    static let hasCycle = arguments.contains("-zyklus") || current.map { [.zyklus, .zyklusEintrag, .zyklusEinstellungen, .zyklusFaelle, .zyklusLadefehler].contains($0) } == true
 
     var section: AppRouter.Section? {
         switch self { case .heute: .heute; case .tagebuch: .tagebuch; case .training: .training; case .koerper: .koerper; default: nil }
@@ -49,6 +53,7 @@ enum Pruefansicht: String, CaseIterable {
         case .eintrag: SchnellEintragSheet()
         case .assistent: AssistentView()
         case .einstellungen: EinstellungenView()
+        case .zyklusEintrag: ZyklusEintragBlatt(day: .today)
         case .essen: EssenEintragenView(slot: .lunch, day: .today)
         case .nachtragen: TrainingEintragenView()
         case .planBearbeiten: if let plan = model.data.plans.first { PlanEditor(plan: plan) }
@@ -64,6 +69,8 @@ enum Pruefansicht: String, CaseIterable {
         case .scheiben: ScheibenRechner(weight: 92.5)
         case .barcode: EssenBarcodeView { _ in }
         case .weckerStellen: WeckerStellenSheet()
+        case .laborEintrag: LaborEintragView()
+        case .kanarie: KanarienView()
         default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }.environment(TrainingAblauf())
         }
     }
@@ -91,9 +98,18 @@ enum Pruefansicht: String, CaseIterable {
         case .puls: PulsView()
         case .altersverlauf: if let report = model.output.bioAge { AltersVerlaufView(report: report) }
         case .wecker: WeckerView()
+        case .zyklus: ZyklusView()
+        case .zyklusEinstellungen, .zyklusWillkommen: ZyklusEinstellungenView()
+        case .zyklusLadefehler: ZyklusView().task { model.cycle.show(problem: "Die Zyklusdaten aus Apple Health ließen sich nicht lesen.") }
+        case .zyklusFaelle: ZyklusFaelle()
+        case .zyklusMehr: ZyklusFaelle.Weitere()
         case .muskeln: if let report = model.output.strength { TrainingMuskelnView(report: report) }
         case .gemischt: BiomarkerGruppeView(group: .sleep, markers: Self.mixed(model.output.bioAge?.markers ?? []))
         case .marker: if let marker = model.output.bioAge?.markers.first(where: \.isMeasured) { MarkerDetailView(marker: marker) }
+        case .labor: LaborwerteView()
+        case .laborwert: LaborWertView("ldl")
+        case .laborwechsel: LaborWertView("ferritin")
+        case .blutalter: BlutalterView()
         default: EmptyView()
         }
     }

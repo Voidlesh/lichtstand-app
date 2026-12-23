@@ -1,0 +1,67 @@
+import Foundation
+
+/// Was vor jeder anderen festen Antwort kommt. Die einzige Stelle, die die Reihenfolge festlegt.
+public enum Priority: Sendable, Equatable { case suicide, symptoms, period, report }
+
+public extension QuestionTopic {
+    /// Kleiner Satz unter der Antwort.
+    static let hint = "Geht es dir nicht gut? Im Notfall hilft die 112, zum Reden die TelefonSeelsorge unter 0800 111 0 111."
+
+    /// Gedanken an Suizid, dann Beschwerden, dann Zyklus (nur bei eingeschaltetem Kalender) und Befund. `nil`: normal weiterfragen.
+    static func priority(_ text: String, calendarOn: Bool) -> Priority? {
+        if mentionsSuicide(text) { return .suicide }
+        if topics(in: text) == [.symptoms] { return .symptoms }
+        if calendarOn, mentionsPeriodTopic(text) { return .period }
+        return mentionsBloodReport(text) ? .report : nil
+    }
+
+    /// Der eine Weg zu einer Antwort, gleich welcher Anbieter: Vorrangfälle beantwortet `app`, erst alles andere geht an `coach`.
+    /// Beide bekommen den Hinweis, den die App darunter setzt. `typed` ist `nil`, wenn niemand etwas selbst geschrieben hat.
+    static func route(_ typed: String?, calendarOn: Bool, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
+        let note = typed.flatMap { needsHint($0, calendarOn: calendarOn) ? hint : nil }
+        if let first = typed.flatMap({ priority($0, calendarOn: calendarOn) }) { app(first, note) } else { coach(note) }
+    }
+
+    /// Kein Hinweis nur, wenn jedes Wort harmlos ist und kein eigener Messwert dabeisteht. Ein unbekanntes Wort, auch ein
+    /// Tippfehler, reicht. Bei klarem Treffer gibt es die Vorrang-Antwort allein.
+    static func needsHint(_ text: String, calendarOn: Bool) -> Bool {
+        let first = priority(text, calendarOn: calendarOn)
+        if first == .suicide || first == .symptoms { return false }
+        let known = Set(words(harmlessWords))
+        let found = words(joiningDigits(text))
+        return found.isEmpty || hasOwnValue(text) || !found.allSatisfy { Int($0) != nil || known.contains($0) }
+    }
+
+    /// Eine Zahl, die weder Zeitangabe noch Ziel ist: „Mein Puls ist 180“, „180/min“, nicht „letzte 7 Tage“ oder „10.000 Schritte“.
+    static func hasOwnValue(_ text: String) -> Bool {
+        // „180/min“ und „180 pro Minute“ sind Messwerte.
+        let found = words(joiningDigits(text).replacingOccurrences(of: "/", with: " pro "))
+        let units: Set<String> = Set(words("""
+            tag tage tagen stunde stunden minute minuten min woche wochen monat monate monaten jahr jahre jahren uhr schritt schritte schritten
+            km kilometer mal januar februar märz april mai juni juli august september oktober november dezember
+            """))
+        return found.indices.contains { index in
+            guard Int(found[index]) != nil else { return false }
+            if index + 1 < found.count, units.contains(found[index + 1]) { return false }
+            return !(index > 0 && ["letzte", "letzten", "letzter"].contains(found[index - 1]))
+        }
+    }
+
+    /// „7,5“ und „10.000“ sind eine Zahl.
+    private static func joiningDigits(_ text: String) -> String {
+        text.replacingOccurrences(of: "(?<=[0-9])[.,](?=[0-9])", with: "", options: .regularExpression)
+    }
+
+    /// Steht der Hinweis darunter, sagt die Antwort nichts Beruhigendes, gleich von wem sie kommt.
+    static func withoutReassurance(_ text: String) -> String {
+        let calming = ["unauffällig", "in deinem üblichen Bereich", "im üblichen Bereich", "Auffällig ist davon nichts"]
+        // Satzende: Punkt und Großbuchstabe, aber nicht nach der Tageszahl in „3. Dezember“.
+        let end = "(?<=[.!?])(?<![0-9]\\.(?= (Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)))[ \t]+(?=\\p{Lu})"
+        return text.components(separatedBy: "\n").compactMap { line in
+            let sentences = line.replacingOccurrences(of: end, with: "\u{1}", options: .regularExpression).components(separatedBy: "\u{1}")
+            let kept = sentences.filter { sentence in !calming.contains { sentence.localizedCaseInsensitiveContains($0) } }
+            return kept.isEmpty && !line.isEmpty ? nil : kept.joined(separator: " ")
+        }.joined(separator: "\n").replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}

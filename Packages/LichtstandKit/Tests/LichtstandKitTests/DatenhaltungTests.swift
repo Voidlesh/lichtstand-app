@@ -20,6 +20,7 @@ import Testing
         data.change(\.journal) { $0.append(JournalEntry(day: lastDay, tagID: "alcohol", value: 2, updated: self.noon)) }
         data.change(\.meals) { $0.append(self.meal("Eigenes")) }
         data.change(\.sessions) { $0.append(session()) }
+        data.change(\.labResults) { $0.save([LabResult(markerID: "ldl", day: lastDay, value: 99, unit: "mg/dl")]) }
         return data
     }
 
@@ -39,6 +40,7 @@ import Testing
         data.change(\.journal) { $0.removeAll() }
         data.change(\.sessions) { $0.removeAll() }
         data.change(\.profile) { $0.name = "Beispiel" }
+        data.change(\.labResults) { $0.save([LabResult(markerID: "hdl", day: lastDay, value: 60, unit: "mg/dl")]) }
         #expect(data.shown.meals.map(\.food.name) == ["Beispiel"] && data.shown.profile.name == "Beispiel")
         for (name, content) in try files(data) where name != "einstellungen.json" { #expect(content == before[name], "\(name) wurde im Demo-Modus verändert") }
 

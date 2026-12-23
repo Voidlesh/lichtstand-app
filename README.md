@@ -11,11 +11,12 @@ Eine iPhone- und Apple-Watch-App, die aus deinen Apple-Health-Daten jeden Tag Sc
 | Übersicht | Belastung mit Zielbereich, Erholung und Schlaf als Ringe, Hinweise zum Tag, Stress, Energie, Puls, Vitalwerte |
 | Journal | Einträge wie Alkohol, Koffein oder Stimmung, Essen mit Suche, Barcode, eigenen Gerichten und Schätzung aus Text oder Foto, Wasser und Koffein, Einblicke in Zusammenhänge |
 | Fitness | Trainingsstand, Krafttraining mit Pausentimer und Live-Aktivität auf dem Sperrbildschirm, Routinen, Pläne, Übungen, Muskelverteilung |
-| Biologie | biologisches Alter mit Verlauf, alle Werte und ihr üblicher Bereich |
+| Biologie | biologisches Alter mit Verlauf, alle Werte und ihr üblicher Bereich, Laborwerte aus deinem Befund mit Verlauf und Alter aus Blutwerten |
 | Lichtstand fragen | beantwortet Fragen zu deinen Werten (Regeln auf dem Gerät, Apple Intelligence oder dein eigener Claude-Schlüssel) |
 | Apple Watch | Stand, Energie, Stress, Nacht, Training mit Puls und Sätzen, Wasser, Komplikationen |
 | Wecker | Die Apple Watch weckt dich kurz vor deiner Zeit, sobald du dich bewegst. Spätestens zur eingestellten Zeit klingelt das iPhone, auch stumm und im Fokus. Mach einen Probelauf, bevor du dich zum ersten Mal darauf verlässt, und stell in den ersten Nächten einen zweiten Wecker |
 | Widgets | Home-Bildschirm und Sperrbildschirm, darunter die drei Ringe |
+| Zyklus (freiwillig) | Kalender für die Periode, geschätzte Spanne der nächsten, eigene Werte je Zyklushälfte. Nicht zur Verhütung geeignet |
 
 Wie jeder Wert entsteht, steht in [docs/BERECHNUNG.md](docs/BERECHNUNG.md), der Aufbau in [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
 
@@ -79,5 +80,5 @@ Die CI prüft bei jedem Pull Request Regeln, Rechenkern, Bau und Bedienung und l
 
 - Wetter (abschaltbar): [Open-Meteo](https://open-meteo.com/), CC BY 4.0. Übertragen wird nur ein auf etwa einen Kilometer gerundeter Standort. Denselben gerundeten Standort bekommt Apple, um den Ortsnamen zu liefern.
 - Lebensmittelsuche: [Open Food Facts](https://world.openfoodfacts.org/), ODbL. Übertragen wird nur der Suchbegriff oder Barcode.
-- Claude als Begleiter (nur mit eigenem Schlüssel und Zustimmung): Anthropic. Übertragen werden deine Fragen und die Werte, die die App vor der Zustimmung auflistet.
+- Claude als Begleiter (nur mit eigenem Schlüssel und Zustimmung): Anthropic. Übertragen werden deine Fragen und die Werte, die die App vor der Zustimmung auflistet. Die App gibt deine Laborwerte und Zyklusdaten nie an Claude weiter. Was du selbst in den Chat schreibst, wird gesendet. In der Gerätesicherung deines iPhones sind die Laborwerte enthalten.
 - Essen schätzen mit Claude (eigener Schlüssel, eigene Zustimmung): Anthropic. Übertragen wird deine Beschreibung oder dein Foto, verkleinert und ohne Ort und Aufnahmedaten. Beschreibungen schätzt auf Wunsch stattdessen das Modell von Apple auf dem iPhone, dann verlässt nichts das Gerät.

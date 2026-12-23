@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Bedient die App im iPhone-Simulator und holt die Bilder aus dem Testergebnis. Aufruf: Scripts/uitests.sh <DerivedData> <Zielordner> [Testklasse, z. B. LichtstandUITests/AblaufTests]
 set -uo pipefail
-data=$1; out=$2; only=${3:+-only-testing:$3}; mkdir -p "$out"
+data=$1; out=$2; mkdir -p "$out"
+runs=("${3:+-only-testing:$3}")
+# Den Rechte-Dialog gibt es je Simulator nur einmal: Wer ihn ein zweites Mal braucht, läuft danach im zurückgesetzten.
+[ "${3:-}" = LichtstandUITests/ZyklusTests ] && runs+=("-only-testing:LichtstandUITests/ZyklusAblehnenTests")
 phone=$(xcrun simctl list devices available -j | python3 -c "
 import json,sys
 d=[(x['name'],x['udid']) for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for x in l]
@@ -9,20 +12,48 @@ for want in ('iPhone 17 Pro','iPhone 17','iPhone 16 Pro'):
     for name,udid in reversed(d):
         if name==want: print(udid); raise SystemExit
 raise SystemExit('Kein iPhone-Simulator')") || exit 1
-xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
-xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
-rm -rf ergebnis.xcresult
-xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctestrun | head -1)" -destination "id=$phone" \
-  $only -resultBundlePath ergebnis.xcresult > uitests.log 2>&1
-result=$?
-grep -E "Test Case .*(passed|failed)|: error:" uitests.log | sed -E 's/^.*(UITests\/)/\1/' | sort -u
-xcrun xcresulttool export attachments --path ergebnis.xcresult --output-path roh >/dev/null && python3 - "$out" <<'PY'
+export_pictures() {  # Bilder aus ergebnis.xcresult, Aufruf: export_pictures <Vorsilbe>
+  xcrun xcresulttool export attachments --path ergebnis.xcresult --output-path roh >/dev/null && python3 - "$out" "${1:-}" <<'PY'
 import json, re, shutil, sys
 for test in json.load(open('roh/manifest.json')):
     for item in test['attachments']:
         if not item['suggestedHumanReadableName'].endswith('.png'): continue
         name = re.sub(r'_\d+_[0-9A-F-]{36}(?=\.png$)', '', item['suggestedHumanReadableName'])
-        shutil.copy('roh/' + item['exportedFileName'], f"{sys.argv[1]}/{name}")
+        shutil.copy('roh/' + item['exportedFileName'], f"{sys.argv[1]}/{sys.argv[2]}{name}")
 PY
+}
+result=0; : > uitests.log
+for n in "${!runs[@]}"; do
+  [ "$n" -gt 0 ] && xcrun simctl shutdown "$phone" && xcrun simctl erase "$phone"
+  xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
+  xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
+  rm -rf ergebnis.xcresult roh
+  xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctestrun | head -1)" -destination "id=$phone" \
+    ${runs[$n]} -resultBundlePath ergebnis.xcresult >> uitests.log 2>&1 || result=1
+  export_pictures
+done
+# Zyklus- und Laborseiten zusätzlich auf dem kleinsten vorhandenen iPhone, nur für Bilder.
+case "${3:-}" in
+  LichtstandUITests/ZyklusTests) pages=(-only-testing:LichtstandUITests/ZyklusTests/testBilder -only-testing:LichtstandUITests/ZyklusTests/testEinstiege) ;;
+  LichtstandUITests/LaborTests) pages=(-only-testing:LichtstandUITests/LaborTests/testSeiten) ;;
+  *) pages=() ;;
+esac
+if [ ${#pages[@]} -gt 0 ]; then
+  small=$(xcrun simctl list devices available -j | python3 -c "
+import json,sys
+d={x['name']:x['udid'] for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for x in l}
+print(next((d[n] for n in ('iPhone SE (3rd generation)','iPhone 16e','iPhone 17e','iPhone 13 mini') if n in d), ''))")
+  if [ -n "$small" ]; then
+    xcrun simctl shutdown "$phone"; phone=$small
+    xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
+    xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
+    rm -rf ergebnis.xcresult roh
+    xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctestrun | head -1)" -destination "id=$phone" \
+      "${pages[@]}" \
+      -resultBundlePath ergebnis.xcresult >> uitests.log 2>&1 || result=1
+    export_pictures klein-
+  else echo "Kein kleines iPhone im Simulator, Bilder dafür fehlen"; fi
+fi
+grep -E "Test Case .*(passed|failed)|: error:" uitests.log | sed -E 's/^.*(UITests\/)/\1/' | sort -u
 ls "$out" | wc -l
 exit $result

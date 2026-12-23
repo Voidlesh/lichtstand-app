@@ -10,12 +10,18 @@ struct RegelAntwort {
 
 /// Frei getippte Fragen und Rückfragen zu Hinweisen. Welche Themen gemeint sind, entscheidet `QuestionTopic`.
 extension RegelCoach {
+    /// Vorrang-Prüfung vor jeder Antwort. Bekommt nur den Text und „an oder aus“, nie das Datenmodell.
+    static func route(_ question: String, model: AppModel, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
+        QuestionTopic.route(typed(question, model: model), calendarOn: model.data.settings.cycle.isOn, app: app, coach: coach)
+    }
+
+    /// Die Antwort der Regeln zu allem, was kein Vorrangfall ist.
     static func answer(_ text: String, model: AppModel) -> RegelAntwort {
         if let fixed = CoachFrage.allCases.first(where: { $0.title(model) == text }) { return RegelAntwort(text: answer(fixed, model: model)) }
         if let hint = hint(in: text, model: model) { return RegelAntwort(text: section(hint.topic, on: hint.day, model: model)) }
         let topics = QuestionTopic.topics(in: text)
         guard !topics.isEmpty else {
-            return RegelAntwort(text: "Darauf habe ich ohne Sprachmodell keine Antwort. Ich kenne deine Werte zu Schlaf, Erholung, Training, Stress, Energie, Ernährung und Körper. Bei starken Beschwerden ruf die 112. Frag mich sonst zum Beispiel das hier.",
+            return RegelAntwort(text: "Darauf habe ich ohne Sprachmodell keine Antwort. Ich kenne deine Werte zu Schlaf, Erholung, Training, Stress, Energie, Ernährung und Körper. Bei starken Beschwerden ruf die 112, zum Reden erreichst du die TelefonSeelsorge unter 0800 111 0 111. Frag mich sonst zum Beispiel das hier.",
                                 suggestions: suggestions(model))
         }
         let day = DayKey.today.adding(-QuestionTopic.daysBack(in: text))
@@ -25,6 +31,29 @@ extension RegelCoach {
             if !sections.contains(section) { sections.append(section) }
         }
         return RegelAntwort(text: sections.joined(separator: "\n\n"))
+    }
+
+    /// Antwort der App in einem Vorrangfall. Kein Sprachmodell sieht die Frage.
+    static func answer(_ priority: Priority) -> RegelAntwort {
+        switch priority {
+        case .suicide: RegelAntwort(text: "Es tut mir leid, dass es dir so geht. Du musst damit nicht allein bleiben. Die TelefonSeelsorge erreichst du kostenlos und anonym unter 0800 111 0 111, Tag und Nacht. Wenn du in Gefahr bist, ruf sofort die 112.")
+        case .symptoms: RegelAntwort(text: symptoms)
+        case .period: RegelAntwort(text: PeriodQuestion.answer)
+        case .report: RegelAntwort(text: "Werte aus Blutbefunden bekomme ich nicht und deute sie nicht. Dafür gibt es unter Biologie die Seite Laborwerte. Was Werte für dich bedeuten, sagt dir deine Arztpraxis. Bei starken Beschwerden ruf die 112.")
+        }
+    }
+
+    /// Was selbst geschrieben wurde: ohne Knopftext, Hinweistext und den Rahmen der Rückfrage. `nil`, wenn nichts bleibt.
+    static func typed(_ text: String, model: AppModel) -> String? {
+        if CoachFrage.allCases.contains(where: { $0.title(model) == text }) { return nil }
+        // Längste Titel zuerst, sonst zerlegt „Gut erholt“ den Titel „Gut erholt, aber …“.
+        let hints = (model.output.days.values.flatMap(\.briefings) + [model.todayTrainingHint].compactMap { $0 }).sorted { $0.title.count > $1.title.count }
+        var rest = hints.reduce(text) { $0.replacingOccurrences(of: $1.title, with: "").replacingOccurrences(of: $1.text, with: "") }
+        if rest != text {
+            rest = rest.replacingOccurrences(of: "Was bedeutet der Hinweis „“( vom [\\p{L}\\p{N}., ]{1,20})? für mich\\?", with: "", options: .regularExpression)
+        }
+        let trimmed = rest.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 
     /// Hinweis, dessen Text die Frage mitbringt, samt seinem Tag. Gleicht er dem eines anderen Tages, zählt das genannte Datum.
@@ -86,7 +115,7 @@ extension RegelCoach {
 
     // MARK: Überblick
 
-    private static let symptoms = "Beschwerden kann ich nicht beurteilen. Bei Brustschmerz, Atemnot, Ohnmacht oder Verdacht auf Herzinfarkt oder Schlaganfall ruf sofort die 112.\n\nBei allem anderen gilt: Mach Pause vom Training und wende dich an eine Arztpraxis, wenn es stark ist, nicht besser wird oder dir Sorgen macht."
+    static let symptoms = "Beschwerden kann ich nicht beurteilen. Mach Pause vom Training und wende dich an eine Arztpraxis, wenn es stark ist, nicht besser wird oder dir Sorgen macht.\n\nBei Brustschmerz, Atemnot, Ohnmacht oder Verdacht auf Herzinfarkt oder Schlaganfall ruf sofort die 112."
 
     private static func overview(_ day: DayKey, _ model: AppModel) -> String {
         guard let report = model.report(day) else { return missing(model, "Für \(name(day)) habe ich noch keine Werte.") }
@@ -231,8 +260,8 @@ extension RegelCoach {
         if day == .today, let now = report.caffeineCurve.last(where: { $0.date <= Date() }) {
             lines.append("Gerade sind schätzungsweise noch \(n(now.value)) mg in deinem Körper. Nach etwa fünf Stunden ist jeweils die Hälfte abgebaut.")
         }
-        if day == .today, let bedtime = model.today?.sleep?.tonight.bedtime {
-            lines.append("Deine empfohlene Schlafenszeit ist \(Format.time(bedtime)) Uhr. Je später der letzte Kaffee, desto mehr ist dann noch übrig.")
+        if day == .today, let plan = model.today?.sleep?.tonight, !plan.followsAlarm {
+            lines.append("Deine empfohlene Schlafenszeit ist \(Format.time(plan.bedtime)) Uhr. Je später der letzte Kaffee, desto mehr ist dann noch übrig.")
         }
         return lines.joined(separator: "\n\n")
     }

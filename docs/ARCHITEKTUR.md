@@ -28,6 +28,22 @@ Zugriff auf Apple Health: `AppModel.needsHealthAccess` ist wahr, solange iOS noc
 
 Fehler und Hinweise gehen an `AppModel.notice`. Offene Journal-Blätter zeigen sie selbst, sonst erscheint `HinweisFenster` über allem, auch über Blättern und dem laufenden Training.
 
+## Laborwerte
+
+Mitgelieferte Werte stehen in `LabCatalog`, eigene in `UserCollections.labMarkers`, Ergebnisse in `labResults`, immer in der Einheit und mit dem Bereich aus dem Befund. Umgerechnet wird nur zum Anzeigen (`LabHistory`) und für `PhenoAge`. `LabMarker.low`, `high` und `anchor` fangen nur Tippfehler ab und werden nie gezeigt. Laborwerte laufen nicht durch `Engine` und gehen nicht nach Apple Health.
+
+Sie gehen an keine KI, auch nicht mit Zustimmung, und nicht an Uhr oder Widgets; das gilt auch für das Alter aus Blutwerten. `Scripts/pruefe.sh` (`guarded`) erlaubt die Namen der Laborwerte, den Export und den ganzen Datenbestand nur in einer festen Liste von Dateien. Das ist ein Textmuster: Ein Zugriff ohne die Namen, ein Weg über die Berechnung, fällt nicht immer auf. Dafür trägt der UI-Test `testKanarie` auffällige Werte ein und verlangt, dass der Text für ein Sprachmodell gleich bleibt (`Kanarienprobe`, je Datenart eine Probe).
+
+Jede Frage an den Assistenten geht durch `QuestionTopic.route` (`CoachGespraech.deliver`): Krise, Beschwerden, Zyklus und Befund beantwortet die App selbst, ohne ein Sprachmodell zu fragen und ohne die Runde in dessen Verlauf zu geben. Die Notrufnummern fehlen darunter nur, wenn jedes Wort der Eingabe in `harmlessWords` steht und kein eigener Messwert mit Zahl dabei ist; stehen sie da, streicht die App beruhigende Sätze, gleich wer geantwortet hat.
+
+Die Werte liegen auf dem iPhone und in dessen Sicherung, wie alle eigenen Daten. Ein angefangener Befund liegt in den Einstellungen der App (`UserDefaults`), bis er gesichert oder verworfen ist. Ein späterer Zugang für eine fremde KI braucht für Laborwerte eine eigene Freigabe.
+
+## Zyklus
+
+Der Zykluskalender ist freiwillig und fragt seine Apple-Health-Rechte selbst ab, sie stehen nicht in `HealthTypes`. Die Daten laufen getrennt von `DayRecord`: `HealthCycle` → `CycleData` → `CycleModel` → `ZyklusStand`. `UserCollections.cycle` hält nur, was Apple Health noch fehlt; eingetragen wird zuerst lokal, dann in Health. Widgets, Uhr, Mitteilungen, Coach und `Snapshot` kennen nichts davon: `Scripts/pruefe.sh` verbietet die Namen überall außer in einer festen Dateiliste (`guarded`, für eine weitere Datenart genügt ein weiterer Aufruf). Auch die Sammeltypen (`UserCollections`, `userData`, `model.data` als Ganzes) sind nur dort erlaubt. Zusätzlich trägt der UI-Test `testKanarie` auffällige Werte ein und verlangt, dass der Text für ein Sprachmodell gleich bleibt (`Kanarienprobe`, je Datenart eine Zeile). Die Regeln für das Sprachmodell verbieten allen gleich Aussagen zu fruchtbaren oder sicheren Tagen, Verhütung und Schwangerschaft, so verrät der Satz nicht, ob der Zyklus an ist.
+
+Nach Apple Health reicht `CycleHandover` (`Rechnung/ZyklusSchreiben.swift`) die Einträge weiter, unter Linux gegen einen Ersatz getestet: vor jedem Eintrag frisch laden, bei einem Ladefehler nichts schreiben, für heute höchstens die aktuelle Uhrzeit schreiben (`min(12 Uhr, jetzt)`), bis zum Ende von morgen lesen und auf Tage bis heute begrenzen. Weicht das gespeicherte Merkmal „Periodenanfang“ eines eigenen Eintrags ab, wird er neu geschrieben, gelungen höchstens einmal je App-Lauf. In den ersten 60 Tagen des Ladefensters ändert sich kein Merkmal, weil fehlt, was davor lag. Jede neue Anbindung (Server, MCP, Export) braucht eine eigene Zustimmung.
+
 ## Essen schätzen
 
 Aus Text oder Foto entsteht ein `MealEstimate`, von Claude (eigener Schlüssel, eigene Zustimmung) oder nur aus Text vom Modell auf dem iPhone. `EstimateCheck` verwirft unmögliche Werte und nimmt, wo es passt, Nährwerte aus eigenen Lebensmitteln und der Grundliste. Eingetragen wird erst, was der Nutzer geprüft hat. Eigene Gerichte sind `Recipe`; eingetragen werden sie als normales `Food`.

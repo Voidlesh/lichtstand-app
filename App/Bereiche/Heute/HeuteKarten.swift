@@ -310,10 +310,11 @@ struct TonightSection: View {
                 HStack(alignment: .top, spacing: Theme.Space.m) { bed(plan).fixedSize(); Spacer(minLength: 0); wake(plan).fixedSize(); Spacer(minLength: 0); need(plan).fixedSize() }
                 VStack(alignment: .leading, spacing: Theme.Space.m) { bed(plan); wake(plan); need(plan) }
             }
-            if !plan.reasons.isEmpty {
+            let reasons = plan.reasons + (plan.followsAlarm ? ["Aufstehen mit deinem Wecker um \(Format.time(plan.wakeTime))"] : [])
+            if !reasons.isEmpty {
                 Rectangle().fill(Theme.textFaint.opacity(0.25)).frame(height: 1)
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(plan.reasons, id: \.self) { (reason: String) in
+                    ForEach(reasons, id: \.self) { (reason: String) in
                         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                             Circle().fill(Theme.sleep).frame(width: 5, height: 5).offset(y: -2).accessibilityHidden(true)
                             Text(reason).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
