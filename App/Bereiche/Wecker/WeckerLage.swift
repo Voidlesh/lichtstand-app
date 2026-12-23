@@ -50,15 +50,6 @@ extension AppModel {
     }
 }
 
-/// Text zum Wecker, der den Namen der App nie trennt.
-struct WeckerText: View {
-    let text: String
-    init(_ text: String) { self.text = text }
-    var body: some View {
-        Text(text.replacingOccurrences(of: "Lichtstand", with: "Lichtstand".map(String.init).joined(separator: "\u{2060}"))).accessibilityLabel(text)
-    }
-}
-
 /// Knopf, der einen Ausfall behebt.
 struct WeckerLoesung: View {
     let fix: WakeFix

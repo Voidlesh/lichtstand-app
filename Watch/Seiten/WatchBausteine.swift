@@ -76,11 +76,11 @@ struct DayCurve: View {
 
 /// Hinweis mit Grund und nächstem Schritt.
 struct WatchNote: View {
-    let symbol: String, title: String, text: String
+    let symbol: String?, title: String, text: String
     var color = Theme.textSoft
     var body: some View {
         VStack(spacing: 6) {
-            Image(systemName: symbol).font(.title2).foregroundStyle(color).accessibilityHidden(true)
+            if let symbol { Image(systemName: symbol).font(.title2).foregroundStyle(color).accessibilityHidden(true) }
             Text(title).font(.system(.headline)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
             Text(text).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
         }

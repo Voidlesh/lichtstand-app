@@ -7,13 +7,21 @@ struct WeckerKlingelt: View {
     @Environment(WeckerUhr.self) private var wake
 
     var body: some View {
-        ScrollView {
-            Group {
-                if wake.showsOutcome, let note = wake.display.note(now: wake.now) { after(note) } else if case .ringing(let ticket) = wake.phase { ringing(ticket) }
-            }
-            .frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.s).padding(.bottom, Theme.Space.m)
+        Group {
+            if wake.showsOutcome, let note = wake.display.note(now: wake.now) {
+                // „Fertig“ bleibt sichtbar: Auf kleinen Uhren weicht dafür das Symbol.
+                ViewThatFits(in: .vertical) {
+                    inset(after(note))
+                    inset(after(note, showsSymbol: false))
+                    ScrollView { inset(after(note)) }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            } else if case .ringing(let ticket) = wake.phase { ScrollView { inset(ringing(ticket)) } }
         }
         .background { NightGlow(color: Theme.sleep) }
+    }
+    private func inset(_ content: some View) -> some View {
+        content.frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.s).padding(.bottom, Theme.Space.xs)
     }
 
     /// Die beiden Knöpfe liegen weit auseinander: Der eine schaltet das iPhone aus, der andere nicht.
@@ -37,9 +45,9 @@ struct WeckerKlingelt: View {
         }
     }
 
-    @ViewBuilder private func after(_ note: WatchWakeDisplay.Note) -> some View {
+    @ViewBuilder private func after(_ note: WatchWakeDisplay.Note, showsSymbol: Bool = true) -> some View {
         VStack(spacing: Theme.Space.m) {
-            if let text = note.text { WatchNote(symbol: symbol(note.tone), title: note.title, text: text, color: note.tone.color) } else {
+            if let text = note.text { WatchNote(symbol: showsSymbol ? symbol(note.tone) : nil, title: note.title, text: text, color: note.tone.color) } else {
                 ProgressView().tint(Theme.accent).frame(height: 40)
                 Text(note.title).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
             }

@@ -97,7 +97,10 @@ private struct Refused: Error {}
     /// iOS nimmt zwei von fünf Tagen an und lehnt den dritten ab.
     @Test func dritterScheitert() async {
         alarms.failingSchedules = [3]
+        var shown: String?      // was die Oberfläche bei der letzten Meldung sieht
+        waker.onChange = { [waker] in shown = waker.problem }
         #expect(await !waker.set(alarm()))
+        #expect(shown != nil && shown == waker.problem)
         #expect(alarms.entries.isEmpty && waker.status == .off)
         #expect(waker.problem == "iOS hat den Wecker nicht angenommen. Es ist kein Wecker gestellt.")
 

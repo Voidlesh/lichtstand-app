@@ -271,13 +271,18 @@ public struct WatchWakeDisplay: Equatable, Sendable {
     }
     private static let unsafe = "Das iPhone ist nicht gestellt. Öffne dort Lichtstand."
 
+    private func dayInline(_ date: Date, _ now: Date, _ calendar: Calendar) -> String {
+        let day = WakeText.day(date, now: now, calendar: calendar)
+        return day == "Morgen" ? "morgen" : day
+    }
+
     /// Was die Uhr selbst tut. `nil`: Sie stellt sich gerade.
     public func watch(now: Date, calendar: Calendar = .current) -> WakeLine? {
         switch machine.phase {
         case .listening, .ringing: return WakeLine("Achtet auf Bewegung", .good)
         case .planned(let ticket):
             guard machine.isReady else { return nil }
-            let day = DayKey(ticket.occurrence, calendar: calendar) == DayKey(now, calendar: calendar) ? "" : "\(WakeText.shortDay(DayKey(ticket.occurrence, calendar: calendar).weekday)) "
+            let day = DayKey(ticket.occurrence, calendar: calendar) == DayKey(now, calendar: calendar) ? "" : "\(dayInline(ticket.occurrence, now, calendar)) "
             if ticket.windowMinutes == 0 { return WakeLine("Bereit. Weckt dich \(day)um \(WakeText.clock(ticket.occurrence, calendar: calendar)).", .good) }
             return WakeLine("Bereit. Weckt dich \(day)ab \(WakeText.clock(ticket.opens, calendar: calendar)), wenn du dich bewegst.", .good)
         case .idle:

@@ -65,7 +65,7 @@ struct WeckerPage: View {
     private func words(_ symbol: String?, _ text: String, _ color: Color) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
-            Text(text).fixedSize(horizontal: false, vertical: true)
+            WeckerText(text).fixedSize(horizontal: false, vertical: true)
         }
         .font(.footnote.weight(.medium)).foregroundStyle(color)
     }

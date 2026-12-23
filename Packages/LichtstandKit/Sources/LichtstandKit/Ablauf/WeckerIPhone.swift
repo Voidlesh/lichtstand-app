@@ -109,8 +109,9 @@ public final class PhoneWaker {
                 // Holt fehlende alte Wecker zurück und nimmt danach die neuen wieder weg. Ohne bekannten alten Stand bleibt alles, wie es ist.
                 var isRestored = false
                 if knowledge != .unknown { isRestored = (try? await reconcile(old, includingBusy: false)) != nil }
-                evaluate()
+                status = currentStatus()
                 problem = reason + " " + consequence(isRestored: isRestored)
+                onChange()
                 return false
             }
             record = new; knowledge = .known

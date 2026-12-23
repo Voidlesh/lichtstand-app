@@ -342,4 +342,13 @@ public enum Format {
 public extension WakeTone {
     var color: Color { switch self { case .good: Theme.good; case .soft: Theme.textSoft; case .hint: Theme.load; case .warn: Theme.attention } }
 }
+
+/// Text zum Wecker, der den Namen der App nie trennt.
+public struct WeckerText: View {
+    let text: String
+    public init(_ text: String) { self.text = text }
+    public var body: some View {
+        Text(text.replacingOccurrences(of: "Lichtstand", with: "Lichtstand".map(String.init).joined(separator: "\u{2060}"))).accessibilityLabel(text)
+    }
+}
 #endif
