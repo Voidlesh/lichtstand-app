@@ -28,6 +28,16 @@ import Testing
         let none = StrengthMath.progress(for: "plank", in: [a]); #expect(none.bestOneRepMax == nil && none.lastSets.isEmpty)
     }
 
+    /// Das iPhone und die Uhr beginnen eine Routine mit den Werten vom letzten Mal.
+    @Test func vorlageMitLetztenWerten() {
+        let template = ExerciseBlock(exerciseID: "barbell-back-squat", sets: [StrengthSet(kind: .warmup, reps: 10), StrengthSet(reps: 5), StrengthSet(reps: 5)], restSeconds: 90)
+        let filled = StrengthMath.filled(Routine(name: "Beine", blocks: [template]), from: [session(DayKey(number: lastDay.number - 7), sets: 1, weight: 90), session(sets: 1, weight: 100, reps: 6)]).blocks[0]
+        // Aufwärmen und der zweite Arbeitssatz haben kein Gegenstück und bleiben, wie sie sind.
+        #expect(filled.sets.map(\.weightKg) == [0, 100, 0] && filled.sets.map(\.reps) == [10, 6, 5])
+        #expect(filled.id == template.id && filled.sets.map(\.id) == template.sets.map(\.id) && filled.restSeconds == 90 && !filled.sets.contains(where: \.done))
+        #expect(StrengthMath.filled(template, from: []) == template)
+    }
+
     @Test func wochensaetzeUndErholung() {
         let s = run(history(20), strength: [session(DayKey(number: lastDay.number - 1), sets: 6), session(DayKey(number: lastDay.number - 20), sets: 9)]).strength!
         #expect(s.weeklySets[.quads] == 6 && s.weeklySets[.hamstrings] == 3 && s.weeklySets[.chest] == nil)

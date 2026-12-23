@@ -102,10 +102,11 @@ private struct SetView: View {
 
     private func dial(_ field: Field, _ name: String, _ value: String, _ unit: String) -> some View {
         let isActive = focus == field && !isDimmed
-        return VStack(spacing: 0) {
-            Text(value).font(.figure(30)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
+        return VStack(spacing: -3) {
+            Text(value).font(.figure(28)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
             Text(unit).font(.caption2).foregroundStyle(isActive ? Theme.strength : Theme.textFaint)
         }
+        .padding(.top, 2).padding(.bottom, 5)
         .frame(maxWidth: .infinity, minHeight: 52)
         .background(isActive ? Theme.card : Theme.page, in: .rect(cornerRadius: 16, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(isActive ? Theme.strength : Theme.line, lineWidth: isActive ? 2 : 1) }
@@ -147,7 +148,7 @@ private struct RestView: View {
                     Button { runner.extendRest(by: -15) } label: { Text("−15").frame(maxWidth: .infinity) }.accessibilityLabel("Pause 15 Sekunden kürzer")
                     Button { runner.extendRest(by: 15) } label: { Text("+15").frame(maxWidth: .infinity) }.accessibilityLabel("Pause 15 Sekunden länger")
                     Button { runner.cancelRest() } label: { Image(systemName: "forward.fill").frame(maxWidth: .infinity) }.accessibilityLabel("Pause überspringen")
-                }.buttonStyle(.glass)
+                }.softButton()
             }
         }.padding(.horizontal, Theme.Space.s)
     }

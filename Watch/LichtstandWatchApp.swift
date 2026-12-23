@@ -11,7 +11,7 @@ struct LichtstandWatchApp: App {
             WatchRootView()
                 .environment(delegate.model)
                 .environment(delegate.runner)
-                .tint(Theme.accent)
+                .tint(Theme.cardStrong)      // Schließen-Knopf der Blätter: weißes Kreuz auf Graphit
         }
         .backgroundTask(.watchConnectivity) { await delegate.model.receiveInBackground() }
     }

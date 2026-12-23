@@ -371,7 +371,7 @@ private struct EssenZustimmung: View {
             .foregroundStyle(Theme.text)
             Text("Gesundheitswerte, Journal und Profil werden dabei nicht gesendet. Achte darauf, was sonst auf dem Foto zu sehen ist. Lichtstand speichert das Foto nicht. Anthropic kann Anfragen speichern, bei Opus 5.6 sind 30 Tage vorgeschrieben. Die Kosten rechnet Anthropic über deinen Schlüssel ab, eingestellt ist \(model.name). Du kannst die Zustimmung auf dieser Seite jederzeit zurücknehmen.")
                 .foregroundStyle(Theme.textSoft)
-            Link("Datenschutz bei Anthropic", destination: URL(string: "https://www.anthropic.com/legal/privacy")!)
+            Link("Datenschutz bei Anthropic", destination: URL(string: "https://www.anthropic.com/legal/privacy")!).tint(Theme.accent)
             Button(action: accept) { Text("Zustimmen") }.buttonStyle(.main)
             Button(action: decline) { Text("Anderen Anbieter wählen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity) }.buttonStyle(TextButtonStyle())
         }

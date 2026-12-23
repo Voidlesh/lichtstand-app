@@ -70,8 +70,10 @@ enum RegelCoach {
     }
 
     private static func training(_ model: AppModel) -> String {
+        let isOverdone = model.output.training?.phase == .overreaching
         guard let load = model.today?.load else {
-            return missing(model, "Für heute gibt es noch keinen Zielbereich. Er entsteht aus deiner Erholung und deinen letzten Belastungen, sobald Pulswerte von heute da sind.")
+            let reason = missing(model, "Für heute gibt es noch keinen Zielbereich. Er entsteht aus deiner Erholung und deinen letzten Belastungen, sobald Pulswerte von heute da sind.")
+            return ([reason] + planned(model, isCareful: isOverdone)).joined(separator: "\n\n")
         }
         // Mit den angezeigten Zahlen rechnen, damit die Abstände dazu passen.
         let score = whole(load.score), low = whole(load.targetLow), high = whole(load.targetHigh)
@@ -84,6 +86,8 @@ enum RegelCoach {
         }
         if load.isLimitOnly {
             lines.append(score < high ? "Ein Spaziergang oder lockere Bewegung ist in Ordnung, mehr muss heute nicht sein." : "Für heute reicht es.")
+        } else if isOverdone, score < high {
+            lines.append("Deine letzten 7 Tage waren aber deutlich härter als gewohnt. Halte es heute locker, auch wenn im Bereich noch Platz ist.")
         } else if score < low {
             lines.append("Bis zum Anfang des Bereichs \(low - score == 1 ? "fehlt" : "fehlen") \(points(low - score)). Da ist Platz für Training.")
         } else if score < high {
@@ -99,15 +103,22 @@ enum RegelCoach {
         } else {
             lines.append("Deine Erholung von heute fehlt, der Bereich ist deshalb ungenauer.")
         }
-        let units = model.plannedUnits(on: .today), completed = model.completedUnits(on: .today)
-        let remaining = units.filter { !completed.contains($0.id) }.map { "\($0.title), \($0.targetMinutes) Min." }
-        let done = units.filter { completed.contains($0.id) }.map(\.title)
-        if !done.isEmpty { lines.append("Aus deinem Plan schon erledigt: \(done.joined(separator: ", ")).") }
-        if !remaining.isEmpty, load.isLimitOnly {
-            lines.append("Im Plan steht noch:\n" + remaining.map { "• \($0)" }.joined(separator: "\n") + "\nVerschiebe es besser oder mach nur eine lockere, kurze Fassung.")
-        } else if !remaining.isEmpty { lines.append("\(done.isEmpty ? "Im Plan steht heute" : "Im Plan noch offen"):\n" + remaining.map { "• \($0)" }.joined(separator: "\n")) }
+        lines += planned(model, isCareful: load.isLimitOnly || isOverdone || score >= high)
         lines.append("Bei Schmerzen oder wenn du dich krank fühlst, mach Pause, egal was die Zahlen sagen.")
         return lines.joined(separator: "\n\n")
+    }
+
+    /// Einheiten von heute. `isCareful` rät zum Verschieben oder zu einer lockeren Fassung.
+    private static func planned(_ model: AppModel, isCareful: Bool) -> [String] {
+        let units = model.plannedUnits(on: .today), completed = model.completedUnits(on: .today)
+        let remaining = units.filter { !completed.contains($0.id) }.map { "• \($0.title), \($0.targetMinutes) Min." }
+        let done = units.filter { completed.contains($0.id) }.map(\.title)
+        var lines: [String] = []
+        if !done.isEmpty { lines.append("Aus deinem Plan schon erledigt: \(done.joined(separator: ", ")).") }
+        if !remaining.isEmpty {
+            lines.append("\(done.isEmpty ? "Im Plan steht heute" : "Im Plan noch offen"):\n" + remaining.joined(separator: "\n") + (isCareful ? "\nVerschiebe es besser oder mach nur eine lockere, kurze Fassung." : ""))
+        }
+        return lines
     }
 
     static func recovery(_ model: AppModel, on day: DayKey = .today) -> String {

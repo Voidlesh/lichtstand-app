@@ -94,7 +94,7 @@ struct KraftBlockKarte: View {
 
     private func row(_ set: StrengthSet) -> some View {
         KraftSatzZeile(
-            set: binding(set), number: number(of: set), previous: TrainingSets.previous(for: set, in: block.sets, last: last),
+            set: binding(set), number: number(of: set), previous: StrengthMath.previous(for: set, in: block.sets, last: last),
             isTimed: isTimed, isLive: isLive, focus: focus,
             toggle: { perform(.toggle(set.id)) },
             remove: { block.sets.removeAll { $0.id == set.id } })

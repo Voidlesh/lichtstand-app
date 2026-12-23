@@ -25,6 +25,30 @@ public enum StrengthMath {
         return ExerciseProgress(exerciseID: exerciseID, bestOneRepMax: strength.map(\.value).max(), oneRepMaxCurve: strength, volumeCurve: volume, lastSets: last)
     }
 
+    /// Der passende Satz vom letzten Mal: gleiche Art, gleiche Stelle.
+    public static func previous(for set: StrengthSet, in sets: [StrengthSet], last: [StrengthSet]) -> StrengthSet? {
+        let same = sets.filter { $0.kind == set.kind }, before = last.filter { $0.kind == set.kind }
+        guard let index = same.firstIndex(where: { $0.id == set.id }), index < before.count else { return nil }
+        return before[index]
+    }
+
+    /// Vorlage mit den Gewichten und Wiederholungen vom letzten Mal, Satzart für Satzart. Kennungen und Pausen bleiben.
+    public static func filled(_ block: ExerciseBlock, from sessions: [StrengthSession]) -> ExerciseBlock {
+        let last = progress(for: block.exerciseID, in: sessions).lastSets
+        var result = block
+        for i in block.sets.indices {
+            result.sets[i].done = false
+            guard let before = previous(for: block.sets[i], in: block.sets, last: last) else { continue }
+            result.sets[i].weightKg = before.weightKg; result.sets[i].reps = before.reps; result.sets[i].seconds = before.seconds ?? block.sets[i].seconds
+        }
+        return result
+    }
+    public static func filled(_ routine: Routine, from sessions: [StrengthSession]) -> Routine {
+        var result = routine
+        result.blocks = routine.blocks.map { filled($0, from: sessions) }
+        return result
+    }
+
     /// Scheiben je Seite, schwerste zuerst. `available` sind die vorhandenen Größen, jede beliebig oft.
     /// Geht das Gewicht nicht genau auf, kommt die nächstkleinere mögliche Beladung heraus.
     public static func plates(for total: Double, bar: Double, available: [Double]) -> [Double] {

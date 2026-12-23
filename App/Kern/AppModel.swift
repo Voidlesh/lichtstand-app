@@ -180,7 +180,9 @@ final class AppModel {
         guard run == computeRun else { return }
         records = merged; output = result
         let snapshot = Snapshot(output: result, day: .today, record: merged[.today], profile: input.profile, now: now, isDemo: isDemo)
-        SnapshotPublisher.publish(snapshot, routines: data.routines, exercises: exercises,
+        // Mit den Gewichten vom letzten Mal, sonst müsste man sie auf der Uhr jedes Mal neu eindrehen.
+        let routines = data.routines.map { StrengthMath.filled($0, from: input.strength) }
+        SnapshotPublisher.publish(snapshot, routines: routines, exercises: exercises,
                                   maxHeartRate: HeartZones.maxHeartRate(profile: input.profile, workouts: allWorkouts, on: now))
     }
 

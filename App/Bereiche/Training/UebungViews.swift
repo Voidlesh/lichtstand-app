@@ -218,7 +218,7 @@ struct EigeneUebungView: View {
             Section("Ausführung") { TextField("Worauf willst du achten?", text: $hint, axis: .vertical) }.listRowBackground(Theme.card)
             if let problem { Text(problem).font(.footnote).foregroundStyle(Theme.attention).listRowBackground(Color.clear) }
         }
-        .scrollContentBackground(.hidden)
+        .scrollContentBackground(.hidden).tint(Theme.accent)
         .trainingScreen()
         .navigationTitle(existing == nil ? "Eigene Übung" : "Übung bearbeiten").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: save).disabled(problem != nil) } }

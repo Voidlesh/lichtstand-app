@@ -25,7 +25,7 @@ enum Pruefansicht {
     static func sampleState() -> PhoneState {
         let demo = DemoData.make(days: 60), now = DemoData.clock(), profile = demo.input.profile
         let snapshot = Snapshot(output: Engine.run(demo.input, now: now), day: .today, record: demo.input.records[.today], profile: profile, now: now, isDemo: isDemo)
-        return PhoneState(snapshot: snapshot, routines: demo.routines, exercises: ExerciseLibrary.all, maxHeartRate: 190)
+        return PhoneState(snapshot: snapshot, routines: demo.routines.map { StrengthMath.filled($0, from: demo.input.strength) }, exercises: ExerciseLibrary.all, maxHeartRate: 190)
     }
 }
 #endif

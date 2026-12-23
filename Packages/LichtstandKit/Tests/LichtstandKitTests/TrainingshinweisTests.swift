@@ -57,5 +57,14 @@ import Testing
     @Test func belastungNurEinmal() {
         let known = Briefing(id: "x", topic: .load, title: "Belastung im Ziel", text: "", date: at(lastDay, 18))
         #expect(!hint(report(recovery: 74, score: 55, briefings: [known]), units: [unit()])!.text.contains("Belastung"))
+        #expect(hint(report(recovery: 74, score: 78, briefings: [known]), units: [unit()])!.text.contains("Deine Belastung liegt schon über deinem Zielbereich. Trainier locker"))
+    }
+
+    /// Ist der Bereich schon erreicht, rät auch der Assistent nur noch zu etwas Lockerem.
+    @Test func zielbereichErreicht() {
+        let open = hint(report(recovery: 74, score: 55), units: [unit()])!
+        #expect(open.title == "Dein Training für heute" && !open.text.contains("passt gut") && open.text.hasSuffix("Halte es deshalb eher locker."))
+        let free = hint(report(recovery: 74, score: 55))!
+        #expect(free.title == "Dein Zielbereich ist erreicht" && free.text.hasSuffix("Mehr als etwas Lockeres braucht es nicht."))
     }
 }

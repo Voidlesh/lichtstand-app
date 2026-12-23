@@ -175,13 +175,9 @@ extension AppModel {
 
     /// Sätze einer Vorlage mit den Werten vom letzten Mal füllen, Satzart für Satzart.
     func prefilled(_ block: ExerciseBlock) -> ExerciseBlock {
-        let last = progress(block.exerciseID).lastSets
-        var fresh = block
+        var fresh = StrengthMath.filled(block, from: finishedSessions)
         fresh.id = UUID()
-        fresh.sets = block.sets.map { set in
-            let previous = TrainingSets.previous(for: set, in: block.sets, last: last)
-            return StrengthSet(kind: set.kind, weightKg: previous?.weightKg ?? set.weightKg, reps: previous?.reps ?? set.reps, seconds: previous?.seconds ?? set.seconds)
-        }
+        for i in fresh.sets.indices { fresh.sets[i].id = UUID() }
         return fresh
     }
 
@@ -304,12 +300,6 @@ enum TrainingSets {
     /// Erledigte Sätze ohne Aufwärmen.
     static func counted(_ blocks: [ExerciseBlock], exerciseID: String) -> [StrengthSet] {
         blocks.filter { $0.exerciseID == exerciseID }.flatMap(\.sets).filter { $0.done && $0.kind != .warmup }
-    }
-    /// Der passende Satz vom letzten Mal: gleiche Art, gleiche Stelle.
-    static func previous(for set: StrengthSet, in sets: [StrengthSet], last: [StrengthSet]) -> StrengthSet? {
-        let same = sets.filter { $0.kind == set.kind }, before = last.filter { $0.kind == set.kind }
-        guard let index = same.firstIndex(where: { $0.id == set.id }), index < before.count else { return nil }
-        return before[index]
     }
     static func isTimed(_ block: ExerciseBlock, _ exercise: Exercise?) -> Bool { exercise?.isTimed ?? block.sets.contains { $0.seconds != nil } }
 }

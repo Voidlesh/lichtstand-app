@@ -25,6 +25,9 @@ extension View {
     func mainButton(_ color: Color = Theme.selected) -> some View {
         buttonStyle(.glassProminent).tint(color).foregroundStyle(Theme.onAccent)
     }
+
+    /// Nebenhandlung: neutrales Glas.
+    func softButton() -> some View { buttonStyle(.glass).tint(Theme.text) }
 }
 
 /// Ring ohne eigene Bewegung, für Werte, die sich beim Drehen der Krone sofort ändern.

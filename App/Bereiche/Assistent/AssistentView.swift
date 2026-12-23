@@ -378,7 +378,7 @@ struct ClaudeZustimmung: View {
             .foregroundStyle(Theme.text)
             Text("Name und Geburtsdatum werden nicht gesendet. Anthropic kann Anfragen speichern, bei Opus 5.6 sind 30 Tage vorgeschrieben. Die Kosten rechnet Anthropic über deinen Schlüssel ab, eingestellt ist \(model.name). Du kannst die Zustimmung jederzeit in den Einstellungen zurücknehmen.")
                 .foregroundStyle(Theme.textSoft)
-            Link("Datenschutz bei Anthropic", destination: URL(string: "https://www.anthropic.com/legal/privacy")!)
+            Link("Datenschutz bei Anthropic", destination: URL(string: "https://www.anthropic.com/legal/privacy")!).tint(Theme.accent)
             Button("Zustimmen", action: accept).buttonStyle(.main)
             Button(action: decline) { Text("Anderen Anbieter wählen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }.buttonStyle(TextButtonStyle())
         }

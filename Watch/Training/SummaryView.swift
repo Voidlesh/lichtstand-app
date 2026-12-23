@@ -98,7 +98,7 @@ private struct EffortView: View {
             .accessibilityValue("\(level) von 10, \(WatchText.effort(level))")
             .accessibilityAdjustableAction { value = min(max(Double(level) + ($0 == .increment ? 1 : -1), 1), 10) }
             HStack(spacing: 6) {
-                Button { onClose(nil) } label: { Text("Ohne").frame(maxWidth: .infinity) }.buttonStyle(.glass).accessibilityLabel("Ohne Angabe schließen")
+                Button { onClose(nil) } label: { Text("Ohne").frame(maxWidth: .infinity) }.softButton().accessibilityLabel("Ohne Angabe schließen")
                 Button { onClose(Double(level)) } label: { Text("Sichern").frame(maxWidth: .infinity) }.mainButton()
             }
         }
@@ -120,7 +120,7 @@ struct UnsavedView: View {
                 WatchNote(symbol: "exclamationmark.triangle.fill", title: "Noch nicht gesichert", text: "Apple Health hat das Training nicht angenommen: \(reason)", color: Theme.attention)
                 Button { Task { await runner.retrySaving() } } label: { Text("Erneut sichern").frame(maxWidth: .infinity) }
                     .mainButton()
-                Button { isAsking = true } label: { Text("Verwerfen").frame(maxWidth: .infinity) }.buttonStyle(.glass)
+                Button { isAsking = true } label: { Text("Verwerfen").frame(maxWidth: .infinity) }.softButton()
             }.padding(.horizontal, Theme.Space.s)
         }
         .background { NightGlow(color: Theme.attention) }
