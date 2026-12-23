@@ -34,7 +34,8 @@ kit=Packages/LichtstandKit/Sources/LichtstandKit
 locked=(Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten KomplikationAnsichten App/Bereiche/Assistent
         App/Kern/{Reminders,SnapshotPublisher,PhoneLink,BackgroundRefresh}.swift
         "$kit"/Modelle/{Austausch,Koerperdaten}.swift "$kit"/Berichte/Berichte.swift "$kit"/Rechnung/{Engine,Hinweise,Kurzstand}.swift)
-hits=$(grep -rnE '\b(Cycle[A-Z]|Zyklus[A-Z])|\.cycle\b' "${locked[@]}" --include='*.swift' | grep -vE 'figure\.(outdoor|indoor)\.cycle')
+# Die beiden Symbolnamen werden vor der Suche entfernt, der Rest der Zeile zählt.
+hits=$(grep -rnE '' "${locked[@]}" --include='*.swift' | sed -E 's/figure\.(outdoor|indoor)\.cycle//g' | grep -E '\b(Cycle[A-Z]|Zyklus[A-Z])|\.cycle\b')
 [ -n "$hits" ] && report "Zyklusdaten außerhalb des geschützten Bereichs. Lösung: Zyklusdaten bleiben im Zykluskalender und gehen nie an Coach, Widgets, Uhr, Mitteilungen oder Austausch." "$hits"
 
 if command -v swiftc >/dev/null; then
