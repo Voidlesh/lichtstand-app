@@ -37,6 +37,7 @@ import Testing
         #expect(PlanMatching.completedUnits([handball], workouts: [workout(.football)]) == [handball.id])
         #expect(PlanMatching.completedUnits([football], workouts: [other("Basketball")]) == [football.id])
         #expect(PlanMatching.completedUnits([volleyball], workouts: [workout(.handball)]) == [volleyball.id])
+        for title in ["Hockey", "Rugby", "American Football"] { #expect(PlanMatching.completedUnits([football], workouts: [other(title)]) == [football.id]) }
         // Genaue Art geht vor, andere Sportarten zählen nicht.
         #expect(PlanMatching.completedUnits([handball, football], workouts: [workout(.football)]) == [football.id])
         #expect(PlanMatching.completedUnits([football], workouts: [other("Klettern"), workout(.tennis), workout(.running)]) == [])

@@ -60,7 +60,7 @@ Die Grenzen sind eigene Festlegungen.
 - **Defizit:** ein Achtel des Schlafdefizits, höchstens 45 Min. Mehr lässt sich in einer Nacht kaum nachholen.
 - **Nickerchen:** die Hälfte, höchstens 45 Min.
 
-**Schlafdefizit:** Summe aus Bedarf minus Schlaf über 14 Nächte. Jede Nacht zählt 15 % weniger als die folgende. Je Nacht gehen höchstens 5 Std. Fehlschlaf und 1 Std. Überschuss ein. Nicht gemessene Nächte zählen nicht.
+**Schlafdefizit:** Summe aus Grundbedarf minus Schlaf (Nacht und Nickerchen) über 14 Nächte. Jede Nacht zählt 15 % weniger als die folgende. Je Nacht gehen höchstens 5 Std. Fehlschlaf und 1 Std. Überschuss ein. Nicht gemessene Nächte zählen nicht.
 
 ### Empfohlene Bettzeit
 
@@ -178,8 +178,8 @@ Wird jeden Montag aus den 28 Tagen davor berechnet. Nötig: Geburtsdatum, 18 Jah
 | Schlafdauer (Std.) | 4→1,45 · 5→1,29 · 6→1,13 · 7→1 · 7,5→0,97 · 8→0,96 · 8,5→0,97 · 9→1 · 9,5→1,12 · 10→1,30, angelehnt an [Cappuccio 2010](https://pubmed.ncbi.nlm.nih.gov/20469800/) | 7 | 2,5 J. |
 | Schlafregelmäßigkeit (SRI) | 41→1,53 · 60→1 · 75→0,90 [Q: [Cribb 2023](https://pubmed.ncbi.nlm.nih.gov/37995126/)] | 60 | 3 J. |
 | Schritte am Tag | 3553→1 · 5801→0,60 · 7842→0,55 · 10 901→0,47 [Q: [Paluch 2022](https://pubmed.ncbi.nlm.nih.gov/35247352/)] | 8000, ab 60 Jahren 6000 | 2,5 J. |
-| Moderate Bewegung (Min./Woche) | 0→1 · 75→0,80 · 225→0,69 · 375→0,63 · 600→0,61 [Q: [Arem 2015](https://pubmed.ncbi.nlm.nih.gov/25844730/)] | 150 | 2 J. |
-| Intensive Bewegung (Min./Woche) | 2,2→1 · 15→0,82 · 54→0,64 [Q: [Ahmadi 2022](https://pubmed.ncbi.nlm.nih.gov/36302460/)] | 15 | 2 J. |
+| Moderate Bewegung (Min./Woche)¹ | 0→1 · 75→0,80 · 225→0,69 · 375→0,63 · 600→0,61 [Q: [Arem 2015](https://pubmed.ncbi.nlm.nih.gov/25844730/)] | 150 | 2 J. |
+| Intensive Bewegung (Min./Woche)¹ | 2,2→1 · 15→0,82 · 54→0,64 [Q: [Ahmadi 2022](https://pubmed.ncbi.nlm.nih.gov/36302460/)] | 15 | 2 J. |
 | Krafttraining (Min./Woche) | 0→1 · 30 bis 60→0,85 · 140→0,90, angelehnt an [Momma 2022](https://pubmed.ncbi.nlm.nih.gov/35228201/) | 10 | 1,5 J. |
 | VO₂max | 0,87 je 3,5 ml/kg/min über dem Median [Q: [Kodama 2009](https://pubmed.ncbi.nlm.nih.gov/19454641/)] | [Median nach Alter und Geschlecht](https://pmc.ncbi.nlm.nih.gov/articles/PMC4919021/) [Q] | 4 J. |
 | Ruhepuls | 1,09 je 10 S/min [Q: [Zhang 2016](https://pubmed.ncbi.nlm.nih.gov/26598376/)] | 62 | 2,5 J. |
@@ -187,6 +187,8 @@ Wird jeden Montag aus den 28 Tagen davor berechnet. Nötig: Geburtsdatum, 18 Jah
 | Magermasse, falls kein Körperfett vorliegt | 1 Jahr je kg/m² unter 17 (m), 15 (w), 16 (offen); eigene Festlegung | an der Grenze | 2 J. |
 | Alkohol (g/Woche) | Lebensjahre direkt: 100→0 · 150→0,5 · 275→1,5 · 425→4,5, angelehnt an [Wood 2018](https://pubmed.ncbi.nlm.nih.gov/29676281/); 1 Glas = 12 g | 100 | 4,5 J. |
 | Rauchen (Zigaretten/Tag) | 0,5→1,64 · 5→1,87 [Q: [Inoue-Choi 2017](https://pubmed.ncbi.nlm.nih.gov/27918784/)] · 20→2,85, angelehnt an [Jha 2013](https://pubmed.ncbi.nlm.nih.gov/23343063/) | 0 | 6 J. |
+
+¹ Im Training zählen Zone 2 und 3 als moderat, Zone 4 und 5 als intensiv; im Alltag 40 bis 69 % und ab 70 % der Pulsreserve.
 
 Der [Schlafregelmäßigkeitsindex](https://pubmed.ncbi.nlm.nih.gov/28607474/) vergleicht, ob du zur gleichen Uhrzeit an zwei Folgetagen schläfst oder wach bist (100 = immer gleich).
 

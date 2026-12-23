@@ -8,7 +8,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
     case restingHeartRate, hrv, walkingHeartRate, bloodPressure, vo2Max
     case sleepDuration, respiratoryRate, oxygenSaturation, wristTemperature
     case steps, distance, walkingSpeed, exerciseMinutes, activeEnergy, standHours, daylight
-    case weight, bodyFat, bloodGlucose
+    case weight, bodyFat, leanMass, bloodGlucose
 
     /// Karten der Verlaufsliste. Die Reihenfolge der Werte folgt der Aufzählung oben.
     enum Group: String, CaseIterable, Identifiable {
@@ -23,7 +23,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         case .restingHeartRate, .hrv, .walkingHeartRate, .bloodPressure, .vo2Max: .heart
         case .sleepDuration, .respiratoryRate, .oxygenSaturation, .wristTemperature: .night
         case .steps, .distance, .walkingSpeed, .exerciseMinutes, .activeEnergy, .standHours, .daylight: .movement
-        case .weight, .bodyFat, .bloodGlucose: .body
+        case .weight, .bodyFat, .leanMass, .bloodGlucose: .body
         }
     }
 
@@ -46,6 +46,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         case .vo2Max: "VO₂max"
         case .weight: "Gewicht"
         case .bodyFat: "Körperfett"
+        case .leanMass: "Magermasse"
         case .respiratoryRate: "Atemfrequenz"
         case .oxygenSaturation: "Sauerstoffsättigung"
         case .wristTemperature: "Handgelenktemperatur"
@@ -85,6 +86,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         case .vo2Max: "lungs.fill"
         case .weight: "scalemass.fill"
         case .bodyFat: "percent"
+        case .leanMass: "figure.arms.open"
         case .respiratoryRate: "wind"
         case .oxygenSaturation: "drop.fill"
         case .wristTemperature: "thermometer.medium"
@@ -104,7 +106,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .sleepScore, .sleepDuration, .respiratoryRate, .oxygenSaturation, .wristTemperature: Theme.sleep
         case .recovery, .energy, .hrv, .restingHeartRate, .walkingHeartRate, .bloodPressure, .daylight: Theme.recovery
-        case .load, .stress, .steps, .vo2Max, .weight, .bodyFat, .distance, .walkingSpeed, .exerciseMinutes, .activeEnergy, .standHours, .bloodGlucose: Theme.load
+        case .load, .stress, .steps, .vo2Max, .weight, .bodyFat, .leanMass, .distance, .walkingSpeed, .exerciseMinutes, .activeEnergy, .standHours, .bloodGlucose: Theme.load
         }
     }
 
@@ -112,7 +114,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .sleepScore, .recovery, .energy, .hrv, .steps, .vo2Max, .oxygenSaturation, .distance, .walkingSpeed, .exerciseMinutes, .standHours, .daylight: .higher
         case .stress, .restingHeartRate, .walkingHeartRate: .lower
-        case .load, .sleepDuration, .weight, .bodyFat, .respiratoryRate, .wristTemperature, .activeEnergy, .bloodPressure, .bloodGlucose: .none
+        case .load, .sleepDuration, .weight, .bodyFat, .leanMass, .respiratoryRate, .wristTemperature, .activeEnergy, .bloodPressure, .bloodGlucose: .none
         }
     }
 
@@ -147,6 +149,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         case .vo2Max: "Schätzung deiner Ausdauer durch die Apple Watch. Sie entsteht bei Läufen, Wanderungen und zügigem Gehen im Freien."
         case .weight: "Dein Gewicht aus Apple Health. Einzelne Tage schwanken durch Wasser und Essen, achte auf die Linie."
         case .bodyFat: "Körperfettanteil aus Apple Health, meist von einer Waage gemessen."
+        case .leanMass: "Alles außer Fett: Muskeln, Knochen, Organe und Wasser. Waagen schätzen den Wert nur grob."
         case .respiratoryRate: "Atemzüge pro Minute im Schlaf. Der Wert ist normalerweise sehr stabil."
         case .oxygenSaturation: "Wie viel Prozent deines roten Blutfarbstoffs im Schlaf Sauerstoff tragen."
         case .wristTemperature: "Temperatur am Handgelenk im Schlaf. Aussagekräftig ist die Abweichung von deinen üblichen Nächten."
@@ -165,7 +168,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
     /// Was nötig ist, damit Werte entstehen.
     var missingHint: String {
         switch self {
-        case .weight, .bodyFat: "Trage den Wert in Apple Health ein oder verbinde eine Waage, dann erscheint er hier."
+        case .weight, .bodyFat, .leanMass: "Trage den Wert in Apple Health ein oder verbinde eine Waage, dann erscheint er hier."
         case .vo2Max: "Die Apple Watch schätzt den Wert bei Läufen, Wanderungen und zügigem Gehen im Freien."
         case .bloodPressure, .bloodGlucose: "Trage deine Messungen in Apple Health ein oder verbinde ein Messgerät, dann erscheint hier der Verlauf."
         case .distance, .walkingSpeed: "Der Wert kommt vom iPhone oder der Apple Watch, wenn du unterwegs bist. Prüfe, ob Lichtstand ihn in Apple Health lesen darf."
@@ -195,6 +198,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         case .vo2Max: return record?.vo2Max
         case .weight: return record?.weightKg
         case .bodyFat: return record?.bodyFat.map { $0 * 100 }
+        case .leanMass: return record?.leanMassKg
         case .respiratoryRate: return record?.respiratoryRate
         case .oxygenSaturation: return record?.oxygenSaturation.map { $0 * 100 }
         case .wristTemperature: return record?.wristTemperature
@@ -219,7 +223,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
 
     private var digits: Int {
         switch self {
-        case .weight, .bodyFat, .respiratoryRate, .vo2Max, .oxygenSaturation, .distance, .walkingSpeed: 1
+        case .weight, .bodyFat, .leanMass, .respiratoryRate, .vo2Max, .oxygenSaturation, .distance, .walkingSpeed: 1
         case .wristTemperature: 2
         default: 0
         }
@@ -231,7 +235,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         case .hrv: " ms"
         case .restingHeartRate, .walkingHeartRate: " S/min"
         case .vo2Max: " ml/kg/min"
-        case .weight: " kg"
+        case .weight, .leanMass: " kg"
         case .bodyFat, .oxygenSaturation: " %"
         case .respiratoryRate: " /min"
         case .wristTemperature: " °C"
@@ -284,7 +288,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         case .restingHeartRate: 0.5
         case .sleepDuration: 5.0 / 60
         case .steps: 200
-        case .vo2Max, .weight, .bodyFat, .respiratoryRate, .oxygenSaturation: 0.2
+        case .vo2Max, .weight, .bodyFat, .leanMass, .respiratoryRate, .oxygenSaturation: 0.2
         case .wristTemperature: 0.05
         case .walkingHeartRate: 0.5
         case .bloodPressure, .bloodGlucose, .exerciseMinutes: 1

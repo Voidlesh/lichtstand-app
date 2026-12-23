@@ -215,6 +215,7 @@ private struct DatenAbschnitt: View {
         CoachGespraech.shared.reset()
         router.sheet = nil; router.section = .heute
         Reminders.cancelAll()
+        KraftMitteilung.cancel(); KraftAnzeige.end(except: nil)
         Task { await app.eraseAll() }
     }
 }

@@ -35,11 +35,11 @@ public enum PlanMatching {
         return completed
     }
 
-    /// Basketball und Volleyball haben keine eigene Art, sie stehen als „Sonstiges“ mit ihrem Namen im Titel.
+    /// Die übrigen Ballsportarten haben keine eigene Art, sie stehen als „Sonstiges“ mit ihrem Namen im Titel.
     private static func isBallSport(_ kind: WorkoutKind, _ title: String?) -> Bool {
         if kind == .handball || kind == .football { return true }
         let name = title?.lowercased() ?? ""
-        return kind == .other && ["basketball", "volleyball"].contains { name.contains($0) }
+        return kind == .other && ["basketball", "volleyball", "hockey", "rugby", "american football"].contains { name.contains($0) }
     }
 
     /// Kennungen aller erledigten Einheiten eines Plans. `workouts` liefert die Trainings eines Kalendertages.
