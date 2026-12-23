@@ -119,7 +119,7 @@ enum WatchText {
     static func score(_ value: Double?) -> String { value.map { "\(Int($0.rounded()))" } ?? "–" }
     static func stress(_ value: Double) -> String { value < StressReport.mediumStart ? "Niedrig" : value < StressReport.highStart ? "Mittel" : "Hoch" }
     static func weight(_ kg: Double) -> String { kg.formatted(.number.precision(.fractionLength(0...2)).locale(german)) }
-    static func liters(_ ml: Double) -> String { (ml / 1000).formatted(.number.precision(.fractionLength(0...2)).locale(german)) }
+    static func liters(_ ml: Double) -> String { (ml / 1000).formatted(.number.precision(.fractionLength(1...2)).locale(german)) }
     static func clock(_ seconds: Double) -> String {
         let s = max(0, Int(seconds))
         return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s % 3600 / 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)

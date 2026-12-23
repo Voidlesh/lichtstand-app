@@ -75,7 +75,7 @@ struct RoutinenView: View {
 
 extension AppModel {
     func summary(of routine: Routine) -> String {
-        routine.blocks.isEmpty ? "Noch ohne Übungen" : routine.blocks.map { "\($0.sets.count) × \(exerciseName($0.exerciseID))" }.joined(separator: ", ")
+        routine.blocks.isEmpty ? "Noch ohne Übungen" : routine.blocks.map { "\($0.sets.count)\u{00A0}×\u{00A0}\(exerciseName($0.exerciseID))" }.joined(separator: ", ")
     }
 }
 

@@ -115,16 +115,16 @@ struct TrainingSymbol: View {
 
 /// Zeile mit rundem Symbol, Titel und Unterzeile; Grundform aller Listen im Bereich.
 struct TrainingZeile<Trailing: View>: View {
-    let symbol: String, title: String, detail: String, detailLines: Int?, color: Color, trailing: Trailing
-    init(symbol: String, title: String, detail: String, detailLines: Int? = nil, color: Color = Theme.accent, @ViewBuilder trailing: () -> Trailing = { EmptyView() }) {
-        self.symbol = symbol; self.title = title; self.detail = detail; self.detailLines = detailLines; self.color = color; self.trailing = trailing()
+    let symbol: String, title: String, detail: String, color: Color, trailing: Trailing
+    init(symbol: String, title: String, detail: String, color: Color = Theme.accent, @ViewBuilder trailing: () -> Trailing = { EmptyView() }) {
+        self.symbol = symbol; self.title = title; self.detail = detail; self.color = color; self.trailing = trailing()
     }
     var body: some View {
         HStack(spacing: 14) {
             TrainingSymbol(symbol, color: color)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Theme.textSoft).lineLimit(detailLines) }
+                if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Theme.textSoft) }
             }
             .multilineTextAlignment(.leading)
             // Ein Spacer daneben nähme dem Text die halbe Breite weg.

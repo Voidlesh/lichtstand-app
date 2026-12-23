@@ -40,11 +40,11 @@ public enum StarterPlans {
     public static func all(start: DayKey) -> [TrainingPlan] {
         let monday = start.monday
         return [
-            TrainingPlan(name: "Grundkraft", goal: "In acht Wochen in den Grundübungen stärker werden. Steigere das Gewicht um 2,5 kg, sobald du alle Sätze sauber schaffst. In den Entlastungswochen einen Satz je Übung weniger.",
+            TrainingPlan(name: "Grundkraft", goal: "In den Grundübungen stärker werden. Steigere das Gewicht um 2,5 kg, sobald du alle Sätze sauber schaffst. In den Entlastungswochen einen Satz je Übung weniger.",
                          start: monday, weeks: strength),
-            TrainingPlan(name: "Ballsport Athletik", goal: "Sprungkraft, schnelle Richtungswechsel und stabile Schultern für alle Ballsportarten, neben Teamtraining und Spiel. In Wochen ohne Spiel läufst du stattdessen 30 Minuten locker.",
+            TrainingPlan(name: "Ballsport Athletik", goal: "Sprungkraft, schnelle Richtungswechsel und stabile Schultern, neben Teamtraining und Spiel. In Wochen ohne Spiel läufst du stattdessen 30 Minuten locker.",
                          start: monday, weeks: ballSport),
-            TrainingPlan(name: "Ausdauerbasis", goal: "Acht Wochen ruhige Kilometer. Lockere Läufe so langsam, dass du dich unterhalten kannst.", start: monday, weeks: endurance),
+            TrainingPlan(name: "Ausdauerbasis", goal: "Ruhige Kilometer für eine solide Grundlage. Lockere Läufe so langsam, dass du dich unterhalten kannst.", start: monday, weeks: endurance),
         ]
     }
 

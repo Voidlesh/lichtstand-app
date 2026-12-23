@@ -30,7 +30,7 @@ struct PlaeneView: View {
             TrainingAbschnitt("Vorlagen") {
                 if templates.isEmpty { Text("Es gibt gerade keine Vorlagen.").font(.subheadline).foregroundStyle(Theme.textSoft) }
                 ForEach(templates) { plan in
-                    NavigationLink { PlanVorlageView(template: plan) } label: { row(plan, detail: "\(TrainingText.count(plan.weeks.count, "Woche", "Wochen")). \(plan.goal)") }.buttonStyle(.card)
+                    NavigationLink { PlanVorlageView(template: plan) } label: { row(plan, detail: "\(TrainingText.count(plan.weeks.count, "Woche", "Wochen")). \(firstSentence(plan.goal))") }.buttonStyle(.card)
                 }
             }
         }
@@ -45,8 +45,10 @@ struct PlaeneView: View {
 
     private func row(_ plan: TrainingPlan, detail: String) -> some View {
         let kind = plan.trainingMainKind
-        return TrainingZeile(symbol: kind.trainingSymbol, title: plan.name, detail: detail, detailLines: 3, color: kind.trainingColor) { TrainingPfeil() }.glassCard()
+        return TrainingZeile(symbol: kind.trainingSymbol, title: plan.name, detail: detail, color: kind.trainingColor) { TrainingPfeil() }.glassCard()
     }
+    /// In der Liste reicht der erste Satz, der ganze Text steht in der Vorlage.
+    private func firstSentence(_ text: String) -> String { text.range(of: ". ").map { String(text[..<$0.lowerBound]) + "." } ?? text }
     private func progress(_ plan: TrainingPlan) -> String {
         let units = plan.trainingUnits
         return "\(model.completedUnits(in: plan).count) von \(TrainingText.count(units.count, "Einheit", "Einheiten")) erledigt"

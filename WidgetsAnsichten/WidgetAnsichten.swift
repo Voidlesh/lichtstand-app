@@ -244,7 +244,7 @@ struct WasserView: View {
         return "\(goal) · \(today.isDemo ? "Beispiel" : Format.percent(fraction))"
     }
 
-    private func liters(_ ml: Double) -> String { (ml / 1000).formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "de_DE"))) }
+    private func liters(_ ml: Double) -> String { (ml / 1000).formatted(.number.precision(.fractionLength(1...2)).locale(Locale(identifier: "de_DE"))) }
 }
 
 struct SperrbildschirmView: View {

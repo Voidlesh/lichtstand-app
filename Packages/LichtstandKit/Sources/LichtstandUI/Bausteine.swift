@@ -8,6 +8,7 @@ public struct TextButtonStyle: ButtonStyle {
     public init(alignment: Alignment = .center) { self.alignment = alignment }
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .multilineTextAlignment(alignment == .leading ? .leading : alignment == .trailing ? .trailing : .center)
             .frame(minWidth: 44, minHeight: 44, alignment: alignment)
             .contentShape(.rect)
             .opacity(configuration.isPressed ? 0.55 : 1)

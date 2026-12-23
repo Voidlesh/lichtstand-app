@@ -18,7 +18,9 @@ struct StandEntry: TimelineEntry {
     static func sample(_ now: Date) -> StandEntry {
         let start = DayKey(now).start()
         let energy = [38.0, 62, 84, 80, 71, 66, 58, 49], stress = [12.0, 10, 24, 41, 55, 38, 46, 30]
-        let curve = { (values: [Double]) -> [Sample] in values.enumerated().map { Sample(start.addingTimeInterval(Double($0.offset) * 9000), $0.element) } }
+        // Die Kurve endet jetzt: Unter dem Diagramm steht „Stand“ mit dieser Uhrzeit.
+        let step = max(now.timeIntervalSince(start), 3600) / Double(energy.count - 1)
+        let curve = { (values: [Double]) -> [Sample] in values.enumerated().map { Sample(start.addingTimeInterval(Double($0.offset) * step), $0.element) } }
         return StandEntry(date: now, snapshot: Snapshot(
             day: DayKey(now), updated: now, sleep: 81, recovery: 74, load: 42, targetLow: 45, targetHigh: 65, stress: 30, energy: 49,
             sleepMinutes: 446, needMinutes: 485, energyCurve: curve(energy), stressCurve: curve(stress),
