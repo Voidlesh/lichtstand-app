@@ -25,8 +25,8 @@ enum Briefings {
         }
 
         if let recovery = r.recovery {
-            let limit = r.load.flatMap { $0.isLimitOnly ? Text.number($0.targetHigh) : nil }
-            let range = r.load.map { "\(Text.number($0.targetLow)) bis \(Text.number($0.targetHigh))" }
+            let limit = r.load.flatMap { $0.isLimitOnly ? "\(Text.number($0.targetHigh)) %" : nil }
+            let range = r.load.map { "\(Text.number($0.targetLow)) bis \(Text.number($0.targetHigh)) %" }
             let hrv = recovery.parts.first { $0.id == "hrv" }.map { " Deine Herzfrequenzvariabilität lag bei \($0.valueText)\($0.comparison.map { ", \($0)" } ?? "")." } ?? ""
             var advice = ""
             if let limit {
