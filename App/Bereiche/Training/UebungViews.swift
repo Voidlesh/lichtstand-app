@@ -8,16 +8,7 @@ struct UebungsFilter {
 
     var isActive: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty || muscle != nil || equipment != nil }
 
-    func matches(_ exercises: [Exercise]) -> [Exercise] {
-        let words = query.split(separator: " ").map(String.init)
-        return exercises.filter { exercise in
-            if let muscle, !exercise.primary.contains(muscle), !exercise.secondary.contains(muscle) { return false }
-            if let equipment, exercise.equipment != equipment { return false }
-            let text = ([exercise.name] + exercise.primary.map(\.name)).joined(separator: " ")
-            return words.allSatisfy { text.localizedStandardContains($0) }
-        }
-        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    }
+    func matches(_ search: ExerciseSearch) -> [Exercise] { search.matches(query, muscle: muscle, equipment: equipment) }
 }
 
 /// Durchsuchbare Liste aller Übungen, zuletzt benutzte zuerst. Die Zeilen baut die aufrufende Seite.
@@ -37,7 +28,7 @@ private struct UebungsListe<Row: View>: View {
     }
 
     var body: some View {
-        let matches = filter.matches(model.exercises)
+        let matches = filter.matches(ExerciseSearch(custom: model.data.customExercises))
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: Theme.Space.s) { muscles; devices }
@@ -54,7 +45,7 @@ private struct UebungsListe<Row: View>: View {
             .padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xxl)
         }
         .scrollDismissesKeyboard(.immediately)
-        .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Übung oder Muskel")
+        .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Übung, Muskel oder Gerät")
     }
 
     private var muscles: some View {
@@ -204,7 +195,8 @@ struct EigeneUebungView: View {
     private var cleanName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var problem: String? {
         if cleanName.isEmpty { return "Gib der Übung einen Namen." }
-        if model.exercises.contains(where: { $0.id != existing?.id && $0.name.localizedCaseInsensitiveCompare(cleanName) == .orderedSame }) { return "Eine Übung mit diesem Namen gibt es schon." }
+        // Ein unveränderter Name bleibt erlaubt, auch wenn der Katalog inzwischen eine gleichnamige Übung mitbringt.
+        if cleanName != existing?.name, model.exercises.contains(where: { $0.id != existing?.id && $0.name.localizedCaseInsensitiveCompare(cleanName) == .orderedSame }) { return "Eine Übung mit diesem Namen gibt es schon." }
         return primary.isEmpty ? "Wähle mindestens einen Hauptmuskel." : nil
     }
 
