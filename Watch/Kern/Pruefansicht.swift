@@ -6,7 +6,7 @@ import LichtstandKit
 /// Wirkt nur im Simulator, eine echte Uhr zeigt immer echte Daten.
 enum Pruefansicht {
     /// Zustände rund ums Training, die sonst eine echte Messung brauchen.
-    enum Training: String { case auswahl, lauf, steuerung, satz, pause, uebungen, fertig, anstrengung }
+    enum Training: String { case auswahl, lauf, steuerung, beenden, satz, pause, uebungen, fertig, anstrengung }
 
     private static let name: String? = {
         #if !targetEnvironment(simulator)

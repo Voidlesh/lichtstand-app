@@ -24,7 +24,7 @@ public enum TrainingHint {
             } else {
                 sentences = [Text.sentence(plan), recovery.map { r in
                     "Deine Erholung liegt bei \(Text.number(r.score)) %\(isReached ? "." : r.standing == .good ? ", das passt gut." : ". Steigere dich nur, wenn es sich gut anfühlt.")"
-                }, state, isReached ? "Halte es deshalb eher locker." : nil]
+                }, state, !isReached ? nil : isKnown ? "Dein Zielbereich ist schon erreicht, halte es deshalb eher locker." : "Halte es deshalb eher locker."]
             }
         } else if !units.isEmpty {
             title = "Für heute geschafft"

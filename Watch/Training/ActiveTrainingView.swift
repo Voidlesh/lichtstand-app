@@ -11,7 +11,7 @@ struct ActiveTrainingView: View {
         case controls, main, list
         static var first: Page {
             #if DEBUG
-            if Pruefansicht.training == .steuerung { return .controls }
+            if [.steuerung, .beenden].contains(Pruefansicht.training) { return .controls }
             if Pruefansicht.training == .uebungen { return .list }
             #endif
             return .main
@@ -57,6 +57,9 @@ struct ControlsView: View {
             Button("Verwerfen", role: .destructive) { runner.discard() }
             Button("Weiter trainieren", role: .cancel) { isAsking = false }
         }
+        #if DEBUG
+        .onAppear { if Pruefansicht.training == .beenden { isAsking = true } }
+        #endif
     }
 }
 

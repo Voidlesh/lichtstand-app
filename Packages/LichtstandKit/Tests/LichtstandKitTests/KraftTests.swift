@@ -32,10 +32,14 @@ import Testing
     @Test func vorlageMitLetztenWerten() {
         let template = ExerciseBlock(exerciseID: "barbell-back-squat", sets: [StrengthSet(kind: .warmup, reps: 10), StrengthSet(reps: 5), StrengthSet(reps: 5)], restSeconds: 90)
         let filled = StrengthMath.filled(Routine(name: "Beine", blocks: [template]), from: [session(DayKey(number: lastDay.number - 7), sets: 1, weight: 90), session(sets: 1, weight: 100, reps: 6)]).blocks[0]
-        // Aufwärmen und der zweite Arbeitssatz haben kein Gegenstück und bleiben, wie sie sind.
-        #expect(filled.sets.map(\.weightKg) == [0, 100, 0] && filled.sets.map(\.reps) == [10, 6, 5])
+        // Aufwärmen hat kein Gegenstück und bleibt. Der zweite Arbeitssatz fehlte zuletzt und übernimmt nur das Gewicht.
+        #expect(filled.sets.map(\.weightKg) == [0, 100, 100] && filled.sets.map(\.reps) == [10, 6, 5])
         #expect(filled.id == template.id && filled.sets.map(\.id) == template.sets.map(\.id) && filled.restSeconds == 90 && !filled.sets.contains(where: \.done))
         #expect(StrengthMath.filled(template, from: []) == template)
+        // Leichter geplante Sätze behalten ihr Gewicht.
+        let falling = ExerciseBlock(exerciseID: "barbell-back-squat", sets: [100, 80, 80].map { StrengthSet(weightKg: $0, reps: 5) })
+        #expect(StrengthMath.filled(falling, from: [session(sets: 2, weight: 105)]).sets.map(\.weightKg) == [105, 105, 105])
+        #expect(StrengthMath.filled(falling, from: [session(sets: 1, weight: 105)]).sets.map(\.weightKg) == [105, 80, 80])
     }
 
     @Test func wochensaetzeUndErholung() {

@@ -28,7 +28,7 @@ fotografiere() {
   xcrun simctl shutdown "$watch"      # sonst bremst sie den iPhone-Simulator aus
 }
 normal=$(suche 'Series 11 (42mm)' 'Series 10 (42mm)' 'Series 11' 'Series 10' 'Apple Watch') || exit 1
-fotografiere "$normal" watch leer stand beispiel energie stress nacht training wasser auswahl lauf steuerung satz pause uebungen fertig anstrengung
+fotografiere "$normal" watch leer stand beispiel energie stress nacht training wasser auswahl lauf steuerung beenden satz pause uebungen fertig anstrengung
 # Die kleinste Uhr nur auf den dichten Seiten
 if klein=$(suche '(40mm)' '(41mm)'); then fotografiere "$klein" watch-klein stand stress nacht wasser lauf steuerung satz pause anstrengung; fi
 exit $fail

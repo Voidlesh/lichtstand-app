@@ -50,7 +50,7 @@ struct RoutinenView: View {
         }
         .glassCard()
         .confirmationDialog("„\(routine.name)“ löschen?", isPresented: Binding(get: { toDelete?.id == routine.id }, set: { if !$0 { toDelete = nil } }), titleVisibility: .visible) {
-            Button("Löschen", role: .destructive) { model.update(\.routines, recompute: false) { $0.removeAll { $0.id == routine.id } } }
+            Button("Löschen", role: .destructive) { model.update(\.routines) { $0.removeAll { $0.id == routine.id } } }
         } message: { Text(deleteMessage(routine)) }
     }
 
@@ -66,7 +66,7 @@ struct RoutinenView: View {
             copy.blocks[b].id = UUID()
             for s in copy.blocks[b].sets.indices { copy.blocks[b].sets[s].id = UUID() }
         }
-        model.update(\.routines, recompute: false) { list in
+        model.update(\.routines) { list in
             let i = list.firstIndex { $0.id == routine.id } ?? list.count - 1
             list.insert(copy, at: min(i + 1, list.count))
         }
@@ -205,7 +205,7 @@ struct RoutineEditor: View {
     private func save() {
         var routine = draft
         routine.name = cleanName
-        model.update(\.routines, recompute: false) { list in
+        model.update(\.routines) { list in
             if let i = list.firstIndex(where: { $0.id == routine.id }) { list[i] = routine } else { list.append(routine) }
         }
         dismiss()

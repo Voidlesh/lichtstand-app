@@ -273,7 +273,7 @@ extension AppModel {
         // Mitgelieferte Routinen, die der Plan braucht, aber gelöscht wurden, wiederherstellen.
         let needed = Set(plan.trainingUnits.compactMap(\.routineID)).subtracting(data.routines.map(\.id))
         let missing = StarterRoutines.all.filter { needed.contains($0.id) }
-        if !missing.isEmpty { update(\.routines, recompute: false) { $0.append(contentsOf: missing) } }
+        if !missing.isEmpty { update(\.routines) { $0.append(contentsOf: missing) } }
     }
 
     private func storePlan(_ plan: TrainingPlan, settled: Set<UUID>, runningID: UUID?) {

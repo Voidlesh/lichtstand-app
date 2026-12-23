@@ -308,7 +308,7 @@ final class TrainingRunner {
 extension TrainingRunner {
     /// Stellt einen Trainingszustand ohne Messung her, damit die CI ihn fotografieren kann.
     func preview(_ page: Pruefansicht.Training, routine: Routine?) {
-        let now = Date(), isRun = page == .lauf || page == .steuerung
+        let now = Date(), isRun = [.lauf, .steuerung, .beenden].contains(page)
         kind = isRun ? .running : .strength; title = isRun ? "Laufen draußen" : routine?.name ?? "Kraft"
         started = now.addingTimeInterval(-1884)
         reading = Reading(heartRate: 148, average: 139, highest: 171, kcal: 312, meters: isRun ? 5230 : nil)
@@ -318,7 +318,7 @@ extension TrainingRunner {
         case .auswahl: started = nil; flow = nil
         case .pause: phase = .active; startRest(until: now.addingTimeInterval(105), from: now.addingTimeInterval(-75))
         case .fertig, .anstrengung: phase = .summary(Summary(kind: kind, title: title, seconds: 1884, reading: reading, workoutID: UUID(), strength: flow?.session, measuresDistance: measuresDistance))
-        case .lauf, .steuerung, .satz, .uebungen: phase = .active
+        case .lauf, .steuerung, .beenden, .satz, .uebungen: phase = .active
         }
     }
 }

@@ -33,12 +33,18 @@ public enum StrengthMath {
     }
 
     /// Vorlage mit den Gewichten und Wiederholungen vom letzten Mal, Satzart für Satzart. Kennungen und Pausen bleiben.
+    /// Wurden zuletzt weniger Sätze geschafft, übernehmen die übrigen das Gewicht, wenn sie genauso schwer geplant sind.
     public static func filled(_ block: ExerciseBlock, from sessions: [StrengthSession]) -> ExerciseBlock {
         let last = progress(for: block.exerciseID, in: sessions).lastSets
-        var result = block
+        var result = block, carried: [SetKind: (planned: Double, used: Double)] = [:]
         for i in block.sets.indices {
+            let set = block.sets[i]
             result.sets[i].done = false
-            guard let before = previous(for: block.sets[i], in: block.sets, last: last) else { continue }
+            guard let before = previous(for: set, in: block.sets, last: last) else {
+                if let weight = carried[set.kind], weight.planned == set.weightKg { result.sets[i].weightKg = weight.used }
+                continue
+            }
+            carried[set.kind] = (set.weightKg, before.weightKg)
             result.sets[i].weightKg = before.weightKg; result.sets[i].reps = before.reps; result.sets[i].seconds = before.seconds ?? block.sets[i].seconds
         }
         return result
