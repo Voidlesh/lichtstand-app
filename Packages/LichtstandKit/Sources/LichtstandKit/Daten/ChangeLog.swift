@@ -1,0 +1,245 @@
+import Foundation
+
+/// Ein geändertes Objekt mit seinem Stand vorher und nachher.
+public enum Edit: Codable, Sendable, Equatable {
+    case journal(day: DayKey, tagID: String, before: JournalEntry?, after: JournalEntry?)
+    /// Getränke liegen meist in Apple Health. Die Kennung des Werts steht dort am Eintrag.
+    case drink(LocalValue, isAdded: Bool)
+    case meal(before: MealEntry?, after: MealEntry?)
+    case workout(before: Workout?, after: Workout?)
+    case routine(before: Routine?, after: Routine?)
+    case plan(before: TrainingPlan?, after: TrainingPlan?)
+
+    public var reversed: Edit {
+        switch self {
+        case .journal(let day, let tag, let before, let after): .journal(day: day, tagID: tag, before: after, after: before)
+        case .drink(let value, let isAdded): .drink(value, isAdded: !isAdded)
+        case .meal(let before, let after): .meal(before: after, after: before)
+        case .workout(let before, let after): .workout(before: after, after: before)
+        case .routine(let before, let after): .routine(before: after, after: before)
+        case .plan(let before, let after): .plan(before: after, after: before)
+        }
+    }
+
+    /// Geht auch nach Apple Health. Dort ist doppeltes Schreiben harmlos, weil der Eintrag die Kennung trägt.
+    public var reachesHealth: Bool {
+        switch self { case .drink, .meal: true; case .journal, .workout, .routine, .plan: false }
+    }
+}
+
+/// Eine Zeile im Verlauf: was der Assistent, eine KI oder der feste Coach geändert hat.
+public struct ChangeRecord: Codable, Sendable, Identifiable, Equatable {
+    public enum Source: Codable, Sendable, Equatable {
+        case assistant, connection(id: UUID, name: String), rules
+        /// Eine umbenannte Verbindung bleibt dieselbe Quelle.
+        public func isSame(as other: Source) -> Bool {
+            switch (self, other) {
+            case (.assistant, .assistant), (.rules, .rules): true
+            case (.connection(let a, _), .connection(let b, _)): a == b
+            default: false
+            }
+        }
+    }
+    /// `waiting` wartet auf den Nutzer und läuft nie von selbst. `running`: zugestimmt, die Ausführung ist noch nicht gesichert.
+    public enum State: String, Codable, Sendable { case waiting, running, applied, declined, undone, failed, expired }
+
+    public var id: UUID, date: Date, source: Source, actionID: String, summary: String, edits: [Edit], state: State, note: String?
+    /// Argumente einer wartenden Änderung. Beim Übernehmen wird damit gegen den dann gültigen Stand neu gerechnet.
+    public var arguments: JSONValue?
+    /// Bei einer Rücknahme: die zurückgenommene Änderung.
+    public var target: UUID?
+
+    public init(id: UUID, date: Date, source: Source, actionID: String, summary: String, edits: [Edit] = [], state: State, note: String? = nil,
+                arguments: JSONValue? = nil, target: UUID? = nil) {
+        self.id = id; self.date = date; self.source = source; self.actionID = actionID; self.summary = summary; self.edits = edits
+        self.state = state; self.note = note; self.arguments = arguments; self.target = target
+    }
+
+    public static let undoDays = 30, waitingDays = 7, keptDays = 180, keptRows = 500
+    public func isOlder(than days: Int, at now: Date) -> Bool { now.timeIntervalSince(date) > Double(days) * 86_400 }
+    public var isOpen: Bool { state == .waiting || state == .running }
+    /// Ob die Zeile einen Knopf „Rückgängig“ bekommt.
+    public func canUndo(at now: Date) -> Bool { state == .applied && target == nil && !edits.isEmpty && !isOlder(than: Self.undoDays, at: now) }
+}
+
+public extension [ChangeRecord] {
+    /// Wartende Zeilen verfallen nach 7 Tagen, alte fallen weg. Offene bleiben immer.
+    mutating func tidy(now: Date) {
+        for i in indices where self[i].state == .waiting && self[i].isOlder(than: ChangeRecord.waitingDays, at: now) { self[i].state = .expired }
+        let kept = filter { $0.isOpen || !$0.isOlder(than: ChangeRecord.keptDays, at: now) }.sorted { $0.date > $1.date }
+        var closed = 0
+        self = kept.filter { row in
+            if row.isOpen { return true }
+            closed += 1
+            return closed <= ChangeRecord.keptRows
+        }
+    }
+    mutating func put(_ record: ChangeRecord) {
+        if let i = firstIndex(where: { $0.id == record.id }) { self[i] = record } else { insert(record, at: 0) }
+    }
+    /// Schreibt eine Änderung als ausgeführt fest, bei einer Rücknahme zusammen mit der ursprünglichen Zeile.
+    mutating func finish(_ record: ChangeRecord) {
+        var done = record
+        done.state = .applied; done.arguments = nil
+        put(done)
+        if let target = record.target, let i = firstIndex(where: { $0.id == target }) { self[i].state = .undone; self[i].note = nil }
+    }
+}
+
+/// Die eigenen Daten, die Aktionen ändern dürfen, und die Regeln dafür. Andere Daten kommen hier nicht vor.
+public struct EditableData: Sendable, Equatable {
+    public var journal: [JournalEntry], meals: [MealEntry], workouts: [Workout], routines: [Routine], plans: [TrainingPlan], values: [LocalValue]
+    public init(journal: [JournalEntry] = [], meals: [MealEntry] = [], workouts: [Workout] = [], routines: [Routine] = [], plans: [TrainingPlan] = [], values: [LocalValue] = []) {
+        self.journal = journal; self.meals = meals; self.workouts = workouts; self.routines = routines; self.plans = plans; self.values = values
+    }
+
+    // MARK: Ändern
+
+    /// Bringt ein Objekt auf den Stand `after`. Zweimal ausgeführt ergibt dasselbe wie einmal.
+    public mutating func apply(_ edit: Edit) {
+        switch edit {
+        case .journal(let day, let tag, _, let after): Self.put(after, in: &journal) { $0.day == day && $0.tagID == tag }
+        case .drink(let value, let isAdded): Self.put(isAdded ? value : nil, in: &values) { $0.id == value.id }
+        case .meal(let before, let after): Self.put(after, in: &meals) { $0.id == (after ?? before)?.id }
+        case .workout(let before, let after): Self.put(after, in: &workouts) { $0.id == (after ?? before)?.id }
+        case .routine(let before, let after): Self.put(after, in: &routines) { $0.id == (after ?? before)?.id }
+        case .plan(let before, let after): Self.put(after, in: &plans, atStart: true) { $0.id == (after ?? before)?.id }
+        }
+    }
+
+    private static func put<Item>(_ item: Item?, in list: inout [Item], atStart: Bool = false, where matches: (Item) -> Bool) {
+        guard let index = list.firstIndex(where: matches) else {
+            if let item { atStart ? list.insert(item, at: 0) : list.append(item) }
+            return
+        }
+        if let item { list[index] = item } else { list.remove(at: index) }
+    }
+
+    /// Steht das Objekt noch so da, wie `edit` es hinterlassen hat? Seitdem erledigte Einheiten zählen nicht als eigene Änderung.
+    public func isApplied(_ edit: Edit) -> Bool {
+        switch edit {
+        case .journal(let day, let tag, _, let after): return journal.first { $0.day == day && $0.tagID == tag } == after
+        case .drink(let value, let isAdded): return values.contains { $0.id == value.id } == isAdded
+        case .meal(let before, let after): return meals.first { $0.id == (after ?? before)?.id } == after
+        case .workout(let before, let after): return workouts.first { $0.id == (after ?? before)?.id } == after
+        case .routine(let before, let after): return routines.first { $0.id == (after ?? before)?.id } == after
+        case .plan(let before, let after):
+            let now = plans.first { $0.id == (after ?? before)?.id }
+            guard let now, let after else { return now == nil && after == nil }
+            return now.undoing(doneUnits: now.doneUnits.subtracting(after.doneUnits)) == after
+        }
+    }
+
+    /// Unterschied bei Plänen und Routinen zu einem früheren Stand, je Objekt eine Änderung.
+    public func edits(since old: EditableData) -> [Edit] {
+        func changed<Item: Identifiable & Equatable>(_ before: [Item], _ after: [Item]) -> [(Item?, Item?)] {
+            let ids = after.map(\.id) + before.map(\.id).filter { id in !after.contains { $0.id == id } }
+            return ids.compactMap { id in
+                let a = before.first { $0.id == id }, b = after.first { $0.id == id }
+                return a == b ? nil : (a, b)
+            }
+        }
+        return changed(old.routines, routines).map { Edit.routine(before: $0.0, after: $0.1) }
+            + changed(old.plans, plans).map { Edit.plan(before: $0.0, after: $0.1) }
+    }
+
+    // MARK: Pläne
+
+    /// Sichert einen Plan. Wird er aktiv, pausiert der bisher aktive. `completed`: erledigte Einheiten des aktiven Plans,
+    /// auch die nur durch ein Training belegten.
+    public mutating func save(_ plan: TrainingPlan, completed: Set<UUID>) {
+        // Hält ein Plan an, werden erkannte Einheiten fest abgehakt: Beim Fortsetzen verschieben sich seine Tage.
+        let running = plans.first { $0.status == .active }
+        let stops = running?.id == plan.id ? plan.status != .active : plan.status == .active
+        if plan.status == .active { pauseOthers(than: [plan.id]) }
+        if let i = plans.firstIndex(where: { $0.id == plan.id }) { plans[i] = plan } else { plans.insert(plan, at: 0) }
+        if stops, let i = plans.firstIndex(where: { $0.id == running?.id }) { plans[i].markDone(completed) }
+        guard plan.status == .active else { return }
+        // Mitgelieferte Routinen, die der Plan braucht, aber gelöscht wurden, wiederherstellen.
+        let needed = Set(plan.trainingUnits.compactMap(\.routineID)).subtracting(routines.map(\.id))
+        routines += StarterRoutines.all.filter { needed.contains($0.id) }
+    }
+
+    private mutating func pauseOthers(than kept: Set<UUID>) {
+        for i in plans.indices where plans[i].status == .active && !kept.contains(plans[i].id) { plans[i].status = .paused }
+    }
+
+    // MARK: Rückgängig
+
+    /// Hat der Nutzer eines der Objekte danach selbst geändert? Getränke kann er nur löschen, das stört nicht.
+    public func isChanged(since record: ChangeRecord) -> Bool {
+        if record.edits.contains(where: { edit in if case .drink = edit { return false } else { return !isApplied(edit) } }) { return true }
+        // Ein anderer Plan läuft inzwischen: Zwei aktive Pläne gibt es nicht.
+        return !otherActivePlans(than: record).isEmpty
+    }
+
+    private func otherActivePlans(than record: ChangeRecord) -> [TrainingPlan] {
+        let plansBefore = record.edits.compactMap { edit -> TrainingPlan? in if case .plan(let before, _) = edit { return before } else { return nil } }
+        guard plansBefore.contains(where: { $0.status == .active }) else { return [] }
+        let touched = record.edits.compactMap { edit -> UUID? in if case .plan(let before, let after) = edit { return (after ?? before)?.id } else { return nil } }
+        return plans.filter { $0.status == .active && !touched.contains($0.id) }
+    }
+
+    /// Die Änderungen, die jedes Objekt auf seinen Stand vor `record` bringen. Seitdem erledigte Einheiten bleiben erledigt.
+    public func undoing(_ record: ChangeRecord) -> [Edit] {
+        let others = otherActivePlans(than: record).map { plan -> Edit in
+            var paused = plan
+            paused.status = .paused
+            return .plan(before: plan, after: paused)
+        }
+        return others + record.edits.compactMap { edit -> Edit? in
+            let reversed = edit.reversed
+            switch reversed {
+            case .drink: return reversed
+            case .journal(let day, let tag, _, let after): return .journal(day: day, tagID: tag, before: journal.first { $0.day == day && $0.tagID == tag }, after: after)
+            case .meal(let before, let after): return .meal(before: meals.first { $0.id == (after ?? before)?.id }, after: after)
+            case .workout(let before, let after): return .workout(before: workouts.first { $0.id == (after ?? before)?.id }, after: after)
+            case .routine(let before, let after): return .routine(before: routines.first { $0.id == (after ?? before)?.id }, after: after)
+            case .plan(let before, let after):
+                let now = plans.first { $0.id == (after ?? before)?.id }
+                var target = after
+                if let now { target?.markDone(now.doneUnits.subtracting(before?.doneUnits ?? [])) }
+                return .plan(before: now, after: target)
+            }
+        }
+    }
+
+    // MARK: Neustart
+
+    public enum Recovery: Sendable, Equatable { case applied, execute, ask }
+
+    /// Was mit einer Zeile `running` passiert, die der Start vorfindet: Die App wurde zwischen „läuft“ und „fertig“ beendet.
+    public func recovery(of record: ChangeRecord) -> Recovery {
+        var isOpen = false
+        for edit in record.edits {
+            if edit.reachesHealth { isOpen = true } else if isApplied(edit) { continue } else if isApplied(edit.reversed) { isOpen = true } else { return .ask }
+        }
+        return isOpen ? .execute : .applied
+    }
+}
+
+public extension TrainingPlan {
+    var trainingUnits: [PlannedWorkout] { weeks.flatMap { $0 } }
+    var doneUnits: Set<UUID> { Set(trainingUnits.filter(\.isDone).map(\.id)) }
+
+    mutating func markDone(_ units: Set<UUID>) { setDone(units, true) }
+    func undoing(doneUnits units: Set<UUID>) -> TrainingPlan { var copy = self; copy.setDone(units, false); return copy }
+    private mutating func setDone(_ units: Set<UUID>, _ isDone: Bool) {
+        guard !units.isEmpty else { return }
+        for w in weeks.indices { for u in weeks[w].indices where units.contains(weeks[w][u].id) { weeks[w][u].isDone = isDone } }
+    }
+
+    /// Woche, ab der es nach einer Pause weitergeht: die letzte mit erledigten Einheiten, oder die danach, wenn dort nichts mehr offen ist.
+    var trainingResumeWeek: Int {
+        guard let last = weeks.lastIndex(where: { week in week.contains { $0.isDone } }) else { return 0 }
+        let isComplete = weeks[last].allSatisfy(\.isDone)
+        return min(isComplete ? last + 1 : last, max(0, weeks.count - 1))
+    }
+
+    /// Ein angehaltener Plan, der in der Woche von `today` weitergeht.
+    func resumed(on today: DayKey) -> TrainingPlan {
+        var plan = self
+        plan.start = today.monday.adding(-7 * trainingResumeWeek); plan.status = .active
+        return plan
+    }
+}

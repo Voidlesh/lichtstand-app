@@ -31,7 +31,15 @@ enum Insights {
         return value > 0
     }
 
+    /// Einträge zu Zyklus, Blutwerten und Ähnlichem zählen für sich. Sonst entschiede ihre Anzahl über die Schwelle unten mit, welche
+    /// anderen Zusammenhänge erscheinen, und das wäre in Antworten des Assistenten zu sehen.
     static func find(_ days: [DayContext], input: EngineInput, today: DayKey) -> [JournalInsight] {
+        let hidden = Set(input.tags.filter { PrivateWords.hide(entryNamed: $0.name) }.map(\.id))
+        guard !hidden.isEmpty else { return search(days, input: input, today: today) { _ in true } }
+        return search(days, input: input, today: today) { !hidden.contains($0) } + search(days, input: input, today: today) { hidden.contains($0) }
+    }
+
+    private static func search(_ days: [DayContext], input: EngineInput, today: DayKey, _ isIncluded: (String) -> Bool) -> [JournalInsight] {
         let from = today.number - window
         // Was an einem Tag eingetragen ist, wirkt auf die Nacht danach, also auf den Bericht des Folgetags.
         let next = Dictionary(uniqueKeysWithValues: days.filter { $0.number > from && $0.number <= today.number }.map { ($0.number - 1, $0) })
@@ -41,7 +49,7 @@ enum Insights {
         for e in input.journal.sorted(by: { $0.updated < $1.updated }) where e.day.number >= from && e.day.number < today.number { answers[e.tagID, default: [:]][e.day.number] = e.value }
 
         var found: [(insight: JournalInsight, p: Double)] = [], tested = 0
-        for id in answers.keys.sorted() {
+        for id in answers.keys.sorted() where isIncluded(id) {
             guard let tag = tags[id], let entries = answers[id] else { continue }
             for rule in rules {
                 var with: [Double] = [], without: [Double] = []

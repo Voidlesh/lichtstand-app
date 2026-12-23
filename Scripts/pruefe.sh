@@ -36,9 +36,9 @@ for path in "${src[@]}" UITests; do [ -d "$path" ] || report "Ordner fehlt. Lös
 # In den Einstiegsdateien zählen nur diese Ausdrücke nicht, alles andere darin wird geprüft.
 entries='^App/Bereiche/(Einstellungen/(EinstellungenView|RechnungView)|Heute/(ErholungView|HeuteView|Vitaldiagramm)|Koerper/KoerperView|Tagebuch/(TagebuchVerwalten|TagebuchView)|Assistent/FreieAntwort)\.swift:'
 fixed='Zyklus(Einstieg|Zeile|Hinweis|Blatt|EinstellungenView)\(|ZyklusText\.exportNote|settings\.cycle\.(isOn|onToday)|userData\.own\.cycle\.isEmpty|entersLab|LaborEintragView\(|LaborAbschnitt\(|Formel heißt PhenoAge|Neun Laborwerte nach PhenoAge'
-# Die beiden Symbolnamen werden vor der Suche entfernt, der Rest der Zeile zählt.
+# Symbolnamen und die Übung „bicycle-crunch“ werden vor der Suche entfernt, der Rest der Zeile zählt.
 code=$(find . -name '*.swift' -not -path '*/.*' -not -path '*/Tests/*' -not -path './UITests/*' -not -path './build/*' -print0 \
-  | xargs -0 grep -HnE '' | sed -E -e 's#^\./##' -e 's/figure\.(outdoor|indoor)\.cycle//g' -e "\\#$entries# s#$fixed##g")
+  | xargs -0 grep -HnE '' | sed -E -e 's#^\./##' -e 's/figure\.(outdoor|indoor)\.cycle|bicycle//g' -e "\\#$entries# s#$fixed##g")
 
 # Aufruf: guarded <Name> <Muster> <Lösung> <erlaubte Datei oder Ordner/> …
 guarded() {
@@ -63,18 +63,30 @@ guarded "Zyklusdaten" \
   "Zyklusdaten bleiben im Zykluskalender und gehen nie an Coach, Widgets, Uhr, Mitteilungen oder Austausch." \
   App/Bereiche/Zyklus/ App/Kern/ZyklusStand.swift "$health"/HealthCycle.swift \
   "$kit"/Modelle/ZyklusDaten.swift "$kit"/Rechnung/{Zyklus,ZyklusSchreiben,ZyklusFragen}.swift "$kit"/Daten/DemoZyklus.swift \
-  App/Kern/{AppModel,Pruefansicht}.swift "$health"/HealthChanges.swift "$kit"/Daten/{Ablage,EigeneDaten}.swift
+  App/Kern/{AppModel,Pruefansicht}.swift "$health"/HealthChanges.swift "$kit"/Daten/{Ablage,EigeneDaten,PrivateWords}.swift
 
 # Die Sammeltypen und ihre Dateien enthalten jede Datenart, auch ohne dass ihr Name fällt.
 guarded "Sammlung aller eigenen Daten" \
   'UserCollections|CollectionFile|userData|zyklus\.json|(^|[^A-Za-z0-9_])(model|m|appModel)\.data([^A-Za-z0-9_.?!]|$)' \
   "Nur die einzelnen Felder benutzen, die wirklich gebraucht werden (model.data.profile)." \
-  "$kit"/Daten/{EigeneDaten,Ablage}.swift App/Kern/{AppModel,LocalStore,ZyklusStand}.swift \
+  "$kit"/Daten/{EigeneDaten,Ablage}.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/Fuellung.swift App/Kern/{AppModel,LocalStore,ZyklusStand}.swift \
   App/Bereiche/Zyklus/ZyklusView.swift App/Bereiche/Einstellungen/EinstellungenView.swift
 
 # Der Export enthält die offenen Einträge, deshalb gilt für ihn dasselbe.
 guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." \
   "$kit"/Daten/Ablage.swift App/Bereiche/Einstellungen/{EinstellungenView,DatenExport}.swift
+
+# Was nach außen geht (Aktionen, Export für die eigene KI, Vertrag mit dem Server), kennt nur den eigenen Datentyp aus dem Modul
+# LichtstandAktionen. Gefüllt wird er allein in Fuellung.swift. Die Regel greift, sobald es eine der Stellen gibt.
+actions=Packages/LichtstandKit/Sources/LichtstandAktionen
+outside=()
+for path in "$actions" App/Kern/{ActionRunner.swift,Server} App/Bereiche/Verbinden "$kit"/Daten/Conversation.swift Vertrag; do [ -e "$path" ] && outside+=("$path"); done
+hits=$(grep -rnE 'bloodGlucose|systolic|diastolic|bloodPressure' "${outside[@]}")
+[ -n "$hits" ] && report "Blutzucker oder Blutdruck an einer Stelle, die nach außen geht. Lösung: weglassen, diese Werte verlassen die App nie." "$hits"
+hits=$(grep -rnE '(^|[^A-Za-z])(DayRecord|UserProfile|EngineOutput|UserCollections|UserData|UserExport)([^A-Za-z]|$)' "$actions" --include='*.swift' | grep -v '^[^:]*/Fuellung\.swift:')
+[ -n "$hits" ] && report "Sammeltyp in den Aktionen. Lösung: das einzelne Feld in ActionContext.swift ergänzen und nur in Fuellung.swift füllen." "$hits"
+hits=$(grep -rniE 'zyklus|menstru|periode\b|eisprung|schwanger|verhütung|\b(cycle|ovulation|pregnan)|laborwert|phenoage|blutdruck|blutzucker|glucose|ferritin|cholesterin' Vertrag)
+[ -n "$hits" ] && report "Geschützte Daten im Vertrag. Lösung: aus Katalog oder Beispiel entfernen und Scripts/vertrag.sh neu ausführen." "$hits"
 
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.

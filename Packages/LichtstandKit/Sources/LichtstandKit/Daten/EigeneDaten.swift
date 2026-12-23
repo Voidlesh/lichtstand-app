@@ -20,7 +20,19 @@ public struct UserCollections: Sendable {
     public var labResults: [LabResult] = []       // Laborwerte mit Datum und Bereich aus dem Befund
     public var labMarkers: [LabMarker] = []       // nur selbst angelegte Werte
     public var cycle: [CycleEntry] = []           // noch nicht in Apple Health
+    public var changes: [ChangeRecord] = []       // was der Assistent oder eine KI geändert hat
     public init() {}
+}
+
+public extension UserCollections {
+    /// Der Teil, den Aktionen ändern dürfen.
+    var editable: EditableData {
+        get { EditableData(journal: journal, meals: meals, workouts: manualWorkouts, routines: routines, plans: plans, values: localValues) }
+        set {
+            journal = newValue.journal; meals = newValue.meals; manualWorkouts = newValue.workouts
+            routines = newValue.routines; plans = newValue.plans; localValues = newValue.values
+        }
+    }
 }
 
 /// Getränk oder Gewicht, das nur in der App liegt. Sobald Apple Health es annimmt, zieht es dorthin um.

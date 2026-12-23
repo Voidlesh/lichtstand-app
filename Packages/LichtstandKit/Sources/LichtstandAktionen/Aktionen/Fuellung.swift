@@ -1,0 +1,58 @@
+import Foundation
+import LichtstandKit
+
+// Die einzige Stelle, an der aus den eigenen Daten und den Berichten die Sicht der Aktionen wird.
+// Jede Zeile ist eine bewusste Freigabe. Laborwerte, Zyklus, Blutzucker, Blutdruck, Name und Geburtsdatum werden hier nie gelesen.
+
+public extension ReadContext {
+    /// `workouts`: alle Trainings samt der Krafteinheiten, die nur in der App liegen. `completed`: erledigte Einheiten aller Pläne.
+    init(_ own: UserCollections, records: [DayKey: DayRecord], output: EngineOutput, workouts: [Workout]? = nil, completed: Set<UUID>,
+         now: Date, calendar: Calendar = .current, isDemo: Bool) {
+        self.init(now: now, calendar: calendar, isDemo: isDemo)
+        for (key, report) in output.days { days[key] = Self.day(key, report, records[key]) }
+        for sample in output.training?.fitnessCurve ?? [] { days[DayKey(sample.date, calendar: calendar)]?.fitness = sample.value }
+        for sample in output.training?.fatigueCurve ?? [] { days[DayKey(sample.date, calendar: calendar)]?.fatigue = sample.value }
+        phase = output.training?.phase.rawValue
+        bodyAge = output.bioAge.map { age in
+            ShareableBodyAge(ageYears: Int(age.chronological), biological: age.biological, confidence: age.confidence, weekChange: age.weekChange,
+                             markers: age.markers, asOf: age.asOf, nextUpdate: age.nextUpdate)
+        }
+        self.workouts = (workouts ?? records.values.flatMap(\.workouts)).map(Self.workout).sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }
+        meals = own.meals.filter { $0.grams.isFinite && $0.nutrients.kcal.isFinite }.sorted { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
+        journal = ShareableJournal(tags: own.tags, entries: own.journal, insights: output.insights)
+        plans = own.plans; routines = own.routines; self.completed = completed
+        customExercises = own.customExercises; sessions = own.sessions.filter { $0.end != nil }; strength = output.strength
+    }
+
+    private static func day(_ key: DayKey, _ report: DayReport, _ record: DayRecord?) -> ShareableDay {
+        var day = ShareableDay(day: key)
+        day.sleep = report.sleep; day.recovery = report.recovery; day.load = report.load; day.stress = report.stress; day.energy = report.energy
+        day.vitals = report.vitals
+        day.sleepZone = record?.sleep?.timeZoneID
+        day.steps = record?.steps; day.activeKcal = record?.activeKcal; day.exerciseMinutes = record?.exerciseMinutes
+        day.vo2Max = record?.vo2Max; day.weightKg = record?.weightKg; day.bodyFat = record?.bodyFat
+        day.waterMl = record?.waterMl; day.caffeineMg = record?.caffeineMg
+        day.goal = report.nutrition?.goal; day.waterGoalMl = report.nutrition?.waterGoalMl
+        return day
+    }
+
+    private static func workout(_ workout: Workout) -> ShareableWorkout {
+        ShareableWorkout(id: workout.id, kind: workout.kind, title: workout.title, start: workout.start, minutes: workout.minutes,
+                         energyKcal: workout.energyKcal, distanceMeters: workout.distanceMeters, averageHeartRate: workout.averageHeartRate,
+                         maxHeartRate: workout.maxHeartRate, effort: workout.effort, isManual: workout.isManual)
+    }
+}
+
+public extension EditContext {
+    init(_ own: UserCollections, completed: Set<UUID>, changeID: UUID, source: ChangeRecord.Source, now: Date, calendar: Calendar = .current) {
+        self.init(changeID: changeID, source: source, now: now, calendar: calendar)
+        tags = own.tags.filter(ShareableJournal.isShared)
+        let ids = Set(tags.map(\.id))
+        data = own.editable
+        data.journal = own.journal.filter { ids.contains($0.tagID) }
+        self.completed = completed
+        customExercises = own.customExercises
+        ownFoods = own.foods.filter { $0.origin == .own } + own.recipes.compactMap(\.food)
+        changes = own.changes
+    }
+}

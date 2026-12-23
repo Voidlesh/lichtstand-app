@@ -1,0 +1,50 @@
+import Foundation
+import LichtstandKit
+
+/// Die Dateien in `Vertrag/`: was App und Server voneinander wissen. `Scripts/vertrag.sh` schreibt sie, ein Test vergleicht sie mit dem Code.
+enum Contract {
+    static var files: [String: JSONValue] {
+        ["aktionen.json": actions, "bereiche.json": areas, "mahlzeit.json": meal, "uebungen.json": exercises]
+    }
+
+    static var actions: JSONValue {
+        ["contract": .number(Double(ActionCatalog.contract)), "actions": .array(ActionCatalog.all.map { spec in
+            var fields: [String: JSONValue] = [
+                "id": .string(spec.id), "title": .string(spec.title), "summary": .string(spec.summary), "kind": .string(spec.kind.rawValue),
+                "channels": .array(ActionSpec.Channel.allCases.filter(spec.channels.contains).map { .string($0.rawValue) }),
+                "confirmation": .string(spec.confirmation.rawValue), "schema": spec.schema.json,
+            ]
+            switch spec.access {
+            case .area(let area): fields["access"] = "area"; fields["area"] = .string(area.rawValue)
+            case .anyShared: fields["access"] = "any_shared"
+            case .originalChange: fields["access"] = "original_change"
+            case .ownChanges: fields["access"] = "own_changes"
+            case .phoneOnly: fields["access"] = "phone_only"
+            }
+            return .object(fields)
+        })]
+    }
+
+    static var areas: JSONValue {
+        ["schema": .number(Double(AreaExport.schema)), "maximum_bytes": .number(Double(AreaExport.maximumBytes)),
+         "areas": .object(Dictionary(uniqueKeysWithValues: ShareArea.allCases.map { ($0.rawValue, AreaExport.form($0).json) }))]
+    }
+
+    /// Antwort des Modells auf ein Foto oder eine Beschreibung. Die Schnittstelle kennt keine Zahlengrenzen, die prüft `EstimateCheck`.
+    static var meal: JSONValue {
+        let number: JSONValue = ["type": "number"], optional: JSONValue = ["type": ["number", "null"]]
+        let names = ["name", "grams", "kcal", "protein", "carbs", "fat", "fiber", "sugar", "saturatedFat", "salt"]
+        var values: [String: JSONValue] = [:]
+        for (index, name) in names.enumerated() { values[name] = index == 0 ? ["type": "string"] : index < 6 ? number : optional }
+        let item: JSONValue = ["type": "object", "properties": .object(values), "required": .array(names.map(JSONValue.string)), "additionalProperties": false]
+        let properties: JSONValue = ["isFood": ["type": "boolean"], "items": ["type": "array", "items": item]]
+        return ["type": "object", "properties": properties, "required": ["isFood", "items"], "additionalProperties": false]
+    }
+
+    static var exercises: JSONValue {
+        .array(ExerciseLibrary.all.map { exercise in
+            ["id": .string(exercise.id), "name": .string(exercise.name), "muscles": .array(exercise.primary.map { .string($0.rawValue) }),
+             "secondary_muscles": .array(exercise.secondary.map { .string($0.rawValue) }), "equipment": .string(exercise.equipment.rawValue), "is_timed": .bool(exercise.isTimed)]
+        })
+    }
+}

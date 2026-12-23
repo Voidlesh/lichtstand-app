@@ -42,12 +42,8 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
 
     /// Fragt nach Werten aus einem Blutbefund? Die deutet die App nicht. Eine Sachfrage zum Essen zählt nicht dazu.
     public static func mentionsBloodReport(_ text: String) -> Bool {
-        let starts = ["blutwert", "blutbild", "blutbefund", "blutabnahme", "laborwert", "triglycerid", "triglyzerid", "ferritin",
-                      "kreatinin", "hamoglobin", "leberwert", "nierenwert", "entzundungswert", "leukozyt", "lymphozyt", "thrombozyt",
-                      "kaliumwert", "eisenwert", "phenoage"].map(folded)
-        let exact: Set<String> = ["labor", "befund", "befunde", "befunds", "befundes", "ldl", "hdl", "hba1c", "crp", "tsh", "gpt"]
         let found = words(text)
-        if found.contains(where: { word in exact.contains(word) || starts.contains { word.hasPrefix($0) } }) { return true }
+        if PrivateWords.mentionReport(found) { return true }
         // „GOT“ ist auch ein englisches Wort.
         if found.contains("got"), found.contains(where: { $0 == "mein" || $0.hasSuffix("wert") || $0.hasPrefix("erhoh") }) { return true }
         guard mentionsNutrientValue(found) else { return false }

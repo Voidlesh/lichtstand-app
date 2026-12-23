@@ -1,0 +1,106 @@
+import Foundation
+import LichtstandKit
+
+/// Zahlen und Zeiten in den Texten der Aktionen, auf jedem System gleich geschrieben.
+enum Format {
+    /// Nur so viele Stellen wie nötig: 60, 62,5.
+    static func number(_ value: Double) -> String {
+        guard value.isFinite else { return "–" }
+        let rounded = (value * 100).rounded() / 100
+        if let whole = Int(exactly: rounded) { return String(whole) }
+        return String(rounded).replacingOccurrences(of: ".", with: ",")
+    }
+    static func rounded(_ value: Double, _ digits: Int) -> Double {
+        let factor = pow(10.0, Double(digits))
+        return (value * factor).rounded() / factor
+    }
+    static let weekdays = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
+    static func weekday(_ number: Int) -> String { weekdays.indices.contains(number - 1) ? weekdays[number - 1] : "Tag \(number)" }
+    /// „heute“, „gestern“ oder „am 12.6.“
+    static func day(_ day: DayKey, today: DayKey) -> String {
+        switch today.number - day.number {
+        case 0: "heute"
+        case 1: "gestern"
+        default: "am \(day.day).\(day.month)."
+        }
+    }
+    /// Text aus Einträgen für die Ausgabe: höchstens 80 Zeichen, ohne Steuerzeichen.
+    static func outgoing(_ text: String, max: Int = 80) -> String? {
+        let clean = String(String.UnicodeScalarView(text.unicodeScalars.map { ActionSchema.isControl($0) ? " " : $0 }))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return clean.isEmpty ? nil : String(clean.prefix(max))
+    }
+}
+
+struct ClockTime {
+    let hour: Int, minute: Int
+    init?(_ text: String) {
+        let parts = text.split(separator: ":", omittingEmptySubsequences: false)
+        guard text.utf8.count == 5, parts.count == 2, parts.allSatisfy({ $0.utf8.count == 2 && $0.utf8.allSatisfy { (48...57).contains($0) } }),
+              let hour = Int(parts[0]), let minute = Int(parts[1]), hour < 24, minute < 60 else { return nil }
+        self.hour = hour; self.minute = minute
+    }
+}
+
+extension DayKey {
+    /// Nur echte Kalendertage: „2026-02-30“ ergibt `nil`.
+    init?(isoText text: String) {
+        let parts = text.split(separator: "-", omittingEmptySubsequences: false)
+        guard text.utf8.count == 10, parts.count == 3, parts.map(\.utf8.count) == [4, 2, 2],
+              parts.allSatisfy({ $0.utf8.allSatisfy { (48...57).contains($0) } }),
+              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]), year >= 1970, (1...12).contains(month), day >= 1 else { return nil }
+        let key = DayKey(year: year, month: month, day: day)
+        guard DayKey(number: key.number) == key else { return nil }
+        self = key
+    }
+    func at(_ time: ClockTime, _ calendar: Calendar) -> Date {
+        calendar.date(from: DateComponents(year: year, month: month, day: day, hour: time.hour, minute: time.minute)) ?? start(calendar)
+    }
+}
+
+extension Date {
+    func clock(_ calendar: Calendar) -> String {
+        let c = calendar.dateComponents([.hour, .minute], from: self)
+        return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+    }
+    /// „2026-12-23T14:38:00+01:00“
+    func stamp(_ calendar: Calendar) -> String {
+        let formatter = ISO8601DateFormatter()
+        formatter.timeZone = calendar.timeZone
+        formatter.formatOptions = [.withInternetDateTime, .withColonSeparatorInTimeZone]
+        return formatter.string(from: self)
+    }
+}
+
+/// Feste Kurzwerte, auf jedem Gerät und bei jedem Start gleich (`Hasher` wäre es nicht).
+enum Stable {
+    /// FNV-1a mit 64 Bit.
+    static func hash(_ text: String, seed: UInt64 = 0xcbf2_9ce4_8422_2325) -> UInt64 {
+        text.utf8.reduce(seed) { ($0 ^ UInt64($1)) &* 0x0000_0100_0000_01b3 }
+    }
+    static func short(_ text: String) -> String { String(String(format: "%016llx", hash(text)).prefix(8)) }
+    /// Kennung für ein neues Objekt einer Änderung. Wiederholt entsteht dieselbe, also nie ein zweites Objekt.
+    static func id(_ change: UUID, _ name: String) -> UUID {
+        let text = change.uuidString + "/" + name
+        var bytes = withUnsafeBytes(of: hash(text).bigEndian, Array.init) + withUnsafeBytes(of: hash(text, seed: 0x9e37_79b9_7f4a_7c15).bigEndian, Array.init)
+        bytes[6] = bytes[6] & 0x0f | 0x80; bytes[8] = bytes[8] & 0x3f | 0x80
+        return UUID(uuid: (bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+                           bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]))
+    }
+}
+
+/// Kurze Kennungen: die ersten 8 Zeichen. Teilen sich mehrere Objekte den Anfang (die mitgelieferten Routinen), steht die ganze da.
+enum ShortID {
+    static func text(_ id: UUID, among all: [UUID]) -> String {
+        let full = id.uuidString.lowercased(), short = String(full.prefix(8))
+        return all.contains { $0 != id && $0.uuidString.lowercased().hasPrefix(short) } ? full : short
+    }
+    static func find(_ text: String, among all: [UUID], what: String) throws -> UUID {
+        let wanted = text.lowercased()
+        guard wanted.count >= 8 else { throw ActionFailure.invalid("Kennung \(text): mindestens 8 Zeichen angeben.") }
+        let hits = Set(all.filter { $0.uuidString.lowercased().hasPrefix(wanted) })
+        guard hits.count <= 1 else { throw ActionFailure.invalid("Kennung \(text) ist mehrdeutig. Gib die ganze Kennung an.") }
+        guard let hit = hits.first else { throw ActionFailure.notFound("\(what) mit der Kennung \(text) gibt es nicht.") }
+        return hit
+    }
+}

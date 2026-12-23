@@ -10,14 +10,15 @@
 		0ED3120BD5AE98E7D59E6931 /* LichtstandUI in Frameworks */ = {isa = PBXBuildFile; productRef = EE4ACB02381D4EF3C095E6F7 /* LichtstandUI */; };
 		0F95C5FA829AB4D6BFB69FA2 /* LichtstandUI in Frameworks */ = {isa = PBXBuildFile; productRef = E3FE5DA0CC693C06D9AA71A5 /* LichtstandUI */; };
 		2062E60F547BDC3DA1562DBE /* LichtstandWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = DB93439D02D531EB0B7B843A /* LichtstandWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		22725BF27C9AE6003EC3A0EA /* LichtstandHealth in Frameworks */ = {isa = PBXBuildFile; productRef = F13214B55158A6A310D510E6 /* LichtstandHealth */; };
 		2E698FF80EDC424364984E31 /* LichtstandKit in Frameworks */ = {isa = PBXBuildFile; productRef = 80C80DE94E462A200B13A547 /* LichtstandKit */; };
 		398181F421CB3942FAB0ED10 /* LichtstandUI in Frameworks */ = {isa = PBXBuildFile; productRef = 17E72044C8298C670025DE7F /* LichtstandUI */; };
 		6C98D8E470BB845CC24097F2 /* LichtstandKit in Frameworks */ = {isa = PBXBuildFile; productRef = BABADDB3B44CD7C31191FEDB /* LichtstandKit */; };
-		825AB778C7EC8380E6B1542C /* LichtstandUI in Frameworks */ = {isa = PBXBuildFile; productRef = E674A5248DCFC8772D9D3C96 /* LichtstandUI */; };
+		825AB778C7EC8380E6B1542C /* LichtstandAktionen in Frameworks */ = {isa = PBXBuildFile; productRef = EA20CECCE7442A6FE9AA1331 /* LichtstandAktionen */; };
 		8C6CFEE4A22C6E1BAA172121 /* LichtstandWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7BFD62C668725B21C7C2CCAE /* LichtstandWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		9C680173C327A666CF00F944 /* LichtstandUI in Frameworks */ = {isa = PBXBuildFile; productRef = D31E2AF0120F2FC513828F59 /* LichtstandUI */; };
 		9D447A13E6FC4AE93225E218 /* LichtstandHealth in Frameworks */ = {isa = PBXBuildFile; productRef = 739FBE226D85368A42581308 /* LichtstandHealth */; };
-		A8697ADDB8092745D058CE9C /* LichtstandHealth in Frameworks */ = {isa = PBXBuildFile; productRef = F13214B55158A6A310D510E6 /* LichtstandHealth */; };
+		A8697ADDB8092745D058CE9C /* LichtstandUI in Frameworks */ = {isa = PBXBuildFile; productRef = E674A5248DCFC8772D9D3C96 /* LichtstandUI */; };
 		B1096BD5303D416B4F5B2CCA /* LichtstandWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 30BAAAD8602290069376EDC2 /* LichtstandWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		BFFAC3BF9ADF777CA66388FA /* LichtstandKit in Frameworks */ = {isa = PBXBuildFile; productRef = 6862D1F91BBB665ECD320DFF /* LichtstandKit */; };
 		FB8A48E24831DF6F89C82C2D /* LichtstandKit in Frameworks */ = {isa = PBXBuildFile; productRef = B2D284E1FAF7E03F5F41268B /* LichtstandKit */; };
@@ -238,8 +239,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				2E698FF80EDC424364984E31 /* LichtstandKit in Frameworks */,
-				825AB778C7EC8380E6B1542C /* LichtstandUI in Frameworks */,
-				A8697ADDB8092745D058CE9C /* LichtstandHealth in Frameworks */,
+				825AB778C7EC8380E6B1542C /* LichtstandAktionen in Frameworks */,
+				A8697ADDB8092745D058CE9C /* LichtstandUI in Frameworks */,
+				22725BF27C9AE6003EC3A0EA /* LichtstandHealth in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -370,6 +372,7 @@
 			name = Lichtstand;
 			packageProductDependencies = (
 				80C80DE94E462A200B13A547 /* LichtstandKit */,
+				EA20CECCE7442A6FE9AA1331 /* LichtstandAktionen */,
 				E674A5248DCFC8772D9D3C96 /* LichtstandUI */,
 				F13214B55158A6A310D510E6 /* LichtstandHealth */,
 			);
@@ -1015,6 +1018,10 @@
 		E674A5248DCFC8772D9D3C96 /* LichtstandUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = LichtstandUI;
+		};
+		EA20CECCE7442A6FE9AA1331 /* LichtstandAktionen */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LichtstandAktionen;
 		};
 		EE4ACB02381D4EF3C095E6F7 /* LichtstandUI */ = {
 			isa = XCSwiftPackageProductDependency;
