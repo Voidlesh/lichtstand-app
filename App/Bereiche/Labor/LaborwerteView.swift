@@ -26,7 +26,7 @@ struct LaborwerteView: View {
                 } else {
                     content(entries)
                 }
-                Text("Verglichen wird nur mit dem Bereich, den du aus deinem Befund einträgst. Lichtstand stellt keine Diagnose. Was ein Wert für dich bedeutet, sagt dir deine Ärztin oder dein Arzt. Der Coach bekommt deine Laborwerte nicht.")
+                Text("Verglichen wird nur mit dem Bereich, den du aus deinem Befund einträgst. Lichtstand stellt keine Diagnose. Was ein Wert für dich bedeutet, sagt dir deine Ärztin oder dein Arzt.\n\nDeine Laborwerte liegen auf deinem iPhone und in dessen Sicherung. Die App gibt sie nicht an den Coach. Was du ihm selbst schreibst, wird gesendet.")
                     .font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Theme.Space.xs).padding(.top, Theme.Space.s)
             }
@@ -52,10 +52,25 @@ struct LaborwerteView: View {
             case .group(let group): entry.marker.group == group
             }
         }
-        if shown.isEmpty {
-            EmptyNote(symbol: "checkmark", title: "Kein Wert außerhalb", text: "Kein letzter Wert liegt außerhalb des Bereichs aus deinem Befund.")
-        }
+        if chosen == .outside { outsideNote(LabHistory.summary(entries), total: entries.count) }
         ForEach(groups, id: \.self) { group in card(group, shown.filter { $0.marker.group == group }) }
+    }
+
+    /// Ein Haken steht nur, wenn wirklich jeder Wert verglichen wurde.
+    @ViewBuilder private func outsideNote(_ summary: LabSummary, total: Int) -> some View {
+        var missing: [String] = []
+        if summary.withoutRange > 0 { missing.append("\(summary.withoutRange) von \(total) ohne Bereich") }
+        if summary.unclear > 0 { missing.append("\(summary.unclear) nicht eindeutig") }
+        if summary.allWithin {
+            EmptyNote(symbol: "checkmark", title: "Kein Wert außerhalb", text: "Alle letzten Werte liegen in dem Bereich aus deinem Befund.")
+        } else if summary.withoutRange == total {
+            EmptyNote(symbol: "testtube.2", title: "Noch nichts zu vergleichen", text: "Zu keinem Wert ist ein Bereich aus deinem Befund eingetragen.")
+        } else if summary.outside == 0 {
+            EmptyNote(symbol: "testtube.2", title: "Nicht alles vergleichbar", text: "Kein verglichener Wert liegt außerhalb. \(missing.joined(separator: ", ")).")
+        } else if !missing.isEmpty {
+            Text("Nicht verglichen: \(missing.joined(separator: ", ")).").font(.footnote).foregroundStyle(Theme.textSoft)
+                .padding(.horizontal, Theme.Space.xs)
+        }
     }
 
     @ViewBuilder private func card(_ group: LabMarker.Group, _ entries: [LabEntry]) -> some View {
@@ -65,7 +80,8 @@ struct LaborwerteView: View {
             VStack(spacing: 0) {
                 ForEach(entries) { entry in
                     NavigationLink { LaborWertView(entry.id) } label: {
-                        LaborZeile(name: entry.marker.name, result: entry.latest, points: entry.points.map(\.value), band: entry.band)
+                        LaborZeile(name: entry.marker.name, result: entry.latest, code: LaborFormat.code(entry.marker),
+                                   points: entry.points.map(\.value), band: entry.band, limits: entry.limits)
                     }
                     .buttonStyle(.card)
                     if entry.id != entries.last?.id { Divider().overlay(Theme.line).padding(.leading, Theme.Space.l) }

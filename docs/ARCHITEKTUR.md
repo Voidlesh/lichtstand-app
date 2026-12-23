@@ -32,7 +32,9 @@ Fehler und Hinweise gehen an `AppModel.notice`. Offene Journal-Blätter zeigen s
 
 Mitgelieferte Werte stehen in `LabCatalog`, eigene in `UserCollections.labMarkers`, Ergebnisse in `labResults`, immer in der Einheit und mit dem Bereich aus dem Befund. Umgerechnet wird nur zum Anzeigen (`LabHistory`) und für `PhenoAge`. `LabMarker.low`, `high` und `anchor` fangen nur Tippfehler ab und werden nie gezeigt. Laborwerte laufen nicht durch `Engine` und gehen nicht nach Apple Health.
 
-Sie gehen an keine KI, auch nicht mit Zustimmung, und nicht an Uhr oder Widgets; das gilt auch für das Alter aus Blutwerten. `Scripts/pruefe.sh` stoppt jeden Zugriff aus diesen Ordnern. Ein späterer Zugang für eine fremde KI braucht für Laborwerte eine eigene Freigabe.
+Sie gehen an keine KI, auch nicht mit Zustimmung, und nicht an Uhr oder Widgets; das gilt auch für das Alter aus Blutwerten. `Scripts/pruefe.sh` (`guarded`) erlaubt die Namen der Laborwerte, den Export und den ganzen Datenbestand nur in einer festen Liste von Dateien. Das ist ein Textmuster: Ein Zugriff ohne die Namen, etwa `String(describing: model.data)`, fällt nicht auf.
+
+Die Werte liegen auf dem iPhone und in dessen Sicherung, wie alle eigenen Daten. Ein angefangener Befund liegt in den Einstellungen der App (`UserDefaults`), bis er gesichert oder verworfen ist. Ein späterer Zugang für eine fremde KI braucht für Laborwerte eine eigene Freigabe.
 
 ## Essen schätzen
 

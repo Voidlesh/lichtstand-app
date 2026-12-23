@@ -9,7 +9,7 @@ enum Pruefansicht: String, CaseIterable {
     case schlaf, erholung, belastung, stress, energie, vitalwerte, ernaehrung, einblicke, verlauf, trainingsdetail, essen, nachtragen
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
     case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
-    case labor, laborwert, blutalter, laborEintrag
+    case labor, laborwert, laborwechsel, blutalter, laborEintrag
 
     /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch den Demo-Modus einschalten.
     private static let arguments: [String] = {
@@ -89,6 +89,7 @@ enum Pruefansicht: String, CaseIterable {
         case .marker: if let marker = model.output.bioAge?.markers.first(where: \.isMeasured) { MarkerDetailView(marker: marker) }
         case .labor: LaborwerteView()
         case .laborwert: LaborWertView("ldl")
+        case .laborwechsel: LaborWertView("ferritin")
         case .blutalter: BlutalterView()
         default: EmptyView()
         }

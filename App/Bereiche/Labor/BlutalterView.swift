@@ -6,6 +6,7 @@ import SwiftUI
 private enum Blutalter {
     static func figure(_ value: Double) -> String { Format.number(value, digits: 1) }
     static func distance(_ delta: Double) -> String { "\(Format.number(abs(delta), digits: 1)) \(delta < 0 ? "darunter" : "darüber")" }
+    static let source = "Quelle: „An epigenetic biomarker of aging for lifespan and healthspan“, Aging 2018, 10(4), 573–591, DOI 10.18632/aging.101414. Gleichung nach PLoS Medicine 2018, DOI 10.1371/journal.pmed.1002718, mit Korrektur DOI 10.1371/journal.pmed.1002760. Auch die Korrektur druckt als Nenner 0,09165; Lichtstand rechnet wie das R-Paket BioAge mit 0,090165."
     static func difference(_ delta: Double) -> String {
         abs(delta) < 0.5 ? "fast gleich" : "\(KoerperText.years(delta)) \(delta < 0 ? "darunter" : "darüber")"
     }
@@ -18,7 +19,7 @@ struct BlutalterKapsel: View {
 
     var body: some View {
         NavigationLink { BlutalterView() } label: {
-            RingKapsel(symbol: "hourglass", parts: [IconRing.Part(Theme.accent, 1)], color: Theme.accent, title: "Alter aus Blutwerten",
+            RingKapsel(symbol: "hourglass", parts: [IconRing.Part(Theme.textSoft, 1)], color: Theme.textSoft, title: "Alter aus Blutwerten",
                        text: "\(Blutalter.figure(report.value)) am \(LaborFormat.day(report.day))", textColor: Theme.textSoft)
         }
         .buttonStyle(.card)
@@ -48,6 +49,8 @@ struct BlutalterKarte: View {
                 .buttonStyle(.glass).controlSize(.large)
             }
             .sheet(item: $entry) { LaborEintragView(day: $0.day, markers: $0.markers) }
+        case .check(let day, let names):
+            card(check(day, names)) { EmptyView() }
         case .noBirthDate:
             card("Dafür braucht Lichtstand dein Geburtsdatum.") {
                 NavigationLink("Profil öffnen") { ProfilView() }.buttonStyle(.glass).controlSize(.large)
@@ -70,6 +73,13 @@ struct BlutalterKarte: View {
             action()
         }
         .glassCard()
+    }
+
+    private func check(_ day: DayKey, _ names: [String]) -> String {
+        let cause = names.isEmpty ? "Die neun Werte vom \(LaborFormat.day(day)) ergeben zusammen ein Ergebnis"
+            : "Am \(LaborFormat.day(day)) \(names.count == 1 ? "liegt ein Wert" : "liegen Werte"), die Lichtstand nachsehen lässt: \(names.joined(separator: ", ")). \(names.count == 1 ? "Er ist" : "Sie sind")"
+        return names.isEmpty ? "\(cause) außerhalb dessen, wofür die Formel gedacht ist. Prüfe Zahlen und Einheiten."
+            : "\(cause) weit außerhalb dessen, wofür die Formel gedacht ist. Prüfe Zahl und Einheit."
     }
 
     private func missing(_ day: DayKey, _ names: [String], _ inexact: [String]) -> String {
@@ -110,7 +120,7 @@ struct BlutalterView: View {
     }
 
     @ViewBuilder private func content(_ report: PhenoAgeReport, earlier: [PhenoAgeReport]) -> some View {
-        BiomarkerKopf(symbol: "hourglass", ring: [IconRing.Part(Theme.accent, 1)], title: Blutalter.figure(report.value),
+        BiomarkerKopf(symbol: "hourglass", ring: [IconRing.Part(Theme.textSoft, 1)], title: Blutalter.figure(report.value),
                       note: "nach Blutwerten vom \(LaborFormat.day(report.day))", color: Theme.text)
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             ValueLine("Kalenderalter an dem Tag", Blutalter.figure(report.age))
@@ -118,21 +128,38 @@ struct BlutalterView: View {
             ValueLine("Unterschied", Blutalter.difference(report.delta))
             Divider().overlay(Theme.line)
             ValueLine("Üblich zwischen \(report.ageGroup.replacingOccurrences(of: " bis ", with: " und ")) Jahren",
-                      "\(Blutalter.distance(report.usualLow)) bis \(Blutalter.distance(report.usualHigh))")
+                      "\(Blutalter.distance(report.usualLow)) bis \(Blutalter.distance(report.usualHigh)) (Jahre)")
         }
         .font(.subheadline.weight(.medium)).glassCard()
+        if let note = note(report) {
+            Text(note).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).glassCard()
+        }
         Text("Der Wert liegt bei den meisten Menschen unter ihrem Kalenderalter. Aussagekräftiger als eine einzelne Zahl ist, wie sie sich über mehrere Blutabnahmen entwickelt.")
             .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
-        nine(on: report.day)
         if !earlier.isEmpty {
             SectionHeader("Frühere Ergebnisse")
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                ForEach(earlier, id: \.day) { ValueLine(LaborFormat.dayWithYear($0.day), Blutalter.figure($0.value)) }
+                ForEach(earlier, id: \.day) { old in
+                    ValueLine(LaborFormat.dayWithYear(old.day), "\(Blutalter.figure(old.value)), \(Blutalter.difference(old.delta))")
+                }
             }
             .font(.subheadline.weight(.medium)).glassCard()
         }
+        nine(on: report.day)
         SectionHeader("Was dahintersteckt")
-        Text(Blutalter.formula).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).glassCard()
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            Text(Blutalter.formula).font(.subheadline)
+            Text(Blutalter.source).font(.footnote)
+        }
+        .foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).glassCard()
+    }
+
+    /// Sagt dazu, wenn die Zahl nicht mehr den Stand zeigt.
+    private func note(_ report: PhenoAgeReport) -> String? {
+        if let newer = report.newerDraw {
+            return "Vom \(LaborFormat.day(newer)) sind nicht alle neun Werte da. Diese Zahl stammt von der Abnahme davor."
+        }
+        return DayKey.today.start().timeIntervalSince(report.day.start()) > 365 * 86_400 ? "Diese Blutabnahme ist über ein Jahr alt." : nil
     }
 
     @ViewBuilder private func nine(on day: DayKey) -> some View {
@@ -140,7 +167,7 @@ struct BlutalterView: View {
         SectionHeader("Diese neun Werte zählen")
         VStack(spacing: 0) {
             ForEach(results) { result in
-                NavigationLink { LaborWertView(result.markerID) } label: { LaborZeile(name: LabCatalog.find(result.markerID)?.name ?? "", result: result) }
+                NavigationLink { LaborWertView(result.markerID) } label: { LaborZeile(name: LabCatalog.find(result.markerID)?.name ?? "", result: result, code: LabCatalog.find(result.markerID).flatMap(LaborFormat.code)) }
                     .buttonStyle(.card)
                 if result.id != results.last?.id { Divider().overlay(Theme.line).padding(.leading, Theme.Space.l) }
             }

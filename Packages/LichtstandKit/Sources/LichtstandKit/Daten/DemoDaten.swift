@@ -449,7 +449,7 @@ public extension DemoData {
     private static let otherLabDraw: [[String]] = [
         ["hemoglobin", "g/dl", "14,9", "13,5", "17,5"], ["glucose", "mmol/l", "5,1", "3,9", "5,5"], ["hba1c", "mmol/mol", "34", "", "38"],
         ["cholesterol", "mmol/l", "5,1", "", ""], ["ldl", "mmol/l", "3,1", "", "3,0"], ["creatinine", "µmol/l", "82", "62", "106"],
-        ["ferritin", "ng/ml", "88", "30", "400"], ["vitamin-d", "nmol/l", "78", "75", "150"], ["tsh", "mU/l", "2,1", "0,4", "4,0"],
+        ["ferritin", "ng/ml", "88", "20", "300"], ["vitamin-d", "nmol/l", "78", "75", "150"], ["tsh", "mU/l", "2,1", "0,4", "4,0"],
     ]
 
     private static let firstDraw: [[String]] = [

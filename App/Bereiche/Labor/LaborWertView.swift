@@ -13,6 +13,8 @@ struct LaborWertView: View {
     @State private var asksDelete = false
     @State private var isRenaming = false
     @State private var newName = ""
+    @State private var isChangingUnit = false
+    @State private var newUnit = ""
 
     init(_ markerID: String) { self.markerID = markerID }
 
@@ -35,6 +37,7 @@ struct LaborWertView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("Mehr", systemImage: "ellipsis") {
                         Button("Umbenennen", systemImage: "pencil") { newName = entry.marker.name; isRenaming = true }
+                        Button("Einheit ändern", systemImage: "ruler") { newUnit = entry.latest.unit; isChangingUnit = true }
                         Button("Wert löschen", systemImage: "trash", role: .destructive) { asksDelete = true }
                     }
                 }
@@ -48,6 +51,14 @@ struct LaborWertView: View {
             Button("Abbrechen", role: .cancel) { isRenaming = false }
             Button("Sichern") { rename() }
         } message: { Text("1 bis 40 Zeichen, noch nicht vergeben.") }
+        .alert("Einheit ändern", isPresented: $isChangingUnit) {
+            TextField(leise: "Einheit", text: $newUnit).textInputAutocapitalization(.never)
+            Button("Abbrechen", role: .cancel) { isChangingUnit = false }
+            Button("Sichern") {
+                let unit = newUnit.trimmingCharacters(in: .whitespacesAndNewlines)
+                if (1...20).contains(unit.count) { model.changeLabUnit(markerID, to: unit) } else { model.notice = "Die Einheit braucht 1 bis 20 Zeichen." }
+            }
+        } message: { Text("Zum Berichtigen eines Tippfehlers. Die Zahlen bleiben, wie sie sind.") }
         .confirmationDialog(entry.map(deleteQuestion) ?? "Wert löschen?", isPresented: $asksDelete, titleVisibility: .visible) {
             Button("Löschen", role: .destructive) { model.deleteLabMarker(markerID); dismiss() }
         }
@@ -99,6 +110,9 @@ struct LaborWertView: View {
                     Text("= \(result.bound.sign)\(LabText.converted(other)) \(entry.latest.unit)").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 LaborLage(result)
+                if let range = LabText.range(low: result.rangeLow, high: result.rangeHigh) {
+                    Text("Bereich \(range) \(result.unit)").font(.footnote).foregroundStyle(Theme.textSoft)
+                }
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             ArrowBox()
@@ -191,7 +205,8 @@ private struct LaborDiagramm: View {
         return max(0, low - room)...(high + room)
     }
 
-    private struct Band: Identifiable { let id: UUID, from: Date, to: Date, low: Double, high: Double }
+    /// `edges`: die Grenzen, die im Befund stehen. Nur sie bekommen eine Linie.
+    private struct Band: Identifiable { let id: UUID, from: Date, to: Date, low: Double, high: Double, edges: [Double] }
 
     /// Der Bereich eines Befunds gilt von seinem Datum bis zum nächsten, offene Seiten bis zum Rand.
     private var bands: [Band] {
@@ -200,7 +215,7 @@ private struct LaborDiagramm: View {
             let point = points[i]
             guard point.low != nil || point.high != nil else { return nil }
             return Band(id: point.id, from: i == 0 ? period.lowerBound : date(point), to: i == points.count - 1 ? period.upperBound : date(points[i + 1]),
-                        low: point.low ?? edges.lowerBound, high: point.high ?? edges.upperBound)
+                        low: point.low ?? edges.lowerBound, high: point.high ?? edges.upperBound, edges: [point.low, point.high].compactMap { $0 })
         }
     }
 
@@ -209,6 +224,10 @@ private struct LaborDiagramm: View {
             ForEach(bands) { band in
                 RectangleMark(xStart: .value("Von", band.from), xEnd: .value("Bis", band.to), yStart: .value("Unten", band.low), yEnd: .value("Oben", band.high))
                     .foregroundStyle(Theme.accent.opacity(0.12))
+                ForEach(band.edges, id: \.self) { edge in
+                    RuleMark(xStart: .value("Von", band.from), xEnd: .value("Bis", band.to), y: .value("Grenze", edge))
+                        .lineStyle(StrokeStyle(lineWidth: 1)).foregroundStyle(Theme.accent.opacity(0.75))
+                }
             }
             ForEach(entry.points) { point in
                 LineMark(x: .value("Tag", date(point)), y: .value(entry.marker.name, point.value))
@@ -247,7 +266,10 @@ private struct LaborDiagramm: View {
         let isMixed = entry.results.contains { entry.marker.convert($0.value, from: $0.unit, to: unit) != $0.value }
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             if !bands.isEmpty {
-                HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(Theme.accent.opacity(0.25)).frame(width: 16, height: 10); Text("Bereich laut Befund") }
+                HStack(spacing: 6) {
+                    RoundedRectangle(cornerRadius: 3).fill(Theme.accent.opacity(0.12)).strokeBorder(Theme.accent.opacity(0.75), lineWidth: 1).frame(width: 16, height: 10)
+                    Text("Bereich laut Befund")
+                }
                     .accessibilityHidden(true)
             }
             if isMixed { Text("Alles umgerechnet in \(unit).") }

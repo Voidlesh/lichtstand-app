@@ -224,6 +224,8 @@ PhenoAge = 141,50225 + ln(−0,0055305 · ln(1 − M)) ÷ 0,090165
 
 Gerechnet wird in der gleichwertigen Form `141,50225 + (ln(0,0055305 · 1,51714 ÷ 0,007692696) + xb) ÷ 0,090165`, weil M bei Extremwerten auf 1 rundet.
 
+**Quelle:** „An epigenetic biomarker of aging for lifespan and healthspan“, Aging 2018, 10(4), 573–591, DOI [10.18632/aging.101414](https://doi.org/10.18632/aging.101414). Die Gleichung zum Nachrechnen: PLoS Medicine 2018, DOI [10.1371/journal.pmed.1002718](https://doi.org/10.1371/journal.pmed.1002718), Korrektur [10.1371/journal.pmed.1002760](https://doi.org/10.1371/journal.pmed.1002760).
+
 **Druckfehler:** [Liu 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC6312200/) druckt die Gleichung falsch; die [Korrektur 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6388911/) stellt den Schritt über M und zwei Koeffizienten richtig. Auch sie nennt als Nenner 0,09165. Das R-Paket [BioAge](https://github.com/dayoonkwon/BioAge/blob/master/R/phenoage_calc.R) rechnet mit 0,090165 und den ungerundeten Koeffizienten; wir folgen ihm (im Druck fehlt sehr wahrscheinlich eine Null). Der Anhang der Originalarbeit war nicht abrufbar. Die Beispieldaten des R-Pakets setzen `ln(1 + CRP)` ein; das passt nicht zu den Koeffizienten: Eine eigene Nachschätzung an seinen NHANES-III-Daten ergibt für `ln(CRP)` 0,096 bis 0,110 (veröffentlicht 0,0954), für `ln(1 + CRP)` 0,27 bis 0,31.
 
 **Übliche Spanne** (10. bis 90. Perzentil von PhenoAge minus Alter). Eigene Auswertung: NHANES-Runden 1999 bis 2021 aus dem R-Paket, 23 418 nüchterne Erwachsene, ungewichtet.
@@ -236,11 +238,30 @@ Gerechnet wird in der gleichwertigen Form `141,50225 + (ln(0,0055305 · 1,51714 
 
 **Beispiel:** Albumin 45, Kreatinin 80, Glukose 5,0, CRP 1,0 mg/l (also 0,1 mg/dl), Lymphozyten 30, MCV 90, RDW 13,0, AP 60, Leukozyten 6,0, Alter 40: xb = −9,895275, PhenoAge = 32,72.
 
+**Wann keine Zahl erscheint** (eigene Festlegung). Liegt eine Größe außerhalb dieser Spannen, ist meist eine Einheit oder die Größe verwechselt, oder der Zustand liegt so weit weg von den Daten der Formel, dass die Zahl nichts sagt. Die Spannen sind weit genug für krankhafte Werte, die bei Erwachsenen ohne Klinikaufenthalt vorkommen; sie sind keine Referenzbereiche. Die App nennt dann den Wert zum Nachsehen.
+
+| Größe | Spanne | fängt vor allem |
+|---|---|---|
+| Albumin | 20 bis 60 g/l | g/dl als g/l, Anteil in Prozent |
+| Kreatinin | 20 bis 900 µmol/l | mg/dl als µmol/l |
+| Glukose | 2,5 bis 30 mmol/l | verwechselte Einheit |
+| CRP | 0,01 bis 30 mg/dl | Faktor 10 nach oben |
+| Lymphozyten | 3 bis 80 % | absolute Zahl |
+| MCV | 60 bis 130 fl | Tippfehler |
+| RDW | 10 bis 25 % | RDW-SD in fl (üblich 37 bis 54) |
+| alkalische Phosphatase | 10 bis 500 U/l | µkat/l als U/l |
+| Leukozyten | 1 bis 30 Tsd./µl | je µl als Tsd./µl |
+| Ergebnis | 0 bis 120 Jahre | mehrere Ausreißer zusammen |
+
+Ist die jüngste vollständige Abnahme so auffällig, tritt keine ältere Zahl an ihre Stelle. Beim Eintragen fragt die App zusätzlich bei RDW über 25 (fl statt %) und bei Lymphozyten mit einem Bereich bis höchstens 10 oder unter 5 ohne Bereich.
+
 **Grenzen:** Die Formel stammt aus US-Daten von 1988 bis 1994 und wurde an 20- bis 84-Jährigen nach mindestens 8 Stunden ohne Essen geprüft. Damals ließ sich CRP erst ab 2,1 mg/l messen (zwei Drittel der Werte lagen darunter), bei niedrigeren Werten rechnet die Formel über ihre Daten hinaus. Sie beschreibt das Sterberisiko von Gruppen. Das biologische Alter aus den Alltagswerten bleibt davon unberührt, weil es keine belegte Formel gibt, die beides verbindet.
 
 ### Einheiten der Laborwerte
 
 Umgerechnet wird über die molaren Massen (g/mol): Glukose 180,156 · Cholesterin 386,65 · Kreatinin 113,12 · Harnstoff 60,055 · Harnsäure 168,11 · Bilirubin 584,66 · Hämoglobin je Kette 16 114,5 · 25-OH-Vitamin D 400,64 · B12 1355,37 · Folsäure 441,40 · T3 650,97 · T4 776,87 · Testosteron 288,42 · Östradiol 272,38 · Kortisol 362,46. Triglyzeride mit dem üblichen Faktor 88,5. Verglichen mit der [Tabelle von Labcorp](https://www.labcorp.com/resource/si-unit-conversion-table), Abweichung höchstens 0,3 %. HbA1c: `% = 0,09148 × mmol/mol + 2,152` [Q: [NGSP](https://ngsp.org/ifccngsp.asp)]. Insulin gibt es nur in mU/l, Lipoprotein(a) als Masse und als Teilchenzahl getrennt, weil es dafür keinen einheitlichen Faktor gibt. Die Bereiche in der App stammen allein aus dem Befund des Nutzers.
+
+**Verwechselte Einheit.** Jeder Wert wird mit dem letzten eigenen verglichen, ohne einen solchen mit der üblichen Größenordnung (`anchor`, weite Schwelle: Faktor 8). Passt eine andere Einheit viel besser, fragt die App; gesperrt wird nur, was außerhalb der Grenzen gegen Tippfehler liegt. Kleine Faktoren ohne früheren Wert (CRP 2 mg/dl als mg/l) lassen sich so nicht erkennen.
 
 ## Einblicke aus dem Journal
 

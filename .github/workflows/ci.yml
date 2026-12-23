@@ -43,6 +43,9 @@ jobs:
       - name: Oberfläche bedienen
         if: "!cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
         run: Scripts/uitests.sh build bilder "LichtstandUITests/${{ matrix.teil }}Tests"
+      - name: Kleines iPhone
+        if: "matrix.teil == 'Labor' && !cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
+        run: KLEIN=1 Scripts/uitests.sh build bilder "LichtstandUITests/LaborTests/testSeiten"
       - if: always()
         uses: actions/upload-artifact@v5
         with: { name: "bilder-${{ matrix.teil }}", path: bilder, retention-days: 7, if-no-files-found: ignore }
