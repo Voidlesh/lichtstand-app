@@ -4,8 +4,9 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      app: { description: "App auf macOS bauen (kostet Mac-Minuten)", type: boolean, default: true }
-concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+      mac: { description: "Mac-Art. macos-15 ist der Ersatz, wenn für macos-26 keiner frei ist", type: choice, options: [macos-26, macos-15], default: macos-26 }
+      teile: { description: "Welche Teile, als JSON-Liste", default: '["Ablauf", "Bilder", "Unterseiten"]' }
+concurrency: { group: "ci-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
   kern:
@@ -19,12 +20,13 @@ jobs:
       - run: Scripts/kern.sh
   app:
     name: App, Watch und Widgets (macOS, ${{ matrix.teil }})
-    if: github.event_name != 'workflow_dispatch' || inputs.app
-    runs-on: macos-26
+    runs-on: ${{ inputs.mac || 'macos-26' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix: { teil: [Ablauf, Bilder, Unterseiten] }      # nebeneinander, sonst dauert die Bedienung im Simulator eine halbe Stunde
+      # Nebeneinander, sonst dauert die Bedienung im Simulator eine halbe Stunde.
+      matrix: { teil: "${{ fromJSON(inputs.teile || '[\"Ablauf\", \"Bilder\", \"Unterseiten\"]') }}" }
+    env: { DEVELOPER_DIR: "${{ inputs.mac == 'macos-15' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode.app/Contents/Developer' }}" }
     steps:
       - uses: actions/checkout@v5
       - name: Bauen
