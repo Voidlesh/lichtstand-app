@@ -8,7 +8,7 @@ enum Pruefansicht: String, CaseIterable {
     case heute, tagebuch, training, koerper, start, eintrag, assistent, einstellungen
     case schlaf, erholung, belastung, stress, energie, vitalwerte, ernaehrung, einblicke, verlauf, trainingsdetail, essen, nachtragen
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
-    case verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
+    case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
 
     /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch den Demo-Modus einschalten.
     private static let arguments: [String] = {
@@ -38,6 +38,7 @@ enum Pruefansicht: String, CaseIterable {
     @MainActor @ViewBuilder func view(_ model: AppModel) -> some View {
         switch self {
         case .start: StartView()
+        case .startEnde: StartView(step: .finish)
         case .eintrag: SchnellEintragSheet()
         case .assistent: AssistentView()
         case .einstellungen: EinstellungenView()
@@ -82,8 +83,16 @@ enum Pruefansicht: String, CaseIterable {
         case .puls: PulsView()
         case .altersverlauf: if let report = model.output.bioAge { AltersVerlaufView(report: report) }
         case .muskeln: if let report = model.output.strength { TrainingMuskelnView(report: report) }
+        case .gemischt: BiomarkerGruppeView(group: .sleep, markers: Self.mixed(model.output.bioAge?.markers ?? []))
         case .marker: if let marker = model.output.bioAge?.markers.first(where: \.isMeasured) { MarkerDetailView(marker: marker) }
         default: EmptyView()
+        }
+    }
+
+    /// Ein Bereich mit allen vier Ringfarben. In den Beispieldaten kommt er nicht vor.
+    private static func mixed(_ markers: [BioAgeReport.Marker]) -> [BioAgeReport.Marker] {
+        zip(markers, [-0.8, -0.4, 0.6, 0, 0]).enumerated().map { index, pair in
+            var marker = pair.0; marker.years = pair.1; marker.isMeasured = index < 4; return marker
         }
     }
 }

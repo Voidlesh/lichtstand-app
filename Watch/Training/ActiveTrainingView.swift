@@ -49,7 +49,7 @@ struct ControlsView: View {
                 Label(runner.isPaused ? "Weiter" : "Pause", systemImage: runner.isPaused ? "play.fill" : "pause.fill").frame(maxWidth: .infinity)
             }.softButton()
             Button { isAsking = true } label: { Label("Beenden", systemImage: "stop.fill").frame(maxWidth: .infinity) }
-                .softButton().foregroundStyle(Theme.alert)
+                .softButton().foregroundStyle(Theme.alert.mix(with: .white, by: 0.4))
         }
         .padding(.horizontal, Theme.Space.s)
         .confirmationDialog("Training beenden?", isPresented: $isAsking, titleVisibility: .visible) {

@@ -99,13 +99,13 @@ struct AltersBogen: View {
     }
 }
 
-/// Graugrüner Schein mit Sternen hinter dem biologischen Alter.
+/// Graugrüner Schein mit Sternen hinter dem biologischen Alter. Heller verlören graue Zeilen und Grün den Kontrast von 4,5 zu 1.
 struct BioHimmel: View {
     var body: some View {
         let mist = Theme.accent.mix(with: Theme.textSoft, by: 0.55)
         ZStack(alignment: .top) {
             Theme.page
-            RadialGradient(stops: [.init(color: mist.opacity(0.46), location: 0), .init(color: mist.opacity(0.2), location: 0.55), .init(color: mist.opacity(0), location: 1)],
+            RadialGradient(stops: [.init(color: mist.opacity(0.27), location: 0), .init(color: mist.opacity(0.13), location: 0.55), .init(color: mist.opacity(0), location: 1)],
                            center: UnitPoint(x: 0.5, y: 0.14), startRadius: 0, endRadius: 380)
             StarField().frame(height: 440)
         }

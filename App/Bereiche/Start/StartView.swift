@@ -5,18 +5,18 @@ import SwiftUI
 
 /// Einstieg in vier Schritten: Begrüßung, Profil, Apple Health, Abschluss.
 struct StartView: View {
-    private enum Step: Int, CaseIterable { case welcome, profile, health, finish }
+    enum Step: Int, CaseIterable { case welcome, profile, health, finish }
 
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var step: Step = .welcome
+    @State private var step: Step
     @State private var profile = UserProfile()
     @State private var hasAsked = false
     @State private var isBusy = false
     @State private var problem: String?
     @State private var wantsWeather = false
 
-    init() {}
+    init(step: Step = .welcome) { _step = State(initialValue: step) }
 
     var body: some View {
         page
@@ -122,7 +122,6 @@ struct StartView: View {
             .frame(maxWidth: .infinity).accessibilityHidden(true)
         } content: {
             StartPunkt(symbol: "applewatch", color: Theme.accent, title: "Nachts tragen", text: "Lade die Uhr am besten abends kurz auf, dann misst sie die ganze Nacht.")
-            StartPunkt(symbol: "sparkles", color: Theme.strength, title: "Erst einmal umsehen?", text: "Mit Beispieldaten siehst du alle Seiten gefüllt. In den Einstellungen wechselst du jederzeit zu deinen eigenen.")
             StartWetter(isOn: $wantsWeather)
         }
     }

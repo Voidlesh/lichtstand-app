@@ -33,7 +33,7 @@ struct RecoveryModel {
         if let value = night.hrv, let s = hrv.stats(before: day.number, minimum: 2) {
             basis = max(basis, s.count)
             let usual = exp(s.mean), change = (value / usual - 1) * 100, points = Self.points(z: s.z(log(value), prior: Prior.hrv))
-            parts.append(ScorePart("hrv", "Herzfrequenzvariabilität", points: points, weight: 0.40, value: "\(Text.number(value)) ms",
+            parts.append(ScorePart("hrv", "Variabilität (HRV)", points: points, weight: 0.40, value: "\(Text.number(value)) ms",
                                    comparison: Self.compare(change, usual: "\(Text.number(usual)) ms", unit: "%", threshold: 3), standing: Self.standing(points, isUsual: abs(change) < 3)))
         }
         // Der Schlafpuls steht am Morgen fest. Der Ruhepuls aus Health ändert sich tagsüber und dient nur als Ersatz.

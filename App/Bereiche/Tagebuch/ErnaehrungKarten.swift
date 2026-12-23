@@ -106,17 +106,22 @@ struct ErnaehrungNaehrwerte: View {
         HStack(spacing: Theme.Space.s) {
             Text("Nährwerte").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
-            Picker("Einheit", selection: $unit) {
-                Text("g").tag(Unit.gram).accessibilityLabel("Gramm")
-                Text("%").tag(Unit.percent).accessibilityLabel("Prozent")
-            }
-            .pickerStyle(.segmented).labelsHidden().frame(width: 92)
+            // Der Umschalter von iOS wächst nicht mit der Schrift, das Menü schon.
+            if typeSize.isAccessibilitySize { unitPicker.pickerStyle(.menu).tint(Theme.text) } else { unitPicker.pickerStyle(.segmented).frame(width: 92) }
             Button(action: open) {
                 Image(systemName: "arrow.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).contentShape(.rect)
             }
             .buttonStyle(.card).padding(.trailing, -Theme.Space.m).accessibilityLabel("Alle Nährwerte")
         }
         .padding(.vertical, -Theme.Space.s)
+    }
+
+    private var unitPicker: some View {
+        Picker("Einheit", selection: $unit) {
+            Text("g").tag(Unit.gram).accessibilityLabel("Gramm")
+            Text("%").tag(Unit.percent).accessibilityLabel("Prozent")
+        }
+        .labelsHidden()
     }
 
     private var columns: some View {
