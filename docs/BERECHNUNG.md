@@ -83,6 +83,8 @@ Die Grenzen sind eigene Festlegungen.
 
 Kurve für HRV und Puls: z −2,5→2 · −1,5→17 · −0,75→37 · 0→58 · 0,75→79 · 1,5→94 · 2,25→100. Gut ab 70, okay ab 45.
 
+**Farbe der Teile:** HRV und Puls gelten erst unter 45 Punkten als auffällig und nie, solange sie wie üblich sind (HRV ± 3 %, Puls ± 1 S/min). Der Schlaf wird wie auf seiner eigenen Seite eingeordnet (gut ab 85, okay ab 70), die übrigen Teile mit gut ab 80 und okay ab 55.
+
 **Begründung:** Ein ganz normaler Tag soll im mittleren Bereich landen, deshalb bekommt z = 0 bei HRV und Puls 58 Punkte. HRV reagiert am deutlichsten auf Belastung und Stress. Atmung, Temperatur und Sauerstoff ändern sich selten und dienen vor allem als Warnzeichen.
 
 **Vorwerte der Streuung:** ln-HRV 0,18 · Puls 3 S/min · Atmung 0,6/min · Temperatur 0,25 °C. Die Datenlage gilt nach 30 Nächten als vollständig.
@@ -166,6 +168,8 @@ Eine Sauerstoffsättigung unter 92 % gilt immer als auffällig. Das ist eine eig
 | sonst | Entlastung |
 
 Die Grenzen 0,8 und 1,5 orientieren sich an [Gabbett 2016](https://pubmed.ncbi.nlm.nih.gov/26758673/) [Q]. Wie gut das Verhältnis Verletzungen vorhersagt, ist umstritten; die App nutzt es zur Beschreibung. Über 1,5 weist sie vorsichtig darauf hin und stellt den Hinweis weit nach vorn, direkt hinter auffällige Vitalwerte.
+
+**Tageshinweis im Fitnessbereich:** nennt, was heute geplant oder erledigt ist, dazu Erholung und Zielbereich. Er rät zum Kürzertreten, wenn die Belastung schon über dem Bereich liegt, nur eine Obergrenze gilt, die Erholung niedrig ist oder das Verhältnis über 1,5 liegt.
 
 **Fokus:** Anteil der Ausdauerminuten in Zone 0 bis 2 (locker), 3 bis 4 (zügig bis hart) und 5 (maximal).
 
