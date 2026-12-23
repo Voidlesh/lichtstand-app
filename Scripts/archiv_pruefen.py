@@ -36,12 +36,15 @@ for path, (identifier, needs_health) in bundles.items():
     archs = run('lipo', '-archs', str(binary)).decode().split()
     check('arm64' in archs, f'{name}: ohne 64 Bit ({archs})')
     print(f"{name}: {info['CFBundleIdentifier']} {info['CFBundleShortVersionString']} ({info['CFBundleVersion']}), {' '.join(archs)}")
+for path in (app, watch):
+    if path.is_dir():
+        icons = plistlib.loads((path / 'Info.plist').read_bytes()).get('CFBundleIcons', {})
+        check(icons.get('CFBundlePrimaryIcon', {}).get('CFBundleIconName') == 'AppIcon', f'{path.name}: Symbol fehlt')
 check(len(versions) == 1, f'Verschiedene Versionen: {versions}')
 
 if app.is_dir():
     info = plistlib.loads((app / 'Info.plist').read_bytes())
     check('ITSAppUsesNonExemptEncryption' in info, 'Angabe zur Verschlüsselung fehlt, App Store Connect würde bei jedem Build fragen')
-    check('CFBundleIcons' in info, 'App-Symbol fehlt')
     check((app / 'PrivacyInfo.xcprivacy').is_file(), 'PrivacyInfo.xcprivacy fehlt in der App')
     check(any((archive / 'dSYMs').glob('Lichtstand.app.dSYM')), 'Symbole für Absturzberichte fehlen')
 

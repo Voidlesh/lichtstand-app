@@ -21,7 +21,7 @@ Unter [Identifiers](https://developer.apple.com/account/resources/identifiers/li
 
 Bei jeder App ID neben „App Groups“ auf „Configure“ klicken und die Gruppe von oben auswählen. Zertifikate und Profile legt Xcode beim Hochladen selbst an.
 
-Meldet Apple eine Kennung als vergeben, einen anderen Anfang statt `de.voidlesh` nehmen, überall gleich, und ihn bei GitHub als Variable hinterlegen: `gh variable set BUNDLE_PREFIX --body "de.anderername"`.
+Meldet Apple eine Kennung als vergeben, einen anderen Anfang statt `de.voidlesh` nehmen, überall gleich (öffentlich sichtbar, also ohne deinen echten Namen), und ihn bei GitHub als Variable hinterlegen: `gh variable set BUNDLE_PREFIX --body "de.anderername"`.
 
 ## 3. App in App Store Connect anlegen
 
@@ -29,7 +29,7 @@ In [App Store Connect](https://appstoreconnect.apple.com/apps) offene Verträge 
 
 ## 4. Schlüssel hinterlegen
 
-In App Store Connect unter „Benutzer und Zugriff › Integrationen › App Store Connect API“ einen **Teamschlüssel** mit der Rolle **Admin** erzeugen. Mit einer kleineren Rolle darf der Schlüssel nicht für die Verteilung signieren, ein persönlicher Schlüssel kann es gar nicht. Die `.p8`-Datei lässt sich nur einmal laden.
+In App Store Connect „Benutzer und Zugriff › Integrationen › App Store Connect API“ öffnen. Beim ersten Mal steht dort nur ein Knopf, um den Zugriff zu beantragen („Request Access“); das kann nur der Kontoinhaber, und Apple muss zustimmen. Danach einen **Teamschlüssel** mit der Rolle **Admin** erzeugen. Mit einer kleineren Rolle darf der Schlüssel nicht für die Verteilung signieren, ein persönlicher Schlüssel kann es gar nicht. Die `.p8`-Datei lässt sich nur einmal laden.
 
 Vier Geheimnisse gehören ins Repo, unter „Settings › Secrets and variables › Actions“ oder im Terminal (die Befehle fragen nach dem Wert):
 
@@ -44,7 +44,7 @@ Der Schlüssel hat Zugriff auf das ganze Entwicklerkonto. Er gehört nie in eine
 
 ## 5. Hochladen
 
-Auf GitHub „Actions › TestFlight › Run workflow“ und den Branch wählen, oder:
+Den Workflow gibt es erst, wenn `.github/workflows/testflight.yml` auf `main` liegt. Dann auf GitHub „Actions › TestFlight › Run workflow“ und den Branch wählen, oder:
 
 ```
 gh workflow run testflight.yml --ref main
@@ -62,16 +62,17 @@ Interne Tester sind bis zu 100 Personen mit Zugang zum App-Store-Connect-Konto, 
 
 ## Wenn es nicht klappt
 
-| Meldung | Lösung |
-|---|---|
-| Zugangsdaten fehlen | Schritt 4, die Namen müssen genau stimmen |
-| „Cloud signing permission error“ | Der Schlüssel hat nicht die Rolle Admin (Schritt 4) |
-| Profil ohne `application-groups` oder `healthkit` | Schritt 2: Haken und Gruppe bei allen vier App IDs prüfen |
-| Keine passende App gefunden | Schritt 3 fehlt oder die Bundle ID passt nicht |
-| Vertrag fehlt oder ist abgelaufen | In App Store Connect und auf developer.apple.com den neuen Vertrag annehmen |
-| Build-Nummer schon benutzt | Workflow neu starten; nach einem Hochladen von Hand `MARKETING_VERSION` in `project.yml` erhöhen und das Projekt neu erzeugen |
+Der Lauf nennt Ursache und Schritt. Zwei Fälle brauchen mehr:
 
-Das Protokoll ist öffentlich. Es zeigt deshalb nur Fehlerzeilen, ohne Namen des Teams und ohne E-Mail-Adressen.
+- **Build-Nummer schon benutzt**, auch nach einem neuen Start: Dann wurde von Hand eine höhere hochgeladen. `MARKETING_VERSION` in `project.yml` erhöhen und das Projekt neu erzeugen.
+- **Unbekannte Ursache:** das vollständige Protokoll ansehen.
+
+Das Protokoll auf GitHub ist öffentlich, und Apples Meldungen können deinen echten Namen enthalten. Es zeigt deshalb nur feste Hinweise und Apples Fehlernummern. Das vollständige Protokoll hängt verschlüsselt als Artefakt „protokoll“ am Lauf und lässt sich mit der `.p8`-Datei lesen:
+
+```
+gh run download <Nummer des Laufs> --name protokoll
+Scripts/testflight.sh lesen protokoll.enc AuthKey_XXXXXXXXXX.p8
+```
 
 ## Von einem Mac aus
 

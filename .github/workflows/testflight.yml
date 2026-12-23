@@ -29,3 +29,6 @@ jobs:
           ASC_ISSUER_ID: "${{ secrets.ASC_ISSUER_ID }}"
           ASC_KEY_P8: "${{ secrets.ASC_KEY_P8 }}"
         run: Scripts/testflight.sh hochladen
+      - if: failure()      # verschlüsselt, weil jeder die Artefakte eines öffentlichen Repos laden kann
+        uses: actions/upload-artifact@v5
+        with: { name: protokoll, path: build/protokoll.enc, retention-days: 7, if-no-files-found: ignore }
