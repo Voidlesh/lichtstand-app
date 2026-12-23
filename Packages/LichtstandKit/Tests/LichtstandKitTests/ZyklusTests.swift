@@ -186,3 +186,55 @@ import Testing
         #expect(CycleModel.explained([vital(.wristTemperature, 9), vital(.restingHeartRate, 15), vital(.hrv, 25)], phase: .second).isEmpty)
     }
 }
+
+/// Was gespeichert und exportiert wird. Zykluswerte bleiben in ihrer eigenen Sammlung.
+@Suite struct ZyklusDatenTests {
+    private func file(_ data: UserData) throws -> Data {
+        try #require(UserCollections.files.first { $0.file == "zyklus.json" }).encode(data.own)
+    }
+
+    @Test func demoAendertEigenesNicht() throws {
+        var data = UserData()
+        data.change(\.cycle) { $0.set(.light, on: lastDay, keepsDeletion: false) }
+        let before = try file(data)
+        data.change(\.settings) { $0.demoMode = true }
+        data.show(sample: UserCollections(demo: DemoData.make(days: 20, now: at(lastDay, 19), calendar: berlin)), for: lastDay)
+        #expect(data.shown.cycle.count > 30)
+        data.change(\.cycle) { $0.set(.heavy, on: lastDay, keepsDeletion: false) }
+        #expect(try file(data) == before)
+        data.change(\.settings) { $0.demoMode = false }
+        #expect(data.shown.cycle == [CycleEntry(day: lastDay, mark: .light)])
+    }
+
+    @Test func geaenderterEintragBleibtBeimUmzug() {
+        var data = UserData()
+        data.change(\.cycle) { $0.set(.light, on: lastDay, keepsDeletion: false) }
+        data.change(\.cycle) { $0.set(nil, on: lastDay, keepsDeletion: true) }
+        data.handedOver(CycleEntry(day: lastDay, mark: .light))
+        #expect(data.own.cycle == [CycleEntry(day: lastDay, mark: nil)])
+        data.handedOver(CycleEntry(day: lastDay, mark: nil))
+        #expect(data.own.cycle.isEmpty)
+        data.change(\.cycle) { $0.set(nil, on: lastDay, keepsDeletion: false) }
+        #expect(data.own.cycle.isEmpty)
+    }
+
+    @Test func alteEinstellungenBleibenAus() throws {
+        let old = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"onboardingDone":true}"#.utf8))
+        #expect(!old.cycle.isOn && old.cycle.estimates && old.cycle.onToday)
+        let partial = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"cycle":{"isOn":true}}"#.utf8))
+        #expect(partial.cycle.isOn && partial.cycle.estimates)
+    }
+
+    @Test func nichtsLandetInTageswertenOderUhrstand() throws {
+        var data = UserData()
+        data.change(\.cycle) { $0.set(.spotting, on: lastDay, keepsDeletion: false) }
+        let records = history(10)
+        let export = try #require(String(data: try UserExport(data, records: records).json(), encoding: .utf8))
+        #expect(export.components(separatedBy: "spotting").count == 2)        // nur die eigene Sammlung
+        #expect(export.contains("\"cycle\""))
+        let output = run(records)
+        let snapshot = Snapshot(output: output, day: lastDay, record: records[lastDay], profile: adult, now: at(lastDay, 22), isDemo: false)
+        let text = try #require(String(data: try JSONEncoder().encode(snapshot), encoding: .utf8))
+        for word in ["cycle", "spotting", "period"] { #expect(!text.contains(word), "\(word)") }
+    }
+}

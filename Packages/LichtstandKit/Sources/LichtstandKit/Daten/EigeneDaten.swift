@@ -17,6 +17,7 @@ public struct UserCollections: Sendable {
     public var manualWorkouts: [Workout] = []     // nachgetragen, z. B. Training ohne Uhr
     public var efforts: [UUID: Double] = [:]      // Anstrengung zu Trainings aus Apple Health
     public var localValues: [LocalValue] = []     // noch nicht in Apple Health, weil der Zugriff fehlt
+    public var cycle: [CycleEntry] = []           // noch nicht in Apple Health
     public init() {}
 }
 
@@ -50,6 +51,7 @@ public extension UserCollections {
             BasicFoods.all.first { $0.id == "basic-" + name }.map { Recipe.Ingredient(food: $0, grams: grams) }
         }
         recipes = [Recipe(name: "Reispfanne", portions: 3, ingredients: ingredients)]
+        if let last = demo.input.records.keys.max() { cycle = DemoCycle.entries(today: last) }
     }
 }
 
@@ -71,6 +73,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var weatherEnabled = false
     public var coach: CoachProvider = .rules
     public var claudeModel = "claude-opus-5-6"
+    public var cycle = CycleSettings()
 
     public enum CoachProvider: String, Codable, Sendable, CaseIterable { case rules, onDevice, claude }
 
@@ -86,6 +89,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         weatherEnabled = try c.decodeIfPresent(Bool.self, forKey: .weatherEnabled) ?? d.weatherEnabled
         coach = (try? c.decodeIfPresent(CoachProvider.self, forKey: .coach)) ?? d.coach
         claudeModel = try c.decodeIfPresent(String.self, forKey: .claudeModel) ?? d.claudeModel
+        cycle = try c.decodeIfPresent(CycleSettings.self, forKey: .cycle) ?? d.cycle
     }
 }
 
@@ -117,6 +121,8 @@ public struct UserData: Sendable {
     public mutating func keep(_ value: LocalValue) { own.localValues.append(value) }
     /// Der Wert steht jetzt in Apple Health.
     public mutating func handedOver(_ id: UUID) { own.localValues.removeAll { $0.id == id } }
+    /// Nur, wenn sich der Eintrag inzwischen nicht geändert hat.
+    public mutating func handedOver(_ entry: CycleEntry) { own.cycle.removeAll { $0 == entry } }
 
     /// Ob der Demo-Modus für diesen Tag noch Beispieldaten braucht.
     public func needsSample(for day: DayKey) -> Bool { isDemo && sampleDay != day }

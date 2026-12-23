@@ -29,6 +29,14 @@ for name in $(sed -n '/struct DayRecord/,/init(/p' "$kit/Modelle/Koerperdaten.sw
 done
 [ -n "$hits" ] && report "Messgröße in DayRecord, die niemand benutzt. Lösung: in App/Bereiche zeigen (z. B. TrendMetric) oder in $kit/Rechnung verrechnen, sonst aus DayRecord und HealthRead entfernen." "${hits%$'\n'}"
 
+# Zyklusdaten bleiben in ihrem Bereich: Uhr, Widgets, Mitteilungen, Coach und Austausch bekommen nichts davon.
+kit=Packages/LichtstandKit/Sources/LichtstandKit
+locked=(Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten KomplikationAnsichten App/Bereiche/Assistent
+        App/Kern/{Reminders,SnapshotPublisher,PhoneLink,BackgroundRefresh}.swift
+        "$kit"/Modelle/{Austausch,Koerperdaten}.swift "$kit"/Berichte/Berichte.swift "$kit"/Rechnung/{Engine,Hinweise,Kurzstand}.swift)
+hits=$(grep -rnE '\b(Cycle[A-Z]|Zyklus[A-Z])|\.cycle\b' "${locked[@]}" --include='*.swift' | grep -vE 'figure\.(outdoor|indoor)\.cycle')
+[ -n "$hits" ] && report "Zyklusdaten außerhalb des geschützten Bereichs. Lösung: Zyklusdaten bleiben im Zykluskalender und gehen nie an Coach, Widgets, Uhr, Mitteilungen oder Austausch." "$hits"
+
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.
   out=$(find "${src[@]}" UITests -name '*.swift' -print0 | xargs -0 -n 1 -P 4 swiftc -frontend -parse 2>&1 | grep -E 'error:')
