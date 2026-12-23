@@ -393,6 +393,8 @@ import Testing
         func moment(_ days: Int) -> String { WakeText.moment(at(lastDay.adding(days, calendar: berlin), 7), now: now, calendar: berlin) }
         #expect(moment(0) == "Heute um 07:00" && moment(1) == "Morgen um 07:00")
         #expect(moment(5) == "Montag um 07:00" && moment(6) == "Dienstag um 07:00" && moment(7) == "Mi., 24. Juni um 07:00")
+        func evening(_ days: Int) -> String { WakeText.evening(before: at(lastDay.adding(days, calendar: berlin), 7), now: now, calendar: berlin) }
+        #expect(evening(1) == "Heute Abend" && evening(2) == "Morgen Abend" && evening(5) == "Sonntagabend" && evening(9) == "Am Abend des 25. Juni")
         #expect(WakeText.distance(to: at(lastDay, 14.0 + 1.0 / 3), now: now) == "in 8 Std. 20 Min.")
         #expect(WakeText.distance(to: now.addingTimeInterval(61), now: now) == "in 2 Min.")
         #expect(WakeText.distance(to: now.addingTimeInterval(86_400), now: now) == "in 1 Tag")

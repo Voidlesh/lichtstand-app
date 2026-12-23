@@ -5,6 +5,7 @@ import SwiftUI
 struct WatchRootView: View {
     @Environment(WatchModel.self) private var model
     @Environment(TrainingRunner.self) private var runner
+    @Environment(WeckerUhr.self) private var wake
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -12,14 +13,20 @@ struct WatchRootView: View {
             .onOpenURL { model.open($0) }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in model.refreshDay() }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { model.refreshDay() }
+                if phase == .active { model.refreshDay(); wake.activate() }
                 // Wer die Uhr nach dem Training weglegt, soll das Protokoll trotzdem am iPhone finden.
                 if phase == .background, case .summary = runner.phase { runner.releaseStrength(effort: nil) }
             }
             .alert("Hinweis", isPresented: noticeShown, actions: { Button("Verstanden") { clearNotice() } }, message: { Text(notice ?? "") })
     }
 
+    private var isWaking: Bool { if case .ringing = wake.phase { true } else { wake.outcome != nil } }
+
     @ViewBuilder private var content: some View {
+        if isWaking { WeckerKlingelt() } else { pages }
+    }
+
+    @ViewBuilder private var pages: some View {
         switch runner.phase {
         case .idle: MainPages()
         case .starting: WaitView(text: "Training wird vorbereitet")
@@ -66,6 +73,8 @@ private struct MainPages: View {
                 FirstSyncPage()
                     .containerBackground(for: .tabView) { NightGlow(color: Theme.sleep) }.tag(WatchModel.Page.stand)
             }
+            WeckerPage()
+                .containerBackground(for: .tabView) { NightGlow(color: Theme.sleep) }.tag(WatchModel.Page.wecker)
             TrainingPage()
                 .containerBackground(for: .tabView) { NightGlow(color: Theme.accent) }.tag(WatchModel.Page.training)
             WasserPage()

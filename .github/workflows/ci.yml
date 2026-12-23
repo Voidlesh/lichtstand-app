@@ -38,8 +38,8 @@ jobs:
           tail -3 xcodebuild.log
           grep -E "\.swift:[0-9]+:[0-9]+: warning:" xcodebuild.log | sed "s#$PWD/##" | sort -u | head -60 || true
       - name: Watch-Bilder
-        if: "matrix.teil == 'Ablauf' && !cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
-        run: Scripts/bilder.sh build/Build/Products bilder
+        if: "(matrix.teil == 'Ablauf' || matrix.teil == 'Wecker') && !cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
+        run: Scripts/bilder.sh build/Build/Products bilder ${{ matrix.teil == 'Wecker' && 'wecker' || '' }}
       - name: Oberfläche bedienen
         if: "!cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
         run: Scripts/uitests.sh build bilder "LichtstandUITests/${{ matrix.teil }}Tests"

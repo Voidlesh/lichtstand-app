@@ -349,6 +349,17 @@ public enum WakeText {
         }
     }
 
+    /// Abend vor dem Termin: „Morgen Abend“, „Sonntagabend“. Gedacht für Termine, die weiter weg sind als ein Tag.
+    public static func evening(before date: Date, now: Date, calendar: Calendar = .current) -> String {
+        let day = DayKey(date, calendar: calendar).adding(-1, calendar: calendar)
+        switch day.days(since: DayKey(now, calendar: calendar), calendar: calendar) {
+        case ...0: return "Heute Abend"
+        case 1: return "Morgen Abend"
+        case 2...6: return "\(dayNames[day.weekday - 1])abend"
+        default: return "Am Abend des \(fullDate(day))"
+        }
+    }
+
     /// „30. Dezember“
     public static func fullDate(_ day: DayKey) -> String { "\(day.day). \(months[min(max(day.month, 1), 12) - 1])" }
 
