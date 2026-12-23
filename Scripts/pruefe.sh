@@ -30,15 +30,22 @@ done
 [ -n "$hits" ] && report "Messgröße in DayRecord, die niemand benutzt. Lösung: in App/Bereiche zeigen (z. B. TrendMetric) oder in $kit/Rechnung verrechnen, sonst aus DayRecord und HealthRead entfernen." "${hits%$'\n'}"
 
 # Geschützte Daten: Ihre Namen sind überall verboten, außer in einer festen Liste von Dateien. Eine weitere Datenart ist ein
-# weiterer Aufruf. Eine Datei aus der Liste, die es nicht mehr gibt, ist ein Fehler, damit die Liste nicht veraltet.
+# weiterer Aufruf. Durchsucht werden alle Swift-Dateien außer Tests, auch in neuen Ordnern. Eine Datei aus der Liste oder ein
+# Ordner aus `src`, den es nicht mehr gibt, ist ein Fehler, damit nichts still veraltet.
+for path in "${src[@]}" UITests; do [ -d "$path" ] || report "Ordner fehlt. Lösung: src in Scripts/pruefe.sh anpassen." "$path"; done
+# In den Einstiegsdateien zählen nur diese Ausdrücke nicht, alles andere darin wird geprüft.
+entries='^App/Bereiche/(Einstellungen/(EinstellungenView|RechnungView)|Heute/(ErholungView|HeuteView|Vitaldiagramm)|Koerper/KoerperView|Tagebuch/(TagebuchVerwalten|TagebuchView)|Assistent/FreieAntwort)\.swift:'
+fixed='Zyklus(Einstieg|Zeile|Hinweis|Blatt|EinstellungenView)\(|ZyklusText\.exportNote|settings\.cycle\.(isOn|onToday)|userData\.own\.cycle\.isEmpty|entersLab|LaborEintragView\(|LaborAbschnitt\(|Formel heißt PhenoAge|Neun Laborwerte nach PhenoAge'
+# Die beiden Symbolnamen werden vor der Suche entfernt, der Rest der Zeile zählt.
+code=$(find . -name '*.swift' -not -path '*/.*' -not -path '*/Tests/*' -not -path './UITests/*' -not -path './build/*' -print0 \
+  | xargs -0 grep -HnE '' | sed -E -e 's#^\./##' -e 's/figure\.(outdoor|indoor)\.cycle//g' -e "\\#$entries# s#$fixed##g")
+
 # Aufruf: guarded <Name> <Muster> <Lösung> <erlaubte Datei oder Ordner/> …
 guarded() {
   local name=$1 pattern=$2 fix=$3 path found="" missing=""; shift 3
   for path in "$@"; do [ -e "$path" ] || missing+="$path"$'\n'; done
   [ -n "$missing" ] && report "$name: Datei aus der Erlaubnisliste fehlt. Lösung: Liste in Scripts/pruefe.sh anpassen." "${missing%$'\n'}"
-  # Die beiden Symbolnamen werden vor der Suche entfernt, der Rest der Zeile zählt.
-  found=$(grep -rnE '' "${src[@]}" --include='*.swift' | sed -E 's/figure\.(outdoor|indoor)\.cycle//g' | grep -E "$pattern" \
-    | awk -F: -v allowed="$*" 'BEGIN { n = split(allowed, list, " ") }
+  found=$(grep -E "$pattern" <<<"$code" | awk -F: -v allowed="$*" 'BEGIN { n = split(allowed, list, " ") }
         { for (i = 1; i <= n; i++) if ($1 == list[i] || (list[i] ~ /\/$/ && index($1, list[i]) == 1)) next; print }')
   [ -n "$found" ] && report "$name außerhalb des geschützten Bereichs. Lösung: $fix" "$found"
 }
@@ -48,14 +55,18 @@ guarded "Laborwerte" \
   '[Ll]ab[A-Z]|[a-z]Lab([^a-z]|$)|Labor[A-Z]|[Pp]henoAge|laborwerte' \
   "Laborwerte und das Alter aus Blutwerten bleiben in App/Bereiche/Labor und gehen nie an Coach, Uhr, Widgets, Mitteilungen oder Austausch." \
   App/Bereiche/Labor/ "$kit"/Daten/{Laborwerte,Laborliste}.swift "$kit"/Rechnung/{Laborverlauf,PhenoAge}.swift \
-  "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten}.swift App/Kern/Pruefansicht.swift \
-  App/Bereiche/Koerper/KoerperView.swift App/Bereiche/Einstellungen/RechnungView.swift
+  "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten}.swift App/Kern/Pruefansicht.swift
 
-# Wege, die alle eigenen Daten auf einmal mitnehmen, darin auch die Laborwerte.
+# Die Sammeltypen und ihre Dateien enthalten jede Datenart, auch ohne dass ihr Name fällt.
+guarded "Sammlung aller eigenen Daten" \
+  'UserCollections|CollectionFile|userData|zyklus\.json|(^|[^A-Za-z0-9_])(model|m|appModel)\.data([^A-Za-z0-9_.?!]|$)' \
+  "Nur die einzelnen Felder benutzen, die wirklich gebraucht werden (model.data.profile)." \
+  "$kit"/Daten/{EigeneDaten,Ablage}.swift App/Kern/{AppModel,LocalStore}.swift \
+  App/Bereiche/Einstellungen/EinstellungenView.swift
+
+# Der Export enthält die offenen Einträge, deshalb gilt für ihn dasselbe.
 guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." \
   "$kit"/Daten/Ablage.swift App/Bereiche/Einstellungen/{EinstellungenView,DatenExport}.swift
-guarded "Alle eigenen Daten" '[.]userData([^A-Za-z]|$)|UserCollections[.]files' "Nur die einzelnen Angaben lesen, die gebraucht werden." \
-  "$kit"/Daten/Ablage.swift App/Kern/{AppModel,LocalStore}.swift App/Bereiche/Einstellungen/EinstellungenView.swift
 
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.
