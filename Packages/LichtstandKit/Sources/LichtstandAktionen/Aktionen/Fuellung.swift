@@ -55,7 +55,7 @@ public extension CoachValues {
         }
         training = output.training
         plan = own.plans.first { $0.status == .active }; self.completed = completed
-        insights = output.insights.filter { !PrivateWords.hide(entryNamed: $0.tagName) }
+        insights = output.insights.filter { !PrivateWords.hide(entryNamed: $0.tagName) && !ShareableJournal.symptoms.contains($0.tagID) }
         biologicalAge = output.bioAge.map { ($0.biological, $0.chronological) }
     }
 }

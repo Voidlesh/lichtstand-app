@@ -26,8 +26,8 @@ public struct ShareableJournal: Sendable {
     static func isHidden(_ tag: JournalTag) -> Bool { isOwn(tag) && PrivateWords.hide(entryNamed: tag.name) }
     static func isShared(_ tag: JournalTag) -> Bool { !isOwn(tag) || (tag.isShared && !isHidden(tag)) }
 
-    /// „Krank gefühlt“ und „Schmerzen“: Persönliche Symptome bekommt der Assistent nicht zu lesen.
-    private static let symptoms: Set<String> = ["illness", "pain"]
+    /// „Krank gefühlt“ und „Schmerzen“: Persönliche Symptome bekommt der Assistent nicht zu lesen, auch nicht der Coach mit Sprachmodell.
+    static let symptoms: Set<String> = ["illness", "pain"]
     func readable(in channel: ActionSpec.Channel) -> ShareableJournal {
         guard channel == .assistant else { return self }
         return ShareableJournal(kept: self) { !Self.symptoms.contains($0) }
