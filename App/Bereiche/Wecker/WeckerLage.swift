@@ -44,6 +44,9 @@ extension AppModel {
     /// Gleicht mit iOS ab und sagt einmal je App-Start Bescheid, wenn der echte Wecker nicht sicher klingelt.
     func checkWecker() async {
         await Wecker.shared.refresh()
+        #if DEBUG
+        if Pruefansicht.current != nil { return }      // sonst verdeckt der Wecker eines früheren Tests das Bild
+        #endif
         guard let alert = Wecker.shared.display.alert(now: Date()), Self.toldAboutAlarm != alert.title else { return }
         Self.toldAboutAlarm = alert.title
         notice = "\(alert.title). \(alert.text)"

@@ -316,7 +316,7 @@ public struct WatchWakeDisplay: Equatable, Sendable {
         case .stays(nil): return Note(title: "Nicht abgesagt", text: "Sieh am iPhone nach, ob ein Wecker gestellt ist.", tone: .hint)
         case .notSent where wake?.isArmed == true: return Note(title: "iPhone nicht erreicht", text: "Es klingelt um \(time). Stell es dort aus.", tone: .hint)
         case .notSent: return Note(title: "iPhone nicht erreicht", text: "Sieh dort nach, ob ein Wecker gestellt ist.", tone: .hint)
-        case .unclear: return Note(title: "Keine Antwort", text: "Unklar, ob das iPhone um \(time) klingelt. Willst du weiterschlafen, sieh dort nach.", tone: .hint)
+        case .unclear: return Note(title: "Keine Antwort", text: "Unklar, ob das iPhone um \(time) klingelt. Sieh dort nach.", tone: .hint)
         case .morning: return Note(title: "Guten Morgen", text: "Klingelt das iPhone noch, stoppe es dort.", tone: .good)
         }
     }

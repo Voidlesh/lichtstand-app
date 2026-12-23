@@ -16,12 +16,13 @@ struct WeckerKlingelt: View {
                     ScrollView { inset(after(note)) }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .ignoresSafeArea(.container, edges: .bottom)
             } else if case .ringing(let ticket) = wake.phase { ScrollView { inset(ringing(ticket)) } }
         }
         .background { NightGlow(color: Theme.sleep) }
     }
     private func inset(_ content: some View) -> some View {
-        content.frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.s).padding(.bottom, Theme.Space.xs)
+        content.frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.s).padding(.bottom, Theme.Space.s)
     }
 
     /// Die beiden Knöpfe liegen weit auseinander: Der eine schaltet das iPhone aus, der andere nicht.
