@@ -89,7 +89,7 @@ enum ZyklusText {
             return ("Noch keine Schätzung", "Dafür braucht Lichtstand drei abgeschlossene Zyklen. \(rest) Du kannst frühere Perioden im Kalender nachtragen.")
         case .irregular(let shortest, let longest):
             return ("Zu unterschiedlich für eine Schätzung",
-                    "Deine letzten Zyklen dauerten \(shortest) bis \(longest) Tage. Fehlt vielleicht ein Eintrag? Sind deine Zyklen neu so unregelmäßig, sprich in der Arztpraxis darüber.")
+                    "Deine letzten Zyklen dauerten \(shortest) bis \(longest) Tage. Fehlt vielleicht ein Eintrag? Sind deine Zyklen neu so unregelmäßig, sprich darüber in der Arztpraxis.")
         case .stale(let day):
             return ("Schätzung pausiert",
                     "Der letzte eingetragene Beginn ist \(day - 1) Tage her. Trage fehlende Perioden nach. Bleibt deine Periode ungewohnt lange aus, sprich in der Arztpraxis darüber.")
