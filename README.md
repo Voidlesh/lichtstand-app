@@ -57,7 +57,7 @@ Links oben das blaue Projektsymbol „Lichtstand“ anklicken, dann den Reiter �
 - Meldet das iPhone einen nicht vertrauenswürdigen Entwickler: „Einstellungen › Allgemein › VPN & Geräteverwaltung“ öffnen, deine Apple-ID antippen und vertrauen. Danach noch einmal ▶.
 - Die Watch-App kommt mit. Fehlt sie, das Schema „LichtstandWatch“ und deine Uhr wählen und ▶ drücken.
 
-Mit einer kostenlosen Apple-ID läuft die App nach 7 Tagen ab. Verlass dich danach nicht auf den Wecker: Installiere die App vor dem Ablauf neu. Dann iPhone anschließen und wieder ▶ drücken, die Daten bleiben erhalten. Lösche die App vorher nicht.
+Mit einer kostenlosen Apple-ID läuft die App nach 7 Tagen ab. Dann iPhone anschließen und wieder ▶ drücken, die Daten bleiben erhalten. Lösche die App vorher nicht. Verlass dich nach dem Ablauf nicht auf den Wecker: Installiere die App vorher neu.
 
 Ohne eigene Daten: beim ersten Start „Mit Beispieldaten ansehen“ wählen oder später in den Einstellungen den Demo-Modus einschalten. Beispielwerte sind auch in Widgets und auf der Uhr als „Beispiel“ gekennzeichnet, deine eigenen Einträge bleiben unberührt.
 
