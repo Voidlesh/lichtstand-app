@@ -29,6 +29,13 @@ for name in $(sed -n '/struct DayRecord/,/init(/p' "$kit/Modelle/Koerperdaten.sw
 done
 [ -n "$hits" ] && report "Messgröße in DayRecord, die niemand benutzt. Lösung: in App/Bereiche zeigen (z. B. TrendMetric) oder in $kit/Rechnung verrechnen, sonst aus DayRecord und HealthRead entfernen." "${hits%$'\n'}"
 
+# Zwei gleichnamige Dateien in einem Modul brechen den Bau mit „multiple producers“, das zeigt sonst erst Xcode.
+hits=""
+for modul in App Watch "Widgets WidgetsGemeinsam WidgetsAnsichten" "WatchWidgets WidgetsGemeinsam KomplikationAnsichten" Packages/LichtstandKit/Sources/*; do
+  for name in $(find $modul -name '*.swift' | sed 's|.*/||' | sort | uniq -d); do hits+="$name in $modul"$'\n'; done
+done
+[ -n "$hits" ] && report "Zwei Dateien mit gleichem Namen im selben Modul. Lösung: eine umbenennen." "${hits%$'\n'}"
+
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.
   out=$(find "${src[@]}" UITests -name '*.swift' -print0 | xargs -0 -n 1 -P 4 swiftc -frontend -parse 2>&1 | grep -E 'error:')

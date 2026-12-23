@@ -85,7 +85,9 @@ final class Wecker {
             let old = stand
             var new = stand; new.alarm = alarm; new.confirmed = nil
             do {
-                try await reconcile(new, includingBusy: !alarm.isOn, now: Date())
+                do { try await reconcile(new, includingBusy: !alarm.isOn, now: Date()) }
+                // Ohne Erlaubnis klingelt nichts. Kommt sie zurück, räumt der nächste Abgleich auf.
+                catch where !alarm.isOn && service.permission == .denied {}
             } catch {
                 log.error("Nicht gestellt: \(error.localizedDescription, privacy: .public)")
                 // Holt fehlende alte Wecker zurück und nimmt danach die neuen wieder weg. Ohne bekannten alten Stand bleibt alles, wie es ist.
