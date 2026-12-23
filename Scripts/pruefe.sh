@@ -18,6 +18,11 @@ hits=$(grep -rniE '\bbevel\b|\bwhoop\b|\boura\b' "${src[@]}" --include='*.swift'
 hits=$(grep -rnE '(^|[^A-Za-z])TextField\(' App --include='*.swift' | grep -vE 'TextField\(leise:')
 [ -n "$hits" ] && report "Platzhalter zu blass. Lösung: TextField(leise: …) benutzen." "$hits"
 
+# Laborwerte sind für keine KI, keine Uhr und kein Widget bestimmt.
+hits=$(grep -rnE 'labResults|labMarkers|\bLab[A-Z]|PhenoAge|Labor[A-Z]' App/Bereiche/Assistent Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten KomplikationAnsichten \
+  Packages/LichtstandKit/Sources/LichtstandKit/Modelle/Austausch.swift --include='*.swift')
+[ -n "$hits" ] && report "Laborwerte verlassen die eigenen Seiten. Lösung: Zugriff entfernen; Laborwerte und das Alter aus Blutwerten bleiben in App/Bereiche/Labor und gehen nie an den Coach, die Uhr oder Widgets." "$hits"
+
 # Jede gespeicherte Messgröße aus DayRecord braucht eine Stelle, die sie zeigt oder rechnet. Gesucht wird der Zugriff auf einen
 # Wert (record.steps, \.steps); gleichnamige enum-Fälle, Trainings (workout., w.) und das Bereinigen mit inRange zählen nicht.
 kit=Packages/LichtstandKit/Sources/LichtstandKit

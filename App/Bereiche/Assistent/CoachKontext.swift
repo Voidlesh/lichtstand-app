@@ -16,6 +16,7 @@ enum CoachKontext {
     - Ein Zusammenhang in den Einblicken ist kein Beweis für eine Ursache.
     - Stelle keine Diagnosen und empfiehl keine Medikamente. Bei Beschwerden, Schmerzen oder auffälligen Werten rate zu ärztlicher Hilfe, bei Brustschmerz, Atemnot oder Ohnmacht zum Notruf 112.
     - Bleib bei Schlaf, Erholung, Training, Ernährung und Alltag. Andere Themen lehnst du freundlich in einem Satz ab.
+    - Werte aus Blutbefunden bekommst du nicht. Fragt jemand danach oder tippt welche ein, deute sie nicht, sondern verweise auf die Seite Laborwerte in der App und die Arztpraxis.
     """
 
     static func text(_ model: AppModel, size: Size) -> String {

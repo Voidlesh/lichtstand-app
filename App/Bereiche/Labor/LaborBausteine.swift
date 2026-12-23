@@ -89,10 +89,15 @@ struct LaborZeile: View {
 /// Abschnitt der Seite Biologie: Einstieg zu den Laborwerten und zum Alter aus Blutwerten.
 struct LaborAbschnitt: View {
     @Environment(AppModel.self) private var model
+    @State private var enters = false
 
     var body: some View {
         let entries = model.labEntries
-        SectionHeader("Laborwerte").padding(.top, Theme.Space.l)
+        SectionHeader("Laborwerte") {
+            Button { enters = true } label: { LinkText("Eintragen") }.accessibilityLabel("Befund eintragen")
+        }
+        .padding(.top, Theme.Space.l)
+        .sheet(isPresented: $enters) { LaborEintragView() }
         if entries.isEmpty {
             NavigationLink { LaborwerteView() } label: {
                 HStack(spacing: Theme.Space.m) {
@@ -110,6 +115,7 @@ struct LaborAbschnitt: View {
             }
             .buttonStyle(.card)
         }
+        if case .ready(let reports) = model.phenoAge, let newest = reports.first { BlutalterKapsel(report: newest) }
     }
 
     /// Ringstücke nach dem letzten Stand jedes Werts.

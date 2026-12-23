@@ -13,6 +13,7 @@ struct LaborwerteView: View {
 
     @Environment(AppModel.self) private var model
     @State private var filter = Filter.all
+    @State private var enters = false
 
     var body: some View {
         let entries = model.labEntries
@@ -20,11 +21,12 @@ struct LaborwerteView: View {
             VStack(alignment: .leading, spacing: 10) {
                 if entries.isEmpty {
                     EmptyNote(symbol: "testtube.2", title: "Noch keine Laborwerte",
-                              text: "Trag die Zahlen aus deinem Befund ein. Lichtstand zeigt dir den Verlauf und ob ein Wert in dem Bereich liegt, den dein Labor angibt.")
+                              text: "Trag die Zahlen aus deinem Befund ein. Lichtstand zeigt dir den Verlauf und ob ein Wert in dem Bereich liegt, den dein Labor angibt.",
+                              actionTitle: "Befund eintragen") { enters = true }
                 } else {
                     content(entries)
                 }
-                Text("Verglichen wird nur mit dem Bereich, den du aus deinem Befund einträgst. Lichtstand stellt keine Diagnose. Was ein Wert für dich bedeutet, sagt dir deine Ärztin oder dein Arzt.")
+                Text("Verglichen wird nur mit dem Bereich, den du aus deinem Befund einträgst. Lichtstand stellt keine Diagnose. Was ein Wert für dich bedeutet, sagt dir deine Ärztin oder dein Arzt. Der Coach bekommt deine Laborwerte nicht.")
                     .font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Theme.Space.xs).padding(.top, Theme.Space.s)
             }
@@ -32,6 +34,8 @@ struct LaborwerteView: View {
         }
         .pageBackground(Theme.accent)
         .navigationTitle("Laborwerte").navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Befund eintragen", systemImage: "plus") { enters = true } } }
+        .sheet(isPresented: $enters) { LaborEintragView() }
     }
 
     @ViewBuilder private func content(_ entries: [LabEntry]) -> some View {
@@ -39,6 +43,7 @@ struct LaborwerteView: View {
         let filters: [Filter] = [.all, .outside] + groups.map(Filter.group)
         // Ein gelöschter Wert kann die gewählte Gruppe leeren.
         let chosen = filters.contains(filter) ? filter : .all
+        BlutalterKarte()
         PillPicker(filters, selection: $filter) { $0.name }
         let shown = entries.filter { entry in
             switch chosen {
@@ -59,7 +64,10 @@ struct LaborwerteView: View {
                 .padding(.top, Theme.Space.s).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 ForEach(entries) { entry in
-                    LaborZeile(name: entry.marker.name, result: entry.latest, points: entry.points.map(\.value), band: entry.band)
+                    NavigationLink { LaborWertView(entry.id) } label: {
+                        LaborZeile(name: entry.marker.name, result: entry.latest, points: entry.points.map(\.value), band: entry.band)
+                    }
+                    .buttonStyle(.card)
                     if entry.id != entries.last?.id { Divider().overlay(Theme.line).padding(.leading, Theme.Space.l) }
                 }
             }

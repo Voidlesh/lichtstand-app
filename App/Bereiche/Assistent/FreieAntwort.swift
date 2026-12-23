@@ -14,6 +14,8 @@ extension RegelCoach {
         if let fixed = CoachFrage.allCases.first(where: { $0.title(model) == text }) { return RegelAntwort(text: answer(fixed, model: model)) }
         if let hint = hint(in: text, model: model) { return RegelAntwort(text: section(hint.topic, on: hint.day, model: model)) }
         let topics = QuestionTopic.topics(in: text)
+        // Beschwerden gehen vor, Blutwerte werden nie gedeutet.
+        if topics != [.symptoms], QuestionTopic.mentionsBloodReport(text) { return RegelAntwort(text: bloodReport) }
         guard !topics.isEmpty else {
             return RegelAntwort(text: "Darauf habe ich ohne Sprachmodell keine Antwort. Ich kenne deine Werte zu Schlaf, Erholung, Training, Stress, Energie, Ernährung und Körper. Bei starken Beschwerden ruf die 112. Frag mich sonst zum Beispiel das hier.",
                                 suggestions: suggestions(model))
@@ -83,6 +85,8 @@ extension RegelCoach {
         case .bloodGlucose: measure(.bloodGlucose, day, model)
         }
     }
+
+    private static let bloodReport = "Werte aus Blutbefunden bekomme ich nicht und deute sie nicht. Deine stehen unter Biologie auf der Seite Laborwerte. Was sie für dich bedeuten, sagt dir deine Arztpraxis."
 
     // MARK: Überblick
 

@@ -38,6 +38,14 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         return words.contains("vorgestern") ? 2 : words.contains("gestern") ? 1 : 0
     }
 
+    /// Fragt nach Werten aus einem Blutbefund? Die deutet die App nicht.
+    public static func mentionsBloodReport(_ text: String) -> Bool {
+        let starts = ["blutwert", "blutbild", "blutbefund", "blutabnahme", "befund", "laborwert", "cholesterin", "triglycerid", "ferritin",
+                      "kreatinin", "hamoglobin", "leberwert", "nierenwert", "entzundungswert"]
+        let exact: Set<String> = ["labor", "ldl", "hdl", "hba1c", "crp", "tsh"]
+        return words(text).contains { word in exact.contains(word) || starts.contains { word.hasPrefix($0) } || word.hasSuffix("cholesterin") }
+    }
+
     // MARK: Text vereinheitlichen
 
     /// Kleinbuchstaben ohne Umlaute, zerlegt in Wörter. „Müde“, „mude“ und „muede“ werden gleich.

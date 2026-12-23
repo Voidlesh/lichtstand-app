@@ -264,6 +264,15 @@ import Testing
         #expect(with.bioAge?.biological == without.bioAge?.biological && with.bioAge != nil)
     }
 
+    @Test func fragenNachBlutwerten() {
+        for text in ["Ist mein LDL zu hoch?", "Was sagen meine Blutwerte?", "Mein Ferritin ist 20", "HDL-Cholesterin 40", "Wie alt bin ich laut Laborwerten?"] {
+            #expect(QuestionTopic.mentionsBloodReport(text), "\(text)")
+        }
+        for text in ["Wie habe ich geschlafen?", "Wie ist mein Blutdruck?", "Mein Blutzucker heute", "Wie ist mein Befinden?"] {
+            #expect(!QuestionTopic.mentionsBloodReport(text), "\(text)")
+        }
+    }
+
     // MARK: Beispiel
 
     @Test func beispiel() {

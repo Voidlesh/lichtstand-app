@@ -7,6 +7,7 @@ struct KoerperView: View {
     @Environment(AppModel.self) private var model
     @State private var showsProfile = false
     @State private var showsMath = false
+    @State private var entersLab = false
     @State private var picture: AltersBild?
 
     init() {}
@@ -20,6 +21,7 @@ struct KoerperView: View {
                 .refreshable { await model.refresh() }
                 .navigationDestination(isPresented: $showsProfile) { ProfilView() }
                 .navigationDestination(isPresented: $showsMath) { RechnungView() }
+                .sheet(isPresented: $entersLab) { LaborEintragView() }
                 .task(id: pictureKey) { picture = report.flatMap { AltersBild($0, isDemo: model.data.settings.demoMode) } }
         }
     }
@@ -36,7 +38,10 @@ struct KoerperView: View {
             if let picture, report != nil, !model.needsHealthAccess {
                 ShareLink(item: picture, preview: SharePreview("Biologisches Alter", image: picture.image)) { Label("Teilen", systemImage: "square.and.arrow.up") }
             }
-            MehrMenu { Button("Wie wird gerechnet?", systemImage: "function") { showsMath = true } }
+            MehrMenu {
+                Button("Befund eintragen", systemImage: "testtube.2") { entersLab = true }
+                Button("Wie wird gerechnet?", systemImage: "function") { showsMath = true }
+            }
         }
     }
 
