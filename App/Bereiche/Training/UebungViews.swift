@@ -21,6 +21,9 @@ private struct UebungsListe<Row: View>: View {
     /// Eigene Kennung: Stünde dieselbe Übung zweimal mit derselben Kennung im Stapel, bliebe ihre Zeile unten leer.
     private struct Recent: Identifiable { let exercise: Exercise; var id: String { "zuletzt-\(exercise.id)" } }
 
+    /// Wird nur neu gebaut, wenn sich die eigenen Übungen ändern.
+    @State private var search = ExerciseSearch()
+
     private var recent: [Recent] {
         var seen = Set<String>()
         let ids = model.finishedSessions.sorted { $0.start > $1.start }.prefix(12).flatMap(\.blocks).map(\.exerciseID).filter { seen.insert($0).inserted }
@@ -28,7 +31,7 @@ private struct UebungsListe<Row: View>: View {
     }
 
     var body: some View {
-        let matches = filter.matches(ExerciseSearch(custom: model.data.customExercises))
+        let matches = filter.matches(search)
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: Theme.Space.s) { muscles; devices }
@@ -44,6 +47,7 @@ private struct UebungsListe<Row: View>: View {
             }
             .padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xxl)
         }
+        .onChange(of: model.data.customExercises, initial: true) { _, custom in search = ExerciseSearch(custom: custom) }
         .scrollDismissesKeyboard(.immediately)
         .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Übung, Muskel oder Gerät")
     }
@@ -80,7 +84,8 @@ private struct UebungsName: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(exercise.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-            Text((exercise.primary.map(\.name) + [exercise.equipment.name]).joined(separator: " · ")).font(.footnote).foregroundStyle(Theme.textSoft)
+            // „Eigene“ unterscheidet sie von einer gleichnamigen aus dem Katalog.
+            Text(((exercise.id.hasPrefix("eigen-") ? ["Eigene"] : []) + exercise.primary.map(\.name) + [exercise.equipment.name]).joined(separator: " · ")).font(.footnote).foregroundStyle(Theme.textSoft)
         }
         .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -202,7 +207,7 @@ struct EigeneUebungView: View {
 
     var body: some View {
         Form {
-            Section("Name") { TextField(leise: "z. B. Kreuzheben am Defizit", text: $name) }.listRowBackground(Theme.card)
+            Section("Name") { TextField(leise: "z. B. Rudern mit Handtuch", text: $name) }.listRowBackground(Theme.card)
             Section {
                 MenueFeld(title: "Gerät", selection: $equipment, options: Equipment.allCases.map { ($0, $0.name) })
                 Toggle("Halteübung (Sekunden statt Wiederholungen)", isOn: $isTimed)

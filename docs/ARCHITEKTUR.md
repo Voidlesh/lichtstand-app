@@ -30,7 +30,7 @@ Fehler und Hinweise gehen an `AppModel.notice`. Offene Journal-Blätter zeigen s
 
 ## Übungskatalog
 
-`ExerciseLibrary` liegt im Paket: die Grundübungen in `Daten/Uebungen.swift`, der Rest als Swift-Listen in `Daten/Uebungskatalog/`. IDs sind englisch und ändern sich nie. `ExerciseSearch` bereitet den Suchtext je Übung einmal vor und sucht in Name, Muskel, Gerät und ID. Zur Uhr gehen nur die Übungen aus Routinen.
+`ExerciseLibrary` liegt im Paket: die Grundübungen in `Daten/Uebungen.swift`, der Rest als Swift-Listen in `Daten/Uebungskatalog/`. IDs sind englisch und ändern sich nie. `ExerciseSearch` bereitet den Suchtext je Übung einmal vor und sucht in Name, Muskel, Gerät und ID, auch über Trennzeichen hinweg, in der Einzahl und über wenige Zweitnamen. Treffer am Wortanfang gehen vor Treffern mitten im Wort. Zur Uhr gehen nur die Übungen aus Routinen.
 
 ## Essen schätzen
 
