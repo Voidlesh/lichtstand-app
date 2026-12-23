@@ -12,7 +12,7 @@ Eine iPhone- und Apple-Watch-App, die aus deinen Apple-Health-Daten jeden Tag Sc
 | Journal | Einträge wie Alkohol, Koffein oder Stimmung, Essen mit Suche, Barcode, eigenen Gerichten und Schätzung aus Text oder Foto, Wasser und Koffein, Einblicke in Zusammenhänge |
 | Fitness | Trainingsstand, Krafttraining mit Pausentimer und Live-Aktivität auf dem Sperrbildschirm, Routinen, Pläne, Übungen, Muskelverteilung |
 | Biologie | biologisches Alter mit Verlauf, alle Werte und ihr üblicher Bereich, Laborwerte aus deinem Befund mit Verlauf und Alter aus Blutwerten |
-| Lichtstand fragen | beantwortet Fragen zu deinen Werten (Regeln auf dem Gerät, Apple Intelligence oder dein eigener Claude-Schlüssel) |
+| Lichtstand fragen | beantwortet Fragen zu deinen Werten (Regeln auf dem Gerät, Apple Intelligence oder dein eigener Claude-Schlüssel). Ohne Sprachmodell trägt „300 ml Wasser“ das Getränk ein. Alle Änderungen stehen in den Einstellungen und lassen sich zurücknehmen |
 | Apple Watch | Stand, Energie, Stress, Nacht, Training mit Puls und Sätzen, Wasser, Komplikationen |
 | Widgets | Home-Bildschirm und Sperrbildschirm, darunter die drei Ringe |
 | Zyklus (freiwillig) | Kalender für die Periode, geschätzte Spanne der nächsten, eigene Werte je Zyklushälfte. Nicht zur Verhütung geeignet |
