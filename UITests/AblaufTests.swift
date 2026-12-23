@@ -155,7 +155,10 @@ final class AblaufTests: XCTestCase {
     func testDetailsVonHeute() {
         let user = Bediener("heute")
         for name in ["Schlaf", "Erholung", "Belastung"] {
-            user.tap(name)
+            // Genau der Ring: Auch andere Karten nennen „Schlafdauer“ oder „Erholung“.
+            let ring = user.app.buttons.matching(NSPredicate(format: "label == %@", name)).firstMatch
+            guard ring.waitForExistence(timeout: 15) else { print(user.app.debugDescription); return XCTFail("Ring „\(name)“ fehlt für VoiceOver") }
+            ring.tap()
             XCTAssertTrue(user.app.navigationBars[name].waitForExistence(timeout: 8), "\(name) öffnet sich nicht")
             user.app.navigationBars.buttons.firstMatch.tap()
         }
