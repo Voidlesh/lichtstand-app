@@ -1,0 +1,10122 @@
+[
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-bench-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Bankdrücken",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "incline-barbell-bench-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Schrägbankdrücken",
+    "secondary_muscles" : [
+      "shoulders",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "close-grip-bench-press",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Enges Bankdrücken",
+    "secondary_muscles" : [
+      "chest",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-bench-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Bankdrücken mit Kurzhanteln",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "incline-dumbbell-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Schrägbankdrücken mit Kurzhanteln",
+    "secondary_muscles" : [
+      "shoulders",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-fly",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Fliegende",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-fly",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Kabelzug-Fliegende",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "chest-press-machine",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Brustpresse",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "pec-deck",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Butterfly",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Liegestütz",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "incline-push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Erhöhter Liegestütz",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "dips",
+    "is_timed" : false,
+    "muscles" : [
+      "chest",
+      "triceps"
+    ],
+    "name" : "Dips",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "glutes",
+      "lowerBack"
+    ],
+    "name" : "Kreuzheben",
+    "secondary_muscles" : [
+      "upperBack",
+      "lats",
+      "quads",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "sumo-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "adductors",
+      "quads"
+    ],
+    "name" : "Sumo-Kreuzheben",
+    "secondary_muscles" : [
+      "hamstrings",
+      "lowerBack",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "rack-pull",
+    "is_timed" : false,
+    "muscles" : [
+      "lowerBack",
+      "upperBack"
+    ],
+    "name" : "Kreuzheben aus dem Rack",
+    "secondary_muscles" : [
+      "glutes",
+      "hamstrings",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-row",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack",
+      "lats"
+    ],
+    "name" : "Vorgebeugtes Rudern",
+    "secondary_muscles" : [
+      "biceps",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "pendlay-row",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack",
+      "lats"
+    ],
+    "name" : "Rudern vom Boden",
+    "secondary_muscles" : [
+      "biceps",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "t-bar-row",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack",
+      "lats"
+    ],
+    "name" : "T-Bar-Rudern",
+    "secondary_muscles" : [
+      "biceps",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-row",
+    "is_timed" : false,
+    "muscles" : [
+      "lats",
+      "upperBack"
+    ],
+    "name" : "Einarmiges Rudern",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "chest-supported-row",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack"
+    ],
+    "name" : "Rudern auf der Schrägbank",
+    "secondary_muscles" : [
+      "lats",
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "seated-cable-row",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack",
+      "lats"
+    ],
+    "name" : "Rudern am Kabel",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "lat-pulldown",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Latzug",
+    "secondary_muscles" : [
+      "biceps",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "neutral-grip-pulldown",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Latzug mit engem Griff",
+    "secondary_muscles" : [
+      "biceps",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "straight-arm-pulldown",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Überzug am Kabel",
+    "secondary_muscles" : [
+      "triceps",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "pull-up",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Klimmzug",
+    "secondary_muscles" : [
+      "biceps",
+      "upperBack",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "chin-up",
+    "is_timed" : false,
+    "muscles" : [
+      "lats",
+      "biceps"
+    ],
+    "name" : "Klimmzug im Untergriff",
+    "secondary_muscles" : [
+      "upperBack",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "assisted-pull-up",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Klimmzug mit Unterstützung",
+    "secondary_muscles" : [
+      "biceps",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "inverted-row",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack"
+    ],
+    "name" : "Rudern im Hang",
+    "secondary_muscles" : [
+      "lats",
+      "biceps",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "face-pull",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack",
+      "shoulders"
+    ],
+    "name" : "Face Pull",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "shrug",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack"
+    ],
+    "name" : "Schulterheben",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "back-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "lowerBack"
+    ],
+    "name" : "Rückenstrecker",
+    "secondary_muscles" : [
+      "glutes",
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "good-morning",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "lowerBack"
+    ],
+    "name" : "Good Morning",
+    "secondary_muscles" : [
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "overhead-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Schulterdrücken im Stand",
+    "secondary_muscles" : [
+      "triceps",
+      "upperBack",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "push-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Schwungdrücken",
+    "secondary_muscles" : [
+      "triceps",
+      "quads",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-shoulder-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Schulterdrücken mit Kurzhanteln",
+    "secondary_muscles" : [
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "arnold-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Arnold Press",
+    "secondary_muscles" : [
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "shoulder-press-machine",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Schulterpresse",
+    "secondary_muscles" : [
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "lateral-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Seitheben",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-lateral-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Seitheben am Kabel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "front-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Frontheben",
+    "secondary_muscles" : [
+      "chest"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "rear-delt-fly",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Reverse Fly",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "reverse-pec-deck",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Reverse Butterfly",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-external-rotation",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Außenrotation am Kabel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-pull-apart",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack"
+    ],
+    "name" : "Band auseinanderziehen",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "landmine-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "chest"
+    ],
+    "name" : "Landmine-Drücken",
+    "secondary_muscles" : [
+      "triceps",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "pike-push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Pike-Liegestütz",
+    "secondary_muscles" : [
+      "triceps",
+      "chest"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Bizepscurl mit Langhantel",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "ez-bar-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Bizepscurl mit SZ-Stange",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Bizepscurl mit Kurzhanteln",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "hammer-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps",
+      "forearms"
+    ],
+    "name" : "Hammercurl",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "incline-dumbbell-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Curl auf der Schrägbank",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "preacher-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Scottcurl",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Curl am Kabel",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "triceps-pushdown",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizepsdrücken am Kabel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "rope-pushdown",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizepsdrücken mit Seil",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "overhead-triceps-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizepsstrecken über Kopf",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "skull-crusher",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Stirndrücken",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "bench-dip",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Bankdips",
+    "secondary_muscles" : [
+      "chest",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "wrist-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms"
+    ],
+    "name" : "Unterarmcurl",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "reverse-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms"
+    ],
+    "name" : "Curl im Obergriff",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "farmers-carry",
+    "is_timed" : true,
+    "muscles" : [
+      "forearms",
+      "upperBack"
+    ],
+    "name" : "Farmer's Walk",
+    "secondary_muscles" : [
+      "abs",
+      "obliques",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "dead-hang",
+    "is_timed" : true,
+    "muscles" : [
+      "forearms"
+    ],
+    "name" : "Aushängen an der Stange",
+    "secondary_muscles" : [
+      "lats",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-back-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Kniebeuge",
+    "secondary_muscles" : [
+      "adductors",
+      "hamstrings",
+      "lowerBack",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "front-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads"
+    ],
+    "name" : "Frontkniebeuge",
+    "secondary_muscles" : [
+      "glutes",
+      "upperBack",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "box-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Kniebeuge auf die Box",
+    "secondary_muscles" : [
+      "hamstrings",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "goblet-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Goblet-Kniebeuge",
+    "secondary_muscles" : [
+      "abs",
+      "adductors"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "hack-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads"
+    ],
+    "name" : "Hackenschmidt-Kniebeuge",
+    "secondary_muscles" : [
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "leg-press",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Beinpresse",
+    "secondary_muscles" : [
+      "hamstrings",
+      "adductors"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "leg-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "quads"
+    ],
+    "name" : "Beinstrecker",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "bulgarian-split-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Bulgarische Kniebeuge",
+    "secondary_muscles" : [
+      "adductors",
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "split-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Kniebeuge im Ausfallschritt",
+    "secondary_muscles" : [
+      "adductors"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "walking-lunge",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Ausfallschritte im Gehen",
+    "secondary_muscles" : [
+      "hamstrings",
+      "adductors"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "reverse-lunge",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Ausfallschritt rückwärts",
+    "secondary_muscles" : [
+      "hamstrings",
+      "adductors"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "lateral-lunge",
+    "is_timed" : false,
+    "muscles" : [
+      "adductors",
+      "glutes"
+    ],
+    "name" : "Seitlicher Ausfallschritt",
+    "secondary_muscles" : [
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "step-up",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Step-up",
+    "secondary_muscles" : [
+      "hamstrings",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "single-leg-squat-to-box",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Einbeinige Kniebeuge auf die Box",
+    "secondary_muscles" : [
+      "abs",
+      "adductors"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "romanian-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "glutes"
+    ],
+    "name" : "Rumänisches Kreuzheben",
+    "secondary_muscles" : [
+      "lowerBack",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-romanian-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "glutes"
+    ],
+    "name" : "Rumänisches Kreuzheben mit Kurzhanteln",
+    "secondary_muscles" : [
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "single-leg-romanian-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "glutes"
+    ],
+    "name" : "Einbeiniges Kreuzheben",
+    "secondary_muscles" : [
+      "lowerBack",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "lying-leg-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings"
+    ],
+    "name" : "Beinbeuger liegend",
+    "secondary_muscles" : [
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "seated-leg-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings"
+    ],
+    "name" : "Beinbeuger sitzend",
+    "secondary_muscles" : [
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "nordic-hamstring-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings"
+    ],
+    "name" : "Nordic Curl",
+    "secondary_muscles" : [
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "copenhagen-plank",
+    "is_timed" : true,
+    "muscles" : [
+      "adductors"
+    ],
+    "name" : "Copenhagen Plank",
+    "secondary_muscles" : [
+      "obliques",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "adductor-machine",
+    "is_timed" : false,
+    "muscles" : [
+      "adductors"
+    ],
+    "name" : "Adduktorenmaschine",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "wall-sit",
+    "is_timed" : true,
+    "muscles" : [
+      "quads"
+    ],
+    "name" : "Wandsitz",
+    "secondary_muscles" : [
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "hip-thrust",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Hip Thrust",
+    "secondary_muscles" : [
+      "hamstrings",
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "glute-bridge",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Brücke",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "single-leg-glute-bridge",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Einbeinige Brücke",
+    "secondary_muscles" : [
+      "hamstrings",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-pull-through",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "hamstrings"
+    ],
+    "name" : "Hüftstrecken am Kabel",
+    "secondary_muscles" : [
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-kickback",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Kickback am Kabel",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "hip-abduction-machine",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Abduktorenmaschine",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-lateral-walk",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Seitgang mit Band",
+    "secondary_muscles" : [
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "standing-calf-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "calves"
+    ],
+    "name" : "Wadenheben stehend",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "seated-calf-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "calves"
+    ],
+    "name" : "Wadenheben sitzend",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "single-leg-calf-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "calves"
+    ],
+    "name" : "Einbeiniges Wadenheben",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "plank",
+    "is_timed" : true,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Unterarmstütz",
+    "secondary_muscles" : [
+      "obliques",
+      "shoulders",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "side-plank",
+    "is_timed" : true,
+    "muscles" : [
+      "obliques"
+    ],
+    "name" : "Seitstütz",
+    "secondary_muscles" : [
+      "abs",
+      "glutes",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "hollow-hold",
+    "is_timed" : true,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Hollow Hold",
+    "secondary_muscles" : [
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "dead-bug",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Dead Bug",
+    "secondary_muscles" : [
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "bird-dog",
+    "is_timed" : false,
+    "muscles" : [
+      "lowerBack",
+      "abs"
+    ],
+    "name" : "Vierfüßler diagonal",
+    "secondary_muscles" : [
+      "glutes",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "crunch",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Crunch",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-crunch",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Crunch am Kabel",
+    "secondary_muscles" : [
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "hanging-knee-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Knieheben im Hang",
+    "secondary_muscles" : [
+      "forearms",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "hanging-leg-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Beinheben im Hang",
+    "secondary_muscles" : [
+      "forearms",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "ab-wheel",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Bauchroller",
+    "secondary_muscles" : [
+      "lats",
+      "shoulders",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "russian-twist",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques"
+    ],
+    "name" : "Russian Twist",
+    "secondary_muscles" : [
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "pallof-press",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques",
+      "abs"
+    ],
+    "name" : "Pallof Press",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-woodchop",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques"
+    ],
+    "name" : "Holzhacker am Kabel",
+    "secondary_muscles" : [
+      "abs",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "side-bend",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques"
+    ],
+    "name" : "Seitbeuge",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "mountain-climber",
+    "is_timed" : true,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Bergsteiger",
+    "secondary_muscles" : [
+      "quads",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-swing",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "hamstrings"
+    ],
+    "name" : "Kettlebell Swing",
+    "secondary_muscles" : [
+      "lowerBack",
+      "abs",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "power-clean",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "quads",
+      "upperBack"
+    ],
+    "name" : "Power Clean",
+    "secondary_muscles" : [
+      "hamstrings",
+      "shoulders",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "hang-clean",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "upperBack"
+    ],
+    "name" : "Hang Clean",
+    "secondary_muscles" : [
+      "hamstrings",
+      "quads",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-clean-and-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "glutes"
+    ],
+    "name" : "Umsetzen und Drücken mit Kettlebell",
+    "secondary_muscles" : [
+      "triceps",
+      "abs",
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "turkish-get-up",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "abs"
+    ],
+    "name" : "Türkisches Aufstehen",
+    "secondary_muscles" : [
+      "glutes",
+      "obliques",
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "thruster",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "shoulders"
+    ],
+    "name" : "Thruster",
+    "secondary_muscles" : [
+      "glutes",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "box-jump",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Kastensprung",
+    "secondary_muscles" : [
+      "calves",
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "broad-jump",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "quads"
+    ],
+    "name" : "Standweitsprung",
+    "secondary_muscles" : [
+      "hamstrings",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "skater-jump",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "quads"
+    ],
+    "name" : "Skatersprung",
+    "secondary_muscles" : [
+      "adductors",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "medicine-ball-slam",
+    "is_timed" : false,
+    "muscles" : [
+      "abs",
+      "lats"
+    ],
+    "name" : "Medizinball-Slam",
+    "secondary_muscles" : [
+      "shoulders",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "rotational-medicine-ball-throw",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques"
+    ],
+    "name" : "Medizinball-Rotationswurf",
+    "secondary_muscles" : [
+      "shoulders",
+      "glutes",
+      "chest"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "sled-push",
+    "is_timed" : true,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Schlitten schieben",
+    "secondary_muscles" : [
+      "calves",
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "battle-rope",
+    "is_timed" : true,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Battle Rope",
+    "secondary_muscles" : [
+      "abs",
+      "forearms",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "burpee",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "chest"
+    ],
+    "name" : "Burpee",
+    "secondary_muscles" : [
+      "shoulders",
+      "triceps",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "jump-rope",
+    "is_timed" : true,
+    "muscles" : [
+      "calves"
+    ],
+    "name" : "Seilspringen",
+    "secondary_muscles" : [
+      "quads",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "leverage-chest-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Brustpresse mit Scheiben",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "leverage-decline-chest-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Negativ-Brustpresse",
+    "secondary_muscles" : [
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "leverage-incline-chest-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Schrägbrustpresse",
+    "secondary_muscles" : [
+      "shoulders",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "smith-bench-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Bankdrücken an der Multipresse",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "smith-incline-bench-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Schrägbankdrücken an der Multipresse",
+    "secondary_muscles" : [
+      "shoulders",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "smith-decline-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Negativ-Bankdrücken an der Multipresse",
+    "secondary_muscles" : [
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "decline-barbell-bench-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Negativ-Bankdrücken",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "wide-grip-bench-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Bankdrücken mit weitem Griff",
+    "secondary_muscles" : [
+      "shoulders",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "wide-grip-decline-bench-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Negativ-Bankdrücken mit weitem Griff",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "powerlifting-bench-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest",
+      "triceps"
+    ],
+    "name" : "Bankdrücken im Wettkampfstil",
+    "secondary_muscles" : [
+      "shoulders",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "neutral-grip-dumbbell-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Bankdrücken mit Kurzhanteln, neutraler Griff",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "one-arm-dumbbell-bench-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Bankdrücken mit Kurzhantel, einarmig",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "decline-dumbbell-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Negativ-Bankdrücken mit Kurzhanteln",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "incline-neutral-grip-dumbbell-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Schrägbankdrücken mit Kurzhanteln, neutraler Griff",
+    "secondary_muscles" : [
+      "shoulders",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "incline-dumbbell-fly",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Fliegende auf der Schrägbank",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "incline-twisting-fly",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Fliegende auf der Schrägbank mit Drehung",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "decline-dumbbell-fly",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Fliegende auf der Negativbank",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "one-arm-dumbbell-fly",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Fliegende einarmig auf der Bank",
+    "secondary_muscles" : [
+      "shoulders",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-around-the-world",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Kurzhantel-Kreisen auf der Bank",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-pullover",
+    "is_timed" : false,
+    "muscles" : [
+      "chest",
+      "lats"
+    ],
+    "name" : "Überzug mit Kurzhantel",
+    "secondary_muscles" : [
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "straight-arm-dumbbell-pullover",
+    "is_timed" : false,
+    "muscles" : [
+      "lats",
+      "chest"
+    ],
+    "name" : "Überzug mit gestreckten Armen",
+    "secondary_muscles" : [
+      "triceps",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-pullover",
+    "is_timed" : false,
+    "muscles" : [
+      "lats",
+      "chest"
+    ],
+    "name" : "Überzug mit Langhantel",
+    "secondary_muscles" : [
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "wide-grip-decline-barbell-pullover",
+    "is_timed" : false,
+    "muscles" : [
+      "lats",
+      "chest"
+    ],
+    "name" : "Überzug auf der Negativbank, weiter Griff",
+    "secondary_muscles" : [
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-raise-and-pullover",
+    "is_timed" : false,
+    "muscles" : [
+      "chest",
+      "shoulders"
+    ],
+    "name" : "Frontheben mit Überzug",
+    "secondary_muscles" : [
+      "lats",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-bench-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Bankdrücken mit Band",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "seated-cable-chest-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Brustpresse am Kabel im Sitzen",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "standing-cable-chest-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Brustdrücken am Kabel im Stand",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "incline-cable-chest-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Schrägbankdrücken am Kabel",
+    "secondary_muscles" : [
+      "shoulders",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-crossover",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Cable Crossover von oben",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "low-cable-crossover",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Cable Crossover von unten",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "single-arm-cable-crossover",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Kabelzug-Fliegende, einarmig",
+    "secondary_muscles" : [
+      "shoulders",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "flat-bench-cable-fly",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Fliegende am Kabel auf der Flachbank",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "incline-cable-fly",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Fliegende am Kabel auf der Schrägbank",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-iron-cross",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Iron Cross am Kabel",
+    "secondary_muscles" : [
+      "shoulders",
+      "lats"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-crossover",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Fliegende mit Band im Stand",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "svend-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Scheibendrücken vor der Brust",
+    "secondary_muscles" : [
+      "shoulders",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "isometric-chest-squeeze",
+    "is_timed" : true,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Handflächen pressen vor der Brust",
+    "secondary_muscles" : [
+      "shoulders",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "wide-incline-push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Erhöhter Liegestütz, weit",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "reverse-grip-incline-push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Erhöhter Liegestütz im Untergriff",
+    "secondary_muscles" : [
+      "triceps",
+      "biceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "close-incline-push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Erhöhter Liegestütz, eng",
+    "secondary_muscles" : [
+      "chest",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "push-up-decline",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Liegestütz mit erhöhten Füßen",
+    "secondary_muscles" : [
+      "shoulders",
+      "triceps",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "wide-push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Liegestütz mit weitem Griff",
+    "secondary_muscles" : [
+      "shoulders",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "diamond-push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Enger Liegestütz",
+    "secondary_muscles" : [
+      "chest",
+      "shoulders",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "clock-push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Liegestütz mit Handwandern",
+    "secondary_muscles" : [
+      "shoulders",
+      "triceps",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "alternating-width-push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Liegestütz im Wechsel eng und weit",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "one-arm-push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Einarmiger Liegestütz",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "push-up-to-side-plank",
+    "is_timed" : false,
+    "muscles" : [
+      "chest",
+      "abs"
+    ],
+    "name" : "Liegestütz mit Rotation in den Seitstütz",
+    "secondary_muscles" : [
+      "shoulders",
+      "triceps",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "suspension-push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Liegestütz an Schlingen",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "swiss-ball-feet-push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Liegestütz mit Füßen auf dem Ball",
+    "secondary_muscles" : [
+      "abs",
+      "triceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "sliding-push-up-reach",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Armwischen im hohen Stütz",
+    "secondary_muscles" : [
+      "shoulders",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "medicine-ball-chest-pass",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Medizinball-Brustpass",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "supine-medicine-ball-chest-throw",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps",
+      "chest"
+    ],
+    "name" : "Medizinball-Wurf im Liegen",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "medicine-ball-repeat-chest-pass",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Medizinball-Pass, fortlaufend",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "depth-drop-push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Liegestütz mit Fallstart",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "plyometric-push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Klatschliegestütz",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-push-up-switch",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Liegestütz mit Handwechsel auf der Kettlebell",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "heavy-bag-thrust",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Sandsackstoß",
+    "secondary_muscles" : [
+      "shoulders",
+      "triceps",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "sled-drag-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest",
+      "quads"
+    ],
+    "name" : "Schlittenzug mit Vorwärtsdrücken",
+    "secondary_muscles" : [
+      "shoulders",
+      "triceps",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "floor-press",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps",
+      "chest"
+    ],
+    "name" : "Floor Press",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "floor-press-with-chains",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps",
+      "chest"
+    ],
+    "name" : "Floor Press mit Ketten",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-floor-press",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps",
+      "chest"
+    ],
+    "name" : "Floor Press mit Kurzhanteln",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "alternating-kettlebell-floor-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Kettlebell Floor Press im Wechsel",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "one-arm-kettlebell-floor-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Kettlebell Floor Press, einarmig",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "bridge-kettlebell-floor-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Kettlebell Floor Press aus der Brücke",
+    "secondary_muscles" : [
+      "triceps",
+      "glutes",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "leg-over-kettlebell-floor-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Kettlebell Floor Press mit übergelegtem Bein",
+    "secondary_muscles" : [
+      "triceps",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "smith-close-grip-bench-press",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Enges Bankdrücken an der Multipresse",
+    "secondary_muscles" : [
+      "chest",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "one-arm-chest-press-machine",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Brustpresse, einarmig",
+    "secondary_muscles" : [
+      "triceps",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "low-incline-dumbbell-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Schrägbankdrücken mit Kurzhanteln, flach gestellt",
+    "secondary_muscles" : [
+      "shoulders",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "squeeze-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Squeeze Press mit Kurzhanteln",
+    "secondary_muscles" : [
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "pec-deck-one-arm",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Butterfly, einarmig",
+    "secondary_muscles" : [
+      "shoulders",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "assisted-dips",
+    "is_timed" : false,
+    "muscles" : [
+      "chest",
+      "triceps"
+    ],
+    "name" : "Dips mit Unterstützung",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "archer-push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Archer-Liegestütz",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "deficit-push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Tiefer Liegestütz auf Griffen",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "knee-push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Liegestütz auf den Knien",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "wall-push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Liegestütz an der Wand",
+    "secondary_muscles" : [
+      "triceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "landmine-chest-press",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Landmine-Brustpresse, beidarmig",
+    "secondary_muscles" : [
+      "shoulders",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "sliding-fly",
+    "is_timed" : false,
+    "muscles" : [
+      "chest"
+    ],
+    "name" : "Fliegende auf Rutschpads",
+    "secondary_muscles" : [
+      "shoulders",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-assisted-pull-up",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Klimmzug mit Band",
+    "secondary_muscles" : [
+      "biceps",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "neutral-grip-pull-up",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Klimmzug im neutralen Griff",
+    "secondary_muscles" : [
+      "biceps",
+      "upperBack",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "weighted-pull-up",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Klimmzug mit Zusatzgewicht",
+    "secondary_muscles" : [
+      "biceps",
+      "upperBack",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "sternum-pull-up",
+    "is_timed" : false,
+    "muscles" : [
+      "lats",
+      "upperBack"
+    ],
+    "name" : "Klimmzug zur Brustmitte",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "side-to-side-pull-up",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Klimmzug im Wechsel zur Seite",
+    "secondary_muscles" : [
+      "biceps",
+      "upperBack",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "mixed-grip-pull-up",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Klimmzug im Wechselgriff",
+    "secondary_muscles" : [
+      "biceps",
+      "upperBack",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "one-arm-chin-up",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Einarmiger Klimmzug",
+    "secondary_muscles" : [
+      "biceps",
+      "upperBack",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "scapular-pull-up",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack"
+    ],
+    "name" : "Schulterblatt-Klimmzug",
+    "secondary_muscles" : [
+      "lats",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "muscle-up",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Muscle Up",
+    "secondary_muscles" : [
+      "triceps",
+      "chest",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "rope-climb",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Seilklettern",
+    "secondary_muscles" : [
+      "biceps",
+      "forearms",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "close-grip-lat-pulldown",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Latzug mit engem Obergriff",
+    "secondary_muscles" : [
+      "biceps",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "wide-grip-lat-pulldown",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Latzug mit weitem Griff",
+    "secondary_muscles" : [
+      "upperBack",
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "long-range-lat-pulldown",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Latzug mit vollem Weg",
+    "secondary_muscles" : [
+      "upperBack",
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "v-bar-pulldown",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Latzug mit V-Griff",
+    "secondary_muscles" : [
+      "biceps",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "underhand-pulldown",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Latzug im Untergriff",
+    "secondary_muscles" : [
+      "biceps",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "one-arm-lat-pulldown",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Latzug, einarmig",
+    "secondary_muscles" : [
+      "biceps",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "rope-straight-arm-pulldown",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Überzug am Kabel mit Seil",
+    "secondary_muscles" : [
+      "triceps",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "incline-bench-cable-pulldown",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Überzug am Kabel auf der Schrägbank",
+    "secondary_muscles" : [
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "elevated-cable-row",
+    "is_timed" : false,
+    "muscles" : [
+      "lats",
+      "upperBack"
+    ],
+    "name" : "Rudern am Kabel im erhöhten Sitz",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "kneeling-high-cable-row",
+    "is_timed" : false,
+    "muscles" : [
+      "lats",
+      "upperBack"
+    ],
+    "name" : "Kniendes Rudern am oberen Zug",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "kneeling-one-arm-high-row",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Latzug im halben Kniestand, einarmig",
+    "secondary_muscles" : [
+      "upperBack",
+      "biceps",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "leverage-iso-row",
+    "is_timed" : false,
+    "muscles" : [
+      "lats",
+      "upperBack"
+    ],
+    "name" : "Rudern an der Maschine, einarmig",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-shotgun-row",
+    "is_timed" : false,
+    "muscles" : [
+      "lats",
+      "upperBack"
+    ],
+    "name" : "Rudern am Kabel mit Rotation, einarmig",
+    "secondary_muscles" : [
+      "biceps",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "medicine-ball-catch-and-overhead-throw",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Medizinball fangen und über Kopf werfen",
+    "secondary_muscles" : [
+      "shoulders",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "underhand-barbell-row",
+    "is_timed" : false,
+    "muscles" : [
+      "lats",
+      "upperBack"
+    ],
+    "name" : "Vorgebeugtes Rudern im Untergriff",
+    "secondary_muscles" : [
+      "biceps",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "bench-cambered-bar-row",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack",
+      "lats"
+    ],
+    "name" : "Rudern liegend mit gebogener Stange",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "incline-bench-barbell-row",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack"
+    ],
+    "name" : "Rudern mit der Langhantel auf der Schrägbank",
+    "secondary_muscles" : [
+      "lats",
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "bent-over-dumbbell-row",
+    "is_timed" : false,
+    "muscles" : [
+      "lats",
+      "upperBack"
+    ],
+    "name" : "Vorgebeugtes Rudern mit Kurzhanteln",
+    "secondary_muscles" : [
+      "biceps",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "neutral-grip-bent-over-row",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack",
+      "lats"
+    ],
+    "name" : "Vorgebeugtes Rudern mit Kurzhanteln, neutraler Griff",
+    "secondary_muscles" : [
+      "biceps",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "incline-middle-back-shrug",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack"
+    ],
+    "name" : "Schulterblattzug auf der Schrägbank",
+    "secondary_muscles" : [
+      "lats"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "one-arm-t-bar-row",
+    "is_timed" : false,
+    "muscles" : [
+      "lats",
+      "upperBack"
+    ],
+    "name" : "Einarmiges Rudern mit der Stange in der Ecke",
+    "secondary_muscles" : [
+      "biceps",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "chest-supported-t-bar-row",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack",
+      "lats"
+    ],
+    "name" : "T-Bar-Rudern mit Brustpolster",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "leverage-high-row",
+    "is_timed" : false,
+    "muscles" : [
+      "lats",
+      "upperBack"
+    ],
+    "name" : "Rudern von oben an der Maschine",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "smith-bent-over-row",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack",
+      "lats"
+    ],
+    "name" : "Vorgebeugtes Rudern an der Multipresse",
+    "secondary_muscles" : [
+      "biceps",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "one-arm-seated-cable-row",
+    "is_timed" : false,
+    "muscles" : [
+      "lats",
+      "upperBack"
+    ],
+    "name" : "Rudern am Kabel im Sitzen, einarmig",
+    "secondary_muscles" : [
+      "biceps",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "parallel-bar-inverted-row",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack"
+    ],
+    "name" : "Rudern zwischen Holmen",
+    "secondary_muscles" : [
+      "lats",
+      "biceps",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "suspension-row",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack",
+      "lats"
+    ],
+    "name" : "Rudern an Schlingen",
+    "secondary_muscles" : [
+      "biceps",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "sled-row",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack",
+      "lats"
+    ],
+    "name" : "Rudern am Schlitten",
+    "secondary_muscles" : [
+      "biceps",
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "one-arm-kettlebell-row",
+    "is_timed" : false,
+    "muscles" : [
+      "lats",
+      "upperBack"
+    ],
+    "name" : "Kettlebell-Rudern, einarmig",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "two-arm-kettlebell-row",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack",
+      "lats"
+    ],
+    "name" : "Kettlebell-Rudern, beidarmig",
+    "secondary_muscles" : [
+      "biceps",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "alternating-kettlebell-row",
+    "is_timed" : false,
+    "muscles" : [
+      "lats",
+      "upperBack"
+    ],
+    "name" : "Kettlebell-Rudern im Wechsel",
+    "secondary_muscles" : [
+      "biceps",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "renegade-row",
+    "is_timed" : false,
+    "muscles" : [
+      "lats",
+      "abs"
+    ],
+    "name" : "Renegade Row",
+    "secondary_muscles" : [
+      "biceps",
+      "triceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "atlas-stone-load",
+    "is_timed" : false,
+    "muscles" : [
+      "lowerBack",
+      "glutes"
+    ],
+    "name" : "Atlas-Stein auf ein Podest heben",
+    "secondary_muscles" : [
+      "hamstrings",
+      "quads",
+      "upperBack",
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "keg-load",
+    "is_timed" : false,
+    "muscles" : [
+      "lowerBack",
+      "glutes"
+    ],
+    "name" : "Fass auf ein Podest heben",
+    "secondary_muscles" : [
+      "quads",
+      "hamstrings",
+      "upperBack",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "sandbag-load",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "quads"
+    ],
+    "name" : "Sandsack aufladen",
+    "secondary_muscles" : [
+      "lowerBack",
+      "hamstrings",
+      "upperBack",
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "axle-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "lowerBack",
+      "glutes",
+      "hamstrings"
+    ],
+    "name" : "Kreuzheben mit dicker Stange",
+    "secondary_muscles" : [
+      "forearms",
+      "upperBack",
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "band-resisted-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "glutes",
+      "lowerBack"
+    ],
+    "name" : "Kreuzheben mit Bändern",
+    "secondary_muscles" : [
+      "upperBack",
+      "forearms",
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "chain-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "glutes",
+      "lowerBack"
+    ],
+    "name" : "Kreuzheben mit Ketten",
+    "secondary_muscles" : [
+      "upperBack",
+      "forearms",
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "deficit-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "glutes",
+      "lowerBack"
+    ],
+    "name" : "Kreuzheben vom Defizit",
+    "secondary_muscles" : [
+      "quads",
+      "upperBack",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "reverse-band-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "glutes",
+      "lowerBack"
+    ],
+    "name" : "Kreuzheben mit Bandunterstützung",
+    "secondary_muscles" : [
+      "upperBack",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "band-rack-pull",
+    "is_timed" : false,
+    "muscles" : [
+      "lowerBack",
+      "upperBack"
+    ],
+    "name" : "Rack Pull mit Bändern",
+    "secondary_muscles" : [
+      "glutes",
+      "hamstrings",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "floor-back-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "lowerBack"
+    ],
+    "name" : "Rückenstrecken am Boden",
+    "secondary_muscles" : [
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "swiss-ball-back-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "lowerBack"
+    ],
+    "name" : "Rückenstrecken auf dem Gymnastikball",
+    "secondary_muscles" : [
+      "glutes",
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "seated-good-morning",
+    "is_timed" : false,
+    "muscles" : [
+      "lowerBack"
+    ],
+    "name" : "Good Morning im Sitzen",
+    "secondary_muscles" : [
+      "hamstrings",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "stiff-leg-good-morning",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "lowerBack"
+    ],
+    "name" : "Good Morning mit gestreckten Beinen",
+    "secondary_muscles" : [
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "pin-good-morning",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "lowerBack"
+    ],
+    "name" : "Good Morning aus dem Rack",
+    "secondary_muscles" : [
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-shrug",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack"
+    ],
+    "name" : "Schulterheben mit Langhantel",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "behind-the-back-barbell-shrug",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack"
+    ],
+    "name" : "Schulterheben mit der Stange hinter dem Körper",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-shrug",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack"
+    ],
+    "name" : "Schulterheben am Kabel",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "calf-machine-shrug",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack"
+    ],
+    "name" : "Schulterheben an der Wadenmaschine",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "leverage-shrug",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack"
+    ],
+    "name" : "Schulterheben an der Hebelmaschine",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "smith-behind-back-shrug",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack"
+    ],
+    "name" : "Schulterheben hinter dem Körper an der Multipresse",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "clean-shrug",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack"
+    ],
+    "name" : "Shrug im Umsetzgriff",
+    "secondary_muscles" : [
+      "glutes",
+      "quads",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "snatch-shrug",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack"
+    ],
+    "name" : "Shrug im Reißgriff",
+    "secondary_muscles" : [
+      "glutes",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "meadows-row",
+    "is_timed" : false,
+    "muscles" : [
+      "lats",
+      "upperBack"
+    ],
+    "name" : "Meadows Row",
+    "secondary_muscles" : [
+      "biceps",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "seal-row",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack",
+      "lats"
+    ],
+    "name" : "Seal Row",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "kroc-row",
+    "is_timed" : false,
+    "muscles" : [
+      "lats",
+      "upperBack"
+    ],
+    "name" : "Kroc Row",
+    "secondary_muscles" : [
+      "forearms",
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-row-wide",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack"
+    ],
+    "name" : "Rudern am Kabel mit breiter Stange",
+    "secondary_muscles" : [
+      "lats",
+      "biceps",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "machine-pullover",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Überzugmaschine",
+    "secondary_muscles" : [
+      "chest",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "machine-row",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack",
+      "lats"
+    ],
+    "name" : "Rudern an der Maschine mit Brustpolster",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "lat-pulldown-machine",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Latzugmaschine mit Hebelarm",
+    "secondary_muscles" : [
+      "biceps",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "banded-lat-pulldown",
+    "is_timed" : false,
+    "muscles" : [
+      "lats"
+    ],
+    "name" : "Latzug mit Band",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-row",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack",
+      "lats"
+    ],
+    "name" : "Rudern mit Band",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "reverse-hyper-bench",
+    "is_timed" : false,
+    "muscles" : [
+      "lowerBack",
+      "glutes"
+    ],
+    "name" : "Reverse Hyper auf der Bank",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "superman-hold",
+    "is_timed" : true,
+    "muscles" : [
+      "lowerBack"
+    ],
+    "name" : "Superman-Halten",
+    "secondary_muscles" : [
+      "glutes",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "weighted-back-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "lowerBack"
+    ],
+    "name" : "Rückenstrecker mit Gewicht",
+    "secondary_muscles" : [
+      "glutes",
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "seated-barbell-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Schulterdrücken im Sitzen mit Langhantel",
+    "secondary_muscles" : [
+      "triceps",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "incline-bench-overhead-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Langhanteldrücken bäuchlings auf der Schrägbank",
+    "secondary_muscles" : [
+      "triceps",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "serratus-incline-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Serratus-Drücken auf der Schrägbank",
+    "secondary_muscles" : [
+      "chest"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-rear-delt-row",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Rudern für die hintere Schulter",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-upright-row",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Aufrechtes Rudern mit Langhantel",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-upright-row",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Aufrechtes Rudern mit Kurzhanteln",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "one-arm-dumbbell-upright-row",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Aufrechtes Rudern mit Kurzhantel, einarmig",
+    "secondary_muscles" : [
+      "biceps",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "smith-upright-row",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Aufrechtes Rudern an der Multipresse",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-upright-row",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Aufrechtes Rudern am Kabel",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-upright-row",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Aufrechtes Rudern mit Band",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "car-drivers",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "forearms"
+    ],
+    "name" : "Scheibenlenken",
+    "secondary_muscles" : [
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "landmine-jammer",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "chest"
+    ],
+    "name" : "Landmine-Drücken mit Schwung, beidarmig",
+    "secondary_muscles" : [
+      "triceps",
+      "quads",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "one-arm-landmine-jammer",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "chest"
+    ],
+    "name" : "Landmine-Drücken mit Schwung, einarmig",
+    "secondary_muscles" : [
+      "triceps",
+      "obliques",
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "standing-dumbbell-shoulder-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Schulterdrücken mit Kurzhanteln im Stand",
+    "secondary_muscles" : [
+      "triceps",
+      "abs",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "neutral-grip-dumbbell-shoulder-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Schulterdrücken mit Kurzhanteln, neutraler Griff",
+    "secondary_muscles" : [
+      "triceps",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "alternating-dumbbell-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Schulterdrücken im Wechsel",
+    "secondary_muscles" : [
+      "triceps",
+      "abs",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "one-arm-dumbbell-shoulder-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Schulterdrücken mit Kurzhantel, einarmig",
+    "secondary_muscles" : [
+      "triceps",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "see-saw-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Wippendrücken mit Kurzhanteln",
+    "secondary_muscles" : [
+      "triceps",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "cuban-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Cuban Press",
+    "secondary_muscles" : [
+      "upperBack",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "leverage-shoulder-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Schulterpresse mit Scheiben",
+    "secondary_muscles" : [
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "smith-shoulder-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Schulterdrücken an der Multipresse",
+    "secondary_muscles" : [
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-shoulder-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Schulterdrücken am Kabel",
+    "secondary_muscles" : [
+      "triceps",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "seated-cable-shoulder-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Schulterdrücken am Kabel im Sitzen",
+    "secondary_muscles" : [
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "alternating-cable-shoulder-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Schulterdrücken am Kabel im Wechsel",
+    "secondary_muscles" : [
+      "triceps",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-shoulder-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Schulterdrücken mit Band",
+    "secondary_muscles" : [
+      "triceps",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "handstand-push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Handstand-Liegestütz an der Wand",
+    "secondary_muscles" : [
+      "triceps",
+      "upperBack",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "clean-and-jerk",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "quads",
+      "glutes"
+    ],
+    "name" : "Umsetzen und Stoßen",
+    "secondary_muscles" : [
+      "triceps",
+      "upperBack",
+      "hamstrings",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "clean-and-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "glutes"
+    ],
+    "name" : "Umsetzen und Drücken",
+    "secondary_muscles" : [
+      "triceps",
+      "quads",
+      "hamstrings",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "jerk-balance",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "quads"
+    ],
+    "name" : "Stoßen aus dem Ausfallschritt",
+    "secondary_muscles" : [
+      "triceps",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "rack-delivery",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Stange in die Frontablage drehen",
+    "secondary_muscles" : [
+      "upperBack",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-overhead-front-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Frontheben über Kopf mit Langhantel",
+    "secondary_muscles" : [
+      "upperBack",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-overhead-front-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Frontheben über Kopf mit Kurzhanteln",
+    "secondary_muscles" : [
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "two-hand-front-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Frontheben mit beiden Armen gleichzeitig",
+    "secondary_muscles" : [
+      "chest"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "goblet-front-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Frontheben mit einer Hantel, beidhändig",
+    "secondary_muscles" : [
+      "chest"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "plate-front-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Frontheben mit Scheibe",
+    "secondary_muscles" : [
+      "chest",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-front-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Frontheben am Kabel",
+    "secondary_muscles" : [
+      "chest"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "incline-front-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Frontheben auf der Schrägbank",
+    "secondary_muscles" : [
+      "chest"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "incline-barbell-front-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Frontheben bäuchlings auf der Schrägbank",
+    "secondary_muscles" : [
+      "chest"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "seated-lateral-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Seitheben im Sitzen",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "one-arm-lateral-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Seitheben, einarmig",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "incline-lateral-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Seitheben seitlich auf der Schrägbank",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "lying-lateral-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Seitheben im Liegen",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "lateral-raise-partials",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Seitheben mit halbem Weg",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "lateral-to-front-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Seitheben mit Bogen nach vorn",
+    "secondary_muscles" : [
+      "chest"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "alternating-front-and-lateral-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Front- und Seitheben im Wechsel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-scaption",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Scaption mit Kurzhanteln",
+    "secondary_muscles" : [
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "crucifix-hold",
+    "is_timed" : true,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Crucifix Hold",
+    "secondary_muscles" : [
+      "upperBack",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-lateral-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Seitheben mit Band",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "seated-cable-lateral-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Seitheben am Kabel im Sitzen",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-scaption-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Scaption am Kabel",
+    "secondary_muscles" : [
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "bent-over-cable-lateral-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Vorgebeugtes Seitheben am Kabel",
+    "secondary_muscles" : [
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "seated-rear-delt-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Reverse Fly im Sitzen",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "head-supported-rear-delt-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Reverse Fly mit abgestützter Stirn",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "incline-reverse-fly",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Reverse Fly auf der Schrägbank",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "lying-rear-lateral-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Reverse Fly bäuchlings auf der Flachbank",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "one-arm-lying-rear-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Reverse Fly einarmig auf der Bank",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "reverse-fly-with-rotation",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Reverse Fly mit Außenrotation",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-reverse-fly",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Reverse Fly mit Band",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-rear-delt-fly",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Reverse Fly am Kabel",
+    "secondary_muscles" : [
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-rope-rear-delt-row",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Rudern für die hintere Schulter am Kabel",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-row-to-neck",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Rudern am unteren Zug zum Hals",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-external-rotation",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Außenrotation mit Kurzhantel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-external-rotation",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Außenrotation mit Band",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-internal-rotation",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Innenrotation am Kabel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-internal-rotation",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Innenrotation mit Band",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "standing-overhead-throw",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "abs"
+    ],
+    "name" : "Medizinball-Überkopfwurf im Stand",
+    "secondary_muscles" : [
+      "triceps",
+      "lats"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "backward-medicine-ball-throw",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "glutes"
+    ],
+    "name" : "Medizinball-Wurf rückwärts über Kopf",
+    "secondary_muscles" : [
+      "hamstrings",
+      "lowerBack",
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "medicine-ball-scoop-throw",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "glutes"
+    ],
+    "name" : "Medizinball-Schöpfwurf",
+    "secondary_muscles" : [
+      "quads",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "medicine-ball-return-push",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "chest"
+    ],
+    "name" : "Medizinball zurückstoßen aus dem Stand",
+    "secondary_muscles" : [
+      "triceps",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "one-arm-circus-bell",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Zirkushantel einarmig stemmen",
+    "secondary_muscles" : [
+      "triceps",
+      "quads",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "log-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "glutes"
+    ],
+    "name" : "Log Press",
+    "secondary_muscles" : [
+      "triceps",
+      "upperBack",
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-arnold-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Arnold Press mit Kettlebell",
+    "secondary_muscles" : [
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-seated-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Kettlebell-Drücken im Sitzen",
+    "secondary_muscles" : [
+      "triceps",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-seesaw-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Kettlebell-Drücken im Wechsel",
+    "secondary_muscles" : [
+      "triceps",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "double-kettlebell-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Drücken mit zwei Kettlebells",
+    "secondary_muscles" : [
+      "triceps",
+      "abs",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "one-arm-kettlebell-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Kettlebell-Drücken, einarmig",
+    "secondary_muscles" : [
+      "triceps",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "bottoms-up-kettlebell-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Kettlebell Bottoms-up Press",
+    "secondary_muscles" : [
+      "triceps",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-push-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Kettlebell Push Press",
+    "secondary_muscles" : [
+      "triceps",
+      "quads",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "double-kettlebell-push-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Push Press mit zwei Kettlebells",
+    "secondary_muscles" : [
+      "triceps",
+      "quads",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-jerk",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "quads"
+    ],
+    "name" : "Kettlebell Jerk, einarmig",
+    "secondary_muscles" : [
+      "triceps",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "double-kettlebell-jerk",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "quads"
+    ],
+    "name" : "Kettlebell Jerk mit zwei Kugeln",
+    "secondary_muscles" : [
+      "triceps",
+      "glutes",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-split-jerk",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "quads"
+    ],
+    "name" : "Kettlebell Jerk im Ausfallschritt",
+    "secondary_muscles" : [
+      "triceps",
+      "glutes",
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-snatch",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "glutes"
+    ],
+    "name" : "Kettlebell Snatch, einarmig",
+    "secondary_muscles" : [
+      "hamstrings",
+      "upperBack",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "double-kettlebell-snatch",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "glutes"
+    ],
+    "name" : "Kettlebell Snatch, beidarmig",
+    "secondary_muscles" : [
+      "hamstrings",
+      "upperBack",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-split-snatch",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "quads"
+    ],
+    "name" : "Kettlebell Snatch im Ausfallschritt",
+    "secondary_muscles" : [
+      "glutes",
+      "hamstrings",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-clean-and-jerk",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "glutes"
+    ],
+    "name" : "Kettlebell Clean and Jerk",
+    "secondary_muscles" : [
+      "triceps",
+      "quads",
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "alternating-kettlebell-hang-clean",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "glutes"
+    ],
+    "name" : "Kettlebell Hang Clean im Wechsel",
+    "secondary_muscles" : [
+      "upperBack",
+      "biceps",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-thruster",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "shoulders"
+    ],
+    "name" : "Thruster mit Kettlebells",
+    "secondary_muscles" : [
+      "glutes",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "double-kettlebell-clean",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "hamstrings"
+    ],
+    "name" : "Kettlebell Clean, beidarmig",
+    "secondary_muscles" : [
+      "upperBack",
+      "abs",
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-halo",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Kettlebell Halo",
+    "secondary_muscles" : [
+      "abs",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-pirate-ship",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Kettlebell-Schiffschaukel",
+    "secondary_muscles" : [
+      "obliques",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "sled-overhead-backward-walk",
+    "is_timed" : true,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Rückwärtsgang mit Schlitten über Kopf",
+    "secondary_muscles" : [
+      "triceps",
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "sled-reverse-fly",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Reverse Fly am Schlitten",
+    "secondary_muscles" : [
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "machine-lateral-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Seitheben an der Maschine",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "leaning-cable-lateral-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Seitheben am Kabel mit Neigung",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "landmine-lateral-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders"
+    ],
+    "name" : "Seitliches Landmine-Heben",
+    "secondary_muscles" : [
+      "obliques",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "y-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Y-Heben auf der Schrägbank",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-y-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Y-Heben am Kabel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "w-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "W-Heben",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "wall-slide",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Wandengel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "one-arm-overhead-carry",
+    "is_timed" : true,
+    "muscles" : [
+      "shoulders",
+      "abs"
+    ],
+    "name" : "Überkopftragen, einarmig",
+    "secondary_muscles" : [
+      "triceps",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "close-grip-barbell-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Bizepscurl mit Langhantel, eng",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "wide-grip-barbell-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Bizepscurl mit Langhantel, weit",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "close-grip-ez-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "SZ-Curl mit engem Griff",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "banded-ez-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "SZ-Curl mit Band",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "drag-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Drag Curl",
+    "secondary_muscles" : [
+      "shoulders",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "incline-barbell-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Langhantelcurl auf der Schrägbank",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "prone-high-bench-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Curl bäuchlings auf der hohen Bank",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "preacher-curl-barbell",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Scottcurl mit Stange",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "seated-barbell-concentration-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Konzentrationscurl mit Langhantel im Sitzen",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "spider-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Spider Curl",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "reverse-preacher-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms",
+      "biceps"
+    ],
+    "name" : "Scottcurl im Obergriff",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "alternating-hammer-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps",
+      "forearms"
+    ],
+    "name" : "Hammercurl im Wechsel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "cross-body-hammer-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps",
+      "forearms"
+    ],
+    "name" : "Hammercurl über Kreuz",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "incline-hammer-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps",
+      "forearms"
+    ],
+    "name" : "Hammercurl auf der Schrägbank",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "preacher-hammer-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps",
+      "forearms"
+    ],
+    "name" : "Hammercurl an der Scottbank",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "alternating-incline-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Curl auf der Schrägbank im Wechsel",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "incline-wide-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Curl auf der Schrägbank, weit geöffnet",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "concentration-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Konzentrationscurl",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "standing-concentration-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Konzentrationscurl im Stand",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "alternating-dumbbell-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Bizepscurl mit Kurzhanteln im Wechsel",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "prone-incline-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Curl bäuchlings auf der Schrägbank",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "lying-dumbbell-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Curl im Liegen mit Kurzhanteln",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "seated-dumbbell-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Bizepscurl im Sitzen",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "seated-wide-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Bizepscurl im Sitzen mit Außendrehung",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "zottman-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps",
+      "forearms"
+    ],
+    "name" : "Zottman Curl",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "zottman-preacher-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps",
+      "forearms"
+    ],
+    "name" : "Zottman Curl an der Scottbank",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-preacher-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Scottcurl mit zwei Kurzhanteln",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "one-arm-preacher-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Scottcurl, einarmig",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "one-arm-incline-bench-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Curl über die Rückseite der Schrägbank",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-reverse-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms",
+      "biceps"
+    ],
+    "name" : "Curl im Obergriff mit Kurzhanteln",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "plate-reverse-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms",
+      "biceps"
+    ],
+    "name" : "Curl im Obergriff mit Scheibe",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "machine-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Bizepsmaschine",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "rope-hammer-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps",
+      "forearms"
+    ],
+    "name" : "Hammercurl am Kabel mit Seil",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "high-cable-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Curl am hohen Kabel",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "overhead-cable-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Curl am Kabel über Kopf",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "lying-cable-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Curl am Kabel im Liegen",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "lying-high-pulley-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Curl im Liegen am oberen Zug",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-preacher-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Scottcurl am Kabel",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "one-arm-cable-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Curl am Kabel, einarmig",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-reverse-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms",
+      "biceps"
+    ],
+    "name" : "Curl am Kabel im Obergriff",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "bayesian-cable-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Curl am Kabel hinter dem Körper",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Bizepscurl mit Band",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Bizepscurl mit Kettlebell",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "suspension-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "biceps"
+    ],
+    "name" : "Bizepscurl an Schlingen",
+    "secondary_muscles" : [
+      "forearms",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "weighted-bench-dip",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Bankdips mit Gewicht",
+    "secondary_muscles" : [
+      "chest",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "parallel-bar-dip",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizeps-Dips an Holmen",
+    "secondary_muscles" : [
+      "chest",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "ring-dip",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps",
+      "chest"
+    ],
+    "name" : "Dips an Ringen",
+    "secondary_muscles" : [
+      "shoulders",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "dip-machine",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Dipmaschine",
+    "secondary_muscles" : [
+      "chest",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "body-up",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Body Up",
+    "secondary_muscles" : [
+      "abs",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "bodyweight-triceps-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizepsstrecken an der Stange",
+    "secondary_muscles" : [
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "board-press",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Bankdrücken auf ein Brett",
+    "secondary_muscles" : [
+      "chest",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "pin-press",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Bankdrücken von den Stiften",
+    "secondary_muscles" : [
+      "chest",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "chain-bench-press",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps",
+      "chest"
+    ],
+    "name" : "Bankdrücken mit Ketten",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "reverse-band-bench-press",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps",
+      "chest"
+    ],
+    "name" : "Bankdrücken mit Bandunterstützung",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "jm-press",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "JM Press",
+    "secondary_muscles" : [
+      "chest",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "reverse-grip-bench-press",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Bankdrücken im Untergriff",
+    "secondary_muscles" : [
+      "chest",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "lying-triceps-press-to-chin",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "French Press liegend zum Kinn",
+    "secondary_muscles" : [
+      "chest"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "ez-bar-skull-crusher",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Stirndrücken mit SZ-Stange",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "decline-close-grip-to-skull-crusher",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Enges Negativ-Bankdrücken mit Stirndrücken",
+    "secondary_muscles" : [
+      "chest"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "decline-ez-triceps-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Stirndrücken auf der Negativbank",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "incline-barbell-triceps-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizepsstrecken auf der Schrägbank",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "standing-barbell-overhead-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "French Press im Stehen mit Langhantel",
+    "secondary_muscles" : [
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "standing-dumbbell-overhead-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "French Press im Stehen mit Kurzhantel",
+    "secondary_muscles" : [
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "seated-overhead-triceps-press",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "French Press im Sitzen mit Kurzhantel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "one-arm-overhead-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "French Press, einarmig",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "one-arm-pronated-lying-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Stirndrücken einarmig im Obergriff",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "one-arm-supinated-lying-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Stirndrücken einarmig im Untergriff",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "lying-dumbbell-triceps-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Stirndrücken mit Kurzhanteln",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "pronated-dumbbell-triceps-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Stirndrücken mit Kurzhanteln im Obergriff",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "decline-dumbbell-triceps-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Stirndrücken mit Kurzhanteln auf der Negativbank",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "tate-press",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Tate Press",
+    "secondary_muscles" : [
+      "chest"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "triceps-kickback",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizeps-Kickback",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "two-arm-triceps-kickback",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizeps-Kickback mit beiden Armen",
+    "secondary_muscles" : [
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "seated-one-arm-kickback",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizeps-Kickback im Sitzen, einarmig",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "seated-two-arm-kickback",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizeps-Kickback im Sitzen, beidarmig",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "machine-triceps-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizepsmaschine",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "incline-cable-overhead-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizepsstrecken am Kabel auf der Schrägbank",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "lying-cable-triceps-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Stirndrücken am Kabel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "one-arm-cable-triceps-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizepsdrücken am Kabel, einarmig",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "rope-overhead-triceps-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizepsstrecken über Kopf mit Seil",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "kneeling-cable-overhead-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizepsstrecken im Knien am Kabel",
+    "secondary_muscles" : [
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "one-arm-low-cable-overhead-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizepsstrecken einarmig vom unteren Zug",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "reverse-grip-pushdown",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizepsdrücken im Untergriff",
+    "secondary_muscles" : [
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "v-bar-pushdown",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizepsdrücken mit V-Griff",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-overhead-triceps-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizepsstrecken über Kopf mit Band",
+    "secondary_muscles" : [
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-skull-crusher",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Stirndrücken mit Band",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "chain-triceps-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Stirndrücken mit Ketten am Griff",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "sled-overhead-triceps-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizepsstrecken am Schlitten",
+    "secondary_muscles" : [
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "towel-triceps-extension",
+    "is_timed" : true,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizepsstrecken mit Handtuch",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "overhead-kettlebell-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizepsstrecken mit Kettlebell",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-crossbody-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Trizepsstrecken am Kabel über Kreuz",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "close-grip-push-up-dumbbell",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Enger Liegestütz auf der Kurzhantel",
+    "secondary_muscles" : [
+      "chest",
+      "shoulders",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "close-grip-ez-bar-press",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps"
+    ],
+    "name" : "Enges Bankdrücken mit SZ-Stange",
+    "secondary_muscles" : [
+      "chest",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "one-arm-barbell-floor-press",
+    "is_timed" : false,
+    "muscles" : [
+      "triceps",
+      "chest"
+    ],
+    "name" : "Floor Press einarmig mit Langhantel",
+    "secondary_muscles" : [
+      "shoulders",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-wrist-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms"
+    ],
+    "name" : "Handgelenkcurl am Kabel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-wrist-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms"
+    ],
+    "name" : "Handgelenkcurl mit Langhantel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-reverse-wrist-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms"
+    ],
+    "name" : "Handgelenkstrecken mit Langhantel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-reverse-wrist-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms"
+    ],
+    "name" : "Handgelenkstrecken mit Kurzhanteln",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "one-arm-wrist-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms"
+    ],
+    "name" : "Handgelenkcurl, einarmig",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "one-arm-reverse-wrist-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms"
+    ],
+    "name" : "Handgelenkstrecken, einarmig",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "behind-back-wrist-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms"
+    ],
+    "name" : "Handgelenkcurl hinter dem Körper",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "finger-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms"
+    ],
+    "name" : "Fingerrollen mit Stange",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "wrist-roller",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms"
+    ],
+    "name" : "Unterarmrolle",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-wrist-rotation",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms"
+    ],
+    "name" : "Handgelenkdrehen mit Stange",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-pronation",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms"
+    ],
+    "name" : "Unterarm eindrehen mit Kurzhantel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-supination",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms"
+    ],
+    "name" : "Unterarm ausdrehen mit Kurzhantel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "plate-pinch",
+    "is_timed" : true,
+    "muscles" : [
+      "forearms"
+    ],
+    "name" : "Scheiben klemmen",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "plate-squeeze",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms"
+    ],
+    "name" : "Scheibe zusammendrücken",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "rickshaw-carry",
+    "is_timed" : true,
+    "muscles" : [
+      "forearms",
+      "upperBack"
+    ],
+    "name" : "Tragen mit dem Rickshaw-Gestell",
+    "secondary_muscles" : [
+      "abs",
+      "glutes",
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "bottoms-up-kettlebell-clean",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms"
+    ],
+    "name" : "Kettlebell Bottoms-Up Clean",
+    "secondary_muscles" : [
+      "shoulders",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "hand-gripper",
+    "is_timed" : false,
+    "muscles" : [
+      "forearms"
+    ],
+    "name" : "Handtrainer zudrücken",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "towel-hang",
+    "is_timed" : true,
+    "muscles" : [
+      "forearms"
+    ],
+    "name" : "Aushängen am Handtuch",
+    "secondary_muscles" : [
+      "lats",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "suitcase-carry",
+    "is_timed" : true,
+    "muscles" : [
+      "forearms",
+      "obliques"
+    ],
+    "name" : "Suitcase Carry",
+    "secondary_muscles" : [
+      "abs",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "olympic-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Kniebeuge mit hoher Stange, tief",
+    "secondary_muscles" : [
+      "hamstrings",
+      "adductors",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "narrow-stance-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads"
+    ],
+    "name" : "Kniebeuge mit engem Stand",
+    "secondary_muscles" : [
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "wide-stance-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes",
+      "adductors"
+    ],
+    "name" : "Kniebeuge mit breitem Stand",
+    "secondary_muscles" : [
+      "hamstrings",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "banded-box-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Box-Kniebeuge mit Bändern",
+    "secondary_muscles" : [
+      "hamstrings",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "chain-box-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Box-Kniebeuge mit Ketten",
+    "secondary_muscles" : [
+      "hamstrings",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "reverse-band-box-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Box-Kniebeuge mit Bandunterstützung",
+    "secondary_muscles" : [
+      "hamstrings",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "reverse-band-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Kniebeuge mit Bandunterstützung",
+    "secondary_muscles" : [
+      "hamstrings",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "speed-box-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Schnelle Box-Kniebeuge",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "speed-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Schnelle Kniebeuge",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "banded-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Kniebeuge mit Bändern",
+    "secondary_muscles" : [
+      "hamstrings",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "chain-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Kniebeuge mit Ketten",
+    "secondary_muscles" : [
+      "hamstrings",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Kniebeuge mit Widerstandsband",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "zercher-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Zercher-Kniebeuge",
+    "secondary_muscles" : [
+      "abs",
+      "upperBack",
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "jefferson-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Jefferson-Kniebeuge",
+    "secondary_muscles" : [
+      "adductors",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "front-squat-clean-grip",
+    "is_timed" : false,
+    "muscles" : [
+      "quads"
+    ],
+    "name" : "Frontkniebeuge im Umsetzgriff",
+    "secondary_muscles" : [
+      "glutes",
+      "upperBack",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "front-squat-to-bench",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Frontkniebeuge zur Bank",
+    "secondary_muscles" : [
+      "abs",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "frankenstein-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads"
+    ],
+    "name" : "Frankenstein-Kniebeuge",
+    "secondary_muscles" : [
+      "abs",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-hack-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Hackkniebeuge mit Langhantel",
+    "secondary_muscles" : [
+      "forearms",
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "sissy-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads"
+    ],
+    "name" : "Sissy Squat",
+    "secondary_muscles" : [
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "weighted-squat-belt",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Kniebeuge mit Gewichtsgürtel",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "narrow-hack-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads"
+    ],
+    "name" : "Hackenschmidt mit engem Stand",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "lying-squat-machine",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Liegende Kniebeugemaschine",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "machine-chair-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Maschinenkniebeuge mit Rückenlehne",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "narrow-leg-press",
+    "is_timed" : false,
+    "muscles" : [
+      "quads"
+    ],
+    "name" : "Beinpresse mit engem Stand",
+    "secondary_muscles" : [
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "smith-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Kniebeuge an der Multipresse",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "smith-pistol-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Einbeinige Kniebeuge an der Multipresse",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "smith-split-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Ausfallschritt an der Multipresse",
+    "secondary_muscles" : [
+      "adductors"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "leverage-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "quads"
+    ],
+    "name" : "Kreuzheben an der Hebelmaschine",
+    "secondary_muscles" : [
+      "lowerBack",
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "single-leg-extension",
+    "is_timed" : false,
+    "muscles" : [
+      "quads"
+    ],
+    "name" : "Beinstrecker, einbeinig",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "bodyweight-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Kniebeuge ohne Gewicht",
+    "secondary_muscles" : [
+      "adductors"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "jump-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Sprungkniebeuge",
+    "secondary_muscles" : [
+      "calves",
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "weighted-jump-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Sprungkniebeuge mit Gewicht",
+    "secondary_muscles" : [
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Kniebeuge mit Kurzhanteln",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-squat-to-bench",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Kniebeuge zur Bank mit Kurzhanteln",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "sumo-dumbbell-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes",
+      "adductors"
+    ],
+    "name" : "Sumo-Kniebeuge mit Kurzhantel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "double-kettlebell-front-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Frontkniebeuge mit zwei Kettlebells",
+    "secondary_muscles" : [
+      "abs",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "overhead-kettlebell-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "shoulders"
+    ],
+    "name" : "Überkopfkniebeuge mit Kettlebell",
+    "secondary_muscles" : [
+      "glutes",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-pistol-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Pistol Squat mit Kettlebell",
+    "secondary_muscles" : [
+      "abs",
+      "adductors"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-bulgarian-split-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Bulgarische Kniebeuge mit Langhantel",
+    "secondary_muscles" : [
+      "hamstrings",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-lunge",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Ausfallschritt nach vorn mit Langhantel",
+    "secondary_muscles" : [
+      "hamstrings",
+      "adductors"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-walking-lunge",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Ausfallschritte im Gehen mit Langhantel",
+    "secondary_muscles" : [
+      "hamstrings",
+      "adductors",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-forward-lunge",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Ausfallschritt nach vorn mit Kurzhanteln",
+    "secondary_muscles" : [
+      "hamstrings",
+      "adductors"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "walking-lunge-bodyweight",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Ausfallschritte im Gehen ohne Gewicht",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "elevated-front-foot-lunge",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Ausfallschritt mit erhöhtem Vorderfuß",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-split-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Ausfallkniebeuge mit Kurzhanteln",
+    "secondary_muscles" : [
+      "adductors"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-side-split-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "adductors",
+      "glutes"
+    ],
+    "name" : "Seitliche Ausfallkniebeuge mit Langhantel",
+    "secondary_muscles" : [
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-step-up",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Step-up mit Langhantel",
+    "secondary_muscles" : [
+      "hamstrings",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "suitcase-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Suitcase Deadlift",
+    "secondary_muscles" : [
+      "lowerBack",
+      "forearms",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Kreuzheben am Kabel",
+    "secondary_muscles" : [
+      "lowerBack",
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "trap-bar-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Kreuzheben mit der Trap Bar",
+    "secondary_muscles" : [
+      "hamstrings",
+      "lowerBack",
+      "upperBack",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "rickshaw-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Kreuzheben mit dem Rickshaw-Gestell",
+    "secondary_muscles" : [
+      "hamstrings",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "car-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Autoheben am Gestell",
+    "secondary_muscles" : [
+      "lowerBack",
+      "hamstrings",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "clean-pull",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "quads"
+    ],
+    "name" : "Umsetzzug",
+    "secondary_muscles" : [
+      "hamstrings",
+      "upperBack",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "hang-clean-below-knee",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "upperBack"
+    ],
+    "name" : "Hang Clean unter Knie",
+    "secondary_muscles" : [
+      "quads",
+      "hamstrings",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "block-clean",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "quads"
+    ],
+    "name" : "Umsetzen von den Blöcken",
+    "secondary_muscles" : [
+      "hamstrings",
+      "upperBack",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "block-power-snatch",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "shoulders"
+    ],
+    "name" : "Power Snatch von den Blöcken",
+    "secondary_muscles" : [
+      "quads",
+      "hamstrings",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "snatch",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "quads",
+      "shoulders"
+    ],
+    "name" : "Reißen",
+    "secondary_muscles" : [
+      "hamstrings",
+      "upperBack",
+      "lowerBack",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "block-snatch",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "quads",
+      "shoulders"
+    ],
+    "name" : "Reißen von den Blöcken",
+    "secondary_muscles" : [
+      "hamstrings",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "snatch-balance",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "quads"
+    ],
+    "name" : "Snatch Balance",
+    "secondary_muscles" : [
+      "glutes",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "heaving-snatch-balance",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "quads"
+    ],
+    "name" : "Heaving Snatch Balance",
+    "secondary_muscles" : [
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "overhead-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "shoulders"
+    ],
+    "name" : "Überkopfkniebeuge",
+    "secondary_muscles" : [
+      "glutes",
+      "abs",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "power-jerk",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "quads"
+    ],
+    "name" : "Power Jerk",
+    "secondary_muscles" : [
+      "glutes",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "split-jerk",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "quads"
+    ],
+    "name" : "Split Jerk",
+    "secondary_muscles" : [
+      "glutes",
+      "triceps",
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "split-clean",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "quads"
+    ],
+    "name" : "Split Clean",
+    "secondary_muscles" : [
+      "hamstrings",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "jerk-dip-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Jerk Dips",
+    "secondary_muscles" : [
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "squat-jerk",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "quads"
+    ],
+    "name" : "Squat Jerk",
+    "secondary_muscles" : [
+      "glutes",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "bench-jump",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Sprung über die Bank",
+    "secondary_muscles" : [
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-seated-box-jump",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Sitzsprung auf die Box mit Kurzhanteln",
+    "secondary_muscles" : [
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "depth-jump-to-broad",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Tiefsprung mit Weitsprung",
+    "secondary_muscles" : [
+      "hamstrings",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "depth-jump",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Tiefsprung",
+    "secondary_muscles" : [
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "lateral-box-jump",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Seitlicher Kastensprung",
+    "secondary_muscles" : [
+      "adductors",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "lateral-cone-hops",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Seitsprünge über Hütchen",
+    "secondary_muscles" : [
+      "adductors",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "hurdle-hops",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Sprünge über Hürden",
+    "secondary_muscles" : [
+      "calves",
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "tuck-jump",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Sprung mit Knieanziehen",
+    "secondary_muscles" : [
+      "abs",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "star-jump",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "shoulders"
+    ],
+    "name" : "Sternsprung",
+    "secondary_muscles" : [
+      "glutes",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "split-jump",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Wechselsprünge im Ausfallschritt",
+    "secondary_muscles" : [
+      "hamstrings",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "rocket-jump",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Raketensprung",
+    "secondary_muscles" : [
+      "calves",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "frog-hop",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Froschsprünge",
+    "secondary_muscles" : [
+      "calves",
+      "adductors"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "box-jump-rebound",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Sprung auf den Kasten und weiter",
+    "secondary_muscles" : [
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "single-leg-box-jump-alternating",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Wechselsprung am Kasten",
+    "secondary_muscles" : [
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "box-shuffle",
+    "is_timed" : true,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Seitliche Kastenschritte",
+    "secondary_muscles" : [
+      "adductors",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "single-leg-box-push-off",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Einbeiniges Abstoßen vom Kasten",
+    "secondary_muscles" : [
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "butt-kick-jump",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Sprung mit Fersen zum Gesäß",
+    "secondary_muscles" : [
+      "hamstrings",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "single-leg-hop",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Einbeinige Sprünge",
+    "secondary_muscles" : [
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "single-leg-lateral-hop",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Einbeinige Seitsprünge",
+    "secondary_muscles" : [
+      "adductors",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "diagonal-bound",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Diagonalsprünge im Wechsel",
+    "secondary_muscles" : [
+      "calves",
+      "adductors"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "lateral-broad-jump",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Seitlicher Standweitsprung",
+    "secondary_muscles" : [
+      "adductors",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "sled-drag-harness",
+    "is_timed" : true,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Schlitten ziehen am Gurt",
+    "secondary_muscles" : [
+      "hamstrings",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "backward-sled-drag",
+    "is_timed" : true,
+    "muscles" : [
+      "quads"
+    ],
+    "name" : "Schlitten rückwärts ziehen",
+    "secondary_muscles" : [
+      "calves",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "bear-crawl-sled-drag",
+    "is_timed" : true,
+    "muscles" : [
+      "quads",
+      "shoulders"
+    ],
+    "name" : "Bärengang mit Schlitten",
+    "secondary_muscles" : [
+      "abs",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "yoke-walk",
+    "is_timed" : true,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Jochtragen",
+    "secondary_muscles" : [
+      "abs",
+      "upperBack",
+      "lowerBack",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "tire-flip",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "quads"
+    ],
+    "name" : "Reifen wenden",
+    "secondary_muscles" : [
+      "lowerBack",
+      "hamstrings",
+      "chest",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "conans-wheel",
+    "is_timed" : true,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Conan's Wheel",
+    "secondary_muscles" : [
+      "abs",
+      "forearms",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "stair-stone-carry",
+    "is_timed" : true,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Treppentragen mit Gewicht",
+    "secondary_muscles" : [
+      "hamstrings",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "deficit-romanian-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "glutes"
+    ],
+    "name" : "Rumänisches Kreuzheben vom Defizit",
+    "secondary_muscles" : [
+      "lowerBack",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "stiff-leg-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "lowerBack"
+    ],
+    "name" : "Kreuzheben mit gestreckten Beinen",
+    "secondary_muscles" : [
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-stiff-leg-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings"
+    ],
+    "name" : "Kreuzheben mit gestreckten Beinen, Kurzhanteln",
+    "secondary_muscles" : [
+      "glutes",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "smith-stiff-leg-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings"
+    ],
+    "name" : "Kreuzheben mit gestreckten Beinen an der Multipresse",
+    "secondary_muscles" : [
+      "glutes",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-single-leg-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "glutes"
+    ],
+    "name" : "Einbeiniges Kreuzheben mit Kettlebell",
+    "secondary_muscles" : [
+      "lowerBack",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "wide-stance-stiff-leg-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "adductors"
+    ],
+    "name" : "Kreuzheben mit gestreckten Beinen, breiter Stand",
+    "secondary_muscles" : [
+      "glutes",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "banded-sumo-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "adductors"
+    ],
+    "name" : "Sumo-Kreuzheben mit Bändern",
+    "secondary_muscles" : [
+      "quads",
+      "hamstrings",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "chain-sumo-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "adductors"
+    ],
+    "name" : "Sumo-Kreuzheben mit Ketten",
+    "secondary_muscles" : [
+      "quads",
+      "hamstrings",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "reverse-band-sumo-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "adductors"
+    ],
+    "name" : "Sumo-Kreuzheben mit Bandunterstützung",
+    "secondary_muscles" : [
+      "quads",
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "snatch-grip-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "glutes",
+      "upperBack"
+    ],
+    "name" : "Kreuzheben mit Reißgriff",
+    "secondary_muscles" : [
+      "lowerBack",
+      "quads",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "snatch-pull",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "hamstrings"
+    ],
+    "name" : "Reißzug",
+    "secondary_muscles" : [
+      "upperBack",
+      "quads",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "clean-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "glutes",
+      "quads"
+    ],
+    "name" : "Kreuzheben im Umsetzgriff",
+    "secondary_muscles" : [
+      "lowerBack",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "clean",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "quads",
+      "upperBack"
+    ],
+    "name" : "Umsetzen",
+    "secondary_muscles" : [
+      "hamstrings",
+      "shoulders",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "block-power-clean",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "upperBack"
+    ],
+    "name" : "Power Clean von den Blöcken",
+    "secondary_muscles" : [
+      "quads",
+      "hamstrings",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "power-snatch",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "shoulders"
+    ],
+    "name" : "Power Snatch",
+    "secondary_muscles" : [
+      "hamstrings",
+      "upperBack",
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "hang-snatch",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "shoulders"
+    ],
+    "name" : "Hang Snatch",
+    "secondary_muscles" : [
+      "hamstrings",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "hang-snatch-below-knee",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "shoulders"
+    ],
+    "name" : "Hang Snatch unter Knie",
+    "secondary_muscles" : [
+      "hamstrings",
+      "upperBack",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "muscle-snatch",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "upperBack"
+    ],
+    "name" : "Muscle Snatch",
+    "secondary_muscles" : [
+      "glutes",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "split-snatch",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "shoulders"
+    ],
+    "name" : "Split Snatch",
+    "secondary_muscles" : [
+      "quads",
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-clean",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "upperBack"
+    ],
+    "name" : "Umsetzen mit Kurzhanteln",
+    "secondary_muscles" : [
+      "hamstrings",
+      "shoulders",
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-lunge-pass-through",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Ausfallschritt mit Kettlebell durchreichen",
+    "secondary_muscles" : [
+      "abs",
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-clean",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "hamstrings"
+    ],
+    "name" : "Kettlebell Clean, einarmig",
+    "secondary_muscles" : [
+      "upperBack",
+      "abs",
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-dead-clean",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "hamstrings"
+    ],
+    "name" : "Kettlebell Clean vom Boden",
+    "secondary_muscles" : [
+      "quads",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-hang-clean",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "hamstrings"
+    ],
+    "name" : "Kettlebell Hang Clean",
+    "secondary_muscles" : [
+      "upperBack",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "one-arm-kettlebell-swing",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "hamstrings"
+    ],
+    "name" : "Kettlebell Swing, einarmig",
+    "secondary_muscles" : [
+      "lowerBack",
+      "abs",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-vertical-swing",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "hamstrings"
+    ],
+    "name" : "Schwung mit Kurzhantel",
+    "secondary_muscles" : [
+      "lowerBack",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "swiss-ball-leg-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings"
+    ],
+    "name" : "Beinbeugen auf dem Ball",
+    "secondary_muscles" : [
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "hamstring-slide",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings"
+    ],
+    "name" : "Fersenrutschen",
+    "secondary_muscles" : [
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "manual-hamstring-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings"
+    ],
+    "name" : "Beinbeugen mit Partnerwiderstand",
+    "secondary_muscles" : [
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "standing-leg-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings"
+    ],
+    "name" : "Beinbeuger im Stand",
+    "secondary_muscles" : [
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-seated-leg-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings"
+    ],
+    "name" : "Beinbeugen mit Band im Sitzen",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "glute-ham-raise-machine",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "glutes"
+    ],
+    "name" : "Glute-Ham-Raise am Gerät",
+    "secondary_muscles" : [
+      "calves",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-good-morning",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "lowerBack"
+    ],
+    "name" : "Good Morning mit Band",
+    "secondary_muscles" : [
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-pull-through",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "hamstrings"
+    ],
+    "name" : "Hüftstrecken mit Band",
+    "secondary_muscles" : [
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "suspended-bar-good-morning",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings",
+      "lowerBack"
+    ],
+    "name" : "Good Morning an der hängenden Stange",
+    "secondary_muscles" : [
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "reverse-hyper-machine",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "hamstrings"
+    ],
+    "name" : "Reverse Hyper am Gerät",
+    "secondary_muscles" : [
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-seated-calf-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "calves"
+    ],
+    "name" : "Wadenheben im Sitzen mit Langhantel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "calf-press-machine",
+    "is_timed" : false,
+    "muscles" : [
+      "calves"
+    ],
+    "name" : "Wadendrücken am Gerät",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "leg-press-calf-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "calves"
+    ],
+    "name" : "Wadendrücken an der Beinpresse",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-calf-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "calves"
+    ],
+    "name" : "Wadenheben mit Band",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "donkey-calf-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "calves"
+    ],
+    "name" : "Donkey-Wadenheben",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "single-leg-seated-calf-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "calves"
+    ],
+    "name" : "Einbeiniges Wadenheben im Sitzen",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "rocking-calf-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "calves"
+    ],
+    "name" : "Wadenwippe mit Langhantel",
+    "secondary_muscles" : [
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "smith-calf-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "calves"
+    ],
+    "name" : "Wadenheben an der Multipresse",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-standing-calf-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "calves"
+    ],
+    "name" : "Wadenheben stehend mit Langhantel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-standing-calf-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "calves"
+    ],
+    "name" : "Wadenheben stehend mit Kurzhanteln",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "leg-press-single",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Beinpresse, einbeinig",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "belt-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Belt Squat",
+    "secondary_muscles" : [
+      "adductors"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "pendulum-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads"
+    ],
+    "name" : "Pendel-Kniebeuge",
+    "secondary_muscles" : [
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "v-squat-machine",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "V-Squat",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "heels-elevated-goblet-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads"
+    ],
+    "name" : "Goblet-Kniebeuge mit erhöhten Fersen",
+    "secondary_muscles" : [
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "cossack-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "adductors",
+      "glutes"
+    ],
+    "name" : "Cossack Squat",
+    "secondary_muscles" : [
+      "quads",
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "sissy-squat-machine",
+    "is_timed" : false,
+    "muscles" : [
+      "quads"
+    ],
+    "name" : "Sissy-Squat am Gerät",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "seated-dumbbell-calf-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "calves"
+    ],
+    "name" : "Wadenheben im Sitzen mit Kurzhanteln",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "single-leg-leg-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings"
+    ],
+    "name" : "Beinbeuger, einbeinig",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-leg-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings"
+    ],
+    "name" : "Beinbeugen am Kabel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-leg-curl",
+    "is_timed" : false,
+    "muscles" : [
+      "hamstrings"
+    ],
+    "name" : "Beinbeugen mit Kurzhantel liegend",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "sliding-reverse-lunge",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Ausfallschritt mit Rutschpad",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "suspension-split-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Ausfallkniebeuge mit Fuß in der Schlinge",
+    "secondary_muscles" : [
+      "hamstrings",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "hamstrings"
+    ],
+    "name" : "Kreuzheben mit Kettlebell",
+    "secondary_muscles" : [
+      "quads",
+      "lowerBack",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-deadlift",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "hamstrings"
+    ],
+    "name" : "Kreuzheben mit Kurzhanteln",
+    "secondary_muscles" : [
+      "quads",
+      "lowerBack",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "pistol-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Pistol Squat",
+    "secondary_muscles" : [
+      "abs",
+      "adductors"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-reverse-lunge",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Ausfallschritt rückwärts mit Langhantel",
+    "secondary_muscles" : [
+      "hamstrings",
+      "adductors",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-glute-bridge",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Glute Bridge mit Langhantel",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "swiss-ball-hip-bridge",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Brücke auf dem Gymnastikball",
+    "secondary_muscles" : [
+      "hamstrings",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "banded-glute-bridge",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Brücke mit Band",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-kickback",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Kickback mit Band",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "glute-kickback-bodyweight",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Kickback im Vierfüßler",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "standing-leg-lift-back",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Bein nach hinten heben im Stand",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "flutter-kicks",
+    "is_timed" : true,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Beinschlagen in Bauchlage",
+    "secondary_muscles" : [
+      "hamstrings",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "swiss-ball-prone-leg-lift",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Beinheben bäuchlings auf dem Ball",
+    "secondary_muscles" : [
+      "lowerBack",
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "step-up-knee-drive",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "quads"
+    ],
+    "name" : "Step-up mit Knieheben",
+    "secondary_muscles" : [
+      "abs",
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "kneeling-barbell-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Kniebeuge im Knien",
+    "secondary_muscles" : [
+      "quads",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "monster-walk",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Monster Walk",
+    "secondary_muscles" : [
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-hip-adduction",
+    "is_timed" : false,
+    "muscles" : [
+      "adductors"
+    ],
+    "name" : "Adduktion mit Band",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-hip-adduction",
+    "is_timed" : false,
+    "muscles" : [
+      "adductors"
+    ],
+    "name" : "Adduktion am Kabel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-hip-abduction",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Abduktion am Kabel",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "side-lying-hip-abduction",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Seitliches Beinheben im Liegen",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "clamshell",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Clamshell mit Band",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "fire-hydrant",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Seitliches Knieheben im Vierfüßler",
+    "secondary_muscles" : [
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "frog-pump",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Frog Pump",
+    "secondary_muscles" : [
+      "adductors"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "b-stance-hip-thrust",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Hip Thrust im B-Stand",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "single-leg-hip-thrust",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Einbeiniger Hip Thrust",
+    "secondary_muscles" : [
+      "hamstrings",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "hip-thrust-machine",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Hip-Thrust-Maschine",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "glute-kickback-machine",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Kickback an der Maschine",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-hip-thrust",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Hip Thrust mit Kurzhantel",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "banded-glute-bridge-abduction",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Brücke mit Abduktion",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "curtsy-lunge",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "quads"
+    ],
+    "name" : "Knicks-Ausfallschritt",
+    "secondary_muscles" : [
+      "adductors"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "reverse-lunge-deficit",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes",
+      "quads"
+    ],
+    "name" : "Ausfallschritt rückwärts vom Defizit",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-hip-flexion",
+    "is_timed" : false,
+    "muscles" : [
+      "quads"
+    ],
+    "name" : "Hüftbeugen mit Band",
+    "secondary_muscles" : [
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "smith-hip-thrust",
+    "is_timed" : false,
+    "muscles" : [
+      "glutes"
+    ],
+    "name" : "Hip Thrust an der Multipresse",
+    "secondary_muscles" : [
+      "hamstrings",
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "three-quarter-sit-up",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Dreiviertel-Sit-up",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "machine",
+    "id" : "ab-crunch-machine",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Crunchmaschine",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-rollout",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Ausrollen mit Langhantel aus dem Stand",
+    "secondary_muscles" : [
+      "lats",
+      "shoulders",
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-rollout-kneeling",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Ausrollen mit Langhantel aus den Knien",
+    "secondary_muscles" : [
+      "lats",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-rollout-bench",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Ausrollen mit Langhantel von der Bank",
+    "secondary_muscles" : [
+      "lats",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "suspension-fallout",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Fallout an Schlingen",
+    "secondary_muscles" : [
+      "lats",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "overhead-crunch",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Crunch mit Armen über Kopf",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "crunch-legs-on-ball",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Crunch mit Unterschenkeln auf dem Ball",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "swiss-ball-crunch",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Crunch auf dem Gymnastikball",
+    "secondary_muscles" : [
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "weighted-crunch",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Crunch mit Zusatzgewicht",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "sit-up",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Sit-up",
+    "secondary_muscles" : [
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "v-up",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "V-Ups",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "janda-sit-up",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Janda Sit-up",
+    "secondary_muscles" : [
+      "hamstrings"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "frog-sit-up",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Frog Sit-up",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "press-sit-up",
+    "is_timed" : false,
+    "muscles" : [
+      "abs",
+      "shoulders"
+    ],
+    "name" : "Sit-up mit Drücken",
+    "secondary_muscles" : [
+      "triceps",
+      "chest"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "decline-crunch",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Crunch auf der Negativbank",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "decline-reverse-crunch",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Umgekehrter Crunch auf der Negativbank",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "reverse-crunch",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Umgekehrter Crunch",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-reverse-crunch",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Umgekehrter Crunch am Kabel",
+    "secondary_muscles" : [
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "cocoons",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Kokon-Crunch",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "tuck-crunch",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Crunch mit angezogenen Knien",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "pike-raise-forearm",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Hüfte heben im Unterarmstütz",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "bottoms-up-crunch",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Becken heben mit gestreckten Beinen",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "lying-leg-pull-in",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Beine anziehen im Liegen",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "bench-leg-pull-in",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Beine anziehen auf der Flachbank",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "seated-bench-knee-tuck",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Knie anziehen im Sitzen auf der Bank",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "bench-leg-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Beinheben auf der Flachbank",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "toes-to-bar",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Toes to Bar",
+    "secondary_muscles" : [
+      "forearms",
+      "lats"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "captains-chair-knee-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Knieheben im Beinhebestütz",
+    "secondary_muscles" : [
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "swiss-ball-knee-tuck",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Knie anziehen auf dem Ball",
+    "secondary_muscles" : [
+      "shoulders",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "suspension-knee-tuck",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Knie anziehen an Schlingen",
+    "secondary_muscles" : [
+      "shoulders",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "plate-twist",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques"
+    ],
+    "name" : "Russian Twist mit Gewicht",
+    "secondary_muscles" : [
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-russian-twist",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques"
+    ],
+    "name" : "Russian Twist am Kabel auf dem Ball",
+    "secondary_muscles" : [
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "seated-barbell-twist",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques"
+    ],
+    "name" : "Rumpfdrehen im Sitzen mit Stange",
+    "secondary_muscles" : [
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "medicine-ball-partner-twist",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques"
+    ],
+    "name" : "Medizinball-Drehung mit Partner",
+    "secondary_muscles" : [
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-judo-throw",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques",
+      "abs"
+    ],
+    "name" : "Judowurf am Kabelzug",
+    "secondary_muscles" : [
+      "shoulders",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-lift",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques",
+      "abs"
+    ],
+    "name" : "Holzhacker am Kabel von unten",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "landmine-rotation",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques",
+      "abs"
+    ],
+    "name" : "Landmine-Drehung",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "dumbbell-spell-caster",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques"
+    ],
+    "name" : "Hantelschwung seitlich",
+    "secondary_muscles" : [
+      "shoulders",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "sledgehammer-swing",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques",
+      "abs"
+    ],
+    "name" : "Vorschlaghammer schlagen",
+    "secondary_muscles" : [
+      "lats",
+      "shoulders",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "pallof-press-rotation",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques",
+      "abs"
+    ],
+    "name" : "Pallof Press mit Drehung",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "seated-cable-crunch",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Crunch am Kabel im Sitzen",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "standing-cable-crunch",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Crunch am Kabel im Stehen",
+    "secondary_muscles" : [
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "twisting-cable-crunch",
+    "is_timed" : false,
+    "muscles" : [
+      "abs",
+      "obliques"
+    ],
+    "name" : "Crunch am Kabel mit Drehung",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-side-bend-balance-trainer",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques"
+    ],
+    "name" : "Seitneigen am Kabel auf dem Balancepolster",
+    "secondary_muscles" : [
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "cable-side-bend",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques"
+    ],
+    "name" : "Seitbeuge am hohen Kabelzug",
+    "secondary_muscles" : [
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "barbell",
+    "id" : "barbell-side-bend",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques"
+    ],
+    "name" : "Seitbeuge mit Langhantel",
+    "secondary_muscles" : [
+      "lowerBack"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "swiss-ball-side-bend",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques"
+    ],
+    "name" : "Seitbeuge auf dem Ball",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "decline-oblique-crunch",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques",
+      "abs"
+    ],
+    "name" : "Schräger Crunch auf der Negativbank",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "oblique-crunch",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques",
+      "abs"
+    ],
+    "name" : "Schräger Crunch",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "cross-body-crunch",
+    "is_timed" : false,
+    "muscles" : [
+      "abs",
+      "obliques"
+    ],
+    "name" : "Crunch über Kreuz",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "bicycle-crunch",
+    "is_timed" : false,
+    "muscles" : [
+      "abs",
+      "obliques"
+    ],
+    "name" : "Fahrrad-Crunch",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "heel-touch",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques"
+    ],
+    "name" : "Fersen berühren",
+    "secondary_muscles" : [
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "hanging-crunch-pull-up",
+    "is_timed" : false,
+    "muscles" : [
+      "abs",
+      "lats"
+    ],
+    "name" : "Klimmzug mit Knieheben",
+    "secondary_muscles" : [
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "otis-up",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Otis-up",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "band",
+    "id" : "band-sit-up",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Sit-up mit Band",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "spider-crawl",
+    "is_timed" : true,
+    "muscles" : [
+      "abs",
+      "obliques"
+    ],
+    "name" : "Spiderman-Kriechen",
+    "secondary_muscles" : [
+      "shoulders",
+      "chest"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "supine-one-arm-throw",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Medizinball-Wurf im Liegen, einarmig",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "supine-overhead-throw",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Medizinball-Überkopfwurf aus dem Liegen",
+    "secondary_muscles" : [
+      "lats",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "one-arm-ball-slam",
+    "is_timed" : false,
+    "muscles" : [
+      "abs",
+      "obliques"
+    ],
+    "name" : "Medizinball-Slam, einarmig",
+    "secondary_muscles" : [
+      "lats",
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-windmill",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques",
+      "shoulders"
+    ],
+    "name" : "Kettlebell Windmill",
+    "secondary_muscles" : [
+      "hamstrings",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "double-kettlebell-windmill",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques",
+      "shoulders"
+    ],
+    "name" : "Windmill mit zwei Kettlebells",
+    "secondary_muscles" : [
+      "hamstrings",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "bent-press",
+    "is_timed" : false,
+    "muscles" : [
+      "shoulders",
+      "obliques"
+    ],
+    "name" : "Bent Press",
+    "secondary_muscles" : [
+      "abs",
+      "glutes",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-figure-eight",
+    "is_timed" : false,
+    "muscles" : [
+      "abs",
+      "obliques"
+    ],
+    "name" : "Kettlebell-Achterkreisen",
+    "secondary_muscles" : [
+      "forearms",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "copenhagen-plank-short",
+    "is_timed" : true,
+    "muscles" : [
+      "adductors"
+    ],
+    "name" : "Kurzer Copenhagen Plank",
+    "secondary_muscles" : [
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "plank-shoulder-tap",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Plank mit Schultertippen",
+    "secondary_muscles" : [
+      "shoulders",
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "plank-to-push-up",
+    "is_timed" : false,
+    "muscles" : [
+      "abs",
+      "triceps"
+    ],
+    "name" : "Plank auf und ab",
+    "secondary_muscles" : [
+      "shoulders",
+      "chest"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "high-plank",
+    "is_timed" : true,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Liegestützhalten",
+    "secondary_muscles" : [
+      "shoulders",
+      "chest",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "reverse-plank",
+    "is_timed" : true,
+    "muscles" : [
+      "lowerBack",
+      "glutes"
+    ],
+    "name" : "Umgekehrter Stütz",
+    "secondary_muscles" : [
+      "hamstrings",
+      "abs",
+      "triceps"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "side-plank-hip-dip",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques"
+    ],
+    "name" : "Seitstütz mit Hüftsenken",
+    "secondary_muscles" : [
+      "abs",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "star-side-plank",
+    "is_timed" : true,
+    "muscles" : [
+      "obliques"
+    ],
+    "name" : "Sternstütz",
+    "secondary_muscles" : [
+      "abs",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "bear-crawl",
+    "is_timed" : true,
+    "muscles" : [
+      "abs",
+      "shoulders"
+    ],
+    "name" : "Bärengang",
+    "secondary_muscles" : [
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "l-sit",
+    "is_timed" : true,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "L-Sitz",
+    "secondary_muscles" : [
+      "triceps",
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "dragon-flag",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Dragon Flag",
+    "secondary_muscles" : [
+      "lats",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "suitcase-march",
+    "is_timed" : true,
+    "muscles" : [
+      "obliques"
+    ],
+    "name" : "Suitcase-Marsch auf der Stelle",
+    "secondary_muscles" : [
+      "abs",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "cable",
+    "id" : "kneeling-pallof-hold",
+    "is_timed" : true,
+    "muscles" : [
+      "obliques",
+      "abs"
+    ],
+    "name" : "Pallof-Halten im Knien",
+    "secondary_muscles" : [
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "decline-sit-up-weighted",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Sit-up auf der Negativbank mit Gewicht",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "hollow-rock",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Hollow Rock",
+    "secondary_muscles" : [
+      "obliques"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "side-v-up",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques"
+    ],
+    "name" : "Seitlicher V-Up",
+    "secondary_muscles" : [
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "lying-leg-raise",
+    "is_timed" : false,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Beinheben im Liegen",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-sumo-high-pull",
+    "is_timed" : false,
+    "muscles" : [
+      "upperBack",
+      "glutes"
+    ],
+    "name" : "Kettlebell Sumo High Pull",
+    "secondary_muscles" : [
+      "hamstrings",
+      "shoulders",
+      "biceps"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "medicine-ball-chop",
+    "is_timed" : false,
+    "muscles" : [
+      "obliques",
+      "abs"
+    ],
+    "name" : "Medizinball-Holzhacker",
+    "secondary_muscles" : [
+      "shoulders",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "wall-ball",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Wall Balls",
+    "secondary_muscles" : [
+      "shoulders",
+      "triceps",
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "jumping-jack-squat",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Grätschsprung-Kniebeuge",
+    "secondary_muscles" : [
+      "calves",
+      "adductors"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "pogo-jump",
+    "is_timed" : true,
+    "muscles" : [
+      "calves"
+    ],
+    "name" : "Pogo-Sprünge",
+    "secondary_muscles" : [
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "step-down",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Step-down",
+    "secondary_muscles" : [
+
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "seated-box-jump",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Sitzsprung auf die Box",
+    "secondary_muscles" : [
+      "calves"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "burpee-broad-jump",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "chest"
+    ],
+    "name" : "Burpee mit Weitsprung",
+    "secondary_muscles" : [
+      "shoulders",
+      "triceps",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "half-burpee",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "abs"
+    ],
+    "name" : "Halber Burpee",
+    "secondary_muscles" : [
+      "shoulders"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "kettlebell-goblet-carry",
+    "is_timed" : true,
+    "muscles" : [
+      "abs",
+      "forearms"
+    ],
+    "name" : "Goblet-Tragen",
+    "secondary_muscles" : [
+      "upperBack",
+      "glutes"
+    ]
+  },
+  {
+    "equipment" : "kettlebell",
+    "id" : "rack-carry",
+    "is_timed" : true,
+    "muscles" : [
+      "abs"
+    ],
+    "name" : "Tragen in der Ablage",
+    "secondary_muscles" : [
+      "shoulders",
+      "upperBack",
+      "quads"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "overhead-carry-two",
+    "is_timed" : true,
+    "muscles" : [
+      "shoulders",
+      "abs"
+    ],
+    "name" : "Tragen mit zwei Hanteln über Kopf",
+    "secondary_muscles" : [
+      "triceps",
+      "upperBack"
+    ]
+  },
+  {
+    "equipment" : "other",
+    "id" : "sled-rope-pull",
+    "is_timed" : true,
+    "muscles" : [
+      "upperBack",
+      "biceps"
+    ],
+    "name" : "Schlitten am Seil heranziehen",
+    "secondary_muscles" : [
+      "lats",
+      "abs",
+      "forearms"
+    ]
+  },
+  {
+    "equipment" : "bodyweight",
+    "id" : "air-squat-hold",
+    "is_timed" : true,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Kniebeugenhalten",
+    "secondary_muscles" : [
+      "abs"
+    ]
+  },
+  {
+    "equipment" : "dumbbell",
+    "id" : "split-squat-jump-dumbbell",
+    "is_timed" : false,
+    "muscles" : [
+      "quads",
+      "glutes"
+    ],
+    "name" : "Wechselsprünge mit Kurzhanteln",
+    "secondary_muscles" : [
+      "calves"
+    ]
+  }
+]

@@ -1,0 +1,21 @@
+{
+  "kind": "chat",
+  "contract": 1,
+  "model": "standard",
+  "persona": "calm",
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "[Stand: Mittwoch, 17.06.2026, 14:38 Uhr]"
+        },
+        {
+          "type": "text",
+          "text": "Wie habe ich diese Woche geschlafen?"
+        }
+      ]
+    }
+  ]
+}

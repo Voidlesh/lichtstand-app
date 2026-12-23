@@ -1,0 +1,51 @@
+{
+  "kind": "chat",
+  "contract": 1,
+  "revision": "1.1",
+  "model": "standard",
+  "persona": "calm",
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "[Stand: Mittwoch, 17.06.2026, 14:38 Uhr]"
+        },
+        {
+          "type": "text",
+          "text": "Wie habe ich diese Woche geschlafen?"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "Ich lese zuerst die Nächte dieser Woche.",
+          "signature": "RXJmdW5kZW5lcyBCZWlzcGllbA=="
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_beispiel_1",
+          "name": "get_sleep",
+          "input": {
+            "from": "2026-06-15",
+            "to": "2026-06-17"
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_beispiel_1",
+          "content": "{\"from\":\"2026-06-15\",\"to\":\"2026-06-17\",\"today\":\"2026-06-17\",\"days\":[{\"date\":\"2026-06-15\",\"score\":74,\"asleep_min\":421},{\"date\":\"2026-06-17\",\"score\":81,\"asleep_min\":452}]}"
+        }
+      ]
+    }
+  ]
+}

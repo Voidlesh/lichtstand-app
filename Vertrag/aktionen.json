@@ -1,0 +1,1326 @@
+{
+  "actions" : [
+    {
+      "access" : "any_shared",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "none",
+      "id" : "get_overview",
+      "kind" : "read",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+
+        },
+        "required" : [
+
+        ],
+        "type" : "object"
+      },
+      "summary" : "Heutige Werte aller freigegebenen Bereiche mit Trainingsplan für heute. Zuerst benutzen, wenn es um den Tag insgesamt geht. Fehlende Werte wurden nicht gemessen.",
+      "title" : "Übersicht von heute"
+    },
+    {
+      "access" : "area",
+      "area" : "sleep",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "none",
+      "id" : "get_sleep",
+      "kind" : "read",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "from" : {
+            "description" : "erster Tag, JJJJ-MM-TT",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "to" : {
+            "description" : "letzter Tag, JJJJ-MM-TT, höchstens 92 Tage",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "from",
+          "to"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Schlaf je Nacht: Score, Dauer, Bedarf, Defizit, Phasen, Bettzeiten. Eine Nacht zählt zu dem Tag, an dem man aufwacht. Über 31 Tage kommen Wochenmittel.",
+      "title" : "Schlaf"
+    },
+    {
+      "access" : "area",
+      "area" : "recovery",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "none",
+      "id" : "get_recovery",
+      "kind" : "read",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "from" : {
+            "description" : "erster Tag, JJJJ-MM-TT",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "to" : {
+            "description" : "letzter Tag, JJJJ-MM-TT, höchstens 92 Tage",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "from",
+          "to"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Erholung je Tag: Score mit Bestandteilen, Herzfrequenzvariabilität, Ruhepuls.",
+      "title" : "Erholung"
+    },
+    {
+      "access" : "area",
+      "area" : "load",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "none",
+      "id" : "get_load",
+      "kind" : "read",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "from" : {
+            "description" : "erster Tag, JJJJ-MM-TT",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "to" : {
+            "description" : "letzter Tag, JJJJ-MM-TT, höchstens 92 Tage",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "from",
+          "to"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Belastung je Tag: Score und Ziel, Minuten je Pulszone, Schritte, aktive Kalorien, Fitness und Ermüdung.",
+      "title" : "Belastung"
+    },
+    {
+      "access" : "area",
+      "area" : "stress",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "none",
+      "id" : "get_stress",
+      "kind" : "read",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "from" : {
+            "description" : "erster Tag, JJJJ-MM-TT",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "to" : {
+            "description" : "letzter Tag, JJJJ-MM-TT, höchstens 92 Tage",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "from",
+          "to"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Stress je Tag: Mittel, höchster Wert, Minuten je Stufe, dazu die Energie beim Aufwachen und zuletzt.",
+      "title" : "Stress und Energie"
+    },
+    {
+      "access" : "area",
+      "area" : "vitals",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "none",
+      "id" : "get_vitals",
+      "kind" : "read",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "from" : {
+            "description" : "erster Tag, JJJJ-MM-TT",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "to" : {
+            "description" : "letzter Tag, JJJJ-MM-TT, höchstens 92 Tage",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "from",
+          "to"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Atemfrequenz, Sauerstoffsättigung, Temperatur am Handgelenk, VO₂max, Gewicht und Körperfett je Tag, mit persönlichem üblichem Bereich.",
+      "title" : "Vitalwerte"
+    },
+    {
+      "access" : "area",
+      "area" : "body",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "none",
+      "id" : "get_body_age",
+      "kind" : "read",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+
+        },
+        "required" : [
+
+        ],
+        "type" : "object"
+      },
+      "summary" : "Geschätztes biologisches Alter mit seinen Einflüssen aus Alltag, Schlaf und Fitness. Eine Schätzung, keine Untersuchung.",
+      "title" : "Biologisches Alter"
+    },
+    {
+      "access" : "area",
+      "area" : "training",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "none",
+      "id" : "get_workouts",
+      "kind" : "read",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "from" : {
+            "description" : "erster Tag, JJJJ-MM-TT",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "to" : {
+            "description" : "letzter Tag, JJJJ-MM-TT, höchstens 92 Tage",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "from",
+          "to"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Trainings im Zeitraum mit Art, Dauer, Puls, Kalorien und Anstrengung.",
+      "title" : "Trainings"
+    },
+    {
+      "access" : "area",
+      "area" : "training",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "none",
+      "id" : "get_strength",
+      "kind" : "read",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "exercise_id" : {
+            "description" : "nur diese Übung, Kennung aus search_exercises",
+            "maxLength" : 80,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+
+        ],
+        "type" : "object"
+      },
+      "summary" : "Bestwerte und letzte Sätze je Übung, Sätze und Erholung je Muskel.",
+      "title" : "Krafttraining"
+    },
+    {
+      "access" : "area",
+      "area" : "training",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "none",
+      "id" : "get_plans",
+      "kind" : "read",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+
+        },
+        "required" : [
+
+        ],
+        "type" : "object"
+      },
+      "summary" : "Alle Trainingspläne mit Wochen und Einheiten, dazu die Routinen. Vor change_plan immer lesen: Dort stehen id und revision jeder Einheit.",
+      "title" : "Trainingspläne"
+    },
+    {
+      "access" : "area",
+      "area" : "training",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "none",
+      "id" : "search_exercises",
+      "kind" : "read",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "equipment" : {
+            "enum" : [
+              "barbell",
+              "dumbbell",
+              "machine",
+              "cable",
+              "bodyweight",
+              "kettlebell",
+              "band",
+              "other"
+            ],
+            "type" : "string"
+          },
+          "muscle" : {
+            "enum" : [
+              "chest",
+              "upperBack",
+              "lats",
+              "lowerBack",
+              "shoulders",
+              "biceps",
+              "triceps",
+              "forearms",
+              "abs",
+              "obliques",
+              "glutes",
+              "quads",
+              "hamstrings",
+              "adductors",
+              "calves"
+            ],
+            "type" : "string"
+          },
+          "query" : {
+            "description" : "Name, Muskel oder Gerät auf Deutsch oder Englisch",
+            "maxLength" : 60,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "query"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Findet Übungen aus der Bibliothek, höchstens 20. Routinen dürfen nur Kennungen von hier enthalten.",
+      "title" : "Übungen suchen"
+    },
+    {
+      "access" : "area",
+      "area" : "nutrition",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "none",
+      "id" : "get_nutrition",
+      "kind" : "read",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "from" : {
+            "description" : "erster Tag, JJJJ-MM-TT",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "to" : {
+            "description" : "letzter Tag, JJJJ-MM-TT, höchstens 92 Tage",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "from",
+          "to"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Ernährung je Tag: Summen, Ziele, Wasser, Koffein und die Mahlzeiten. Ein Tag ohne Mahlzeiten wurde nicht eingetragen, er heißt nicht gefastet.",
+      "title" : "Ernährung"
+    },
+    {
+      "access" : "area",
+      "area" : "journal",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "none",
+      "id" : "get_journal",
+      "kind" : "read",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "from" : {
+            "description" : "erster Tag, JJJJ-MM-TT",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "to" : {
+            "description" : "letzter Tag, JJJJ-MM-TT, höchstens 92 Tage",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "from",
+          "to"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Journal: mögliche Einträge (tags), Antworten im Zeitraum und gefundene Zusammenhänge. not_shared nennt, wie viele eigene Einträge nicht freigegeben sind.",
+      "title" : "Journal"
+    },
+    {
+      "access" : "own_changes",
+      "channels" : [
+        "mcp"
+      ],
+      "confirmation" : "none",
+      "id" : "get_changes",
+      "kind" : "read",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+
+        },
+        "required" : [
+
+        ],
+        "type" : "object"
+      },
+      "summary" : "Stand der eigenen Änderungen: wartet auf das iPhone, wartet auf Bestätigung, übernommen, abgelehnt oder zurückgenommen.",
+      "title" : "Eigene Änderungen"
+    },
+    {
+      "access" : "area",
+      "area" : "nutrition",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "none",
+      "id" : "log_drink",
+      "kind" : "write",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "amount" : {
+            "description" : "Wasser 10 bis 3000 ml, Koffein 1 bis 600 mg",
+            "maximum" : 3000,
+            "minimum" : 1,
+            "type" : "number"
+          },
+          "date" : {
+            "description" : "JJJJ-MM-TT, ohne Angabe heute, höchstens 30 Tage zurück",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [
+              "water",
+              "caffeine"
+            ],
+            "type" : "string"
+          },
+          "time" : {
+            "description" : "HH:MM in Ortszeit, ohne Angabe jetzt",
+            "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "kind",
+          "amount"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Trägt Wasser in ml oder Koffein in mg ein. Nur benutzen, wenn die Person etwas eintragen möchte.",
+      "title" : "Getränk eintragen"
+    },
+    {
+      "access" : "area",
+      "area" : "nutrition",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "always",
+      "id" : "log_meal",
+      "kind" : "write",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "date" : {
+            "description" : "JJJJ-MM-TT, ohne Angabe heute, höchstens 30 Tage zurück",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "items" : {
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "carbs" : {
+                  "maximum" : 100,
+                  "minimum" : 0,
+                  "type" : "number"
+                },
+                "fat" : {
+                  "maximum" : 100,
+                  "minimum" : 0,
+                  "type" : "number"
+                },
+                "fiber" : {
+                  "anyOf" : [
+                    {
+                      "maximum" : 100,
+                      "minimum" : 0,
+                      "type" : "number"
+                    },
+                    {
+                      "type" : "null"
+                    }
+                  ]
+                },
+                "grams" : {
+                  "description" : "verzehrte Menge in Gramm",
+                  "maximum" : 3000,
+                  "minimum" : 1,
+                  "type" : "number"
+                },
+                "kcal" : {
+                  "description" : "alle Nährwerte je 100 g",
+                  "maximum" : 900,
+                  "minimum" : 0,
+                  "type" : "number"
+                },
+                "name" : {
+                  "description" : "kurzer deutscher Name ohne Menge",
+                  "maxLength" : 60,
+                  "minLength" : 1,
+                  "type" : "string"
+                },
+                "protein" : {
+                  "maximum" : 100,
+                  "minimum" : 0,
+                  "type" : "number"
+                },
+                "salt" : {
+                  "anyOf" : [
+                    {
+                      "maximum" : 100,
+                      "minimum" : 0,
+                      "type" : "number"
+                    },
+                    {
+                      "type" : "null"
+                    }
+                  ]
+                },
+                "saturatedFat" : {
+                  "anyOf" : [
+                    {
+                      "maximum" : 100,
+                      "minimum" : 0,
+                      "type" : "number"
+                    },
+                    {
+                      "type" : "null"
+                    }
+                  ]
+                },
+                "sugar" : {
+                  "anyOf" : [
+                    {
+                      "maximum" : 100,
+                      "minimum" : 0,
+                      "type" : "number"
+                    },
+                    {
+                      "type" : "null"
+                    }
+                  ]
+                }
+              },
+              "required" : [
+                "name",
+                "grams",
+                "kcal",
+                "protein",
+                "carbs",
+                "fat"
+              ],
+              "type" : "object"
+            },
+            "maxItems" : 20,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "slot" : {
+            "enum" : [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ],
+            "type" : "string"
+          },
+          "time" : {
+            "description" : "HH:MM in Ortszeit, ohne Angabe jetzt",
+            "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "items",
+          "slot"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Schlägt eine Mahlzeit mit ihren Lebensmitteln vor. Die Person bestätigt sie, vorher ist nichts eingetragen.",
+      "title" : "Mahlzeit eintragen"
+    },
+    {
+      "access" : "area",
+      "area" : "journal",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "none",
+      "id" : "set_journal_entry",
+      "kind" : "write",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "date" : {
+            "description" : "JJJJ-MM-TT, höchstens 30 Tage zurück",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "tag_id" : {
+            "description" : "Kennung aus get_journal",
+            "maxLength" : 80,
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "value" : {
+            "anyOf" : [
+              {
+                "maximum" : 10000,
+                "minimum" : 0,
+                "type" : "number"
+              },
+              {
+                "type" : "null"
+              }
+            ],
+            "description" : "yes_no: 1 oder 0, scale: 1 bis 5, amount: Menge, null leert den Eintrag"
+          }
+        },
+        "required" : [
+          "tag_id",
+          "date",
+          "value"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Beantwortet einen Journal-Eintrag für einen Tag oder leert ihn.",
+      "title" : "Journal-Eintrag setzen"
+    },
+    {
+      "access" : "area",
+      "area" : "training",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "none",
+      "id" : "log_workout",
+      "kind" : "write",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "date" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "effort" : {
+            "description" : "gefühlte Anstrengung. Ohne sie zählt das Training nicht zur Belastung",
+            "maximum" : 10,
+            "minimum" : 1,
+            "type" : "number"
+          },
+          "kind" : {
+            "enum" : [
+              "strength",
+              "running",
+              "cycling",
+              "walking",
+              "hiking",
+              "swimming",
+              "rowing",
+              "hiit",
+              "handball",
+              "football",
+              "tennis",
+              "yoga",
+              "core",
+              "mobility",
+              "other"
+            ],
+            "type" : "string"
+          },
+          "minutes" : {
+            "maximum" : 600,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "time" : {
+            "description" : "Beginn, HH:MM",
+            "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "kind",
+          "date",
+          "time",
+          "minutes"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Trägt ein Training nach, das keine Uhr aufgezeichnet hat.",
+      "title" : "Training nachtragen"
+    },
+    {
+      "access" : "area",
+      "area" : "training",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "when_replacing",
+      "id" : "save_routine",
+      "kind" : "write",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "blocks" : {
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "exercise_id" : {
+                  "description" : "Kennung aus search_exercises",
+                  "maxLength" : 80,
+                  "minLength" : 1,
+                  "type" : "string"
+                },
+                "reps" : {
+                  "description" : "Wiederholungen, außer bei Halteübungen",
+                  "maximum" : 100,
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "rest_seconds" : {
+                  "maximum" : 600,
+                  "minimum" : 0,
+                  "type" : "integer"
+                },
+                "seconds" : {
+                  "description" : "nur bei Halteübungen",
+                  "maximum" : 3600,
+                  "minimum" : 5,
+                  "type" : "integer"
+                },
+                "sets" : {
+                  "description" : "Arbeitssätze",
+                  "maximum" : 10,
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "weight_kg" : {
+                  "maximum" : 500,
+                  "minimum" : 0,
+                  "type" : "number"
+                }
+              },
+              "required" : [
+                "exercise_id",
+                "sets",
+                "rest_seconds"
+              ],
+              "type" : "object"
+            },
+            "maxItems" : 20,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "id" : {
+            "description" : "nur zum Ändern einer vorhandenen Routine",
+            "maxLength" : 36,
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 60,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "name",
+          "blocks"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Legt eine Routine fürs Krafttraining an. Mit id ändert sie eine vorhandene, das bestätigt die Person.",
+      "title" : "Routine sichern"
+    },
+    {
+      "access" : "area",
+      "area" : "training",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "always",
+      "id" : "create_plan",
+      "kind" : "write",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "active" : {
+            "description" : "true startet den Plan gleich, der laufende pausiert dann. Sonst bleibt er ein Entwurf",
+            "type" : "boolean"
+          },
+          "goal" : {
+            "maxLength" : 200,
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 60,
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "start" : {
+            "description" : "ein Montag",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "weeks" : {
+            "description" : "Jeder Eintrag belegt die nächste freie Woche und dazu alle Wochen in repeat. Gleiche Wochen immer mit repeat zusammenfassen",
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "repeat" : {
+                  "description" : "Nummern weiterer Wochen mit denselben Einheiten",
+                  "items" : {
+                    "maximum" : 16,
+                    "minimum" : 1,
+                    "type" : "integer"
+                  },
+                  "maxItems" : 16,
+                  "minItems" : 1,
+                  "type" : "array"
+                },
+                "units" : {
+                  "items" : {
+                    "additionalProperties" : false,
+                    "properties" : {
+                      "kind" : {
+                        "enum" : [
+                          "strength",
+                          "running",
+                          "cycling",
+                          "walking",
+                          "hiking",
+                          "swimming",
+                          "rowing",
+                          "hiit",
+                          "handball",
+                          "football",
+                          "tennis",
+                          "yoga",
+                          "core",
+                          "mobility",
+                          "other"
+                        ],
+                        "type" : "string"
+                      },
+                      "minutes" : {
+                        "maximum" : 600,
+                        "minimum" : 1,
+                        "type" : "integer"
+                      },
+                      "routine_id" : {
+                        "description" : "Kennung aus get_plans",
+                        "maxLength" : 36,
+                        "minLength" : 1,
+                        "type" : "string"
+                      },
+                      "title" : {
+                        "maxLength" : 60,
+                        "minLength" : 1,
+                        "type" : "string"
+                      },
+                      "weekday" : {
+                        "description" : "1 = Montag bis 7 = Sonntag",
+                        "maximum" : 7,
+                        "minimum" : 1,
+                        "type" : "integer"
+                      }
+                    },
+                    "required" : [
+                      "weekday",
+                      "title",
+                      "kind",
+                      "minutes"
+                    ],
+                    "type" : "object"
+                  },
+                  "maxItems" : 14,
+                  "type" : "array"
+                }
+              },
+              "required" : [
+                "units"
+              ],
+              "type" : "object"
+            },
+            "maxItems" : 16,
+            "minItems" : 1,
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "name",
+          "start",
+          "weeks"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Schlägt einen neuen Trainingsplan über 1 bis 16 Wochen vor. Die Person bestätigt ihn, vorher ist nichts angelegt.",
+      "title" : "Trainingsplan anlegen"
+    },
+    {
+      "access" : "area",
+      "area" : "training",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "always",
+      "id" : "change_plan",
+      "kind" : "write",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "edits" : {
+            "description" : "wird der Reihe nach angewendet, ganz oder gar nicht",
+            "items" : {
+              "anyOf" : [
+                {
+                  "additionalProperties" : false,
+                  "properties" : {
+                    "revision" : {
+                      "description" : "aus get_plans",
+                      "maxLength" : 8,
+                      "minLength" : 1,
+                      "type" : "string"
+                    },
+                    "type" : {
+                      "enum" : [
+                        "move"
+                      ],
+                      "type" : "string"
+                    },
+                    "unit_id" : {
+                      "maxLength" : 36,
+                      "minLength" : 1,
+                      "type" : "string"
+                    },
+                    "week" : {
+                      "maximum" : 16,
+                      "minimum" : 1,
+                      "type" : "integer"
+                    },
+                    "weekday" : {
+                      "maximum" : 7,
+                      "minimum" : 1,
+                      "type" : "integer"
+                    }
+                  },
+                  "required" : [
+                    "type",
+                    "unit_id",
+                    "revision",
+                    "week",
+                    "weekday"
+                  ],
+                  "type" : "object"
+                },
+                {
+                  "additionalProperties" : false,
+                  "properties" : {
+                    "kind" : {
+                      "enum" : [
+                        "strength",
+                        "running",
+                        "cycling",
+                        "walking",
+                        "hiking",
+                        "swimming",
+                        "rowing",
+                        "hiit",
+                        "handball",
+                        "football",
+                        "tennis",
+                        "yoga",
+                        "core",
+                        "mobility",
+                        "other"
+                      ],
+                      "type" : "string"
+                    },
+                    "minutes" : {
+                      "maximum" : 600,
+                      "minimum" : 1,
+                      "type" : "integer"
+                    },
+                    "revision" : {
+                      "description" : "aus get_plans",
+                      "maxLength" : 8,
+                      "minLength" : 1,
+                      "type" : "string"
+                    },
+                    "routine_id" : {
+                      "anyOf" : [
+                        {
+                          "maxLength" : 36,
+                          "minLength" : 1,
+                          "type" : "string"
+                        },
+                        {
+                          "type" : "null"
+                        }
+                      ],
+                      "description" : "null entfernt die Routine"
+                    },
+                    "title" : {
+                      "maxLength" : 60,
+                      "minLength" : 1,
+                      "type" : "string"
+                    },
+                    "type" : {
+                      "enum" : [
+                        "update"
+                      ],
+                      "type" : "string"
+                    },
+                    "unit_id" : {
+                      "maxLength" : 36,
+                      "minLength" : 1,
+                      "type" : "string"
+                    }
+                  },
+                  "required" : [
+                    "type",
+                    "unit_id",
+                    "revision"
+                  ],
+                  "type" : "object"
+                },
+                {
+                  "additionalProperties" : false,
+                  "properties" : {
+                    "kind" : {
+                      "enum" : [
+                        "strength",
+                        "running",
+                        "cycling",
+                        "walking",
+                        "hiking",
+                        "swimming",
+                        "rowing",
+                        "hiit",
+                        "handball",
+                        "football",
+                        "tennis",
+                        "yoga",
+                        "core",
+                        "mobility",
+                        "other"
+                      ],
+                      "type" : "string"
+                    },
+                    "minutes" : {
+                      "maximum" : 600,
+                      "minimum" : 1,
+                      "type" : "integer"
+                    },
+                    "routine_id" : {
+                      "description" : "Kennung aus get_plans",
+                      "maxLength" : 36,
+                      "minLength" : 1,
+                      "type" : "string"
+                    },
+                    "title" : {
+                      "maxLength" : 60,
+                      "minLength" : 1,
+                      "type" : "string"
+                    },
+                    "type" : {
+                      "enum" : [
+                        "add"
+                      ],
+                      "type" : "string"
+                    },
+                    "week" : {
+                      "maximum" : 16,
+                      "minimum" : 1,
+                      "type" : "integer"
+                    },
+                    "weekday" : {
+                      "description" : "1 = Montag bis 7 = Sonntag",
+                      "maximum" : 7,
+                      "minimum" : 1,
+                      "type" : "integer"
+                    }
+                  },
+                  "required" : [
+                    "type",
+                    "week",
+                    "weekday",
+                    "title",
+                    "kind",
+                    "minutes"
+                  ],
+                  "type" : "object"
+                },
+                {
+                  "additionalProperties" : false,
+                  "properties" : {
+                    "revision" : {
+                      "description" : "aus get_plans",
+                      "maxLength" : 8,
+                      "minLength" : 1,
+                      "type" : "string"
+                    },
+                    "type" : {
+                      "enum" : [
+                        "remove"
+                      ],
+                      "type" : "string"
+                    },
+                    "unit_id" : {
+                      "maxLength" : 36,
+                      "minLength" : 1,
+                      "type" : "string"
+                    }
+                  },
+                  "required" : [
+                    "type",
+                    "unit_id",
+                    "revision"
+                  ],
+                  "type" : "object"
+                },
+                {
+                  "additionalProperties" : false,
+                  "properties" : {
+                    "goal" : {
+                      "maxLength" : 200,
+                      "minLength" : 1,
+                      "type" : "string"
+                    },
+                    "name" : {
+                      "maxLength" : 60,
+                      "minLength" : 1,
+                      "type" : "string"
+                    },
+                    "type" : {
+                      "enum" : [
+                        "rename"
+                      ],
+                      "type" : "string"
+                    }
+                  },
+                  "required" : [
+                    "type"
+                  ],
+                  "type" : "object"
+                },
+                {
+                  "additionalProperties" : false,
+                  "properties" : {
+                    "type" : {
+                      "enum" : [
+                        "add_week"
+                      ],
+                      "type" : "string"
+                    }
+                  },
+                  "required" : [
+                    "type"
+                  ],
+                  "type" : "object"
+                },
+                {
+                  "additionalProperties" : false,
+                  "properties" : {
+                    "type" : {
+                      "enum" : [
+                        "remove_week"
+                      ],
+                      "type" : "string"
+                    },
+                    "week" : {
+                      "maximum" : 16,
+                      "minimum" : 1,
+                      "type" : "integer"
+                    }
+                  },
+                  "required" : [
+                    "type",
+                    "week"
+                  ],
+                  "type" : "object"
+                }
+              ]
+            },
+            "maxItems" : 40,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "plan_id" : {
+            "maxLength" : 36,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "plan_id",
+          "edits"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Schlägt Änderungen an einem Plan vor: Einheiten verschieben, ändern, ergänzen, entfernen, Wochen anhängen oder entfernen. Erledigte Einheiten und vergangene Wochen bleiben, wie sie sind. Vorher get_plans lesen.",
+      "title" : "Trainingsplan ändern"
+    },
+    {
+      "access" : "area",
+      "area" : "training",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "always",
+      "id" : "set_plan_status",
+      "kind" : "write",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "plan_id" : {
+            "maxLength" : 36,
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [
+              "active",
+              "paused",
+              "finished"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "plan_id",
+          "status"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Schlägt vor, einen Plan zu starten, zu pausieren oder zu beenden. Startet einer, pausiert der laufende.",
+      "title" : "Trainingsplan starten oder anhalten"
+    },
+    {
+      "access" : "original_change",
+      "channels" : [
+        "assistant",
+        "mcp"
+      ],
+      "confirmation" : "none",
+      "id" : "undo_change",
+      "kind" : "write",
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "change_id" : {
+            "maxLength" : 36,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "change_id"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Nimmt eine eigene Änderung der letzten 30 Tage zurück. Hat die Person danach selbst etwas daran geändert, fragt die App nach.",
+      "title" : "Änderung zurücknehmen"
+    }
+  ],
+  "contract" : 1
+}

@@ -1,0 +1,29 @@
+{
+  "isFood": true,
+  "items": [
+    {
+      "name": "Vollkornbrot",
+      "grams": 100,
+      "kcal": 215,
+      "protein": 7.3,
+      "carbs": 38.5,
+      "fat": 1.8,
+      "fiber": 8.1,
+      "sugar": 2.5,
+      "saturatedFat": 0.3,
+      "salt": 1.2
+    },
+    {
+      "name": "Haferbrei",
+      "grams": 300,
+      "kcal": 110,
+      "protein": 4.5,
+      "carbs": 16,
+      "fat": 2.8,
+      "fiber": 2,
+      "sugar": null,
+      "saturatedFat": null,
+      "salt": null
+    }
+  ]
+}
