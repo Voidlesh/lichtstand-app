@@ -8,6 +8,7 @@ import WidgetKit
 struct LichtstandWidgets: WidgetBundle {
     var body: some Widget {
         TagesstandWidget()
+        TagesringeWidget()
         EnergieWidget()
         NachtWidget()
         WasserWidget()
@@ -62,6 +63,17 @@ struct TagesstandWidget: Widget {
     }
 }
 
+struct TagesringeWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "lichtstand.tagesringe", provider: StandProvider()) { entry in
+            TagesringeView(entry: entry).containerBackground(for: .widget) { WidgetNight(color: Theme.sleep) }
+        }
+        .configurationDisplayName("Drei Ringe")
+        .description("Datum, Belastung, Erholung und Schlaf auf einen Blick.")
+        .supportedFamilies([.systemSmall])
+    }
+}
+
 struct EnergieWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "lichtstand.energie", provider: StandProvider()) { entry in
@@ -76,7 +88,7 @@ struct EnergieWidget: Widget {
 struct NachtWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "lichtstand.nacht", provider: StandProvider()) { entry in
-            NachtView(entry: entry).containerBackground(for: .widget) { WidgetNight(color: Theme.sleep) }
+            NachtView(entry: entry).containerBackground(for: .widget) { WidgetHimmel() }
         }
         .configurationDisplayName("Heute Nacht")
         .description("Wann du für genug Schlaf ins Bett solltest.")
@@ -87,7 +99,7 @@ struct NachtWidget: Widget {
 struct WasserWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "lichtstand.wasser", provider: StandProvider()) { entry in
-            WasserView(entry: entry).containerBackground(for: .widget) { WidgetNight(color: Theme.sleep) }
+            WasserView(entry: entry).containerBackground(for: .widget) { WidgetNight(color: Theme.water) }
         }
         .configurationDisplayName("Wasser")
         .description("Wie viel du heute getrunken hast.")

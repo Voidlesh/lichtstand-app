@@ -7,7 +7,7 @@ import SwiftUI
 enum Pruefansicht: String, CaseIterable {
     case heute, tagebuch, training, koerper, start, eintrag, assistent, einstellungen
     case schlaf, erholung, belastung, stress, energie, vitalwerte, ernaehrung, einblicke, verlauf, trainingsdetail, essen, nachtragen
-    case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker
+    case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
     case verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
 
     /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch den Demo-Modus einschalten.
@@ -75,6 +75,9 @@ enum Pruefansicht: String, CaseIterable {
         case .routinen: RoutinenView()
         case .uebung: if let id = model.data.routines.first?.blocks.first?.exerciseID { UebungDetailView(exerciseID: id) }
         case .eigeneUebung: EigeneUebungView { _ in }
+        case .katalog: UebungenView()
+        case .puls: PulsView()
+        case .altersverlauf: if let report = model.output.bioAge { AltersVerlaufView(report: report) }
         case .muskeln: if let report = model.output.strength { TrainingMuskelnView(report: report) }
         case .marker: if let marker = model.output.bioAge?.markers.first(where: \.isMeasured) { MarkerDetailView(marker: marker) }
         default: EmptyView()

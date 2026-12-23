@@ -114,7 +114,7 @@ struct EssenSchaetzungView: View {
     }
 
     private func page<Inner: View>(@ViewBuilder _ inner: () -> Inner) -> some View {
-        ScrollView { inner().padding(Theme.Space.l) }.pageBackground(strength: 0.14)
+        ScrollView { inner().padding(Theme.Space.l) }.pageBackground(Theme.food, strength: 0.14)
     }
 
     private var form: some View {
@@ -138,8 +138,10 @@ struct EssenSchaetzungView: View {
             photoSection
             Section {
                 Button("Schätzen", systemImage: "sparkles") { start() }
+                    .buttonStyle(.main(Theme.food))
                     .disabled(trimmed.isEmpty && photo == nil)
-                    .formularZeile()
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
             } footer: {
                 Text(provider == .claude
                     ? "\(claude.name) schätzt über das Internet, die Kosten rechnet Anthropic über deinen Schlüssel ab. Du prüfst das Ergebnis, bevor etwas eingetragen wird."
@@ -155,7 +157,7 @@ struct EssenSchaetzungView: View {
                 .listRowBackground(Theme.card)
             }
         }
-        .lichtForm()
+        .lichtForm(Theme.food)
     }
 
     private func failureSection(_ failure: CoachFehler) -> some View {
@@ -235,10 +237,10 @@ struct EssenSchaetzungView: View {
     private var working: some View {
         VStack(spacing: Theme.Space.l) {
             ProgressView("Schätzung läuft")
-            Button("Schätzung abbrechen") { request = nil }.buttonStyle(.glass).controlSize(.large)
+            Button("Schätzung abbrechen") { request = nil }.buttonStyle(TextButtonStyle()).font(.headline).foregroundStyle(Theme.text)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .pageBackground(strength: 0.14)
+        .pageBackground(Theme.food, strength: 0.14)
     }
 
     private func start() {
@@ -315,7 +317,7 @@ struct EssenSchaetzungView: View {
             }
             .listRowBackground(Theme.card)
         }
-        .lichtForm()
+        .lichtForm(Theme.food)
     }
 
     private var reviewNote: String {
@@ -363,15 +365,15 @@ private struct EssenZustimmung: View {
             Text("Damit Claude deine Mahlzeit schätzen kann, schickt Lichtstand bei jeder Schätzung diese Daten verschlüsselt an Anthropic (USA):").foregroundStyle(Theme.textSoft)
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 ForEach(Self.items, id: \.self) { item in
-                    Label { Text(item) } icon: { Image(systemName: "arrow.up.right").foregroundStyle(Theme.recovery) }
+                    Label { Text(item) } icon: { Image(systemName: "arrow.up.right").foregroundStyle(Theme.accent) }
                 }
             }
             .foregroundStyle(Theme.text)
-            Text("Gesundheitswerte, Tagebuch und Profil werden dabei nicht gesendet. Achte darauf, was sonst auf dem Foto zu sehen ist. Lichtstand speichert das Foto nicht. Anthropic kann Anfragen speichern, bei Opus 5.6 sind 30 Tage vorgeschrieben. Die Kosten rechnet Anthropic über deinen Schlüssel ab, eingestellt ist \(model.name). Du kannst die Zustimmung auf dieser Seite jederzeit zurücknehmen.")
+            Text("Gesundheitswerte, Journal und Profil werden dabei nicht gesendet. Achte darauf, was sonst auf dem Foto zu sehen ist. Lichtstand speichert das Foto nicht. Anthropic kann Anfragen speichern, bei Opus 5.6 sind 30 Tage vorgeschrieben. Die Kosten rechnet Anthropic über deinen Schlüssel ab, eingestellt ist \(model.name). Du kannst die Zustimmung auf dieser Seite jederzeit zurücknehmen.")
                 .foregroundStyle(Theme.textSoft)
             Link("Datenschutz bei Anthropic", destination: URL(string: "https://www.anthropic.com/legal/privacy")!)
-            Button(action: accept) { Text("Zustimmen").foregroundStyle(Theme.onAccent).frame(maxWidth: .infinity, minHeight: 32) }.buttonStyle(.glassProminent)
-            Button(action: decline) { Text("Anderen Anbieter wählen").frame(maxWidth: .infinity, minHeight: 32) }.buttonStyle(.glass)
+            Button(action: accept) { Text("Zustimmen") }.buttonStyle(.main)
+            Button(action: decline) { Text("Anderen Anbieter wählen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity) }.buttonStyle(TextButtonStyle())
         }
         .font(.subheadline).fixedSize(horizontal: false, vertical: true).glassCard(padding: Theme.Space.xl)
     }

@@ -26,7 +26,7 @@ struct GeburtsdatumFeld: View {
                 HStack {
                     Text("Geburtsdatum").foregroundStyle(Theme.text)
                     Spacer()
-                    Text("Eintragen").foregroundStyle(Theme.recovery)
+                    Text("Eintragen").foregroundStyle(Theme.accent)
                 }
                 .frame(minHeight: 44).contentShape(.rect)
             }
@@ -125,7 +125,7 @@ struct MenueWert: View {
             Text(text).multilineTextAlignment(.trailing)
             Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.medium)).accessibilityHidden(true)
         }
-        .foregroundStyle(Theme.recovery)
+        .foregroundStyle(Theme.accent)
     }
 }
 
@@ -136,8 +136,8 @@ extension View {
             .listRowInsets(EdgeInsets(top: Theme.Space.xs, leading: Theme.Space.l, bottom: Theme.Space.xs, trailing: Theme.Space.l))
     }
 
-    /// Einheitliches Aussehen aller Formularseiten.
-    func lichtForm(_ glow: Color = Theme.recovery) -> some View {
+    /// Einheitliches Aussehen aller Formularseiten: Karten auf Graphit, auf Wunsch mit Schein.
+    func lichtForm(_ glow: Color? = nil) -> some View {
         self.scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively).pageBackground(glow, strength: 0.14)
     }
 }

@@ -13,6 +13,7 @@ struct EinstellungenView: View {
     var body: some View {
         NavigationStack {
             Form {
+                profile
                 personal
                 NachrichtenAbschnitt()
                 WetterAbschnitt()
@@ -25,40 +26,64 @@ struct EinstellungenView: View {
         }
     }
 
+    /// Große Karte mit Anfangsbuchstaben, führt zum Profil.
+    private var profile: some View {
+        Section {
+            NavigationLink { ProfilView() } label: {
+                HStack(spacing: Theme.Space.l) {
+                    ZStack {
+                        Circle().fill(LinearGradient(colors: Ramp.accent.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                        if initials.isEmpty { Image(systemName: "person.fill").font(.system(size: 26)) } else { Text(initials).font(.system(size: 23, weight: .semibold)) }
+                    }
+                    .foregroundStyle(Theme.onAccent).frame(width: 62, height: 62)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(model.data.profile.name.isEmpty ? "Dein Profil" : model.data.profile.name).font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
+                        Text(profileText).font(.subheadline).foregroundStyle(Theme.textSoft)
+                    }
+                }
+                .padding(.vertical, Theme.Space.s)
+                .accessibilityElement(children: .ignore).accessibilityLabel("Profil, \(model.data.profile.name.isEmpty ? "" : model.data.profile.name + ", ")\(profileText)")
+            }
+        }
+        .listRowBackground(Theme.card)
+    }
+
+    private var initials: String {
+        model.data.profile.name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
+    }
+
     private var personal: some View {
         Section {
-            NavigationLink { ProfilView() } label: { zeile("Profil", "person.crop.circle", profileText) }
-            NavigationLink { HealthEinstellungenView() } label: { zeile("Apple Health", "heart.text.square", healthText) }
-            NavigationLink { CoachEinstellungenView() } label: { zeile("Coach", "bubble.left.and.text.bubble.right", model.data.settings.coach.coachName) }
+            NavigationLink { HealthEinstellungenView() } label: { zeile("Apple Health", "heart.fill", Theme.food, healthText) }
+            NavigationLink { CoachEinstellungenView() } label: { zeile("Coach", "bubble.left.and.text.bubble.right.fill", Theme.sleep, model.data.settings.coach.coachName) }
         }
         .listRowBackground(Theme.card)
     }
 
     private var about: some View {
         Section {
-            NavigationLink { RechnungView() } label: { Label("Wie wird gerechnet?", systemImage: "function") }
-            NavigationLink { QuellenView() } label: { Label("Datenquellen und Lizenzen", systemImage: "doc.text") }
-            LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")
+            NavigationLink { RechnungView() } label: { FarbLabel("Wie wird gerechnet?", "function", Theme.accent) }
+            NavigationLink { QuellenView() } label: { FarbLabel("Datenquellen und Lizenzen", "doc.text.fill", Theme.textSoft) }
+            LabeledContent { Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–") } label: { FarbLabel("Version", "info", Theme.textFaint) }
         } header: { Text("Über Lichtstand") } footer: {
             Text("Lichtstand ist kein Medizinprodukt. Die Werte ersetzen keine ärztliche Untersuchung.")
         }
         .listRowBackground(Theme.card)
     }
 
-    private func zeile(_ title: String, _ symbol: String, _ detail: String) -> some View {
+    private func zeile(_ title: String, _ symbol: String, _ color: Color, _ detail: String) -> some View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).foregroundStyle(Theme.text)
                 Text(detail).font(.footnote).foregroundStyle(Theme.textSoft)
             }
-        } icon: { Image(systemName: symbol) }
+        } icon: { FarbSymbol(symbol: symbol, color: color) }
         .accessibilityElement(children: .combine)
     }
 
     private var profileText: String {
         let profile = model.data.profile
-        if let age = profile.age() { return (profile.name.isEmpty ? "" : profile.name + ", ") + "\(Int(age)) Jahre" }
-        return "Geburtsdatum fehlt"
+        return profile.age().map { "\(Int($0)) Jahre" } ?? "Geburtsdatum fehlt"
     }
 
     private var healthText: String {
@@ -67,6 +92,22 @@ struct EinstellungenView: View {
         if case .failed = model.phase { return "Letztes Laden fehlgeschlagen" }
         return model.lastRefresh.map { "Aktualisiert um \(Format.time($0)) Uhr" } ?? "Noch nicht geladen"
     }
+}
+
+/// Farbiges Kästchen mit Zeichen vor einer Zeile.
+struct FarbSymbol: View {
+    let symbol: String, color: Color
+    var body: some View {
+        Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.onAccent)
+            .frame(width: 30, height: 30).background(color, in: .rect(cornerRadius: 8, style: .continuous)).accessibilityHidden(true)
+    }
+}
+
+/// Zeilentitel mit farbigem Kästchen davor.
+struct FarbLabel: View {
+    let title: String, symbol: String, color: Color
+    init(_ title: String, _ symbol: String, _ color: Color) { self.title = title; self.symbol = symbol; self.color = color }
+    var body: some View { Label { Text(title).foregroundStyle(Theme.text) } icon: { FarbSymbol(symbol: symbol, color: color) } }
 }
 
 // MARK: Benachrichtigungen
@@ -79,8 +120,8 @@ private struct NachrichtenAbschnitt: View {
 
     var body: some View {
         Section {
-            Toggle("Morgenbericht", isOn: binding(\.notifyMorning))
-            Toggle("Zeit fürs Bett", isOn: binding(\.notifyBedtime))
+            Toggle(isOn: binding(\.notifyMorning)) { FarbLabel("Morgenbericht", "sunrise.fill", Theme.load) }
+            Toggle(isOn: binding(\.notifyBedtime)) { FarbLabel("Zeit fürs Bett", "bed.double.fill", Theme.sleep) }
             if isDenied {
                 Text("iOS zeigt keine Mitteilungen von Lichtstand. Schalte sie in den iPhone-Einstellungen ein.").font(.footnote).foregroundStyle(Theme.attention)
                 Button("iPhone-Einstellungen öffnen") {
@@ -128,10 +169,10 @@ private struct WetterAbschnitt: View {
 
     var body: some View {
         Section {
-            Toggle("Wetter anzeigen", isOn: Binding(get: { model.data.settings.weatherEnabled }, set: { isOn in
+            Toggle(isOn: Binding(get: { model.data.settings.weatherEnabled }, set: { isOn in
                 model.update(\.settings, recompute: false) { $0.weatherEnabled = isOn }
                 if isOn { Task { await WeatherService.shared.refresh() } }
-            }))
+            })) { FarbLabel("Wetter anzeigen", "cloud.sun.fill", Theme.water) }
         } header: { Text("Wetter") } footer: {
             Text("Dafür schickt Lichtstand deinen auf etwa einen Kilometer gerundeten Standort an Open-Meteo und für den Ortsnamen an Apple. Gesundheitswerte sind nicht dabei.")
         }
@@ -153,15 +194,15 @@ private struct DatenAbschnitt: View {
 
     var body: some View {
         Section {
-            Toggle("Demo-Modus", isOn: Binding(get: { model.data.settings.demoMode }, set: switchDemo))
+            Toggle(isOn: Binding(get: { model.data.settings.demoMode }, set: switchDemo)) { FarbLabel("Demo-Modus", "theatermasks.fill", Theme.strength) }
         } footer: {
             Text("Zeigt Beispieldaten. Deine eigenen Einträge bleiben gespeichert und sind nach dem Ausschalten wieder da. Was du im Demo-Modus einträgst, wird nicht behalten.")
         }
         .listRowBackground(Theme.card)
 
         Section {
-            Toggle("Mit Tageswerten aus Apple Health", isOn: $includesHealth)
-            Button(action: export) { HStack { Text("Daten als JSON sichern"); Spacer(); if isPreparing { ProgressView() } } }
+            Toggle(isOn: $includesHealth) { FarbLabel("Mit Tageswerten aus Apple Health", "heart.fill", Theme.food) }
+            Button(action: export) { HStack { FarbLabel("Daten als JSON sichern", "square.and.arrow.down", Theme.accent); Spacer(); if isPreparing { ProgressView() } } }
                 .disabled(isPreparing || model.data.settings.demoMode)
                 .fileExporter(isPresented: $isExporting, document: document, contentType: .json, defaultFilename: "Lichtstand-\(DayKey.today)") { result in
                     document = nil
@@ -177,11 +218,13 @@ private struct DatenAbschnitt: View {
         .listRowBackground(Theme.card)
 
         Section {
-            Button("Alle eigenen Daten löschen", role: .destructive) { asksToErase = true }
+            Button(role: .destructive) { asksToErase = true } label: {
+                Label { Text("Alle eigenen Daten löschen").foregroundStyle(Theme.alert) } icon: { FarbSymbol(symbol: "trash.fill", color: Theme.alert) }
+            }
                 .alert("Alle eigenen Daten löschen?", isPresented: $asksToErase) {
                     Button("Löschen", role: .destructive, action: erase)
                     Button("Abbrechen", role: .cancel) { asksToErase = false }
-                } message: { Text("Profil, Tagebuch, Mahlzeiten, Gerichte, Trainings, Pläne und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
+                } message: { Text("Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
         } footer: {
             Text("Löscht alles, was Lichtstand gespeichert hat, auch den Claude-Schlüssel. Was in Apple Health steht, bleibt dort.")
         }

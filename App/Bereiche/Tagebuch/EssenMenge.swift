@@ -43,7 +43,7 @@ struct EssenMengeView: View {
             }
             .listRowBackground(Theme.card)
         }
-        .lichtForm()
+        .lichtForm(Theme.food)
         .navigationTitle(food.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -151,7 +151,7 @@ struct EssenEigenesView: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm()
+            .lichtForm(Theme.food)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

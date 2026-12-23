@@ -8,41 +8,25 @@ struct VerlaufView: View {
     enum Span: Int, CaseIterable, Identifiable {
         case month = 30, quarter = 91, half = 182, year = 365
         var id: Int { rawValue }
-        var label: String { switch self { case .month: "1 M"; case .quarter: "3 M"; case .half: "6 M"; case .year: "12 M" } }
-        var spoken: String { switch self { case .month: "1 Monat"; case .quarter: "3 Monate"; case .half: "6 Monate"; case .year: "12 Monate" } }
+        var label: String { switch self { case .month: "1 Monat"; case .quarter: "3 Monate"; case .half: "6 Monate"; case .year: "12 Monate" } }
     }
 
     let metric: TrendMetric
     @Environment(AppModel.self) private var model
     @State private var span: Span = .month
+    @State private var showsInfo = false
 
     init(metric: TrendMetric) { self.metric = metric }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.l) {
-                title
-                Picker("Zeitraum", selection: $span) {
-                    ForEach(Span.allCases) { item in Text(item.label).accessibilityLabel(item.spoken).tag(item) }
-                }
-                .pickerStyle(.segmented)
-                content
-            }
-            .padding(Theme.Space.l)
+            VStack(alignment: .leading, spacing: Theme.Space.l) { content }.padding(Theme.Space.l)
         }
         .pageBackground(metric.color)
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(metric.shortName).navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Erklärung", systemImage: "info") { showsInfo = true } } }
+        .sheet(isPresented: $showsInfo) { VerlaufErklaerung(metric: metric) }
         .refreshable { await model.refresh() }
-    }
-
-    /// Der Kurzname passt in eine Zeile, der volle Name steht darunter, wenn er mehr sagt.
-    private var title: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(metric.shortName).font(.pageTitle).foregroundStyle(Theme.text).minimumScaleFactor(0.7)
-            if metric.shortName != metric.name { Text(metric.name).font(.subheadline).foregroundStyle(Theme.textSoft) }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .ignore).accessibilityLabel(metric.name).accessibilityAddTraits(.isHeader)
     }
 
     @ViewBuilder private var content: some View {
@@ -53,32 +37,57 @@ struct VerlaufView: View {
             }
         } else if series.points.isEmpty, model.isRefreshing {
             ProgressView("Daten werden geladen").foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 240)
-        } else if series.points.isEmpty {
-            EmptyNote(symbol: metric.symbol, title: "Keine Werte in diesem Zeitraum", text: metric.missingHint)
-        } else {
-            VerlaufChart(metric: metric, series: series, span: span).id(span)
+        } else if let last = series.points.last {
+            VerlaufDiagramm(metric: metric, series: series, last: last, range: metric.usualRange(on: last.day, model: model), span: $span)
             VerlaufKennzahlen(metric: metric, series: series)
             note
+        } else {
+            PillPicker(Span.allCases, selection: $span) { $0.label }
+            EmptyNote(symbol: metric.symbol, title: "Keine Werte in diesem Zeitraum", text: metric.missingHint)
         }
     }
 
-    private var note: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Text(metric.explanation)
-            if let medical = metric.medicalNote { Text(medical) }
-            if metric.needsFullDay { Text("Der heutige Tag läuft noch und zählt erst ab morgen mit.") }
-            if span.rawValue > model.data.settings.historyDays && !model.data.settings.demoMode {
-                Text("Lichtstand liest zurzeit \(model.data.settings.historyDays) Tage aus Apple Health. Mehr kannst du in den Einstellungen wählen.")
+    @ViewBuilder private var note: some View {
+        let isShort = span.rawValue > model.data.settings.historyDays && !model.data.settings.demoMode
+        if metric.medicalNote != nil || metric.needsFullDay || isShort {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                if let medical = metric.medicalNote { Text(medical) }
+                if metric.needsFullDay { Text("Der heutige Tag läuft noch und zählt erst ab morgen mit.") }
+                if isShort { Text("Lichtstand liest zurzeit \(model.data.settings.historyDays) Tage aus Apple Health. Mehr kannst du in den Einstellungen wählen.") }
             }
+            .font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Theme.Space.xs)
         }
-        .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, Theme.Space.xs)
     }
 }
 
-/// Diagramm mit Auswahl per Finger. Eigene Ansicht, damit das Ziehen nur sie neu zeichnet.
-private struct VerlaufChart: View {
-    let metric: TrendMetric, series: TrendSeries, span: VerlaufView.Span
+/// Was der Wert bedeutet und woher der Bereich kommt.
+private struct VerlaufErklaerung: View {
+    let metric: TrendMetric
+
+    var body: some View {
+        KoerperBlatt(title: metric.shortName) {
+            part(metric.name, metric.explanation)
+            if let medical = metric.medicalNote { part("Keine Bewertung", medical) } else {
+                part("Üblicher Bereich", "Die farbige Fläche zeigt, wo deine Werte in den 60 Tagen davor meistens lagen. Sie entsteht ab fünf Werten und vergleicht dich nur mit dir selbst.")
+            }
+            part("7-Tage-Mittel", "Der Schnitt aus dem Tag und den sechs davor. Ab drei Monaten folgt ihm die Linie, damit einzelne Ausreißer nicht ablenken.")
+        }
+    }
+
+    private func part(_ title: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            Text(title).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            Text(text).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.textSoft)
+        }
+    }
+}
+
+/// Großer Wert, Zeitraum und Diagramm mit Auswahl per Finger. Eigene Ansicht, damit das Ziehen nur sie neu zeichnet.
+private struct VerlaufDiagramm: View {
+    let metric: TrendMetric, series: TrendSeries, last: TrendPoint, range: ClosedRange<Double>?
+    @Binding var span: VerlaufView.Span
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var touched: Date?
 
     private var selected: TrendPoint? {
@@ -88,78 +97,93 @@ private struct VerlaufChart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            readout
-            chart.frame(height: 240)
+            header
+            PillPicker(VerlaufView.Span.allCases, selection: $span) { $0.label }
+            chart.frame(height: 250)
             legend
         }
-        .glassCard()
+        .onChange(of: span) { touched = nil }
     }
 
-    @ViewBuilder private var readout: some View {
-        if let point = selected ?? series.points.last {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(KoerperText.weekdayDate(point.day)).font(.footnote).foregroundStyle(Theme.textSoft)
-                Text(metric.text(point.value, lower: point.lower)).scaledFigure(30, relativeTo: .title).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
-                Text("7-Tage-Mittel \(metric.text(point.average, lower: point.lowerAverage))").font(.footnote).foregroundStyle(Theme.textSoft)
+    // MARK: Kopf
+
+    private var header: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.s)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: Theme.Space.m))
+        let point = selected ?? last
+        return layout {
+            figure(point).frame(maxWidth: .infinity, alignment: .leading)
+            side(point)
+        }
+    }
+
+    private func figure(_ point: TrendPoint) -> some View {
+        let shown = metric.parts(point.value, lower: point.lower)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(shown.figure).scaledFigure(32, relativeTo: .largeTitle).foregroundStyle(Theme.text)
+                if let unit = shown.unit { Text(unit).font(.title3.weight(.semibold)).foregroundStyle(Theme.textSoft) }
+            }
+            .lineLimit(1).minimumScaleFactor(0.6)
+            Text(dayText(point.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Rechts die Einordnung. Beim Ziehen steht dort das Mittel des gewählten Tags.
+    @ViewBuilder private func side(_ point: TrendPoint) -> some View {
+        if selected != nil {
+            sideText("7-Tage-Mittel", metric.text(point.average, lower: point.lowerAverage))
+        } else if let range {
+            let place = metric.standing(point.value, in: range)
+            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
+                StandingLabel(place.text, place.standing)
+                Text("\(metric.parts(range.lowerBound, lower: nil).figure) bis \(metric.text(range.upperBound))").font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
             .accessibilityElement(children: .combine)
         }
     }
 
+    private func sideText(_ title: String, _ value: String) -> some View {
+        VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
+            Text(value).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text)
+            Text(title).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func dayText(_ day: DayKey) -> String { day == .today ? "Heute, \(KoerperText.date(day))" : KoerperText.weekdayDate(day) }
+
+    // MARK: Diagramm
+
     private var bounds: ClosedRange<Double> {
-        let low = series.points.compactMap(\.lower).min() ?? series.lowest?.value ?? 0, high = series.highest?.value ?? 1
-        let room = max((high - low) * 0.15, metric.noticeableDifference)
-        let floor = low >= 0 ? max(0, low - room) : low - room
-        return floor...(high + room)
+        let low = min(series.points.compactMap(\.lower).min() ?? series.lowest?.value ?? 0, range?.lowerBound ?? .infinity)
+        let high = max(series.highest?.value ?? 1, range?.upperBound ?? 0)
+        let room = max((high - low) * 0.12, metric.noticeableDifference)
+        return (low >= 0 ? max(0, low - room) : low - room)...(high + room)
     }
 
     /// Der ganze gewählte Zeitraum, auch wenn am Anfang Werte fehlen. Mittag, weil die Punkte dort stehen.
     private var period: ClosedRange<Date> {
-        let last = metric.needsFullDay ? DayKey.today.adding(-1) : DayKey.today
+        let end = metric.needsFullDay ? DayKey.today.adding(-1) : DayKey.today
         let noon: TimeInterval = 43_200
-        return last.adding(1 - span.rawValue).start().addingTimeInterval(noon)...last.start().addingTimeInterval(noon)
+        return end.adding(1 - span.rawValue).start().addingTimeInterval(noon)...end.start().addingTimeInterval(noon)
     }
 
     /// Der Blutdruck hat zwei Kurven, dafür keine Durchschnittslinie.
     private var hasPair: Bool { series.lowerMean != nil }
+    /// Ein Monat zeigt jeden Tag, längere Zeiträume das 7-Tage-Mittel mit blassen Tageswerten dahinter.
+    private var showsDays: Bool { span == .month }
 
-    @ChartContentBuilder private var lowerMarks: some ChartContent {
-        ForEach(series.points) { point in
-            if let lower = point.lower {
-                PointMark(x: .value("Tag", point.date), y: .value("Unterer Wert", lower))
-                    .symbolSize(span == .month ? 22 : 9).foregroundStyle(Theme.sleep.opacity(0.38))
-            }
-            if let average = point.lowerAverage {
-                LineMark(x: .value("Tag", point.date), y: .value("7-Tage-Mittel", average), series: .value("Reihe", "Unterer Wert"))
-                    .interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
-                    .foregroundStyle(Theme.sleep)
-            }
-        }
-    }
+    private func tone(_ value: Double) -> Color { metric.ramp?.color(at: value / 100) ?? metric.color }
 
     private var chart: some View {
         Chart {
-            if !hasPair, let mean = series.mean {
-                RuleMark(y: .value("Durchschnitt", mean))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4])).foregroundStyle(Theme.textFaint)
-            }
-            ForEach(series.points) { point in
-                PointMark(x: .value("Tag", point.date), y: .value("Wert", point.value))
-                    .symbolSize(span == .month ? 22 : 9).foregroundStyle(metric.color.opacity(0.38))
-            }
-            ForEach(series.points) { point in
-                LineMark(x: .value("Tag", point.date), y: .value("7-Tage-Mittel", point.average), series: .value("Reihe", "Wert"))
-                    .interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
-                    .foregroundStyle(metric.color)
-            }
-            lowerMarks
-            if let selected {
-                RuleMark(x: .value("Auswahl", selected.date)).lineStyle(StrokeStyle(lineWidth: 1)).foregroundStyle(Theme.textSoft)
-                PointMark(x: .value("Auswahl", selected.date), y: .value("Wert", selected.value)).symbolSize(70).foregroundStyle(Theme.text)
-                if let lower = selected.lower {
-                    PointMark(x: .value("Auswahl", selected.date), y: .value("Unterer Wert", lower)).symbolSize(70).foregroundStyle(Theme.text)
-                }
-            }
+            bandMark
+            if hasPair { curve(\.lower, \.lowerAverage, name: "Unterer Wert") { _ in Theme.sleep } }
+            curve(\.shownValue, \.shownAverage, name: "Wert") { tone($0) }
+            meanMark
+            endMark
+            selectionMarks
         }
         .chartYScale(domain: bounds)
         .chartXSelection(value: $touched)
@@ -173,14 +197,75 @@ private struct VerlaufChart: View {
             }
         }
         .chartLegend(.hidden)
-        .accessibilityLabel("Verlauf \(metric.name), \(span.spoken)")
+        .sensoryFeedback(.selection, trigger: selected?.day)
+        .accessibilityLabel("Verlauf \(metric.name), \(span.label)")
         .accessibilityValue(spokenSummary)
+    }
+
+    @ChartContentBuilder private var bandMark: some ChartContent {
+        if let range {
+            RectangleMark(xStart: .value("Von", period.lowerBound), xEnd: .value("Bis", period.upperBound),
+                          yStart: .value("Unten", range.lowerBound), yEnd: .value("Oben", range.upperBound))
+                .foregroundStyle(metric.color.opacity(0.12))
+        }
+    }
+
+    @ChartContentBuilder
+    private func curve(_ day: KeyPath<TrendPoint, Double?>, _ average: KeyPath<TrendPoint, Double?>, name: String, tone: @escaping (Double) -> Color) -> some ChartContent {
+        let line: KeyPath<TrendPoint, Double?> = showsDays ? day : average
+        if !showsDays { ForEach(marks(day)) { mark in PointMark(x: .value("Tag", mark.date), y: .value(name, mark.value)).symbolSize(8).foregroundStyle(tone(mark.value).opacity(0.38)) } }
+        let shown: [Mark] = marks(line)
+        let low: Double = shown.map(\.value).min() ?? 0, high: Double = shown.map(\.value).max() ?? 0
+        let gradient = LinearGradient(colors: [tone(low), tone((low + high) / 2), tone(high)], startPoint: .bottom, endPoint: .top)
+        ForEach(shown) { mark in
+            LineMark(x: .value("Tag", mark.date), y: .value(name, mark.value), series: .value("Reihe", name))
+                .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round)).foregroundStyle(gradient)
+        }
+        if showsDays {
+            ForEach(marks(day)) { mark in
+                PointMark(x: .value("Tag", mark.date), y: .value(name, mark.value)).symbol { HohlerPunkt(color: tone(mark.value)) }
+            }
+        }
+    }
+
+    private struct Mark: Identifiable { let date: Date, value: Double; var id: Date { date } }
+    private func marks(_ path: KeyPath<TrendPoint, Double?>) -> [Mark] {
+        series.points.compactMap { point in point[keyPath: path].map { Mark(date: point.date, value: $0) } }
+    }
+
+    @ChartContentBuilder private var meanMark: some ChartContent {
+        if !hasPair, let mean = series.mean {
+            RuleMark(y: .value("Durchschnitt", mean))
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3])).foregroundStyle(tone(mean))
+                .annotation(position: .overlay, alignment: .center) {
+                    Text("Ø \(metric.text(mean))").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.onAccent)
+                        .padding(.horizontal, 9).padding(.vertical, 2).background(tone(mean), in: .capsule).fixedSize().opacity(selected == nil ? 1 : 0.35)
+                }
+        }
+    }
+
+    @ChartContentBuilder private var endMark: some ChartContent {
+        let value = showsDays ? last.value : last.average
+        PointMark(x: .value("Tag", last.date), y: .value("Letzter Wert", value)).symbolSize(110).foregroundStyle(Theme.text)
+        PointMark(x: .value("Tag", last.date), y: .value("Letzter Wert", value)).symbolSize(54).foregroundStyle(tone(value))
+    }
+
+    @ChartContentBuilder private var selectionMarks: some ChartContent {
+        if let selected {
+            RuleMark(x: .value("Auswahl", selected.date)).lineStyle(StrokeStyle(lineWidth: 1)).foregroundStyle(Theme.textSoft)
+            PointMark(x: .value("Auswahl", selected.date), y: .value("Wert", selected.value)).symbolSize(70).foregroundStyle(Theme.text)
+            if let lower = selected.lower {
+                PointMark(x: .value("Auswahl", selected.date), y: .value("Unterer Wert", lower)).symbolSize(70).foregroundStyle(Theme.text)
+            }
+        }
     }
 
     private var spokenSummary: String {
         guard let mean = series.mean, let low = series.lowest, let high = series.highest else { return "keine Werte" }
         return "Durchschnitt \(metric.text(mean, lower: series.lowerMean)), niedrigster Wert \(metric.text(low.value, lower: low.lower)), höchster Wert \(metric.text(high.value, lower: high.lower))"
     }
+
+    // MARK: Legende
 
     private var legend: some View {
         ViewThatFits(in: .horizontal) {
@@ -191,18 +276,31 @@ private struct VerlaufChart: View {
     }
 
     @ViewBuilder private var legendItems: some View {
-        HStack(spacing: 6) { Capsule().fill(metric.color).frame(width: 16, height: 3); Text(hasPair ? "Systolisch, 7-Tage-Mittel" : "7-Tage-Mittel") }
-        if hasPair { HStack(spacing: 6) { Capsule().fill(Theme.sleep).frame(width: 16, height: 3); Text("Diastolisch, 7-Tage-Mittel") } }
-        HStack(spacing: 6) { Circle().fill(metric.color.opacity(0.45)).frame(width: 6, height: 6); Text("Tageswert") }
-        if !hasPair { HStack(spacing: 6) { Rectangle().fill(Theme.textFaint).frame(width: 14, height: 1); Text("Durchschnitt") } }
+        let kind = showsDays ? "Tageswert" : "7-Tage-Mittel"
+        key(metric.color, hasPair ? "Systolisch, \(kind)" : kind)
+        if hasPair { key(Theme.sleep, "Diastolisch, \(kind)") }
+        if range != nil { HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(metric.color.opacity(0.25)).frame(width: 16, height: 10); Text("Üblicher Bereich") } }
     }
+    private func key(_ color: Color, _ text: String) -> some View { HStack(spacing: 6) { Capsule().fill(color).frame(width: 16, height: 3); Text(text) } }
+}
+
+private extension TrendPoint {
+    /// Dieselbe Kurvenfunktion zeichnet Pflichtwerte und den unteren Blutdruckwert.
+    var shownValue: Double? { value }
+    var shownAverage: Double? { average }
+}
+
+/// Punkt mit dunkler Mitte auf der Linie.
+private struct HohlerPunkt: View {
+    let color: Color
+    var body: some View { Circle().fill(Theme.page).overlay { Circle().strokeBorder(color, lineWidth: 1.8) }.frame(width: 7.5, height: 7.5) }
 }
 
 private struct VerlaufKennzahlen: View {
     let metric: TrendMetric, series: TrendSeries
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.l) {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
             row("Durchschnitt", series.mean.map { metric.text($0, lower: series.lowerMean) } ?? "–")
             Divider().overlay(Theme.line)
             changeRow
@@ -214,7 +312,7 @@ private struct VerlaufKennzahlen: View {
 
     private func row(_ label: String, _ value: String, detail: String? = nil, color: Color = Theme.text) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            ValueLine(label, value, color: color)
+            ValueLine(label, value, color: color).font(.subheadline.weight(.medium))
             if let detail { Text(detail).font(.footnote).foregroundStyle(Theme.textFaint) }
         }
         .accessibilityElement(children: .combine)
@@ -247,30 +345,5 @@ private struct VerlaufKennzahlen: View {
                 row("Niedrigster Wert", metric.text(low.value, lower: low.lower), detail: KoerperText.date(low.day))
             }
         }
-    }
-}
-
-/// Kleiner Kurvenverlauf für Listen.
-struct MiniVerlauf: View {
-    let values: [Double], color: Color
-    var body: some View {
-        MiniVerlaufShape(values: values)
-            .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-            .accessibilityHidden(true)
-    }
-}
-
-private struct MiniVerlaufShape: Shape {
-    let values: [Double]
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        guard values.count > 1, let low = values.min(), let high = values.max() else { return path }
-        let spread = high - low
-        for (index, value) in values.enumerated() {
-            let x = rect.minX + rect.width * CGFloat(index) / CGFloat(values.count - 1)
-            let y = spread > 0 ? rect.maxY - rect.height * CGFloat((value - low) / spread) : rect.midY
-            if index == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
-        }
-        return path
     }
 }

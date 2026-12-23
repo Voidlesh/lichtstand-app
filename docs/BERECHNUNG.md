@@ -145,6 +145,8 @@ Ein Speicher von 0 bis 100, gerechnet in 15-Minuten-Schritten. Alle Raten sind e
 
 Ruhepuls, HRV, Atemfrequenz, Sauerstoff, Temperatur und Schlafdauer gegen den Normalbereich aus 60 Tagen: Mittel ± 1,5 Streuungen, ab 5 Nächten. Bei unauffälligen Tagen liegen so etwa 87 % der Werte im Bereich (Normalverteilung).
 
+Verläufe anderer Werte, etwa Schritte oder Gewicht, zeigen als üblichen Bereich dieselbe Breite aus den 60 Tagen davor. Medizinische Messwerte wie Blutdruck und Blutzucker bekommen keinen, dort zählen ärztliche Grenzen.
+
 Eine Sauerstoffsättigung unter 92 % gilt immer als auffällig. Das ist eine eigene, vorsichtige Schwelle. Die Uhr misst Sauerstoff nur ungefähr; bei Beschwerden zählt die ärztliche Messung.
 
 ## Trainingsstand

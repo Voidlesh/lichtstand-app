@@ -4,7 +4,10 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-// Gemeinsame Texte, Auswahlhilfen und Bausteine für „Heute“ und seine Detailseiten.
+// Gemeinsame Texte, Auswahlhilfen und Bausteine für die Übersicht und ihre Unterseiten.
+
+/// Abstände der Übersicht und ihrer Unterseiten. Überschriften bringen oben 8 Punkt mit, daraus werden 28 zwischen Abschnitten.
+enum Abstand { static let section = 20.0, header = 11.0, card = 10.0 }
 
 enum HeuteText {
     static let locale = Locale(identifier: "de_DE")
@@ -21,6 +24,17 @@ enum HeuteText {
         case -1: "Gestern"
         default: day.start().formatted(Date.FormatStyle(locale: locale).weekday(.wide))
         }
+    }
+    /// „23. Dez.“
+    static func compactDay(_ day: DayKey) -> String { day.start().formatted(Date.FormatStyle(locale: locale).day().month(.abbreviated)) }
+    /// „Heute, 23. Dezember“
+    static func titledDay(_ day: DayKey) -> String {
+        "\(dayTitle(day)), \(day.start().formatted(Date.FormatStyle(locale: locale).day().month(.wide)))"
+    }
+    /// Kurze Dauer für Kacheln: „22 Min.“, „1:48 Std.“
+    static func compactDuration(_ minutes: Double) -> String {
+        let m = Int(minutes.rounded())
+        return m < 60 ? "\(m) Min." : String(format: "%d:%02d Std.", m / 60, m % 60)
     }
     static func score(_ value: Double?) -> String { value.map { Format.number($0) } ?? "–" }
 
@@ -46,8 +60,9 @@ enum StressLevel: CaseIterable {
     static let mediumStart = StressReport.mediumStart, highStart = StressReport.highStart
 
     init(_ value: Double) { self = value < Self.mediumStart ? .low : (value < Self.highStart ? .medium : .high) }
-    var name: String { switch self { case .low: "ruhig"; case .medium: "angeregt"; case .high: "hoch" } }
-    var color: Color { switch self { case .low: Theme.sleep; case .medium: Theme.recovery; case .high: Theme.attention } }
+    var name: String { switch self { case .low: "niedrig"; case .medium: "mittel"; case .high: "hoch" } }
+    var title: String { name.capitalized }
+    var color: Color { switch self { case .low: Ramp.stress.start; case .medium: Ramp.stress.middle; case .high: Ramp.stress.end } }
 }
 
 extension Array where Element == Sample {
@@ -80,6 +95,7 @@ extension AppModel {
 
 // MARK: Tag wählen
 
+/// Zeile unter dem Seitentitel: „‹ Heute, 23. Dezember ⌄ ›“. Der Tag öffnet den Kalender.
 struct DaySwitcher: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -89,16 +105,17 @@ struct DaySwitcher: View {
         HStack(spacing: 0) {
             arrow("chevron.left", label: "Vorheriger Tag", days: -1, enabled: model.selectedDay > model.firstDay)
             Button { showsCalendar = true } label: {
-                Text(HeuteText.longDay(model.selectedDay))
-                    .font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, Theme.Space.xs).padding(.vertical, Theme.Space.s).frame(minHeight: 44).contentShape(Rectangle())
+                HStack(spacing: 6) {
+                    Text(HeuteText.titledDay(model.selectedDay)).multilineTextAlignment(.center)
+                    Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true)
+                }
+                .font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+                .padding(.horizontal, Theme.Space.xs).frame(minHeight: 44).contentShape(.rect)
             }
-            .buttonStyle(.plain)
-            .accessibilityHint("Öffnet den Kalender")
+            .buttonStyle(.plain).accessibilityHint("Öffnet den Kalender")
             arrow("chevron.right", label: "Nächster Tag", days: 1, enabled: model.selectedDay < .today)
         }
-        .glassEffect(.regular.tint(Theme.card), in: .capsule)
+        .frame(maxWidth: .infinity)
         .sheet(isPresented: $showsCalendar) { CalendarSheet() }
     }
 
@@ -107,15 +124,14 @@ struct DaySwitcher: View {
             let next = model.selectedDay.adding(days)
             if reduceMotion { model.selectedDay = next } else { withAnimation(.smooth(duration: 0.35)) { model.selectedDay = next } }
         } label: {
-            Image(systemName: symbol).font(.footnote.weight(.semibold))
-                .foregroundStyle(enabled ? Theme.textSoft : Theme.textFaint.opacity(0.4))
-                .frame(width: 44, height: 44).contentShape(Rectangle())
+            Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft).opacity(enabled ? 1 : 0.3)
+                .frame(width: 44, height: 44).contentShape(.rect)
         }
         .buttonStyle(.plain).disabled(!enabled).accessibilityLabel(label)
     }
 }
 
-private struct CalendarSheet: View {
+struct CalendarSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
@@ -187,14 +203,11 @@ struct HealthAccessCard: View {
 
     var body: some View {
         VStack(spacing: Theme.Space.m) {
-            Image(systemName: "heart.text.clipboard").font(.title).foregroundStyle(Theme.recovery).accessibilityHidden(true)
+            Image(systemName: "heart.text.clipboard").font(.title).foregroundStyle(Theme.accent).accessibilityHidden(true)
             Text("Apple Health verbinden").font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             Text("Lichtstand liest Schlaf, Puls und Bewegung und berechnet daraus deine Werte für jeden Tag.")
                 .font(.subheadline).foregroundStyle(Theme.textSoft)
-            Button(action: ask) {
-                Text("Zugriff erlauben").font(.headline).foregroundStyle(Theme.onAccent).frame(maxWidth: .infinity, minHeight: 32)
-            }
-            .buttonStyle(.glassProminent).tint(Theme.recovery).disabled(isAsking)
+            Button("Zugriff erlauben", action: ask).buttonStyle(.main).disabled(isAsking)
             .padding(.top, Theme.Space.xs)
         }
         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
@@ -207,53 +220,108 @@ struct HealthAccessCard: View {
     }
 }
 
+/// Hintergrund einer Unterseite.
+enum PageLook { case glow(Color), night, landscape }
+
+private struct PageLookBackground: ViewModifier {
+    let look: PageLook
+    @ViewBuilder func body(content: Content) -> some View {
+        switch look {
+        case .glow(let color): content.pageBackground(color, strength: 0.26)
+        case .night: content.nightSkyBackground()
+        case .landscape: content.scrollingBackdrop { LandscapeBackdrop() }
+        }
+    }
+}
+
+/// Kulisse, die mit dem Inhalt nach oben wandert. Darunter bleibt das Graphit der Seite stehen.
+private struct ScrollingBackdrop<Backdrop: View>: ViewModifier {
+    @ViewBuilder let backdrop: () -> Backdrop
+    @State private var offset: CGFloat = 0
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: CGFloat.self) { min(max($0.contentOffset.y + $0.contentInsets.top, 0), 600) } action: { _, new in offset = new }
+            .background { ZStack { Theme.page.ignoresSafeArea(); backdrop().offset(y: -offset) } }
+    }
+}
+extension View {
+    func scrollingBackdrop<Backdrop: View>(@ViewBuilder _ backdrop: @escaping () -> Backdrop) -> some View { modifier(ScrollingBackdrop(backdrop: backdrop)) }
+}
+
+/// Gerüst jeder Unterseite: Titel, Tag darunter, Inhalt, Erklärung hinter dem „i“.
 struct DetailPage<Content: View>: View {
-    let title: String, glow: Color
+    let title: String, look: PageLook
+    /// Absätze für das Blatt hinter dem „i“.
+    var about: [String] = []
     @ViewBuilder let content: () -> Content
+    @State private var showsAbout = false
 
     var body: some View {
         ScrollView {
-            VStack(spacing: Theme.Space.xl) {
-                DaySwitcher()
+            VStack(spacing: Abstand.section) {
+                DaySwitcher().padding(.bottom, -Theme.Space.m)
                 LoadFailureNote()
                 content()
             }
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.xxl)
+            .padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xxl)
         }
-        .pageBackground(glow, strength: 0.26)
+        .modifier(PageLookBackground(look: look))
         .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !about.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Erklärung", systemImage: "info") { showsAbout = true }
+                }
+            }
+        }
+        .sheet(isPresented: $showsAbout) { AboutSheet(title: title, paragraphs: about) }
     }
 }
 
-/// Großes Fenster mit Einordnung und einem Satz.
+/// Was ein Wert bedeutet, in ganzen Sätzen.
+private struct AboutSheet: View {
+    let title: String, paragraphs: [String]
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Space.l) {
+                    ForEach(paragraphs, id: \.self) { (text: String) in
+                        Text(text).font(.body).lineSpacing(4).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.xl)
+            }
+            .pageBackground()
+            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+/// Großer Ring in der Mitte mit einem Satz darunter.
 struct DetailHero: View {
     let label: String, value: Double?, ramp: Ramp, headline: String
-    /// Zusatz über der Überschrift, nur wenn er etwas anderes sagt als sie.
-    var word: String?
-    var wordColor = Theme.text
     /// Zeigt gut oder auffällig als farbiges Zeichen. Die Worte dazu stehen in der Überschrift.
     var standing = Standing.okay
-    var target: ClosedRange<Double>?
+    @ScaledMetric(relativeTo: .title2) private var size = 158.0
 
     private var sign: String? {
-        switch standing { case .good: "checkmark.circle.fill"; case .attention: "exclamationmark.circle.fill"; case .okay, .unknown: nil }
+        switch standing { case .good: "checkmark.circle.fill"; case .attention: "exclamationmark.triangle.fill"; case .okay, .unknown: nil }
     }
 
     var body: some View {
         VStack(spacing: Theme.Space.l) {
-            ScoreRing(value: value, ramp: ramp, target: target)
-                .frame(width: 158, height: 158)
-                .accessibilityLabel(label)
-            VStack(spacing: Theme.Space.s) {
-                if let sign { Image(systemName: sign).font(.title3).foregroundStyle(Theme.color(standing)).accessibilityHidden(true) }
-                if let word { Text(word).font(.subheadline.weight(.semibold)).foregroundStyle(wordColor) }
-                Text(headline).font(.sectionTitle).foregroundStyle(Theme.text)
-                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            ScoreRing(value: value, ramp: ramp).frame(width: min(size, 240), height: min(size, 240)).accessibilityLabel(label)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if let sign { Image(systemName: sign).imageScale(.small).foregroundStyle(Theme.color(standing)).accessibilityHidden(true) }
+                Text(headline).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, Theme.Space.s)
+            .font(.headline)
         }
-        .frame(maxWidth: .infinity).padding(.vertical, Theme.Space.s)
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -262,7 +330,7 @@ struct CardSection<Content: View>: View {
     let title: String
     @ViewBuilder let content: () -> Content
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
+        VStack(alignment: .leading, spacing: Abstand.header) {
             SectionHeader(title)
             VStack(alignment: .leading, spacing: Theme.Space.l) { content() }.glassCard()
         }
@@ -275,18 +343,6 @@ struct PartsSection: View {
         if !parts.isEmpty {
             CardSection(title: "So setzt sich der Wert zusammen") {
                 ForEach(parts) { (part: ScorePart) in ScorePartRow(part, color: color) }
-            }
-        }
-    }
-}
-
-struct MeaningSection: View {
-    let paragraphs: [String]
-    init(_ paragraphs: String...) { self.paragraphs = paragraphs }
-    var body: some View {
-        CardSection(title: "Was der Wert bedeutet") {
-            ForEach(paragraphs, id: \.self) { (text: String) in
-                Text(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -337,73 +393,11 @@ extension View {
     }
 }
 
-/// 14 Tage eines Werts mit Auswahl per Finger und Link zum vollen Verlauf.
-struct TwoWeekSection: View {
-    let title: String, color: Color
-    var metric: TrendMetric?
-    let value: (DayReport) -> Double?
-    @Environment(AppModel.self) private var model
-    @State private var selection: Date?
-
+/// Verweis neben einer Überschrift, der den langen Verlauf eines Werts öffnet.
+struct TrendLink: View {
+    let metric: TrendMetric
     var body: some View {
-        let days = model.dayValues(14, value)
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            SectionHeader(title) { link }
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
-                if days.compactMap(\.value).count < 2 {
-                    Text("Ab dem zweiten Tag mit Werten siehst du hier deinen Verlauf.").font(.subheadline).foregroundStyle(Theme.textSoft)
-                } else {
-                    readout(days)
-                    chart(days)
-                }
-            }
-            .glassCard()
-        }
-    }
-
-    @ViewBuilder private var link: some View {
-        if let metric {
-            NavigationLink { VerlaufView(metric: metric) } label: {
-                HStack(spacing: Theme.Space.xs) { Text("Mehr"); Image(systemName: "chevron.right").font(.caption.weight(.semibold)) }
-            }
-            .accessibilityLabel("Längeren Verlauf öffnen")
-        }
-    }
-
-    private func selected(_ days: [DayValue]) -> DayValue? {
-        guard let selection else { return nil }
-        let key = DayKey(selection)
-        return days.first { $0.day == key }
-    }
-
-    private func average(_ days: [DayValue]) -> Double {
-        let values = days.compactMap(\.value)
-        return values.isEmpty ? 0 : values.reduce(0, +) / Double(values.count)
-    }
-
-    private func readout(_ days: [DayValue]) -> some View {
-        let pick = selected(days)
-        return ChartReadout(
-            caption: pick.map { HeuteText.shortDay($0.day.start()) } ?? "Durchschnitt",
-            value: pick.map { $0.value.map { Format.number($0) } ?? "keine Daten" } ?? Format.number(average(days)))
-    }
-
-    private func chart(_ days: [DayValue]) -> some View {
-        let pick = selected(days)
-        return Chart {
-            ForEach(days) { (item: DayValue) in
-                if let number = item.value {
-                    BarMark(x: .value("Tag", item.day.start(), unit: .day), y: .value(title, number), width: .ratio(0.55))
-                        .foregroundStyle(color.opacity(pick == nil || pick?.day == item.day ? 0.9 : 0.35))
-                        .cornerRadius(4)
-                }
-            }
-        }
-        .chartYScale(domain: 0...100)
-        .chartXSelection(value: $selection)
-        .dayAxis(model.selectedDay.adding(-13).start()...model.selectedDay.adding(1).start(), every: 4).valueAxis([0, 50, 100])
-        .frame(height: 150)
-        .sensoryFeedback(.selection, trigger: pick?.day)
-        .chartSummary("\(title), Durchschnitt \(Format.number(average(days)))")
+        NavigationLink { VerlaufView(metric: metric) } label: { LinkText("Mehr") }
+            .accessibilityLabel("Längeren Verlauf öffnen: \(metric.name)")
     }
 }

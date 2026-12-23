@@ -2,22 +2,15 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Übungen suchen, filtern und auswählen. Als Sheet mit eigenem NavigationStack.
-struct UebungsAuswahl: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let title: String, allowsMany: Bool, choose: ([Exercise]) -> Void
-    @State private var query = ""
-    @State private var muscle: Muscle?
-    @State private var equipment: Equipment?
-    @State private var chosen: [String] = []
-    @State private var createsOwn = false
+/// Suche und Filter der Übungsliste.
+struct UebungsFilter {
+    var query = "", muscle: Muscle?, equipment: Equipment?
 
-    private var isFiltered: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty || muscle != nil || equipment != nil }
+    var isActive: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty || muscle != nil || equipment != nil }
 
-    private var matches: [Exercise] {
+    func matches(_ exercises: [Exercise]) -> [Exercise] {
         let words = query.split(separator: " ").map(String.init)
-        return model.exercises.filter { exercise in
+        return exercises.filter { exercise in
             if let muscle, !exercise.primary.contains(muscle), !exercise.secondary.contains(muscle) { return false }
             if let equipment, exercise.equipment != equipment { return false }
             let text = ([exercise.name] + exercise.primary.map(\.name)).joined(separator: " ")
@@ -25,6 +18,14 @@ struct UebungsAuswahl: View {
         }
         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
+}
+
+/// Durchsuchbare Liste aller Übungen, zuletzt benutzte zuerst. Die Zeilen baut die aufrufende Seite.
+private struct UebungsListe<Row: View>: View {
+    @Environment(AppModel.self) private var model
+    @Binding var filter: UebungsFilter
+    let create: () -> Void
+    @ViewBuilder let row: (Exercise) -> Row
 
     private var recent: [Exercise] {
         var seen = Set<String>()
@@ -33,29 +34,108 @@ struct UebungsAuswahl: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
-                filters.listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
-                if !isFiltered, !recent.isEmpty {
-                    Section("Zuletzt benutzt") { ForEach(recent) { exercise in row(exercise) } }
+        let matches = filter.matches(model.exercises)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: Theme.Space.s) { muscles; devices }
+                if !filter.isActive, !recent.isEmpty {
+                    SectionHeader("Zuletzt benutzt")
+                    ForEach(recent) { exercise in row(exercise) }
                 }
-                Section(isFiltered ? "Treffer" : "Alle Übungen") {
-                    ForEach(matches) { exercise in row(exercise) }
-                    if matches.isEmpty { nothingFound }
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .trainingScreen()
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Übung oder Muskel")
-            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { bar }
-            .navigationDestination(isPresented: $createsOwn) {
-                EigeneUebungView(name: query, muscle: muscle, equipment: equipment) { exercise in
-                    if allowsMany { chosen.append(exercise.id) } else { choose([exercise]); dismiss() }
+                SectionHeader(filter.isActive ? "Treffer" : "Alle Übungen") { Text("\(matches.count)").monospacedDigit() }.padding(.top, Theme.Space.s)
+                ForEach(matches) { exercise in row(exercise) }
+                if matches.isEmpty {
+                    EmptyNote(symbol: "magnifyingglass", title: "Keine passende Übung", text: "Ändere die Suche oder leg die Übung selbst an.", actionTitle: "Eigene Übung anlegen", action: create)
                 }
             }
+            .padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xxl)
         }
-        .tint(Theme.load)
+        .scrollDismissesKeyboard(.immediately)
+        .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Übung oder Muskel")
+    }
+
+    private var muscles: some View {
+        Menu {
+            Picker("Muskel", selection: $filter.muscle) {
+                Text("Alle Muskeln").tag(Muscle?.none)
+                ForEach(Muscle.allCases) { item in Text(item.name).tag(Muscle?.some(item)) }
+            }
+        } label: { capsule(filter.muscle?.name ?? "Muskel", isOn: filter.muscle != nil) }
+    }
+
+    private var devices: some View {
+        Menu {
+            Picker("Gerät", selection: $filter.equipment) {
+                Text("Alle Geräte").tag(Equipment?.none)
+                ForEach(Equipment.allCases, id: \.self) { item in Text(item.name).tag(Equipment?.some(item)) }
+            }
+        } label: { capsule(filter.equipment?.name ?? "Gerät", isOn: filter.equipment != nil) }
+    }
+
+    private func capsule(_ text: String, isOn: Bool) -> some View {
+        HStack(spacing: 6) { Text(text).lineLimit(1); Image(systemName: "chevron.down").imageScale(.small).accessibilityHidden(true) }
+            .font(.footnote.weight(.semibold)).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
+            .padding(.horizontal, 14).frame(minHeight: 35).background(isOn ? Theme.selected : Theme.card, in: .capsule)
+            .frame(minHeight: 44).contentShape(.rect)
+    }
+}
+
+/// Name, Muskeln und Gerät einer Übung.
+private struct UebungsName: View {
+    let exercise: Exercise
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(exercise.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+            Text((exercise.primary.map(\.name) + [exercise.equipment.name]).joined(separator: " · ")).font(.footnote).foregroundStyle(Theme.textSoft)
+        }
+        .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Alle Übungen zum Nachschlagen: Ausführung, Bestwerte, Verlauf.
+struct UebungenView: View {
+    @State private var filter = UebungsFilter()
+    @State private var createsOwn = false
+
+    var body: some View {
+        UebungsListe(filter: $filter, create: { createsOwn = true }) { exercise in
+            NavigationLink { UebungDetailView(exerciseID: exercise.id) } label: {
+                HStack(spacing: Theme.Space.m) { UebungsName(exercise: exercise); ArrowBox() }.rowCard()
+            }
+            .buttonStyle(.card)
+        }
+        .trainingScreen()
+        .navigationTitle("Übungen").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { Button { createsOwn = true } label: { Image(systemName: "plus") }.accessibilityLabel("Eigene Übung anlegen") }
+        }
+        .navigationDestination(isPresented: $createsOwn) { EigeneUebungView(name: filter.query, muscle: filter.muscle, equipment: filter.equipment) { _ in } }
+    }
+}
+
+/// Übungen suchen, filtern und auswählen. Als Sheet mit eigenem NavigationStack.
+struct UebungsAuswahl: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let title: String, allowsMany: Bool, choose: ([Exercise]) -> Void
+    @State private var filter = UebungsFilter()
+    @State private var chosen: [String] = []
+    @State private var createsOwn = false
+
+    var body: some View {
+        NavigationStack {
+            UebungsListe(filter: $filter, create: { createsOwn = true }) { exercise in row(exercise) }
+                .trainingScreen()
+                .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+                .toolbar { bar }
+                .navigationDestination(isPresented: $createsOwn) {
+                    EigeneUebungView(name: filter.query, muscle: filter.muscle, equipment: filter.equipment) { exercise in
+                        if allowsMany { chosen.append(exercise.id) } else { choose([exercise]); dismiss() }
+                    }
+                }
+        }
+        .tint(Theme.accent)
+        .sensoryFeedback(.selection, trigger: chosen)
     }
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
@@ -68,52 +148,25 @@ struct UebungsAuswahl: View {
         }
     }
 
-    private var filters: some View {
-        HStack(spacing: Theme.Space.s) {
-            Menu {
-                Picker("Muskel", selection: $muscle) {
-                    Text("Alle Muskeln").tag(Muscle?.none)
-                    ForEach(Muscle.allCases) { item in Text(item.name).tag(Muscle?.some(item)) }
-                }
-            } label: { Label(muscle?.name ?? "Muskel", systemImage: "line.3.horizontal.decrease").frame(minHeight: 32) }
-            Menu {
-                Picker("Gerät", selection: $equipment) {
-                    Text("Alle Geräte").tag(Equipment?.none)
-                    ForEach(Equipment.allCases, id: \.self) { item in Text(item.name).tag(Equipment?.some(item)) }
-                }
-            } label: { Label(equipment?.name ?? "Gerät", systemImage: "dumbbell").frame(minHeight: 32) }
-            Spacer()
-        }
-        .buttonStyle(.glass).padding(.vertical, Theme.Space.xs)
-    }
-
-    private var nothingFound: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Text("Keine passende Übung gefunden.").foregroundStyle(Theme.text)
-            Button("Eigene Übung anlegen") { createsOwn = true }.buttonStyle(.glass).controlSize(.large)
-        }
-        .padding(.vertical, Theme.Space.s).listRowBackground(Theme.card)
-    }
-
     private func row(_ exercise: Exercise) -> some View {
         let isOn = chosen.contains(exercise.id)
-        return HStack {
+        return HStack(spacing: Theme.Space.s) {
             Button { pick(exercise) } label: {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(exercise.name).foregroundStyle(Theme.text)
-                        Text((exercise.primary.map(\.name) + [exercise.equipment.name]).joined(separator: " · ")).font(.footnote).foregroundStyle(Theme.textSoft)
-                    }
-                    Spacer()
-                    if isOn { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.load) }
+                HStack(spacing: Theme.Space.m) {
+                    if allowsMany { mark(isOn) }
+                    UebungsName(exercise: exercise)
                 }
                 .frame(minHeight: 44).contentShape(.rect)
             }
-            .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
-            NavigationLink { UebungDetailView(exerciseID: exercise.id) } label: { EmptyView() }
-                .frame(width: 44).accessibilityLabel("Ausführung und Verlauf von \(exercise.name)")
+            .buttonStyle(.card).accessibilityAddTraits(isOn ? .isSelected : [])
+            NavigationLink { UebungDetailView(exerciseID: exercise.id) } label: { ArrowBox().frame(width: 44, height: 44).contentShape(.rect) }
+                .buttonStyle(.plain).accessibilityLabel("Ausführung und Verlauf von \(exercise.name)")
         }
-        .listRowBackground(Theme.card)
+        .rowCard()
+    }
+
+    private func mark(_ isOn: Bool) -> some View {
+        Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(isOn ? Theme.good : Theme.textFaint).accessibilityHidden(true)
     }
 
     private func pick(_ exercise: Exercise) {
@@ -164,7 +217,7 @@ struct EigeneUebungView: View {
             Section("Hauptmuskeln") { grid($primary, excluding: secondary) }.listRowBackground(Theme.card)
             Section("Nebenmuskeln") { grid($secondary, excluding: primary) }.listRowBackground(Theme.card)
             Section("Ausführung") { TextField("Worauf willst du achten?", text: $hint, axis: .vertical) }.listRowBackground(Theme.card)
-            if let problem { Text(problem).font(.footnote).foregroundStyle(Theme.recovery).listRowBackground(Color.clear) }
+            if let problem { Text(problem).font(.footnote).foregroundStyle(Theme.attention).listRowBackground(Color.clear) }
         }
         .scrollContentBackground(.hidden)
         .trainingScreen()
@@ -176,11 +229,7 @@ struct EigeneUebungView: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: Theme.Space.s)], spacing: Theme.Space.s) {
             ForEach(Muscle.allCases.filter { !other.contains($0) }) { muscle in
                 let isOn = selection.wrappedValue.contains(muscle)
-                Button { if isOn { selection.wrappedValue.remove(muscle) } else { selection.wrappedValue.insert(muscle) } } label: {
-                    Text(muscle.name).font(.subheadline).foregroundStyle(isOn ? Theme.onAccent : Theme.text).frame(maxWidth: .infinity, minHeight: 44)
-                        .background(RoundedRectangle(cornerRadius: Theme.Radius.small).fill(isOn ? Theme.load : Theme.cardStrong))
-                }
-                .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+                TrainingWahl(muscle.name, isOn: isOn) { if isOn { selection.wrappedValue.remove(muscle) } else { selection.wrappedValue.insert(muscle) } }
             }
         }
         .padding(.vertical, Theme.Space.xs)
@@ -209,7 +258,7 @@ struct UebungDetailSheet: View {
             UebungDetailView(exerciseID: exerciseID)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }
         }
-        .tint(Theme.load)
+        .tint(Theme.accent)
     }
 }
 
@@ -231,15 +280,12 @@ struct UebungDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.l) {
-                if let exercise = model.exercise(exerciseID) { info(exercise) }
-                history(entries, progress: model.progress(exerciseID))
-                if isCustom { deleteButton }
-            }
-            .padding(Theme.Space.l)
+        TrainingSeite {
+            if let exercise = model.exercise(exerciseID) { info(exercise) }
+            history(entries, progress: model.progress(exerciseID))
+            if isCustom { deleteButton }
         }
-        .trainingScreen()
+        .trainingScreen(Theme.strength)
         .navigationTitle(model.exerciseName(exerciseID)).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if isCustom, let exercise = model.exercise(exerciseID) {
@@ -249,48 +295,60 @@ struct UebungDetailView: View {
     }
 
     private func info(_ exercise: Exercise) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            if !exercise.hint.isEmpty { Text(exercise.hint).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true) }
-            LabeledContent("Hauptmuskeln", value: exercise.primary.map(\.name).joined(separator: ", "))
-            if !exercise.secondary.isEmpty { LabeledContent("Nebenmuskeln", value: exercise.secondary.map(\.name).joined(separator: ", ")) }
-            LabeledContent("Gerät", value: exercise.equipment.name)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                TrainingSymbol("figure.strengthtraining.traditional", color: Theme.strength, size: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(exercise.primary.map(\.name).joined(separator: ", ")).font(.headline).foregroundStyle(Theme.text)
+                    Text(exercise.equipment.name).font(.footnote).foregroundStyle(Theme.textSoft)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityElement(children: .combine)
+            if !exercise.hint.isEmpty { Text(exercise.hint).font(.subheadline).foregroundStyle(Theme.text).lineSpacing(3).fixedSize(horizontal: false, vertical: true) }
+            if !exercise.secondary.isEmpty { ValueLine("Nebenmuskeln", exercise.secondary.map(\.name).joined(separator: ", ")).font(.subheadline) }
         }
-        .font(.subheadline).foregroundStyle(Theme.textSoft).glassCard()
+        .glassCard()
     }
 
     @ViewBuilder private func history(_ entries: [Entry], progress: ExerciseProgress) -> some View {
         if entries.isEmpty {
             EmptyNote(symbol: "chart.xyaxis.line", title: "Noch kein Verlauf", text: "Sobald du einen Satz dieser Übung abhakst und das Training sicherst, siehst du hier deine Entwicklung.")
         } else {
-            if let best = progress.bestOneRepMax, best > 0 {
-                SectionHeader("Geschätztes Maximum") { Text("\(Format.number(best, digits: 1)) kg") }
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    if progress.oneRepMaxCurve.count > 1 { TrainingVerlauf(samples: progress.oneRepMaxCurve, unit: "kg", name: "Geschätztes Maximum", digits: 1) }
-                    Text("So viel würdest du nach deinen Sätzen einmal schaffen. Es ist eine Schätzung, kein Test.").font(.footnote).foregroundStyle(Theme.textSoft)
-                }
-                .glassCard()
-            }
+            if let best = progress.bestOneRepMax, best > 0 { maximum(best, curve: progress.oneRepMaxCurve) }
             if progress.volumeCurve.count > 1, progress.volumeCurve.contains(where: { $0.value > 0 }) {
-                SectionHeader("Volumen je Training")
-                TrainingVerlauf(samples: progress.volumeCurve, unit: "kg", name: "Volumen", digits: 0).glassCard()
+                TrainingAbschnitt("Volumen je Training") { TrainingVerlauf(samples: progress.volumeCurve, unit: "kg", name: "Volumen", digits: 0).glassCard() }
             }
             let best = bestAmounts(entries)
             if best.samples.count > 1 {
-                SectionHeader(best.name)
-                TrainingVerlauf(samples: best.samples, unit: best.unit, name: best.name, digits: 0).glassCard()
+                TrainingAbschnitt(best.name) { TrainingVerlauf(samples: best.samples, unit: best.unit, name: best.name, digits: 0).glassCard() }
             }
-            SectionHeader("Letzte Einheiten")
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
-                ForEach(entries.prefix(10)) { entry in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(TrainingText.fullDate(entry.date)).font(.footnote).foregroundStyle(Theme.textSoft)
-                        Text(entry.sets.map { TrainingText.result($0) }.joined(separator: ", ")).foregroundStyle(Theme.text)
-                    }
-                    .accessibilityElement(children: .combine)
+            TrainingAbschnitt("Letzte Einheiten") { ForEach(entries.prefix(10)) { entry in entryCard(entry) } }
+        }
+    }
+
+    private func maximum(_ best: Double, curve: [Sample]) -> some View {
+        TrainingAbschnitt("Geschätztes Maximum") {
+            TrainingInfo(title: "Geschätztes Maximum", text: "So viel würdest du nach deinen Sätzen einmal schaffen. Es ist eine Schätzung, kein Test.")
+        } content: {
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(Format.number(best, digits: 1)).scaledFigure(32).foregroundStyle(Theme.text)
+                    Text("kg").font(.body.weight(.medium)).foregroundStyle(Theme.textSoft)
                 }
+                .accessibilityElement(children: .combine)
+                if curve.count > 1 { TrainingVerlauf(samples: curve, unit: "kg", name: "Geschätztes Maximum", digits: 1) }
             }
             .glassCard()
         }
+    }
+
+    private func entryCard(_ entry: Entry) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(TrainingText.fullDate(entry.date)).font(.footnote).foregroundStyle(Theme.textSoft)
+            Text(entry.sets.map { TrainingText.result($0) }.joined(separator: ", ")).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text)
+        }
+        .padding(.vertical, Theme.Space.xs).rowCard().accessibilityElement(children: .combine)
     }
 
     /// Für Halteübungen und Übungen ohne Zusatzgewicht zählt der beste Satz statt des Maximums.
@@ -305,7 +363,7 @@ struct UebungDetailView: View {
 
     private var deleteButton: some View {
         Button("Übung löschen", role: .destructive) { asksDelete = true }
-            .foregroundStyle(Theme.attention).frame(maxWidth: .infinity, minHeight: 44)
+            .buttonStyle(TextButtonStyle()).foregroundStyle(Theme.alert).frame(maxWidth: .infinity)
             .confirmationDialog("Übung löschen?", isPresented: $asksDelete, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) { model.update(\.customExercises) { $0.removeAll { $0.id == exerciseID } }; dismiss() }
             } message: { Text("Gespeicherte Sätze bleiben und heißen dann „\(TrainingText.unknownExercise)“.") }

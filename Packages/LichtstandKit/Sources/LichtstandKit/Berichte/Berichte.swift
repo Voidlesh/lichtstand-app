@@ -86,7 +86,7 @@ public struct StressReport: Codable, Sendable {
     public var updated: Date?
     public var curve: [Sample]           // je 15 Minuten; Trainings sind ausgelassen
     public var minutesLow: Double, minutesMedium: Double, minutesHigh: Double
-    /// Grenzen der Stufen „angeregt“ und „hoch“.
+    /// Grenzen der Stufen „mittel“ und „hoch“.
     public static let mediumStart = 40.0, highStart = 70.0
 }
 

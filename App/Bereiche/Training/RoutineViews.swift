@@ -11,7 +11,7 @@ struct RoutinenView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.l) {
+            VStack(alignment: .leading, spacing: 10) {
                 if model.data.routines.isEmpty {
                     EmptyNote(symbol: "list.bullet.rectangle", title: "Noch keine Routine", text: "Leg fest, welche Übungen zusammengehören. Danach startest du mit einem Tipp.",
                               actionTitle: "Routine anlegen") { editing = Routine(name: "") }
@@ -29,22 +29,24 @@ struct RoutinenView: View {
     }
 
     private func card(_ routine: Routine) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 14) {
+                TrainingSymbol("figure.strengthtraining.traditional", color: Theme.strength, size: 44)
+                VStack(alignment: .leading, spacing: 3) {
                     Text(routine.name).font(.headline).foregroundStyle(Theme.text)
-                    Text(model.summary(of: routine)).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                    Text(model.summary(of: routine)).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                     if !routine.note.isEmpty { Text(routine.note).font(.footnote).foregroundStyle(Theme.textFaint) }
                 }
-                Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Menu {
                     Button("Bearbeiten", systemImage: "pencil") { editing = routine }
                     Button("Duplizieren", systemImage: "plus.square.on.square") { duplicate(routine) }
                     Button("Löschen", systemImage: "trash", role: .destructive) { toDelete = routine }
-                } label: { Image(systemName: "ellipsis").foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).contentShape(.rect) }
+                } label: { Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).contentShape(.rect) }
                 .accessibilityLabel("Optionen für \(routine.name)")
             }
-            TrainingHauptknopf("Starten", symbol: "play.fill") { flow.start(TrainingStart(title: routine.name, routineID: routine.id), model: model) }
+            Button("Starten", systemImage: "play.fill") { flow.start(TrainingStart(title: routine.name, routineID: routine.id), model: model) }
+                .buttonStyle(.trainingNebenBreit).accessibilityLabel("\(routine.name) starten")
         }
         .glassCard()
         .confirmationDialog("„\(routine.name)“ löschen?", isPresented: Binding(get: { toDelete?.id == routine.id }, set: { if !$0 { toDelete = nil } }), titleVisibility: .visible) {
@@ -99,15 +101,15 @@ struct RoutineEditor: View {
                 .navigationTitle(original.name.isEmpty ? "Neue Routine" : "Routine bearbeiten").navigationBarTitleDisplayMode(.inline)
                 .toolbar { bar; keyboard }
         }
-        .tint(Theme.load)
+        .tint(Theme.accent)
         .interactiveDismissDisabled(draft != original)
         .sheet(item: $sheet) { sheet in sheetContent(sheet) }
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.l) {
+        VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                TextField("Name der Routine", text: $draft.name).font(.title3.weight(.medium)).frame(minHeight: 44)
+                TextField("Name der Routine", text: $draft.name).font(.title3.weight(.semibold)).frame(minHeight: 44)
                 Divider().overlay(Theme.line)
                 TextField("Notiz", text: $draft.note, axis: .vertical).font(.subheadline).frame(minHeight: 44)
             }
@@ -117,7 +119,7 @@ struct RoutineEditor: View {
                 EmptyNote(symbol: "dumbbell", title: "Noch keine Übung", text: "Wähle die Übungen aus. Sätze, Gewicht und Pause stellst du danach ein.",
                           actionTitle: "Übungen hinzufügen") { sheet = .add }
             } else {
-                Button("Übung hinzufügen", systemImage: "plus") { sheet = .add }.buttonStyle(.glass).controlSize(.large).frame(maxWidth: .infinity)
+                Button("Übung hinzufügen", systemImage: "plus") { sheet = .add }.buttonStyle(.trainingNebenBreit)
                 Text("Beim Start stehen deine Werte vom letzten Mal drin. Die Zahlen hier gelten, solange es noch keine gibt.").font(.footnote).foregroundStyle(Theme.textSoft)
             }
         }

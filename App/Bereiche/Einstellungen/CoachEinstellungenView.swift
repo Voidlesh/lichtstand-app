@@ -35,7 +35,7 @@ struct CoachEinstellungenView: View {
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(model.data.settings.coach == provider ? .isSelected : [])
             }
-        } header: { Text("Wer antwortet") } footer: { Text("Beim Wechsel beginnt ein neues Gespräch.") }
+        } header: { Text("Wer in Lichtstand antwortet") } footer: { Text("Beim Wechsel beginnt ein neues Gespräch.") }
         .listRowBackground(Theme.card)
     }
 
@@ -67,7 +67,7 @@ struct CoachEinstellungenView: View {
 
     private var consentSection: some View {
         Section {
-            Toggle("Gespräche mit dem Assistenten", isOn: withdrawal($hasConsent)).disabled(!hasConsent)
+            Toggle("Gespräche mit Lichtstand", isOn: withdrawal($hasConsent)).disabled(!hasConsent)
             Toggle("Essen beschreiben oder fotografieren", isOn: withdrawal($hasMealConsent)).disabled(!hasMealConsent)
         } header: { Text("Übertragung an Anthropic erlaubt") } footer: {
             Text("Hier kannst du nur widerrufen. Zustimmen kannst du dort, wo Claude zum ersten Mal gebraucht wird. Lichtstand zeigt dir vorher, was gesendet wird.")
@@ -107,15 +107,18 @@ private struct ProviderZeile: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.m) {
+            FarbSymbol(symbol: symbol, color: isSelected ? Theme.accent : Theme.textFaint)
             VStack(alignment: .leading, spacing: 2) {
                 Text(provider.coachName).foregroundStyle(Theme.text)
                 Text(note).font(.footnote).foregroundStyle(Theme.textSoft)
             }
             Spacer(minLength: Theme.Space.s)
-            if isSelected { Image(systemName: "checkmark").foregroundStyle(Theme.recovery).accessibilityHidden(true) }
+            if isSelected { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Theme.accent).accessibilityHidden(true) }
         }
         .frame(minHeight: 44).contentShape(.rect).accessibilityElement(children: .combine)
     }
+
+    private var symbol: String { switch provider { case .rules: "list.bullet"; case .onDevice: "iphone"; case .claude: "cloud.fill" } }
 
     private var note: String {
         switch provider {

@@ -14,7 +14,7 @@ final class AblaufTests: XCTestCase {
         user.tap("Später")
         user.photograph("ablauf-start-ende", in: self)
         user.tap("Lichtstand öffnen")
-        for tab in ["Heute", "Tagebuch", "Training", "Körper"] {
+        for tab in ["Übersicht", "Journal", "Fitness", "Biologie"] {
             user.open(tab: tab)
             XCTAssertFalse(user.element("nicht geklappt").exists || user.element("fehlgeschlagen").exists, "\(tab) meldet einen Ladefehler")
             user.photograph("leer-\(tab)", pages: 4, in: self)
@@ -33,7 +33,7 @@ final class AblaufTests: XCTestCase {
         Thread.sleep(forTimeInterval: 3)
         user.photograph("health-danach", in: self)
         user.tap("Lichtstand öffnen")
-        for tab in ["Heute", "Tagebuch", "Training", "Körper"] {
+        for tab in ["Übersicht", "Journal", "Fitness", "Biologie"] {
             user.open(tab: tab)
             Thread.sleep(forTimeInterval: 1)
             XCTAssertFalse(user.element("nicht geklappt").exists || user.element("fehlgeschlagen").exists, "\(tab) meldet einen Ladefehler")
@@ -50,7 +50,7 @@ final class AblaufTests: XCTestCase {
 
     func testWasserEintragenUndZuruecknehmen() {
         let user = Bediener("heute")
-        user.tap("Schnell eintragen")
+        user.open(tab: "Eintragen")
         user.tap("250 ml")
         user.expect("250 ml Wasser eingetragen")
         user.photograph("ablauf-wasser", in: self)
@@ -62,7 +62,7 @@ final class AblaufTests: XCTestCase {
     func testEigenerEintragUeberlebtDemoModus() {
         let user = Bediener()
         user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
-        user.tap("Schnell eintragen")
+        user.open(tab: "Eintragen")
         user.tap("250 ml")
         user.expect("Heute 250 ml")
         user.tap("Fertig")
@@ -70,7 +70,7 @@ final class AblaufTests: XCTestCase {
         user.expect("Du siehst Beispieldaten", timeout: 20)
         user.photograph("ablauf-demo-an", in: self)
         switchDemo(user)
-        user.tap("Schnell eintragen")
+        user.open(tab: "Eintragen")
         user.expect("Heute 250 ml", timeout: 20)
         user.photograph("ablauf-demo-aus", in: self)
     }
@@ -96,7 +96,7 @@ final class AblaufTests: XCTestCase {
 
     func testKrafttrainingVonAnfangBisEnde() {
         let user = Bediener("training")
-        user.tap("Ganzkörper A")
+        user.tap("Ganzkörper A starten")
         user.expect("Beenden")
         user.photograph("ablauf-kraft-start", pages: 2, in: self)
         user.app.swipeDown(velocity: .fast)
@@ -125,6 +125,8 @@ final class AblaufTests: XCTestCase {
             user.photograph("einstellungen-\(name)", pages: name == "rechnung" ? 6 : 2, in: self)
             user.app.navigationBars.buttons.firstMatch.tap()
         }
+        user.tap("Wie wird gerechnet"); user.tap("Erholung")
+        user.settle(); user.photograph("einstellungen-rechnung-thema", pages: 2, in: self)
     }
 
     func testDetailsVonHeute() {

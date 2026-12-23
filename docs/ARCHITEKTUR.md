@@ -38,11 +38,11 @@ Aus Text oder Foto entsteht ein `MealEstimate`, von Claude (eigener Schlüssel, 
 
 ## Eigene Gestaltung
 
-Eigenes Aussehen, eigener Name, eigene Texte. Keine Namen, Texte, Figuren, Farben oder Bilder anderer Gesundheits-Apps übernehmen.
-- Dunkles, ruhiges Glas-Design mit dem nativen `glassEffect` von iOS 26. Grundform ist das Bogenfenster (`LightWindow`): Der Wert steht als Lichtstand darin. Keine Kreisringe für Scores.
-- Farben nur aus `Theme`. Belastung = `Theme.load`, Erholung = `Theme.recovery`, Schlaf = `Theme.sleep`. Bedeutung nur über `Theme.good` und `Theme.attention`, immer zusätzlich als Wort.
-- Titel und große Zahlen in der Serifenschrift (`.pageTitle`, `.sectionTitle`, `.figure(…)`), alles andere Systemschrift.
-- Icons nur SF Symbols. Begleiter ist der Falter (`MothMark`).
+Eigener Name, eigenes Symbol, eigene Texte und Bilder. Keine Namen, Logos, Texte, Figuren oder Bilder anderer Gesundheits-Apps übernehmen.
+- Nur dunkel: Graphit als Grund (`Theme.page`), Karten als mattes Glas mit heller Kante (`glassCard`, `rowCard`), Bedienelemente mit dem `glassEffect` von iOS 26. Die Übersicht liegt vor einem Himmel, der Wetter und Tageszeit zeigt (`SkyBackdrop`).
+- Werte von 0 bis 100 sind Ringe mit Verlauf (`ScoreRing`), Bereiche sind Strichskalen (`TickGauge`, `TickBar`), Verläufe sind Linien mit üblichem Bereich.
+- Farben nur aus `Theme`, Verläufe nur aus `Ramp`. Belastung, Erholung, Schlaf, Stress und Energie haben je eine feste Farbe. Bedeutung immer zusätzlich als Wort.
+- Nur Systemschrift. Icons nur SF Symbols, je Bereich überall dasselbe. Der Begleiter ist die Lichtkugel (`LightOrb`).
 - Deutsch, du-Form, kurze Sätze. Zahlen und Zeiten über `Format`.
 
 ## Keine halben Funktionen

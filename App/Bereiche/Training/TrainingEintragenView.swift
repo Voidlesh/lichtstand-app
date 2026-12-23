@@ -29,32 +29,32 @@ struct TrainingEintragenView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    whatCard
-                    whenCard
-                    SectionHeader("Anstrengung")
-                    TrainingAnstrengung(value: $effort).glassCard()
+            TrainingSeite {
+                VStack(spacing: 10) { whatCard; whenCard }
+                TrainingAbschnitt("Anstrengung") { TrainingAnstrengung(value: $effort).glassCard() }
+                VStack(alignment: .leading, spacing: Theme.Space.m) {
                     notes
                     TrainingHauptknopf("Training sichern", symbol: "checkmark", action: save).disabled(problem != nil)
                 }
-                .padding(Theme.Space.l)
             }
             .scrollDismissesKeyboard(.interactively)
             .trainingScreen()
             .navigationTitle("Training eintragen").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
         }
-        .tint(Theme.load)
+        .tint(Theme.accent)
         .onAppear(perform: prepare)
     }
 
     private var whatCard: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            Picker(selection: $kind) {
-                ForEach(WorkoutKind.allCases) { item in Label(item.name, systemImage: item.symbol).tag(item) }
-            } label: { Text("Art").foregroundStyle(Theme.text) }
-                .pickerStyle(.navigationLink).frame(minHeight: 44)
+            HStack(spacing: 14) {
+                TrainingSymbol(kind.trainingSymbol, color: kind.trainingColor, size: 44)
+                Picker(selection: $kind) {
+                    ForEach(WorkoutKind.allCases) { item in Label(item.name, systemImage: item.trainingSymbol).tag(item) }
+                } label: { Text("Sportart").foregroundStyle(Theme.text) }
+                    .pickerStyle(.navigationLink).frame(minHeight: 44)
+            }
             Divider().overlay(Theme.line)
             TextField("Titel oder Notiz, z. B. Abendrunde", text: $title, axis: .vertical).foregroundStyle(Theme.text).frame(minHeight: 44)
         }
@@ -67,7 +67,7 @@ struct TrainingEintragenView: View {
                 .foregroundStyle(Theme.text)
             Divider().overlay(Theme.line)
             Stepper(value: Binding(get: { minutes }, set: { setMinutes($0) }), in: 5...600, step: 5) {
-                HStack { Text("Dauer"); Spacer(); Text(Format.duration(Double(minutes))).font(.figure(20)) }.foregroundStyle(Theme.text)
+                HStack { Text("Dauer"); Spacer(); Text(Format.duration(Double(minutes))).scaledFigure(20, relativeTo: .headline) }.foregroundStyle(Theme.text)
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: Theme.Space.s)], spacing: Theme.Space.s) {
                 ForEach(Self.durations, id: \.self) { value in durationButton(value) }
@@ -77,19 +77,14 @@ struct TrainingEintragenView: View {
     }
 
     private func durationButton(_ value: Int) -> some View {
-        let isOn = minutes == value
-        return Button { setMinutes(value) } label: {
-            Text("\(value) Min.").font(.subheadline.monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : Theme.text).frame(maxWidth: .infinity, minHeight: 44)
-                .background(RoundedRectangle(cornerRadius: Theme.Radius.small).fill(isOn ? Theme.load : Theme.cardStrong))
-        }
-        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+        TrainingWahl("\(value) Min.", isOn: minutes == value) { setMinutes(value) }
     }
 
     @ViewBuilder private var notes: some View {
-        if let problem { Label(problem, systemImage: "info.circle").font(.footnote).foregroundStyle(Theme.recovery) }
+        if let problem { Label(problem, systemImage: "info.circle").font(.footnote).foregroundStyle(Theme.textSoft) }
         if let overlap {
             Label("In dieser Zeit gibt es schon ein Training: \(overlap.title ?? overlap.kind.name), \(Format.time(overlap.start)). Überschneiden sie sich zum großen Teil, zählt nur eines davon.", systemImage: "square.on.square")
-                .font(.footnote).foregroundStyle(Theme.recovery)
+                .font(.footnote).foregroundStyle(Theme.attention)
         }
     }
 

@@ -5,17 +5,20 @@ import SwiftUI
 
 struct SchlafView: View {
     @Environment(AppModel.self) private var model
+    @State private var showsNeed = false
 
     var body: some View {
         let record = model.record(model.selectedDay)
-        DetailPage(title: "Schlaf", glow: Theme.sleep) {
+        DetailPage(title: "Schlaf", look: .night, about: about) {
             if let sleep = model.selected?.sleep {
                 DetailHero(label: "Schlaf", value: sleep.score, ramp: .sleep, headline: sleep.headline, standing: sleep.standing)
-                facts(sleep)
-                if let session = record?.sleep, session.segments.contains(where: { $0.stage != .inBed }) {
-                    CardSection(title: "Verlauf der Nacht") { Hypnogram(session: session) }
+                VStack(spacing: Abstand.card) {
+                    if let session = record?.sleep, session.segments.contains(where: { $0.stage != .inBed }) { Hypnogram(session: session) }
+                    StageTiles(report: sleep)
+                    needRow(sleep)
                 }
-                StageSection(report: sleep)
+                HinweisStapel(briefings: (model.selected?.briefings ?? []).filter { $0.topic == .sleep }).id(model.selectedDay)
+                facts(sleep)
                 PartsSection(parts: sleep.parts, color: Theme.sleep)
             } else {
                 EmptyNote(symbol: "moon.zzz", title: "Keine Nacht aufgezeichnet", text: "Trage deine Apple Watch im Schlaf und schalte in der Health-App den Schlaffokus ein.")
@@ -23,49 +26,92 @@ struct SchlafView: View {
             if let naps = record?.naps, !naps.isEmpty { napSection(naps) }
             SleepBalanceSection(debt: model.selected?.sleep?.debtMinutes)
             if model.selectedDay == .today { TonightSection(plan: model.selected?.sleep?.tonight) }
-            TwoWeekSection(title: "Schlafwert, 14 Tage", color: Theme.sleep, metric: .sleepScore) { $0.sleep?.score }
-            MeaningSection(
-                "Der Wert fasst zusammen, wie gut deine Nacht zu deinem Bedarf gepasst hat. Welche Teile dabei wie stark zählen, steht oben als Anteil.",
-                "Schlafphasen schätzt die Uhr aus Bewegung und Puls. Einzelne Minuten sind ungenau, der Trend über mehrere Nächte ist verlässlicher.",
-                "Das Defizit sammelt fehlenden Schlaf der letzten 14 Nächte. Jüngere Nächte zählen dabei stärker.")
+            TwoWeekSection(title: "Schlafwert, 14 Tage", ramp: .sleep, metric: .sleepScore, text: { "\(Format.number($0)) %" }) { $0.sleep?.score }
         }
+        .sheet(isPresented: $showsNeed) { if let sleep = model.selected?.sleep { SleepNeedSheet(sleep: sleep) } }
     }
 
-    private func facts(_ sleep: SleepReport) -> some View {
-        TileGrid {
-            StatTile("Geschlafen", value: Format.duration(sleep.asleepMinutes))
-            StatTile("Bedarf", value: Format.duration(sleep.needMinutes))
-            StatTile("Ins Bett", value: Format.time(sleep.bedtime), unit: "Uhr")
-            StatTile("Aufgewacht", value: Format.time(sleep.wakeTime), unit: "Uhr")
-            StatTile("Effizienz", value: Format.number(sleep.efficiency * 100), unit: "%")
-            StatTile("Wachphasen", value: Format.number(Double(sleep.awakenings)), unit: "ab 5 Min.")
-            StatTile("Zeit im Bett", value: Format.duration(sleep.inBedMinutes))
-            if let latency = sleep.latencyMinutes { StatTile("Einschlafen", value: Format.duration(latency)) }
+    private var about: [String] {
+        ["Der Wert fasst zusammen, wie gut deine Nacht zu deinem Bedarf gepasst hat. Welche Teile dabei wie stark zählen, steht auf der Seite als Anteil.",
+         "Schlafphasen schätzt die Uhr aus Bewegung und Puls. Einzelne Minuten sind ungenau, der Trend über mehrere Nächte ist verlässlicher.",
+         "Die Anteile der Phasen beziehen sich auf den Schlaf, der Anteil „Wach“ auf die Zeit im Bett. Deshalb ergeben sie zusammen mehr als 100 %.",
+         "Das Defizit sammelt fehlenden Schlaf der letzten 14 Nächte. Jüngere Nächte zählen dabei stärker."]
+    }
+
+    private func needRow(_ sleep: SleepReport) -> some View {
+        Button { showsNeed = true } label: {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Space.s) {
+                    Text("Schlafbedarf dieser Nacht"); Spacer(minLength: Theme.Space.s); Text(Format.duration(sleep.needMinutes)); arrow
+                }
+                .fixedSize(horizontal: false, vertical: true).lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) { Text("Schlafbedarf dieser Nacht"); HStack { Text(Format.duration(sleep.needMinutes)); arrow } }
+            }
+            .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(minHeight: 22).glassCard(padding: 14, radius: 22)
         }
-        .glassCard()
+        .buttonStyle(.card)
+    }
+    private var arrow: some View { Image(systemName: "arrow.right").foregroundStyle(Theme.textSoft).accessibilityHidden(true) }
+
+    private func facts(_ sleep: SleepReport) -> some View {
+        CardSection(title: "Die Nacht im Einzelnen") {
+            TileGrid {
+                StatTile("Geschlafen", value: HeuteText.compactDuration(sleep.asleepMinutes))
+                StatTile("Zeit im Bett", value: HeuteText.compactDuration(sleep.inBedMinutes))
+                StatTile("Ins Bett", value: Format.time(sleep.bedtime), unit: "Uhr")
+                StatTile("Aufgewacht", value: Format.time(sleep.wakeTime), unit: "Uhr")
+                StatTile("Effizienz", value: Format.number(sleep.efficiency * 100), unit: "%")
+                StatTile("Wachphasen", value: Format.number(Double(sleep.awakenings)), unit: "ab 5 Min.")
+                if let latency = sleep.latencyMinutes { StatTile("Einschlafen", value: HeuteText.compactDuration(latency)) }
+            }
+        }
     }
 
     private func napSection(_ naps: [SleepSession]) -> some View {
         CardSection(title: "Nickerchen") {
             ForEach(naps) { (nap: SleepSession) in
-                HStack(alignment: .firstTextBaseline) {
-                    Text("\(Format.time(nap.start)) bis \(Format.time(nap.end)) Uhr").foregroundStyle(Theme.textSoft)
-                    Spacer()
-                    Text(Format.duration(nap.asleepMinutes)).foregroundStyle(Theme.text)
-                }
-                .font(.subheadline.monospacedDigit())
-                .accessibilityElement(children: .combine)
+                ValueLine("\(Format.time(nap.start)) bis \(Format.time(nap.end)) Uhr", Format.duration(nap.asleepMinutes)).font(.subheadline)
             }
         }
     }
 }
 
-/// Phasen der Nacht als gestufte Bänder, durch feine Linien verbunden.
+/// Bedarf, Schlaf und Defizit der gewählten Nacht zum Nachrechnen.
+private struct SleepNeedSheet: View {
+    let sleep: SleepReport
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let gap = sleep.asleepMinutes - sleep.needMinutes
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Space.l) {
+                    VStack(spacing: Theme.Space.m) {
+                        ValueLine("Bedarf", Format.duration(sleep.needMinutes))
+                        ValueLine("Geschlafen", Format.duration(sleep.asleepMinutes))
+                        ValueLine(gap < 0 ? "Es fehlten" : "Mehr als nötig", Format.duration(abs(gap)), color: gap < -20 ? Theme.attention : Theme.good)
+                        ValueLine("Offenes Defizit aus 14 Nächten", sleep.debtMinutes < 1 ? "keines" : Format.duration(sleep.debtMinutes))
+                    }
+                    .font(.subheadline).glassCard()
+                    Text("Zu deinem Grundbedarf kommen Belastung und Defizit dazu, ein Nickerchen zählt dagegen. Einen festen Grundbedarf stellst du im Profil ein.")
+                        .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(Theme.Space.l)
+            }
+            .nightSkyBackground()
+            .navigationTitle("Schlafbedarf").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+/// Phasen der Nacht als Treppe, senkrecht verbunden. Antippen oder Ziehen zeigt eine Phase in der Überschrift.
 private struct Hypnogram: View {
     let session: SleepSession
     @State private var selection: Date?
 
-    private struct Step: Identifiable { let id: Int, time: Date, from: Double, to: Double }
+    private struct Step: Identifiable { let id: Int, time: Date, from: Double, to: Double, low: Color, high: Color }
 
     private var segments: [SleepSegment] { session.segments.filter { $0.stage != .inBed } }
     private var hasStages: Bool { session.hasStages }
@@ -75,13 +121,6 @@ private struct Hypnogram: View {
         return switch stage { case .awake, .inBed: 3; case .rem: 2; case .core, .asleep: 1; case .deep: 0 }
     }
 
-    private func label(_ level: Double) -> String {
-        guard hasStages else { return level == 1 ? SleepStage.awake.name : "Schlaf" }
-        let stages: [SleepStage] = [.deep, .core, .rem, .awake]
-        let index = Int(level.rounded())
-        return stages.indices.contains(index) ? stages[index].name : ""
-    }
-
     private var steps: [Step] {
         let list = segments
         guard list.count > 1 else { return [] }
@@ -89,7 +128,8 @@ private struct Hypnogram: View {
             let before = level(list[i - 1].stage), after = level(list[i].stage)
             // Lücken in der Aufzeichnung bleiben sichtbar.
             guard before != after, list[i].start.timeIntervalSince(list[i - 1].end) < 120 else { return nil }
-            return Step(id: i, time: list[i].start, from: before, to: after)
+            let first = Theme.color(list[i - 1].stage), second = Theme.color(list[i].stage)
+            return Step(id: i, time: list[i].start, from: min(before, after), to: max(before, after), low: before < after ? first : second, high: before < after ? second : first)
         }
     }
 
@@ -100,68 +140,91 @@ private struct Hypnogram: View {
 
     var body: some View {
         let pick = picked
-        ChartReadout(
-            caption: pick.map { "\(Format.time($0.start)) bis \(Format.time($0.end)) Uhr" } ?? "\(Format.time(session.start)) bis \(Format.time(session.end)) Uhr",
-            value: pick.map { "\($0.stage == .asleep ? "Schlaf" : $0.stage.name), \(Format.duration($0.minutes))" } ?? Format.duration(session.asleepMinutes))
-        chart(pick)
+        VStack(alignment: .leading, spacing: Abstand.header) {
+            SectionHeader("Schlafphasen") { Text(readout(pick)).monospacedDigit().contentTransition(.numericText()) }
+            VStack(spacing: Theme.Space.s) {
+                chart(pick)
+                HStack {
+                    edge("moon.fill", session.start, "Beginn um")
+                    Spacer()
+                    edge("sun.max.fill", session.end, "Ende um")
+                }
+            }
+            .padding(Theme.Space.l)
+            .background(Theme.nightTrack, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(Theme.nightLine, lineWidth: 1) }
+        }
+    }
+
+    private func readout(_ pick: SleepSegment?) -> String {
+        guard let pick else { return "\(Format.duration(session.asleepMinutes)) Schlaf" }
+        return "\(pick.stage.name), \(Format.time(pick.start)) bis \(Format.time(pick.end))"
+    }
+
+    private func edge(_ symbol: String, _ date: Date, _ spoken: String) -> some View {
+        HStack(spacing: 4) { Image(systemName: symbol).imageScale(.small); Text(Format.time(date)).monospacedDigit() }
+            .font(.caption).foregroundStyle(Theme.textSoft)
+            .accessibilityElement(children: .ignore).accessibilityLabel("\(spoken) \(Format.time(date)) Uhr")
     }
 
     private func chart(_ pick: SleepSegment?) -> some View {
         Chart {
+            ForEach(hasStages ? [-0.5, 0.5, 1.5, 2.5] : [-0.5, 0.5], id: \.self) { (line: Double) in
+                RuleMark(y: .value("Stufe", line)).foregroundStyle(Theme.nightLine.opacity(0.7)).lineStyle(StrokeStyle(lineWidth: 1))
+            }
             ForEach(steps) { (step: Step) in
                 RuleMark(x: .value("Wechsel", step.time), yStart: .value("Von", step.from), yEnd: .value("Nach", step.to))
-                    .foregroundStyle(Theme.line).lineStyle(StrokeStyle(lineWidth: 1))
+                    .foregroundStyle(LinearGradient(colors: [step.high, step.low], startPoint: .top, endPoint: .bottom).opacity(0.7))
+                    .lineStyle(StrokeStyle(lineWidth: 1.2))
             }
             ForEach(segments, id: \.self) { (part: SleepSegment) in
                 RectangleMark(xStart: .value("Beginn", part.start), xEnd: .value("Ende", part.end),
-                              yStart: .value("Unten", level(part.stage) - 0.3), yEnd: .value("Oben", level(part.stage) + 0.3))
+                              yStart: .value("Unten", level(part.stage) - 0.33), yEnd: .value("Oben", level(part.stage) + 0.33))
                     .foregroundStyle(Theme.color(part.stage).opacity(pick == nil || pick == part ? 1 : 0.35))
-                    .cornerRadius(4)
+                    .cornerRadius(3)
             }
         }
         .chartYScale(domain: -0.5...(hasStages ? 3.5 : 1.5))
+        .chartXScale(domain: session.start...max(session.end, session.start.addingTimeInterval(60)))
         .chartXSelection(value: $selection)
-        .hourAxis(session.start...max(session.end, session.start.addingTimeInterval(60)))
-        .chartYAxis {
-            AxisMarks(position: .leading, values: hasStages ? [0.0, 1.0, 2.0, 3.0] : [0.0, 1.0]) { value in
-                AxisValueLabel {
-                    if let number = value.as(Double.self) { Text(label(number)).font(.caption2).foregroundStyle(Theme.textSoft) }
-                }
-            }
-        }
-        .frame(height: hasStages ? 190 : 110)
+        .chartXAxis(.hidden).chartYAxis(.hidden)
+        .frame(height: hasStages ? 170 : 90)
         .sensoryFeedback(.selection, trigger: pick)
         .chartSummary("Schlafverlauf von \(Format.time(session.start)) bis \(Format.time(session.end)) Uhr, \(Format.duration(session.asleepMinutes)) geschlafen")
     }
 }
 
-private struct StageSection: View {
+/// Dauer und Anteil jeder Phase.
+private struct StageTiles: View {
     let report: SleepReport
-    private let order: [SleepStage] = [.deep, .core, .rem, .asleep, .awake]
+    private let order: [SleepStage] = [.awake, .rem, .core, .deep, .asleep]
 
     var body: some View {
-        let rows = order.filter { (report.stageMinutes[$0] ?? 0) > 0 }
-        if !rows.isEmpty {
-            CardSection(title: "Schlafphasen") {
-                ForEach(rows, id: \.self) { (stage: SleepStage) in row(stage) }
-            }
-        }
+        let shown = order.filter { (report.stageMinutes[$0] ?? 0) > 0 }
+        if !shown.isEmpty { PairGrid { ForEach(shown, id: \.self) { (stage: SleepStage) in tile(stage) } } }
     }
 
-    private func row(_ stage: SleepStage) -> some View {
+    private func name(_ stage: SleepStage) -> String {
+        switch stage { case .core: "Kern"; case .deep: "Tief"; case .asleep: "Ohne Phase"; default: stage.name }
+    }
+
+    private func tile(_ stage: SleepStage) -> some View {
         let minutes = report.stageMinutes[stage] ?? 0
         let base = stage.isAsleep ? report.asleepMinutes : report.inBedMinutes
         let share = base > 0 ? minutes / base : 0
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(stage == .asleep ? "Schlaf ohne Phasenangabe" : stage.name).font(.subheadline).foregroundStyle(Theme.text)
-                Spacer()
-                Text(Format.duration(minutes)).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.text)
+        return HStack(alignment: .bottom, spacing: Theme.Space.xs) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name(stage)).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
+                Text(HeuteText.compactDuration(minutes)).scaledFigure(19).foregroundStyle(Theme.text)
+                Text(Format.percent(share)).font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.color(stage))
             }
-            LevelBar(value: share, color: Theme.color(stage))
-            Text("\(Format.percent(share)) \(stage.isAsleep ? "des Schlafs" : "der Zeit im Bett")").font(.footnote).foregroundStyle(Theme.textFaint)
+            .lineLimit(1).minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
+            MiniRing(share, color: Theme.color(stage), track: Theme.nightTrack).frame(width: 42, height: 42)
         }
-        .accessibilityElement(children: .combine)
+        .glassCard(padding: 14, radius: 22)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(stage.name), \(Format.duration(minutes)), \(Format.percent(share)) \(stage.isAsleep ? "des Schlafs" : "der Zeit im Bett")")
     }
 }
 
@@ -174,13 +237,8 @@ private struct SleepBalanceSection: View {
     var body: some View {
         let nights = model.dayValues(14) { $0.sleep?.asleepMinutes }
         let needs = model.dayValues(14) { $0.sleep?.needMinutes }
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            SectionHeader("Defizit und 14 Nächte") {
-                NavigationLink { VerlaufView(metric: .sleepDuration) } label: {
-                    HStack(spacing: Theme.Space.xs) { Text("Mehr"); Image(systemName: "chevron.right").font(.caption.weight(.semibold)) }
-                }
-                .accessibilityLabel("Längeren Verlauf der Schlafdauer öffnen")
-            }
+        VStack(alignment: .leading, spacing: Abstand.header) {
+            SectionHeader("Defizit und 14 Nächte") { TrendLink(metric: .sleepDuration) }
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 if nights.compactMap(\.value).isEmpty {
                     Text("In diesen 14 Tagen ist keine Nacht aufgezeichnet.").font(.subheadline).foregroundStyle(Theme.textSoft)

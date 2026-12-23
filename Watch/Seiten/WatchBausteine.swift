@@ -3,15 +3,15 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Weicher Lichtschein hinter einer Seite; im Always-On-Zustand aus.
+/// Schwarzer Grund mit einem Hauch Licht in der Farbe der Seite; im Always-On-Zustand ganz schwarz.
 struct NightGlow: View {
     let color: Color
     @Environment(\.isLuminanceReduced) private var isDimmed
     var body: some View {
         ZStack {
-            Theme.page
+            Color.black
             if !isDimmed {
-                RadialGradient(colors: [color.opacity(0.28), .clear], center: .init(x: 0.5, y: -0.05), startRadius: 0, endRadius: 210)
+                RadialGradient(colors: [color.opacity(0.17), .clear], center: .init(x: 0.5, y: -0.1), startRadius: 0, endRadius: 150)
             }
         }.ignoresSafeArea()
     }
@@ -20,19 +20,26 @@ struct NightGlow: View {
 extension View {
     /// Einheitlicher Rand der Hauptseiten. Rechts liegen die Seitenpunkte der senkrechten TabView, dort bleibt mehr frei.
     func pageInset() -> some View { padding(.leading, 4).padding(.trailing, 12) }
+
+    /// Haupthandlung: hell oder in der Farbe des Themas, Schrift immer dunkel.
+    func mainButton(_ color: Color = Theme.selected) -> some View {
+        buttonStyle(.glassProminent).tint(color).foregroundStyle(Theme.onAccent)
+    }
 }
 
 /// Ring ohne eigene Bewegung, für Werte, die sich beim Drehen der Krone sofort ändern.
 struct RingMeter<Label: View>: View {
-    let fraction: Double, ramp: Ramp, label: Label
+    let fraction: Double, ramp: Ramp, target: ClosedRange<Double>?, label: Label
     @Environment(\.isLuminanceReduced) private var isDimmed
-    init(fraction: Double, ramp: Ramp, @ViewBuilder label: () -> Label = { EmptyView() }) { self.fraction = fraction; self.ramp = ramp; self.label = label() }
+    init(fraction: Double, ramp: Ramp, target: ClosedRange<Double>? = nil, @ViewBuilder label: () -> Label = { EmptyView() }) {
+        self.fraction = fraction; self.ramp = ramp; self.target = target; self.label = label()
+    }
 
     var body: some View {
         GeometryReader { geo in
             let size = min(geo.size.width, geo.size.height)
             ZStack {
-                RingArc(fraction, ramp: ramp, lineWidth: size * 0.11, track: Theme.cardStrong).opacity(isDimmed ? 0.5 : 1)
+                RingArc(fraction, ramp: ramp, lineWidth: size * 0.115, target: target, track: Theme.cardStrong).opacity(isDimmed ? 0.6 : 1)
                 label
             }.frame(width: size, height: size).frame(maxWidth: .infinity, maxHeight: .infinity)
         }.aspectRatio(1, contentMode: .fit)
@@ -67,9 +74,10 @@ struct DayCurve: View {
 /// Hinweis mit Grund und nächstem Schritt.
 struct WatchNote: View {
     let symbol: String, title: String, text: String
+    var color = Theme.textSoft
     var body: some View {
         VStack(spacing: 6) {
-            Image(systemName: symbol).font(.title2).foregroundStyle(Theme.recovery).accessibilityHidden(true)
+            Image(systemName: symbol).font(.title2).foregroundStyle(color).accessibilityHidden(true)
             Text(title).font(.system(.headline)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
             Text(text).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
         }
@@ -79,47 +87,34 @@ struct WatchNote: View {
     }
 }
 
-struct PageTitle: View {
-    let title: String, detail: String?
-    init(_ title: String, detail: String? = nil) { self.title = title; self.detail = detail }
+/// Titel einer Seite, rechts daneben eine kurze Angabe.
+struct WatchTitle: View {
+    let title: String, detail: String?, color: Color
+    init(_ title: String, detail: String? = nil, color: Color = Theme.textFaint) { self.title = title; self.detail = detail; self.color = color }
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.system(.title3, weight: .medium)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            Text(title).font(.system(.title3, weight: .semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 4)
-            if let detail { Text(detail).font(.caption2).foregroundStyle(Theme.textFaint) }
+            if let detail { Text(detail).font(.caption2).foregroundStyle(color) }
         }.lineLimit(1).minimumScaleFactor(0.7)
     }
 }
 
-/// Kurzer Satz in einer Zeile. Passt er auch etwas kleiner nicht hinein, bricht er in zwei ähnlich lange Zeilen um.
-struct BalancedLine: View {
-    let text: String
+/// Rundes Zeichen einer Sportart.
+struct SportIcon: View {
+    let symbol: String, color: Color, size: CGFloat
+    init(_ symbol: String, color: Color, size: CGFloat = 34) { self.symbol = symbol; self.color = color; self.size = size }
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            Text(text).font(.caption2).lineLimit(1)
-            Text(text).font(.system(size: 12)).lineLimit(1)
-            Text(WatchText.balanced(text)).font(.caption2).lineLimit(2).minimumScaleFactor(0.7)
-        }
-        .foregroundStyle(Theme.textSoft)
-        .fixedSize(horizontal: false, vertical: true)
+        Image(systemName: symbol).resizable().scaledToFit().fontWeight(.semibold).foregroundStyle(color)
+            .frame(width: size * 0.54, height: size * 0.54).frame(width: size, height: size)
+            .background(color.opacity(0.24), in: .circle).accessibilityHidden(true)
     }
 }
 
 enum WatchText {
     private static let german = Locale(identifier: "de_DE")
-    /// Zeilenumbruch an der Wortgrenze, die der Mitte am nächsten liegt.
-    static func balanced(_ text: String) -> String {
-        let words = text.split(separator: " ").map(String.init)
-        guard words.count > 1 else { return text }
-        var best = text, shortest = Int.max
-        for i in 1..<words.count {
-            let first = words[..<i].joined(separator: " "), second = words[i...].joined(separator: " ")
-            let longer = max(first.count, second.count)
-            if longer < shortest { shortest = longer; best = first + "\n" + second }
-        }
-        return best
-    }
     static func score(_ value: Double?) -> String { value.map { "\(Int($0.rounded()))" } ?? "–" }
+    static func stress(_ value: Double) -> String { value < StressReport.mediumStart ? "Niedrig" : value < StressReport.highStart ? "Mittel" : "Hoch" }
     static func weight(_ kg: Double) -> String { kg.formatted(.number.precision(.fractionLength(0...2)).locale(german)) }
     static func liters(_ ml: Double) -> String { (ml / 1000).formatted(.number.precision(.fractionLength(0...2)).locale(german)) }
     static func clock(_ seconds: Double) -> String {

@@ -54,19 +54,42 @@ enum EssenWerte {
     }
 }
 
-/// Nährwerte untereinander. Was keine Zutat angibt, steht als „–“.
+/// Nährwerte: oben Kalorien und Makros, darunter der Rest. Was keine Zutat angibt, steht als „–“.
 struct EssenWerteListe: View {
     let values: Nutrients
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        ValueLine("Energie", "\(Format.number(values.kcal)) kcal")
-        ValueLine("Protein", gram(values.protein))
-        ValueLine("Kohlenhydrate", gram(values.carbs))
-        ValueLine("davon Zucker", gram(values.known(\.sugar)))
-        ValueLine("Fett", gram(values.fat))
-        ValueLine("davon gesättigt", gram(values.known(\.saturatedFat)))
+        head
+        ValueLine("Zucker", gram(values.known(\.sugar)))
+        ValueLine("Gesättigte Fette", gram(values.known(\.saturatedFat)))
         ValueLine("Ballaststoffe", gram(values.known(\.fiber)))
         ValueLine("Salz", gram(values.known(\.salt)))
+    }
+
+    private var head: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.s)) : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Space.s))
+        return VStack(alignment: .leading, spacing: Theme.Space.m) {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(Format.number(values.kcal)).scaledFigure(32).foregroundStyle(Theme.text).contentTransition(.numericText())
+                Text("kcal").font(.body.weight(.medium)).foregroundStyle(Theme.textSoft)
+            }
+            .accessibilityElement(children: .combine)
+            layout {
+                macro("Fett", values.fat, Theme.fat)
+                macro("Kohlenhydrate", values.carbs, Theme.carbs)
+                macro("Protein", values.protein, Theme.protein)
+            }
+        }
+        .padding(.vertical, Theme.Space.xs)
+    }
+
+    private func macro(_ name: String, _ value: Double, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(gram(value)).font(.headline.monospacedDigit()).foregroundStyle(Theme.text)
+            Text(name).font(.footnote.weight(.semibold)).foregroundStyle(color)
+        }
+        .lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
 
     private func gram(_ value: Double?) -> String { value.map { "\(Format.number($0, digits: 1)) g" } ?? "–" }

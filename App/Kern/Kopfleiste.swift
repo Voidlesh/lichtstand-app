@@ -32,7 +32,3 @@ struct ProfilKnopf: View {
         .accessibilityLabel("Einstellungen")
     }
 }
-
-struct HauptToolbar: ToolbarContent {
-    var body: some ToolbarContent { ToolbarItem(placement: .topBarTrailing) { MehrMenu {} } }
-}

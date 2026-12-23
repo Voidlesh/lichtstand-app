@@ -72,29 +72,78 @@ enum Metric: String, CaseIterable {
         }
     }
     func text(_ snapshot: Snapshot?) -> String { value(snapshot).map { "\(Int($0.rounded()))" } ?? "–" }
-    func spoken(_ snapshot: Snapshot?) -> String { value(snapshot).map { "\(Int($0.rounded())) Prozent" } ?? "keine Daten" }
+    func spoken(_ snapshot: Snapshot?) -> String { value(snapshot).map { "\(Int($0.rounded())) \(isPercent ? "Prozent" : "von 100")" } ?? "keine Daten" }
+    /// Die drei Hauptwerte sind Prozentwerte, Energie und Stress Punkte auf einer Skala bis 100.
+    var isPercent: Bool { self != .energy && self != .stress }
+    /// Wert mit Einheit für Zeilen: „74 %“.
+    func inline(_ snapshot: Snapshot?) -> String { text(snapshot) + (isPercent && value(snapshot) != nil ? " %" : "") }
     /// Name mit dem Hinweis auf den Demo-Modus.
     func label(_ snapshot: Snapshot?) -> String { snapshot?.isDemo == true ? "\(name) (Beispiel)" : name }
     /// Zielbereich, nur bei der Belastung.
     func target(_ snapshot: Snapshot?) -> LoadTarget? { self == .load ? snapshot?.target : nil }
 }
 
-/// Ring mit Zahl für einen der fünf Werte. In einfarbigen Darstellungen färbt iOS den Ring selbst.
+/// Ring für Widgets und Komplikationen. Einfarbig und getönt zählt nur die Deckkraft, deshalb liegen Rille und Ziel dort durchscheinend unter dem Stand.
+struct WidgetRing: View {
+    let fraction: Double, ramp: Ramp, lineWidth: CGFloat
+    var target: ClosedRange<Double>?
+    @Environment(\.widgetRenderingMode) private var mode
+
+    var body: some View {
+        ZStack {
+            if mode == .fullColor {
+                RingArc(fraction, ramp: ramp, lineWidth: lineWidth, target: target, track: Theme.cardStrong)
+            } else {
+                MiniRing(0, color: Theme.text, lineWidth: lineWidth, track: Theme.text.opacity(0.2))
+                if let target {
+                    Circle().inset(by: lineWidth / 2).trim(from: target.lowerBound / 100, to: target.upperBound / 100)
+                        .stroke(Theme.text.opacity(0.35), lineWidth: lineWidth).rotationEffect(.degrees(-90))
+                }
+                MiniRing(fraction, color: Theme.text, lineWidth: lineWidth, track: Color.clear)
+            }
+        }.widgetAccentable()
+    }
+}
+
+/// Strichbalken für die Energie, einfarbig als schlichter Balken.
+struct WidgetTicks: View {
+    let fraction: Double
+    var height: CGFloat = 15
+    @Environment(\.widgetRenderingMode) private var mode
+
+    var body: some View {
+        if mode == .fullColor {
+            TickBar(fraction, height: height)
+        } else {
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.text.opacity(0.2))
+                    Capsule().fill(Theme.text).frame(width: geo.size.width * min(max(fraction, 0), 1))
+                }
+            }.frame(height: height * 0.55).widgetAccentable().accessibilityHidden(true)
+        }
+    }
+}
+
+/// Ring mit Zahl für einen der fünf Werte.
 struct MetricRing: View {
     let metric: Metric, snapshot: Snapshot?, size: CGFloat
-    var showsSymbol = false
+    var showsSymbol = false, showsUnit = false
 
     var body: some View {
         GeometryReader { geo in
             let width = min(geo.size.width, geo.size.height)
             ZStack {
-                RingArc((metric.value(snapshot) ?? 0) / 100, ramp: metric.ramp, lineWidth: width * 0.11, target: metric.target(snapshot)?.range, track: Theme.cardStrong).widgetAccentable()
+                WidgetRing(fraction: (metric.value(snapshot) ?? 0) / 100, ramp: metric.ramp, lineWidth: width * 0.11, target: metric.target(snapshot)?.range)
                 VStack(spacing: 0) {
-                    Text(metric.text(snapshot)).font(.figure(size)).lineLimit(1).minimumScaleFactor(0.5)
+                    HStack(alignment: .firstTextBaseline, spacing: 1) {
+                        Text(metric.text(snapshot)).font(.figure(size))
+                        if showsUnit, metric.isPercent, metric.value(snapshot) != nil { Text("%").font(.system(size: size * 0.6, weight: .semibold)) }
+                    }.lineLimit(1).minimumScaleFactor(0.5)
                     // Rund ist nur Platz für eines von beiden, und Beispieldaten müssen erkennbar sein.
                     if showsSymbol {
                         if snapshot?.isDemo == true { Text("Bsp.").font(.system(size: size * 0.45, weight: .semibold)) }
-                        else { Image(systemName: metric.symbol).font(.system(size: size * 0.45)) }
+                        else { Image(systemName: metric.symbol).font(.system(size: size * 0.5)).foregroundStyle(metric.color) }
                     }
                 }
                 .foregroundStyle(Theme.text).padding(.horizontal, width * 0.14)

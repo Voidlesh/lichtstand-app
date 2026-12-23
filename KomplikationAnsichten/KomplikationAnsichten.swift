@@ -8,8 +8,7 @@ struct KomplikationRund: View {
     var body: some View {
         ZStack {
             AccessoryWidgetBackground()
-            MetricRing(metric: metric, snapshot: snapshot, size: 17, showsSymbol: true)
-                .frame(width: 32, height: 40)
+            MetricRing(metric: metric, snapshot: snapshot, size: 15, showsSymbol: true).padding(2.5)
         }
     }
 }
@@ -29,7 +28,7 @@ struct KomplikationRechteck: View {
             HStack(alignment: .firstTextBaseline) {
                 Label(metric.label(snapshot), systemImage: metric.symbol).font(.caption2).foregroundStyle(metric.color).widgetAccentable()
                 Spacer(minLength: 2)
-                Text(metric.text(snapshot)).font(.figure(20)).foregroundStyle(Theme.text)
+                Text(metric.text(snapshot)).font(.figure(21)).foregroundStyle(Theme.text)
             }.lineLimit(1).minimumScaleFactor(0.7)
             if samples.count > 1 {
                 StillCurve(name: metric.name, samples: samples, color: metric.color)

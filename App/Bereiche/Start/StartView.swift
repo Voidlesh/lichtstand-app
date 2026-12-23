@@ -23,14 +23,23 @@ struct StartView: View {
             page.frame(maxWidth: .infinity, maxHeight: .infinity)
             buttons.padding(.horizontal, Theme.Space.xl).padding(.vertical, Theme.Space.l)
         }
-        .pageBackground(step == .health ? Theme.load : (step == .profile ? Theme.sleep : Theme.recovery), strength: 0.26)
+        .background { backdrop }
+    }
+
+    /// Himmel zur Begrüßung und zum Abschluss, dazwischen ruhiges Graphit.
+    @ViewBuilder private var backdrop: some View {
+        switch step {
+        case .welcome, .finish: SkyBackdrop(weather: nil, daytime: .now)
+        case .profile: Color.clear.pageBackground(Theme.sleep, strength: 0.26)
+        case .health: Color.clear.pageBackground(Theme.food, strength: 0.22)
+        }
     }
 
     private var header: some View {
         ZStack {
             HStack(spacing: 6) {
                 ForEach(Step.allCases, id: \.self) { item in
-                    Capsule().fill(item.rawValue <= step.rawValue ? Theme.recovery : Theme.cardStrong).frame(width: 26, height: 4)
+                    Capsule().fill(item.rawValue <= step.rawValue ? Theme.selected : Theme.text.opacity(0.25)).frame(width: item == step ? 30 : 18, height: 5)
                 }
             }
             .accessibilityElement(children: .ignore).accessibilityLabel("Schritt \(step.rawValue + 1) von \(Step.allCases.count)")
@@ -58,12 +67,12 @@ struct StartView: View {
 
     private var welcome: some View {
         StartSeite(title: "Willkommen bei Lichtstand", text: "Schlaf, Erholung und Belastung auf einen Blick, berechnet aus Apple Health.") {
-            LightOrb(isMoving: true).frame(width: 120, height: 120).frame(maxWidth: .infinity)
+            LightOrb(isMoving: true).frame(width: 184, height: 184).shadow(color: Theme.load.opacity(0.35), radius: 44, y: 18).frame(maxWidth: .infinity).padding(.vertical, Theme.Space.l)
         } content: {
-            StartPunkt(symbol: "moon.stars.fill", color: Theme.sleep, title: "Schlaf", text: "Wie gut deine Nacht zu deinem Bedarf passte.")
-            StartPunkt(symbol: "sun.max.fill", color: Theme.recovery, title: "Erholung", text: "Wie bereit dein Körper heute ist.")
-            StartPunkt(symbol: "flame.fill", color: Theme.load, title: "Belastung", text: "Wie viel du ihm zumutest und wie viel gut tut.")
-            StartPunkt(symbol: "iphone", color: Theme.textSoft, title: "Auf deinem iPhone", text: "Alle Werte werden hier berechnet. Es gibt kein Konto und keinen Lichtstand-Server.")
+            StartPunkt(symbol: "flame.fill", color: Theme.load, title: "Belastung", text: "Wie viel du deinem Körper zumutest.")
+            StartPunkt(symbol: "leaf.fill", color: Theme.recovery, title: "Erholung", text: "Wie bereit er heute ist.")
+            StartPunkt(symbol: "moon.fill", color: Theme.sleep, title: "Schlaf", text: "Wie gut die Nacht zu deinem Bedarf passte.")
+            StartPunkt(symbol: "lock.fill", color: Theme.accent, title: "Bleibt auf deinem iPhone", text: "Alles wird hier berechnet, ohne Konto und ohne Lichtstand-Server.")
         }
     }
 
@@ -88,11 +97,11 @@ struct StartView: View {
         StartSeite(title: "Apple Health verbinden", text: HealthGateway.isAvailable
                    ? "Lichtstand liest deine Messwerte aus Apple Health und schreibt nur, was du hier einträgst."
                    : "Auf diesem Gerät gibt es kein Apple Health. Du kannst Lichtstand mit Beispieldaten ansehen.") {
-            Image(systemName: "heart.text.square").font(.system(size: 72)).foregroundStyle(Theme.load).frame(maxWidth: .infinity).accessibilityHidden(true)
+            IconRing("heart.fill", color: Theme.food).frame(width: 132, height: 132).frame(maxWidth: .infinity)
         } content: {
             if HealthGateway.isAvailable {
-                StartPunkt(symbol: "arrow.down.circle", color: Theme.sleep, title: "Lesen", text: "Schlaf, Puls, Herzfrequenzvariabilität, Atmung, Trainings, Aktivität, Körperwerte, Blutdruck, Blutzucker, Wasser und Koffein.")
-                StartPunkt(symbol: "arrow.up.circle", color: Theme.recovery, title: "Schreiben", text: "Trainings, Wasser, Koffein, Ernährung und Gewicht aus deinen Einträgen.")
+                StartPunkt(symbol: "arrow.down", color: Theme.accent, title: "Lesen", text: "Schlaf, Puls, Herzfrequenzvariabilität, Atmung, Trainings, Aktivität, Körperwerte, Blutdruck, Blutzucker, Wasser und Koffein.")
+                StartPunkt(symbol: "arrow.up", color: Theme.water, title: "Schreiben", text: "Trainings, Wasser, Koffein, Ernährung und Gewicht aus deinen Einträgen.")
                 Text("Erlaube am besten alles. Verweigerst du das Lesen einer Datenart, sagt iOS uns das nicht. Der Wert fehlt dann einfach.")
                     .font(.footnote).foregroundStyle(Theme.textSoft)
                 if hasAsked { Label("Anfrage abgeschlossen", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.good) }
@@ -103,22 +112,32 @@ struct StartView: View {
 
     private var finishPage: some View {
         StartSeite(title: "Alles bereit", text: "Schlaf und Belastung siehst du sofort, wenn Werte da sind. Erholung und Stress brauchen mindestens zwei Nächte mit der Apple Watch.") {
-            HStack(alignment: .bottom, spacing: Theme.Space.m) {
-                ScoreRing(value: 46, ramp: .load, target: 45...65).frame(width: 92)
-                ScoreRing(value: 72, ramp: .recovery).frame(width: 92)
-                ScoreRing(value: 81, ramp: .sleep).frame(width: 92)
+            VStack(spacing: Theme.Space.l) {
+                HStack(spacing: Theme.Space.m) {
+                    ring(46, .load, "Belastung", target: 45...65)
+                    ring(72, .recovery, "Erholung")
+                    ring(81, .sleep, "Schlaf")
+                }
+                Text("Beispiel für deine Übersicht").font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .frame(maxWidth: .infinity).accessibilityHidden(true)
         } content: {
-            StartPunkt(symbol: "applewatch", color: Theme.sleep, title: "Nachts tragen", text: "Lade die Uhr am besten abends kurz auf, dann misst sie die ganze Nacht.")
-            StartPunkt(symbol: "sparkles", color: Theme.recovery, title: "Erst einmal umsehen?", text: "Mit Beispieldaten siehst du alle Seiten gefüllt. In den Einstellungen wechselst du jederzeit zu deinen eigenen.")
+            StartPunkt(symbol: "applewatch", color: Theme.accent, title: "Nachts tragen", text: "Lade die Uhr am besten abends kurz auf, dann misst sie die ganze Nacht.")
+            StartPunkt(symbol: "sparkles", color: Theme.strength, title: "Erst einmal umsehen?", text: "Mit Beispieldaten siehst du alle Seiten gefüllt. In den Einstellungen wechselst du jederzeit zu deinen eigenen.")
+        }
+    }
+
+    private func ring(_ value: Double, _ ramp: Ramp, _ name: String, target: ClosedRange<Double>? = nil) -> some View {
+        VStack(spacing: Theme.Space.s) {
+            ScoreRing(value: value, ramp: ramp, target: target).frame(maxWidth: 109)
+            Text(name).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
         }
     }
 
     // MARK: Knöpfe
 
     @ViewBuilder private var buttons: some View {
-        VStack(spacing: Theme.Space.m) {
+        VStack(spacing: Theme.Space.xs) {
             switch step {
             case .welcome: primary("Los geht’s") { go(.profile) }
             case .profile: primary("Weiter") { go(.health) }
@@ -143,16 +162,15 @@ struct StartView: View {
     private func primary(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             ZStack {
-                Text(title).fontWeight(.semibold).foregroundStyle(Theme.onAccent).opacity(isBusy ? 0 : 1)
-                if isBusy { ProgressView().tint(Theme.text) }
+                Text(title).opacity(isBusy ? 0 : 1)
+                if isBusy { ProgressView().tint(Theme.onAccent) }
             }
-            .frame(maxWidth: .infinity, minHeight: 36)
         }
-        .buttonStyle(.glassProminent).disabled(isBusy)
+        .buttonStyle(.main).disabled(isBusy)
     }
 
     private func secondary(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Text(title).foregroundStyle(Theme.text).frame(maxWidth: .infinity, minHeight: 36) }.buttonStyle(.glass).disabled(isBusy)
+        Button(action: action) { Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }.buttonStyle(TextButtonStyle()).disabled(isBusy)
     }
 
     private func go(_ next: Step) {
@@ -187,15 +205,16 @@ private struct StartSeite<Art: View, Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                art.padding(.vertical, Theme.Space.l)
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    Text(title).font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                    Text(text).foregroundStyle(Theme.textSoft)
+                art
+                VStack(spacing: Theme.Space.s) {
+                    Text(title).font(.system(.title, weight: .semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                    Text(text).font(.subheadline).foregroundStyle(Theme.textSoft)
                 }
-                VStack(alignment: .leading, spacing: Theme.Space.l) { content }
+                .multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                VStack(alignment: .leading, spacing: 10) { content }
             }
             .fixedSize(horizontal: false, vertical: true)
-            .padding(Theme.Space.xl)
+            .padding(Theme.Space.l)
         }
         .scrollBounceBehavior(.basedOnSize)
     }
@@ -221,13 +240,15 @@ private struct StartPunkt: View {
     let symbol: String, color: Color, title: String, text: String
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.Space.l) {
-            Image(systemName: symbol).font(.title3).foregroundStyle(color).frame(width: 32).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline).foregroundStyle(Theme.text)
-                Text(text).font(.subheadline).foregroundStyle(Theme.textSoft)
+        HStack(spacing: Theme.Space.m) {
+            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(color)
+                .frame(width: 42, height: 42).background(color.opacity(0.16), in: .circle).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text(text).font(.footnote).foregroundStyle(Theme.textSoft)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .accessibilityElement(children: .combine)
+        .glassCard(padding: 14, radius: 22).accessibilityElement(children: .combine)
     }
 }

@@ -51,7 +51,7 @@ struct ErnaehrungMengeAendern: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm()
+            .lichtForm(Theme.food)
             .navigationTitle(meal.food.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -106,7 +106,7 @@ struct ErnaehrungZieleSheet: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm()
+            .lichtForm(Theme.food)
             .navigationTitle("Ziele")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -212,9 +212,9 @@ struct ErnaehrungKoffein: View {
         Chart {
             ForEach(curve, id: \.date) { sample in
                 AreaMark(x: .value("Zeit", sample.date), y: .value("Koffein in mg", sample.value))
-                    .foregroundStyle(Theme.load.opacity(0.25))
+                    .foregroundStyle(Theme.goldEdge.opacity(0.25))
                 LineMark(x: .value("Zeit", sample.date), y: .value("Koffein in mg", sample.value))
-                    .foregroundStyle(Theme.load)
+                    .foregroundStyle(Theme.goldEdge)
             }
             if let bedtime {
                 RuleMark(x: .value("Zubettgehen", bedtime))

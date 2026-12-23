@@ -61,7 +61,7 @@ public extension WorkoutKind {
     /// Name eines SF Symbols.
     var symbol: String {
         switch self {
-        case .strength: return "dumbbell.fill"
+        case .strength: return "figure.strengthtraining.traditional"
         case .running: return "figure.run"
         case .cycling: return "figure.outdoor.cycle"
         case .walking: return "figure.walk"

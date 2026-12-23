@@ -11,10 +11,10 @@ final class UnterseitenTests: XCTestCase {
 
     func testTrainingsseiten() {
         showScreens(["plaene", "plan", "vorlage", "routinen", "uebung", "eigeneUebung", "muskeln"], pages: 3)
-        showScreens(["planBearbeiten", "routineBearbeiten", "uebungen", "scheiben"], pages: 2)
+        showScreens(["planBearbeiten", "routineBearbeiten", "uebungen", "katalog", "scheiben"], pages: 2)
     }
 
-    func testWeitereBlaetter() { showScreens(["verwalten", "menge", "lebensmittel", "ziele", "mahlzeit", "gericht", "schaetzung", "barcode", "marker"], pages: 2) }
+    func testWeitereBlaetter() { showScreens(["verwalten", "menge", "lebensmittel", "ziele", "mahlzeit", "gericht", "schaetzung", "barcode", "marker", "altersverlauf"], pages: 2) }
 
     /// Blätter, die sich nur über einen Knopf öffnen.
     func testBlaetterHinterKnoepfen() {
@@ -50,6 +50,10 @@ final class UnterseitenTests: XCTestCase {
                     self.home(170, .sleep) { NachtView(entry: stand) }
                     self.home(170, .sleep) { WasserView(entry: stand) }
                 }
+                HStack {
+                    self.home(170, .stress) { EinWertView(entry: WertEntry(stand: stand, metric: .stress)) }
+                    self.home(170, .load) { TagesringeView(entry: stand) }
+                }
             }
             try draw("klein-\(name)") {
                 HStack(spacing: 14) {
@@ -74,7 +78,7 @@ final class UnterseitenTests: XCTestCase {
         try draw("live-aktivitaet") {
             ForEach([pause, lifting, done], id: \.self) { stand in
                 KraftAktivitaetAnsicht(title: "Ganzkörper A", start: start, stand: stand)
-                    .frame(width: 364).background(Theme.night).clipShape(.rect(cornerRadius: 26))
+                    .frame(width: 364).background(Theme.page).clipShape(.rect(cornerRadius: 26))
                 KraftKurz(stand: stand, isOver: false)
             }
         }

@@ -7,7 +7,7 @@ import WidgetKit
 /// Zustand der Uhr: letzter Stand vom iPhone, Ausgang zum iPhone, Wasser.
 @MainActor @Observable
 final class WatchModel {
-    enum Page: String, Hashable { case stand, energie, nacht, training, wasser }
+    enum Page: String, Hashable { case stand, energie, stress, nacht, training, wasser }
 
     private(set) var state: PhoneState?
     /// Wird beim Öffnen und beim Tageswechsel erneuert, damit veraltete Stände auffallen.

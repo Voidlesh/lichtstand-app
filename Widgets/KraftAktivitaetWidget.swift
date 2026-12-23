@@ -14,8 +14,8 @@ struct KraftAktivitaetWidget: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label(context.attributes.title, systemImage: "dumbbell.fill")
-                        .font(.footnote.weight(.semibold)).foregroundStyle(Theme.load).lineLimit(1).minimumScaleFactor(0.7)
+                    Label(context.attributes.title, systemImage: "figure.strengthtraining.traditional")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(Theme.strength).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     KraftDauer(start: context.attributes.start).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
@@ -23,18 +23,18 @@ struct KraftAktivitaetWidget: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: Theme.Space.s) {
                         KraftAktuell(stand: context.state, isOver: context.isStale)
-                        KraftBalken(stand: context.state, isOver: context.isStale)
+                        KraftBalken(stand: context.state)
                     }
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 }
             } compactLeading: {
-                Image(systemName: "dumbbell.fill").foregroundStyle(Theme.load).accessibilityLabel("Krafttraining")
+                Image(systemName: "figure.strengthtraining.traditional").foregroundStyle(Theme.strength).accessibilityLabel("Krafttraining")
             } compactTrailing: {
                 KraftKurz(stand: context.state, isOver: context.isStale)
             } minimal: {
                 KraftKurz(stand: context.state, isOver: context.isStale).font(.caption2)
             }
-            .keylineTint(Theme.load)
+            .keylineTint(Theme.strength)
         }
     }
 }

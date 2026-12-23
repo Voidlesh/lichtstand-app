@@ -7,40 +7,54 @@ struct VitalwerteView: View {
 
     var body: some View {
         let vitals = model.selected?.vitals ?? []
-        DetailPage(title: "Vitalwerte", glow: Theme.sleep) {
+        DetailPage(title: "Vitalwerte", look: .glow(Theme.sleep), about: [
+            "Verglichen wirst du mit dir selbst. Dein Bereich stammt aus deinen eigenen Messungen der letzten Wochen. Nur beim Sauerstoff gilt zusätzlich eine feste Grenze: Unter 92 % ist er immer auffällig.",
+            "Ein einzelner Ausreißer sagt wenig. Mehrere Tage außerhalb des Bereichs sind ein Anlass, genauer hinzusehen.",
+        ]) {
             if vitals.contains(where: { $0.value != nil || !$0.history.isEmpty }) {
-                summary(vitals)
-                ForEach(vitals) { (vital: VitalReport) in VitalCard(vital: vital, color: Theme.sleep, showsExplanation: true) }
-                MeaningSection(
-                    "Verglichen wirst du mit dir selbst. Dein Bereich stammt aus deinen eigenen Messungen der letzten Wochen. Nur beim Sauerstoff gilt zusätzlich eine feste Grenze: Unter 92 % ist er immer auffällig.",
-                    "Ein einzelner Ausreißer sagt wenig. Mehrere Tage außerhalb des Bereichs sind ein Anlass, genauer hinzusehen.",
-                    "Lichtstand ist kein Medizinprodukt und stellt keine Diagnosen. Bei Beschwerden wende dich an eine Ärztin oder einen Arzt.")
+                summary(VitalState(vitals))
+                VStack(spacing: Abstand.card) {
+                    ForEach(vitals) { (vital: VitalReport) in
+                        NavigationLink { VitalDetailView(kind: vital.kind) } label: { card(vital) }.buttonStyle(.card)
+                    }
+                }
+                Text("Lichtstand ist kein Medizinprodukt und stellt keine Diagnosen. Bei Beschwerden wende dich an eine Ärztin oder einen Arzt.")
+                    .font(.footnote).foregroundStyle(Theme.textFaint).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             } else {
                 EmptyNote(symbol: "heart", title: "Keine Vitalwerte", text: "Die Apple Watch misst sie vor allem nachts. Trage sie im Schlaf und prüfe in der Health-App, ob Lichtstand lesen darf.")
             }
         }
     }
 
-    private func summary(_ vitals: [VitalReport]) -> some View {
-        let judged = vitals.filter { $0.value != nil && $0.standing != .unknown }
-        let striking = judged.filter { $0.standing == .attention }, harmless = judged.filter { $0.standing == .okay }
-        let outside = striking + harmless
-        return VStack(spacing: Theme.Space.s) {
-            Text(headline(judged: judged.count, striking: striking.count, harmless: harmless.count))
-                .font(.pageTitle).foregroundStyle(Theme.text).multilineTextAlignment(.center)
-            if !outside.isEmpty {
-                Text(outside.map { "\($0.name) \($0.positionWord)" }.joined(separator: ", "))
-                    .font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity).padding(.vertical, Theme.Space.l)
-        .accessibilityElement(children: .combine)
+    private func card(_ vital: VitalReport) -> some View {
+        let band: ClosedRange<Double>? = if let low = vital.low, let high = vital.high, low <= high { low...high } else { nil }
+        return MetricCard(symbol: vital.kind.symbol, title: vital.shortName, value: vital.valueText, status: vital.statusText, standing: vital.standing,
+                          values: vital.history.map { Optional($0.value) }, band: band, color: vital.standing == .attention ? Theme.attention : Theme.sleep)
     }
 
-    private func headline(judged: Int, striking: Int, harmless: Int) -> String {
-        if judged == 0 { return "Dein Bereich entsteht noch" }
-        if striking > 0 { return "\(striking) von \(judged) auffällig" }
-        return harmless == 0 ? "Alles im gewohnten Bereich" : "Nichts auffällig"
+    private func summary(_ state: VitalState) -> some View {
+        VStack(spacing: Theme.Space.s) {
+            PageTitle(state.headline, alignment: .center)
+            if !state.outside.isEmpty {
+                Text(state.outside.map { "\($0.name) \($0.positionWord)" }.joined(separator: ", "))
+                    .font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, Theme.Space.s)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private extension VitalReport {
+    /// Einordnung für die Karte, ausgeschrieben.
+    var statusText: String {
+        guard let value else { return "Keine Messung" }
+        if let low, value < low { return "Unter deinem Bereich" }
+        if let high, value > high { return "Über deinem Bereich" }
+        switch standing {
+        case .attention: return "Niedrig"
+        case .good, .okay: return "Normaler Bereich"
+        case .unknown: return "Dein Bereich entsteht noch"
+        }
     }
 }

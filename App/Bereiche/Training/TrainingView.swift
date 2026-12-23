@@ -2,23 +2,31 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Hauptseite Training.
+/// Hauptseite Fitness.
 struct TrainingView: View {
     @Environment(AppModel.self) private var model
     @State private var flow = TrainingAblauf()
     @State private var day = DayKey.today
+    @State private var picksDay = false
+    @State private var page: Unterseite?
+
+    /// Seiten aus dem Menü oben rechts.
+    private enum Unterseite: Hashable { case exercises, routines, plans }
 
     var body: some View {
         @Bindable var flow = flow
         return NavigationStack {
-            ScrollView { content.padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xxl) }
+            TrainingSeite { content }
                 .refreshable { await model.refresh() }
                 .trainingScreen()
-                .toolbar { HauptToolbar() }
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { bar }
+                .navigationDestination(item: $page) { page in destination(page) }
         }
         .environment(flow)
         .fullScreenCover(item: $flow.running) { session in KraftView(session: session) }
         .sheet(item: $flow.entry) { preset in TrainingEintragenView(vorgabe: preset) }
+        .sheet(isPresented: $picksDay) { TrainingTagesauswahl(day: $day) }
         // Hängt an der ganzen Navigation, damit die Frage auch beim Start aus einer Unterseite erscheint.
         .alert("Es läuft noch ein Training", isPresented: conflictShown, presenting: flow.conflict) { start in
             Button("Weitermachen") { flow.resume(model) }
@@ -28,40 +36,61 @@ struct TrainingView: View {
         .onNewDay { previous in if day == previous { day = .today } }
     }
 
-    private var content: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.l) {
-            Text("Training").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            if case .failed(let reason) = model.phase {
-                EmptyNote(symbol: "exclamationmark.triangle", title: "Apple Health antwortet nicht", text: reason, actionTitle: "Erneut versuchen") { Task { await model.refresh() } }
-            }
-            if model.needsHealthAccess { TrainingHealthHinweis() }
-            if let open = model.openSession { TrainingWeitermachen(session: open) { flow.resume(model) } }
-            TrainingWochenleiste(day: $day)
-            TrainingTag(day: day)
-            TrainingPlanKarte(day: day)
-            TrainingRoutinen()
-            // Ohne Apple Health und ohne eigene Einträge bleiben die Auswertungen weg, statt drei leere Karten zu zeigen.
-            if !model.needsHealthAccess || model.output.training != nil { TrainingStandKarte(report: model.output.training) }
-            if !model.needsHealthAccess || !model.finishedSessions.isEmpty {
-                TrainingMuskelKarte(report: model.output.strength)
-                TrainingVolumenKarte(report: model.output.strength)
+    @ToolbarContentBuilder private var bar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) { Button("Tag wählen", systemImage: "calendar") { picksDay = true } }
+        ToolbarItem(placement: .topBarTrailing) {
+            MehrMenu {
+                Button("Übungen", systemImage: "figure.strengthtraining.traditional") { page = .exercises }
+                Button("Routinen", systemImage: "list.bullet.rectangle") { page = .routines }
+                Button("Pläne", systemImage: "calendar.badge.clock") { page = .plans }
+                Button("Training nachtragen", systemImage: "plus") { flow.entry = TrainingEintragVorgabe(day: min(day, .today)) }
             }
         }
+    }
+
+    @ViewBuilder private func destination(_ page: Unterseite) -> some View {
+        switch page { case .exercises: UebungenView(); case .routines: RoutinenView(); case .plans: PlaeneView() }
+    }
+
+    @ViewBuilder private var content: some View {
+        VStack(spacing: 14) {
+            PageTitle("Fitness", alignment: .center)
+            TrainingTagesleiste(day: $day)
+        }
+        .padding(.bottom, Theme.Space.s)
+        notes
+        let briefings = model.trainingBriefings(on: day)
+        if !briefings.isEmpty { HinweisStapel(briefings: briefings).id(day) }
+        TrainingPlanAbschnitt(day: day)
+        TrainingTag(day: day)
+        TrainingRoutinen()
+        // Ohne Apple Health und ohne eigene Einträge bleiben die Auswertungen weg, statt drei leere Karten zu zeigen.
+        if !model.needsHealthAccess || model.output.training != nil { TrainingStandKarte(report: model.output.training) }
+        if !model.needsHealthAccess || !model.finishedSessions.isEmpty {
+            TrainingMuskelKarte(report: model.output.strength)
+            TrainingVolumenKarte(report: model.output.strength)
+        }
+    }
+
+    @ViewBuilder private var notes: some View {
+        if let open = model.openSession { TrainingWeitermachen(session: open) { flow.resume(model) } }
+        if case .failed(let reason) = model.phase {
+            EmptyNote(symbol: "exclamationmark.triangle", title: "Apple Health antwortet nicht", text: reason, actionTitle: "Erneut versuchen") { Task { await model.refresh() } }
+        }
+        if model.needsHealthAccess { TrainingHealthHinweis() }
     }
 
     private var conflictShown: Binding<Bool> { Binding(get: { flow.conflict != nil }, set: { if !$0 { flow.conflict = nil } }) }
 }
 
-/// Dezenter Hinweis: Eigene Trainings gehen auch ohne Apple Health.
+/// Eigene Trainings gehen auch ohne Apple Health, die der Uhr nicht.
 private struct TrainingHealthHinweis: View {
     @Environment(AppModel.self) private var model
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Trainings von deiner Uhr erscheinen hier, sobald Lichtstand Apple Health lesen darf.")
-                .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
-            Button("Zugriff erlauben") { Task { await model.requestHealthAccess() } }
-                .buttonStyle(TextButtonStyle(alignment: .leading)).font(.footnote.weight(.semibold)).foregroundStyle(Theme.load)
+        Button { Task { await model.requestHealthAccess() } } label: {
+            TrainingZeile(symbol: "heart.fill", title: "Zugriff erlauben", detail: "Dann erscheinen hier auch die Trainings deiner Uhr.") { TrainingPfeil() }.glassCard()
         }
+        .buttonStyle(.card)
     }
 }
 
@@ -69,103 +98,83 @@ private struct TrainingHealthHinweis: View {
 private struct TrainingWeitermachen: View {
     let session: StrengthSession, resume: () -> Void
     private var sets: [StrengthSet] { session.blocks.flatMap(\.sets) }
+    private var done: Int { sets.filter(\.done).count }
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(session.title).font(.sectionTitle).foregroundStyle(Theme.text)
-                Spacer()
-                Text(session.start, style: .timer).font(.body.monospacedDigit()).foregroundStyle(Theme.load).multilineTextAlignment(.trailing).frame(maxWidth: 90, alignment: .trailing)
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            HStack(spacing: 14) {
+                MiniRing(sets.isEmpty ? 0 : Double(done) / Double(sets.count), color: Theme.strength).frame(width: 44, height: 44)
+                    .overlay { Image(systemName: "figure.strengthtraining.traditional").foregroundStyle(Theme.strength).font(.system(size: 18)).accessibilityHidden(true) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Läuft gerade").font(.footnote.weight(.semibold)).foregroundStyle(Theme.strength)
+                    Text(session.title).font(.headline).foregroundStyle(Theme.text)
+                    Text("\(done) von \(TrainingText.count(sets.count, "Satz", "Sätzen")) erledigt").font(.footnote).foregroundStyle(Theme.textSoft)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(session.start, style: .timer).scaledFigure(20, relativeTo: .headline).foregroundStyle(Theme.text).multilineTextAlignment(.trailing).frame(maxWidth: 96, alignment: .trailing)
             }
-            Text("Läuft noch, \(sets.filter(\.done).count) von \(TrainingText.count(sets.count, "Satz", "Sätzen")) erledigt.").font(.subheadline).foregroundStyle(Theme.textSoft)
             TrainingHauptknopf("Weitermachen", symbol: "play.fill", action: resume)
         }
-        .glassCard()
+        .glassCard(featured: true)
     }
 }
 
-// MARK: Woche
+// MARK: Tage
 
-/// Wischbare Wochen. Jeder Tag zeigt, ob etwas geplant, erledigt oder Ruhe ist.
-/// Überschrift, Pfeile und Streifen hängen alle an `week`. Es startet leer, weil `scrollPosition(id:)` einen Startwert nicht übernimmt.
-private struct TrainingWochenleiste: View {
+/// Wischbare Tage. Der Tag in der Mitte ist gewählt: durch Antippen oder sobald die Leiste nach dem Wischen steht.
+private struct TrainingTagesleiste: View {
     @Binding var day: DayKey
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var week: DayKey?
+    @Environment(\.accessibilityVoiceOverEnabled) private var isSpoken
+    /// Startet leer, weil `scrollPosition(id:)` einen Startwert nicht übernimmt.
+    @State private var centered: DayKey?
 
-    private static let weeksBefore = 52, weeksAfter = 26
-    private let mondays: [DayKey] = {
-        let monday = DayKey.today.trainingMonday
-        return (-Self.weeksBefore...Self.weeksAfter).map { monday.adding($0 * 7) }
-    }()
-    /// Anteil der Strecke, an dem die laufende Woche steht.
-    private let currentPlace = UnitPoint(x: Double(Self.weeksBefore) / Double(Self.weeksBefore + Self.weeksAfter), y: 0.5)
+    /// Gleich viele Tage vor und nach heute, damit die Mitte der Leiste beim Öffnen heute ist.
+    static let days: [DayKey] = { let today = DayKey.today; return (-364...364).map { today.adding($0) } }()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            HStack(spacing: 0) {
-                Text(title).font(.sectionTitle).foregroundStyle(Theme.text)
-                Spacer()
-                if day != .today || week != DayKey.today.trainingMonday { Button("Heute") { day = .today; show(DayKey.today.trainingMonday) }.buttonStyle(TextButtonStyle()).font(.subheadline).foregroundStyle(Theme.load).padding(.trailing, Theme.Space.s) }
-                step("chevron.left", label: "Vorige Woche", by: -7)
-                step("chevron.right", label: "Nächste Woche", by: 7)
-            }
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: 0) { ForEach(mondays) { monday in TrainingWoche(monday: monday, day: $day).containerRelativeFrame(.horizontal).id(monday) } }
-                    .scrollTargetLayout()
-            }
-            .scrollTargetBehavior(.paging).scrollPosition(id: $week).defaultScrollAnchor(currentPlace).scrollIndicators(.hidden)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .onAppear { if week == nil { week = day.trainingMonday } }
-        .onChange(of: day) { _, new in if week != new.trainingMonday { show(new.trainingMonday) } }
+        GeometryReader { geo in strip(margin: max(0, (geo.size.width - TrainingTagKapsel.width) / 2)) }
+            .frame(height: TrainingTagKapsel.height)
+            .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.15), .init(color: .black, location: 0.85), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing) }
+            .padding(.horizontal, -Theme.Space.l)
+            .sensoryFeedback(.selection, trigger: day)
+            .onAppear { if centered == nil { centered = day } }
+            .onChange(of: day) { _, new in if centered != new { withAnimation(reduceMotion ? nil : .smooth) { centered = new } } }
     }
 
-    private var title: String {
-        let week = self.week ?? day.trainingMonday
-        switch week.days(since: DayKey.today.trainingMonday) {
-        case 0: return "Diese Woche"
-        case -7: return "Letzte Woche"
-        case 7: return "Nächste Woche"
-        default: return "\(TrainingText.shortDate(week.start())) bis \(TrainingText.shortDate(week.adding(6).start()))"
-        }
-    }
-    private func show(_ monday: DayKey) { withAnimation(reduceMotion ? nil : .smooth) { week = monday } }
-    private func step(_ symbol: String, label: String, by days: Int) -> some View {
-        let target = (week ?? day.trainingMonday).adding(days)
-        return Button { show(target) } label: { Image(systemName: symbol).frame(width: 44, height: 44).contentShape(.rect) }
-            .accessibilityLabel(label).disabled(!mondays.contains(target))
-    }
-}
-
-private struct TrainingWoche: View {
-    let monday: DayKey
-    @Binding var day: DayKey
-    var body: some View {
-        HStack(spacing: Theme.Space.xs) {
-            ForEach(0..<7, id: \.self) { offset in
-                let item = monday.adding(offset)
-                TrainingTagZelle(day: item, isSelected: item == day) { day = item }
+    private func strip(margin: CGFloat) -> some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 9) {
+                ForEach(Self.days) { item in TrainingTagKapsel(day: item, isSelected: item == day) { day = item }.id(item) }
             }
+            .scrollTargetLayout()
+        }
+        .scrollIndicators(.hidden)
+        .contentMargins(.horizontal, margin, for: .scrollContent)
+        .scrollTargetBehavior(.viewAligned(limitBehavior: .never))
+        .scrollPosition(id: $centered, anchor: .center)
+        .defaultScrollAnchor(.center)
+        .onScrollPhaseChange { _, phase in
+            // VoiceOver verschiebt die Leiste beim Vorlesen, dort wählt nur das Antippen.
+            if phase == .idle, !isSpoken, let centered, centered != day { day = centered }
         }
     }
 }
 
-private struct TrainingTagZelle: View {
+/// Ein Tag: Wochentag, Zahl und was geplant oder erledigt ist. Darüber ein Strich, beim gewählten Tag das Dreieck.
+private struct TrainingTagKapsel: View {
+    static let width: CGFloat = 47, height: CGFloat = 107
     @Environment(AppModel.self) private var model
     let day: DayKey, isSelected: Bool, select: () -> Void
 
-    private enum Mark { case done(String), planned(String), missed(String), rest, none }
+    private enum Mark { case done(WorkoutKind), planned(WorkoutKind), missed(WorkoutKind), rest, open }
 
     var body: some View {
         let mark = self.mark
         return Button(action: select) {
-            VStack(spacing: Theme.Space.xs) {
-                Text(TrainingText.weekdaysShort[day.trainingWeekday - 1]).font(.caption).foregroundStyle(Theme.textFaint)
-                window(mark)
-                Text("\(day.day)").font(.footnote.weight(day == .today ? .bold : .regular).monospacedDigit()).foregroundStyle(day == .today ? Theme.load : Theme.textSoft)
+            VStack(spacing: 0) {
+                pointer.frame(height: 18, alignment: .top)
+                capsule(mark)
             }
-            .frame(maxWidth: .infinity).padding(.vertical, Theme.Space.s)
-            .background(RoundedRectangle(cornerRadius: Theme.Radius.small).fill(isSelected ? Theme.cardStrong : Color.clear))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -174,26 +183,42 @@ private struct TrainingTagZelle: View {
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
-    private var mark: Mark {
-        let units = model.plannedUnits(on: day), activities = model.trainingActivities(on: day), completed = model.completedUnits(on: day)
-        if let first = activities.first { return .done(first.kind.symbol) }
-        if let unit = units.first(where: { !completed.contains($0.id) }) { return day < .today ? .missed(unit.kind.symbol) : .planned(unit.kind.symbol) }
-        if let unit = units.first { return .done(unit.kind.symbol) }
-        // Ruhetag: im Plan frei, oder vergangen ohne Training.
-        return day < .today || model.activePlan?.weekIndex(for: day) != nil ? .rest : .none
+    @ViewBuilder private var pointer: some View {
+        if isSelected {
+            Image(systemName: "triangle.fill").resizable().frame(width: 10, height: 8).rotationEffect(.degrees(180)).foregroundStyle(Ramp.load.end)
+        } else {
+            Capsule().fill(Theme.textFaint.opacity(0.4)).frame(width: 1, height: 8)
+        }
     }
 
-    private func window(_ mark: Mark) -> some View {
-        ZStack {
-            switch mark {
-            case .done(let symbol): Circle().fill(Theme.load); Image(systemName: symbol).foregroundStyle(Theme.onAccent)
-            case .planned(let symbol): Circle().strokeBorder(Theme.load, lineWidth: 1.5); Image(systemName: symbol).foregroundStyle(Theme.load)
-            case .missed(let symbol): Circle().strokeBorder(Theme.textFaint, style: StrokeStyle(lineWidth: 1, dash: [3, 3])); Image(systemName: symbol).foregroundStyle(Theme.textFaint)
-            case .rest: Circle().fill(Theme.card); Image(systemName: "moon.zzz").foregroundStyle(Theme.textFaint)
-            case .none: Circle().fill(Theme.card)
-            }
+    private func capsule(_ mark: Mark) -> some View {
+        VStack(spacing: 3) {
+            Text(TrainingText.weekdaysShort[day.trainingWeekday - 1].prefix(1)).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.textFaint)
+            Text("\(day.day)").font(.system(size: 15.5, weight: .semibold).monospacedDigit()).foregroundStyle(numberColor).padding(.bottom, 3)
+            ActivityDot(dot(mark))
         }
-        .font(.caption).dynamicTypeSize(...DynamicTypeSize.xLarge).frame(width: 32, height: 42)
+        .frame(width: Self.width, height: 89)
+        .background(Theme.cardStrong, in: .rect(cornerRadius: 24, style: .continuous))
+    }
+
+    private var numberColor: Color { day == .today ? Theme.today : day < .today ? Theme.text : Theme.textSoft }
+
+    private var mark: Mark {
+        let units = model.plannedUnits(on: day), activities = model.trainingActivities(on: day), completed = model.completedUnits(on: day)
+        if let first = activities.first { return .done(first.kind) }
+        if let unit = units.first(where: { !completed.contains($0.id) }) { return day < .today ? .missed(unit.kind) : .planned(unit.kind) }
+        if let unit = units.first { return .done(unit.kind) }
+        // Ruhetag: im Plan frei, oder vergangen ohne Training.
+        return day < .today || model.activePlan?.weekIndex(for: day) != nil ? .rest : .open
+    }
+
+    private func dot(_ mark: Mark) -> ActivityDot.State {
+        switch mark {
+        case .done(let kind): .done(symbol: kind.trainingSymbol, color: kind.trainingColor)
+        case .planned(let kind): .planned(symbol: kind.trainingSymbol, color: kind.trainingColor)
+        case .missed(let kind): .missed(symbol: kind.trainingSymbol)
+        case .rest, .open: day > .today ? .plannedRest : .rest
+        }
     }
 
     private func spoken(_ mark: Mark) -> String {
@@ -202,14 +227,73 @@ private struct TrainingTagZelle: View {
         case .planned: "Training geplant"
         case .missed: "geplant, noch offen"
         case .rest: "Ruhetag"
-        case .none: "nichts geplant"
+        case .open: "nichts geplant"
         }
+    }
+}
+
+/// Kalender hinter dem Knopf oben links.
+private struct TrainingTagesauswahl: View {
+    @Binding var day: DayKey
+    @Environment(\.dismiss) private var dismiss
+
+    private var range: ClosedRange<Date> {
+        let days = TrainingTagesleiste.days, today = Date()
+        return (days.first?.start() ?? today)...(days.last?.start() ?? today)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                DatePicker("Tag", selection: Binding(get: { day.start() }, set: { day = DayKey($0); dismiss() }), in: range, displayedComponents: .date)
+                    .datePickerStyle(.graphical).labelsHidden().environment(\.locale, TrainingText.german).tint(Theme.accent).padding(.horizontal, Theme.Space.l)
+            }
+            .navigationTitle("Tag wählen").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Heute") { day = .today; dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+// MARK: Plan
+
+/// Laufender Plan mit dem Fortschritt der Woche, in der der gewählte Tag liegt.
+private struct TrainingPlanAbschnitt: View {
+    @Environment(AppModel.self) private var model
+    let day: DayKey
+
+    var body: some View {
+        TrainingAbschnitt("Trainingspläne") {
+            NavigationLink { PlaeneView() } label: { LinkText("Alle anzeigen") }
+        } content: {
+            if let plan = model.activePlan {
+                NavigationLink { PlanDetailView(planID: plan.id) } label: { PlanKarte(plan: plan, day: day) }.buttonStyle(.card)
+            } else {
+                NavigationLink { PlaeneView() } label: { choose }.buttonStyle(.card)
+            }
+        }
+    }
+
+    private var choose: some View {
+        HStack(spacing: 15) {
+            SegmentRing(done: 0, total: 3, symbol: "calendar", color: Theme.accent).frame(width: 44, height: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Plan wählen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text("Er sagt dir, was wann dran ist.").font(.footnote).foregroundStyle(Theme.textSoft)
+            }
+            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+            TrainingPfeil()
+        }
+        .glassCard()
     }
 }
 
 // MARK: Tag
 
-/// Hinweise, geplante Einheiten und Aktivitäten des gewählten Tages.
+/// Geplante Einheiten und Aktivitäten des gewählten Tages.
 private struct TrainingTag: View {
     @Environment(AppModel.self) private var model
     @Environment(TrainingAblauf.self) private var flow
@@ -217,111 +301,161 @@ private struct TrainingTag: View {
 
     var body: some View {
         let units = model.plannedUnits(on: day), activities = model.trainingActivities(on: day), completed = model.completedUnits(on: day)
-        SectionHeader(TrainingText.day(day)) {
-            if day <= .today { Button("Eintragen", systemImage: "plus") { flow.entry = TrainingEintragVorgabe(day: day) } }
-        }
-        ForEach((model.report(day)?.briefings ?? []).filter { $0.topic == .training || $0.topic == .load }) { hint in
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Text(hint.title).font(.headline).foregroundStyle(Theme.text)
-                Text(hint.text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+        TrainingAbschnitt(title) { trailing } content: {
+            if let plan = model.activePlan { ForEach(units) { unit in planned(unit, plan: plan, isCompleted: completed.contains(unit.id)) } }
+            ForEach(activities) { workout in
+                NavigationLink { TrainingDetailView(workout: workout) } label: { TrainingAktivitaet(workout: workout) }.buttonStyle(.card)
             }
-            .glassCard().accessibilityElement(children: .combine)
+            if units.isEmpty, activities.isEmpty { rest }
         }
-        if let plan = model.activePlan { ForEach(units) { unit in planned(unit, plan: plan, isCompleted: completed.contains(unit.id)) } }
-        ForEach(activities) { workout in
-            NavigationLink { TrainingDetailView(workout: workout) } label: {
-                TrainingZeile(symbol: workout.kind.symbol, title: workout.title ?? workout.kind.name, detail: detail(workout)) { TrainingPfeil() }.glassCard()
-            }
-            .buttonStyle(.plain)
-        }
-        if units.isEmpty, activities.isEmpty { empty }
     }
 
-    @ViewBuilder private var empty: some View {
-        if day > .today {
-            EmptyNote(symbol: "moon.zzz", title: "Nichts geplant", text: "An diesem Tag steht keine Einheit in deinem Plan.")
-        } else {
-            EmptyNote(symbol: "figure.cooldown", title: "Kein Training", text: "Ohne Uhr trainiert? Trag Dauer und Anstrengung ein, dann zählt es zu deiner Belastung.",
-                      actionTitle: "Training eintragen") { flow.entry = TrainingEintragVorgabe(day: day) }
+    private var title: String {
+        if day == .today { return "Heutige Aktivität" }
+        return day == DayKey.today.adding(-1) || day == DayKey.today.adding(1) ? TrainingText.day(day) : TrainingText.shortDay(day)
+    }
+
+    private var trailing: some View {
+        HStack(spacing: 2) {
+            if day == .today { WetterKapsel() }
+            if day <= .today {
+                Button { flow.entry = TrainingEintragVorgabe(day: day) } label: { TrainingPlus() }.accessibilityLabel("Training eintragen").padding(.trailing, -5)
+            }
         }
+    }
+
+    private var restTitle: String {
+        if day < .today || model.activePlan?.weekIndex(for: day) != nil { return "Ruhetag" }
+        return day == .today ? "Noch kein Training" : "Nichts geplant"
+    }
+
+    /// Kein Training: gestrichelt, weil der Tag noch Platz hat.
+    private var rest: some View {
+        HStack(spacing: 14) {
+            ActivityDot(day > .today ? .plannedRest : .rest, size: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(restTitle).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
+                if day <= .today { Text("Ohne Uhr trainiert? Trag es über das Plus ein.").font(.footnote).foregroundStyle(Theme.textFaint) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(Theme.Space.l).frame(minHeight: 84)
+        .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1, dash: [5, 4])) }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func look(_ kind: WorkoutKind, isCompleted: Bool) -> (dot: ActivityDot.State, word: String, color: Color) {
+        let color = kind.trainingColor, symbol = kind.trainingSymbol
+        if isCompleted { return (.done(symbol: symbol, color: color), "Erledigt", Theme.good) }
+        if day < .today { return (.missed(symbol: symbol), "Offen", Theme.textSoft) }
+        return (.planned(symbol: symbol, color: color), "Geplant", color)
     }
 
     private func planned(_ unit: PlannedWorkout, plan: TrainingPlan, isCompleted: Bool) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            TrainingZeile(symbol: unit.kind.symbol, title: unit.title, detail: TrainingText.joined([isCompleted ? "Erledigt" : "Geplant", Format.duration(Double(unit.targetMinutes))])) { PlanHaken(unit: unit, planID: plan.id, isCompleted: isCompleted) }
+        let look = self.look(unit.kind, isCompleted: isCompleted)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                ActivityDot(look.dot, size: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(look.word).font(.footnote.weight(.semibold)).foregroundStyle(look.color)
+                    Text(unit.title).font(.headline).foregroundStyle(Theme.text)
+                    Text(Format.duration(Double(unit.targetMinutes))).font(.footnote).foregroundStyle(Theme.textSoft)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                PlanHaken(unit: unit, planID: plan.id, isCompleted: isCompleted)
+            }
             if !isCompleted, day <= .today || unit.kind.isStrength {
                 TrainingHauptknopf(unit.kind.isStrength ? "Starten" : "Eintragen", symbol: unit.kind.isStrength ? "play.fill" : "plus") { flow.start(unit, plan: plan, day: day, model: model) }
             }
         }
         .glassCard()
     }
-
-    private func detail(_ workout: Workout) -> String {
-        var parts = ["\(Format.time(workout.start)) Uhr", Format.duration(workout.minutes)]
-        if let average = workout.averageHeartRate { parts.append("Puls \(Format.number(average))") }
-        if let effort = workout.effort { parts.append("Anstrengung \(Format.number(effort))") }
-        return TrainingText.joined(parts)
-    }
 }
 
-// MARK: Plan und Routinen
-
-private struct TrainingPlanKarte: View {
-    @Environment(AppModel.self) private var model
-    let day: DayKey
+/// Aktivität als Karte: Sportart, Titel, Zeit und die drei wichtigsten Werte.
+private struct TrainingAktivitaet: View {
+    let workout: Workout
 
     var body: some View {
-        SectionHeader("Plan") { NavigationLink("Alle Pläne") { PlaeneView() } }
-        if let plan = model.activePlan {
-            NavigationLink { PlanDetailView(planID: plan.id) } label: { card(plan) }.buttonStyle(.plain)
-        } else {
-            VStack(spacing: Theme.Space.s) {
-                Text("Kein aktiver Plan").font(.headline).foregroundStyle(Theme.text)
-                Text("Ein Plan sagt dir, was wann dran ist, und zeigt deinen Fortschritt.").font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
-                NavigationLink("Plan wählen") { PlaeneView() }.buttonStyle(.glass).controlSize(.large)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                TrainingSymbol(workout.kind.trainingSymbol, color: workout.kind.trainingColor, size: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(workout.title ?? workout.kind.name).font(.headline).foregroundStyle(Theme.text)
+                    Text("\(Format.time(workout.start)) bis \(Format.time(workout.end)) Uhr").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
+                }
+                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                TrainingPfeil()
             }
-            .frame(maxWidth: .infinity).glassCard(padding: Theme.Space.xl)
-        }
-    }
-
-    private func card(_ plan: TrainingPlan) -> some View {
-        let index = plan.weekIndex(for: day), week = index.map { plan.weeks[$0] } ?? [], completed = model.completedUnits(in: plan), done = week.filter { completed.contains($0.id) }.count
-        return VStack(alignment: .leading, spacing: Theme.Space.m) {
-            HStack { Text(plan.name).font(.headline).foregroundStyle(Theme.text); Spacer(); TrainingPfeil() }
-            if let index {
-                ValueLine("Woche \(index + 1) von \(plan.weeks.count)", week.isEmpty ? "Ruhewoche" : "\(done) von \(week.count) erledigt", color: Theme.textSoft).font(.subheadline)
-                LevelBar(value: week.isEmpty ? 0 : Double(done) / Double(week.count), color: Theme.load)
-            } else {
-                Text(day < plan.start ? "Beginnt am \(TrainingText.fullDate(plan.start.start()))." : "Der Plan ging bis \(TrainingText.fullDate(plan.trainingLastDay.start())). Tippe, um ihn zu beenden.")
-                    .font(.subheadline).foregroundStyle(Theme.textSoft)
-            }
+            TrainingWerte(values: values)
         }
         .glassCard().accessibilityElement(children: .combine)
     }
+
+    private var values: [TrainingWerte.Wert] {
+        [TrainingWerte.Wert("Dauer", Format.duration(workout.minutes)), value("Puls", workout.averageHeartRate, unit: "S/min"), value("Anstrengung", workout.effort, unit: "von 10")]
+    }
+
+    private func value(_ label: String, _ number: Double?, unit: String) -> TrainingWerte.Wert {
+        guard let number else { return TrainingWerte.Wert(label, "–") }
+        return TrainingWerte.Wert(label, Format.number(number), unit: unit)
+    }
 }
+
+// MARK: Routinen
 
 private struct TrainingRoutinen: View {
     @Environment(AppModel.self) private var model
     @Environment(TrainingAblauf.self) private var flow
 
     var body: some View {
-        SectionHeader("Routinen") { NavigationLink("Verwalten") { RoutinenView() } }
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            ForEach(model.data.routines) { routine in
-                button(routine.name, detail: routine.blocks.map { model.exerciseName($0.exerciseID) }.joined(separator: ", "), symbol: "dumbbell.fill") {
-                    flow.start(TrainingStart(title: routine.name, routineID: routine.id), model: model)
+        TrainingAbschnitt("Routinen") {
+            NavigationLink { RoutinenView() } label: { LinkText("Verwalten") }
+        } content: {
+            TrainingKacheln {
+                ForEach(model.data.routines) { routine in
+                    tile(routine.name, detail: detail(routine), symbol: "figure.strengthtraining.traditional", color: Theme.strength) {
+                        flow.start(TrainingStart(title: routine.name, routineID: routine.id), model: model)
+                    }
                 }
-                Divider().overlay(Theme.line)
+                tile("Freies Training", detail: "Ohne Vorlage", symbol: "plus", color: Theme.accent) { flow.start(TrainingStart(title: "Freies Training"), model: model) }
             }
-            button("Freies Training", detail: "Ohne Vorlage, Übungen kommen unterwegs dazu", symbol: "plus") { flow.start(TrainingStart(title: "Freies Training"), model: model) }
         }
-        .glassCard()
     }
 
-    private func button(_ title: String, detail: String, symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            TrainingZeile(symbol: symbol, title: title, detail: detail, detailLines: 2) { Image(systemName: "play.fill").foregroundStyle(Theme.load).accessibilityHidden(true) }
+    private func detail(_ routine: Routine) -> String {
+        let sets = routine.blocks.reduce(0) { $0 + $1.sets.count }
+        return "\(TrainingText.count(routine.blocks.count, "Übung", "Übungen")), \(TrainingText.count(sets, "Satz", "Sätze"))"
+    }
+
+    private func tile(_ title: String, detail: String, symbol: String, color: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) { RoutineKachel(title: title, detail: detail, symbol: symbol, color: color) }
+            .buttonStyle(.card).accessibilityLabel("\(title) starten").accessibilityValue(detail)
+    }
+}
+
+private struct RoutineKachel: View {
+    let title: String, detail: String, symbol: String, color: Color
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            HStack {
+                TrainingSymbol(symbol, color: color)
+                Spacer()
+                Image(systemName: "play.fill").font(.system(size: 13)).foregroundStyle(Theme.text).frame(width: 33, height: 33).background(Theme.cardStrong, in: .circle)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                name.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text(detail).font(.footnote).foregroundStyle(Theme.textSoft).lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.75)
+            }
+            .multilineTextAlignment(.leading)
         }
-        .buttonStyle(.plain).accessibilityHint("Startet das Training")
+        .glassCard(padding: 14)
+    }
+
+    /// Immer zwei Zeilen hoch, damit alle Kacheln gleich groß sind.
+    @ViewBuilder private var name: some View {
+        if typeSize.isAccessibilitySize { Text(title) } else { Text(title).lineLimit(2, reservesSpace: true) }
     }
 }

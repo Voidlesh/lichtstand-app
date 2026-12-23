@@ -26,16 +26,30 @@ extension VitalReport {
         default: Format.number(plottedValue)
         }
     }
-    /// Kurzform für die Liste auf der Startseite.
-    var shortName: String {
+    var shortName: String { kind.title }
+    var valueText: String { value.map { text($0) } ?? "–" }
+    /// Kürzeste Form für die Säulen der Übersicht.
+    var tinyName: String {
         switch kind {
-        case .hrv: "Variabilität (HRV)"
+        case .restingHeartRate: "Ruhepuls"
+        case .hrv: "HRV"
+        case .respiratoryRate: "Atmung"
         case .oxygenSaturation: "Sauerstoff"
-        case .wristTemperature: "Temperatur"
-        default: name
+        case .wristTemperature: "Temp."
+        case .sleepDuration: "Schlaf"
         }
     }
-    var valueText: String { value.map { text($0) } ?? "–" }
+    /// Wert ohne lange Einheit, passend zu `tinyName`.
+    var compactValue: String {
+        guard let value else { return "–" }
+        switch kind {
+        case .sleepDuration: let m = Int(value.rounded()); return String(format: "%d:%02d", m / 60, m % 60)
+        case .oxygenSaturation: return "\(Format.number(plotted(value))) %"
+        case .wristTemperature: return "\(Format.number(value, digits: 1))°"
+        case .respiratoryRate: return Format.number(value, digits: 1)
+        case .restingHeartRate, .hrv: return Format.number(value)
+        }
+    }
 
     /// Lage in Worten, passend zur Bewertung aus dem Rechenkern.
     var positionWord: String {
@@ -79,10 +93,53 @@ extension VitalReport {
     }
 }
 
-/// Karte eines Vitalwerts: 30 Tage gegen den persönlichen Bereich.
+/// Seite eines Vitalwerts: 30 Tage gegen den persönlichen Bereich.
+struct VitalDetailView: View {
+    let kind: VitalReport.Kind
+    @Environment(AppModel.self) private var model
+
+    private var color: Color { kind == .hrv || kind == .restingHeartRate ? Theme.recovery : Theme.sleep }
+
+    var body: some View {
+        let vital = model.selected?.vitals.first { $0.kind == kind }
+        DetailPage(title: kind.title, look: .glow(color)) {
+            if let vital, vital.value != nil || !vital.history.isEmpty {
+                VitalCard(vital: vital, color: color)
+                Text(vital.explanation).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.textSoft)
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                EmptyNote(symbol: kind.symbol, title: "Keine Messung", text: "Die Apple Watch misst diesen Wert vor allem nachts. Trage sie im Schlaf.")
+            }
+        }
+    }
+}
+
+extension VitalReport.Kind {
+    var title: String {
+        switch self {
+        case .restingHeartRate: "Ruhepuls"
+        case .hrv: "Variabilität (HRV)"
+        case .respiratoryRate: "Atemfrequenz"
+        case .oxygenSaturation: "Sauerstoff"
+        case .wristTemperature: "Temperatur"
+        case .sleepDuration: "Schlafdauer"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .restingHeartRate: "heart.fill"
+        case .hrv: "waveform.path.ecg"
+        case .respiratoryRate: "wind"
+        case .oxygenSaturation: "drop.fill"
+        case .wristTemperature: "thermometer.medium"
+        case .sleepDuration: "bed.double.fill"
+        }
+    }
+}
+
+/// Karte eines Vitalwerts mit Diagramm und Bereich.
 struct VitalCard: View {
     let vital: VitalReport, color: Color
-    var showsExplanation = false
     @State private var selection: Date?
 
     var body: some View {
@@ -96,9 +153,6 @@ struct VitalCard: View {
             } else {
                 Text("Dein persönlicher Bereich entsteht, sobald genug Messungen da sind.").font(.footnote).foregroundStyle(Theme.textSoft)
             }
-            if showsExplanation {
-                Text(vital.explanation).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
-            }
         }
         .glassCard()
     }
@@ -107,16 +161,7 @@ struct VitalCard: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text(vital.name).font(.headline).foregroundStyle(Theme.text)
-                Spacer()
-                NavigationLink { VerlaufView(metric: vital.trend) } label: {
-                    HStack(spacing: Theme.Space.xs) { Text("Mehr"); Image(systemName: "chevron.right").font(.caption.weight(.semibold)) }
-                        .font(.subheadline).foregroundStyle(Theme.textSoft)
-                        .frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).accessibilityLabel("Längeren Verlauf öffnen: \(vital.name)")
-            }
+            SectionHeader("Letzte 30 Tage") { TrendLink(metric: vital.trend) }.padding(.bottom, Theme.Space.s)
             Text(picked.map { vital.text($0.value) } ?? vital.valueText)
                 .scaledFigure(28, relativeTo: .title).foregroundStyle(Theme.text).contentTransition(.numericText())
             Text(picked.map { HeuteText.shortDay($0.date) } ?? vital.positionWord)
@@ -166,7 +211,7 @@ struct VitalCard: View {
                 }
             }
         }
-        .frame(height: 150)
+        .frame(height: 190)
         .sensoryFeedback(.selection, trigger: pick?.date)
         .chartSummary("\(vital.name), Verlauf über 30 Tage. Aktuell \(vital.valueText), \(vital.positionWord). \(vital.rangeText ?? "")")
     }

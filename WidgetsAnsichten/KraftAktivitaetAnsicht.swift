@@ -28,43 +28,54 @@ struct KraftCountdown: View {
     }
 }
 
-/// Übung und Satz, daneben die Pause.
+/// Ring, der mit der Pause abläuft. Bewegt wird er vom System.
+struct KraftPausenring: View {
+    let rest: ClosedRange<Date>
+    var body: some View {
+        ProgressView(timerInterval: rest, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+            .progressViewStyle(.circular).tint(Theme.strength).accessibilityHidden(true)
+    }
+}
+
+/// Übung und Satz, daneben die Pause als große Zahl mit Ring.
 struct KraftAktuell: View {
     let stand: KraftStand, isOver: Bool
 
     var body: some View {
         HStack(alignment: .center, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(stand.exerciseText).font(.sectionTitle).foregroundStyle(Theme.text).lineLimit(2).minimumScaleFactor(0.7)
-                if let text = stand.setText { Text(text).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.textSoft).lineLimit(1) }
+                Text(stand.exerciseText).font(.headline).foregroundStyle(Theme.text).lineLimit(2).minimumScaleFactor(0.7)
+                if let text = stand.setText { Text(text).font(.subheadline.weight(.medium).monospacedDigit()).foregroundStyle(Theme.textSoft).lineLimit(1) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let rest = stand.runningRest(isOver: isOver) {
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text("Pause").font(.caption).foregroundStyle(Theme.textSoft)
-                    KraftCountdown(rest: rest).font(.figure(34)).foregroundStyle(Theme.load).minimumScaleFactor(0.6)
-                }
-                .frame(width: 104, alignment: .trailing)
+                KraftCountdown(rest: rest).font(.figure(36)).foregroundStyle(Theme.text).minimumScaleFactor(0.6).frame(width: 92, alignment: .trailing)
+                KraftPausenring(rest: rest).frame(width: 40, height: 40)
             } else if stand.rest != nil {
-                Text("Pause vorbei").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.load).lineLimit(1).minimumScaleFactor(0.7)
+                Text("Pause vorbei").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.strength).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
         .accessibilityElement(children: .combine)
     }
 }
 
-/// Balken: in der Pause die Restzeit, sonst die erledigten Sätze.
+/// Erledigte Sätze als Balken mit Zahl.
 struct KraftBalken: View {
-    let stand: KraftStand, isOver: Bool
+    let stand: KraftStand
 
     var body: some View {
-        if let rest = stand.runningRest(isOver: isOver) {
-            ProgressView(timerInterval: rest, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
-                .progressViewStyle(.linear).tint(Theme.load).accessibilityHidden(true)
-        } else {
-            LevelBar(value: stand.fraction, color: Theme.load)
+        HStack(spacing: Theme.Space.m) {
+            LevelBar(value: stand.fraction, color: Theme.good, height: 6)
+            Text("\(stand.doneSets) / \(stand.totalSets)").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.textSoft).lineLimit(1)
+                .accessibilityLabel("\(stand.doneSets) von \(stand.totalSets) Sätzen erledigt")
         }
     }
+}
+
+/// Zeichen der Einheit im Kreis.
+struct KraftZeichen: View {
+    let size: CGFloat
+    var body: some View { ActivityDot(.done(symbol: "figure.strengthtraining.traditional", color: Theme.strength), size: size) }
 }
 
 /// Sperrbildschirm und Banner.
@@ -73,16 +84,16 @@ struct KraftAktivitaetAnsicht: View {
     var isOver = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: Theme.Space.s) {
-                Image(systemName: "dumbbell.fill").foregroundStyle(Theme.load).accessibilityHidden(true)
-                Text(title).foregroundStyle(Theme.text).lineLimit(1)
+                KraftZeichen(size: 24)
+                Text(title).foregroundStyle(Theme.strength).lineLimit(1)
                 Spacer(minLength: Theme.Space.s)
                 KraftDauer(start: start).foregroundStyle(Theme.textSoft).frame(width: 74, alignment: .trailing)
             }
             .font(.footnote.weight(.semibold))
             KraftAktuell(stand: stand, isOver: isOver)
-            KraftBalken(stand: stand, isOver: isOver)
+            KraftBalken(stand: stand)
         }
         .padding(Theme.Space.l)
         // Das System schneidet ab 160 Punkt Höhe ab, deshalb wächst die Schrift hier nur begrenzt.
@@ -96,12 +107,12 @@ struct KraftKurz: View {
 
     var body: some View {
         if let rest = stand.runningRest(isOver: isOver) {
-            KraftCountdown(rest: rest).foregroundStyle(Theme.load).minimumScaleFactor(0.7).frame(width: 44)
+            KraftCountdown(rest: rest).foregroundStyle(Theme.strength).minimumScaleFactor(0.7).frame(width: 44)
         } else if stand.exercise != nil {
             Text("\(stand.set)/\(stand.sets)").monospacedDigit().foregroundStyle(Theme.text).lineLimit(1)
                 .accessibilityLabel(stand.setText ?? "")
         } else {
-            Image(systemName: stand.totalSets == 0 ? "plus" : "checkmark").foregroundStyle(Theme.load).accessibilityLabel(stand.exerciseText)
+            Image(systemName: stand.totalSets == 0 ? "plus" : "checkmark").foregroundStyle(Theme.strength).accessibilityLabel(stand.exerciseText)
         }
     }
 }

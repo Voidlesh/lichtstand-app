@@ -8,13 +8,13 @@ Eine iPhone- und Apple-Watch-App, die aus deinen Apple-Health-Daten jeden Tag Sc
 
 | Bereich | Inhalt |
 |---|---|
-| Heute | Schlafwert, Erholung und Belastung mit Zielbereich, dazu Stress, Energie, Vitalwerte |
-| Tagebuch | Einträge wie Alkohol, Koffein oder Stimmung, Essen mit Suche, Barcode, eigenen Gerichten und Schätzung aus Text oder Foto, Wasser und Koffein, Einblicke in Zusammenhänge |
-| Training | Trainingsstand, Krafttraining mit Pausentimer und Live-Aktivität auf dem Sperrbildschirm, Routinen, Pläne, Übungen, Muskelverteilung |
-| Körper | biologisches Alter, alle Werte im Verlauf |
-| Falter | Begleiter, der Fragen zu deinen Werten beantwortet (Regeln auf dem Gerät, Apple Intelligence oder dein eigener Claude-Schlüssel) |
-| Apple Watch | Stand, Energie, Nacht, Training mit Puls und Sätzen, Wasser, Komplikationen |
-| Widgets | Home-Bildschirm und Sperrbildschirm |
+| Übersicht | Belastung mit Zielbereich, Erholung und Schlaf als Ringe, Hinweise zum Tag, Stress, Energie, Puls, Vitalwerte |
+| Journal | Einträge wie Alkohol, Koffein oder Stimmung, Essen mit Suche, Barcode, eigenen Gerichten und Schätzung aus Text oder Foto, Wasser und Koffein, Einblicke in Zusammenhänge |
+| Fitness | Trainingsstand, Krafttraining mit Pausentimer und Live-Aktivität auf dem Sperrbildschirm, Routinen, Pläne, Übungen, Muskelverteilung |
+| Biologie | biologisches Alter mit Verlauf, alle Werte und ihr üblicher Bereich |
+| Lichtstand fragen | beantwortet Fragen zu deinen Werten (Regeln auf dem Gerät, Apple Intelligence oder dein eigener Claude-Schlüssel) |
+| Apple Watch | Stand, Energie, Stress, Nacht, Training mit Puls und Sätzen, Wasser, Komplikationen |
+| Widgets | Home-Bildschirm und Sperrbildschirm, darunter die drei Ringe |
 
 Wie jeder Wert entsteht, steht in [docs/BERECHNUNG.md](docs/BERECHNUNG.md), der Aufbau in [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
 

@@ -18,20 +18,16 @@ struct TrainingDetailView: View {
 
     var body: some View {
         let workout = self.workout, session = model.strengthSession(for: workout)
-        return ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.l) {
-                head(workout)
-                TrainingKennzahlen(workout: workout, volume: session?.volumeKg)
-                if let maximum { TrainingPuls(workout: workout, maximum: maximum) }
-                SectionHeader("Anstrengung")
-                TrainingAnstrengung(value: effortBinding).glassCard()
-                if let session { strength(session) }
-                if canDelete(workout) { deleteButton(workout) }
-            }
-            .padding(Theme.Space.l)
+        return TrainingSeite {
+            TrainingKopf(workout: workout)
+            TrainingKennzahlen(workout: workout, volume: session?.volumeKg)
+            if let maximum { TrainingPuls(workout: workout, maximum: maximum) }
+            TrainingAbschnitt("Anstrengung") { TrainingAnstrengung(value: effortBinding).glassCard() }
+            if let session { strength(session) }
         }
-        .trainingScreen()
+        .trainingScreen(workout.kind.trainingColor)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar { if canDelete(workout) { ToolbarItem(placement: .primaryAction) { menu(workout) } } }
         .onAppear {
             effort = workout.effort ?? session?.effort
             maximum = HeartZones.maxHeartRate(profile: model.data.profile, workouts: model.allWorkouts, on: workout.start)
@@ -45,36 +41,30 @@ struct TrainingDetailView: View {
         })
     }
 
-    private func head(_ workout: Workout) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Label(workout.kind.name, systemImage: workout.kind.symbol).font(.subheadline.weight(.medium)).foregroundStyle(Theme.load)
-            Text(workout.title ?? workout.kind.name).font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            Text("\(TrainingText.fullDate(workout.start)), \(Format.time(workout.start)) bis \(Format.time(workout.end))").font(.subheadline).foregroundStyle(Theme.textSoft)
-            if workout.isManual { Text("Von dir eingetragen").font(.footnote).foregroundStyle(Theme.textFaint) }
+    private func strength(_ session: StrengthSession) -> some View {
+        TrainingAbschnitt("Sätze") {
+            ForEach(session.blocks) { block in
+                NavigationLink { UebungDetailView(exerciseID: block.exerciseID) } label: { blockCard(block) }.buttonStyle(.card)
+            }
+            if session.blocks.isEmpty { Text("Zu dieser Einheit sind keine Sätze gespeichert.").font(.subheadline).foregroundStyle(Theme.textSoft) }
+            if !session.note.isEmpty { Text(session.note).font(.subheadline).foregroundStyle(Theme.text).glassCard() }
         }
-    }
-
-    @ViewBuilder private func strength(_ session: StrengthSession) -> some View {
-        SectionHeader("Sätze")
-        ForEach(session.blocks) { block in
-            NavigationLink { UebungDetailView(exerciseID: block.exerciseID) } label: { blockCard(block) }.buttonStyle(.plain)
-        }
-        if session.blocks.isEmpty { Text("Zu dieser Einheit sind keine Sätze gespeichert.").font(.subheadline).foregroundStyle(Theme.textSoft) }
-        if !session.note.isEmpty { Text(session.note).foregroundStyle(Theme.text).glassCard() }
     }
 
     private func blockCard(_ block: ExerciseBlock) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            HStack { Text(model.exerciseName(block.exerciseID)).font(.headline).foregroundStyle(Theme.text); Spacer(); TrainingPfeil() }
-            ForEach(block.sets) { set in
-                HStack {
-                    Text(set.kind.trainingName).foregroundStyle(Theme.textSoft)
-                    Spacer()
-                    Text(TrainingText.result(set)).monospacedDigit().foregroundStyle(Theme.text)
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            HStack { Text(model.exerciseName(block.exerciseID)).font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.leading); Spacer(); TrainingPfeil() }
+            VStack(spacing: Theme.Space.s) {
+                ForEach(block.sets) { set in
+                    HStack {
+                        Text(set.kind.trainingName).foregroundStyle(Theme.textSoft)
+                        Spacer()
+                        Text(TrainingText.result(set)).fontWeight(.semibold).monospacedDigit().foregroundStyle(Theme.text)
+                    }
+                    .font(.subheadline).accessibilityElement(children: .combine)
                 }
-                .font(.subheadline).accessibilityElement(children: .combine)
             }
-            if !block.note.isEmpty { Text(block.note).font(.footnote).foregroundStyle(Theme.textFaint) }
+            if !block.note.isEmpty { Text(block.note).font(.footnote).foregroundStyle(Theme.textFaint).multilineTextAlignment(.leading) }
         }
         .glassCard()
     }
@@ -82,63 +72,104 @@ struct TrainingDetailView: View {
     /// Löschbar ist nur, was in Lichtstand entstanden ist und nicht aus Apple Health kommt.
     private func canDelete(_ workout: Workout) -> Bool { workout.isManual || workout.id == workout.strengthSessionID }
 
-    private func deleteButton(_ workout: Workout) -> some View {
-        Button("Training löschen", role: .destructive) { asksDelete = true }
-            .buttonStyle(TextButtonStyle())
-            .foregroundStyle(Theme.attention).frame(maxWidth: .infinity)
-            .confirmationDialog("Training löschen?", isPresented: $asksDelete, titleVisibility: .visible) {
-                Button("Löschen", role: .destructive) {
-                    if workout.isManual { model.deleteManualWorkout(workout.id) } else { model.update(\.sessions) { $0.removeAll { $0.id == workout.id } } }
-                    dismiss()
-                }
-            } message: { Text("Deine Belastung wird danach neu berechnet.") }
+    private func menu(_ workout: Workout) -> some View {
+        Menu {
+            Button("Training löschen", systemImage: "trash", role: .destructive) { asksDelete = true }
+        } label: { Image(systemName: "ellipsis") }
+        .accessibilityLabel("Optionen für das Training")
+        .confirmationDialog("Training löschen?", isPresented: $asksDelete, titleVisibility: .visible) {
+            Button("Löschen", role: .destructive) {
+                if workout.isManual { model.deleteManualWorkout(workout.id) } else { model.update(\.sessions) { $0.removeAll { $0.id == workout.id } } }
+                dismiss()
+            }
+        } message: { Text("Deine Belastung wird danach neu berechnet.") }
+    }
+}
+
+extension Workout {
+    var trainingKilometers: Double? { distanceMeters.flatMap { $0 > 0 ? $0 / 1000 : nil } }
+}
+
+/// Kopf in der Mitte: Zeichen im gestrichelten Ring, Sportart, Titel, Dauer und Strecke, Zeitpunkt.
+private struct TrainingKopf: View {
+    let workout: Workout
+
+    private var facts: String {
+        var parts = [Format.duration(workout.minutes)]
+        if let km = workout.trainingKilometers { parts.append("\(Format.number(km, digits: 1)) km") }
+        return TrainingText.joined(parts)
+    }
+
+    var body: some View {
+        let color = workout.kind.trainingColor, hasTitle = workout.title != nil
+        return VStack(spacing: Theme.Space.m) {
+            ActivityDot(.planned(symbol: workout.kind.trainingSymbol, color: color), size: 72).background(color.opacity(0.14), in: .circle)
+            VStack(spacing: 4) {
+                Text(hasTitle ? workout.kind.name : workout.isManual ? "Von dir eingetragen" : "Aufgezeichnet").font(.subheadline.weight(.semibold)).foregroundStyle(color)
+                PageTitle(workout.title ?? workout.kind.name, alignment: .center)
+                Text(facts).font(.subheadline.weight(.medium).monospacedDigit()).foregroundStyle(Theme.textSoft)
+            }
+            Label("\(TrainingText.longDate(workout.start)), \(Format.time(workout.start)) bis \(Format.time(workout.end))", systemImage: "calendar")
+                .font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text).multilineTextAlignment(.center)
+                .padding(.horizontal, 14).padding(.vertical, Theme.Space.s).background(Theme.card, in: .capsule)
+            if hasTitle, workout.isManual { Text("Von dir eingetragen").font(.footnote).foregroundStyle(Theme.textFaint) }
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 
 private struct TrainingKennzahlen: View {
     let workout: Workout, volume: Double?
 
-    var body: some View {
-        TileGrid {
-            StatTile("Dauer", value: Format.duration(workout.minutes))
-            if let km = distance { StatTile("Distanz", value: Format.number(km, digits: 2), unit: "km") }
-            if let pace { StatTile(pace.label, value: pace.value, unit: pace.unit) }
-            if let volume, volume > 0 { StatTile("Volumen", value: Format.number(volume), unit: "kg") }
-            if let kcal = workout.energyKcal { StatTile("Aktive Energie", value: Format.number(kcal), unit: "kcal") }
-            if let average = workout.averageHeartRate { StatTile("Puls im Mittel", value: Format.number(average), unit: "S/min") }
-            if let highest = workout.maxHeartRate { StatTile("Höchster Puls", value: Format.number(highest), unit: "S/min") }
-            if let drop = workout.heartRateRecovery { StatTile("Pulserholung", value: "−\(Format.number(drop))", unit: "in 1 Min.") }
-        }
-        .glassCard()
+    private struct Tile: Identifiable {
+        let label: String, value: String, unit: String?
+        var id: String { label }
     }
 
-    private var distance: Double? { workout.distanceMeters.flatMap { $0 > 0 ? $0 / 1000 : nil } }
+    /// Dauer und Strecke stehen schon im Kopf.
+    private var tiles: [Tile] {
+        var list: [Tile] = []
+        if let pace { list.append(Tile(label: "Tempo", value: pace.value, unit: pace.unit)) }
+        if let volume, volume > 0 { list.append(Tile(label: "Volumen", value: Format.number(volume), unit: "kg")) }
+        if let kcal = workout.energyKcal { list.append(Tile(label: "Aktive Energie", value: Format.number(kcal), unit: "kcal")) }
+        if let average = workout.averageHeartRate { list.append(Tile(label: "Puls im Mittel", value: Format.number(average), unit: "S/min")) }
+        if let highest = workout.maxHeartRate { list.append(Tile(label: "Höchster Puls", value: Format.number(highest), unit: "S/min")) }
+        if let drop = workout.heartRateRecovery { list.append(Tile(label: "Pulserholung", value: "−\(Format.number(drop))", unit: "in 1 Min.")) }
+        return list
+    }
+
+    var body: some View {
+        if !tiles.isEmpty {
+            TrainingKacheln { ForEach(tiles) { tile in StatTile(tile.label, value: tile.value, unit: tile.unit).glassCard(padding: 14, radius: 22) } }
+        }
+    }
 
     /// Tempo in der Einheit, die für die Sportart üblich ist.
-    private var pace: (label: String, value: String, unit: String)? {
-        guard let km = distance, workout.minutes > 0 else { return nil }
+    private var pace: (value: String, unit: String)? {
+        guard let km = workout.trainingKilometers, workout.minutes > 0 else { return nil }
         func clock(_ minutes: Double) -> String { TrainingText.clock(Int((minutes * 60).rounded())) }
         switch workout.kind {
-        case .running, .walking, .hiking: return ("Tempo", clock(workout.minutes / km), "/km")
-        case .swimming: return ("Tempo", clock(workout.minutes / (km * 10)), "/100 m")
-        case .rowing: return ("Tempo", clock(workout.minutes / (km * 2)), "/500 m")
-        case .cycling: return ("Tempo", Format.number(km / (workout.minutes / 60), digits: 1), "km/h")
+        case .running, .walking, .hiking: return (clock(workout.minutes / km), "/km")
+        case .swimming: return (clock(workout.minutes / (km * 10)), "/100 m")
+        case .rowing: return (clock(workout.minutes / (km * 2)), "/500 m")
+        case .cycling: return (Format.number(km / (workout.minutes / 60), digits: 1), "km/h")
         default: return nil
         }
     }
 }
 
-/// Pulsverlauf über den Zonen und Minuten je Zone.
+/// Pulsverlauf in den Farben der Zonen und Minuten je Zone.
 private struct TrainingPuls: View {
     let workout: Workout, maximum: Double
     private struct Band: Identifiable { let id: Int, low: Double, high: Double }
 
     var body: some View {
-        SectionHeader("Puls")
-        if workout.heartRate.count > 1 { chart.glassCard(); zones.glassCard() } else {
-            EmptyNote(symbol: "heart.slash", title: "Kein Pulsverlauf", text: workout.recordedAverageHeartRate == nil
-                ? "Für dieses Training gibt es keine Pulsmessung. Deine Anstrengung unten ersetzt sie in der Belastung."
-                : "Der genaue Verlauf wird nur für die letzten 60 Tage geladen. Bei älteren Trainings rechnet Lichtstand mit dem Durchschnittspuls.")
+        TrainingAbschnitt("Puls") {
+            if workout.heartRate.count > 1 { chart.glassCard(); zones.glassCard() } else {
+                EmptyNote(symbol: "heart.slash", title: "Kein Pulsverlauf", text: workout.recordedAverageHeartRate == nil
+                    ? "Für dieses Training gibt es keine Pulsmessung. Deine Anstrengung unten ersetzt sie in der Belastung."
+                    : "Der genaue Verlauf wird nur für die letzten 60 Tage geladen. Bei älteren Trainings rechnet Lichtstand mit dem Durchschnittspuls.")
+            }
         }
     }
 
@@ -151,53 +182,73 @@ private struct TrainingPuls: View {
         }
     }
 
-    private var chart: some View {
-        let samples = self.samples
-        let low = max(30, (samples.map(\.value).min() ?? 60) - 8), high = (samples.map(\.value).max() ?? 180) + 8
-        let bands = (0..<5).compactMap { zone -> Band? in
+    private func bands(_ low: Double, _ high: Double) -> [Band] {
+        (0..<5).compactMap { zone -> Band? in
             let from = max(low, HeartZones.lowerBound(zone: zone + 1, maximum: maximum)), to = min(high, zone == 4 ? .infinity : HeartZones.lowerBound(zone: zone + 2, maximum: maximum))
             return to > from ? Band(id: zone, low: from, high: to) : nil
         }
+    }
+
+    /// Senkrechter Verlauf über die Werteachse: Jede Höhe der Linie trägt die Farbe ihrer Zone.
+    private func zoneGradient(_ bands: [Band], _ low: Double, _ high: Double) -> LinearGradient {
+        var stops: [Gradient.Stop] = []
+        if let first = bands.first, first.low > low {
+            stops = [.init(color: Theme.textSoft, location: 0), .init(color: Theme.textSoft, location: (first.low - low) / (high - low))]
+        }
+        for band in bands {
+            let color = Theme.zone(band.id)
+            stops.append(.init(color: color, location: (band.low - low) / (high - low)))
+            stops.append(.init(color: color, location: (band.high - low) / (high - low)))
+        }
+        if stops.isEmpty { stops = [.init(color: Theme.textSoft, location: 0), .init(color: Theme.textSoft, location: 1)] }
+        return LinearGradient(stops: stops, startPoint: .bottom, endPoint: .top)
+    }
+
+    private var chart: some View {
+        let samples = self.samples
+        let low = max(30, (samples.map(\.value).min() ?? 60) - 8), high = (samples.map(\.value).max() ?? 180) + 8
+        let bands = self.bands(low, high), gradient = zoneGradient(bands, low, high)
         return Chart {
             ForEach(bands) { band in
                 RectangleMark(xStart: .value("Beginn", workout.start), xEnd: .value("Ende", workout.end), yStart: .value("Von", band.low), yEnd: .value("Bis", band.high))
-                    .foregroundStyle(Theme.zone(band.id).opacity(0.16))
+                    .foregroundStyle(Theme.zone(band.id).opacity(0.07))
             }
             ForEach(samples, id: \.date) { sample in
-                LineMark(x: .value("Zeit", sample.date), y: .value("Puls", sample.value)).foregroundStyle(Theme.text).lineStyle(StrokeStyle(lineWidth: 1.8))
+                LineMark(x: .value("Zeit", sample.date), y: .value("Puls", sample.value))
+                    .foregroundStyle(gradient).lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
             }
+            .alignsMarkStylesWithPlotArea()
         }
         .chartYScale(domain: low...high)
         .clockAxis(workout.start...max(workout.end, workout.start.addingTimeInterval(60)))
-        .chartYAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) { (_: AxisValue) in AxisGridLine().foregroundStyle(Theme.line); AxisValueLabel().foregroundStyle(Theme.textFaint) }
-        }
+        .trainingValueAxis()
         .frame(height: 200)
         .accessibilityLabel("Pulsverlauf")
         .accessibilityValue("Im Mittel \(Int(workout.averageHeartRate ?? 0)), höchstens \(Int(workout.maxHeartRate ?? 0)) Schläge pro Minute")
     }
 
-    /// Pulsbereich einer Zone in ganzen Schlägen, z. B. „114–132“.
+    /// Pulsbereich einer Zone in ganzen Schlägen, z. B. „114 bis 132“.
     private func range(_ zone: Int) -> String {
         func start(_ zone: Int) -> Int { Int(HeartZones.lowerBound(zone: zone, maximum: maximum).rounded(.up)) }
-        return zone == 5 ? "ab \(start(5))" : "\(start(zone))–\(start(zone + 1) - 1)"
+        return zone == 5 ? "ab \(start(5))" : "\(start(zone)) bis \(start(zone + 1) - 1)"
     }
 
     private var zones: some View {
         let minutes = HeartZones.minutes(in: workout, maximum: maximum), longest = max(minutes.max() ?? 0, 1)
-        return VStack(alignment: .leading, spacing: Theme.Space.m) {
+        return VStack(alignment: .leading, spacing: 14) {
+            Text("Zeit in den Zonen").font(.headline).foregroundStyle(Theme.text)
             ForEach((0..<5).reversed(), id: \.self) { zone in
-                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(TrainingText.zone(zone + 1)).foregroundStyle(Theme.text)
                             Text("\(range(zone + 1)) S/min").font(.footnote).foregroundStyle(Theme.textFaint)
                         }
                         Spacer()
-                        Text(Format.duration(minutes[zone])).monospacedDigit().foregroundStyle(Theme.text)
+                        Text(Format.duration(minutes[zone])).fontWeight(.semibold).monospacedDigit().foregroundStyle(Theme.text)
                     }
                     .font(.subheadline)
-                    LevelBar(value: minutes[zone] / longest, color: Theme.zone(zone))
+                    LevelBar(value: minutes[zone] / longest, color: Theme.zone(zone), height: 8)
                 }
                 .accessibilityElement(children: .combine)
             }

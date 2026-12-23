@@ -14,23 +14,25 @@ struct PlaeneView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.l) {
-                SectionHeader("Deine Pläne")
+        TrainingSeite {
+            TrainingAbschnitt("Deine Pläne") {
                 if plans.isEmpty {
                     EmptyNote(symbol: "calendar", title: "Noch kein Plan", text: "Starte eine Vorlage weiter unten oder stell dir deine Wochen selbst zusammen.",
                               actionTitle: "Eigenen Plan erstellen") { editing = Self.empty() }
                 }
                 ForEach(plans) { plan in
-                    NavigationLink { PlanDetailView(planID: plan.id) } label: { row(plan, detail: "\(plan.status.trainingName) · \(progress(plan))") }.buttonStyle(.plain)
-                }
-                SectionHeader("Vorlagen")
-                if templates.isEmpty { Text("Es gibt gerade keine Vorlagen.").font(.subheadline).foregroundStyle(Theme.textSoft) }
-                ForEach(templates) { plan in
-                    NavigationLink { PlanVorlageView(template: plan) } label: { row(plan, detail: "\(TrainingText.count(plan.weeks.count, "Woche", "Wochen")) · \(plan.goal)") }.buttonStyle(.plain)
+                    NavigationLink { PlanDetailView(planID: plan.id) } label: {
+                        if plan.status == .active { PlanKarte(plan: plan, day: .today, showsWeeks: true) } else { row(plan, detail: "\(plan.status.trainingName), \(progress(plan))") }
+                    }
+                    .buttonStyle(.card)
                 }
             }
-            .padding(Theme.Space.l)
+            TrainingAbschnitt("Vorlagen") {
+                if templates.isEmpty { Text("Es gibt gerade keine Vorlagen.").font(.subheadline).foregroundStyle(Theme.textSoft) }
+                ForEach(templates) { plan in
+                    NavigationLink { PlanVorlageView(template: plan) } label: { row(plan, detail: "\(TrainingText.count(plan.weeks.count, "Woche", "Wochen")). \(plan.goal)") }.buttonStyle(.card)
+                }
+            }
         }
         .trainingScreen()
         .navigationTitle("Pläne").navigationBarTitleDisplayMode(.inline)
@@ -42,13 +44,117 @@ struct PlaeneView: View {
     }
 
     private func row(_ plan: TrainingPlan, detail: String) -> some View {
-        TrainingZeile(symbol: "calendar", title: plan.name, detail: detail) { TrainingPfeil() }.glassCard()
+        let kind = plan.trainingMainKind
+        return TrainingZeile(symbol: kind.trainingSymbol, title: plan.name, detail: detail, detailLines: 3, color: kind.trainingColor) { TrainingPfeil() }.glassCard()
     }
     private func progress(_ plan: TrainingPlan) -> String {
         let units = plan.trainingUnits
         return "\(model.completedUnits(in: plan).count) von \(TrainingText.count(units.count, "Einheit", "Einheiten")) erledigt"
     }
     static func empty() -> TrainingPlan { TrainingPlan(name: "", start: DayKey.today.trainingMonday, weeks: [[]]) }
+}
+
+extension TrainingPlan {
+    /// Häufigste Sportart, gibt dem Plan Symbol und Farbe.
+    var trainingMainKind: WorkoutKind {
+        let counts = Dictionary(grouping: trainingUnits, by: \.kind).mapValues(\.count)
+        return counts.max { ($0.value, $0.key.rawValue) < ($1.value, $1.key.rawValue) }?.key ?? .strength
+    }
+}
+
+/// Laufender Plan mit Ring für die Woche des Tages. `showsWeeks` zeigt darunter alle Wochen.
+struct PlanKarte: View {
+    @Environment(AppModel.self) private var model
+    let plan: TrainingPlan, day: DayKey
+    var showsWeeks = false
+
+    var body: some View {
+        let completed = model.completedUnits(in: plan), week = plan.weekIndex(for: day).map { plan.weeks[$0] } ?? []
+        let done = week.filter { completed.contains($0.id) }.count
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            HStack(spacing: 15) {
+                SegmentRing(done: done, total: week.count, symbol: plan.trainingMainKind.trainingSymbol).frame(width: 44, height: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    label
+                    Text(plan.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                    Text(detail(done: done, total: week.count)).font(.footnote).foregroundStyle(Theme.textSoft)
+                }
+                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                TrainingPfeil()
+            }
+            if showsWeeks { PlanWochenbalken(plan: plan, completed: completed) }
+        }
+        .glassCard().accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var label: some View {
+        let font = Font.footnote.weight(.semibold)
+        if let index = plan.weekIndex(for: day) {
+            Text(TrainingText.week(index)).font(font).foregroundStyle(Theme.good)
+        } else if day < plan.start {
+            Text("Startet noch").font(font).foregroundStyle(Theme.textSoft)
+        } else {
+            Text("Zeitraum vorbei").font(font).foregroundStyle(Theme.attention)
+        }
+    }
+
+    private func detail(done: Int, total: Int) -> String {
+        if plan.weekIndex(for: day) != nil { return total == 0 ? "Ruhewoche" : "\(done)/\(total) Trainings abgeschlossen" }
+        return day < plan.start ? "Beginnt am \(TrainingText.fullDate(plan.start.start()))" : "Lief bis \(TrainingText.longDate(plan.trainingLastDay.start())). Tippe, um ihn zu beenden."
+    }
+}
+
+/// Ein Balken je Woche, gefüllt mit dem Anteil der erledigten Einheiten. Die laufende Woche ist hervorgehoben.
+struct PlanWochenbalken: View {
+    let plan: TrainingPlan, completed: Set<UUID>
+
+    private var current: Int? { plan.status == .active ? plan.weekIndex(for: .today) : nil }
+    private func done(_ week: [PlannedWorkout]) -> Int { week.filter { completed.contains($0.id) }.count }
+
+    var body: some View {
+        HStack(spacing: plan.weeks.count > 16 ? 2 : 6) {
+            ForEach(Array(plan.weeks.enumerated()), id: \.offset) { index, week in column(index, week) }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Fortschritt je Woche").accessibilityValue(spoken)
+    }
+
+    private func column(_ index: Int, _ week: [PlannedWorkout]) -> some View {
+        let share = week.isEmpty ? 0 : Double(done(week)) / Double(week.count), isCurrent = index == current
+        return VStack(spacing: 5) {
+            RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Theme.track)
+                .overlay { GeometryReader { geo in Theme.accent.frame(height: geo.size.height * share).frame(maxHeight: .infinity, alignment: .bottom) } }
+                .clipShape(.rect(cornerRadius: 7, style: .continuous))
+                .overlay { if isCurrent { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.accent, lineWidth: 1.5) } }
+                .frame(height: 40)
+            if plan.weeks.count <= 16 {
+                Text("\(index + 1)").font(.caption2.weight(isCurrent ? .bold : .medium).monospacedDigit()).foregroundStyle(isCurrent ? Theme.text : Theme.textFaint)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var spoken: String {
+        plan.weeks.enumerated().map { "Woche \($0.offset + 1): \(done($0.element)) von \($0.element.count)" }.joined(separator: ", ")
+    }
+}
+
+/// Kopf einer Planseite: Zeichen, Stand, Name und Ziel in der Mitte.
+private struct PlanKopf<Mark: View>: View {
+    let word: String, color: Color, name: String, goal: String
+    @ViewBuilder let mark: () -> Mark
+    var body: some View {
+        VStack(spacing: Theme.Space.m) {
+            mark().frame(width: 88, height: 88)
+            VStack(spacing: 4) {
+                Text(word).font(.subheadline.weight(.semibold)).foregroundStyle(color)
+                PageTitle(name, alignment: .center)
+                if !goal.isEmpty { Text(goal).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
+            }
+        }
+        .frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.s).padding(.bottom, Theme.Space.xs)
+    }
 }
 
 /// Auswahl des Startmontags: diese und die nächsten Wochen.
@@ -77,18 +183,19 @@ struct PlanVorlageView: View {
     @State private var asksReplace = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.l) {
-                Text(template.name).font(.pageTitle).foregroundStyle(Theme.text)
-                if !template.goal.isEmpty { Text(template.goal).foregroundStyle(Theme.textSoft) }
-                HStack { Text("Beginnt am Montag").foregroundStyle(Theme.text); Spacer(); PlanStartwahl(start: $start).labelsHidden() }.glassCard()
+        let kind = template.trainingMainKind
+        return TrainingSeite {
+            PlanKopf(word: TrainingText.count(template.weeks.count, "Woche", "Wochen"), color: kind.trainingColor, name: template.name, goal: template.goal) {
+                TrainingSymbol(kind.trainingSymbol, color: kind.trainingColor, size: 88)
+            }
+            VStack(spacing: Theme.Space.m) {
+                HStack { Text("Beginnt am Montag").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text); Spacer(); PlanStartwahl(start: $start).labelsHidden() }.rowCard()
                 TrainingHauptknopf("Plan starten", symbol: "play.fill") { if model.activePlan == nil { begin() } else { asksReplace = true } }
                     .confirmationDialog("Aktiven Plan wechseln?", isPresented: $asksReplace, titleVisibility: .visible) { Button("Wechseln") { begin() } } message: {
                         Text("„\(model.activePlan?.name ?? "")“ wird pausiert. Du kannst ihn später fortsetzen.")
                     }
-                PlanWochen(plan: template, isInteractive: false)
             }
-            .padding(Theme.Space.l)
+            PlanWochen(plan: template, isInteractive: false)
         }
         .trainingScreen()
         .navigationBarTitleDisplayMode(.inline)
@@ -118,12 +225,15 @@ struct PlanWochen: View {
     var body: some View {
         let completed = isInteractive ? model.completedUnits(in: plan) : []
         ForEach(Array(plan.weeks.enumerated()), id: \.offset) { index, week in
-            SectionHeader("Woche \(index + 1)") { if isInteractive { Text(dates(index)) } }
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                if week.isEmpty { Text("Keine Einheiten").font(.subheadline).foregroundStyle(Theme.textSoft) }
-                ForEach(week.sorted { $0.weekday < $1.weekday }) { unit in row(unit, isCompleted: completed.contains(unit.id)) }
+            TrainingAbschnitt(TrainingText.week(index)) {
+                if isInteractive { Text(dates(index)) }
+            } content: {
+                VStack(alignment: .leading, spacing: Theme.Space.m) {
+                    if week.isEmpty { Text("Ruhewoche ohne Einheiten").font(.subheadline).foregroundStyle(Theme.textSoft) }
+                    ForEach(week.sorted { $0.weekday < $1.weekday }) { unit in row(unit, isCompleted: completed.contains(unit.id)) }
+                }
+                .glassCard()
             }
-            .glassCard()
         }
     }
 
@@ -132,7 +242,7 @@ struct PlanWochen: View {
     }
 
     private func row(_ unit: PlannedWorkout, isCompleted: Bool) -> some View {
-        TrainingZeile(symbol: unit.kind.symbol, title: unit.title, detail: TrainingText.joined([TrainingText.weekday(unit.weekday), Format.duration(Double(unit.targetMinutes))])) {
+        TrainingZeile(symbol: unit.kind.trainingSymbol, title: unit.title, detail: TrainingText.joined([TrainingText.weekday(unit.weekday), Format.duration(Double(unit.targetMinutes))]), color: unit.kind.trainingColor) {
             if isInteractive { PlanHaken(unit: unit, planID: plan.id, isCompleted: isCompleted) }
         }
     }
@@ -176,9 +286,9 @@ struct PlanDetailView: View {
     private var plan: TrainingPlan? { model.data.plans.first { $0.id == planID } }
 
     var body: some View {
-        ScrollView {
-            if let plan { content(plan).padding(Theme.Space.l) } else {
-                EmptyNote(symbol: "calendar", title: "Plan nicht gefunden", text: "Er wurde gelöscht.", actionTitle: "Zurück") { dismiss() }.padding(Theme.Space.l)
+        TrainingSeite {
+            if let plan { content(plan) } else {
+                EmptyNote(symbol: "calendar", title: "Plan nicht gefunden", text: "Er wurde gelöscht.", actionTitle: "Zurück") { dismiss() }
             }
         }
         .trainingScreen()
@@ -190,25 +300,27 @@ struct PlanDetailView: View {
         } message: { Text("Offene Einheiten bleiben offen. Deine Trainings bleiben gespeichert.") }
     }
 
-    private func content(_ plan: TrainingPlan) -> some View {
-        let units = plan.trainingUnits, done = model.completedUnits(in: plan).count
-        return VStack(alignment: .leading, spacing: Theme.Space.l) {
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Text(plan.name).font(.pageTitle).foregroundStyle(Theme.text)
-                if !plan.goal.isEmpty { Text(plan.goal).foregroundStyle(Theme.textSoft) }
-            }
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
-                TileGrid {
-                    StatTile("Status", value: plan.status.trainingName)
-                    StatTile("Erledigt", value: "\(done) / \(units.count)")
-                }
-                LevelBar(value: units.isEmpty ? 0 : Double(done) / Double(units.count), color: Theme.load)
-                Text("\(TrainingText.fullDate(plan.start.start())) bis \(TrainingText.fullDate(plan.trainingLastDay.start()))").font(.footnote).foregroundStyle(Theme.textSoft)
-            }
-            .glassCard()
-            mainAction(plan)
-            PlanWochen(plan: plan, isInteractive: plan.status == .active || plan.status == .paused)
+    @ViewBuilder private func content(_ plan: TrainingPlan) -> some View {
+        let completed = model.completedUnits(in: plan), index = plan.status == .active ? plan.weekIndex(for: .today) : nil
+        PlanKopf(word: index.map { TrainingText.week($0, of: plan) } ?? plan.status.trainingName, color: index == nil ? Theme.textSoft : Theme.good, name: plan.name, goal: plan.goal) {
+            ring(plan, week: index.map { plan.weeks[$0] }, completed: completed)
         }
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            ValueLine("Erledigt", "\(completed.count) von \(TrainingText.count(plan.trainingUnits.count, "Einheit", "Einheiten"))").font(.subheadline.weight(.semibold))
+            PlanWochenbalken(plan: plan, completed: completed)
+            Text("\(TrainingText.longDate(plan.start.start())) bis \(TrainingText.longDate(plan.trainingLastDay.start()))").font(.footnote).foregroundStyle(Theme.textSoft)
+        }
+        .glassCard()
+        mainAction(plan)
+        PlanWochen(plan: plan, isInteractive: plan.status == .active || plan.status == .paused)
+    }
+
+    /// Im laufenden Plan die Einheiten dieser Woche, sonst die ganz erledigten Wochen.
+    private func ring(_ plan: TrainingPlan, week: [PlannedWorkout]?, completed: Set<UUID>) -> some View {
+        let symbol = plan.trainingMainKind.trainingSymbol
+        let fullWeeks = plan.weeks.filter { week in !week.isEmpty && week.allSatisfy { completed.contains($0.id) } }.count
+        let done = week.map { $0.filter { completed.contains($0.id) }.count } ?? fullWeeks
+        return SegmentRing(done: done, total: week?.count ?? plan.weeks.count, symbol: symbol, lineWidth: 7)
     }
 
     @ViewBuilder private func mainAction(_ plan: TrainingPlan) -> some View {
@@ -218,7 +330,7 @@ struct PlanDetailView: View {
                 Button("Pausieren", systemImage: "pause.fill") { var next = plan; next.status = .paused; model.savePlan(next) }
                 Button("Beenden", systemImage: "flag.checkered") { asksFinish = true }
             }
-            .buttonStyle(.glass).controlSize(.large)
+            .buttonStyle(.trainingNebenBreit)
         case .paused: startButton("Fortsetzen", plan)
         case .draft: startButton("Plan starten", plan)
         case .finished: startButton("Von vorn beginnen", plan)
@@ -274,47 +386,48 @@ struct PlanEditor: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView { content.padding(Theme.Space.l) }
+            TrainingSeite { content }
                 .scrollDismissesKeyboard(.interactively)
                 .trainingScreen()
                 .navigationTitle(original.name.isEmpty ? "Neuer Plan" : "Plan bearbeiten").navigationBarTitleDisplayMode(.inline)
                 .toolbar { bar }
         }
-        .tint(Theme.load)
+        .tint(Theme.accent)
         .interactiveDismissDisabled(draft != original)
         .sheet(item: $unit) { item in
             PlanEinheitEditor(entwurf: item, save: { store($0, week: item.week) }, remove: item.isNew ? nil : { draft.weeks[item.week].removeAll { $0.id == item.unit.id } })
         }
     }
 
-    private var content: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.l) {
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
-                TextField("Name des Plans", text: $draft.name).font(.title3.weight(.medium)).frame(minHeight: 44)
-                Divider().overlay(Theme.line)
-                TextField("Ziel, z. B. drei Mal Kraft pro Woche", text: $draft.goal, axis: .vertical).font(.subheadline).frame(minHeight: 44)
-                Divider().overlay(Theme.line)
-                HStack { Text("Beginnt am Montag"); Spacer(); PlanStartwahl(start: $draft.start).labelsHidden() }
-            }
-            .foregroundStyle(Theme.text).glassCard()
-            ForEach(draft.weeks.indices, id: \.self) { index in week(index) }
-            Button("Woche hinzufügen", systemImage: "plus") { draft.weeks.append([]) }.buttonStyle(.glass).controlSize(.large).frame(maxWidth: .infinity).disabled(draft.weeks.count >= 52)
+    @ViewBuilder private var content: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            TextField("Name des Plans", text: $draft.name).font(.title3.weight(.semibold)).frame(minHeight: 44)
+            Divider().overlay(Theme.line)
+            TextField("Ziel, z. B. drei Mal Kraft pro Woche", text: $draft.goal, axis: .vertical).font(.subheadline).frame(minHeight: 44)
+            Divider().overlay(Theme.line)
+            HStack { Text("Beginnt am Montag"); Spacer(); PlanStartwahl(start: $draft.start).labelsHidden() }.font(.subheadline)
+        }
+        .foregroundStyle(Theme.text).glassCard()
+        ForEach(draft.weeks.indices, id: \.self) { index in week(index) }
+        VStack(spacing: Theme.Space.m) {
+            Button("Woche hinzufügen", systemImage: "plus") { draft.weeks.append([]) }.buttonStyle(.trainingNebenBreit).disabled(draft.weeks.count >= 52)
             Text("Tage ohne Einheit sind Ruhetage.").font(.footnote).foregroundStyle(Theme.textSoft)
         }
     }
 
-    @ViewBuilder private func week(_ index: Int) -> some View {
-        SectionHeader("Woche \(index + 1)") {
+    private func week(_ index: Int) -> some View {
+        TrainingAbschnitt(TrainingText.week(index)) {
             Menu {
                 Button("Woche duplizieren", systemImage: "plus.square.on.square") { duplicateWeek(index) }
                 if draft.weeks.count > 1 { Button("Woche löschen", systemImage: "trash", role: .destructive) { draft.weeks.remove(at: index) } }
             } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(.rect) }
             .accessibilityLabel("Optionen für Woche \(index + 1)")
+        } content: {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                ForEach(1...7, id: \.self) { weekday in day(weekday, week: index) }
+            }
+            .glassCard()
         }
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            ForEach(1...7, id: \.self) { weekday in day(weekday, week: index) }
-        }
-        .glassCard()
     }
 
     private func day(_ weekday: Int, week: Int) -> some View {
@@ -326,17 +439,25 @@ struct PlanEditor: View {
                 if units.isEmpty { Text("Ruhetag").font(.subheadline).foregroundStyle(Theme.textFaint).frame(minHeight: 44) }
                 ForEach(units) { item in
                     Button { unit = PlanEinheitEntwurf(week: week, unit: item, isNew: false) } label: {
-                        Label("\(item.title), \(Format.duration(Double(item.targetMinutes)))", systemImage: item.kind.symbol).foregroundStyle(Theme.text)
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
+                        HStack(spacing: 10) {
+                            TrainingSymbol(item.kind.trainingSymbol, color: item.kind.trainingColor, size: 30)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(item.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                                Text(Format.duration(Double(item.targetMinutes))).font(.footnote).foregroundStyle(Theme.textSoft)
+                            }
+                            .multilineTextAlignment(.leading)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
                     }
                     .buttonStyle(.plain).accessibilityHint("Einheit bearbeiten")
                 }
             }
             Spacer(minLength: 0)
             Button { unit = PlanEinheitEntwurf(week: week, unit: PlannedWorkout(weekday: weekday, title: "", kind: .strength), isNew: true) } label: {
-                Image(systemName: "plus").frame(width: 44, height: 44).contentShape(.rect)
+                Image(systemName: "plus").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(width: 33, height: 33).background(Theme.cardStrong, in: .circle)
+                    .frame(width: 44, height: 44).contentShape(.rect)
             }
-            .accessibilityLabel("Einheit am \(TrainingText.weekday(weekday)) hinzufügen")
+            .buttonStyle(.plain).accessibilityLabel("Einheit am \(TrainingText.weekday(weekday)) hinzufügen")
         }
     }
 
@@ -403,7 +524,7 @@ private struct PlanEinheitEditor: View {
                 Section { TextField(fallbackTitle, text: $unit.title) } header: { Text("Titel") } footer: { Text("Leer lassen, um „\(fallbackTitle)“ zu benutzen.") }
                     .listRowBackground(Theme.card)
                 if let remove {
-                    Button("Einheit löschen", role: .destructive) { remove(); dismiss() }.foregroundStyle(Theme.attention).listRowBackground(Theme.card)
+                    Button("Einheit löschen", role: .destructive) { remove(); dismiss() }.foregroundStyle(Theme.alert).listRowBackground(Theme.card)
                 }
             }
             .scrollContentBackground(.hidden)
@@ -414,7 +535,7 @@ private struct PlanEinheitEditor: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Übernehmen", action: apply) }
             }
         }
-        .tint(Theme.load)
+        .tint(Theme.accent)
     }
 
     private var fallbackTitle: String { unit.kind.isStrength ? routine?.name ?? unit.kind.name : unit.kind.name }

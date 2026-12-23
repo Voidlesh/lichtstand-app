@@ -17,14 +17,14 @@ struct KraftView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView { content.padding(Theme.Space.l) }
+            ScrollView { content.padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.xxl) }
                 .scrollDismissesKeyboard(.interactively)
-                .trainingScreen()
+                .pageBackground(Theme.strength, strength: 0.10)
                 .navigationTitle(control.session.title).navigationBarTitleDisplayMode(.inline)
                 .toolbar { bar; keyboard }
                 .safeAreaInset(edge: .bottom) { if focus == nil { KraftPausenleiste(control: control).padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.s) } }
         }
-        .tint(Theme.load)
+        .tint(Theme.accent)
         .interactiveDismissDisabled()
         .sensoryFeedback(.success, trigger: control.restEndedCount)
         .sensoryFeedback(.impact, trigger: control.checkedCount)
@@ -43,20 +43,20 @@ struct KraftView: View {
     // MARK: Inhalt
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.l) {
-            KraftKopf(session: control.session, done: control.doneSets, total: control.doneSets + control.openSets)
+        VStack(alignment: .leading, spacing: 10) {
+            KraftKopf(session: control.session, done: control.doneSets, total: control.doneSets + control.openSets).padding(.bottom, Theme.Space.s)
             if control.session.blocks.isEmpty {
                 EmptyNote(symbol: "dumbbell", title: "Noch keine Übung", text: "Füg deine erste Übung hinzu. Werte vom letzten Mal stehen dann schon drin.",
                           actionTitle: "Übung hinzufügen") { sheet = .add }
             } else {
                 ForEach(Array(control.session.blocks.enumerated()), id: \.element.id) { index, block in card(block, at: index) }
-                Button("Übung hinzufügen", systemImage: "plus") { sheet = .add }.buttonStyle(.glass).controlSize(.large).frame(maxWidth: .infinity)
+                Button("Übung hinzufügen", systemImage: "plus") { sheet = .add }.buttonStyle(.trainingNebenBreit).padding(.vertical, Theme.Space.xs)
             }
             noteField
-            TrainingHauptknopf("Training beenden", symbol: "flag.checkered") { focus = nil; sheet = .finish }
+            TrainingHauptknopf("Training beenden", symbol: "flag.checkered") { focus = nil; sheet = .finish }.padding(.top, Theme.Space.s)
             Button("Training verwerfen", role: .destructive) { asksDiscard = true }
                 .buttonStyle(TextButtonStyle())
-                .font(.subheadline).foregroundStyle(Theme.attention).frame(maxWidth: .infinity)
+                .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.alert).frame(maxWidth: .infinity)
                 .confirmationDialog("Training verwerfen?", isPresented: $asksDiscard, titleVisibility: .visible) {
                     Button("Verwerfen", role: .destructive) { control.discard(); dismiss() }
                 } message: { Text("Alle Sätze dieser Einheit gehen verloren.") }
@@ -189,27 +189,24 @@ extension TrainingSets {
     }
 }
 
-/// Dauer, Sätze und bewegtes Gewicht.
+/// Laufende Zeit groß in der Mitte, darunter Sätze und bewegtes Gewicht.
 private struct KraftKopf: View {
     let session: StrengthSession, done: Int, total: Int
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Dauer").font(.footnote).foregroundStyle(Theme.textSoft)
-                    Text(session.start, style: .timer).font(.figure(24)).foregroundStyle(Theme.text)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
-                StatTile("Sätze", value: "\(done) / \(total)")
-                StatTile("Volumen", value: Format.number(session.volumeKg), unit: "kg")
+        VStack(spacing: Theme.Space.l) {
+            Text(session.start, style: .timer).scaledFigure(54, relativeTo: .largeTitle).foregroundStyle(Theme.text)
+                .lineLimit(1).minimumScaleFactor(0.5).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                .accessibilityLabel("Dauer").accessibilityValue(Text(session.start, style: .timer))
+            VStack(spacing: 14) {
+                TrainingWerte(values: [TrainingWerte.Wert("Sätze", "\(done)", unit: "von \(total)"), TrainingWerte.Wert("Übungen", "\(session.blocks.count)"), TrainingWerte.Wert("Volumen", Format.number(session.volumeKg), unit: "kg")])
+                LevelBar(value: total == 0 ? 0 : Double(done) / Double(total), color: Theme.good, height: 6)
             }
-            LevelBar(value: total == 0 ? 0 : Double(done) / Double(total), color: Theme.load)
+            .glassCard()
         }
-        .glassCard()
     }
 }
 
-/// Pause mit Restzeit, darunter Hinweise. Unsichtbar, wenn nichts anliegt.
+/// Schwebende Glasleiste: Pause als Ring mit Restzeit, sonst ein Hinweis. Unsichtbar, wenn nichts anliegt.
 private struct KraftPausenleiste: View {
     let control: KraftSteuerung
 
@@ -217,33 +214,54 @@ private struct KraftPausenleiste: View {
         if let rest = control.rest {
             TimelineView(.periodic(from: .now, by: 1)) { context in timer(rest, now: context.date) }
         } else if let hint = control.hint {
-            Text(hint).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text).frame(maxWidth: .infinity)
-                .padding(Theme.Space.m).glassEffect(.regular.tint(Theme.raised), in: .capsule)
+            Text(hint).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 24)
+                .padding(Theme.Space.m).glassEffect(.regular, in: .capsule)
         }
     }
 
     private func timer(_ rest: KraftPause, now: Date) -> some View {
         let remaining = rest.remaining(at: now)
         return VStack(spacing: Theme.Space.s) {
-            HStack(spacing: Theme.Space.m) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Pause").font(.footnote).foregroundStyle(Theme.textSoft)
-                    Text(TrainingText.clock(Int(remaining.rounded(.up)))).font(.figure(30)).foregroundStyle(Theme.text)
-                }
-                .accessibilityElement(children: .combine)
-                Spacer()
-                Button { control.extendRest(by: -15) } label: { Text("−15").frame(minHeight: 32) }.accessibilityLabel("15 Sekunden kürzer")
-                Button { control.extendRest(by: 15) } label: { Text("+15").frame(minHeight: 32) }.accessibilityLabel("15 Sekunden länger")
-                Button { control.stopRest() } label: { Text("Weiter").frame(minHeight: 32) }.accessibilityLabel("Pause überspringen")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Space.m) { ring(rest, remaining); Spacer(minLength: 0); buttons }
+                VStack(spacing: Theme.Space.m) { ring(rest, remaining); buttons }.frame(maxWidth: .infinity)
             }
-            .buttonStyle(.glass)
-            LevelBar(value: rest.total > 0 ? remaining / rest.total : 0, color: Theme.load)
             if control.notificationsDenied {
                 Text("Mitteilungen sind aus. Das Pausenende siehst du nur hier.").font(.caption).foregroundStyle(Theme.textSoft)
             }
         }
-        .padding(Theme.Space.l)
-        .glassEffect(.regular.tint(Theme.raised), in: .rect(cornerRadius: Theme.Radius.card))
+        .padding(Theme.Space.m)
+        .glassEffect(.regular, in: .rect(cornerRadius: 34))
+    }
+
+    private func ring(_ rest: KraftPause, _ remaining: TimeInterval) -> some View {
+        MiniRing(rest.total > 0 ? remaining / rest.total : 0, color: Theme.strength, lineWidth: 6)
+            .overlay {
+                VStack(spacing: 0) {
+                    Text(TrainingText.clock(Int(remaining.rounded(.up)))).font(.figure(22)).foregroundStyle(Theme.text)
+                    Text("Pause").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.textSoft)
+                }
+                .lineLimit(1).minimumScaleFactor(0.6).padding(9)
+            }
+            .frame(width: 84, height: 84).accessibilityElement(children: .combine)
+    }
+
+    private var buttons: some View {
+        HStack(spacing: Theme.Space.s) {
+            Button { control.extendRest(by: -15) } label: { step("−15") }.accessibilityLabel("15 Sekunden kürzer")
+            Button { control.extendRest(by: 15) } label: { step("+15") }.accessibilityLabel("15 Sekunden länger")
+            Button { control.stopRest() } label: {
+                Text("Weiter").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.onAccent).lineLimit(1)
+                    .padding(.horizontal, 18).frame(minHeight: 48).background(Theme.selected, in: .capsule).contentShape(.capsule)
+            }
+            .accessibilityLabel("Pause überspringen")
+        }
+        .buttonStyle(.card)
+    }
+
+    private func step(_ text: String) -> some View {
+        Text(text).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text).lineLimit(1)
+            .padding(.horizontal, Theme.Space.s).frame(minWidth: 48, minHeight: 48).background(Theme.cardStrong, in: .capsule).contentShape(.capsule)
     }
 }
 
@@ -266,18 +284,15 @@ struct KraftAbschluss: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    if control.doneSets == 0 { nothingDone } else { summary(result) }
-                }
-                .padding(Theme.Space.l)
+            TrainingSeite {
+                if control.doneSets == 0 { nothingDone } else { summary(result) }
             }
             .scrollDismissesKeyboard(.interactively)
             .trainingScreen()
             .navigationTitle(control.doneSets == 0 ? "Training beenden" : "Geschafft").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zurück") { dismiss() } } }
         }
-        .tint(Theme.load)
+        .tint(Theme.accent)
     }
 
     @ViewBuilder private var nothingDone: some View {
@@ -285,41 +300,44 @@ struct KraftAbschluss: View {
                   text: "Gespeichert werden nur erledigte Sätze. Geh zurück und hak sie ab, oder verwirf die Einheit.",
                   actionTitle: "Zurück zum Training") { dismiss() }
         Button("Einheit verwerfen", role: .destructive) { control.discard(); close() }
-            .foregroundStyle(Theme.attention).frame(maxWidth: .infinity, minHeight: 44)
+            .buttonStyle(TextButtonStyle()).foregroundStyle(Theme.alert).frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private func summary(_ done: StrengthSession) -> some View {
-        let sets = done.blocks.flatMap(\.sets).count
-        HStack(alignment: .top) {
-            StatTile("Dauer", value: Format.duration((done.end ?? end).timeIntervalSince(done.start) / 60))
-            StatTile("Sätze", value: "\(sets)")
-            StatTile("Volumen", value: Format.number(done.volumeKg), unit: "kg")
+        let sets = done.blocks.flatMap(\.sets).count, minutes = (done.end ?? end).timeIntervalSince(done.start) / 60
+        VStack(spacing: Theme.Space.m) {
+            TrainingSymbol("checkmark", color: Theme.good, size: 72)
+            PageTitle(done.title, subtitle: Format.duration(minutes), alignment: .center)
         }
-        .glassCard()
+        TrainingWerte(values: [TrainingWerte.Wert("Sätze", "\(sets)"), TrainingWerte.Wert("Übungen", "\(done.blocks.count)"), TrainingWerte.Wert("Volumen", Format.number(done.volumeKg), unit: "kg")]).glassCard()
         bests(model.newBests(in: done))
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            DatePicker("Ende", selection: $end, in: done.start...max(done.start, openedAt), displayedComponents: [.date, .hourAndMinute]).foregroundStyle(Theme.text)
-            if openedAt.timeIntervalSince(end) > 60 {
-                Text("Das Ende liegt vor jetzt. Ohne eigene Änderung ist es dein letzter abgehakter Satz.").font(.footnote).foregroundStyle(Theme.textSoft)
+        TrainingAbschnitt("Anstrengung") { TrainingAnstrengung(value: $effort).glassCard() }
+        TrainingAbschnitt("Ende und Notiz") {
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                DatePicker("Ende", selection: $end, in: done.start...max(done.start, openedAt), displayedComponents: [.date, .hourAndMinute]).foregroundStyle(Theme.text)
+                if openedAt.timeIntervalSince(end) > 60 {
+                    Text("Das Ende liegt vor jetzt. Ohne eigene Änderung ist es dein letzter abgehakter Satz.").font(.footnote).foregroundStyle(Theme.textSoft)
+                }
             }
+            .glassCard()
+            TextField("Notiz zum Training", text: $note, axis: .vertical).foregroundStyle(Theme.text).glassCard()
         }
-        .glassCard()
-        SectionHeader("Anstrengung")
-        TrainingAnstrengung(value: $effort).glassCard()
-        TextField("Notiz zum Training", text: $note, axis: .vertical).foregroundStyle(Theme.text).glassCard()
-        if control.openSets > 0 {
-            Text("\(TrainingText.count(control.openSets, "offener Satz wird", "offene Sätze werden")) nicht gespeichert.").font(.footnote).foregroundStyle(Theme.textSoft)
+        VStack(spacing: Theme.Space.m) {
+            if control.openSets > 0 {
+                Text("\(TrainingText.count(control.openSets, "offener Satz wird", "offene Sätze werden")) nicht gespeichert.").font(.footnote).foregroundStyle(Theme.textSoft)
+            }
+            TrainingHauptknopf("Training sichern", symbol: "checkmark") { control.finish(result); close() }
         }
-        TrainingHauptknopf("Training sichern", symbol: "checkmark") { control.finish(result); close() }
     }
 
     @ViewBuilder private func bests(_ list: [TrainingBest]) -> some View {
         if !list.isEmpty {
-            SectionHeader("Neue Bestwerte")
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                ForEach(list) { best in TrainingZeile(symbol: "star.fill", title: best.name, detail: best.text) }
+            TrainingAbschnitt("Neue Bestwerte") {
+                VStack(alignment: .leading, spacing: Theme.Space.m) {
+                    ForEach(list) { best in TrainingZeile(symbol: "trophy.fill", title: best.name, detail: best.text, color: Theme.strength) }
+                }
+                .glassCard()
             }
-            .glassCard()
         }
     }
 }
@@ -344,7 +362,7 @@ struct ScheibenRechner: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.l) {
+                VStack(alignment: .leading, spacing: 10) {
                     target
                     result
                     choices
@@ -352,7 +370,7 @@ struct ScheibenRechner: View {
                 .padding(Theme.Space.l)
             }
             .scrollDismissesKeyboard(.interactively)
-            .trainingScreen()
+            .trainingScreen(Theme.strength)
             .navigationTitle("Scheiben").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Schließen") { dismiss() } }
@@ -386,10 +404,10 @@ struct ScheibenRechner: View {
             } else {
                 Text("Je Seite").font(.footnote).foregroundStyle(Theme.textSoft)
                 sleeve
-                Text(plates.map { TrainingText.weight($0) }.joined(separator: " + ") + " kg").font(.figure(22)).foregroundStyle(Theme.text)
+                Text(plates.map { TrainingText.weight($0) }.joined(separator: " + ") + " kg").scaledFigure(24).foregroundStyle(Theme.text)
             }
             if weight > bar, abs(reached - weight) > 0.001 {
-                Text("Genau geht es nicht. Damit kommst du auf \(TrainingText.weight(reached)) kg.").font(.subheadline).foregroundStyle(Theme.recovery)
+                Text("Genau geht es nicht. Damit kommst du auf \(TrainingText.weight(reached)) kg.").font(.subheadline).foregroundStyle(Theme.attention)
             }
         }
         .glassCard()
@@ -399,7 +417,7 @@ struct ScheibenRechner: View {
         HStack(spacing: 3) {
             Capsule().fill(Theme.textFaint).frame(width: 34, height: 8)
             ForEach(Array(plates.enumerated()), id: \.offset) { _, plate in
-                RoundedRectangle(cornerRadius: 4).fill(Theme.load.opacity(0.45 + min(plate, 25) / 50)).frame(width: plate >= 10 ? 16 : 10, height: 28 + min(plate, 25) * 2)
+                RoundedRectangle(cornerRadius: 4).fill(Theme.strength.opacity(0.45 + min(plate, 25) / 50)).frame(width: plate >= 10 ? 16 : 10, height: 28 + min(plate, 25) * 2)
             }
             Capsule().fill(Theme.textFaint).frame(width: 22, height: 8)
         }
@@ -418,13 +436,10 @@ struct ScheibenRechner: View {
 
     private func plateToggle(_ size: Double) -> some View {
         let isOn = available.contains(size)
-        return Button {
+        return TrainingWahl(TrainingText.weight(size), isOn: isOn) {
             let next = isOn ? available.filter { $0 != size } : available + [size]
             stored = next.sorted(by: >).map { String($0) }.joined(separator: ";")
-        } label: {
-            Text(TrainingText.weight(size)).font(.body.monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : Theme.textSoft)
-                .frame(maxWidth: .infinity, minHeight: 44).background(RoundedRectangle(cornerRadius: Theme.Radius.small).fill(isOn ? Theme.load : Theme.cardStrong))
         }
-        .buttonStyle(.plain).accessibilityLabel("Scheibe \(TrainingText.weight(size)) Kilogramm").accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityLabel("Scheibe \(TrainingText.weight(size)) Kilogramm")
     }
 }

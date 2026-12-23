@@ -21,9 +21,9 @@ private struct AllDoneView: View {
     @Environment(TrainingRunner.self) private var runner
     var body: some View {
         VStack(spacing: Theme.Space.s) {
-            WatchNote(symbol: "checkmark.seal.fill", title: "Alle Sätze erledigt", text: "Weitere Sätze fügst du in der Übungsliste rechts hinzu.")
+            WatchNote(symbol: "checkmark.seal.fill", title: "Alle Sätze erledigt", text: "Weitere Sätze fügst du in der Übungsliste rechts hinzu.", color: Theme.good)
             Button { runner.finish() } label: { Text("Beenden und sichern").frame(maxWidth: .infinity) }
-                .buttonStyle(.glassProminent).foregroundStyle(Theme.onAccent)
+                .mainButton()
         }.padding(.horizontal, Theme.Space.s)
     }
 }
@@ -35,9 +35,12 @@ private struct StatusLine: View {
         HStack {
             ElapsedText()
             Spacer()
-            Label(runner.reading.heartRate.map { Format.number($0) } ?? "–", systemImage: "heart.fill")
-                .foregroundStyle(Theme.textSoft)
-                .accessibilityLabel("Puls").accessibilityValue(runner.reading.heartRate.map { Format.number($0) } ?? "keine Messung")
+            HStack(spacing: 3) {
+                Image(systemName: "heart.fill").foregroundStyle(Theme.alert)
+                Text(runner.reading.heartRate.map { Format.number($0) } ?? "–").foregroundStyle(Theme.text)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Puls").accessibilityValue(runner.reading.heartRate.map { Format.number($0) } ?? "keine Messung")
         }.font(.caption2.monospacedDigit())
     }
 }
@@ -84,7 +87,7 @@ private struct SetView: View {
             }
             if !isDimmed {
                 Button(action: complete) { Label(set.done ? "Ändern" : "Satz fertig", systemImage: "checkmark").frame(maxWidth: .infinity) }
-                    .buttonStyle(.glassProminent).foregroundStyle(Theme.onAccent)
+                    .mainButton(Theme.strength)
                     .disabled(finalAmount == 0)
                     .handGestureShortcut(.primaryAction)
             }
@@ -100,12 +103,12 @@ private struct SetView: View {
     private func dial(_ field: Field, _ name: String, _ value: String, _ unit: String) -> some View {
         let isActive = focus == field && !isDimmed
         return VStack(spacing: 0) {
-            Text(value).font(.figure(28)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
-            Text(unit).font(.caption2).foregroundStyle(isActive ? Theme.recovery : Theme.textFaint)
+            Text(value).font(.figure(30)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
+            Text(unit).font(.caption2).foregroundStyle(isActive ? Theme.strength : Theme.textFaint)
         }
         .frame(maxWidth: .infinity, minHeight: 52)
-        .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.small))
-        .overlay { RoundedRectangle(cornerRadius: Theme.Radius.small).strokeBorder(isActive ? Theme.recovery : Theme.line, lineWidth: isActive ? 2 : 1) }
+        .background(isActive ? Theme.card : Theme.page, in: .rect(cornerRadius: 16, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(isActive ? Theme.strength : Theme.line, lineWidth: isActive ? 2 : 1) }
         .contentShape(.rect)
         .focusable()
         .focused($focus, equals: field)
@@ -116,7 +119,7 @@ private struct SetView: View {
     }
 }
 
-/// Satzpause: Das Licht im Bogen sinkt, bis es weitergeht.
+/// Satzpause: Der Ring leert sich, bis es weitergeht.
 private struct RestView: View {
     let rest: ClosedRange<Date>
     @Environment(TrainingRunner.self) private var runner
@@ -127,12 +130,14 @@ private struct RestView: View {
         VStack(spacing: 6) {
             HStack(spacing: Theme.Space.m) {
                 TimelineView(.periodic(from: rest.lowerBound, by: 1)) { context in
-                    RingMeter(fraction: remaining(at: context.date), ramp: .sleep)
+                    RingMeter(fraction: remaining(at: context.date), ramp: .accent) {
+                        Image(systemName: "timer").font(.title3.weight(.semibold)).foregroundStyle(Theme.accent)
+                    }
                 }
-                .frame(width: 60).accessibilityHidden(true)
+                .frame(width: 66, height: 66).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Pause").font(.footnote).foregroundStyle(Theme.textSoft)
-                    Text(timerInterval: rest, countsDown: true, showsHours: false).font(.figure(38)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(timerInterval: rest, countsDown: true, showsHours: false).font(.figure(40)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
                 }.accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
             }.frame(maxHeight: 92)
@@ -183,10 +188,11 @@ struct ExerciseList: View {
         return HStack(spacing: 4) {
             Button { runner.select(block: index); onSelect() } label: {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(name).font(.footnote).foregroundStyle(isCurrent ? Theme.recovery : Theme.text).lineLimit(2)
+                    Text(name).font(.footnote).foregroundStyle(isCurrent ? Theme.strength : Theme.text).lineLimit(2)
                     Text("\(done) von \(block.sets.count) Sätzen").font(.caption2).foregroundStyle(done == block.sets.count ? Theme.good : Theme.textSoft)
+                    LevelBar(value: Double(done) / Double(max(block.sets.count, 1)), color: done == block.sets.count ? Theme.good : Theme.strength, height: 4).padding(.top, 3)
                 }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.vertical, 6).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(.rect)
             }.buttonStyle(.plain)
             Button { runner.addSet(block: index); onSelect() } label: {
@@ -194,6 +200,7 @@ struct ExerciseList: View {
             }.buttonStyle(.plain).accessibilityLabel("Satz zu \(name) hinzufügen")
         }
         .padding(.leading, Theme.Space.s)
-        .background(isCurrent ? Theme.cardStrong : Theme.card, in: .rect(cornerRadius: Theme.Radius.small))
+        .background(isCurrent ? Theme.card : Theme.page, in: .rect(cornerRadius: 16, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.line, lineWidth: 1) }
     }
 }

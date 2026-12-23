@@ -15,15 +15,14 @@ struct HealthZugriffHinweis: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             Label {
                 Text(text).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
-            } icon: { Image(systemName: "heart.text.square").foregroundStyle(Theme.load) }
+            } icon: { Image(systemName: "heart.fill").foregroundStyle(Theme.food) }
             Button(action: ask) {
                 HStack(spacing: Theme.Space.s) {
+                    if isAsking { ProgressView().tint(Theme.onAccent) }
                     Text("Zugriff anfragen")
-                    if isAsking { ProgressView() }
                 }
-                .frame(minHeight: 30)
             }
-            .buttonStyle(.glass).disabled(isAsking)
+            .buttonStyle(.main).disabled(isAsking)
             if let message { Text(message).font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true) }
         }
         .font(.subheadline).glassCard()
@@ -69,17 +68,16 @@ struct HealthEinstellungenView: View {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 Label {
                     Text("Noch nicht verbunden").font(.headline).foregroundStyle(Theme.text)
-                } icon: { Image(systemName: "heart.text.square").foregroundStyle(Theme.load) }
-                Text("Mit deiner Erlaubnis berechnet Lichtstand Schlaf, Erholung und Belastung. Tagebuch und Mahlzeiten funktionieren auch ohne.")
+                } icon: { Image(systemName: "heart.fill").foregroundStyle(Theme.food) }
+                Text("Mit deiner Erlaubnis berechnet Lichtstand Schlaf, Erholung und Belastung. Journal und Mahlzeiten funktionieren auch ohne.")
                     .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 Button(action: askFirst) {
                     HStack(spacing: Theme.Space.s) {
-                        if isAsking { ProgressView().tint(Theme.text) }
-                        Text("Zugriff anfragen").fontWeight(.semibold).foregroundStyle(isAsking ? Theme.text : Theme.onAccent)
+                        if isAsking { ProgressView().tint(Theme.onAccent) }
+                        Text("Zugriff anfragen")
                     }
-                    .frame(maxWidth: .infinity, minHeight: 36)
                 }
-                .buttonStyle(.glassProminent).disabled(isAsking)
+                .buttonStyle(.main).disabled(isAsking)
                 if let message { Text(message).font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true) }
             }
             .padding(.vertical, Theme.Space.s)

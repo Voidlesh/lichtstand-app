@@ -9,15 +9,15 @@ struct TrainingPage: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            PageTitle("Training")
+            WatchTitle("Training")
             Grid(horizontalSpacing: 6, verticalSpacing: 6) {
                 GridRow {
-                    tile("Kraft", "dumbbell.fill") { list = .strength }
-                    tile("Ausdauer", "figure.run") { list = .endurance }
+                    tile("Kraft", "figure.strengthtraining.traditional", Theme.strength) { list = .strength }
+                    tile("Ausdauer", "figure.run", Theme.accent) { list = .endurance }
                 }
                 GridRow {
-                    tile("Ballsport", "sportscourt.fill") { list = .ball }
-                    tile("Weitere", "figure.mixed.cardio") { list = .more }
+                    tile("Ballsport", "sportscourt.fill", Theme.accent) { list = .ball }
+                    tile("Weitere", "figure.mixed.cardio", Theme.accent) { list = .more }
                 }
             }
         }
@@ -28,17 +28,18 @@ struct TrainingPage: View {
         #endif
     }
 
-    private func tile(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+    private func tile(_ title: String, _ symbol: String, _ color: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 4) {
-                Image(systemName: symbol).font(.title3).foregroundStyle(Theme.load).frame(height: 26)
-                Text(title).font(.footnote).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
+                SportIcon(symbol, color: color, size: 32)
+                Text(title).font(.footnote.weight(.medium)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity, minHeight: 58, maxHeight: .infinity)
-            .contentShape(.rect(cornerRadius: Theme.Radius.small))
+            .background(Theme.page, in: .rect(cornerRadius: 18, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.line, lineWidth: 1) }
+            .contentShape(.rect(cornerRadius: 18))
         }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.tint(Theme.card).interactive(), in: .rect(cornerRadius: Theme.Radius.small))
+        .buttonStyle(.card)
     }
 }
 
@@ -88,7 +89,7 @@ private struct ChoiceSheet: View {
         }
         row(.freeStrength, detail: "Nur Puls und Zeit")
         if routines.isEmpty {
-            Text("Routinen legst du am iPhone unter Training an. Sie erscheinen danach hier.")
+            Text("Routinen legst du am iPhone unter Fitness an. Sie erscheinen danach hier.")
                 .font(.footnote).foregroundStyle(Theme.textSoft).listRowBackground(Color.clear)
         }
     }
@@ -98,7 +99,7 @@ private struct ChoiceSheet: View {
             if model.isDemo { asked = choice } else { start(choice) }
         } label: {
             HStack(spacing: Theme.Space.s) {
-                Image(systemName: choice.symbol).foregroundStyle(Theme.load).frame(width: 28)
+                SportIcon(choice.symbol, color: choice.kind.color)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(choice.title).foregroundStyle(Theme.text)
                     if let detail { Text(detail).font(.caption2).foregroundStyle(Theme.textSoft) }

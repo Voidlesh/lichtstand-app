@@ -86,7 +86,7 @@ struct ProfilView: View {
         Binding(get: { draft.sleepNeedOverride == nil }, set: { draft.sleepNeedOverride = $0 ? nil : 480 })
     }
 
-    /// Schreibt nur die Felder dieser Seite zurück, die Ernährungsziele gehören zum Tagebuch.
+    /// Schreibt nur die Felder dieser Seite zurück, die Ernährungsziele gehören zum Journal.
     private func save() {
         guard isLoaded, !model.data.settings.demoMode else { return }
         var changed = model.data.profile

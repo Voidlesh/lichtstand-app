@@ -74,7 +74,7 @@ struct EssenEintragenView: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm()
+            .lichtForm(Theme.food)
             .navigationTitle(isIngredient ? "Zutat hinzufügen" : "Essen eintragen")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Lebensmittel suchen")
@@ -148,14 +148,24 @@ struct EssenEintragenView: View {
         } else {
             Section {
                 MenueFeld(title: "Mahlzeit", selection: $slot, options: MealSlot.allCases.map { ($0, $0.name) })
-                Button("Beschreiben oder fotografieren", systemImage: "sparkles") { sheet = .estimate }.formularZeile()
-                Button("Barcode scannen", systemImage: "barcode.viewfinder") { sheet = .scanner }.formularZeile()
-                Button("Eigenes Lebensmittel anlegen", systemImage: "square.and.pencil") { sheet = .newFood }.formularZeile()
-                Button("Eigenes Gericht anlegen", systemImage: "frying.pan") { sheet = .newRecipe }.formularZeile()
             } footer: {
                 Text("Eintrag für \(TagebuchDatum.inSentence(day))")
             }
+            Section {
+                TagebuchRaster(columns: 2) {
+                    way("Schätzen", "Text oder Foto", "sparkles", Theme.food) { sheet = .estimate }
+                    way("Barcode", "Scannen", "barcode.viewfinder", Theme.today) { sheet = .scanner }
+                    way("Lebensmittel", "Selbst anlegen", "square.and.pencil", Theme.accent) { sheet = .newFood }
+                    way("Gericht", "Selbst anlegen", "frying.pan.fill", Theme.strength) { sheet = .newRecipe }
+                }
+                .listRowInsets(EdgeInsets())
+            }
+            .listRowBackground(Color.clear)
         }
+    }
+
+    private func way(_ title: String, _ note: String, _ symbol: String, _ color: Color, open: @escaping () -> Void) -> some View {
+        Button(action: open) { TagebuchKachel(title, note: note, symbol: symbol, color: color) }
     }
 
     // MARK: Auf dem Gerät

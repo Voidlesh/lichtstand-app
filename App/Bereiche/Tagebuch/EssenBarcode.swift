@@ -31,7 +31,7 @@ struct EssenBarcodeView: View {
                 manualEntry
             }
             .padding(Theme.Space.l)
-            .pageBackground(strength: 0.14)
+            .pageBackground(Theme.food, strength: 0.14)
             .navigationTitle("Barcode")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
@@ -75,12 +75,19 @@ struct EssenBarcodeView: View {
                 .foregroundStyle(Theme.text)
                 .padding(.horizontal, Theme.Space.l)
                 .frame(minHeight: 44)
-                .background(Theme.cardStrong, in: Capsule())
-            Button { start(manual.trimmingCharacters(in: .whitespaces)) } label: { Text("Suchen").frame(minHeight: 30) }
-                .buttonStyle(.glass)
-                .disabled(manual.trimmingCharacters(in: .whitespaces).count < 8)
+                .background(Theme.card, in: .capsule)
+                .overlay { Capsule().strokeBorder(Theme.line, lineWidth: 1) }
+            Button { start(manual.trimmingCharacters(in: .whitespaces)) } label: {
+                Text("Suchen").font(.headline).foregroundStyle(canSearch ? Theme.onAccent : Theme.textFaint)
+                    .padding(.horizontal, 18).frame(minHeight: 44)
+                    .background(canSearch ? Theme.food : Theme.cardStrong, in: .capsule).contentShape(.capsule)
+            }
+            .buttonStyle(.card)
+            .disabled(!canSearch)
         }
     }
+
+    private var canSearch: Bool { manual.trimmingCharacters(in: .whitespaces).count >= 8 }
 
     private var cameraState: EssenScanStand {
         guard DataScannerViewController.isSupported else { return .unsupported }

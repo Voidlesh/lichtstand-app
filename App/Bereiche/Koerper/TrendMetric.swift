@@ -74,11 +74,11 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
 
     var symbol: String {
         switch self {
-        case .sleepScore: "moon.stars.fill"
-        case .recovery: "sun.max.fill"
+        case .sleepScore: "moon.fill"
+        case .recovery: "leaf.fill"
         case .load: "flame.fill"
         case .energy: "bolt.fill"
-        case .stress: "waveform.path"
+        case .stress: "waveform.path.ecg"
         case .hrv: "waveform.path.ecg"
         case .restingHeartRate: "heart.fill"
         case .sleepDuration: "bed.double.fill"
@@ -105,8 +105,25 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
     var color: Color {
         switch self {
         case .sleepScore, .sleepDuration, .respiratoryRate, .oxygenSaturation, .wristTemperature: Theme.sleep
-        case .recovery, .energy, .hrv, .restingHeartRate, .walkingHeartRate, .bloodPressure, .daylight: Theme.recovery
-        case .load, .stress, .steps, .vo2Max, .weight, .bodyFat, .leanMass, .distance, .walkingSpeed, .exerciseMinutes, .activeEnergy, .standHours, .bloodGlucose: Theme.load
+        case .recovery, .hrv, .restingHeartRate: Theme.recovery
+        case .energy: Theme.energy
+        case .load, .activeEnergy, .daylight: Theme.load
+        case .stress: Theme.neutral
+        case .walkingHeartRate, .bloodPressure, .vo2Max, .steps, .distance, .walkingSpeed, .exerciseMinutes, .standHours: Theme.accent
+        case .weight, .bodyFat, .leanMass: Theme.strength
+        case .bloodGlucose: Theme.food
+        }
+    }
+
+    /// Verlauf der fünf Tageswerte über ihre Skala 0…100. Messwerte haben nur eine Farbe.
+    var ramp: Ramp? {
+        switch self {
+        case .sleepScore: .sleep
+        case .recovery: .recovery
+        case .load: .load
+        case .energy: .energy
+        case .stress: .stress
+        default: nil
         }
     }
 
@@ -137,9 +154,9 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
 
     var explanation: String {
         switch self {
-        case .sleepScore: "Dein Schlafwert von 0 bis 100 für die Nacht, die an diesem Tag endete."
-        case .recovery: "Wie gut dein Körper am Morgen erholt war, von 0 bis 100, gemessen an deinen eigenen üblichen Werten."
-        case .load: "Wie stark ein ganzer Tag deinen Körper gefordert hat, von 0 bis 100. Mehr ist nicht automatisch besser."
+        case .sleepScore: "Dein Schlafwert von 0 bis 100 % für die Nacht, die an diesem Tag endete."
+        case .recovery: "Wie gut dein Körper am Morgen erholt war, von 0 bis 100 %, gemessen an deinen eigenen üblichen Werten."
+        case .load: "Wie stark ein ganzer Tag deinen Körper gefordert hat, von 0 bis 100 %. Mehr ist nicht automatisch besser."
         case .energy: "Wie voll dein Energievorrat am Morgen war, von 0 bis 100. Schlaf füllt ihn, Belastung und Stress des Vortags leeren ihn."
         case .stress: "Der Tagesdurchschnitt deiner körperlichen Anspannung aus Puls und Herzfrequenzvariabilität. Trainings zählen nicht mit."
         case .hrv: "Wie unterschiedlich lang die Abstände zwischen deinen Herzschlägen sind (SDNN). Vergleiche den Wert nur mit dir selbst."
@@ -231,7 +248,8 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
 
     private var unit: String {
         switch self {
-        case .sleepScore, .recovery, .load, .energy, .stress, .sleepDuration, .steps, .exerciseMinutes, .daylight: ""
+        case .energy, .stress, .sleepDuration, .steps, .exerciseMinutes, .daylight: ""
+        case .sleepScore, .recovery, .load: " %"
         case .hrv: " ms"
         case .restingHeartRate, .walkingHeartRate: " S/min"
         case .vo2Max: " ml/kg/min"
@@ -272,12 +290,64 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
     func differenceText(_ value: Double) -> String {
         if let minutesPerUnit { return (value > 0 ? "+" : "−") + Format.duration(abs(value) * minutesPerUnit) }
         let shownDigits = max(digits, self == .steps || self == .activeEnergy ? 0 : 1)
-        let suffix: String = (self == .bodyFat || self == .oxygenSaturation) ? " Prozentpunkte" : unit
+        let suffix = unit == " %" ? " Prozentpunkte" : unit
         return Format.signed(value, digits: shownDigits) + suffix
     }
     func differenceText(_ value: Double, lower: Double?) -> String {
         guard let lower else { return differenceText(value) }
         return "\(Format.signed(value)) / \(Format.signed(lower))\(unit)"
+    }
+
+    /// Zahl und Einheit getrennt, für die große Anzeige.
+    func parts(_ value: Double, lower: Double?) -> (figure: String, unit: String?) {
+        let whole = text(value, lower: lower)
+        guard !unit.isEmpty, whole.hasSuffix(unit) else { return (whole, nil) }
+        return (String(whole.dropLast(unit.count)), unit.trimmingCharacters(in: .whitespaces))
+    }
+
+    // MARK: Üblicher Bereich
+
+    private var vital: VitalReport.Kind? {
+        switch self {
+        case .restingHeartRate: .restingHeartRate
+        case .hrv: .hrv
+        case .respiratoryRate: .respiratoryRate
+        case .oxygenSaturation: .oxygenSaturation
+        case .wristTemperature: .wristTemperature
+        case .sleepDuration: .sleepDuration
+        default: nil
+        }
+    }
+
+    /// Dein üblicher Bereich an diesem Tag. Vitalwerte bringen ihn aus dem Rechenkern mit. Für alles andere gilt hier dieselbe Breite:
+    /// Mittel ± 1,5 Streuungen der 60 Tage davor, ab 5 Werten. Medizinische Messwerte bekommen keinen.
+    @MainActor func usualRange(on day: DayKey, model: AppModel) -> ClosedRange<Double>? {
+        guard medicalNote == nil else { return nil }
+        if let vital {
+            guard let report = model.report(day)?.vitals.first(where: { $0.kind == vital }), let low = report.low, let high = report.high, high > low else { return nil }
+            return self == .sleepDuration ? low / 60...high / 60 : low...high
+        }
+        let values: [Double] = (1...60).compactMap { offset in
+            let earlier = day.adding(-offset)
+            return value(report: model.report(earlier), record: model.record(earlier))
+        }
+        guard values.count >= 5 else { return nil }
+        let mean = values.reduce(0, +) / Double(values.count)
+        let spread = 1.5 * (values.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(values.count - 1)).squareRoot()
+        let low = max(0, mean - spread), high = ramp == nil ? mean + spread : min(100, mean + spread)
+        return high > low ? low...high : nil
+    }
+
+    /// Einordnung eines Werts gegen den üblichen Bereich.
+    func standing(_ value: Double, in range: ClosedRange<Double>) -> (text: String, standing: Standing) {
+        if range.contains(value) { return ("Üblicher Bereich", .good) }
+        let isAbove = value > range.upperBound
+        let standing: Standing = switch direction {
+        case .higher: isAbove ? .good : .attention
+        case .lower: isAbove ? .attention : .good
+        case .none: vital == nil ? .okay : .attention
+        }
+        return (isAbove ? "Über deinem Bereich" : "Unter deinem Bereich", standing)
     }
 
     /// Kleinster Unterschied, der als Veränderung gilt.
@@ -379,4 +449,8 @@ enum KoerperText {
         let text = Format.number(abs(value), digits: 1)
         return text == "1,0" ? "1 Jahr" : "\(text) Jahre"
     }
+    /// „1,1 Jahre jünger“
+    static func difference(_ years: Double) -> String { "\(Self.years(years)) \(years < 0 ? "jünger" : "älter")" }
+    /// Jünger in der Akzentfarbe, älter auffällig.
+    static func color(_ years: Double) -> Color { abs(years) < 0.05 ? Theme.textSoft : (years < 0 ? Theme.accent : Theme.attention) }
 }

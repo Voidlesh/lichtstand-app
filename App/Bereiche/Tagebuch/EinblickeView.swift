@@ -2,23 +2,24 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Zusammenhänge zwischen Tagebuch und Messwerten.
+/// Zusammenhänge zwischen Journal und Messwerten, getrennt nach guten und schlechten Einflüssen.
 struct EinblickeView: View {
     @Environment(AppModel.self) private var model
     @State private var filter: JournalInsight.Outcome?
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.l) {
-                Text("Einblicke").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                Text("Hier steht, was bei dir zusammen auftritt. Das sind Zusammenhänge, keine bewiesenen Ursachen.")
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.textSoft)
+            VStack(alignment: .leading, spacing: 26) {
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    PageTitle("Einblicke", subtitle: "Letzte \(InsightProgress.window) Tage")
+                    Text("Das tritt bei dir zusammen auf. Ob es die Ursache ist, zeigen die Zahlen nicht.")
+                        .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                }
                 content
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(Theme.sleep)
+        .pageBackground(Theme.gold)
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -32,35 +33,16 @@ struct EinblickeView: View {
             }
         case .ready:
             if model.needsHealthAccess {
-                HealthZugriffHinweis(text: "Einblicke vergleichen dein Tagebuch mit Schlaf, Puls und Erholung. Dafür braucht Lichtstand Apple Health.")
+                HealthZugriffHinweis(text: "Einblicke vergleichen dein Journal mit Schlaf, Puls und Erholung. Dafür braucht Lichtstand Apple Health.")
             }
-            if model.output.insights.isEmpty {
-                EinblickeLeer()
-            } else {
-                filterMenu
-                list
-            }
+            if model.output.insights.isEmpty { EinblickeLeer() } else { results }
         }
     }
 
-    private var outcomes: [JournalInsight.Outcome] {
-        JournalInsight.Outcome.allCases.filter { outcome in model.output.insights.contains { $0.outcome == outcome } }
-    }
-
-    private var filterMenu: some View {
-        let current = filter.map(Self.name) ?? "Alle Ergebnisse"
-        return Menu {
-            Picker("Ergebnis", selection: $filter) {
-                Text("Alle Ergebnisse").tag(JournalInsight.Outcome?.none)
-                ForEach(outcomes, id: \.self) { outcome in
-                    Text(Self.name(outcome)).tag(JournalInsight.Outcome?.some(outcome))
-                }
-            }
-        } label: {
-            MenueWert(text: current).frame(minHeight: 44).contentShape(.rect)
-        }
-        .accessibilityLabel("Ergebnis")
-        .accessibilityValue(current)
+    /// Filter: alle Ergebnisse oder eines, zu dem es etwas gibt.
+    private var choices: [JournalInsight.Outcome?] {
+        let known = JournalInsight.Outcome.allCases.filter { outcome in model.output.insights.contains { $0.outcome == outcome } }
+        return [nil] + known.map { Optional($0) }
     }
 
     private var shown: [JournalInsight] {
@@ -69,30 +51,37 @@ struct EinblickeView: View {
             .sorted { $0.certainty > $1.certainty }
     }
 
-    @ViewBuilder private var list: some View {
-        let items = shown
-        if items.isEmpty {
+    @ViewBuilder private var results: some View {
+        let helpful = Self.groups(shown.filter(\.isHelpful)), harmful = Self.groups(shown.filter { !$0.isHelpful })
+        HStack(spacing: 10) {
+            EinblickZahl(count: helpful.count, text: "Gute Einflüsse", symbol: "arrow.up.right", color: Theme.good)
+            EinblickZahl(count: harmful.count, text: "Schlechte Einflüsse", symbol: "arrow.down.right", color: Theme.attention)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        PillPicker(choices, selection: $filter) { $0.map(Self.name) ?? "Alle" }
+        if shown.isEmpty {
             EmptyNote(symbol: "line.3.horizontal.decrease", title: "Nichts zu diesem Ergebnis",
                       text: "Für diese Auswahl gibt es gerade keinen Zusammenhang.", actionTitle: "Alle zeigen") { filter = nil }
         } else {
-            section("Hilft dir", "arrow.up.heart", items.filter(\.isHelpful), color: Theme.good)
-            section("Bremst dich", "tortoise", items.filter { !$0.isHelpful }, color: Theme.attention)
+            section("Gute Einflüsse", helpful, color: Theme.good)
+            section("Schlechte Einflüsse", harmful, color: Theme.attention)
+            Text("Balken nach rechts heißt besser, nach links schlechter. Je länger, desto größer der Unterschied.")
+                .font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    @ViewBuilder private func section(_ title: String, _ symbol: String, _ items: [JournalInsight], color: Color) -> some View {
-        if !items.isEmpty {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-                Image(systemName: symbol).font(.subheadline).foregroundStyle(color).accessibilityHidden(true)
+    @ViewBuilder private func section(_ title: String, _ groups: [EinblickGruppe], color: Color) -> some View {
+        if !groups.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
                 SectionHeader(title)
-            }
-            ForEach(Self.groups(items)) { group in
-                EinblickKarte(group: group, tag: model.data.tags.first { $0.id == group.id }, color: color)
+                ForEach(groups) { group in
+                    EinblickKarte(group: group, tag: model.data.tags.first { $0.id == group.id }, color: color)
+                }
             }
         }
     }
 
-    /// Fasst nach Tagebuch-Eintrag zusammen, ohne die Reihenfolge nach Sicherheit zu ändern.
+    /// Fasst nach Journal-Eintrag zusammen, ohne die Reihenfolge nach Sicherheit zu ändern.
     private static func groups(_ items: [JournalInsight]) -> [EinblickGruppe] {
         var result: [EinblickGruppe] = []
         for item in items {
@@ -124,12 +113,49 @@ private struct EinblickGruppe: Identifiable {
     var items: [JournalInsight]
 }
 
-/// Ein Tagebuch-Eintrag mit allen Werten, die sich mit ihm verändern.
+/// Anzahl der Einträge mit guter oder schlechter Wirkung.
+private struct EinblickZahl: View {
+    let count: Int, text: String, symbol: String, color: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            HStack {
+                Text("\(count)").scaledFigure(30).foregroundStyle(Theme.text)
+                Spacer(minLength: 0)
+                Image(systemName: symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(color)
+                    .frame(width: 33, height: 33).background(color.opacity(0.18), in: .circle).accessibilityHidden(true)
+            }
+            Text(text).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .glassCard()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Balken von der Mitte aus: rechts besser, links schlechter.
+private struct EinblickBalken: View {
+    let fraction: Double, isHelpful: Bool, color: Color
+
+    var body: some View {
+        GeometryReader { geo in
+            let half = geo.size.width / 2, length = max(half * min(max(fraction, 0), 1), 8)
+            ZStack(alignment: .leading) {
+                Capsule().fill(Theme.track)
+                Capsule().fill(color).frame(width: length).offset(x: isHelpful ? half : half - length)
+                Rectangle().fill(Theme.textFaint).frame(width: 2, height: 14).offset(x: half - 1)
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .frame(height: 14).accessibilityHidden(true)
+    }
+}
+
+/// Ein Journal-Eintrag mit allen Werten, die sich mit ihm verändern.
 private struct EinblickKarte: View {
     let group: EinblickGruppe
     let tag: JournalTag?
     let color: Color
-    @ScaledMetric(relativeTo: .body) private var symbolWidth = 28.0
 
     /// Tage und Sicherheit, wenn sie für alle Zeilen gleich sind.
     private var sharedEvidence: String? {
@@ -139,9 +165,9 @@ private struct EinblickKarte: View {
 
     var body: some View {
         let shared = sharedEvidence
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            HStack(spacing: Theme.Space.s) {
-                if let tag { Image(systemName: tag.symbol).foregroundStyle(Theme.sleep).frame(minWidth: symbolWidth).accessibilityHidden(true) }
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            HStack(spacing: 10) {
+                Text(tag.map { TagebuchEmoji.of($0) } ?? "📝").font(.title3).accessibilityHidden(true)
                 Text(group.name).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             }
             ForEach(group.items) { item in
@@ -155,7 +181,7 @@ private struct EinblickKarte: View {
     }
 
     private func row(_ item: JournalInsight, showsEvidence: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 6) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
                     name(item)
@@ -167,6 +193,8 @@ private struct EinblickKarte: View {
                     change(item)
                 }
             }
+            .font(.subheadline)
+            EinblickBalken(fraction: abs(item.difference) / Self.full(item.outcome), isHelpful: item.isHelpful, color: color)
             if showsEvidence { Text(evidence(item)).font(.footnote).foregroundStyle(Theme.textFaint) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -174,12 +202,17 @@ private struct EinblickKarte: View {
         .accessibilityLabel("\(item.differenceText) \(evidence(item))")
     }
 
+    /// Unterschied, ab dem der Balken voll ist. Fest je Ergebnis, damit sich Karten vergleichen lassen.
+    private static func full(_ outcome: JournalInsight.Outcome) -> Double {
+        switch outcome { case .recovery, .sleep: 20; case .hrv: 20; case .restingHeartRate: 8; case .deepSleep: 40 }
+    }
+
     private func name(_ item: JournalInsight) -> some View {
-        Text(EinblickeView.name(item.outcome)).foregroundStyle(Theme.text)
+        Text(EinblickeView.name(item.outcome)).foregroundStyle(Theme.textSoft)
     }
 
     private func change(_ item: JournalInsight) -> some View {
-        Text(Self.change(item)).monospacedDigit().foregroundStyle(color)
+        Text(Self.change(item)).fontWeight(.semibold).monospacedDigit().foregroundStyle(color)
     }
 
     private func evidence(_ item: JournalInsight) -> String {
@@ -226,19 +259,25 @@ private struct EinblickeLeer: View {
         return "Zu \(list) gibt es aus den letzten \(window) Tagen genug Vergleichstage. Die Nächte danach unterscheiden sich bisher nicht deutlich genug für eine Aussage."
     }
 
-    @ViewBuilder private func progress(_ items: [InsightProgress]) -> some View {
-        SectionHeader("Es fehlen noch Tage")
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            ForEach(items) { item in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(item.name).foregroundStyle(Theme.text)
-                    Text(counts(item)).font(.footnote).foregroundStyle(Theme.textSoft)
-                    LevelBar(value: Double(2 * needed - item.missing) / Double(2 * needed), color: Theme.sleep)
-                }
-                .accessibilityElement(children: .combine)
+    private func progress(_ items: [InsightProgress]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader("Es fehlen noch Tage")
+            ForEach(items) { item in progressCard(item) }
+        }
+    }
+
+    private func progressCard(_ item: InsightProgress) -> some View {
+        let tag = model.data.tags.first { $0.id == item.id }, done = 2 * needed - item.missing
+        return HStack(spacing: Theme.Space.m) {
+            Text(tag.map { TagebuchEmoji.of($0) } ?? "📝").font(.title3).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(item.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                LevelBar(value: Double(done) / Double(2 * needed), color: Theme.goldEdge)
+                Text(counts(item)).font(.footnote).foregroundStyle(Theme.textSoft)
             }
         }
         .glassCard()
+        .accessibilityElement(children: .combine)
     }
 
     private func counts(_ item: InsightProgress) -> String {

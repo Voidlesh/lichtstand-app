@@ -5,22 +5,24 @@ import WatchKit
 struct WasserPage: View {
     @Environment(WatchModel.self) private var model
     @State private var isEntering = false
+    private static let ringSize: CGFloat = (WKInterfaceDevice.current().screenBounds.width * 0.34).rounded()
 
     var body: some View {
         VStack(spacing: 6) {
-            PageTitle("Wasser", detail: (model.isDemo ? "Beispiel, " : "") + "Ziel \(WatchText.liters(model.waterGoalMl)) l")
+            WatchTitle("Wasser", detail: (model.isDemo ? "Beispiel, " : "") + "Ziel \(WatchText.liters(model.waterGoalMl)) l")
             HStack(spacing: Theme.Space.m) {
-                RingMeter(fraction: (model.waterMl ?? 0) / max(model.waterGoalMl, 1), ramp: .water)
-                    .frame(width: 58).accessibilityHidden(true)
+                RingMeter(fraction: (model.waterMl ?? 0) / max(model.waterGoalMl, 1), ramp: .water) {
+                    Image(systemName: "drop.fill").font(.title3).foregroundStyle(Theme.water)
+                }.frame(width: Self.ringSize, height: Self.ringSize).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(model.waterMl.map(WatchText.liters) ?? "–").font(.figure(36)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
                     Text(model.waterMl == nil ? "Liter, heute noch unbekannt" : "Liter heute").font(.caption2).foregroundStyle(Theme.textSoft)
                 }.accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
             }
-            .frame(maxHeight: 96)
+            .frame(maxHeight: .infinity)
             Button { isEntering = true } label: { Label("Eintragen", systemImage: "plus").frame(maxWidth: .infinity) }
-                .buttonStyle(.glassProminent).tint(Theme.sleep).foregroundStyle(Theme.onAccent)
+                .mainButton(Theme.water)
         }
         .pageInset()
         .sheet(isPresented: $isEntering) { WaterEntry() }
@@ -40,14 +42,14 @@ private struct WaterEntry: View {
             RingMeter(fraction: amount / 1000, ramp: .water) {
                 VStack(spacing: 0) {
                     if isDone {
-                        Image(systemName: "checkmark").font(.title2.weight(.semibold)).foregroundStyle(Theme.text)
+                        Image(systemName: "checkmark").font(.title2.weight(.semibold)).foregroundStyle(Theme.water)
                     } else {
                         Text("\(milliliters)").font(.figure(30)).foregroundStyle(Theme.text).minimumScaleFactor(0.6).lineLimit(1)
-                        Text("ml").font(.caption2).foregroundStyle(Theme.text)
+                        Text("ml").font(.caption2).foregroundStyle(Theme.textSoft)
                     }
-                }
+                }.padding(.horizontal, 14)
             }
-            .frame(width: 88)
+            .frame(minHeight: 60, maxHeight: 96)
             .focusable()
             .focused($hasCrown)
             .digitalCrownRotation($amount, from: 50, through: 1000, by: 50, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
@@ -64,11 +66,11 @@ private struct WaterEntry: View {
             Button { Task { await save() } } label: {
                 Text(isDone ? (model.isDemo ? "Im Beispiel" : "Gesichert") : model.isSavingWater ? "Sichert …" : "Sichern").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.glassProminent).tint(Theme.sleep).foregroundStyle(Theme.onAccent)
+            .mainButton(Theme.water)
             .disabled(model.isSavingWater || isDone)
         }
         .padding(.horizontal, Theme.Space.s)
-        .background { NightGlow(ramp: .water) }
+        .background { NightGlow(color: Theme.water) }
         .onAppear { hasCrown = true }
     }
 

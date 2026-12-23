@@ -2,15 +2,15 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-// Kleine Helfer für Tagebuch, Ernährung und Schnelleintrag.
+// Kleine Helfer für Journal, Ernährung und Schnelleintrag.
 
 enum TagebuchDatum {
     private static let german = Date.FormatStyle(locale: Locale(identifier: "de_DE"))
 
     static func noon(_ day: DayKey) -> Date { day.start().addingTimeInterval(43_200) }
-    static func month(_ day: DayKey) -> String { noon(day).formatted(german.month(.wide).year()) }
+    static func month(_ day: DayKey) -> String { noon(day).formatted(german.month(.abbreviated).year()) }
+    static func short(_ day: DayKey) -> String { noon(day).formatted(german.day().month(.wide)) }
     static func long(_ day: DayKey) -> String { noon(day).formatted(german.weekday(.wide).day().month(.wide)) }
-    static func weekday(_ day: DayKey) -> String { noon(day).formatted(german.weekday(.abbreviated)) }
 
     static func title(_ day: DayKey) -> String {
         if day == .today { return "Heute" }
@@ -115,6 +115,8 @@ extension AppModel {
 }
 
 enum TagebuchSkala {
+    static let faces = ["😞", "🙁", "😐", "🙂", "😄"]
+
     static func word(_ value: Int, isMood: Bool) -> String {
         let mood = ["Sehr schlecht", "Schlecht", "Mittel", "Gut", "Sehr gut"]
         let amount = ["Sehr wenig", "Wenig", "Mittel", "Viel", "Sehr viel"]
@@ -171,8 +173,7 @@ private struct TagebuchHinweisModifier: ViewModifier {
             .foregroundStyle(hint.isError ? Theme.attention : Theme.text)
             .padding(.horizontal, Theme.Space.l)
             .padding(.vertical, Theme.Space.m)
-            .background(Theme.raised.opacity(0.9), in: RoundedRectangle(cornerRadius: Theme.Radius.card))
-            .glassEffect(.regular.tint(Theme.cardStrong), in: .rect(cornerRadius: Theme.Radius.card))
+            .glassEffect(.regular.tint(Theme.raised), in: .rect(cornerRadius: Theme.Radius.card))
             .padding(Theme.Space.l)
             .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.move(edge: .bottom).combined(with: .opacity))
     }

@@ -2,42 +2,56 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Monat und wischbare Woche. Tage mit Einträgen tragen einen Punkt, die Zukunft ist gesperrt.
+/// Kopf des Journals: Titel, Monat und wischbare Woche auf abgesetzter Fläche. Tage mit Einträgen tragen einen goldenen Haken.
 struct TagebuchWochenleiste: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var visibleWeek: DayKey?
 
+    private static let weekdays = ["Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa.", "So."]
+    private static let inset = 6.0
+
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            header
-            weeksScroller
+        VStack(alignment: .leading, spacing: 0) {
+            title.padding(.horizontal, Theme.Space.l)
+            weekdays.padding(.top, Theme.Space.m).padding(.bottom, 6)
+            line
+            weeksScroller.padding(.vertical, 6)
+            line
         }
+        // Reicht weit nach oben, damit die Fläche auch hinter den Leisten und beim Ziehen geschlossen bleibt.
+        .background { Theme.raised.padding(.top, -1200) }
         .onAppear { visibleWeek = TagebuchDatum.weekStart(model.selectedDay) }
-        .onChange(of: model.selectedDay) { _, day in
-            show(TagebuchDatum.weekStart(day))
-        }
+        .onChange(of: model.selectedDay) { _, day in show(TagebuchDatum.weekStart(day)) }
     }
+
+    private var line: some View { Theme.line.frame(height: 1) }
 
     private func show(_ week: DayKey) {
         withAnimation(reduceMotion ? nil : .smooth) { visibleWeek = week }
     }
 
-    private var header: some View {
-        HStack {
-            Text(TagebuchDatum.month((visibleWeek ?? TagebuchDatum.weekStart(model.selectedDay)).adding(3)))
-                .font(.headline)
-                .foregroundStyle(Theme.textSoft)
-            Spacer()
-            if model.selectedDay != .today || visibleWeek != TagebuchDatum.weekStart(.today) {
+    private var title: some View {
+        HStack(alignment: .top) {
+            PageTitle("Journal", subtitle: TagebuchDatum.month((visibleWeek ?? TagebuchDatum.weekStart(model.selectedDay)).adding(3)))
+            if model.selectedDay != .today || (visibleWeek ?? TagebuchDatum.weekStart(.today)) != TagebuchDatum.weekStart(.today) {
                 Button("Heute") {
                     model.selectedDay = .today
                     show(TagebuchDatum.weekStart(.today))
                 }
-                .buttonStyle(.glass)
+                .buttonStyle(TextButtonStyle(alignment: .trailing)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.today)
             }
         }
-        .frame(minHeight: 44)
+    }
+
+    /// Nur für das Auge, vorgelesen wird der Wochentag am Tag selbst.
+    private var weekdays: some View {
+        HStack(spacing: 0) {
+            ForEach(Self.weekdays, id: \.self) { name in
+                Text(name).font(.footnote.weight(.medium)).foregroundStyle(Theme.textFaint).lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.horizontal, Self.inset).accessibilityHidden(true)
     }
 
     /// Montage aller wählbaren Wochen, mindestens zwölf, höchstens zwei Jahre.
@@ -77,7 +91,7 @@ struct TagebuchWochenleiste: View {
     }
 
     private func week(_ start: DayKey, marked: Set<DayKey>) -> some View {
-        HStack(spacing: Theme.Space.xs) {
+        HStack(spacing: 0) {
             ForEach(0..<7, id: \.self) { offset in
                 let day = start.adding(offset)
                 TagebuchTagKnopf(day: day, isSelected: day == model.selectedDay, hasEntries: marked.contains(day)) {
@@ -85,6 +99,7 @@ struct TagebuchWochenleiste: View {
                 }
             }
         }
+        .padding(.horizontal, Self.inset)
     }
 }
 
@@ -95,31 +110,37 @@ private struct TagebuchTagKnopf: View {
     let select: () -> Void
 
     private var isFuture: Bool { day > .today }
+    private var numberColor: Color { day == .today ? Theme.today : isFuture ? Theme.textFaint : Theme.text }
 
     var body: some View {
         Button(action: select) {
-            VStack(spacing: Theme.Space.xs) {
-                Text(TagebuchDatum.weekday(day)).font(.caption2)
-                Text("\(day.day)").font(.system(.headline).monospacedDigit())
-                Circle()
-                    .fill(isSelected ? Theme.onAccent : Theme.sleep)
-                    .frame(width: 6, height: 6)
-                    .opacity(hasEntries ? 1 : 0)
+            VStack(spacing: 6) {
+                Text("\(day.day)").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(numberColor)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                mark
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .foregroundStyle(isSelected ? Theme.onAccent : (isFuture ? Theme.textFaint : Theme.text))
-            .padding(.vertical, Theme.Space.s)
-            .frame(maxWidth: .infinity, minHeight: 68)
-            .background(isSelected ? Theme.recovery : Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay { if day == .today { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.recovery, lineWidth: 1.5) } }
+            .padding(.top, 6).padding(.bottom, 7)
+            .frame(width: 38)
+            .background { if isSelected { Capsule().fill(Theme.cardStrong) } }
+            .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .disabled(isFuture)
-        .opacity(isFuture ? 0.4 : 1)
         .accessibilityLabel(TagebuchDatum.long(day))
         .accessibilityValue(hasEntries ? "mit Einträgen" : "ohne Einträge")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var mark: some View {
+        ZStack {
+            if hasEntries {
+                Circle().fill(Theme.gold).overlay { Circle().strokeBorder(Theme.goldEdge, lineWidth: 1) }
+                Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.text)
+            } else {
+                Circle().strokeBorder(isSelected ? Theme.textFaint.opacity(0.6) : Theme.line, lineWidth: 1)
+            }
+        }
+        .frame(width: 25, height: 25)
     }
 }

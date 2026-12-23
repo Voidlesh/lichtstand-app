@@ -30,11 +30,16 @@ struct StressKomplikation: Widget {
     var body: some WidgetConfiguration { komplikation(.stress, "Dein Stress, im Rechteck als Kurve.") }
 }
 
+private extension Metric {
+    /// Seite der Uhr, die sich beim Antippen öffnet.
+    var page: String { switch self { case .energy: "energie"; case .stress: "stress"; case .recovery, .load, .sleep: "stand" } }
+}
+
 @MainActor private func komplikation(_ metric: Metric, _ text: String) -> some WidgetConfiguration {
     StaticConfiguration(kind: "lichtstand.uhr.\(metric.rawValue)", provider: StandProvider()) { entry in
         KomplikationView(metric: metric, entry: entry)
             .containerBackground(Theme.page, for: .widget)
-            .widgetURL(URL(string: "lichtstand://\(metric == .energy || metric == .stress ? "energie" : "stand")"))
+            .widgetURL(URL(string: "lichtstand://\(metric.page)"))
     }
     .configurationDisplayName(metric.name)
     .description(text)
@@ -68,7 +73,7 @@ struct KomplikationView: View {
     }
 
     private var inlineText: String {
-        let base = "\(metric.label(snapshot)) \(metric.text(snapshot))"
+        let base = "\(metric.label(snapshot)) \(metric.inline(snapshot))"
         return targetText.map { "\(base) · \($0)" } ?? base
     }
     private var targetText: String? {

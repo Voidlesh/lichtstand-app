@@ -13,7 +13,7 @@ raise SystemExit('Kein Watch-Simulator')") || exit 1
 xcrun simctl boot "$watch"; xcrun simctl bootstatus "$watch" -b >/dev/null
 xcrun simctl install "$watch" "$app" || exit 1
 fail=0
-for page in leer stand beispiel energie nacht training wasser auswahl lauf steuerung satz pause uebungen fertig anstrengung; do
+for page in leer stand beispiel energie stress nacht training wasser auswahl lauf steuerung satz pause uebungen fertig anstrengung; do
   xcrun simctl terminate "$watch" "$id" >/dev/null 2>&1
   xcrun simctl launch "$watch" "$id" -pruefansicht "$page" -AppleLanguages '(de)' -AppleLocale de_DE >/dev/null || { echo "START FEHLGESCHLAGEN: $page"; fail=1; }
   sleep 5

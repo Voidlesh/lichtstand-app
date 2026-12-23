@@ -16,6 +16,8 @@ enum TrainingText {
     static let weekdaysShort = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
     static let weekdays = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
     static let unknownExercise = "Gelöschte Übung"
+    /// „Woche 2“ oder „Woche 2 von 8“.
+    static func week(_ index: Int, of plan: TrainingPlan? = nil) -> String { plan.map { "Woche \(index + 1) von \($0.weeks.count)" } ?? "Woche \(index + 1)" }
 
     /// Pulszonen 1 bis 5, überall in der App gleich benannt: „Zone 2, locker“.
     static func zone(_ number: Int) -> String {
@@ -30,7 +32,10 @@ enum TrainingText {
         if day == DayKey.today.adding(1) { return "Morgen" }
         return day.start().formatted(Date.FormatStyle(locale: german).weekday(.wide).day().month(.wide))
     }
+    /// „Dienstag, 22. Dez.“ für Überschriften mit Knöpfen daneben.
+    static func shortDay(_ day: DayKey) -> String { day.start().formatted(Date.FormatStyle(locale: german).weekday(.wide).day().month(.abbreviated)) }
     static func shortDate(_ date: Date) -> String { date.formatted(Date.FormatStyle(locale: german).day().month(.abbreviated)) }
+    static func longDate(_ date: Date) -> String { date.formatted(Date.FormatStyle(locale: german).day().month(.wide).year()) }
     static func fullDate(_ date: Date) -> String { date.formatted(Date.FormatStyle(locale: german).weekday(.wide).day().month(.wide).year()) }
 
     /// Gewicht mit deutschem Komma und nur so vielen Stellen wie nötig: 60, 62,5, 61,25.
@@ -228,6 +233,11 @@ extension AppModel {
         PlanMatching.completedUnits(plannedUnits(on: day), workouts: trainingActivities(on: day))
     }
 
+    /// Hinweise zu Training und Belastung eines Tages.
+    func trainingBriefings(on day: DayKey) -> [Briefing] {
+        (report(day)?.briefings ?? []).filter { $0.topic == .training || $0.topic == .load }
+    }
+
     /// Nur der laufende Plan gleicht sich mit Trainings ab. Bei allen anderen zählt, was beim Anhalten festgehalten wurde.
     func completedUnits(in plan: TrainingPlan) -> Set<UUID> {
         guard plan.status == .active else { return Set(plan.trainingUnits.filter(\.isDone).map(\.id)) }
@@ -373,7 +383,13 @@ enum TrainingEffort {
     static func detail(_ value: Double) -> String { details[index(value)] }
 }
 
+extension WorkoutKind {
+    /// Farbe der Sportart, überall im Bereich gleich: Kraft orange, Bewegung grün.
+    var trainingColor: Color { isStrength ? Theme.strength : Theme.accent }
+    var trainingSymbol: String { self == .strength ? "figure.strengthtraining.traditional" : symbol }
+}
+
 extension View {
-    /// Hintergrund und durchsichtige Leiste für jede Seite des Bereichs.
-    func trainingScreen() -> some View { nightBackground(Theme.load).toolbarBackgroundVisibility(.hidden, for: .navigationBar) }
+    /// Hintergrund jeder Seite des Bereichs: links olivgolden, rechts rotbraun. Mit `color` ein einzelner Ton.
+    func trainingScreen(_ color: Color? = nil) -> some View { pageBackground(color ?? Theme.gold, trailing: color ?? Theme.alert, strength: color == nil ? 0.22 : 0.16) }
 }

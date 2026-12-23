@@ -29,7 +29,7 @@ struct ActiveTrainingView: View {
             }
         }
         .tabViewStyle(.page(indexDisplayMode: isDimmed ? .never : .automatic))
-        .background { NightGlow(color: Theme.load) }
+        .background { NightGlow(color: runner.kind.color) }
         .onChange(of: isDimmed) { _, dimmed in if dimmed, page == .controls { page = .main } }
         .onChange(of: runner.isPaused) { page = .main }
     }
@@ -41,12 +41,15 @@ struct ControlsView: View {
 
     var body: some View {
         VStack(spacing: Theme.Space.s) {
-            Text(runner.title).font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
+            HStack(spacing: Theme.Space.s) {
+                SportIcon(runner.kind.symbol, color: runner.kind.color, size: 28)
+                Text(runner.title).font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
+            }
             Button { runner.togglePause() } label: {
                 Label(runner.isPaused ? "Weiter" : "Pause", systemImage: runner.isPaused ? "play.fill" : "pause.fill").frame(maxWidth: .infinity)
             }.buttonStyle(.glass)
             Button { isAsking = true } label: { Label("Beenden", systemImage: "stop.fill").frame(maxWidth: .infinity) }
-                .buttonStyle(.glass).foregroundStyle(Theme.attention)
+                .buttonStyle(.glass).foregroundStyle(Theme.alert)
         }
         .padding(.horizontal, Theme.Space.s)
         .confirmationDialog("Training beenden?", isPresented: $isAsking, titleVisibility: .visible) {
@@ -73,33 +76,43 @@ struct ElapsedText: View {
 struct MetricsView: View {
     @Environment(TrainingRunner.self) private var runner
 
+    /// Zahlen so groß, wie die Höhe der Uhr es erlaubt.
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline) {
-                ElapsedText().font(.figure(34)).lineLimit(1).minimumScaleFactor(0.6)
-                Spacer(minLength: 4)
-                if runner.isPaused { Text("Pause").font(.footnote).foregroundStyle(Theme.recovery) }
-            }
-            PulseRow()
-            Spacer(minLength: 2)
-            HStack(alignment: .top) {
-                value("Aktiv", runner.reading.kcal.map { Format.number($0) }, "kcal")
-                if runner.measuresDistance {
-                    value("Strecke", runner.reading.meters.map { Format.number($0 / 1000, digits: 2) }, "km")
-                } else {
-                    value("Ø Puls", runner.reading.average.map { Format.number($0) }, "S/min")
-                }
-            }
+        ViewThatFits(in: .vertical) {
+            layout(1.25)
+            layout(1.1)
+            layout(1)
+            layout(0.85)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(.horizontal, Theme.Space.s)
     }
 
-    private func value(_ name: String, _ value: String?, _ unit: String) -> some View {
+    private func layout(_ scale: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline) {
+                ElapsedText().font(.figure(36 * scale)).lineLimit(1).minimumScaleFactor(0.6)
+                Spacer(minLength: 4)
+                if runner.isPaused { Text("Pause").font(.footnote.weight(.semibold)).foregroundStyle(Theme.attention) }
+            }
+            PulseRow(size: 36 * scale)
+            Spacer(minLength: 4)
+            HStack(alignment: .top) {
+                value("Aktiv", runner.reading.kcal.map { Format.number($0) }, "kcal", 24 * scale)
+                if runner.measuresDistance {
+                    value("Strecke", runner.reading.meters.map { Format.number($0 / 1000, digits: 2) }, "km", 24 * scale)
+                } else {
+                    value("Ø Puls", runner.reading.average.map { Format.number($0) }, "S/min", 24 * scale)
+                }
+            }
+        }
+    }
+
+    private func value(_ name: String, _ value: String?, _ unit: String, _ size: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(name).font(.caption2).foregroundStyle(Theme.textSoft)
+            Text(name).font(.caption2).foregroundStyle(Theme.textSoft).lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(value ?? "–").font(.figure(24)).foregroundStyle(Theme.text)
+                Text(value ?? "–").font(.figure(size)).foregroundStyle(Theme.text)
                 Text(unit).font(.caption2).foregroundStyle(Theme.textFaint)
             }.lineLimit(1).minimumScaleFactor(0.6)
         }
@@ -110,27 +123,36 @@ struct MetricsView: View {
 
 /// Puls mit Zone 1–5 nach dem Maximalpuls vom iPhone.
 struct PulseRow: View {
+    let size: CGFloat
     @Environment(TrainingRunner.self) private var runner
     @Environment(WatchModel.self) private var model
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Image(systemName: "heart.fill").font(.footnote).foregroundStyle(Theme.attention).accessibilityHidden(true)
-                Text(runner.reading.heartRate.map { Format.number($0) } ?? "–").font(.figure(34)).foregroundStyle(Theme.text)
-                Text("S/min").font(.caption2).foregroundStyle(Theme.textFaint)
+            HStack(spacing: 4) {
+                Image(systemName: "heart.fill").font(.footnote).foregroundStyle(Theme.alert)
+                Text(runner.reading.heartRate.map { Format.number($0) } ?? "–").font(.figure(size)).foregroundStyle(Theme.text)
                 Spacer(minLength: 2)
-                Text(zoneText).font(.footnote).foregroundStyle(zone.map { $0 > 0 ? Theme.zone($0 - 1) : Theme.textSoft } ?? Theme.textFaint)
+                zoneBadge
             }.lineLimit(1).minimumScaleFactor(0.7)
             HStack(spacing: 3) {
                 ForEach(1..<6, id: \.self) { index in
-                    Capsule().fill(Theme.zone(index - 1).opacity(zone == index ? 1 : 0.22)).frame(height: zone == index ? 8 : 5)
+                    Capsule().fill(Theme.zone(index - 1).opacity(zone == index ? 1 : 0.28)).frame(height: zone == index ? 9 : 5)
                 }
-            }.frame(height: 8)
+            }.frame(height: 9)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Puls")
         .accessibilityValue(runner.reading.heartRate.map { "\(Int($0.rounded())) Schläge pro Minute, \(zoneText)" } ?? "keine Messung")
+    }
+
+    @ViewBuilder private var zoneBadge: some View {
+        if let zone, zone > 0 {
+            Text(zoneText).font(.footnote.weight(.semibold)).foregroundStyle(Theme.onAccent)
+                .padding(.horizontal, 8).padding(.vertical, 2).background(Theme.zone(zone - 1), in: .capsule)
+        } else {
+            Text(zoneText).font(.footnote).foregroundStyle(Theme.textSoft)
+        }
     }
 
     /// 0 = unter Zone 1.

@@ -2,56 +2,64 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Ein Marker des biologischen Alters: Wert, Ziel, Beitrag und Erklärung.
+/// Ein Marker des biologischen Alters: Beitrag, Wert, Ziel, Verlauf und Erklärung.
 struct MarkerDetailView: View {
     let marker: BioAgeReport.Marker
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.l) {
-                VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    Label(marker.group.koerperName, systemImage: marker.group.koerperSymbol).font(.subheadline).foregroundStyle(Theme.textSoft)
-                    Text(marker.name).font(.pageTitle).foregroundStyle(Theme.text).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                }
+            VStack(alignment: .leading, spacing: 10) {
+                BiomarkerKopf(symbol: marker.group.koerperSymbol, share: marker.isMeasured ? 1 : 0, title: headline, note: marker.isMeasured ? "Beitrag zu deinem Alter" : marker.group.koerperName, color: marker.koerperColor)
+                    .padding(.bottom, Theme.Space.l)
                 values
+                if let metric { trend(metric) }
                 explanation
-                if let metric {
-                    NavigationLink { VerlaufView(metric: metric) } label: {
-                        Label("Verlauf ansehen", systemImage: "chart.xyaxis.line").frame(maxWidth: .infinity, minHeight: 32)
-                    }
-                    .buttonStyle(.glass)
-                }
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(Theme.sleep)
-        .navigationBarTitleDisplayMode(.inline)
+        .pageBackground(marker.isMeasured ? marker.koerperColor : nil)
+        .navigationTitle(marker.name).navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var headline: String {
+        if !marker.isMeasured { return "Nicht gemessen" }
+        return abs(marker.years) < 0.05 ? "Kein Unterschied" : marker.koerperEffect
     }
 
     private var values: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            row("Dein Wert", marker.isMeasured ? marker.valueText : "nicht gemessen", color: Theme.text)
+            ValueLine("Dein Schnitt", marker.isMeasured ? marker.valueText : "–")
             Divider().overlay(Theme.line)
-            row("Ziel", marker.targetText, color: Theme.text)
-            Divider().overlay(Theme.line)
-            row("Beitrag", marker.koerperEffect, color: marker.koerperColor)
+            ValueLine("Ziel", marker.targetText)
         }
-        .glassCard()
+        .font(.subheadline.weight(.medium)).glassCard()
     }
 
-    private func row(_ label: String, _ value: String, color: Color) -> some View {
-        ValueLine(label, value, color: color)
+    private func trend(_ metric: TrendMetric) -> some View {
+        let series = TrendSeries(metric, days: 30, model: model), last = series.points.last
+        let shown = last.map { metric.parts($0.value, lower: $0.lower) } ?? (figure: "–", unit: nil)
+        return NavigationLink { VerlaufView(metric: metric) } label: {
+            MetricCard(symbol: metric.symbol, title: "Verlauf", value: shown.figure, unit: shown.unit, status: last.map { KoerperText.date($0.day) } ?? "Keine Werte in den letzten 30 Tagen",
+                       values: series.points.map(\.value), band: last.flatMap { metric.usualRange(on: $0.day, model: model) }, color: metric.color)
+        }
+        .buttonStyle(.card)
     }
 
     private var explanation: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            Text("Warum das zählt").font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            Text(reason).foregroundStyle(Theme.text)
-            if !marker.isMeasured { Text(howToMeasure).foregroundStyle(Theme.text) }
-            Text("Der Beitrag stützt sich auf Beobachtungsstudien an vielen Menschen. Er beschreibt einen Zusammenhang und sagt nichts Sicheres über dich als Einzelnen. Überschneiden sich Marker, zählt der schwächere nur teilweise.")
-                .font(.footnote).foregroundStyle(Theme.textFaint)
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            SectionHeader("Warum das zählt").padding(.top, Theme.Space.s)
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                Text(reason).foregroundStyle(Theme.text)
+                if !marker.isMeasured {
+                    Label { Text(howToMeasure).foregroundStyle(Theme.text) } icon: { Image(systemName: "lightbulb.fill").foregroundStyle(Theme.accent) }
+                }
+            }
+            .font(.subheadline).lineSpacing(3).glassCard()
+            Text("Der Beitrag beruht auf Beobachtungsstudien an vielen Menschen. Er beschreibt einen Zusammenhang und sagt nichts Sicheres über dich als Einzelnen.")
+                .font(.footnote).foregroundStyle(Theme.textFaint).padding(.horizontal, Theme.Space.xs).padding(.top, Theme.Space.xs)
         }
-        .fixedSize(horizontal: false, vertical: true).glassCard()
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var metric: TrendMetric? {
@@ -92,7 +100,7 @@ struct MarkerDetailView: View {
         case "vo2Max": "Die Apple Watch schätzt den Wert bei Läufen, Wanderungen und zügigem Gehen im Freien."
         case "restingHeartRate": "Dafür fehlen Ruhepulswerte. Trage die Apple Watch über den Tag."
         case "bodyFat", "leanMass": "Trage deinen Körperfettanteil in Apple Health ein oder verbinde eine Waage."
-        case "alcohol", "smoking": "Beantworte den Eintrag im Tagebuch an mindestens 14 Tagen in vier Wochen, auch wenn die Antwort null ist."
+        case "alcohol", "smoking": "Beantworte den Eintrag im Journal an mindestens 14 Tagen in vier Wochen, auch wenn die Antwort null ist."
         default: "Dafür fehlen Messwerte."
         }
     }

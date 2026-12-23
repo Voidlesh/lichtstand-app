@@ -5,40 +5,199 @@ import SwiftUI
 
 struct BelastungView: View {
     @Environment(AppModel.self) private var model
+    @State private var metric = LoadMetric.load
 
     var body: some View {
         let workouts = model.record(model.selectedDay)?.workouts ?? []
-        DetailPage(title: "Belastung", glow: Theme.load) {
-            if let load = model.selected?.load {
-                DetailHero(label: "Belastung", value: load.score, ramp: .load, headline: load.headline, standing: load.standing,
-                           target: load.target.range)
-                Text(load.isLimitOnly ? "Obergrenze: \(Format.number(load.targetHigh))" : "Zielbereich: \(Format.number(load.targetLow)) bis \(Format.number(load.targetHigh))")
-                    .font(.subheadline).foregroundStyle(Theme.textSoft)
-                LoadCurve(load: load, day: model.selectedDay)
-                ShareSection(load: load)
-                ZoneSection(minutes: load.zoneMinutes, workouts: workouts)
-            } else {
+        let series = Dictionary(uniqueKeysWithValues: LoadMetric.allCases.map { ($0, $0.series(model)) })
+        let hasValues = series.values.contains { $0.count > 0 }
+        // Zur Auswahl steht nur, was es in den Daten gibt, dazu immer die gewählte Kennzahl.
+        let shown = LoadMetric.allCases.filter { $0 == metric || (series[$0]?.count ?? 0) > 0 }
+        DetailPage(title: "Belastung", look: .glow(Theme.load), about: about) {
+            if !hasValues {
                 EmptyNote(symbol: "flame", title: "Keine Belastung berechnet", text: "Dafür braucht Lichtstand Puls, Schritte oder ein Training von diesem Tag.")
+            } else {
+                if let line = series[metric] {
+                    LoadOverview(load: model.selected?.load, day: model.selectedDay, shown: shown, series: line, metric: $metric)
+                }
+                cards(series)
             }
-            workoutSection(workouts)
-            TwoWeekSection(title: "14 Tage", color: Theme.load, metric: .load) { $0.load?.score }
-            MeaningSection(
-                "Der Wert wächst über den Tag. Er zählt, was dein Herz, deine Muskeln und dein Alltag dir abverlangen.",
-                "Je höher er steht, desto mehr Anstrengung braucht jeder weitere Punkt. 100 erreichst du nur an außergewöhnlichen Tagen.",
-                "Der Zielbereich richtet sich nach deiner Erholung und nach dem, was du zuletzt gewohnt warst. Bei niedriger Erholung oder mehreren auffälligen Nachtwerten gibt es nur eine Obergrenze.")
+            if !workouts.isEmpty { workoutSection(workouts) }
+            if let load = model.selected?.load {
+                LoadCurve(load: load, day: model.selectedDay)
+                ZoneSection(minutes: load.zoneMinutes, workouts: workouts)
+                ShareSection(load: load)
+            }
+        }
+    }
+
+    private var about: [String] {
+        ["Der Wert wächst über den Tag. Er zählt, was dein Herz, deine Muskeln und dein Alltag dir abverlangen.",
+         "Je höher er steht, desto mehr Anstrengung braucht jeder weitere Punkt. 100 % erreichst du nur an außergewöhnlichen Tagen.",
+         "Der Zielbereich richtet sich nach deiner Erholung und nach dem, was du zuletzt gewohnt warst. Bei niedriger Erholung oder mehreren auffälligen Nachtwerten gibt es nur eine Obergrenze.",
+         "Das Band im Verlauf zeigt bei der Belastung den Zielbereich jedes Tags, bei den anderen Werten deinen üblichen Bereich aus den 28 Tagen davor."]
+    }
+
+    private func cards(_ series: [LoadMetric: DaySeries]) -> some View {
+        VStack(spacing: Abstand.card) {
+            ForEach(LoadMetric.allCases.filter { $0 != .load }, id: \.self) { (item: LoadMetric) in
+                if let line = series[item], line.count > 0 {
+                    NavigationLink { item.page } label: { LoadMetricCard(metric: item, series: line) }.buttonStyle(.card)
+                }
+            }
         }
     }
 
     private func workoutSection(_ workouts: [Workout]) -> some View {
         CardSection(title: "Trainings") {
-            if workouts.isEmpty {
-                Text("An diesem Tag ist kein Training aufgezeichnet.").font(.subheadline).foregroundStyle(Theme.textSoft)
-            } else {
-                ForEach(workouts) { (workout: Workout) in
-                    NavigationLink { TrainingDetailView(workout: workout) } label: { WorkoutLine(workout: workout) }.buttonStyle(.plain)
-                }
+            ForEach(workouts) { (workout: Workout) in
+                NavigationLink { TrainingDetailView(workout: workout) } label: { WorkoutLine(workout: workout) }.buttonStyle(.card)
             }
         }
+    }
+}
+
+// MARK: Kennzahlen
+
+enum LoadMetric: CaseIterable, Hashable {
+    case load, exercise, pulse, energy, steps
+
+    /// `nil` beim Tagespuls: Er hat eine eigene Seite statt eines langen Verlaufs.
+    var trend: TrendMetric? {
+        switch self { case .load: .load; case .exercise: .exerciseMinutes; case .pulse: nil; case .energy: .activeEnergy; case .steps: .steps }
+    }
+    var name: String { trend?.name ?? "Puls am Tag" }
+    var symbol: String { trend?.symbol ?? "heart.fill" }
+    /// Diese Werte sammeln sich über den Tag an.
+    var grows: Bool { self != .pulse }
+    var unit: String? { switch self { case .load: "%"; case .pulse: "S/min"; case .energy: "kcal"; case .exercise, .steps: nil } }
+
+    func number(_ value: Double) -> String { self == .exercise ? Format.duration(value) : Format.number(value) }
+    func text(_ value: Double) -> String { number(value) + (unit.map { " \($0)" } ?? "") }
+
+    @MainActor func series(_ model: AppModel) -> DaySeries {
+        switch self {
+        case .load:
+            return model.series(grows: true) { model.report($0)?.load?.score } band: { model.report($0)?.load?.target.range }
+        case .pulse: return model.series { model.dayPulse($0) }
+        case .exercise, .energy, .steps:
+            return model.series(grows: true) { (day: DayKey) in trend?.value(report: model.report(day), record: model.record(day)) }
+        }
+    }
+    @MainActor @ViewBuilder var page: some View { if let trend { VerlaufView(metric: trend) } else { PulsView() } }
+}
+
+extension DaySeries {
+    /// Lage des letzten Tags in Worten. Läuft der Tag noch, ist „darunter“ kein Befund.
+    func position(_ metric: LoadMetric) -> (text: String, standing: Standing)? {
+        guard let last = points.last else { return nil }
+        guard let value = last.value else { return ("Keine Messung", .unknown) }
+        guard let band = last.band else { return ("Dein Bereich entsteht noch", .unknown) }
+        if value < band.lowerBound { return metric.grows && last.day == .today ? ("Der Tag läuft noch", .unknown) : ("Unter deinem Bereich", .okay) }
+        if value > band.upperBound { return ("Über deinem Bereich", metric == .pulse ? .attention : .okay) }
+        return ("Normaler Bereich", .good)
+    }
+}
+
+private struct LoadMetricCard: View {
+    let metric: LoadMetric, series: DaySeries
+    var body: some View {
+        let last = series.points.last, position = series.position(metric)
+        MetricCard(symbol: metric.symbol, title: metric.name, value: last?.value.map { metric.number($0) } ?? "–", unit: last?.value == nil ? nil : metric.unit,
+                   status: position?.text, standing: position?.standing ?? .unknown, values: series.points.map(\.value), band: last?.band, color: Theme.load)
+    }
+}
+
+// MARK: Kopf
+
+/// Großer Wert, Ziel, Auswahl der Kennzahl und der Verlauf über 14 Tage.
+private struct LoadOverview: View {
+    let load: LoadReport?, day: DayKey, shown: [LoadMetric], series: DaySeries
+    @Binding var metric: LoadMetric
+    @State private var selection: Date?
+
+    var body: some View {
+        VStack(spacing: Theme.Space.m) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .bottom, spacing: Theme.Space.m) { figure.fixedSize(); Spacer(minLength: 0); aim(.trailing).fixedSize() }
+                VStack(alignment: .leading, spacing: Theme.Space.s) { figure; aim(.leading) }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if shown.count > 1 {
+                PillPicker(shown, selection: $metric) { $0.name }
+            }
+            if series.count > 0 {
+                DayLine(name: metric.name, series: series, ramp: .load, bounds: bounds, marks: marks, surface: Theme.page, height: 236,
+                        text: { metric.text($0) }, selection: $selection)
+            } else {
+                Text("In diesen 14 Tagen gibt es dazu keine Werte.").font(.subheadline).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 120)
+            }
+            NavigationLink { metric.page } label: {
+                HStack(spacing: 6) { Text(metric.trend == nil ? "Verlauf des Tages öffnen" : "Längeren Verlauf öffnen"); Image(systemName: "arrow.right").accessibilityHidden(true) }
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
+            }
+            .buttonStyle(TextButtonStyle(alignment: .trailing)).frame(maxWidth: .infinity, alignment: .trailing).padding(.vertical, -Theme.Space.s)
+        }
+        .onChange(of: metric) { selection = nil }
+    }
+
+    // MARK: Zahl und Ziel
+
+    private var picked: DaySeries.Point? { series.point(at: selection) }
+
+    private var figure: some View {
+        let value = (picked ?? series.points.last)?.value
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(value.map { metric.number($0) } ?? "–").scaledFigure(33, relativeTo: .largeTitle).foregroundStyle(Theme.text).contentTransition(.numericText())
+                if value != nil, let unit = metric.unit { Text(unit).scaledFigure(20).foregroundStyle(Theme.text) }
+            }
+            Text(stamp).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
+        }
+        .accessibilityElement(children: .combine)
+    }
+    private var stamp: String {
+        if let picked { return HeuteText.shortDay(picked.date) }
+        guard metric == .load, day == .today, let last = load?.curve.last else { return metric.name }
+        return "Stand \(Format.time(last.date)) Uhr"
+    }
+
+    /// Rechts das Ziel der Belastung oder der übliche Bereich der Kennzahl.
+    private func aim(_ side: HorizontalAlignment) -> some View {
+        let position = metric == .load ? loadPosition : series.position(metric)
+        return VStack(alignment: side, spacing: 2) {
+            if let position {
+                Text(position.text).font(.subheadline.weight(.semibold)).foregroundStyle(position.standing == .okay ? Theme.textSoft : Theme.color(position.standing))
+            }
+            if let range { Text(range).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+    private var loadPosition: (text: String, standing: Standing)? {
+        guard let load else { return ("Noch nicht berechnet", .unknown) }
+        switch load.targetPosition {
+        case .above: return (load.isLimitOnly ? "Über der Grenze" : "Über dem Ziel", .attention)
+        case .within: return (load.isLimitOnly ? "Im Rahmen" : "Im Zielbereich", .good)
+        case .below:
+            guard day == .today else { return ("Unter dem Ziel", .okay) }
+            let missing = Int(load.targetLow.rounded() - load.score.rounded())
+            return (missing == 1 ? "Noch 1 Punkt" : "Noch \(missing) Punkte", .okay)
+        }
+    }
+    private var range: String? {
+        if metric == .load { return load.map { "\($0.target.text) %" } }
+        guard let band = series.points.last?.band else { return nil }
+        return "Üblich \(metric.number(band.lowerBound)) bis \(metric.text(band.upperBound))"
+    }
+
+    // MARK: Skala
+
+    private var bounds: ClosedRange<Double> { metric == .load ? 0...100 : series.bounds(fromZero: metric.grows) }
+    /// Bei der Belastung stehen rechts die Grenzen des Ziels, sonst glatte Werte.
+    private var marks: [Double] {
+        guard metric == .load else { return DaySeries.marks(bounds) }
+        guard let target = load?.target else { return [0, 50, 100] }
+        let edges = [target.low, target.high].filter { $0 > 0 && $0 < 90 }
+        return (edges.count == 2 && edges[1] - edges[0] < 8 ? [edges[1]] : edges) + [100]
     }
 }
 
@@ -53,14 +212,14 @@ private struct WorkoutLine: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.m) {
-            Image(systemName: workout.kind.symbol).font(.title3).foregroundStyle(Theme.load).frame(width: 32).accessibilityHidden(true)
+            ActivityDot(.done(symbol: workout.kind.symbol, color: workout.kind.isStrength ? Theme.strength : Theme.accent), size: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(workout.title ?? workout.kind.name).font(.body).foregroundStyle(Theme.text)
+                Text(workout.title ?? workout.kind.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 Text(detail).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.textFaint).accessibilityHidden(true)
+            Image(systemName: "arrow.right").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
         }
         .frame(minHeight: 44).contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -79,7 +238,7 @@ private struct LoadCurve: View {
             } else {
                 let pick = load.curve.nearest(to: selection)
                 ChartReadout(caption: pick.map { "Um \(Format.time($0.date)) Uhr" } ?? (day == .today ? "Stand \(Format.time(load.curve.last?.date ?? day.start())) Uhr" : "Am Tagesende"),
-                             value: Format.number(pick?.value ?? load.score))
+                             value: "\(Format.number(pick?.value ?? load.score)) %")
                 chart(pick)
                 Text(load.isLimitOnly ? "Das helle Band endet an deiner Obergrenze." : "Das helle Band ist dein Zielbereich.").font(.footnote).foregroundStyle(Theme.textFaint)
             }
@@ -93,12 +252,13 @@ private struct LoadCurve: View {
                 .foregroundStyle(Theme.load.opacity(0.14))
             ForEach(load.curve, id: \.date) { (s: Sample) in
                 AreaMark(x: .value("Zeit", s.date), y: .value("Belastung", s.value))
-                    .foregroundStyle(LinearGradient(colors: [Theme.load.opacity(0.34), Theme.load.opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                    .foregroundStyle(LinearGradient(colors: [Theme.load.opacity(0.26), Theme.load.opacity(0.02)], startPoint: .top, endPoint: .bottom))
                     .interpolationMethod(.monotone)
             }
             ForEach(load.curve, id: \.date) { (s: Sample) in
                 LineMark(x: .value("Zeit", s.date), y: .value("Belastung", s.value))
-                    .foregroundStyle(Theme.load).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round)).interpolationMethod(.monotone)
+                    .foregroundStyle(LinearGradient(colors: Ramp.load.colors, startPoint: .bottom, endPoint: .top)).alignsMarkStylesWithPlotArea()
+                    .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round)).interpolationMethod(.monotone)
             }
             selectionMark(pick)
         }
@@ -107,7 +267,7 @@ private struct LoadCurve: View {
         .hourAxis(day.interval).valueAxis([0, 50, 100])
         .frame(height: 200)
         .sensoryFeedback(.selection, trigger: pick?.date)
-        .chartSummary("Belastung im Tagesverlauf, zuletzt \(Format.number(load.score)), \(load.target.text)")
+        .chartSummary("Belastung im Tagesverlauf, zuletzt \(Format.number(load.score)) Prozent, \(load.target.text) Prozent")
     }
 }
 
@@ -118,9 +278,9 @@ private struct ShareSection: View {
     private struct Share: Identifiable { let id: String, points: Double, color: Color, note: String }
 
     private var shares: [Share] {
-        [Share(id: "Herz-Kreislauf", points: load.cardio, color: Theme.load, note: "Training mit erhöhtem Puls"),
-         Share(id: "Muskeln", points: load.muscular, color: Theme.recovery, note: "Sätze und Gewichte"),
-         Share(id: "Alltag", points: load.everyday, color: Theme.sleep, note: "Schritte und Bewegung nebenbei")]
+        [Share(id: "Herz-Kreislauf", points: load.cardio, color: Ramp.load.end, note: "Training mit erhöhtem Puls"),
+         Share(id: "Muskeln", points: load.muscular, color: Ramp.load.middle, note: "Sätze und Gewichte"),
+         Share(id: "Alltag", points: load.everyday, color: Ramp.load.start, note: "Schritte und Bewegung nebenbei")]
     }
 
     var body: some View {

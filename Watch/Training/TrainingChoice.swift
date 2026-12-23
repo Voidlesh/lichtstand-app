@@ -1,5 +1,7 @@
 import HealthKit
 import LichtstandKit
+import LichtstandUI
+import SwiftUI
 
 /// Was auf der Uhr gestartet werden kann.
 struct TrainingChoice: Identifiable, Hashable {
@@ -10,20 +12,20 @@ struct TrainingChoice: Identifiable, Hashable {
     var routine: Routine?
     var id: String { "\(kind.rawValue)-\(location.rawValue)-\(routine?.id.uuidString ?? "")" }
 
-    static let freeStrength = TrainingChoice(kind: .strength, title: "Ohne Routine", symbol: "dumbbell.fill", location: .indoor)
+    static let freeStrength = TrainingChoice(kind: .strength, title: "Ohne Routine", symbol: "figure.strengthtraining.traditional", location: .indoor)
     static let endurance: [TrainingChoice] = [
         .init(kind: .running, title: "Laufen draußen", symbol: "figure.run", location: .outdoor),
-        .init(kind: .running, title: "Laufband", symbol: "figure.run.treadmill", location: .indoor),
+        .init(kind: .running, title: "Laufband", symbol: "figure.run", location: .indoor),
         .init(kind: .cycling, title: "Rad draußen", symbol: "figure.outdoor.cycle", location: .outdoor),
         .init(kind: .cycling, title: "Ergometer", symbol: "figure.indoor.cycle", location: .indoor),
         .init(kind: .walking, title: "Gehen", symbol: "figure.walk", location: .outdoor),
         .init(kind: .hiking, title: "Wandern", symbol: "figure.hiking", location: .outdoor),
-        .init(kind: .rowing, title: "Rudergerät", symbol: "figure.indoor.rowing", location: .indoor),
+        .init(kind: .rowing, title: "Rudergerät", symbol: "figure.rower", location: .indoor),
         .init(kind: .hiit, title: "Intervalle", symbol: "figure.highintensity.intervaltraining"),
     ]
     static let ball: [TrainingChoice] = [
-        .init(kind: .football, title: "Fußball", symbol: "figure.indoor.soccer", location: .outdoor),
-        .init(kind: .football, title: "Hallenfußball", symbol: "figure.indoor.soccer", location: .indoor),
+        .init(kind: .football, title: "Fußball", symbol: "figure.soccer", location: .outdoor),
+        .init(kind: .football, title: "Hallenfußball", symbol: "figure.soccer", location: .indoor),
         .init(kind: .handball, title: "Handball", symbol: "figure.handball", location: .indoor),
         .init(kind: .tennis, title: "Tennis", symbol: "figure.tennis"),
         .init(kind: .other, title: "Anderer Ballsport", symbol: "sportscourt.fill"),
@@ -35,7 +37,7 @@ struct TrainingChoice: Identifiable, Hashable {
         .init(kind: .other, title: "Sonstiges", symbol: "figure.mixed.cardio"),
     ]
     static func strength(_ routine: Routine) -> TrainingChoice {
-        .init(kind: .strength, title: routine.name, symbol: "dumbbell.fill", location: .indoor, routine: routine)
+        .init(kind: .strength, title: routine.name, symbol: "figure.strengthtraining.traditional", location: .indoor, routine: routine)
     }
 
     var configuration: HKWorkoutConfiguration {
@@ -47,6 +49,8 @@ struct TrainingChoice: Identifiable, Hashable {
 }
 
 extension WorkoutKind {
+    /// Kraft in Bernstein, jede andere Bewegung in Grün.
+    var color: Color { isStrength ? Theme.strength : Theme.accent }
     var healthType: HKWorkoutActivityType {
         switch self {
         case .strength: .traditionalStrengthTraining

@@ -2,9 +2,40 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-private enum SchnellBlatt: String, Identifiable {
-    case meal, training, weight, mood, water, caffeine
+private enum SchnellBlatt: String, CaseIterable, Identifiable {
+    case water, caffeine, meal, training, weight, mood
     var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .water: "Wasser"
+        case .caffeine: "Koffein"
+        case .meal: "Mahlzeit"
+        case .training: "Training"
+        case .weight: "Gewicht"
+        case .mood: "Stimmung"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .water: "drop.fill"
+        case .caffeine: "cup.and.saucer.fill"
+        case .meal: "fork.knife"
+        case .training: "figure.run"
+        case .weight: "scalemass.fill"
+        case .mood: "face.smiling.inverse"
+        }
+    }
+    var color: Color {
+        switch self {
+        case .water: Theme.water
+        case .caffeine: Theme.goldEdge
+        case .meal: Theme.food
+        case .training: Theme.accent
+        case .weight: Theme.today
+        case .mood: Theme.neutral
+        }
+    }
 }
 
 /// Schnell etwas festhalten, von jeder Seite aus.
@@ -17,18 +48,18 @@ struct SchnellEintragSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    Text("Eintragen").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                    GlassEffectContainer(spacing: Theme.Space.m) {
-                        VStack(alignment: .leading, spacing: Theme.Space.m) {
-                            water
-                            caffeine
-                            more
+                VStack(alignment: .leading, spacing: 26) {
+                    TagebuchRaster(columns: 3) {
+                        ForEach(SchnellBlatt.allCases) { item in
+                            Button { sheet = item } label: { TagebuchKachel(item.title, symbol: item.symbol, color: item.color) }
                         }
                     }
+                    quick(.water, open: .water)
+                    quick(.caffeine, open: .caffeine)
                 }
                 .padding(Theme.Space.l)
             }
+            .navigationTitle("Eintragen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
             .pageBackground()
@@ -37,168 +68,66 @@ struct SchnellEintragSheet: View {
         .tagebuchHinweis($hint)
     }
 
-    private var columns: [GridItem] { [GridItem(.adaptive(minimum: 140), spacing: Theme.Space.m)] }
-
-    @ViewBuilder private var water: some View {
-        SectionHeader("Wasser") {
-            Text("Heute \(Format.number(model.record(.today)?.waterMl ?? 0)) ml")
-        }
-        LazyVGrid(columns: columns, spacing: Theme.Space.m) {
-            tile("150 ml", "Kleines Glas", "drop", Theme.sleep) { addWater(150) }
-            tile("250 ml", "Glas", "drop.halffull", Theme.sleep) { addWater(250) }
-            tile("500 ml", "Flasche", "drop.fill", Theme.sleep) { addWater(500) }
-            tile("Andere", "Menge wählen", "plus", Theme.sleep) { sheet = .water }
-        }
-        undo(.water, shown: (model.record(.today)?.waterMl ?? 0) > 0)
-    }
-
-    @ViewBuilder private var caffeine: some View {
-        SectionHeader("Koffein") {
-            Text("Heute \(Format.number(model.record(.today)?.caffeineMg ?? 0)) mg")
-        }
-        LazyVGrid(columns: columns, spacing: Theme.Space.m) {
-            ForEach(TagebuchKoffein.all) { drink in
-                tile(drink.name, "\(Format.number(drink.mg)) mg", drink.symbol, Theme.load) { addCaffeine(drink.mg) }
+    /// Übliche Mengen eines Getränks, darunter der Stand von heute.
+    private func quick(_ drink: Drink, open target: SchnellBlatt) -> some View {
+        let amount = model.drunk(drink, on: .today)
+        return VStack(alignment: .leading, spacing: 11) {
+            SectionHeader(drink.title) { Button("Andere Menge") { sheet = target }.accessibilityLabel("Andere Menge \(drink.title)") }
+            TagebuchSchnellmengen(drink: drink) { add(drink, $0) }
+            ViewThatFits(in: .horizontal) {
+                HStack { total(drink, amount); Spacer(); undo(drink, isShown: amount > 0) }
+                VStack(alignment: .leading, spacing: 0) { total(drink, amount); undo(drink, isShown: amount > 0) }
             }
-            tile("Andere", "Menge in mg", "plus", Theme.load) { sheet = .caffeine }
-        }
-        undo(.caffeine, shown: (model.record(.today)?.caffeineMg ?? 0) > 0)
-    }
-
-    @ViewBuilder private var more: some View {
-        SectionHeader("Mehr")
-        LazyVGrid(columns: columns, spacing: Theme.Space.m) {
-            tile("Mahlzeit", "Essen suchen", "fork.knife", Theme.recovery) { sheet = .meal }
-            tile("Training", "Nachtragen", "figure.run", Theme.recovery) { sheet = .training }
-            tile("Gewicht", "Wiegen festhalten", "scalemass", Theme.recovery) { sheet = .weight }
-            tile("Stimmung", "Wie geht es dir?", "face.smiling", Theme.recovery) { sheet = .mood }
+            .frame(minHeight: 44)
         }
     }
 
-    @ViewBuilder private func undo(_ drink: Drink, shown: Bool) -> some View {
-        if shown {
-            Button {
-                Task {
-                    let amount = await model.removeLast(drink, on: .today)
-                    report("\(Format.number(amount ?? 0)) \(drink == .water ? "ml" : "mg") \(drink.title) gelöscht")
-                }
-            } label: {
-                Label("Letzten Eintrag löschen", systemImage: "arrow.uturn.backward")
-                    .font(.footnote).foregroundStyle(Theme.textSoft).frame(minHeight: 44).contentShape(.rect)
+    private func total(_ drink: Drink, _ amount: Double) -> some View {
+        Text(amount > 0 ? "Heute \(Format.number(amount)) \(TagebuchGetraenk.unit(drink))" : "Heute noch nichts")
+            .font(.footnote.weight(.medium).monospacedDigit()).foregroundStyle(Theme.textSoft)
+    }
+
+    @ViewBuilder private func undo(_ drink: Drink, isShown: Bool) -> some View {
+        if isShown {
+            Button("Letzten Eintrag löschen", systemImage: "arrow.uturn.backward") {
+                Task { hint = await model.undoDrink(drink, on: .today) }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TextButtonStyle(alignment: .trailing)).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
         }
     }
 
-    private func tile(_ title: String, _ subtitle: String, _ symbol: String, _ color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Image(systemName: symbol).font(.title2).foregroundStyle(color).frame(height: 30).accessibilityHidden(true)
-                Text(title).font(.headline).foregroundStyle(Theme.text)
-                Text(subtitle).font(.footnote).foregroundStyle(Theme.textSoft)
-            }
-            .frame(minHeight: 88, alignment: .topLeading)
-            .glassCard(radius: Theme.Radius.card)
-        }
-        .buttonStyle(.plain)
+    private func add(_ drink: Drink, _ amount: Double) {
+        Task { hint = await model.addDrink(drink, amount, on: .today) }
     }
 
     @ViewBuilder private func destination(_ item: SchnellBlatt) -> some View {
         switch item {
+        case .water: TagebuchTrinkBlatt(drink: .water)
+        case .caffeine: TagebuchTrinkBlatt(drink: .caffeine)
         case .meal: EssenEintragenView(slot: TagebuchDatum.currentSlot(), day: .today)
         case .training: TrainingEintragenView()
-        case .weight:
-            SchnellGewichtView { kg in addWeight(kg) }
-        case .mood:
-            SchnellStimmungView { value in
-                model.saveMood(value)
-                hint = TagebuchHinweis(text: "Stimmung eingetragen")
-            }
-        case .water:
-            SchnellMengeView.water { addWater($0) }
-        case .caffeine:
-            SchnellMengeView.caffeine { addCaffeine($0) }
+        case .weight: SchnellGewichtView { kg in addWeight(kg) }
+        case .mood: TagebuchSkalaBlatt(name: "Stimmung", selected: currentMood, isMood: true) { saveMood($0) }
         }
     }
 
-    private func addWater(_ ml: Double) {
-        Task {
-            await model.addWater(ml)
-            report("\(Format.number(ml)) ml Wasser eingetragen")
-        }
-    }
+    private var currentMood: Int? { model.moodTag.flatMap { model.entry($0.id, on: .today) }.map { Int($0.value) } }
 
-    private func addCaffeine(_ mg: Double) {
-        Task {
-            await model.addCaffeine(mg)
-            report("\(Format.number(mg)) mg Koffein eingetragen")
+    private func saveMood(_ value: Int?) {
+        if let value {
+            model.saveMood(value)
+        } else if let tag = model.moodTag {
+            model.setEntry(tag.id, on: .today, value: nil)
         }
+        hint = TagebuchHinweis(text: value == nil ? "Stimmung gelöscht" : "Stimmung eingetragen")
     }
 
     private func addWeight(_ kg: Double) {
         Task {
             await model.addWeight(kg)
-            report("\(Format.number(kg, digits: 1)) kg eingetragen")
+            if let message = model.takeNotice() { hint = TagebuchHinweis(text: message, isError: true) }
+            else { hint = TagebuchHinweis(text: "\(Format.number(kg, digits: 1)) kg eingetragen") }
         }
-    }
-
-    private func report(_ success: String) {
-        if let message = model.takeNotice() { hint = TagebuchHinweis(text: message, isError: true) }
-        else { hint = TagebuchHinweis(text: success) }
-    }
-}
-
-/// Eigene Menge für Wasser oder Koffein.
-struct SchnellMengeView: View {
-    @Environment(\.dismiss) private var dismiss
-    let title: String
-    let unit: String
-    let range: ClosedRange<Double>
-    let step: Double
-    let save: (Double) -> Void
-    @State private var value: Double
-
-    static func water(save: @escaping (Double) -> Void) -> Self {
-        Self(title: "Wasser", unit: "ml", start: 330, range: 10...3000, step: 10, save: save)
-    }
-    static func caffeine(save: @escaping (Double) -> Void) -> Self {
-        Self(title: "Koffein", unit: "mg", start: 100, range: 5...600, step: 5, save: save)
-    }
-
-    init(title: String, unit: String, start: Double, range: ClosedRange<Double>, step: Double, save: @escaping (Double) -> Void) {
-        self.title = title
-        self.unit = unit
-        self.range = range
-        self.step = step
-        self.save = save
-        _value = State(initialValue: start)
-    }
-
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: Theme.Space.xl) {
-                Text("\(Format.number(value)) \(unit)").font(.figure(48)).foregroundStyle(Theme.text).contentTransition(.numericText())
-                Slider(value: $value, in: range, step: step)
-                    .accessibilityLabel("\(title) in \(unit)")
-                    .accessibilityValue("\(Format.number(value)) \(unit)")
-                Stepper("Feinwahl", value: $value, in: range, step: step).labelsHidden()
-            }
-            .padding(Theme.Space.xl)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .pageBackground(strength: 0.14)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Eintragen") {
-                        save(value)
-                        dismiss()
-                    }
-                }
-            }
-        }
-        .presentationDetents([.medium])
     }
 }
 
@@ -213,61 +142,39 @@ struct SchnellGewichtView: View {
     private var weight: Double? { TagebuchZahl.parse(text).flatMap { $0 >= 20 && $0 <= 350 ? $0 : nil } }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TagebuchZahlFeld(title: "Gewicht", unit: "kg", text: $text)
-                } footer: {
-                    Text("Zwischen 20 und 350 kg.")
+        TagebuchBlatt(title: "Gewicht") {
+            Text(TagebuchDatum.title(day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).padding(.top, Theme.Space.l)
+            HStack(spacing: Theme.Space.m) {
+                TagebuchRundknopf(label: "Weniger", symbol: "minus") { change(-0.1) }.disabled(weight == nil)
+                VStack(spacing: 0) {
+                    TextField("–", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.center)
+                        .scaledFigure(44, relativeTo: .largeTitle).foregroundStyle(Theme.text).minimumScaleFactor(0.5)
+                        .accessibilityLabel("Gewicht in kg")
+                    Text("kg").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
                 }
-                .listRowBackground(Theme.card)
+                .frame(maxWidth: .infinity)
+                TagebuchRundknopf(label: "Mehr", symbol: "plus") { change(0.1) }.disabled(weight == nil)
             }
-            .lichtForm()
-            .navigationTitle("Gewicht")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Eintragen") {
-                        if let weight { save(weight) }
-                        dismiss()
-                    }
-                    .disabled(weight == nil)
-                }
+            if weight == nil {
+                Text("Gib ein Gewicht zwischen 20 und 350 kg ein.").font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
+            } else {
+                Text("Tippe auf die Zahl, um sie direkt einzugeben.").font(.footnote).foregroundStyle(Theme.textFaint).multilineTextAlignment(.center)
             }
+        } actions: {
+            Button("Eintragen") {
+                if let weight { save(weight) }
+                dismiss()
+            }
+            .buttonStyle(.main).disabled(weight == nil)
         }
-        .presentationDetents([.medium])
         .onAppear {
             let last = model.records.values.filter { $0.weightKg != nil && $0.day <= day }.max { $0.day < $1.day }?.weightKg
             if let last { text = TagebuchZahl.input((last * 10).rounded() / 10) }
         }
     }
-}
 
-private struct SchnellStimmungView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let save: (Int) -> Void
-
-    private var current: Int? {
-        guard let tag = model.moodTag, let entry = model.entry(tag.id, on: .today) else { return nil }
-        return Int(entry.value)
-    }
-
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: Theme.Space.l) {
-                Text("Wie geht es dir heute?").font(.sectionTitle).foregroundStyle(Theme.text)
-                TagebuchSkalaWahl(name: "Stimmung", selected: current, isMood: true) { picked in
-                    if let picked { save(picked) }
-                    dismiss()
-                }
-            }
-            .padding(Theme.Space.l)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .pageBackground(strength: 0.14)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
-        }
-        .presentationDetents([.medium])
+    private func change(_ amount: Double) {
+        guard let weight else { return }
+        text = TagebuchZahl.input(min(max(((weight + amount) * 10).rounded() / 10, 20), 350))
     }
 }

@@ -11,7 +11,7 @@ struct LichtstandWatchApp: App {
             WatchRootView()
                 .environment(delegate.model)
                 .environment(delegate.runner)
-                .tint(Theme.recovery)
+                .tint(Theme.accent)
         }
         .backgroundTask(.watchConnectivity) { await delegate.model.receiveInBackground() }
     }

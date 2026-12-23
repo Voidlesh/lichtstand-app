@@ -1,8 +1,9 @@
 import Foundation
 import LichtstandKit
 import LichtstandUI
+import SwiftUI
 
-/// Fragen, die der Ohne Sprachmodell aus den Berichten beantwortet.
+/// Fragen, die Lichtstand ohne Sprachmodell aus den Berichten beantwortet.
 enum CoachFrage: String, CaseIterable, Identifiable {
     case training, recovery, bedtime, week, sleep, stress, form
     var id: String { rawValue }
@@ -16,6 +17,23 @@ enum CoachFrage: String, CaseIterable, Identifiable {
         case .sleep: "moon.stars.fill"
         case .stress: "waveform.path"
         case .form: "chart.line.uptrend.xyaxis"
+        }
+    }
+
+    var color: Color {
+        switch self { case .training: Theme.load; case .recovery: Theme.recovery; case .bedtime, .sleep: Theme.sleep; case .week: Theme.today; case .stress: Theme.neutral; case .form: Theme.accent }
+    }
+
+    /// Woraus die Antwort entsteht.
+    var hint: String {
+        switch self {
+        case .training: "Belastung, Erholung und Plan"
+        case .recovery: "Deine letzte Nacht im Vergleich"
+        case .bedtime: "Dein Schlafbedarf heute"
+        case .week: "Sieben Tage gegen die davor"
+        case .sleep: "Was dein Journal zeigt"
+        case .stress: "Deine Anspannung bis jetzt"
+        case .form: "Fitness und Ermüdung"
         }
     }
 
@@ -60,9 +78,9 @@ enum RegelCoach {
         var lines: [String] = []
         if load.isLimitOnly {
             let reason = model.today?.recovery?.standing == .attention ? "Deine Erholung ist niedrig." : "Mehrere deiner Vitalwerte sind ungewöhnlich."
-            lines.append("\(reason) Heute gibt es deshalb kein Ziel, nur eine Obergrenze: Bleib bei der Belastung unter \(high). Bisher stehst du bei \(score).")
+            lines.append("\(reason) Heute gibt es deshalb kein Ziel, nur eine Obergrenze: Bleib bei der Belastung unter \(high) %. Bisher stehst du bei \(score) %.")
         } else {
-            lines.append("Dein Zielbereich für die Belastung liegt heute bei \(low) bis \(high). Bisher stehst du bei \(score).")
+            lines.append("Dein Zielbereich für die Belastung liegt heute bei \(low) bis \(high) %. Bisher stehst du bei \(score) %.")
         }
         if load.isLimitOnly {
             lines.append(score < high ? "Ein Spaziergang oder lockere Bewegung ist in Ordnung, mehr muss heute nicht sein." : "Für heute reicht es.")
@@ -76,7 +94,7 @@ enum RegelCoach {
             lines.append("Du bist \(points(score - high)) darüber. Für heute reicht es.")
         }
         if let recovery = model.today?.recovery {
-            lines.append("Deine Erholung: \(n(recovery.score)) von 100. \(KoerperText.sentence(recovery.headline))")
+            lines.append("Deine Erholung: \(n(recovery.score)) %. \(KoerperText.sentence(recovery.headline))")
         } else {
             lines.append("Deine Erholung von heute fehlt, der Bereich ist deshalb ungenauer.")
         }
@@ -95,7 +113,7 @@ enum RegelCoach {
         guard let report = model.today?.recovery else {
             return missing(model, "Für heute gibt es keinen Erholungswert. Dafür braucht Lichtstand die letzte Nacht mit der Apple Watch und mindestens zwei Nächte davor als Vergleich.")
         }
-        var lines = ["Deine Erholung liegt bei \(n(report.score)) von 100. \(KoerperText.sentence(report.headline))"]
+        var lines = ["Deine Erholung liegt bei \(n(report.score)) %. \(KoerperText.sentence(report.headline))"]
         // Größter Verlust: fehlende Punkte mal Anteil am Ergebnis. Ein ganz üblicher Wert bringt 58 Punkte und gilt nicht als Bremse.
         let sorted = report.parts.sorted { (100 - $0.points) * $0.weight > (100 - $1.points) * $1.weight }
         let losing = sorted.filter { $0.points < 55 && (100 - $0.points) * $0.weight >= 3 }.prefix(2)
@@ -147,7 +165,7 @@ enum RegelCoach {
         if !helpful.isEmpty { lines.append("Was mit besserem Schlaf zusammenhängt:\n" + helpful.map(bullet).joined(separator: "\n")) }
         if !harmful.isEmpty { lines.append("Was mit schlechterem Schlaf zusammenhängt:\n" + harmful.map(bullet).joined(separator: "\n")) }
         if relevant.isEmpty {
-            lines.append("Dein Tagebuch zeigt noch keinen klaren Zusammenhang mit deinem Schlaf. Trage Gewohnheiten regelmäßig ein, auch an Tagen ohne sie, dann kann Lichtstand vergleichen.")
+            lines.append("Dein Journal zeigt noch keinen klaren Zusammenhang mit deinem Schlaf. Trage Gewohnheiten regelmäßig ein, auch an Tagen ohne sie, dann kann Lichtstand vergleichen.")
         } else {
             lines.append("Das sind Zusammenhänge, keine Beweise für eine Ursache.")
         }

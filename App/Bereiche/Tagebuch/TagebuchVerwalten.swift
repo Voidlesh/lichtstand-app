@@ -8,7 +8,6 @@ struct TagebuchVerwaltenView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showNew = false
     @State private var pendingDelete: JournalTag?
-    @ScaledMetric(relativeTo: .body) private var symbolWidth = 28.0
 
     var body: some View {
         NavigationStack {
@@ -32,7 +31,7 @@ struct TagebuchVerwaltenView: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.sleep)
+            .lichtForm(Theme.accent)
             .environment(\.editMode, .constant(.active))
             .navigationTitle("Einträge verwalten")
             .navigationBarTitleDisplayMode(.inline)
@@ -52,14 +51,14 @@ struct TagebuchVerwaltenView: View {
 
     private func row(_ tag: JournalTag) -> some View {
         HStack(spacing: Theme.Space.m) {
-            Image(systemName: tag.symbol).foregroundStyle(tag.isActive ? Theme.sleep : Theme.textFaint).frame(width: symbolWidth).accessibilityHidden(true)
+            Text(TagebuchEmoji.of(tag)).opacity(tag.isActive ? 1 : 0.45).accessibilityHidden(true)
             Text(tag.name).foregroundStyle(tag.isActive ? Theme.text : Theme.textFaint)
             Spacer(minLength: 0)
             Button {
                 change(tag.id) { $0.isPinned.toggle() }
             } label: {
                 Image(systemName: tag.isPinned ? "pin.fill" : "pin")
-                    .foregroundStyle(tag.isPinned ? Theme.recovery : Theme.textFaint)
+                    .foregroundStyle(tag.isPinned ? Theme.accent : Theme.textFaint)
                     .frame(width: 44, height: 44)
                     .contentShape(.rect)
             }
@@ -92,7 +91,7 @@ private enum TagebuchArt: String, CaseIterable, Identifiable {
 }
 
 /// Neuen Eintrag anlegen.
-private struct TagebuchNeuView: View {
+struct TagebuchNeuView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
@@ -101,9 +100,6 @@ private struct TagebuchNeuView: View {
     @State private var unit = "Stück"
     @State private var stepText = "1"
     @State private var daypart = JournalTag.Daypart.day
-
-    private let symbols = ["star", "heart", "leaf", "moon", "sun.max", "drop", "cup.and.saucer", "wineglass", "fork.knife", "pills",
-                           "figure.walk", "dumbbell", "book", "music.note", "iphone", "tv", "bed.double", "shower", "brain.head.profile", "person.2"]
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var step: Double? { TagebuchZahl.parse(stepText).flatMap { $0 > 0 ? $0 : nil } }
@@ -115,7 +111,7 @@ private struct TagebuchNeuView: View {
         NavigationStack {
             Form {
                 Section("Name") { TextField("zum Beispiel Sauna", text: $name) }.listRowBackground(Theme.card)
-                Section("Symbol") { symbolGrid }.listRowBackground(Theme.card)
+                Section("Zeichen") { symbolGrid }.listRowBackground(Theme.card)
                 Section("Art") {
                     MenueFeld(title: "Art", selection: $kind, options: TagebuchArt.allCases.map { ($0, $0.rawValue) })
                     if kind == .amount {
@@ -130,7 +126,7 @@ private struct TagebuchNeuView: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.sleep)
+            .lichtForm(Theme.accent)
             .navigationTitle("Neuer Eintrag")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -142,18 +138,19 @@ private struct TagebuchNeuView: View {
 
     private var symbolGrid: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 48))], spacing: Theme.Space.s) {
-            ForEach(symbols, id: \.self) { item in
+            ForEach(TagebuchEmoji.choices, id: \.symbol) { item in
+                let isOn = symbol == item.symbol
                 Button {
-                    symbol = item
+                    symbol = item.symbol
                 } label: {
-                    Image(systemName: item)
-                        .foregroundStyle(symbol == item ? Theme.onAccent : Theme.text)
+                    Text(item.emoji).font(.title3)
                         .frame(width: 46, height: 46)
-                        .background(symbol == item ? Theme.recovery : Theme.card, in: Circle())
+                        .background(isOn ? Theme.accent.opacity(0.35) : Theme.cardStrong, in: Circle())
+                        .overlay { if isOn { Circle().strokeBorder(Theme.accent, lineWidth: 2) } }
                 }
                 .buttonStyle(.borderless)
-                .accessibilityLabel("Symbol \(item)")
-                .accessibilityAddTraits(symbol == item ? .isSelected : [])
+                .accessibilityLabel(item.name)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
     }

@@ -39,11 +39,11 @@ private struct WaitView: View {
     let text: String
     var body: some View {
         VStack(spacing: Theme.Space.s) {
-            ProgressView().tint(Theme.recovery).frame(height: 40)
+            ProgressView().tint(Theme.accent).frame(height: 40)
             Text(text).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { NightGlow(color: Theme.load) }
+        .background { NightGlow(color: Theme.accent) }
     }
 }
 
@@ -55,19 +55,21 @@ private struct MainPages: View {
         TabView(selection: $model.page) {
             if let snapshot = model.snapshot {
                 StandPage(snapshot: snapshot)
-                    .containerBackground(for: .tabView) { NightGlow(color: Theme.recovery) }.tag(WatchModel.Page.stand)
+                    .containerBackground(for: .tabView) { NightGlow(color: Theme.sleep) }.tag(WatchModel.Page.stand)
                 EnergiePage(snapshot: snapshot)
-                    .containerBackground(for: .tabView) { NightGlow(color: Theme.load) }.tag(WatchModel.Page.energie)
+                    .containerBackground(for: .tabView) { NightGlow(color: Theme.energy) }.tag(WatchModel.Page.energie)
+                StressPage(snapshot: snapshot)
+                    .containerBackground(for: .tabView) { NightGlow(color: Theme.neutral) }.tag(WatchModel.Page.stress)
                 NachtPage(snapshot: snapshot)
                     .containerBackground(for: .tabView) { NightGlow(color: Theme.sleep) }.tag(WatchModel.Page.nacht)
             } else {
                 FirstSyncPage()
-                    .containerBackground(for: .tabView) { NightGlow(color: Theme.recovery) }.tag(WatchModel.Page.stand)
+                    .containerBackground(for: .tabView) { NightGlow(color: Theme.sleep) }.tag(WatchModel.Page.stand)
             }
             TrainingPage()
-                .containerBackground(for: .tabView) { NightGlow(color: Theme.load) }.tag(WatchModel.Page.training)
+                .containerBackground(for: .tabView) { NightGlow(color: Theme.accent) }.tag(WatchModel.Page.training)
             WasserPage()
-                .containerBackground(for: .tabView) { NightGlow(color: Theme.sleep) }.tag(WatchModel.Page.wasser)
+                .containerBackground(for: .tabView) { NightGlow(color: Theme.water) }.tag(WatchModel.Page.wasser)
         }
         .tabViewStyle(.verticalPage)
     }
@@ -77,7 +79,7 @@ private struct FirstSyncPage: View {
     var body: some View {
         ScrollView {
             VStack(spacing: Theme.Space.s) {
-                LightOrb().frame(width: 44, height: 44)
+                LightOrb().frame(width: 52, height: 52)
                 WatchNote(symbol: "iphone", title: "Noch kein Stand", text: "Öffne Lichtstand einmal auf deinem iPhone. Danach erscheinen deine Werte hier von selbst. Training und Wasser gehen schon jetzt.")
             }.padding(.horizontal, Theme.Space.s)
         }

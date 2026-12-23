@@ -19,7 +19,7 @@ struct KraftBlockKarte: View {
     private var weightTitle: String { exercise?.equipment == .bodyweight ? "Zusatz kg" : "kg" }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
+        VStack(alignment: .leading, spacing: 10) {
             header
             if showsNote || !block.note.isEmpty { note }
             if block.sets.isEmpty {
@@ -37,7 +37,7 @@ struct KraftBlockKarte: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 if block.supersetGroup != nil {
-                    Label("Supersatz \(block.supersetGroup ?? 1)", systemImage: "link").font(.caption.weight(.semibold)).foregroundStyle(Theme.load)
+                    Label("Supersatz \(block.supersetGroup ?? 1)", systemImage: "link").font(.footnote.weight(.semibold)).foregroundStyle(Theme.strength)
                 }
                 Text(exercise?.name ?? TrainingText.unknownExercise).font(.headline).foregroundStyle(Theme.text)
                 Text(subtitle).font(.footnote).foregroundStyle(Theme.textSoft)
@@ -79,7 +79,7 @@ struct KraftBlockKarte: View {
 
     private var note: some View {
         TextField("Notiz zur Übung", text: $block.note, axis: .vertical).font(.subheadline).foregroundStyle(Theme.text)
-            .padding(Theme.Space.m).background(RoundedRectangle(cornerRadius: Theme.Radius.small).fill(Theme.cardStrong))
+            .padding(Theme.Space.m).background(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).fill(Theme.track))
     }
 
     private var columns: some View {
@@ -89,7 +89,7 @@ struct KraftBlockKarte: View {
             Text(isTimed ? "Sekunden" : "Wdh.").frame(maxWidth: .infinity)
             if isLive { Color.clear.frame(width: 44, height: 1) }
         }
-        .font(.caption).foregroundStyle(Theme.textFaint).lineLimit(1).accessibilityHidden(true)
+        .font(.caption.weight(.medium)).foregroundStyle(Theme.textFaint).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, Theme.Space.xs).padding(.bottom, -Theme.Space.xs).accessibilityHidden(true)
     }
 
     private func row(_ set: StrengthSet) -> some View {
@@ -112,15 +112,18 @@ struct KraftBlockKarte: View {
     }
 
     private var footer: some View {
-        HStack {
-            Button { perform(.addSet) } label: { Label("Satz", systemImage: "plus").frame(minHeight: 32) }.buttonStyle(.glass).accessibilityLabel("Satz hinzufügen")
-            if exercise?.equipment == .barbell {
-                Button { perform(.plates(plateTarget)) } label: { Label("Scheiben", systemImage: "circle.circle").frame(minHeight: 32) }.buttonStyle(.glass)
-            }
-            Spacer()
-            restMenu
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Theme.Space.s) { setButtons; Spacer(minLength: 0); restMenu }
+            VStack(alignment: .leading, spacing: Theme.Space.s) { setButtons; restMenu }
         }
-        .font(.subheadline)
+        .buttonStyle(.trainingNeben).padding(.top, 2)
+    }
+
+    @ViewBuilder private var setButtons: some View {
+        Button { perform(.addSet) } label: { Label("Satz", systemImage: "plus").lineLimit(1) }.accessibilityLabel("Satz hinzufügen")
+        if exercise?.equipment == .barbell {
+            Button { perform(.plates(plateTarget)) } label: { Label("Scheiben", systemImage: "circle.circle").lineLimit(1) }
+        }
     }
 
     private var plateTarget: Double { (block.sets.first { !$0.done && $0.weightKg > 0 } ?? block.sets.last { $0.weightKg > 0 })?.weightKg ?? 20 }
@@ -132,9 +135,9 @@ struct KraftBlockKarte: View {
                 ForEach(choices, id: \.self) { seconds in Text(TrainingText.rest(seconds)).tag(seconds) }
             }
         } label: {
-            Label(block.restSeconds == 0 ? "Aus" : TrainingText.clock(block.restSeconds), systemImage: "timer").foregroundStyle(Theme.textSoft).frame(minHeight: 44)
+            Label(block.restSeconds == 0 ? "Aus" : TrainingText.clock(block.restSeconds), systemImage: "timer").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.textSoft).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
         }
-        .accessibilityLabel("Pause nach dem Satz").accessibilityValue(TrainingText.rest(block.restSeconds))
+        .buttonStyle(.plain).accessibilityLabel("Pause nach dem Satz").accessibilityValue(TrainingText.rest(block.restSeconds))
     }
 }
 
@@ -155,10 +158,12 @@ struct KraftSatzZeile: View {
                 if isLive { check }
             }
             if isLive, let previous {
-                Text("Letztes Mal \(TrainingText.result(previous))").font(.caption).foregroundStyle(Theme.textFaint).padding(.leading, 52)
+                Text("Letztes Mal \(TrainingText.result(previous))").font(.caption.monospacedDigit()).foregroundStyle(set.done ? Theme.textSoft : Theme.textFaint).padding(.leading, 52).padding(.bottom, 3)
             }
         }
-        .opacity(set.done ? 0.72 : 1)
+        .padding(Theme.Space.xs)
+        .background(set.done ? Theme.good.opacity(0.20) : Theme.cardStrong.opacity(0.55), in: .rect(cornerRadius: 16, style: .continuous))
+        .animation(.smooth(duration: 0.2), value: set.done)
     }
 
     private var amount: Binding<Double> {
@@ -171,7 +176,7 @@ struct KraftSatzZeile: View {
             Picker("Satzart", selection: $set.kind) { ForEach(SetKind.allCases, id: \.self) { kind in Text(kind.trainingName).tag(kind) } }
             Button("Satz löschen", systemImage: "trash", role: .destructive, action: remove)
         } label: {
-            Text(set.kind.trainingMark ?? "\(number)").font(.figure(18)).foregroundStyle(set.kind == .work ? Theme.text : Theme.load)
+            Text(set.kind.trainingMark ?? "\(number)").font(.figure(18)).foregroundStyle(set.kind == .work ? Theme.text : Theme.strength)
                 .frame(width: 44, height: 44).contentShape(.rect)
         }
         .accessibilityLabel("Satz \(number), \(set.kind.trainingName)").accessibilityHint("Satzart ändern oder Satz löschen")
@@ -179,8 +184,9 @@ struct KraftSatzZeile: View {
 
     private var check: some View {
         Button(action: toggle) {
-            Image(systemName: "checkmark").font(.body.weight(.bold)).foregroundStyle(set.done ? Theme.onAccent : Theme.textFaint)
-                .frame(width: 38, height: 44).background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(set.done ? Theme.good : Theme.cardStrong))
+            Image(systemName: "checkmark").font(.system(size: 16, weight: .bold)).foregroundStyle(set.done ? Theme.onAccent : Theme.textSoft)
+                .frame(width: 34, height: 34).background(set.done ? Theme.good : Color.clear, in: .circle)
+                .overlay { Circle().strokeBorder(set.done ? Color.clear : Theme.textFaint, lineWidth: 1.5) }
                 .frame(width: 44, height: 44).contentShape(.rect)
         }
         .buttonStyle(.plain)
