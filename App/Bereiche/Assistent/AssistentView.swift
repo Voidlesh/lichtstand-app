@@ -34,8 +34,7 @@ struct AssistentView: View {
             return hasConsent ? .ready : .consent
         }
     }
-    /// Eigene Fragen brauchen ein Sprachmodell, das bereit ist.
-    private var allowsOwnQuestions: Bool { provider != .rules && obstacle == .ready }
+    private var canAsk: Bool { obstacle == .ready }
 
     var body: some View {
         NavigationStack {
@@ -49,11 +48,16 @@ struct AssistentView: View {
         .onAppear { refreshState(); takeQuestion() }
         .onChange(of: router.question) { takeQuestion() }
         .onChange(of: showsSettings) { refreshState(); askPending() }
-        .onChange(of: allowsOwnQuestions) { askPending() }
+        .onChange(of: canAsk) { askPending() }
         .onChange(of: talk.isAnswering) { _, answering in
             guard !answering else { return }
             if let last = talk.messages.last, last.role == .coach { AccessibilityNotification.Announcement(last.text).post() }
             askPending()
+        }
+        .onChange(of: talk.messages.count) {
+            // Antworten ohne Sprachmodell sind sofort da, `isAnswering` ändert sich dabei nicht.
+            guard provider == .rules, let last = talk.messages.last, last.role == .coach else { return }
+            AccessibilityNotification.Announcement(last.text).post()
         }
     }
 
@@ -76,11 +80,8 @@ struct AssistentView: View {
     private func askPending(_ fresh: String? = nil) {
         guard let question = fresh ?? pending, !talk.isAnswering, !showsSettings else { return }
         guard fresh != nil || draft == question else { pending = nil; return }
-        if allowsOwnQuestions {
-            talk.ask(question, model: model)
-        } else if provider == .rules, let fixed = CoachFrage.allCases.first(where: { $0.title(model) == question }) {
-            talk.ask(fixed, model: model)
-        } else { return }
+        guard canAsk else { return }
+        talk.ask(question, model: model)
         pending = nil; draft = ""
     }
 
@@ -134,6 +135,9 @@ struct AssistentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.xl) {
                     ForEach(talk.messages) { message in NachrichtZeile(message: message) }
+                    if let suggestions = talk.messages.last?.suggestions, !suggestions.isEmpty {
+                        AssistentFragen(questions: suggestions) { talk.ask($0, model: model) }.padding(.horizontal, -Theme.Space.l)
+                    }
                     if let failure = talk.failure {
                         FehlerKarte(failure: failure, retry: { talk.retry(model) }, settings: { showsSettings = true })
                     }
@@ -151,38 +155,21 @@ struct AssistentView: View {
 
     private var input: some View {
         VStack(spacing: Theme.Space.m) {
-            if obstacle == .ready, !talk.messages.isEmpty { AssistentVorschlaege(isDisabled: talk.isAnswering) { talk.ask($0, model: model) } }
-            if provider == .rules {
-                if draft.isEmpty { modelButton } else {
-                    Text("Für eigene Fragen brauchst du ein Sprachmodell.").font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
-                    field
-                    Button("Sprachmodell wählen") { showsSettings = true }.buttonStyle(.main).padding(.horizontal, Theme.Space.l)
-                }
-            } else { field }
+            if showsStrip { AssistentVorschlaege(isDisabled: talk.isAnswering) { talk.ask($0, model: model) } }
+            AssistentEingabe(draft: $draft, isAnswering: talk.isAnswering, canAsk: canAsk, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
+            if provider == .rules { modelLine }
         }
-        .padding(.vertical, Theme.Space.m)
+        .padding(.top, Theme.Space.m).padding(.bottom, provider == .rules ? 0 : Theme.Space.m)
     }
 
-    private var field: some View {
-        AssistentEingabe(draft: $draft, isAnswering: talk.isAnswering, canAsk: allowsOwnQuestions, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
-    }
+    /// Unter einer Antwort mit eigenen Fragekarten wäre die Leiste doppelt.
+    private var showsStrip: Bool { canAsk && talk.messages.last.map { $0.suggestions.isEmpty } ?? false }
 
-    /// Ohne Sprachmodell gibt es nur die festen Fragen. Der Knopf sagt, was für eigene fehlt.
-    private var modelButton: some View {
+    private var modelLine: some View {
         Button { showsSettings = true } label: {
-            HStack(spacing: Theme.Space.m) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Eigene Fragen stellen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                    Text("Dafür ein Sprachmodell wählen").font(.footnote).foregroundStyle(Theme.textSoft)
-                }
-                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                ArrowBadge()
-            }
-            .padding(.leading, 20).padding(.trailing, 12).padding(.vertical, 10).contentShape(.capsule)
-            .glassEffect(.regular.interactive(), in: .capsule)
-            .accessibilityElement(children: .combine)
+            Text("Ausführlicher antwortet ein Sprachmodell").font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
         }
-        .buttonStyle(.plain).padding(.horizontal, Theme.Space.l)
+        .buttonStyle(TextButtonStyle()).padding(.top, -Theme.Space.s).padding(.horizontal, Theme.Space.l).accessibilityHint("Öffnet die Auswahl")
     }
 
     private func send() {
@@ -196,7 +183,7 @@ private extension AppSettings.CoachProvider {
     /// Ein Satz, woher die Antwort kommt.
     var answerNote: String {
         switch self {
-        case .rules: "Tippe eine Frage an. Die Antwort entsteht auf deinem iPhone aus deinen Berichten."
+        case .rules: "Tippe eine Frage an oder schreib deine eigene. Die Antwort entsteht auf deinem iPhone aus deinen Berichten."
         case .onDevice: "Apples Sprachmodell antwortet auf deinem iPhone. Es kann sich irren, prüfe Wichtiges an deinen Werten."
         case .claude: "Claude bekommt für die Antwort deine Werte über das Internet. Es kann sich irren, prüfe Wichtiges an deinen Werten."
         }
@@ -225,16 +212,17 @@ private struct AssistentKopf: View {
     }
 }
 
-/// Fragen als Karten zum Wischen, solange noch kein Gespräch läuft.
+/// Fragen als Karten zum Wischen: vor dem Gespräch alle, danach die passenden, wenn eine Antwort fehlt.
 private struct AssistentFragen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    var questions: [CoachFrage] = CoachFrage.allCases
     let ask: (CoachFrage) -> Void
 
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 10) {
-                ForEach(CoachFrage.allCases) { question in
+                ForEach(questions) { question in
                     Button { ask(question) } label: { card(question) }.buttonStyle(.card)
                 }
             }

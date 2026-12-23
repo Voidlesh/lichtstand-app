@@ -29,8 +29,8 @@ public extension UserCollections {
         [
             CollectionFile("einstellungen", "Einstellungen", "settings", \.settings),
             CollectionFile("profil", "Profil", "profile", \.profile),
-            CollectionFile("tags", "Tagebuch-Fragen", "tags", \.tags),
-            CollectionFile("tagebuch", "Tagebuch", "journal", \.journal),
+            CollectionFile("tags", "Journal-Fragen", "tags", \.tags),
+            CollectionFile("tagebuch", "Journal", "journal", \.journal),
             CollectionFile("mahlzeiten", "Mahlzeiten", "meals", \.meals),
             CollectionFile(foodsFile, "Lebensmittel", "foods", \.foods),
             CollectionFile("gerichte", "Eigene Gerichte", "recipes", \.recipes),

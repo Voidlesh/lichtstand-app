@@ -14,6 +14,8 @@ final class CoachGespraech {
         let role: Role
         var text: String
         var state: State = .done
+        /// Fragen zum Antippen, wenn die Regeln keine Antwort hatten.
+        var suggestions: [CoachFrage] = []
     }
 
     private(set) var messages: [Message] = []
@@ -37,21 +39,15 @@ final class CoachGespraech {
         if current != identity { reset(); identity = current }
     }
 
-    func ask(_ question: CoachFrage, model: AppModel) {
-        guard !isAnswering else { return }
-        if model.data.settings.coach == .rules {
-            messages.append(Message(role: .user, text: question.title(model)))
-            messages.append(Message(role: .coach, text: RegelCoach.answer(question, model: model)))
-        } else {
-            ask(question.title(model), model: model)
-        }
-    }
+    func ask(_ question: CoachFrage, model: AppModel) { ask(question.title(model), model: model) }
 
     func ask(_ text: String, model: AppModel) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !isAnswering, !question.isEmpty, model.data.settings.coach != .rules else { return }
+        guard !isAnswering, !question.isEmpty else { return }
         messages.append(Message(role: .user, text: question))
-        respond(model)
+        guard model.data.settings.coach == .rules else { respond(model); return }
+        let answer = RegelCoach.answer(question, model: model)
+        messages.append(Message(role: .coach, text: answer.text, suggestions: answer.suggestions))
     }
 
     func retry(_ model: AppModel) {

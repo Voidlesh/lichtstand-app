@@ -3,7 +3,7 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Fragen, die Lichtstand ohne Sprachmodell aus den Berichten beantwortet.
+/// Feste Fragen, die Lichtstand ohne Sprachmodell aus den Berichten beantwortet.
 enum CoachFrage: String, CaseIterable, Identifiable {
     case training, recovery, bedtime, week, sleep, stress, form
     var id: String { rawValue }
@@ -11,11 +11,11 @@ enum CoachFrage: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .training: "figure.run"
-        case .recovery: "sun.max.fill"
+        case .recovery: "leaf.fill"
         case .bedtime: "bed.double.fill"
         case .week: "calendar"
-        case .sleep: "moon.stars.fill"
-        case .stress: "waveform.path"
+        case .sleep: "moon.fill"
+        case .stress: "waveform.path.ecg"
         case .form: "chart.line.uptrend.xyaxis"
         }
     }
@@ -93,6 +93,7 @@ enum RegelCoach {
         } else {
             lines.append("Du bist \(points(score - high)) darüber. Für heute reicht es.")
         }
+        if let open = unrated(.today, model) { lines.append(open) }
         if let recovery = model.today?.recovery {
             lines.append("Deine Erholung: \(n(recovery.score)) %. \(KoerperText.sentence(recovery.headline))")
         } else {
@@ -109,11 +110,13 @@ enum RegelCoach {
         return lines.joined(separator: "\n\n")
     }
 
-    private static func recovery(_ model: AppModel) -> String {
-        guard let report = model.today?.recovery else {
-            return missing(model, "Für heute gibt es keinen Erholungswert. Dafür braucht Lichtstand die letzte Nacht mit der Apple Watch und mindestens zwei Nächte davor als Vergleich.")
+    static func recovery(_ model: AppModel, on day: DayKey = .today) -> String {
+        let unusual = unusual(model.report(day))
+        guard let report = model.report(day)?.recovery else {
+            let reason = missing(model, "Für \(name(day)) gibt es keinen Erholungswert. Dafür braucht Lichtstand die Nacht davor mit der Apple Watch und mindestens zwei weitere Nächte als Vergleich.")
+            return [reason, unusual].compactMap { $0 }.joined(separator: "\n\n")
         }
-        var lines = ["Deine Erholung liegt bei \(n(report.score)) %. \(KoerperText.sentence(report.headline))"]
+        var lines = ["Deine Erholung für \(name(day)) liegt bei \(n(report.score)) %. \(KoerperText.sentence(report.headline))"]
         // Größter Verlust: fehlende Punkte mal Anteil am Ergebnis. Ein ganz üblicher Wert bringt 58 Punkte und gilt nicht als Bremse.
         let sorted = report.parts.sorted { (100 - $0.points) * $0.weight > (100 - $1.points) * $1.weight }
         let losing = sorted.filter { $0.points < 55 && (100 - $0.points) * $0.weight >= 3 }.prefix(2)
@@ -123,6 +126,7 @@ enum RegelCoach {
         if let best = report.parts.filter({ $0.standing == .good }).max(by: { $0.points * $0.weight < $1.points * $1.weight }) {
             lines.append("Das stützt dich:\n" + bullet(best))
         }
+        if let unusual { lines.append(unusual) }
         if (report.baselineCoverage * 100).rounded() < 100 { lines.append("Deine Vergleichsbasis ist erst zu \(Format.percent(report.baselineCoverage)) gefüllt. Der Wert wird mit jeder Nacht genauer.") }
         return lines.joined(separator: "\n\n")
     }
@@ -159,6 +163,9 @@ enum RegelCoach {
 
     private static func sleep(_ model: AppModel) -> String {
         var lines: [String] = []
+        if let report = model.today?.sleep {
+            lines.append("Letzte Nacht hast du \(Format.duration(report.asleepMinutes)) geschlafen, dein Bedarf war \(Format.duration(report.needMinutes)). Dein Schlafwert: \(n(report.score)) %.")
+        }
         let outcomes: [JournalInsight.Outcome] = [.sleep, .deepSleep]
         let relevant = model.output.insights.filter { outcomes.contains($0.outcome) }.sorted { $0.certainty > $1.certainty }
         let helpful = relevant.filter(\.isHelpful).prefix(3), harmful = relevant.filter { !$0.isHelpful }.prefix(3)
@@ -172,15 +179,20 @@ enum RegelCoach {
         if let report = model.today?.sleep, let weakest = report.parts.max(by: { (100 - $0.points) * $0.weight < (100 - $1.points) * $1.weight }), weakest.points < 80 {
             lines.append("Letzte Nacht war der größte Hebel:\n" + bullet(weakest))
         }
+        // Der Journal-Hinweis von heute kann auch von Erholung oder Puls handeln.
+        let shown = Array(helpful) + Array(harmful)
+        if let hint = model.today?.briefings.first(where: { $0.topic == .journal }), !shown.contains(where: { hint.text.contains($0.differenceText) }) {
+            lines.append("Außerdem in deinem Journal:\n\(hint.text)")
+        }
         return lines.joined(separator: "\n\n")
     }
 
-    private static func stress(_ model: AppModel) -> String {
-        guard let report = model.today?.stress else {
-            return missing(model, "Für heute gibt es noch keinen Stresswert. Er braucht Pulswerte von heute und mindestens zwei Nächte und Tage mit der Apple Watch als Vergleich.")
+    static func stress(_ model: AppModel, on day: DayKey = .today) -> String {
+        guard let report = model.report(day)?.stress else {
+            return missing(model, "Für \(name(day)) gibt es keinen Stresswert. Er braucht Pulswerte von dem Tag und mindestens zwei Nächte und Tage mit der Apple Watch als Vergleich.")
         }
-        var lines = ["\(KoerperText.sentence(report.headline)) Im Tagesschnitt liegst du bei \(n(report.average)) von 100, der höchste Wert war \(n(report.highest))."]
-        if let current = report.current { lines.append("Zuletzt gemessen: \(n(current))" + (report.updated.map { " um \(Format.time($0)) Uhr." } ?? ".")) }
+        var lines = ["\(KoerperText.sentence(report.headline)) Dein Schnitt für \(name(day)): \(n(report.average)) von 100, der höchste Wert war \(n(report.highest))."]
+        if day == .today, let current = report.current { lines.append("Zuletzt gemessen: \(n(current))" + (report.updated.map { " um \(Format.time($0)) Uhr." } ?? ".")) }
         lines.append("Zeit in den Bereichen:\n• niedrig: \(Format.duration(report.minutesLow))\n• mittel: \(Format.duration(report.minutesMedium))\n• hoch: \(Format.duration(report.minutesHigh))")
         return lines.joined(separator: "\n\n")
     }
@@ -198,14 +210,14 @@ enum RegelCoach {
     }
 
     /// Ohne Zugriff auf Apple Health ist das der Grund, nicht zu wenige Nächte.
-    private static func missing(_ model: AppModel, _ reason: String) -> String {
+    static func missing(_ model: AppModel, _ reason: String) -> String {
         guard model.needsHealthAccess else { return reason }
         return "Dafür fehlen mir deine Messwerte. Lichtstand darf Apple Health noch nicht lesen. Das änderst du in den Einstellungen unter „Apple Health“."
     }
 
-    private static func whole(_ value: Double) -> Int { Int(value.rounded()) }
+    static func whole(_ value: Double) -> Int { Int(value.rounded()) }
     private static func points(_ count: Int) -> String { count == 1 ? "1 Punkt" : "\(count) Punkte" }
-    private static func n(_ value: Double) -> String { Format.number(value) }
-    private static func bullet(_ part: ScorePart) -> String { "• \(part.name): \(part.valueText)" + (part.comparison.map { ", \($0)" } ?? "") }
-    private static func bullet(_ insight: JournalInsight) -> String { "• \(insight.differenceText)" }
+    static func n(_ value: Double) -> String { Format.number(value) }
+    static func bullet(_ part: ScorePart) -> String { "• \(part.name): \(part.valueText)" + (part.comparison.map { ", \($0)" } ?? "") }
+    static func bullet(_ insight: JournalInsight) -> String { "• \(insight.differenceText)" }
 }

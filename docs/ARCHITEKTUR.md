@@ -26,7 +26,7 @@ Zugriff auf Apple Health: `AppModel.needsHealthAccess` ist wahr, solange iOS noc
 - Im Demo-Modus schreibt die App nichts nach Apple Health. `Snapshot.isDemo` sagt es Widgets und Uhr, die „Beispiel“ dazuschreiben. Wasser zählt die Uhr dann nur bei sich; Trainings zeichnet sie nach einer Rückfrage echt auf.
 - Kleine Merker wie Zustimmungen liegen in `UserDefaults.standard`. „Alle eigenen Daten löschen“ leert sie mit, der Claude-Schlüssel liegt im Schlüsselbund und wird ebenfalls gelöscht.
 
-Fehler und Hinweise gehen an `AppModel.notice`. Offene Tagebuch-Blätter zeigen sie selbst, sonst erscheint `HinweisFenster` über allem, auch über Blättern und dem laufenden Training.
+Fehler und Hinweise gehen an `AppModel.notice`. Offene Journal-Blätter zeigen sie selbst, sonst erscheint `HinweisFenster` über allem, auch über Blättern und dem laufenden Training.
 
 ## Essen schätzen
 

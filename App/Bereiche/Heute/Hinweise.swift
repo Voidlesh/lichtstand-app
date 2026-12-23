@@ -36,7 +36,7 @@ struct HinweisStapel: View {
         Button { open = item } label: {
             InsightCard(emoji: item.topic.emoji, title: item.title, text: item.text, stamp: item.stamp)
         }
-        .buttonStyle(.card).accessibilityHint("Öffnet den ganzen Hinweis")
+        .buttonStyle(.card).accessibilityHint("Öffnet den ganzen Hinweis").accessibilityIdentifier("hinweis")
     }
 
     /// Unterkanten der Karten darunter, die hintere schmaler und blasser.
@@ -100,17 +100,9 @@ private struct HinweisBlatt: View {
     /// Aus dem Tagesbericht, weil das Datum am Tagesende schon auf den nächsten Tag fällt.
     private var day: DayKey { model.output.days.first { $0.value.briefings.contains { $0.id == briefing.id } }?.key ?? DayKey(briefing.date) }
 
-    /// Heute eine Frage, die auch ohne Sprachmodell beantwortet wird. Frühere Tage nennt die Frage beim Datum.
+    /// Mit dem ganzen Hinweis, damit die Antwort genau zu ihm passt, mit und ohne Sprachmodell.
     private var question: String {
-        guard day == .today else { return "Was bedeutet der Hinweis „\(briefing.title)“ vom \(HeuteText.compactDay(day)) für mich? \(briefing.text)" }
-        let topic: CoachFrage = switch briefing.topic {
-        case .morning, .recovery, .vitals: .recovery
-        case .sleep, .journal: .sleep
-        case .load: .training
-        case .stress: .stress
-        case .training: .form
-        }
-        return topic.title(model)
+        "Was bedeutet der Hinweis „\(briefing.title)“\(day == .today ? "" : " vom \(HeuteText.compactDay(day))") für mich? \(briefing.text)"
     }
 }
 

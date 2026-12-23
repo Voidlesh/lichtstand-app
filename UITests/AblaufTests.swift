@@ -117,6 +117,29 @@ final class AblaufTests: XCTestCase {
         user.photograph("ablauf-assistent", pages: 2, in: self)
     }
 
+    /// Eigene Fragen gehen auch ohne Sprachmodell.
+    func testEigeneFrageOhneSprachmodell() {
+        let user = Bediener("assistent")
+        let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Frag Lichtstand etwas")).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        field.tap(); field.typeText("Wie war mein Schlaf?")
+        user.tap("Senden")
+        user.expect("Schlafwert")
+        user.photograph("ablauf-frage", in: self)
+    }
+
+    /// Vom Hinweis der Übersicht ins Gespräch.
+    func testHinweisNachfragen() {
+        let user = Bediener("heute")
+        let hint = user.app.buttons["hinweis"].firstMatch
+        XCTAssertTrue(hint.waitForExistence(timeout: 15))
+        hint.tap(); user.settle()
+        user.photograph("hinweis", in: self)
+        user.tap("Dazu nachfragen")
+        user.expect("Was bedeutet der Hinweis")
+        user.settle(); user.photograph("hinweis-gespraech", in: self)
+    }
+
     func testEinstellungenUnterseiten() {
         let user = Bediener("einstellungen")
         for (row, name) in [("Profil", "profil"), ("Apple Health", "health"), ("Coach", "coach"), ("Wie wird gerechnet", "rechnung"), ("Datenquellen", "quellen")] {

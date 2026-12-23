@@ -65,7 +65,7 @@ enum Briefings {
             add(.training, training.headline, "Deine letzten 7 Tage liegen beim \(Text.number(ratio, 1))-Fachen deiner Gewohnheit. Du steigerst dich, aber nicht sprunghaft.", at: day.limit)
         }
         if let insight {
-            add(.journal, "Aus deinem Tagebuch", "\(insight.differenceText) Das ist ein Zusammenhang, kein Beweis für eine Ursache.", at: day.limit)
+            add(.journal, "Aus deinem Journal", "\(insight.differenceText) Das ist ein Zusammenhang, kein Beweis für eine Ursache.", at: day.limit)
         }
         return Array(list.prefix(4))
     }

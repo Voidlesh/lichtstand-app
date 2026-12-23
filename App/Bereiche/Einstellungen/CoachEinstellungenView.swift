@@ -122,7 +122,7 @@ private struct ProviderZeile: View {
 
     private var note: String {
         switch provider {
-        case .rules: "Feste Fragen, Antworten aus deinen Berichten. Ohne Internet, kostenlos."
+        case .rules: "Kurze Antworten aus deinen Berichten, nach festen Regeln. Ohne Internet, kostenlos."
         case .onDevice: GeraeteCoach.unavailableReason ?? "Freie Fragen, Apple Intelligence antwortet auf dem iPhone. Kostenlos."
         case .claude: "Freie Fragen, ausführlichere Antworten. Braucht Internet und einen eigenen, kostenpflichtigen Schlüssel."
         }
