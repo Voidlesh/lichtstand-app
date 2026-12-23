@@ -300,7 +300,8 @@ private let firstLibrary: [(String, String, UInt64)] = [
         ("triceps", "@triceps"), ("Trizeps", "@triceps"), ("Bauchmuskeln", "@abs"), ("Bauch", "@abs"), ("abs", "@abs"), ("core", "@abs"),
         ("quads", "@quads"), ("calves", "@calves"), ("Waden", "@calves"), ("Brust", "@chest"), ("chest", "@chest"), ("Rücken", "@upperBack"),
         ("Gesäß", "@glutes"), ("glutes", "@glutes"), ("hamstrings", "@hamstrings"), ("Schultern", "@shoulders"),
-        ("Bankdrüken", "barbell-bench-press"), ("Trizepsdrüken", "@triceps"),
+        ("Bankdrüken", "barbell-bench-press"), ("Trizepsdrüken", "@triceps"), ("Kreutzheben", "deadlift"), ("Kniebeugge", "barbell-back-squat"),
+        ("Curls mit Langhantel", "barbell-curl"), ("Curls im Sitzen", "seated-dumbbell-curl"),
     ]) func gaengigesSuchwort(_ query: String, _ expected: String) throws {
         let first = try #require(ExerciseSearch().matches(query).first, "Nichts zu „\(query)“")
         if expected.hasPrefix("@") {
@@ -309,6 +310,15 @@ private let firstLibrary: [(String, String, UInt64)] = [
         } else {
             #expect(first.id == expected, "\(first.name)")
         }
+    }
+
+    /// Lieber nichts als Zufälliges.
+    @Test(arguments: ["Nacken", "hinge", "Hocke", "Käfer", "xyzq", "Zirkel"]) func bleibtLeer(_ query: String) {
+        #expect(ExerciseSearch().matches(query).map(\.name) == [])
+    }
+
+    @Test func smithMachineMeintDieMultipresse() {
+        #expect(ExerciseSearch().matches("smith machine").first?.name.contains("Multipresse") == true)
     }
 
     @Test(arguments: [

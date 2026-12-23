@@ -12,6 +12,7 @@ raise SystemExit('Kein iPhone-Simulator')") || exit 1
 xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
 xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
 rm -rf ergebnis.xcresult
+start=$(mktemp)
 xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctestrun | head -1)" -destination "id=$phone" \
   $only -resultBundlePath ergebnis.xcresult > uitests.log 2>&1
 result=$?
@@ -25,4 +26,14 @@ for test in json.load(open('roh/manifest.json')):
         shutil.copy('roh/' + item['exportedFileName'], f"{sys.argv[1]}/{name}")
 PY
 ls "$out" | wc -l
+# Bei Rot die Ursache ins Protokoll holen. Das Protokoll ist öffentlich, deshalb ohne Rechner- und Nutzernamen.
+if [ $result -ne 0 ]; then
+  {
+    echo "--- Ende von uitests.log"; tail -n 120 uitests.log
+    pid=$(pgrep -x Lichtstand | head -1)
+    if [ -n "$pid" ]; then echo "--- Die App läuft noch, Stichprobe ihrer Aufrufe"; sample "$pid" 3 2>/dev/null | sed -n '/^Call graph:/,/^Total number/p' | head -150; fi
+    echo "--- Absturzberichte seit Testbeginn"
+    find "$HOME/Library/Logs/DiagnosticReports" -name 'Lichtstand*' -newer "$start" 2>/dev/null | head -2 | while read -r report; do head -c 12000 "$report"; echo; done
+  } | sed -E -e "s#$HOME#~#g" -e 's#/Users/[^/ "]+#/Users/x#g' -e "s#$(hostname)#rechner#g" -e "s#$(hostname -s)#rechner#g"
+fi
 exit $result

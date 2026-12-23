@@ -17,8 +17,10 @@ public struct ExerciseSearch: Sendable {
             let words = ExerciseSearch.words(text)
             self.words = words
             packed = words.joined()
-            starts = words.indices.map { " " + words[$0...].joined() }.joined()
-            spaced = words.joined(separator: " ")
+            // „Bizepscurl“ und „Hammercurl“ sind Curls: „curl“ zählt dort als Wortanfang.
+            let parts = words.flatMap { word in word.hasSuffix("curl") && word.count >= 7 ? [String(word.dropLast(4)), "curl"] : [word] }
+            starts = parts.indices.map { " " + parts[$0...].joined() }.joined()
+            spaced = parts.joined(separator: " ")
         }
 
         func begins(_ spellings: [String]) -> Bool { spellings.contains { starts.range(of: " " + $0, options: .literal) != nil } }
@@ -87,6 +89,11 @@ public struct ExerciseSearch: Sendable {
     }
 
     private static let library: [Entry] = ExerciseLibrary.all.map(Entry.init).sorted(by: alphabetical)
+    private static let libraryLetters = letters(of: library)
+
+    private static func letters(of entries: [Entry]) -> [String: String] {
+        Dictionary(entries.map { ($0.exercise.id, $0.letter) }, uniquingKeysWith: { first, _ in first })
+    }
 
     private let entries: [Entry]
     private let letters: [String: String]
@@ -97,7 +104,8 @@ public struct ExerciseSearch: Sendable {
             all.insert(entry, at: all.firstIndex { Self.alphabetical(entry, $0) } ?? all.endIndex)
         }
         entries = all
-        letters = Dictionary(all.map { ($0.exercise.id, $0.letter) }, uniquingKeysWith: { first, _ in first })
+        // Ohne eigene Übungen nichts neu bauen: Die Ansicht legt bei jedem Aufbau einen Startwert an.
+        letters = custom.isEmpty ? Self.libraryLetters : Self.letters(of: all)
     }
 
     /// Alphabetisch; bei Suchbegriff der genaue Name zuerst, dann Wortanfänge, Treffer mitten im Wort zuletzt.
@@ -127,20 +135,26 @@ public struct ExerciseSearch: Sendable {
         return ranked.sorted { ($0.rank, $0.index) < ($1.rank, $1.index) }.map { pool[$0.index].exercise }
     }
 
-    /// Nur wenn sonst nichts passt: ein Tippfehler je Wort („Bankdrüken“).
+    /// Nur wenn sonst nichts passt: ein Tippfehler je langem Wort („Bankdrüken“), Treffer am Namensanfang zuerst.
     private static func similar(_ words: [String], in pool: [Entry]) -> [Exercise] {
-        guard words.contains(where: { $0.count >= 5 }) else { return [] }
-        return pool.filter { entry in
-            words.allSatisfy { word in word.count >= 5 ? nearly(word, in: entry.name.packed) : entry.name.begins([word]) }
-        }.map(\.exercise)
+        guard words.contains(where: { $0.count >= 6 }) else { return [] }
+        let found = pool.filter { entry in
+            let starts = entry.name.starts.split(separator: " ")
+            return words.allSatisfy { word in word.count >= 6 ? starts.contains { nearly(word, $0) } : entry.name.begins([word]) }
+        }
+        let first = found.filter { entry in words.first.map { nearly($0, entry.name.packed[...]) } ?? false }
+        let rest = found.filter { entry in !first.contains { $0.exercise.id == entry.exercise.id } }
+        return (first + rest).map(\.exercise)
     }
 
-    /// Steht `word` mit höchstens einem falschen, fehlenden oder zusätzlichen Buchstaben irgendwo in `text`?
-    private static func nearly(_ word: String, in text: String) -> Bool {
+    /// Beginnt `text` wie `word`, mit gleichem ersten Buchstaben und höchstens einem falschen, fehlenden oder zusätzlichen?
+    private static func nearly(_ word: String, _ text: Substring) -> Bool {
         let pattern = Array(word.utf8)
+        guard text.utf8.first == pattern.first else { return false }
         var column = Array(0...pattern.count)
-        for byte in text.utf8 {
+        for byte in text.utf8.prefix(pattern.count + 1) {
             var corner = column[0]
+            column[0] += 1
             for i in 1...pattern.count {
                 let next = min(corner + (pattern[i - 1] == byte ? 0 : 1), column[i] + 1, column[i - 1] + 1)
                 corner = column[i]; column[i] = next
