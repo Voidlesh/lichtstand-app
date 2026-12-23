@@ -27,10 +27,13 @@ private struct UebungsListe<Row: View>: View {
     let create: () -> Void
     @ViewBuilder let row: (Exercise) -> Row
 
-    private var recent: [Exercise] {
+    /// Eigene Kennung: Stünde dieselbe Übung zweimal mit derselben Kennung im Stapel, bliebe ihre Zeile unten leer.
+    private struct Recent: Identifiable { let exercise: Exercise; var id: String { "zuletzt-\(exercise.id)" } }
+
+    private var recent: [Recent] {
         var seen = Set<String>()
         let ids = model.finishedSessions.sorted { $0.start > $1.start }.prefix(12).flatMap(\.blocks).map(\.exerciseID).filter { seen.insert($0).inserted }
-        return ids.prefix(8).compactMap { model.exercise($0) }
+        return ids.prefix(8).compactMap { model.exercise($0) }.map(Recent.init)
     }
 
     var body: some View {
@@ -40,7 +43,7 @@ private struct UebungsListe<Row: View>: View {
                 HStack(spacing: Theme.Space.s) { muscles; devices }
                 if !filter.isActive, !recent.isEmpty {
                     SectionHeader("Zuletzt benutzt")
-                    ForEach(recent) { exercise in row(exercise) }
+                    ForEach(recent) { item in row(item.exercise) }
                 }
                 SectionHeader(filter.isActive ? "Treffer" : "Alle Übungen") { Text("\(matches.count)").monospacedDigit() }.padding(.top, Theme.Space.s)
                 ForEach(matches) { exercise in row(exercise) }
@@ -209,7 +212,7 @@ struct EigeneUebungView: View {
         Form {
             Section("Name") { TextField("z. B. Kreuzheben am Defizit", text: $name) }.listRowBackground(Theme.card)
             Section {
-                Picker("Gerät", selection: $equipment) { ForEach(Equipment.allCases, id: \.self) { item in Text(item.name).tag(item) } }
+                MenueFeld(title: "Gerät", selection: $equipment, options: Equipment.allCases.map { ($0, $0.name) })
                 Toggle("Halteübung (Sekunden statt Wiederholungen)", isOn: $isTimed)
             }
             .listRowBackground(Theme.card)

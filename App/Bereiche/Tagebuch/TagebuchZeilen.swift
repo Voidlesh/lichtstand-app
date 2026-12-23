@@ -146,7 +146,7 @@ struct TagebuchMengeSheet: View {
                 }
                 .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
-            Button("Speichern") {
+            Button("Sichern") {
                 model.setEntry(tag.id, on: day, value: amount)
                 dismiss()
             }

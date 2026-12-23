@@ -14,6 +14,15 @@ final class UnterseitenTests: XCTestCase {
         showScreens(["planBearbeiten", "routineBearbeiten", "uebungen", "katalog", "scheiben"], pages: 2)
     }
 
+    /// Eine Übung aus „Zuletzt benutzt“ steht auch unten in der ganzen Liste, ohne Lücke.
+    func testUebungslisteOhneLuecken() {
+        let user = Bediener("katalog")
+        user.expect("Zuletzt benutzt"); user.settle()
+        XCTAssertTrue(user.scroll(to: user.element("Bankdrücken mit Kurzhanteln", in: .button)), "Liste endet zu früh")
+        let rows = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bankdrücken,")).allElementsBoundByIndex
+        XCTAssertTrue(rows.contains { $0.isHittable }, "„Bankdrücken“ fehlt über „Bankdrücken mit Kurzhanteln“")
+    }
+
     func testWeitereBlaetter() { showScreens(["verwalten", "menge", "lebensmittel", "ziele", "mahlzeit", "gericht", "schaetzung", "barcode", "marker", "altersverlauf"], pages: 2) }
 
     /// Blätter, die sich nur über einen Knopf öffnen.

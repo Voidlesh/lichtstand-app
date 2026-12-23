@@ -152,8 +152,8 @@ private struct TrainingMuskelTafel: View {
         let sets = report.weeklySets[muscle] ?? 0, most = max(report.weeklySets.values.max() ?? 0, 10), freshness = report.muscleFreshness[muscle]
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 10))
         return layout {
-            Text(muscle.name).font(.subheadline).foregroundStyle(Theme.text).lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.75)
-                .frame(width: typeSize.isAccessibilitySize ? nil : 112, alignment: .leading)
+            Text(muscle.name).font(.subheadline).foregroundStyle(Theme.text).lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.85)
+                .frame(width: typeSize.isAccessibilitySize ? nil : 138, alignment: .leading)
             HStack(spacing: 10) {
                 LevelBar(value: sets / most, color: Theme.strength, height: 8)
                 Text(TrainingText.sets(sets)).frame(minWidth: 26, alignment: .trailing).foregroundStyle(Theme.text)

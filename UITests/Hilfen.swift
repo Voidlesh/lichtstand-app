@@ -72,7 +72,7 @@ struct Bediener {
         return found
     }
 
-    private func scroll(to target: XCUIElement) -> Bool {
+    func scroll(to target: XCUIElement) -> Bool {
         for _ in 0..<8 { if target.exists && target.isHittable { return true }; app.swipeUp(velocity: .slow) }
         return target.exists && target.isHittable
     }

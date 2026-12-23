@@ -60,7 +60,7 @@ struct ErnaehrungMengeAendern: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Speichern") {
+                    Button("Sichern") {
                         if let grams { model.changeGrams(of: meal, to: grams) }
                         dismiss()
                     }
@@ -114,7 +114,7 @@ struct ErnaehrungZieleSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Speichern") { save() }.disabled(hasWeightGoal && weightGoal == nil) }
+                ToolbarItem(placement: .confirmationAction) { Button("Sichern") { save() }.disabled(hasWeightGoal && weightGoal == nil) }
             }
         }
         .onAppear { load() }
@@ -134,7 +134,7 @@ struct ErnaehrungZieleSheet: View {
 
     private var weightNote: String {
         guard hasWeightGoal else {
-            if model.data.profile.weightGoalKg != nil { return "Beim Speichern wird dein Gewichtsziel gelöscht." }
+            if model.data.profile.weightGoalKg != nil { return "Beim Sichern wird dein Gewichtsziel gelöscht." }
             return "Mit einem Ziel passt Lichtstand das automatische Kalorienziel an."
         }
         guard weightGoal != nil else { return "Gib ein Ziel zwischen 20 und 350 kg ein." }

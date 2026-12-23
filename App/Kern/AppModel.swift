@@ -207,7 +207,7 @@ final class AppModel {
         saveNumber += 1
         let copy = userData, number = saveNumber
         Task {
-            do { try await store.save(copy, number: number) } catch { notice = "Speichern fehlgeschlagen: \(error.localizedDescription)" }
+            do { try await store.save(copy, number: number) } catch { notice = "Sichern fehlgeschlagen: \(error.localizedDescription)" }
         }
     }
 

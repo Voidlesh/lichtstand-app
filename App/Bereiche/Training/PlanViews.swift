@@ -165,8 +165,7 @@ struct PlanStartwahl: View {
         return Array(Set((0..<8).map { monday.adding($0 * 7) } + [start])).sorted()
     }
     var body: some View {
-        Picker(selection: $start) { ForEach(mondays) { day in Text(label(day)).tag(day) } } label: { Text("Ab Montag").foregroundStyle(Theme.text) }
-            .pickerStyle(.menu).frame(minHeight: 44)
+        MenueFeld(title: "Ab Montag", selection: $start, options: mondays.map { ($0, label($0)) }).font(.subheadline)
     }
     private func label(_ day: DayKey) -> String {
         let monday = DayKey.today.trainingMonday, date = TrainingText.shortDate(day.start())
@@ -189,7 +188,7 @@ struct PlanVorlageView: View {
                 TrainingSymbol(kind.trainingSymbol, color: kind.trainingColor, size: 88)
             }
             VStack(spacing: Theme.Space.m) {
-                HStack { Text("Ab Montag").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text); Spacer(); PlanStartwahl(start: $start).labelsHidden() }.rowCard()
+                PlanStartwahl(start: $start).rowCard()
                 TrainingHauptknopf("Plan starten", symbol: "play.fill") { if model.activePlan == nil { begin() } else { asksReplace = true } }
                     .confirmationDialog("Aktiven Plan wechseln?", isPresented: $asksReplace, titleVisibility: .visible) { Button("Wechseln") { begin() } } message: {
                         Text("„\(model.activePlan?.name ?? "")“ wird pausiert. Du kannst ihn später fortsetzen.")
@@ -404,7 +403,7 @@ struct PlanEditor: View {
             Divider().overlay(Theme.line)
             TextField("Ziel, z. B. drei Mal Kraft pro Woche", text: $draft.goal, axis: .vertical).font(.subheadline).frame(minHeight: 44)
             Divider().overlay(Theme.line)
-            HStack { Text("Ab Montag"); Spacer(); PlanStartwahl(start: $draft.start).labelsHidden() }.font(.subheadline)
+            PlanStartwahl(start: $draft.start)
         }
         .foregroundStyle(Theme.text).glassCard()
         ForEach(draft.weeks.indices, id: \.self) { index in week(index) }
@@ -504,19 +503,19 @@ private struct PlanEinheitEditor: View {
     }
 
     private var routine: Routine? { model.data.routines.first { $0.id == unit.routineID } }
+    private var routines: [(value: UUID?, name: String)] {
+        var options: [(value: UUID?, name: String)] = [(nil, "Ohne Routine")]
+        for item in model.data.routines { options.append((item.id, item.name)) }
+        return options
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Tag", selection: $unit.weekday) { ForEach(1...7, id: \.self) { day in Text(TrainingText.weekday(day)).tag(day) } }
-                    Picker("Art", selection: $unit.kind) { ForEach(WorkoutKind.allCases) { kind in Label(kind.name, systemImage: kind.symbol).tag(kind) } }
-                    if unit.kind.isStrength {
-                        Picker("Routine", selection: $unit.routineID) {
-                            Text("Ohne Routine").tag(UUID?.none)
-                            ForEach(model.data.routines) { item in Text(item.name).tag(UUID?.some(item.id)) }
-                        }
-                    }
+                    MenueFeld(title: "Tag", selection: $unit.weekday, options: (1...7).map { ($0, TrainingText.weekday($0)) })
+                    MenueFeld(title: "Art", selection: $unit.kind, options: WorkoutKind.allCases.map { ($0, $0.name) })
+                    if unit.kind.isStrength { MenueFeld(title: "Routine", selection: $unit.routineID, options: routines) }
                     Stepper("Dauer: \(Format.duration(Double(unit.targetMinutes)))", value: $unit.targetMinutes, in: 10...300, step: 5)
                 }
                 .listRowBackground(Theme.card)
