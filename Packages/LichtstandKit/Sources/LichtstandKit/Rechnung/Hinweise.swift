@@ -34,7 +34,7 @@ enum Briefings {
             } else if let range {
                 advice = recovery.standing == .good ? " Heute passt ein Belastungsziel von \(range)." : " Ein mittlerer Tag mit \(range) Belastung passt gut."
             }
-            add(.recovery, recovery.headline, "Deine Erholung liegt bei \(Text.number(recovery.score)) von 100.\(hrv)\(isToday ? advice : "")", at: morning)
+            add(.recovery, recovery.headline, "Deine Erholung liegt bei \(Text.number(recovery.score)) %.\(hrv)\(isToday ? advice : "")", at: morning)
         }
 
         if let sleep = r.sleep {
@@ -52,9 +52,9 @@ enum Briefings {
         if let open = day.load?.unrated.first {
             add(.load, "Anstrengung fehlt", "Für „\(open.title ?? open.kind.name)“ (\(Text.duration(open.minutes))) gibt es keinen Puls. Trag ein, wie anstrengend es war, dann zählt das Training zu deiner Belastung.", at: open.end)
         } else if let load = r.load, load.score.rounded() > load.targetHigh.rounded() {
-            add(.load, load.headline, "Deine Belastung liegt bei \(Text.number(load.score)), \(load.isLimitOnly ? "die Obergrenze war" : "dein Bereich endet bei") \(Text.number(load.targetHigh)).\(load.standing == .attention ? " Plane danach Erholung ein." : "")", at: day.limit)
+            add(.load, load.headline, "Deine Belastung liegt bei \(Text.number(load.score)) %, \(load.isLimitOnly ? "die Obergrenze war" : "dein Bereich endet bei") \(Text.number(load.targetHigh)) %.\(load.standing == .attention ? " Plane danach Erholung ein." : "")", at: day.limit)
         } else if let load = r.load, !load.isLimitOnly, load.score.rounded() >= load.targetLow.rounded() {
-            add(.load, load.headline, "Deine Belastung liegt bei \(Text.number(load.score)) und damit im Bereich von \(Text.number(load.targetLow)) bis \(Text.number(load.targetHigh)).", at: day.limit)
+            add(.load, load.headline, "Deine Belastung liegt bei \(Text.number(load.score)) % und damit im Bereich von \(Text.number(load.targetLow)) bis \(Text.number(load.targetHigh)) %.", at: day.limit)
         }
 
         if let stress = r.stress, stress.standing == .attention || stress.minutesHigh >= 90 {

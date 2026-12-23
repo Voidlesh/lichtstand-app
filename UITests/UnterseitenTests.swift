@@ -47,8 +47,8 @@ final class UnterseitenTests: XCTestCase {
                 self.home(364, .recovery) { DreiWerteView(stand: stand) }
                 self.home(364, .energy) { EnergieView(entry: stand) }
                 HStack {
-                    self.home(170, .sleep) { NachtView(entry: stand) }
-                    self.home(170, .sleep) { WasserView(entry: stand) }
+                    self.home(170, .sleep, isNight: true) { NachtView(entry: stand) }
+                    self.home(170, .stress) { WasserView(entry: stand) }
                 }
                 HStack {
                     self.home(170, .stress) { EinWertView(entry: WertEntry(stand: stand, metric: .stress)) }
@@ -84,8 +84,9 @@ final class UnterseitenTests: XCTestCase {
         }
     }
 
-    private func home(_ width: CGFloat, _ metric: Metric, @ViewBuilder _ content: () -> some View) -> some View {
-        content().padding(16).frame(width: width, height: 170).background { WidgetNight(color: metric.color) }.clipShape(.rect(cornerRadius: 26))
+    private func home(_ width: CGFloat, _ metric: Metric, isNight: Bool = false, @ViewBuilder _ content: () -> some View) -> some View {
+        content().padding(16).frame(width: width, height: 170)
+            .background { if isNight { WidgetHimmel() } else { WidgetNight(color: metric.color) } }.clipShape(.rect(cornerRadius: 26))
     }
 
     private func draw(_ name: String, @ViewBuilder _ content: @escaping () -> some View) throws {

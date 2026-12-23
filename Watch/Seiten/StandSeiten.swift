@@ -121,14 +121,14 @@ struct StressPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            StandTitle(title: "Stress", snapshot: snapshot)
+            StandTitle(title: snapshot.stressIsAverage ? "Tagesmittel" : "Stress", snapshot: snapshot)
             Group {
                 HStack(spacing: Theme.Space.s) {
                     TickGauge(value: snapshot.stress, word: snapshot.stress.map(WatchText.stress) ?? "Kein Wert")
-                        .frame(width: Self.gaugeSize, height: Self.gaugeSize).accessibilityLabel("Stress")
+                        .frame(width: Self.gaugeSize, height: Self.gaugeSize).accessibilityLabel(snapshot.stressIsAverage ? "Stress, Tagesmittel" : "Stress")
                     VStack(alignment: .leading, spacing: 3) {
                         stat("Höchster", values.max())
-                        stat("Niedrigster", values.min())
+                        stat("Tiefster", values.min())
                         stat("Schnitt", values.isEmpty ? nil : values.reduce(0, +) / Double(values.count))
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }

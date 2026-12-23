@@ -26,13 +26,17 @@ struct DaySeries {
         return points.first { $0.day == key }
     }
 
-    /// Üblicher Bereich aus früheren Tagen, gleich breit wie bei den Vitalwerten.
-    static func usual(_ values: [Double]) -> ClosedRange<Double>? {
+    /// So viele Tage davor bestimmen den üblichen Bereich, wie bei den Vitalwerten.
+    static let window = 60
+
+    /// Üblicher Bereich aus früheren Tagen: Mittel ± 1,5 Streuungen, ab 5 Werten. `limit` ist das Ende der Skala.
+    static func usual(_ values: [Double], limit: Double? = nil) -> ClosedRange<Double>? {
         guard values.count >= 5 else { return nil }
         let mean = values.reduce(0, +) / Double(values.count)
         let variance = values.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(values.count - 1)
         let spread = 1.5 * variance.squareRoot()
-        return max(0, mean - spread)...(mean + spread)
+        let low = max(0, mean - spread), high = min(limit ?? .infinity, mean + spread)
+        return high > low ? low...high : nil
     }
 
     /// Passende Skala für Werte ohne feste Grenzen.
@@ -56,15 +60,15 @@ struct DaySeries {
 }
 
 extension AppModel {
-    /// Die letzten `count` Tage bis zum gewählten. Ohne `band` entsteht der Bereich aus den 28 Tagen davor.
+    /// Die letzten `count` Tage bis zum gewählten. Ohne `band` entsteht der Bereich aus den 60 Tagen davor.
     func series(_ count: Int = 14, grows: Bool = false, value: (DayKey) -> Double?, band: ((DayKey) -> ClosedRange<Double>?)? = nil) -> DaySeries {
-        let history = (0..<(count + 28)).reversed().map { (offset: Int) -> DayValue in
+        let window = DaySeries.window, history = (0..<(count + (band == nil ? window : 0))).reversed().map { (offset: Int) -> DayValue in
             let day = selectedDay.adding(-offset)
             return DayValue(day: day, value: value(day))
         }
-        let points = (28..<history.count).map { (index: Int) -> DaySeries.Point in
+        let points = ((history.count - count)..<history.count).map { (index: Int) -> DaySeries.Point in
             let item = history[index], range: ClosedRange<Double>?
-            if let band { range = band(item.day) } else { range = DaySeries.usual(history[(index - 28)..<index].compactMap(\.value)) }
+            if let band { range = band(item.day) } else { range = DaySeries.usual(history[(index - window)..<index].compactMap(\.value)) }
             return DaySeries.Point(day: item.day, value: item.value, band: range)
         }
         let settled = points.filter { !(grows && $0.day == .today) }.compactMap(\.value)
@@ -176,7 +180,8 @@ struct TwoWeekSection: View {
     @State private var selection: Date?
 
     var body: some View {
-        let series = model.series(grows: grows) { (day: DayKey) in model.report(day).flatMap(value) }
+        let own = metric.map { (metric: TrendMetric) in { (day: DayKey) -> ClosedRange<Double>? in metric.usualRange(on: day, model: model) } }
+        let series = model.series(grows: grows, value: { (day: DayKey) in model.report(day).flatMap(value) }, band: own)
         VStack(alignment: .leading, spacing: Abstand.header) {
             SectionHeader(title) { if let metric { TrendLink(metric: metric) } }
             VStack(alignment: .leading, spacing: Theme.Space.m) {

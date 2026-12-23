@@ -13,7 +13,7 @@ Der Code dazu liegt in `Packages/LichtstandKit/Sources/LichtstandKit/Rechnung/`.
 
 - **Fehlt eine Messung, fehlt der Wert** (`nil`), nie eine 0. Fehlt ein Bestandteil eines Scores, verteilt sich sein Gewicht anteilig auf die übrigen.
 - **Kurven** sind Stützpunkte `x→Punkte`, dazwischen linear, außerhalb gilt der Randwert.
-- **Persönlicher Normalbereich:** Mittel und Streuung der 60 Tage *vor* dem bewerteten Tag, der Tag selbst zählt nicht. Bei wenigen Nächten wird die Streuung zu einem festen Vorwert gezogen, der wie 5 zusätzliche Nächte wirkt. So entstehen am Anfang keine Ausschläge aus Zufall. `z` ist der Abstand vom Mittel in Streuungen.
+- **Persönlicher üblicher Bereich:** Mittel und Streuung der 60 Tage *vor* dem bewerteten Tag, der Tag selbst zählt nicht. Bei wenigen Nächten wird die Streuung zu einem festen Vorwert gezogen, der wie 5 zusätzliche Nächte wirkt. So entstehen am Anfang keine Ausschläge aus Zufall. `z` ist der Abstand vom Mittel in Streuungen.
 - **HRV wird logarithmiert**, weil sie schief verteilt ist. Üblich in der Sportforschung: [Plews 2013](https://pubmed.ncbi.nlm.nih.gov/23852425/).
 - **Tage** folgen dem Kalender, auch mit 23 oder 25 Stunden bei der Zeitumstellung. Eine Nacht gehört zum Tag des Aufwachens.
 - **Reisen:** Apple Health liefert zu Schlafdaten meist die Zeitzone mit, in der geschlafen wurde. Aufwachzeiten und die Einordnung als Nacht folgen ihr. Fehlt sie, gilt die Zeitzone des Geräts. Zu welchem Kalendertag eine Nacht gehört, richtet sich immer nach dem Gerät.
@@ -70,7 +70,7 @@ Die Grenzen sind eigene Festlegungen.
 
 ## Erholung
 
-**Eingaben:** Werte der letzten Nacht im Vergleich zum persönlichen Normalbereich. Der Score erscheint ab 2 Nächten Vergleich.
+**Eingaben:** Werte der letzten Nacht im Vergleich zum persönlichen üblichen Bereich. Der Score erscheint ab 2 Nächten Vergleich.
 
 | Teil | Gewicht | Bewertung |
 |---|---|---|
@@ -143,7 +143,7 @@ Ein Speicher von 0 bis 100, gerechnet in 15-Minuten-Schritten. Alle Raten sind e
 
 ## Vitalwerte
 
-Ruhepuls, HRV, Atemfrequenz, Sauerstoff, Temperatur und Schlafdauer gegen den Normalbereich aus 60 Tagen: Mittel ± 1,5 Streuungen, ab 5 Nächten. Bei unauffälligen Tagen liegen so etwa 87 % der Werte im Bereich (Normalverteilung).
+Ruhepuls, HRV, Atemfrequenz, Sauerstoff, Temperatur und Schlafdauer gegen den üblichen Bereich aus 60 Tagen: Mittel ± 1,5 Streuungen, ab 5 Nächten. Bei unauffälligen Tagen liegen so etwa 87 % der Werte im Bereich (Normalverteilung).
 
 Verläufe anderer Werte, etwa Schritte oder Gewicht, zeigen als üblichen Bereich dieselbe Breite aus den 60 Tagen davor. Medizinische Messwerte wie Blutdruck und Blutzucker bekommen keinen, dort zählen ärztliche Grenzen.
 

@@ -35,7 +35,7 @@ struct BelastungView: View {
         ["Der Wert wächst über den Tag. Er zählt, was dein Herz, deine Muskeln und dein Alltag dir abverlangen.",
          "Je höher er steht, desto mehr Anstrengung braucht jeder weitere Punkt. 100 % erreichst du nur an außergewöhnlichen Tagen.",
          "Der Zielbereich richtet sich nach deiner Erholung und nach dem, was du zuletzt gewohnt warst. Bei niedriger Erholung oder mehreren auffälligen Nachtwerten gibt es nur eine Obergrenze.",
-         "Das Band im Verlauf zeigt bei der Belastung den Zielbereich jedes Tags, bei den anderen Werten deinen üblichen Bereich aus den 28 Tagen davor."]
+         "Das Band im Verlauf zeigt bei der Belastung den Zielbereich jedes Tags, bei den anderen Werten deinen üblichen Bereich aus den 60 Tagen davor."]
     }
 
     private func cards(_ series: [LoadMetric: DaySeries]) -> some View {
@@ -81,7 +81,7 @@ enum LoadMetric: CaseIterable, Hashable {
             return model.series(grows: true) { model.report($0)?.load?.score } band: { model.report($0)?.load?.target.range }
         case .pulse: return model.series { model.dayPulse($0) }
         case .exercise, .energy, .steps:
-            return model.series(grows: true) { (day: DayKey) in trend?.value(report: model.report(day), record: model.record(day)) }
+            return model.series(grows: true) { (day: DayKey) in trend?.value(report: model.report(day), record: model.record(day)) } band: { trend?.usualRange(on: $0, model: model) }
         }
     }
     @MainActor @ViewBuilder var page: some View { if let trend { VerlaufView(metric: trend) } else { PulsView() } }
@@ -94,8 +94,8 @@ extension DaySeries {
         guard let value = last.value else { return ("Keine Messung", .unknown) }
         guard let band = last.band else { return ("Dein Bereich entsteht noch", .unknown) }
         if value < band.lowerBound { return metric.grows && last.day == .today ? ("Der Tag läuft noch", .unknown) : ("Unter deinem Bereich", .okay) }
-        if value > band.upperBound { return ("Über deinem Bereich", metric == .pulse ? .attention : .okay) }
-        return ("Normaler Bereich", .good)
+        if let trend = metric.trend { return trend.standing(value, in: band) }
+        return value > band.upperBound ? ("Über deinem Bereich", .attention) : ("Üblicher Bereich", .good)
     }
 }
 

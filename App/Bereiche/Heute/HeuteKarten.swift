@@ -26,14 +26,10 @@ private struct StressCard: View {
     let stress: StressReport?, isToday: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// Heute der letzte gemessene Wert, an vergangenen Tagen das Mittel.
-    private var value: Double? {
-        guard let stress else { return nil }
-        return isToday ? stress.current ?? stress.curve.last?.value : stress.average
-    }
+    private var value: Double? { stress?.shown }
     private var stamp: String {
         guard let stress else { return "Noch keine Messung" }
-        guard isToday, let updated = stress.updated else { return "Mittel des Tages" }
+        guard !stress.showsAverage, let updated = stress.updated else { return "Mittel des Tages" }
         return "Zuletzt aktualisiert um \(Format.time(updated))"
     }
 
@@ -51,7 +47,7 @@ private struct StressCard: View {
                 numbers
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            TickGauge(value: value, word: value.map { StressLevel($0).title } ?? "Offen").frame(width: 89, height: 89)
+            TickGauge(value: value, word: value.map { StressLevel($0).title } ?? "Offen").frame(width: 89 * typeSize.frameScale, height: 89 * typeSize.frameScale)
         }
         .multilineTextAlignment(.leading)
         .glassCard()
@@ -62,9 +58,9 @@ private struct StressCard: View {
         HStack(spacing: Theme.Space.m) {
             number(stress?.highest, "Höchster", spoken: "Höchster Wert")
             divider
-            number(stress?.lowest, "Niedr.", spoken: "Niedrigster Wert")
+            number(stress?.lowest, "Tiefster", spoken: "Tiefster Wert")
             divider
-            number(stress?.average, "Durchschn.", spoken: "Durchschnitt")
+            number(stress?.average, "Schnitt", spoken: "Durchschnitt")
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -181,15 +177,16 @@ struct TodayNutrition: View {
     private func calories(_ report: NutritionReport) -> some View {
         let eaten = report.totals.kcal, goal = report.goal.kcal, left = goal - eaten
         let number = goal > 0 ? abs(left) : eaten, word = goal > 0 ? (left >= 0 ? "kcal übrig" : "kcal darüber") : "kcal"
+        let scale = typeSize.frameScale
         return ZStack {
-            MiniRing(goal > 0 ? eaten / goal : 0, color: Theme.food, lineWidth: 9)
+            MiniRing(goal > 0 ? eaten / goal : 0, color: Theme.food, lineWidth: 9 * scale)
             VStack(spacing: 0) {
-                Text(Format.number(number)).font(.figure(22)).foregroundStyle(Theme.text)
-                Text(word).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.textSoft)
+                Text(Format.number(number)).font(.figure(22 * scale)).foregroundStyle(Theme.text)
+                Text(word).font(.system(size: 11.5 * scale, weight: .medium)).foregroundStyle(Theme.textSoft)
             }
-            .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 14)
+            .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 14 * scale)
         }
-        .frame(width: 104, height: 104)
+        .frame(width: 104 * scale, height: 104 * scale)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(Format.number(number)) \(word)\(goal > 0 ? ", \(Format.number(eaten)) von \(Format.number(goal)) gegessen" : "")")
     }
@@ -256,7 +253,7 @@ struct VitalState {
         outside = striking + harmless
         if judged.isEmpty { headline = "Dein Bereich entsteht noch"; standing = .unknown }
         else if !striking.isEmpty { headline = "\(striking.count) von \(judged.count) auffällig"; standing = .attention }
-        else { headline = harmless.isEmpty ? "Alles im gewohnten Bereich" : "Nichts auffällig"; standing = .good }
+        else { headline = harmless.isEmpty ? "Alles im üblichen Bereich" : "Nichts auffällig"; standing = .good }
     }
 }
 

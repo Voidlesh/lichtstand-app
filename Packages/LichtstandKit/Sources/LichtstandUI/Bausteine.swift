@@ -129,7 +129,7 @@ public struct ActivityDot: View {
     }
 }
 
-/// Einordnung mit Zeichen und Farbe, z. B. „Normaler Bereich“.
+/// Einordnung mit Zeichen und Farbe, z. B. „Üblicher Bereich“.
 public struct StandingLabel: View {
     let text: String, standing: Standing
     public init(_ text: String, _ standing: Standing) { self.text = text; self.standing = standing }

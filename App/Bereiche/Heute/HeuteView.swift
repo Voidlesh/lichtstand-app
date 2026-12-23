@@ -169,10 +169,8 @@ private struct TodayHeader: View {
             Group {
                 if model.selectedDay != .today {
                     link("Zurück zu heute", symbol: "arrow.uturn.backward") { model.selectedDay = .today }
-                } else {
-                    if model.data.settings.weatherEnabled, let now = WeatherService.shared.current { place(now) }
-                    if model.data.settings.demoMode { link("Du siehst Beispieldaten", symbol: "arrow.right") { router.sheet = .einstellungen } }
-                }
+                } else if model.data.settings.weatherEnabled, let now = WeatherService.shared.current { place(now) }
+                if model.data.settings.demoMode { link("Du siehst Beispieldaten", symbol: "arrow.right") { router.sheet = .einstellungen } }
             }
             .font(.callout.weight(.medium)).foregroundStyle(Theme.textSoft)
         }

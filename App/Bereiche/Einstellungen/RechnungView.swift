@@ -50,9 +50,9 @@ struct RechnungView: View {
         Topic(id: "Bestwert im Krafttraining", symbol: "figure.strengthtraining.traditional", color: Theme.strength, short: "Geschätztes Gewicht für eine Wiederholung",
               text: "Der Bestwert ist das Gewicht, das du geschätzt genau einmal schaffst. Die Formel von Epley rechnet Gewicht mal (1 + Wiederholungen durch 30). Es zählen erledigte Sätze mit 1 bis 12 Wiederholungen, ohne Aufwärmsätze. Bei mehr Wiederholungen wird die Schätzung zu ungenau.",
               own: "Die Grenze von 12 Wiederholungen."),
-        Topic(id: "Pulszonen und Normalbereiche", symbol: "heart.fill", color: Theme.alert, short: "Woran deine Werte gemessen werden",
-              text: "Deine fünf Pulszonen beginnen bei 50, 60, 70, 80 und 90 Prozent des Maximalpulses. Ohne eigene Angabe gilt die Formel 208 minus 0,7 mal Alter nach Tanaka oder der höhere Puls, den du in einem Training sicher erreicht hast. Dein Normalbereich bei Vitalwerten entsteht ab fünf Nächten aus deinen letzten 60 Tagen.\n\nIn den Verläufen zeigt der übliche Bereich, wo auch andere Werte wie Schritte oder Belastung in den 60 Tagen davor meistens lagen.",
-              own: "Die Breite der Normalbereiche.")
+        Topic(id: "Pulszonen und übliche Bereiche", symbol: "heart.fill", color: Theme.alert, short: "Woran deine Werte gemessen werden",
+              text: "Deine fünf Pulszonen beginnen bei 50, 60, 70, 80 und 90 Prozent des Maximalpulses. Ohne eigene Angabe gilt die Formel 208 minus 0,7 mal Alter nach Tanaka oder der höhere Puls, den du in einem Training sicher erreicht hast. Dein üblicher Bereich bei Vitalwerten entsteht ab fünf Nächten aus deinen letzten 60 Tagen.\n\nIn den Verläufen zeigt der übliche Bereich, wo auch andere Werte wie Schritte oder Belastung in den 60 Tagen davor meistens lagen.",
+              own: "Die Breite der üblichen Bereiche.")
     ]
 
     var body: some View {

@@ -45,8 +45,8 @@ struct StartView: View {
             .accessibilityElement(children: .ignore).accessibilityLabel("Schritt \(step.rawValue + 1) von \(Step.allCases.count)")
             HStack {
                 if let previous = Step(rawValue: step.rawValue - 1) {
-                    Button { go(previous) } label: { Image(systemName: "chevron.left").frame(width: 28, height: 28) }
-                        .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel("Zurück").disabled(isBusy)
+                    Button { go(previous) } label: { Image(systemName: "chevron.left").font(.body.weight(.semibold)).frame(width: 44, height: 44).contentShape(.circle) }
+                        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle).accessibilityLabel("Zurück").disabled(isBusy)
                 }
                 Spacer()
             }

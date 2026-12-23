@@ -23,14 +23,14 @@ struct StressView: View {
         }
     }
 
-    private var tint: Color { model.selected?.stress.map { StressLevel($0.current ?? $0.average).color } ?? Ramp.stress.start }
+    private var tint: Color { model.selected?.stress.map { StressLevel($0.shown).color } ?? Ramp.stress.start }
 
     /// Ohne frische Messung steht hier das Tagesmittel statt eines veralteten Werts.
     private func hero(_ stress: StressReport) -> some View {
-        let value = stress.current ?? stress.average
+        let value = stress.shown
         return VStack(spacing: Theme.Space.l) {
             TickGauge(value: value, word: StressLevel(value).title).frame(width: 190, height: 190)
-                .accessibilityLabel(stress.current == nil ? "Stress, Tagesmittel" : "Stress, jetzt")
+                .accessibilityLabel(stress.showsAverage ? "Stress, Tagesmittel" : "Stress, jetzt")
             VStack(spacing: Theme.Space.xs) {
                 Text(stress.headline).font(.headline).foregroundStyle(Theme.text)
                 Text(stamp(stress)).font(.footnote).foregroundStyle(Theme.textSoft)
@@ -41,7 +41,7 @@ struct StressView: View {
     }
     private func stamp(_ stress: StressReport) -> String {
         guard let updated = stress.updated else { return "Mittel des Tages" }
-        return stress.current == nil ? "Mittel des Tages, letzte Messung um \(Format.time(updated)) Uhr" : "Zuletzt aktualisiert um \(Format.time(updated)) Uhr"
+        return stress.showsAverage ? "Mittel des Tages, letzte Messung um \(Format.time(updated)) Uhr" : "Zuletzt aktualisiert um \(Format.time(updated)) Uhr"
     }
 
     /// Heute fehlt nur die Messung, zum Vergleich ist schon genug da.
@@ -93,7 +93,7 @@ private struct StressCurve: View {
                 TileGrid {
                     StatTile("Durchschnitt", value: Format.number(stress.average))
                     StatTile("Höchster Wert", value: Format.number(stress.highest), unit: time(of: stress.curve.max { $0.value < $1.value }))
-                    StatTile("Niedrigster Wert", value: Format.number(stress.lowest), unit: time(of: stress.curve.min { $0.value < $1.value }))
+                    StatTile("Tiefster Wert", value: Format.number(stress.lowest), unit: time(of: stress.curve.min { $0.value < $1.value }))
                 }
             }
         }

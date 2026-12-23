@@ -71,7 +71,8 @@ private struct HeartTile: View {
         guard abs(place) >= 0.08 else { return ("equal", Theme.textSoft, "wie üblich") }
         let isUp = place > 0, isGood = isUp == (vital.kind == .hrv)
         let color = vital.standing == .attention ? Theme.attention : isGood ? Theme.good : Theme.textSoft
-        return (isUp ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill", color, isUp ? "höher als üblich" : "niedriger als üblich")
+        let isInside = value >= low && value <= high
+        return (isUp ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill", color, isInside ? "im üblichen Bereich" : isUp ? "höher als üblich" : "niedriger als üblich")
     }
 
     var body: some View {

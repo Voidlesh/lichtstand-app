@@ -76,7 +76,7 @@ struct AltersBogen: View {
             let spot = dial.point(place, 23)
             turned.translateBy(x: spot.x, y: spot.y)
             turned.rotate(by: .radians(-place))
-            turned.draw(Text(Format.number(Double(year), digits: 1)).font(.system(size: 13.5)).foregroundStyle(Theme.textFaint.opacity(0.75)), at: .zero)
+            turned.draw(Text(Format.number(Double(year), digits: 1)).font(.system(size: 13.5)).foregroundStyle(Theme.textFaint), at: .zero)
         }
     }
 

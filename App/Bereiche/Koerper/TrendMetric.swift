@@ -327,25 +327,31 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
             guard let report = model.report(day)?.vitals.first(where: { $0.kind == vital }), let low = report.low, let high = report.high, high > low else { return nil }
             return self == .sleepDuration ? low / 60...high / 60 : low...high
         }
-        let values: [Double] = (1...60).compactMap { offset in
+        return DaySeries.usual((1...DaySeries.window).compactMap { offset in
             let earlier = day.adding(-offset)
             return value(report: model.report(earlier), record: model.record(earlier))
-        }
-        guard values.count >= 5 else { return nil }
-        let mean = values.reduce(0, +) / Double(values.count)
-        let spread = 1.5 * (values.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(values.count - 1)).squareRoot()
-        let low = max(0, mean - spread), high = ramp == nil ? mean + spread : min(100, mean + spread)
-        return high > low ? low...high : nil
+        }, limit: ramp == nil ? nil : 100)
     }
 
-    /// Einordnung eines Werts gegen den üblichen Bereich.
+    /// Bewegung am Tag: Weniger als üblich ist kein Befund.
+    private var isActivity: Bool {
+        switch self { case .steps, .distance, .exerciseMinutes, .activeEnergy, .standHours, .daylight, .load: true; default: false }
+    }
+
+    /// Einordnung eines Werts gegen den üblichen Bereich, überall dieselbe. Vitalwerte stuft der Rechenkern ein.
     func standing(_ value: Double, in range: ClosedRange<Double>) -> (text: String, standing: Standing) {
-        if range.contains(value) { return ("Üblicher Bereich", .good) }
-        let isAbove = value > range.upperBound
+        let isAbove = value > range.upperBound, isInside = range.contains(value)
+        if let vital {
+            let scale = self == .sleepDuration ? 60.0 : 1
+            let standing = vital.standing(value * scale, in: range.lowerBound * scale...range.upperBound * scale)
+            if isInside { return standing == .attention ? ("Niedrig", standing) : ("Üblicher Bereich", standing) }
+            return (isAbove ? "Über deinem Bereich" : "Unter deinem Bereich", standing)
+        }
+        if isInside { return ("Üblicher Bereich", .good) }
         let standing: Standing = switch direction {
-        case .higher: isAbove ? .good : .attention
+        case .higher: isAbove ? .good : isActivity ? .okay : .attention
         case .lower: isAbove ? .attention : .good
-        case .none: vital == nil ? .okay : .attention
+        case .none: .okay
         }
         return (isAbove ? "Über deinem Bereich" : "Unter deinem Bereich", standing)
     }

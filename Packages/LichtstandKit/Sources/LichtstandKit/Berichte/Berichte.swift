@@ -86,6 +86,9 @@ public struct StressReport: Codable, Sendable {
     public var updated: Date?
     public var curve: [Sample]           // je 15 Minuten; Trainings sind ausgelassen
     public var minutesLow: Double, minutesMedium: Double, minutesHigh: Double
+    /// Der Wert, den alle Oberflächen zeigen: die frische Messung, sonst das Tagesmittel.
+    public var shown: Double { current ?? average }
+    public var showsAverage: Bool { current == nil }
     /// Grenzen der Stufen „mittel“ und „hoch“.
     public static let mediumStart = 40.0, highStart = 70.0
 }
@@ -215,6 +218,8 @@ public struct Snapshot: Codable, Sendable, Equatable {
     public var target: LoadTarget? { if let targetLow, let targetHigh { LoadTarget(low: targetLow, high: targetHigh) } else { nil } }
     /// Schlafbedarf der kommenden Nacht; `needMinutes` gehört zur letzten Nacht.
     public var tonightNeedMinutes: Double?
+    /// `stress` ist das Tagesmittel, weil es keine frische Messung gibt.
+    public var stressIsAverage = false
     /// Beispieldaten aus dem Demo-Modus. Widgets und Uhr kennzeichnen sie.
     public var isDemo: Bool
     public init(day: DayKey, updated: Date = Date(), sleep: Double? = nil, recovery: Double? = nil, load: Double? = nil, targetLow: Double? = nil, targetHigh: Double? = nil, stress: Double? = nil, energy: Double? = nil, sleepMinutes: Double? = nil, needMinutes: Double? = nil, energyCurve: [Sample] = [], stressCurve: [Sample] = [], headline: String = "", waterMl: Double = 0, waterGoalMl: Double = 2500, bedtime: Date? = nil, tonightNeedMinutes: Double? = nil, isDemo: Bool = false) {
@@ -235,6 +240,7 @@ public struct Snapshot: Codable, Sendable, Equatable {
         headline = try c.decodeIfPresent(String.self, forKey: .headline) ?? ""
         waterMl = try number(.waterMl) ?? 0; waterGoalMl = try number(.waterGoalMl) ?? 2500
         bedtime = try c.decodeIfPresent(Date.self, forKey: .bedtime)
+        stressIsAverage = try c.decodeIfPresent(Bool.self, forKey: .stressIsAverage) ?? false
         isDemo = try c.decodeIfPresent(Bool.self, forKey: .isDemo) ?? false
     }
 }

@@ -62,7 +62,7 @@ extension VitalReport {
         case .unknown: return "Bereich entsteht noch"
         }
     }
-    /// 0…1 auf der kleinen Skala; der Normalbereich liegt zwischen 0,25 und 0,75.
+    /// 0…1 auf der kleinen Skala; der übliche Bereich liegt zwischen 0,25 und 0,75.
     var scalePosition: Double? {
         guard let value, let low, let high, high > low else { return nil }
         return min(max(0.25 + (value - low) / (high - low) * 0.5, 0), 1)

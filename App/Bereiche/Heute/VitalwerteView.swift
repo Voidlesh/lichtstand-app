@@ -53,7 +53,7 @@ private extension VitalReport {
         if let high, value > high { return "Über deinem Bereich" }
         switch standing {
         case .attention: return "Niedrig"
-        case .good, .okay: return "Normaler Bereich"
+        case .good, .okay: return "Üblicher Bereich"
         case .unknown: return "Dein Bereich entsteht noch"
         }
     }

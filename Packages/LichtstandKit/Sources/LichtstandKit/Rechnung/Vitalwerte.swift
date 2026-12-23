@@ -1,6 +1,6 @@
 import Foundation
 
-/// Persönliche Normalbereiche aus den 60 Tagen davor.
+/// Persönliche Bereiche aus den 60 Tagen davor.
 struct VitalsModel {
     private var baselines: [VitalReport.Kind: Baseline] = [:]
     private var history: [VitalReport.Kind: [(day: Int, sample: Sample)]] = [:]
@@ -67,5 +67,12 @@ struct VitalsModel {
         case .oxygenSaturation: return value < low && value < 95 ? .attention : .okay
         case .wristTemperature: return value > high ? .attention : .okay
         }
+    }
+}
+
+public extension VitalReport.Kind {
+    /// Einstufung eines Werts gegen einen Bereich, dieselbe wie im Tagesbericht. Einheiten wie in `VitalReport`.
+    func standing(_ value: Double, in range: ClosedRange<Double>) -> Standing {
+        VitalsModel.standing(self, value: value, low: range.lowerBound, high: range.upperBound)
     }
 }

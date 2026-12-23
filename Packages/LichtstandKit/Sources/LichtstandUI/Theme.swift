@@ -19,7 +19,7 @@ public enum Theme {
     // Text
     public static let text = hex(0xF7F7F9)
     public static let textSoft = hex(0xB2B3BB)
-    public static let textFaint = hex(0x9A9BA4)
+    public static let textFaint = hex(0x9E9FA8)
     // Die drei Hauptwerte als einzelner Ton. Für Ringe und Balken gibt es die Verläufe in `Ramp`.
     public static let load = hex(0xF7B04E)
     public static let recovery = hex(0xA9DB45)
@@ -84,6 +84,8 @@ public struct Ramp: Sendable {
         let t = min(max(place, 0), 1)
         return t < 0.5 ? start.mix(with: middle, by: t * 2) : middle.mix(with: end, by: t * 2 - 1)
     }
+    /// Derselbe Ton für kleine Schrift. Das dunkle Ende wird heller, damit er auch auf `cardStrong` lesbar bleibt.
+    public func textColor(at place: Double) -> Color { color(at: place).mix(with: .white, by: max(0, min(place, 1) * 2 - 1) * 0.45) }
     public var colors: [Color] { [start, middle, end] }
 
     public static let load = Ramp(0xFCE998, 0xF7B955, 0xEE7A35)
@@ -112,6 +114,11 @@ private struct ScaledFigure: ViewModifier {
     @ScaledMetric private var size: CGFloat
     init(size: CGFloat, relativeTo style: Font.TextStyle) { _size = ScaledMetric(wrappedValue: size, relativeTo: style) }
     func body(content: Content) -> some View { content.font(.figure(size)) }
+}
+
+public extension DynamicTypeSize {
+    /// Wachstum für Ringe, Skalen und Kapseln, deren Rahmen die Schrift begrenzt.
+    var frameScale: CGFloat { isAccessibilitySize ? 1.5 : self > .xLarge ? 1.2 : 1 }
 }
 
 public extension View {

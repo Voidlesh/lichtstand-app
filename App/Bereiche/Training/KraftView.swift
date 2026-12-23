@@ -209,6 +209,7 @@ private struct KraftKopf: View {
 /// Schwebende Glasleiste: Pause als Ring mit Restzeit, sonst ein Hinweis. Unsichtbar, wenn nichts anliegt.
 private struct KraftPausenleiste: View {
     let control: KraftSteuerung
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if let rest = control.rest {
@@ -235,15 +236,16 @@ private struct KraftPausenleiste: View {
     }
 
     private func ring(_ rest: KraftPause, _ remaining: TimeInterval) -> some View {
-        MiniRing(rest.total > 0 ? remaining / rest.total : 0, color: Theme.strength, lineWidth: 6)
+        let scale = typeSize.frameScale
+        return MiniRing(rest.total > 0 ? remaining / rest.total : 0, color: Theme.strength, lineWidth: 6)
             .overlay {
                 VStack(spacing: 0) {
-                    Text(TrainingText.clock(Int(remaining.rounded(.up)))).font(.figure(22)).foregroundStyle(Theme.text)
-                    Text("Pause").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.textSoft)
+                    Text(TrainingText.clock(Int(remaining.rounded(.up)))).font(.figure(22 * scale)).foregroundStyle(Theme.text)
+                    Text("Pause").font(.system(size: 11 * scale, weight: .medium)).foregroundStyle(Theme.textSoft)
                 }
                 .lineLimit(1).minimumScaleFactor(0.6).padding(9)
             }
-            .frame(width: 84, height: 84).accessibilityElement(children: .combine)
+            .frame(width: 84 * scale, height: 84 * scale).accessibilityElement(children: .combine)
     }
 
     private var buttons: some View {

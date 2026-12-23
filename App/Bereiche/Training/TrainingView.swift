@@ -125,6 +125,7 @@ private struct TrainingTagesleiste: View {
     @Binding var day: DayKey
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var isSpoken
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Startet leer, weil `scrollPosition(id:)` einen Startwert nicht übernimmt.
     @State private var centered: DayKey?
 
@@ -132,8 +133,8 @@ private struct TrainingTagesleiste: View {
     static let days: [DayKey] = { let today = DayKey.today; return (-364...364).map { today.adding($0) } }()
 
     var body: some View {
-        GeometryReader { geo in strip(margin: max(0, (geo.size.width - TrainingTagKapsel.width) / 2)) }
-            .frame(height: TrainingTagKapsel.height)
+        GeometryReader { geo in strip(margin: max(0, (geo.size.width - TrainingTagKapsel.width * typeSize.frameScale) / 2)) }
+            .frame(height: TrainingTagKapsel.height(typeSize.frameScale))
             .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.15), .init(color: .black, location: 0.85), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing) }
             .padding(.horizontal, -Theme.Space.l)
             .sensoryFeedback(.selection, trigger: day)
@@ -162,8 +163,10 @@ private struct TrainingTagesleiste: View {
 
 /// Ein Tag: Wochentag, Zahl und was geplant oder erledigt ist. Darüber ein Strich, beim gewählten Tag das Dreieck.
 private struct TrainingTagKapsel: View {
-    static let width: CGFloat = 47, height: CGFloat = 107
+    static let width: CGFloat = 47
+    static func height(_ scale: CGFloat) -> CGFloat { 18 + 89 * scale }
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     let day: DayKey, isSelected: Bool, select: () -> Void
 
     private enum Mark { case done(WorkoutKind), planned(WorkoutKind), missed(WorkoutKind), rest, open }
@@ -192,21 +195,23 @@ private struct TrainingTagKapsel: View {
     }
 
     private func capsule(_ mark: Mark) -> some View {
-        VStack(spacing: 3) {
-            Text(TrainingText.weekdaysShort[day.trainingWeekday - 1].prefix(1)).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.textFaint)
-            Text("\(day.day)").font(.system(size: 15.5, weight: .semibold).monospacedDigit()).foregroundStyle(numberColor).padding(.bottom, 3)
-            ActivityDot(dot(mark))
+        let scale = typeSize.frameScale
+        return VStack(spacing: 3 * scale) {
+            Text(TrainingText.weekdaysShort[day.trainingWeekday - 1].prefix(1)).font(.system(size: 13 * scale, weight: .semibold)).foregroundStyle(Theme.textSoft)
+            Text("\(day.day)").font(.system(size: 15.5 * scale, weight: .semibold).monospacedDigit()).foregroundStyle(numberColor).padding(.bottom, 3)
+            ActivityDot(dot(mark), size: 32 * scale)
         }
-        .frame(width: Self.width, height: 89)
-        .background(Theme.cardStrong, in: .rect(cornerRadius: 24, style: .continuous))
+        .frame(width: Self.width * scale, height: 89 * scale)
+        .background(Theme.cardStrong, in: .rect(cornerRadius: 24 * scale, style: .continuous))
     }
 
     private var numberColor: Color { day == .today ? Theme.today : day < .today ? Theme.text : Theme.textSoft }
 
     private var mark: Mark {
         let units = model.plannedUnits(on: day), activities = model.trainingActivities(on: day), completed = model.completedUnits(on: day)
-        if let first = activities.first { return .done(first.kind) }
+        // Offenes geht vor: Ein Spaziergang hakt die geplante Krafteinheit nicht ab.
         if let unit = units.first(where: { !completed.contains($0.id) }) { return day < .today ? .missed(unit.kind) : .planned(unit.kind) }
+        if let first = activities.first { return .done(first.kind) }
         if let unit = units.first { return .done(unit.kind) }
         // Ruhetag: im Plan frei, oder vergangen ohne Training.
         return day < .today || model.activePlan?.weekIndex(for: day) != nil ? .rest : .open

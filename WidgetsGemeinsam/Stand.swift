@@ -81,6 +81,8 @@ enum Metric: String, CaseIterable {
     func label(_ snapshot: Snapshot?) -> String { snapshot?.isDemo == true ? "\(name) (Beispiel)" : name }
     /// Zielbereich, nur bei der Belastung.
     func target(_ snapshot: Snapshot?) -> LoadTarget? { self == .load ? snapshot?.target : nil }
+    /// Ziel der Belastung, beim Stress der Hinweis auf das Tagesmittel.
+    func note(_ snapshot: Snapshot?) -> String? { self == .stress && snapshot?.stressIsAverage == true ? "Mittel" : target(snapshot)?.text }
 }
 
 /// Ring für Widgets und Komplikationen. Einfarbig und getönt zählt nur die Deckkraft, deshalb liegen Rille und Ziel dort durchscheinend unter dem Stand.
@@ -128,7 +130,8 @@ struct WidgetTicks: View {
 /// Ring mit Zahl für einen der fünf Werte.
 struct MetricRing: View {
     let metric: Metric, snapshot: Snapshot?, size: CGFloat
-    var showsSymbol = false, showsUnit = false
+    /// `marksDemo` aus, wenn das Widget „Beispiel“ schon selbst nennt.
+    var showsSymbol = false, showsUnit = false, marksDemo = true
 
     var body: some View {
         GeometryReader { geo in
@@ -142,7 +145,7 @@ struct MetricRing: View {
                     }.lineLimit(1).minimumScaleFactor(0.5)
                     // Rund ist nur Platz für eines von beiden, und Beispieldaten müssen erkennbar sein.
                     if showsSymbol {
-                        if snapshot?.isDemo == true { Text("Bsp.").font(.system(size: size * 0.45, weight: .semibold)) }
+                        if marksDemo, snapshot?.isDemo == true { Text("Bsp.").font(.system(size: size * 0.45, weight: .semibold)) }
                         else { Image(systemName: metric.symbol).font(.system(size: size * 0.5)).foregroundStyle(metric.color) }
                     }
                 }

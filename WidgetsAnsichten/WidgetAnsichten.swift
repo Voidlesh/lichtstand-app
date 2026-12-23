@@ -73,7 +73,7 @@ struct EinWertView: View {
         VStack(spacing: 6) {
             WidgetTitle(title: entry.metric.name, symbol: entry.metric.symbol, color: entry.metric.color).frame(maxWidth: .infinity, alignment: .leading)
             gauge.frame(maxWidth: .infinity, maxHeight: .infinity)
-            StandLine(entry: entry.stand, lead: entry.metric.target(today)?.text)
+            StandLine(entry: entry.stand, lead: entry.metric.note(today))
         }
     }
 
@@ -108,13 +108,13 @@ struct TagesringeView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(entry.date.formatted(Date.FormatStyle(locale: Self.german).weekday(.wide))).font(.caption2.weight(.medium)).foregroundStyle(Theme.textSoft)
             Text(entry.date.formatted(Date.FormatStyle(locale: Self.german).day())).font(.figure(24)).foregroundStyle(Theme.text)
-            Text(entry.today == nil ? "App öffnen" : entry.date.formatted(Date.FormatStyle(locale: Self.german).month(.wide)))
+            Text(entry.today.map { $0.isDemo ? "Beispiel" : entry.date.formatted(Date.FormatStyle(locale: Self.german).month(.wide)) } ?? "App öffnen")
                 .font(.caption2.weight(.medium)).foregroundStyle(Theme.textSoft)
         }.lineLimit(1).minimumScaleFactor(0.6).accessibilityElement(children: .combine)
     }
 
     private func ring(_ metric: Metric) -> some View {
-        MetricRing(metric: metric, snapshot: entry.today, size: 18, showsSymbol: true).frame(maxWidth: .infinity, maxHeight: .infinity)
+        MetricRing(metric: metric, snapshot: entry.today, size: 18, showsSymbol: true, marksDemo: false).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

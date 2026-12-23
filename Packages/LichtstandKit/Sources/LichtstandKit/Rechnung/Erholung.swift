@@ -47,7 +47,7 @@ struct RecoveryModel {
         }
         guard !parts.isEmpty else { return nil }
 
-        parts.append(ScorePart("sleep", "Schlaf", points: sleepScore, weight: 0.25, value: "\(Text.number(sleepScore)) von 100"))
+        parts.append(ScorePart("sleep", "Schlaf", points: sleepScore, weight: 0.25, value: "\(Text.number(sleepScore)) %"))
         if let value = day.record.respiratoryRate, let s = respiration.stats(before: day.number, minimum: 2) {
             let points = Maths.curve(s.z(value, prior: Prior.respiration), [(0, 95), (0.5, 90), (1, 75), (2, 40), (3, 10)])
             parts.append(ScorePart("respiration", "Atemfrequenz", points: points, weight: 0.07, value: "\(Text.number(value, 1))/min",
