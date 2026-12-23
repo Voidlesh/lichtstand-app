@@ -58,9 +58,8 @@ struct LaborwerteView: View {
 
     /// Ein Haken steht nur, wenn wirklich jeder Wert verglichen wurde.
     @ViewBuilder private func outsideNote(_ summary: LabSummary, total: Int) -> some View {
-        var missing: [String] = []
-        if summary.withoutRange > 0 { missing.append("\(summary.withoutRange) von \(total) ohne Bereich") }
-        if summary.unclear > 0 { missing.append("\(summary.unclear) nicht eindeutig") }
+        let missing = [summary.withoutRange > 0 ? "\(summary.withoutRange) von \(total) ohne Bereich" : nil,
+                       summary.unclear > 0 ? "\(summary.unclear) nicht eindeutig" : nil].compactMap { $0 }
         if summary.allWithin {
             EmptyNote(symbol: "checkmark", title: "Kein Wert außerhalb", text: "Alle letzten Werte liegen in dem Bereich aus deinem Befund.")
         } else if summary.withoutRange == total {
