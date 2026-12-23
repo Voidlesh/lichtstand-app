@@ -9,7 +9,7 @@ enum Pruefansicht: String, CaseIterable {
     case schlaf, erholung, belastung, stress, energie, vitalwerte, ernaehrung, einblicke, verlauf, trainingsdetail, essen, nachtragen
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
     case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
-    case labor, laborwert, laborwechsel, blutalter, laborEintrag
+    case labor, laborwert, laborwechsel, blutalter, laborEintrag, kanarie
 
     /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch den Demo-Modus einschalten.
     private static let arguments: [String] = {
@@ -58,6 +58,7 @@ enum Pruefansicht: String, CaseIterable {
         case .scheiben: ScheibenRechner(weight: 92.5)
         case .barcode: EssenBarcodeView { _ in }
         case .laborEintrag: LaborEintragView()
+        case .kanarie: KanarienView()
         default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }.environment(TrainingAblauf())
         }
     }

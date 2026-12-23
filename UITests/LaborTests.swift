@@ -24,6 +24,11 @@ final class LaborTests: XCTestCase {
         user.photograph("labor-ausserhalb", in: self)
     }
 
+    /// Auffällige Laborwerte ändern nichts am Text für ein Sprachmodell.
+    func testKanarie() {
+        Bediener("kanarie").expect("Kanarie: sauber", timeout: 40)
+    }
+
     func testLeer() {
         let user = start()
         user.tap("Blutwerte aus deinem Befund")
