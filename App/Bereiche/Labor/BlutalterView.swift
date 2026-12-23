@@ -96,7 +96,7 @@ struct BlutalterView: View {
                     content(newest, earlier: Array(reports.dropFirst()))
                 } else {
                     BlutalterKarte()
-                    if model.phenoAge == .none {
+                    if model.phenoAge == PhenoAgeState.none {
                         EmptyNote(symbol: "hourglass", title: "Noch kein Ergebnis", text: "Dafür braucht es neun Werte von derselben Blutabnahme. Trag sie aus deinem Befund ein.")
                     }
                 }

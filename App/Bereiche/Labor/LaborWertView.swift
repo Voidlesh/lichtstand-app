@@ -48,12 +48,17 @@ struct LaborWertView: View {
             Button("Abbrechen", role: .cancel) { isRenaming = false }
             Button("Sichern") { rename() }
         } message: { Text("1 bis 40 Zeichen, noch nicht vergeben.") }
-        .confirmationDialog("„\(entry?.marker.name ?? "")“ und \(entry.map { $0.results.count == 1 ? "den einen Eintrag" : "alle \($0.results.count) Einträge" } ?? "") löschen?",
-                            isPresented: $asksDelete, titleVisibility: .visible) {
+        .confirmationDialog(entry.map(deleteQuestion) ?? "Wert löschen?", isPresented: $asksDelete, titleVisibility: .visible) {
             Button("Löschen", role: .destructive) { model.deleteLabMarker(markerID); dismiss() }
         }
         // Mit dem letzten Eintrag schließt sich die Seite.
         .onChange(of: entry == nil) { _, isGone in if isGone { dismiss() } }
+    }
+
+    private func deleteQuestion(_ entry: LabEntry) -> String {
+        let count = entry.results.count
+        let entries = count == 1 ? "den Eintrag" : "alle \(count) Einträge"
+        return "„\(entry.marker.name)“ und \(entries) löschen?"
     }
 
     private func rename() {
