@@ -15,7 +15,7 @@ extension RegelCoach {
         if let hint = hint(in: text, model: model) { return RegelAntwort(text: section(hint.topic, on: hint.day, model: model)) }
         let topics = QuestionTopic.topics(in: text)
         guard !topics.isEmpty else {
-            return RegelAntwort(text: "Darauf habe ich ohne Sprachmodell keine Antwort. Ich kenne deine Werte zu Schlaf, Erholung, Training, Stress, Energie, Ernährung und Körper. Frag mich zum Beispiel das hier.",
+            return RegelAntwort(text: "Darauf habe ich ohne Sprachmodell keine Antwort. Ich kenne deine Werte zu Schlaf, Erholung, Training, Stress, Energie, Ernährung und Körper. Bei starken Beschwerden ruf die 112. Frag mich sonst zum Beispiel das hier.",
                                 suggestions: suggestions(model))
         }
         let day = DayKey.today.adding(-QuestionTopic.daysBack(in: text))
@@ -29,6 +29,8 @@ extension RegelCoach {
 
     /// Hinweis, dessen Text die Frage mitbringt, samt seinem Tag. Gleicht er dem eines anderen Tages, zählt das genannte Datum.
     private static func hint(in text: String, model: AppModel) -> (topic: QuestionTopic, day: DayKey)? {
+        // Der Tageshinweis der Fitness-Seite steht in keinem Tagesbericht.
+        if let today = model.todayTrainingHint, text.contains(today.title), text.contains(today.text) { return (.training, .today) }
         var found: [(topic: QuestionTopic, day: DayKey)] = []
         for (day, report) in model.output.days {
             for briefing in report.briefings where text.contains(briefing.title) && text.contains(briefing.text) { found.append((briefing.topic.question, day)) }

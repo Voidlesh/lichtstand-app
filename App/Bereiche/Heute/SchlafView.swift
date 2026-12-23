@@ -38,14 +38,17 @@ struct SchlafView: View {
          "Das Defizit sammelt fehlenden Schlaf der letzten 14 Nächte. Jüngere Nächte zählen dabei stärker."]
     }
 
+    /// Der Bedarf der kommenden Nacht steht weiter unten auf der Seite.
+    private var needTitle: String { model.selectedDay == .today ? "Schlafbedarf letzte Nacht" : "Schlafbedarf dieser Nacht" }
+
     private func needRow(_ sleep: SleepReport) -> some View {
         Button { showsNeed = true } label: {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Theme.Space.s) {
-                    Text("Schlafbedarf dieser Nacht"); Spacer(minLength: Theme.Space.s); Text(Format.duration(sleep.needMinutes)); arrow
+                    Text(needTitle); Spacer(minLength: Theme.Space.s); Text(Format.duration(sleep.needMinutes)); arrow
                 }
                 .fixedSize(horizontal: false, vertical: true).lineLimit(1)
-                VStack(alignment: .leading, spacing: 2) { Text("Schlafbedarf dieser Nacht"); HStack { Text(Format.duration(sleep.needMinutes)); arrow } }
+                VStack(alignment: .leading, spacing: 2) { Text(needTitle); HStack { Text(Format.duration(sleep.needMinutes)); arrow } }
             }
             .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(minHeight: 22).glassCard(padding: 14, radius: 22)
         }

@@ -77,6 +77,10 @@ enum Metric: String, CaseIterable {
     var isPercent: Bool { self != .energy && self != .stress }
     /// Wert mit Einheit für Zeilen: „74 %“.
     func inline(_ snapshot: Snapshot?) -> String { text(snapshot) + (isPercent && value(snapshot) != nil ? " %" : "") }
+    /// Sichtbarer Name in schmalen Zeilen: „Stress Ø“ beim Tagesmittel. Vorgelesen wird `label`.
+    func title(_ snapshot: Snapshot?) -> String {
+        name + (self == .stress && snapshot?.stressIsAverage == true ? " Ø" : "") + (snapshot?.isDemo == true ? " (Beispiel)" : "")
+    }
     /// Name mit dem Hinweis auf Tagesmittel und Demo-Modus.
     func label(_ snapshot: Snapshot?) -> String {
         name + (self == .stress && snapshot?.stressIsAverage == true ? ", Tagesmittel" : "") + (snapshot?.isDemo == true ? " (Beispiel)" : "")

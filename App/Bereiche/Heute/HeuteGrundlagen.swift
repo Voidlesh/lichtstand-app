@@ -139,7 +139,7 @@ struct CalendarSheet: View {
         NavigationStack {
             ScrollView {
                 DatePicker("Tag", selection: selection, in: model.firstDay.start()...Date(), displayedComponents: .date)
-                    .datePickerStyle(.graphical).labelsHidden()
+                    .datePickerStyle(.graphical).labelsHidden().tint(Theme.accent)
                     .environment(\.locale, HeuteText.locale)
                     .padding(.horizontal, Theme.Space.l)
             }

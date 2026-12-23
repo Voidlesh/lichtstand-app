@@ -42,7 +42,6 @@ struct TrainingEintragenView: View {
             .navigationTitle("Training eintragen").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
         }
-        .tint(Theme.accent)
         .onAppear(perform: prepare)
     }
 
@@ -64,7 +63,7 @@ struct TrainingEintragenView: View {
     private var whenCard: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             DatePicker("Beginn", selection: Binding(get: { start }, set: { start = $0; startTouched = true }), in: ...Date(), displayedComponents: [.date, .hourAndMinute])
-                .foregroundStyle(Theme.text)
+                .foregroundStyle(Theme.text).tint(Theme.accent)
             Divider().overlay(Theme.line)
             Stepper(value: Binding(get: { minutes }, set: { setMinutes($0) }), in: 5...600, step: 5) {
                 HStack { Text("Dauer"); Spacer(); Text(Format.duration(Double(minutes))).scaledFigure(20, relativeTo: .headline) }.foregroundStyle(Theme.text)

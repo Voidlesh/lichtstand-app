@@ -13,7 +13,7 @@ struct RootView: View {
 
     var body: some View {
         content
-            .tint(Theme.accent)
+            .tint(Theme.text)
             .preferredColorScheme(.dark)
             .task { await model.start() }
             .onChange(of: scenePhase) { _, phase in

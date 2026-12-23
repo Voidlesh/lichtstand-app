@@ -134,7 +134,6 @@ struct UebungsAuswahl: View {
                     }
                 }
         }
-        .tint(Theme.accent)
         .sensoryFeedback(.selection, trigger: chosen)
     }
 
@@ -258,7 +257,6 @@ struct UebungDetailSheet: View {
             UebungDetailView(exerciseID: exerciseID)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }
         }
-        .tint(Theme.accent)
     }
 }
 

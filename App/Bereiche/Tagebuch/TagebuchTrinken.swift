@@ -18,7 +18,7 @@ struct TagebuchGetraenk: Identifiable {
         case .caffeine: [
             TagebuchGetraenk(name: "Espresso", amount: 60, symbol: "cup.and.saucer.fill"),
             TagebuchGetraenk(name: "Filterkaffee", amount: 90, symbol: "mug.fill"),
-            TagebuchGetraenk(name: "Schwarzer Tee", amount: 50, symbol: "leaf.fill"),
+            TagebuchGetraenk(name: "Schwarz\u{AD}tee", amount: 50, symbol: "leaf.fill"),
             TagebuchGetraenk(name: "Energydrink", amount: 80, symbol: "bolt.fill")
         ]
         }

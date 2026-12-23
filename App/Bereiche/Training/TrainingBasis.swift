@@ -233,9 +233,22 @@ extension AppModel {
         PlanMatching.completedUnits(plannedUnits(on: day), workouts: trainingActivities(on: day))
     }
 
-    /// Hinweise zu Training und Belastung eines Tages.
+    /// Hinweise zu Training und Belastung eines Tages, heute mit dem Tageshinweis zuerst.
     func trainingBriefings(on day: DayKey) -> [Briefing] {
-        (report(day)?.briefings ?? []).filter { $0.topic == .training || $0.topic == .load }
+        let list = (report(day)?.briefings ?? []).filter { $0.topic == .training || $0.topic == .load }
+        return (day == .today ? [todayTrainingHint].compactMap { $0 } : []) + list
+    }
+
+    /// Was heute ansteht oder geschafft ist, im Licht von Erholung und Zielbereich.
+    var todayTrainingHint: Briefing? {
+        let today = DayKey.today
+        var next: (unit: PlannedWorkout, day: DayKey)?
+        for offset in 1...14 where next == nil {
+            let day = today.adding(offset)
+            next = plannedUnits(on: day).first { !$0.isDone }.map { ($0, day) }
+        }
+        return TrainingHint.make(on: today, report: report(today), units: plannedUnits(on: today), completed: completedUnits(on: today),
+                                 workouts: trainingActivities(on: today), next: next, phase: output.training?.phase, now: clock)
     }
 
     /// Nur der laufende Plan gleicht sich mit Trainings ab. Bei allen anderen zählt, was beim Anhalten festgehalten wurde.

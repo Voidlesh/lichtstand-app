@@ -31,7 +31,7 @@ struct EssenGerichtView: View {
                 if !isNew { deletion }
             }
             .lichtForm(Theme.food)
-            .navigationTitle(isNew ? "Eigenes Gericht" : "Gericht bearbeiten")
+            .navigationTitle(isNew ? "Neues Gericht" : "Gericht")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
@@ -88,7 +88,7 @@ struct EssenGerichtView: View {
     private var deletion: some View {
         Section {
             Button("Gericht löschen", systemImage: "trash", role: .destructive) { confirmsDelete = true }
-                .formularZeile()
+                .foregroundStyle(Theme.alert).tint(Theme.alert).formularZeile()
                 .confirmationDialog("Gericht löschen?", isPresented: $confirmsDelete, titleVisibility: .visible) {
                     Button("„\(recipe.name)“ löschen", role: .destructive) {
                         model.deleteRecipe(recipe)

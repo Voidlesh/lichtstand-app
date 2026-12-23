@@ -52,7 +52,7 @@ enum Pruefansicht: String, CaseIterable {
         case .schaetzung: EssenSchaetzungView(slot: .lunch, day: .today) { _ in }
         case .scheiben: ScheibenRechner(weight: 92.5)
         case .barcode: EssenBarcodeView { _ in }
-        default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }
+        default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }.environment(TrainingAblauf())
         }
     }
 

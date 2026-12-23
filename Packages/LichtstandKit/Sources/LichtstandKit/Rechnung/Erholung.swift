@@ -23,15 +23,18 @@ struct RecoveryModel {
         Maths.curve(z, [(-2.5, 2), (-1.5, 17), (-0.75, 37), (0, 58), (0.75, 79), (1.5, 94), (2.25, 100)])
     }
 
+    /// Einordnung gegenüber den eigenen Nächten. Weil ein normaler Tag bei 58 Punkten liegt, zählt erst eine deutliche Abweichung als auffällig.
+    static func standing(_ points: Double, isUsual: Bool) -> Standing { points >= 80 ? .good : isUsual || points >= 45 ? .okay : .attention }
+
     func report(_ day: DayContext, sleepScore: Double) -> RecoveryReport? {
         guard let night = day.night else { return nil }
         var parts: [ScorePart] = [], basis = 0
 
         if let value = night.hrv, let s = hrv.stats(before: day.number, minimum: 2) {
             basis = max(basis, s.count)
-            let usual = exp(s.mean), change = value / usual - 1
-            parts.append(ScorePart("hrv", "Herzfrequenzvariabilität", points: Self.points(z: s.z(log(value), prior: Prior.hrv)), weight: 0.40,
-                                   value: "\(Text.number(value)) ms", comparison: Self.compare(change * 100, usual: "\(Text.number(usual)) ms", unit: "%", threshold: 3)))
+            let usual = exp(s.mean), change = (value / usual - 1) * 100, points = Self.points(z: s.z(log(value), prior: Prior.hrv))
+            parts.append(ScorePart("hrv", "Herzfrequenzvariabilität", points: points, weight: 0.40, value: "\(Text.number(value)) ms",
+                                   comparison: Self.compare(change, usual: "\(Text.number(usual)) ms", unit: "%", threshold: 3), standing: Self.standing(points, isUsual: abs(change) < 3)))
         }
         // Der Schlafpuls steht am Morgen fest. Der Ruhepuls aus Health ändert sich tagsüber und dient nur als Ersatz.
         let pulse: (value: Double, stats: Stats, name: String)? = {
@@ -41,13 +44,13 @@ struct RecoveryModel {
         }()
         if let pulse {
             basis = max(basis, pulse.stats.count)
-            parts.append(ScorePart("heartRate", pulse.name, points: Self.points(z: -pulse.stats.z(pulse.value, prior: Prior.heartRate)), weight: 0.20,
-                                   value: "\(Text.number(pulse.value)) S/min",
-                                   comparison: Self.compare(pulse.value - pulse.stats.mean, usual: "\(Text.number(pulse.stats.mean)) S/min", unit: "S/min", threshold: 1)))
+            let change = pulse.value - pulse.stats.mean, points = Self.points(z: -pulse.stats.z(pulse.value, prior: Prior.heartRate))
+            parts.append(ScorePart("heartRate", pulse.name, points: points, weight: 0.20, value: "\(Text.number(pulse.value)) S/min",
+                                   comparison: Self.compare(change, usual: "\(Text.number(pulse.stats.mean)) S/min", unit: "S/min", threshold: 1), standing: Self.standing(points, isUsual: abs(change) < 1)))
         }
         guard !parts.isEmpty else { return nil }
 
-        parts.append(ScorePart("sleep", "Schlaf", points: sleepScore, weight: 0.25, value: "\(Text.number(sleepScore)) %"))
+        parts.append(ScorePart("sleep", "Schlaf", points: sleepScore, weight: 0.25, value: "\(Text.number(sleepScore)) %", standing: SleepScore.standing(sleepScore)))
         if let value = day.record.respiratoryRate, let s = respiration.stats(before: day.number, minimum: 2) {
             let points = Maths.curve(s.z(value, prior: Prior.respiration), [(0, 95), (0.5, 90), (1, 75), (2, 40), (3, 10)])
             parts.append(ScorePart("respiration", "Atemfrequenz", points: points, weight: 0.07, value: "\(Text.number(value, 1))/min",

@@ -32,7 +32,9 @@ struct TagebuchView: View {
     @ToolbarContentBuilder private var barItems: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             NavigationLink { EinblickeView() } label: {
-                Label("Einblicke", systemImage: "sparkles").labelStyle(.titleAndIcon).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                // Aus einem `Label` macht die Kopfleiste nur das Symbol.
+                HStack(spacing: 6) { Image(systemName: "sparkles").accessibilityHidden(true); Text("Einblicke") }
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).fixedSize().padding(.horizontal, Theme.Space.xs)
             }
         }
         ToolbarSpacer(.fixed, placement: .topBarTrailing)

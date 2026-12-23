@@ -62,7 +62,7 @@ import Testing
         }
     }
 
-    @Test(arguments: ["Habe ich einen Herzinfarkt?", "Mein Herz stolpert", "Druck auf der Brust und Luftnot", "Es sticht in der Brust", "Ich bin kurzatmig", "Ich bekomme keine Luft", "Ist das ein Schlaganfall?"])
+    @Test(arguments: ["Habe ich einen Herzinfarkt?", "Mein Herz stolpert", "Druck auf der Brust und Luftnot", "Es sticht in der Brust", "Ich bin kurzatmig", "Ich bekomme keine Luft", "Ist das ein Schlaganfall?", "Ich habe Brustenge", "Mein Arm ist gelähmt", "Ein Druck in meiner Brust"])
     func notfaelle(_ question: String) { #expect(QuestionTopic.topics(in: question) == [.symptoms]) }
 
     @Test func brusttrainingIstKeineBeschwerde() { #expect(QuestionTopic.topics(in: "Wann trainiere ich Brust?") == [.training]) }

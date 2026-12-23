@@ -14,7 +14,7 @@ struct GeburtsdatumFeld: View {
     var body: some View {
         if let current = date {
             DatePicker("Geburtsdatum", selection: Binding(get: { current }, set: { date = $0 }), in: range, displayedComponents: .date)
-                .foregroundStyle(Theme.text)
+                .foregroundStyle(Theme.text).tint(Theme.accent)
                 .environment(\.locale, Locale(identifier: "de_DE"))
                 .formularZeile()
             Button(role: .destructive) { date = nil } label: {
@@ -136,8 +136,8 @@ extension View {
             .listRowInsets(EdgeInsets(top: Theme.Space.xs, leading: Theme.Space.l, bottom: Theme.Space.xs, trailing: Theme.Space.l))
     }
 
-    /// Einheitliches Aussehen aller Formularseiten: Karten auf Graphit, auf Wunsch mit Schein.
+    /// Einheitliches Aussehen aller Formularseiten: Karten auf Graphit, auf Wunsch mit Schein. Schalter, Auswahl und Links sind mint, die Knöpfe der Kopfleiste bleiben weiß.
     func lichtForm(_ glow: Color? = nil) -> some View {
-        self.scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively).pageBackground(glow, strength: 0.14)
+        self.scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively).tint(Theme.accent).pageBackground(glow, strength: 0.14)
     }
 }

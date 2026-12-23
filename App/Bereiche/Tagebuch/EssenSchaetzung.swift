@@ -48,7 +48,7 @@ struct EssenSchaetzungView: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle(isReviewing ? "Schätzung prüfen" : "Essen schätzen")
+                .navigationTitle(isReviewing ? "Schätzung" : "Essen schätzen")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { barItems }
                 .navigationDestination(isPresented: $showSettings) { CoachEinstellungenView() }
@@ -63,7 +63,7 @@ struct EssenSchaetzungView: View {
             })
         }
         .sheet(item: $edited) { item in
-            EssenEigenesView(food: item.food, title: "Nährwerte ändern") { changed in replace(item.id, with: changed) }
+            EssenEigenesView(food: item.food, title: "Nährwerte") { changed in replace(item.id, with: changed) }
         }
         .fullScreenCover(isPresented: $showCamera) {
             EssenFotoKamera { image in
@@ -206,7 +206,7 @@ struct EssenSchaetzungView: View {
             .frame(maxWidth: .infinity, maxHeight: 220)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small))
             .accessibilityLabel("Dein Foto")
-        Button("Foto entfernen", systemImage: "trash", role: .destructive) { self.photo = nil }.formularZeile()
+        Button("Foto entfernen", systemImage: "trash", role: .destructive) { self.photo = nil }.foregroundStyle(Theme.alert).tint(Theme.alert).formularZeile()
     }
 
     private func openCamera() {

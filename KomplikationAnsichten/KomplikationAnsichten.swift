@@ -26,7 +26,7 @@ struct KomplikationRechteck: View {
     private func curve(_ samples: [Sample]) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(alignment: .firstTextBaseline) {
-                Label(metric.label(snapshot), systemImage: metric.symbol).font(.caption2).foregroundStyle(metric.color).widgetAccentable()
+                Label(metric.title(snapshot), systemImage: metric.symbol).font(.caption2).foregroundStyle(metric.color).widgetAccentable().accessibilityLabel(metric.label(snapshot))
                 Spacer(minLength: 2)
                 Text(metric.text(snapshot)).font(.figure(21)).foregroundStyle(Theme.text)
             }.lineLimit(1).minimumScaleFactor(0.7)

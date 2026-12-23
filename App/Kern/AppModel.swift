@@ -46,6 +46,8 @@ final class AppModel {
     // MARK: Lesen
 
     var today: DayReport? { output.days[.today] }
+    /// Uhrzeit, zu der die gezeigten Werte gehören. Die Beispieldaten reichen immer bis zum Abend.
+    var clock: Date { userData.isDemo ? DemoData.clock() : Date() }
     var selected: DayReport? { output.days[selectedDay] }
     func report(_ day: DayKey) -> DayReport? { output.days[day] }
     func record(_ day: DayKey) -> DayRecord? { records[day] }
@@ -173,7 +175,7 @@ final class AppModel {
         let input = EngineInput(
             records: merged, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
             journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises)
-        let isDemo = userData.isDemo, now = isDemo ? DemoData.clock() : Date()
+        let isDemo = userData.isDemo, now = clock
         let result = await Task.detached(priority: .userInitiated) { Engine.run(input, now: now) }.value
         guard run == computeRun else { return }
         records = merged; output = result

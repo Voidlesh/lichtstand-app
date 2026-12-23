@@ -63,7 +63,8 @@ struct Bediener {
         while let next = open.popLast() {
             if system.contains(next.elementType) { continue }
             let size = next.frame.size
-            if next.elementType == .button, size.width > 0, size.height > 0, min(size.width, size.height) < 43.5 {
+            // Die Griffe zum Umsortieren zeichnet iOS selbst.
+            if next.elementType == .button, !next.label.contains("neu anordnen"), size.width > 0, size.height > 0, min(size.width, size.height) < 43.5 {
                 found.append("\(next.label) (\(Int(size.width)) × \(Int(size.height)))")
             }
             open += next.children

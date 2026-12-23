@@ -4,9 +4,9 @@ extension ScorePart {
     /// Einordnung eines einzelnen Bestandteils.
     static func standing(points: Double) -> Standing { points >= 80 ? .good : points >= 55 ? .okay : .attention }
 
-    init(_ id: String, _ name: String, points: Double, weight: Double, value: String, comparison: String? = nil) {
+    init(_ id: String, _ name: String, points: Double, weight: Double, value: String, comparison: String? = nil, standing: Standing? = nil) {
         let p = Maths.clamp(points, 0, 100)
-        self.init(id: id, name: name, points: p, weight: weight, valueText: value, comparison: comparison, standing: Self.standing(points: p))
+        self.init(id: id, name: name, points: p, weight: weight, valueText: value, comparison: comparison, standing: standing ?? Self.standing(points: p))
     }
 }
 

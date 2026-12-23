@@ -165,12 +165,12 @@ struct PlanStartwahl: View {
         return Array(Set((0..<8).map { monday.adding($0 * 7) } + [start])).sorted()
     }
     var body: some View {
-        Picker(selection: $start) { ForEach(mondays) { day in Text(label(day)).tag(day) } } label: { Text("Beginnt am Montag").foregroundStyle(Theme.text) }
+        Picker(selection: $start) { ForEach(mondays) { day in Text(label(day)).tag(day) } } label: { Text("Ab Montag").foregroundStyle(Theme.text) }
             .pickerStyle(.menu).frame(minHeight: 44)
     }
     private func label(_ day: DayKey) -> String {
         let monday = DayKey.today.trainingMonday, date = TrainingText.shortDate(day.start())
-        return day == monday ? "\(date), diese Woche" : day == monday.adding(7) ? "\(date), nächste Woche" : date
+        return day == monday ? "\(date) (diese Woche)" : day == monday.adding(7) ? "\(date) (nächste Woche)" : date
     }
 }
 
@@ -189,7 +189,7 @@ struct PlanVorlageView: View {
                 TrainingSymbol(kind.trainingSymbol, color: kind.trainingColor, size: 88)
             }
             VStack(spacing: Theme.Space.m) {
-                HStack { Text("Beginnt am Montag").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text); Spacer(); PlanStartwahl(start: $start).labelsHidden() }.rowCard()
+                HStack { Text("Ab Montag").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text); Spacer(); PlanStartwahl(start: $start).labelsHidden() }.rowCard()
                 TrainingHauptknopf("Plan starten", symbol: "play.fill") { if model.activePlan == nil { begin() } else { asksReplace = true } }
                     .confirmationDialog("Aktiven Plan wechseln?", isPresented: $asksReplace, titleVisibility: .visible) { Button("Wechseln") { begin() } } message: {
                         Text("„\(model.activePlan?.name ?? "")“ wird pausiert. Du kannst ihn später fortsetzen.")
@@ -389,10 +389,9 @@ struct PlanEditor: View {
             TrainingSeite { content }
                 .scrollDismissesKeyboard(.interactively)
                 .trainingScreen()
-                .navigationTitle(original.name.isEmpty ? "Neuer Plan" : "Plan bearbeiten").navigationBarTitleDisplayMode(.inline)
+                .navigationTitle(original.name.isEmpty ? "Neuer Plan" : "Plan").navigationBarTitleDisplayMode(.inline)
                 .toolbar { bar }
         }
-        .tint(Theme.accent)
         .interactiveDismissDisabled(draft != original)
         .sheet(item: $unit) { item in
             PlanEinheitEditor(entwurf: item, save: { store($0, week: item.week) }, remove: item.isNew ? nil : { draft.weeks[item.week].removeAll { $0.id == item.unit.id } })
@@ -405,7 +404,7 @@ struct PlanEditor: View {
             Divider().overlay(Theme.line)
             TextField("Ziel, z. B. drei Mal Kraft pro Woche", text: $draft.goal, axis: .vertical).font(.subheadline).frame(minHeight: 44)
             Divider().overlay(Theme.line)
-            HStack { Text("Beginnt am Montag"); Spacer(); PlanStartwahl(start: $draft.start).labelsHidden() }.font(.subheadline)
+            HStack { Text("Ab Montag"); Spacer(); PlanStartwahl(start: $draft.start).labelsHidden() }.font(.subheadline)
         }
         .foregroundStyle(Theme.text).glassCard()
         ForEach(draft.weeks.indices, id: \.self) { index in week(index) }
@@ -527,7 +526,7 @@ private struct PlanEinheitEditor: View {
                     Button("Einheit löschen", role: .destructive) { remove(); dismiss() }.foregroundStyle(Theme.alert).listRowBackground(Theme.card)
                 }
             }
-            .scrollContentBackground(.hidden)
+            .scrollContentBackground(.hidden).tint(Theme.accent)
             .trainingScreen()
             .navigationTitle(isNew ? "Neue Einheit" : "Einheit").navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -535,7 +534,6 @@ private struct PlanEinheitEditor: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Übernehmen", action: apply) }
             }
         }
-        .tint(Theme.accent)
     }
 
     private var fallbackTitle: String { unit.kind.isStrength ? routine?.name ?? unit.kind.name : unit.kind.name }

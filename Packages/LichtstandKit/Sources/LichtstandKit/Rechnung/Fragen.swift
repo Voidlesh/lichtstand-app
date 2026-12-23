@@ -77,7 +77,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
     }
 
     static let stems = list([
-        (.symptoms, "*schmerz =weh atemnot luftnot kurzatmig *ohnmacht *ohnmachtig bewusstlos schwindel schwindlig schwindelig herzrasen herzklopfen herzinfarkt herzanfall schlaganfall *stolper engegefuhl lahmung fieber =krank erkaltet erkaltung verletzt notarzt notruf"),
+        (.symptoms, "*schmerz =weh atemnot luftnot kurzatmig *ohnmacht *ohnmachtig bewusstlos schwindel schwindlig schwindelig herzrasen herzklopfen herzinfarkt herzanfall schlaganfall *stolper engegefuhl brustenge lahmung gelahmt fieber =krank erkaltet erkaltung verletzt notarzt notruf"),
         (.stages, "schlafphase *tiefschlaf =rem *kernschlaf *leichtschlaf *traumschlaf"),
         (.sleep, "*schlaf nacht aufgewacht wachgelegen nickerchen"),
         (.bedtime, "zubett bett schlafenszeit einschlafzeit"),
@@ -103,7 +103,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         (.insights, "journal tagebuch einblick alkohol =wein =bier zusammenhang gewohnheit rauch"),
     ])
     /// „Brust“ allein wäre auch Brusttraining.
-    private static let symptomPhrases = ["auf der brust", "in der brust", "keine luft", "kaum luft", "schlecht luft"]
+    private static let symptomPhrases = ["auf der brust", "in der brust", "auf meiner brust", "in meiner brust", "keine luft", "kaum luft", "schlecht luft"]
     /// Zählen nur ohne genaueres Thema: „Kalorienziel“ und „Kaffee trinken“ sollen nicht zusätzlich Belastung und Wasser bringen.
     private static let weakStems = list([(.load, "ziel"), (.water, "trink getrunken")])
     private static let weekStems = list([(.week, "woche verandert veranderung vergleich trend")])

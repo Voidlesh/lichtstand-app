@@ -23,7 +23,7 @@ struct HeuteView: View {
                 .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.l)
             }
             .refreshable { await reload() }
-            .scrollingBackdrop { SkyBackdrop(weather: weather?.symbol, daytime: .now) }
+            .scrollingBackdrop { SkyBackdrop(weather: weather?.symbol, daytime: .at(model.clock)) }
             .navigationTitle("Übersicht").navigationBarTitleDisplayMode(.inline)
             .toolbar(removing: .title)
             .toolbar { bar }
@@ -144,8 +144,8 @@ struct HeuteView: View {
 enum Daytime {
     case morning, day, evening, night
 
-    static var now: Daytime {
-        switch Calendar.current.component(.hour, from: Date()) {
+    static func at(_ date: Date) -> Daytime {
+        switch Calendar.current.component(.hour, from: date) {
         case 5..<11: .morning
         case 11..<18: .day
         case 18..<23: .evening
@@ -153,7 +153,7 @@ enum Daytime {
         }
     }
     var greeting: String {
-        switch self { case .morning: "Guten Morgen"; case .day: "Guten Tag"; case .evening: "Guten Abend"; case .night: "Gute Nacht" }
+        switch self { case .morning: "Guten Morgen"; case .day: "Guten Tag"; case .evening: "Guten Abend"; case .night: "Hallo" }
     }
 }
 
@@ -178,8 +178,9 @@ private struct TodayHeader: View {
 
     private var title: String {
         guard model.selectedDay == .today else { return HeuteText.longDay(model.selectedDay) }
-        guard let first = model.data.profile.name.split(separator: " ").first else { return "\(Daytime.now.greeting)!" }
-        return "\(Daytime.now.greeting), \(first)!"
+        let greeting = Daytime.at(model.clock).greeting
+        guard let first = model.data.profile.name.split(separator: " ").first else { return "\(greeting)!" }
+        return "\(greeting), \(first)!"
     }
 
     private func place(_ now: WeatherService.Current) -> some View {

@@ -54,7 +54,7 @@ struct KomplikationView: View {
     var body: some View {
         switch family {
         case .accessoryCorner: corner
-        case .accessoryInline: Label(inlineText, systemImage: metric.symbol)
+        case .accessoryInline: Label(inlineText, systemImage: metric.symbol).accessibilityLabel("\(metric.label(snapshot)), \(metric.spoken(snapshot))\(targetText.map { ", \($0)" } ?? "")")
         case .accessoryRectangular: KomplikationRechteck(metric: metric, snapshot: snapshot)
         default: KomplikationRund(metric: metric, snapshot: snapshot)
         }
@@ -65,7 +65,7 @@ struct KomplikationView: View {
             .font(.figure(24)).foregroundStyle(Theme.text)
             .widgetCurvesContent()
             .widgetLabel {
-                Gauge(value: min(max(metric.value(snapshot) ?? 0, 0), 100), in: 0...100) { Text(metric.label(snapshot)) }
+                Gauge(value: min(max(metric.value(snapshot) ?? 0, 0), 100), in: 0...100) { Text(metric.title(snapshot)) }
                     .gaugeStyle(.accessoryLinearCapacity).tint(metric.color)
             }
             .accessibilityLabel(metric.label(snapshot))
@@ -73,7 +73,7 @@ struct KomplikationView: View {
     }
 
     private var inlineText: String {
-        let base = "\(metric.label(snapshot)) \(metric.inline(snapshot))"
+        let base = "\(metric.title(snapshot)) \(metric.inline(snapshot))"
         return targetText.map { "\(base) · \($0)" } ?? base
     }
     private var targetText: String? {

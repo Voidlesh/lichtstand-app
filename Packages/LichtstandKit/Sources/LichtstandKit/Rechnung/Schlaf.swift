@@ -140,6 +140,7 @@ struct SleepModel {
 
 enum SleepScore {
     static let good = 85.0, okay = 70.0
+    static func standing(_ score: Double) -> Standing { score >= good ? .good : score >= okay ? .okay : .attention }
 
     /// Tiefschlafziel als Anteil am Bedarf, sinkt zwischen 30 und 70 Jahren.
     static func deepShare(age: Double?, sex: Sex) -> Double {
@@ -205,7 +206,7 @@ enum SleepScore {
 
     static func report(_ night: Night, day: DayContext, need: SleepNeed, debt: Double, tonight: TonightPlan, age: Double?, sex: Sex) -> SleepReport {
         let parts = parts(night, need: need.total, age: age, sex: sex), score = parts.score
-        return SleepReport(score: score, standing: score >= good ? .good : score >= okay ? .okay : .attention, headline: headline(score, parts: parts), parts: parts,
+        return SleepReport(score: score, standing: standing(score), headline: headline(score, parts: parts), parts: parts,
                            asleepMinutes: night.asleep, inBedMinutes: night.inBed, needMinutes: need.total, debtMinutes: debt, napMinutes: day.napMinutes,
                            efficiency: night.efficiency, latencyMinutes: night.latency, awakenings: night.awakenings, stageMinutes: night.stages,
                            bedtime: night.session.start, wakeTime: night.session.end, tonight: tonight)

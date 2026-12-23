@@ -24,7 +24,6 @@ struct KraftView: View {
                 .toolbar { bar; keyboard }
                 .safeAreaInset(edge: .bottom) { if focus == nil { KraftPausenleiste(control: control).padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.s) } }
         }
-        .tint(Theme.accent)
         .interactiveDismissDisabled()
         .sensoryFeedback(.success, trigger: control.restEndedCount)
         .sensoryFeedback(.impact, trigger: control.checkedCount)
@@ -150,7 +149,7 @@ struct KraftView: View {
 
     @ViewBuilder private func sheetContent(_ sheet: KraftSheet) -> some View {
         switch sheet {
-        case .add: UebungsAuswahl(title: "Übungen hinzufügen", allowsMany: true) { control.add($0) }
+        case .add: UebungsAuswahl(title: "Übungen", allowsMany: true) { control.add($0) }
         case .replace(let id):
             UebungsAuswahl(title: "Übung ersetzen", allowsMany: false) { if let exercise = $0.first { control.replaceExercise(in: id, with: exercise) } }
         case .detail(let id): UebungDetailSheet(exerciseID: id)
@@ -294,7 +293,6 @@ struct KraftAbschluss: View {
             .navigationTitle(control.doneSets == 0 ? "Training beenden" : "Geschafft").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zurück") { dismiss() } } }
         }
-        .tint(Theme.accent)
     }
 
     @ViewBuilder private var nothingDone: some View {
@@ -316,7 +314,7 @@ struct KraftAbschluss: View {
         TrainingAbschnitt("Anstrengung") { TrainingAnstrengung(value: $effort).glassCard() }
         TrainingAbschnitt("Ende und Notiz") {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                DatePicker("Ende", selection: $end, in: done.start...max(done.start, openedAt), displayedComponents: [.date, .hourAndMinute]).foregroundStyle(Theme.text)
+                DatePicker("Ende", selection: $end, in: done.start...max(done.start, openedAt), displayedComponents: [.date, .hourAndMinute]).foregroundStyle(Theme.text).tint(Theme.accent)
                 if openedAt.timeIntervalSince(end) > 60 {
                     Text("Das Ende liegt vor jetzt. Ohne eigene Änderung ist es dein letzter abgehakter Satz.").font(.footnote).foregroundStyle(Theme.textSoft)
                 }

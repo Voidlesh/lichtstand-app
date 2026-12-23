@@ -31,7 +31,7 @@ struct EssenMengeView: View {
                 TagebuchZahlFeld(title: "Menge", unit: unit, text: $text)
                 if let slot { MenueFeld(title: "Mahlzeit", selection: slot, options: MealSlot.allCases.map { ($0, $0.name) }) }
             } header: {
-                Text(food.brand ?? "Menge")
+                Text([food.name, food.brand].compactMap { $0 }.joined(separator: " · "))
             }
             .listRowBackground(Theme.card)
             Section("Nährwerte für diese Menge") {
@@ -44,7 +44,7 @@ struct EssenMengeView: View {
             .listRowBackground(Theme.card)
         }
         .lichtForm(Theme.food)
-        .navigationTitle(food.name)
+        .navigationTitle(slot == nil ? "Zutat" : "Menge")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -78,13 +78,13 @@ struct EssenEigenesView: View {
     @State private var serving = ""
 
     init(name: String, save: @escaping (Food) -> Void) {
-        title = "Eigenes Lebensmittel"
+        title = "Lebensmittel"
         self.save = save
         id = nil
         _name = State(initialValue: name)
     }
 
-    init(food: Food, title: String = "Lebensmittel bearbeiten", save: @escaping (Food) -> Void) {
+    init(food: Food, title: String = "Lebensmittel", save: @escaping (Food) -> Void) {
         self.title = title
         self.save = save
         id = food.id

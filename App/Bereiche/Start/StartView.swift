@@ -18,18 +18,16 @@ struct StartView: View {
     init() {}
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            page.frame(maxWidth: .infinity, maxHeight: .infinity)
-            buttons.padding(.horizontal, Theme.Space.xl).padding(.vertical, Theme.Space.l)
-        }
-        .background { backdrop }
+        page
+            .safeAreaBar(edge: .top, spacing: 0) { header }
+            .safeAreaBar(edge: .bottom, spacing: 0) { buttons.padding(.horizontal, Theme.Space.xl).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.l) }
+            .background { backdrop }
     }
 
     /// Himmel zur Begrüßung und zum Abschluss, dazwischen ruhiges Graphit.
     @ViewBuilder private var backdrop: some View {
         switch step {
-        case .welcome, .finish: SkyBackdrop(weather: nil, daytime: .now)
+        case .welcome, .finish: SkyBackdrop(weather: nil, daytime: .at(Date()))
         case .profile: Color.clear.pageBackground(Theme.sleep, strength: 0.26)
         case .health: Color.clear.pageBackground(Theme.food, strength: 0.22)
         }
@@ -67,7 +65,7 @@ struct StartView: View {
 
     private var welcome: some View {
         StartSeite(title: "Willkommen bei Lichtstand", text: "Schlaf, Erholung und Belastung auf einen Blick, berechnet aus Apple Health.") {
-            LightOrb(isMoving: true).frame(width: 184, height: 184).shadow(color: Theme.load.opacity(0.35), radius: 44, y: 18).frame(maxWidth: .infinity).padding(.vertical, Theme.Space.l)
+            LightOrb(isMoving: true).frame(width: 136, height: 136).shadow(color: Theme.load.opacity(0.35), radius: 36, y: 14).frame(maxWidth: .infinity).padding(.vertical, Theme.Space.xs)
         } content: {
             StartPunkt(symbol: "flame.fill", color: Theme.load, title: "Belastung", text: "Wie viel du deinem Körper zumutest.")
             StartPunkt(symbol: "leaf.fill", color: Theme.recovery, title: "Erholung", text: "Wie bereit er heute ist.")

@@ -253,7 +253,8 @@ struct SperrbildschirmView: View {
 
     var body: some View {
         switch family {
-        case .accessoryInline: Label("\(entry.metric.label(entry.stand.today)) \(entry.metric.inline(entry.stand.today))", systemImage: entry.metric.symbol)
+        case .accessoryInline: Label("\(entry.metric.title(entry.stand.today)) \(entry.metric.inline(entry.stand.today))", systemImage: entry.metric.symbol)
+            .accessibilityLabel("\(entry.metric.label(entry.stand.today)), \(entry.metric.spoken(entry.stand.today))")
         case .accessoryRectangular: SperrRechteckView(stand: entry.stand)
         default: SperrRundView(entry: entry)
         }

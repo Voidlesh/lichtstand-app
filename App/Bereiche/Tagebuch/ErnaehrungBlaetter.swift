@@ -41,6 +41,8 @@ struct ErnaehrungMengeAendern: View {
                     } else {
                         Text("Gib eine Menge bis höchstens 5.000 g ein.").foregroundStyle(Theme.textSoft)
                     }
+                } header: {
+                    Text(meal.food.name)
                 }
                 .listRowBackground(Theme.card)
                 Section {
@@ -48,11 +50,12 @@ struct ErnaehrungMengeAendern: View {
                         model.deleteMeal(meal)
                         dismiss()
                     }
+                    .foregroundStyle(Theme.alert).tint(Theme.alert)
                 }
                 .listRowBackground(Theme.card)
             }
             .lichtForm(Theme.food)
-            .navigationTitle(meal.food.name)
+            .navigationTitle("Menge ändern")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }

@@ -98,10 +98,9 @@ struct RoutineEditor: View {
             ScrollView { content.padding(Theme.Space.l) }
                 .scrollDismissesKeyboard(.interactively)
                 .trainingScreen()
-                .navigationTitle(original.name.isEmpty ? "Neue Routine" : "Routine bearbeiten").navigationBarTitleDisplayMode(.inline)
+                .navigationTitle(original.name.isEmpty ? "Neue Routine" : "Routine").navigationBarTitleDisplayMode(.inline)
                 .toolbar { bar; keyboard }
         }
-        .tint(Theme.accent)
         .interactiveDismissDisabled(draft != original)
         .sheet(item: $sheet) { sheet in sheetContent(sheet) }
     }
@@ -189,7 +188,7 @@ struct RoutineEditor: View {
     @ViewBuilder private func sheetContent(_ sheet: KraftSheet) -> some View {
         switch sheet {
         case .add, .finish:
-            UebungsAuswahl(title: "Übungen hinzufügen", allowsMany: true) { list in draft.blocks.append(contentsOf: list.map { model.newBlock(for: $0) }) }
+            UebungsAuswahl(title: "Übungen", allowsMany: true) { list in draft.blocks.append(contentsOf: list.map { model.newBlock(for: $0) }) }
         case .replace(let id):
             UebungsAuswahl(title: "Übung ersetzen", allowsMany: false) { list in
                 guard let exercise = list.first, let i = draft.blocks.firstIndex(where: { $0.id == id }) else { return }
