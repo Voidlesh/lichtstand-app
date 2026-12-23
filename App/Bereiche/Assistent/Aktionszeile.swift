@@ -17,7 +17,7 @@ struct Aktionszeile: View {
                 Text(record.summary).font(.subheadline.weight(.semibold)).foregroundStyle(isPast ? Theme.textSoft : Theme.text)
                     .padding(.top, 2)
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Theme.Space.s) { origin; Spacer(minLength: Theme.Space.s); undoButton }
+                    HStack(spacing: Theme.Space.s) { origin; Spacer(minLength: Theme.Space.s); undoButton }.padding(.vertical, undoInset)
                     VStack(alignment: .leading, spacing: 0) { origin; undoButton }
                 }
                 if let state = record.stateText { Text(state).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
@@ -50,6 +50,9 @@ struct Aktionszeile: View {
             .accessibilityLabel("Rückgängig: \(record.summary)")
         }
     }
+
+    /// Der Knopf ist zum Tippen 44 Punkte hoch, die Zeile soll dadurch nicht auseinanderfallen.
+    private var undoInset: CGFloat { record.canUndo(at: model.clock) ? -Theme.Space.m : 0 }
 
     private var isPast: Bool { record.state != .applied }
 

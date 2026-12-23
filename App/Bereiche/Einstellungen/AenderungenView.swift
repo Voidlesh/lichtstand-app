@@ -29,7 +29,7 @@ struct AenderungenView: View {
             VStack(alignment: .leading, spacing: 10) {
                 PageTitle("Änderungen", subtitle: records.isEmpty ? nil : "Rückgängig geht \(ChangeRecord.undoDays) Tage lang").padding(.bottom, Theme.Space.s)
                 if records.isEmpty {
-                    EmptyNote(symbol: "clock.arrow.circlepath", title: "Noch nichts geändert", text: "Hier steht alles, was der Assistent oder deine KI einträgt.")
+                    EmptyNote(symbol: "arrow.uturn.backward", title: "Noch nichts geändert", text: "Hier steht alles, was der Assistent oder deine KI einträgt.")
                 } else {
                     PillPicker(Filter.allCases, selection: $filter) { $0.name }
                     list(records.filter(filter.includes).sorted { $0.date > $1.date })

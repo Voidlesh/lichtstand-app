@@ -17,13 +17,13 @@ struct AenderungenBeispiel: View {
     }
 
     private func fill() async {
-        let ownAI = ChangeRecord.Source.connection(id: UUID(), name: "Claude"), today = DayKey.today, actions = model.actions
+        let ownAI = ChangeRecord.Source.connection(id: UUID(), name: "Claude"), today = DayKey.today, actions = model.actions, now = model.clock
         model.update(\.changes, recompute: false) { list in
             let old: [(Int, String, String, ChangeRecord.State)] = [
                 (1, "set_plan_status", "Plan „Laufen im Sommer“ gestartet", .declined), (9, "log_meal", "Mittagessen: Linsensuppe, 430 kcal", .expired),
             ]
             for (days, id, summary, state) in old {
-                list.put(ChangeRecord(id: UUID(), date: model.clock.addingTimeInterval(Double(-days) * 86_400), source: ownAI, actionID: id, summary: summary, state: state))
+                list.put(ChangeRecord(id: UUID(), date: now.addingTimeInterval(Double(-days) * 86_400), source: ownAI, actionID: id, summary: summary, state: state))
             }
         }
         _ = await actions.run("log_drink", ["kind": "water", "amount": 300], from: .rules)
