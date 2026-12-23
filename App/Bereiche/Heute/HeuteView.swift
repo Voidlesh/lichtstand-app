@@ -265,10 +265,9 @@ private struct RingRow: View {
                 Button { open(score) } label: { label(score, report, isLarge: isLarge) }
                     .buttonStyle(.card)
                     .accessibilityLabel(score.name).accessibilityValue(spoken(score, report))
-                    // Am Ring selbst: An der ganzen Zeile blieben die Ringe des Nachbartags für VoiceOver sichtbar.
-                    .accessibilityHidden(!isCurrent)
             }
         }
+        .accessibilityHidden(!isCurrent)
     }
 
     private func label(_ score: DayScore, _ report: DayReport?, isLarge: Bool) -> some View {

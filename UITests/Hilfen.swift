@@ -38,7 +38,7 @@ struct Bediener {
     /// Legt einen Schalter in einer Liste um. Getippt wird rechts auf den Schalter, die Beschriftung daneben reagiert nicht.
     func toggle(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
         let target = element(text, in: .switch)
-        guard target.waitForExistence(timeout: 8) || scroll(to: target), target.isHittable || scroll(to: target) else {
+        guard target.waitForExistence(timeout: 8) || scroll(to: target), isFree(target) || scroll(to: target) else {
             XCTFail("Schalter „\(text)“ fehlt", file: file, line: line); return
         }
         target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
@@ -73,9 +73,12 @@ struct Bediener {
     }
 
     func scroll(to target: XCUIElement) -> Bool {
-        for _ in 0..<8 { if target.exists && target.isHittable { return true }; app.swipeUp(velocity: .slow) }
+        for _ in 0..<8 { if isFree(target) { return true }; app.swipeUp(velocity: .slow) }
         return target.exists && target.isHittable
     }
+
+    /// Ganz unten fängt iOS das Tippen für die Home-Geste ab.
+    private func isFree(_ target: XCUIElement) -> Bool { target.exists && target.isHittable && target.frame.maxY < app.frame.maxY - 40 }
 
     /// Ein Bild je Bildschirmhöhe bis zum Seitenende.
     func photograph(_ name: String, pages: Int = 1, in test: XCTestCase) {
