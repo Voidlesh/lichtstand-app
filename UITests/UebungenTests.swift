@@ -59,7 +59,9 @@ final class UebungenTests: XCTestCase {
         user.expect("Trap Bar"); user.settle()
         user.photograph("uebungen-routine", in: self)
         user.tap("Optionen für Ganzkörper A"); user.tap("Bearbeiten")
-        XCTAssertTrue(user.scroll(to: user.element("Trap Bar")), "Die Übung fehlt in der gespeicherten Routine")
+        // Am Namensanfang, sonst träfe auch die Zusammenfassung auf der Routinenkarte dahinter.
+        let row = user.app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Kreuzheben mit der Trap Bar")).firstMatch
+        XCTAssertTrue(user.scroll(to: row), "Die Übung fehlt in der gespeicherten Routine")
     }
 
     func testGrosseSchrift() {
