@@ -334,13 +334,22 @@ private struct VerlaufZeile: View {
     let metric: TrendMetric, series: TrendSeries, range: ClosedRange<Double>?
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// Jüngster Wert. Ist er nicht von heute, steht sein Tag dabei: Der laufende Tag zählt bei Belastung oder Schritten noch nicht mit.
+    private var latest: Text {
+        guard let point = series.points.last else { return Text("Keine Werte") }
+        let value = metric.text(point.value, lower: point.lower)
+        guard point.day != .today else { return Text(value) }
+        let day = point.day == DayKey.today.adding(-1) ? "gestern" : KoerperText.shortDate(point.day)
+        return Text("\(value) \(Text(day).font(.footnote).foregroundStyle(Theme.textSoft))")
+    }
+
     var body: some View {
         HStack(spacing: Theme.Space.m) {
             Image(systemName: metric.symbol).font(.system(size: 15, weight: .medium)).foregroundStyle(metric.color)
                 .frame(width: 32, height: 32).background(metric.color.opacity(0.14), in: .circle).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(metric.shortName).font(.footnote).foregroundStyle(Theme.textSoft).accessibilityLabel(metric.name)
-                Text(series.points.last.map { metric.text($0.value, lower: $0.lower) } ?? "Keine Werte").font(.headline.monospacedDigit())
+                latest.font(.headline.monospacedDigit())
                     .foregroundStyle(series.points.isEmpty ? Theme.textFaint : Theme.text).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
