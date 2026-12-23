@@ -216,7 +216,7 @@ private struct DatenAbschnitt: View {
                 }
             if let message { Text(message).font(.footnote).foregroundStyle(Theme.textSoft) }
         } header: { Text("Export") } footer: {
-            Text(model.data.settings.demoMode ? "Im Demo-Modus gesperrt. Schalte ihn aus, um deine eigenen Daten zu sichern." : "Enthält alles, was du in Lichtstand eingetragen hast, und deine Einstellungen. Die Datei ist nicht verschlüsselt. Dein Claude-Schlüssel ist nie dabei.")
+            Text(exportNote)
         }
         .listRowBackground(Theme.card)
 
@@ -227,11 +227,22 @@ private struct DatenAbschnitt: View {
                 .alert("Alle eigenen Daten löschen?", isPresented: $asksToErase) {
                     Button("Löschen", role: .destructive, action: erase)
                     Button("Abbrechen", role: .cancel) { asksToErase = false }
-                } message: { Text("Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
+                } message: { Text("\(eraseList.dropLast(2)) und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
         } footer: {
             Text("Löscht alles, was Lichtstand gespeichert hat, auch den Claude-Schlüssel. Was in Apple Health steht, bleibt dort.")
         }
         .listRowBackground(Theme.card)
+    }
+
+    private var exportNote: String {
+        if model.data.settings.demoMode { return "Im Demo-Modus gesperrt. Schalte ihn aus, um deine eigenen Daten zu sichern." }
+        let note = "Enthält alles, was du in Lichtstand eingetragen hast, und deine Einstellungen. Die Datei ist nicht verschlüsselt. Dein Claude-Schlüssel ist nie dabei."
+        return model.data.settings.cycle.isOn ? "\(note) \(ZyklusText.exportNote)" : note
+    }
+
+    private var eraseList: String {
+        let cycle = model.data.settings.cycle.isOn || !model.userData.own.cycle.isEmpty ? "Zyklus-Einträge, " : ""
+        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, \(cycle)"
     }
 
     private func switchDemo(_ isOn: Bool) {

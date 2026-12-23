@@ -4,6 +4,8 @@ import SwiftUI
 
 /// Zykluskalender: Monate im Kopf, darunter der gewählte Tag, der Stand und die letzten Zyklen.
 struct ZyklusView: View {
+    /// Im Blatt des Journals ohne „Einstellungen“, dafür müsste erst das Blatt zugehen.
+    var isInSheet = false
     @Environment(AppModel.self) private var model
     @State private var selected = DayKey.today
     @State private var showsSettings = false
@@ -26,15 +28,17 @@ struct ZyklusView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                MehrMenu {
-                    Button("Zyklus einstellen", systemImage: "slider.horizontal.3") { showsSettings = true }
-                    Button("Wie wird geschätzt?", systemImage: "function") { showsMath = true }
-                }
+                if isInSheet { Menu("Mehr", systemImage: "ellipsis") { pageActions } } else { MehrMenu { pageActions } }
             }
         }
         .navigationDestination(isPresented: $showsSettings) { ZyklusEinstellungenView() }
         .navigationDestination(isPresented: $showsMath) { RechnungView.zyklus() }
         .onNewDay { previous in if selected == previous { selected = .today } }
+    }
+
+    @ViewBuilder private var pageActions: some View {
+        Button("Zyklus einstellen", systemImage: "slider.horizontal.3") { showsSettings = true }
+        Button("Wie wird geschätzt?", systemImage: "function") { showsMath = true }
     }
 
     @ViewBuilder private func content(_ report: CycleReport) -> some View {

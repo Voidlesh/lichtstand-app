@@ -23,6 +23,7 @@ public struct CycleReport: Sendable, Equatable {
     public struct Comparison: Sendable, Equatable, Identifiable {
         public var kind: VitalReport.Kind, difference: Double, cycles: Int    // zweite minus erste Hälfte
         public var id: VitalReport.Kind { kind }
+        public init(kind: VitalReport.Kind, difference: Double, cycles: Int) { self.kind = kind; self.difference = difference; self.cycles = cycles }
     }
 
     public var today: DayKey, state: State, marks: [DayKey: CycleMark], foreignOnly: Set<DayKey>
