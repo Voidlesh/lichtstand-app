@@ -32,7 +32,7 @@ Du brauchst einen Mac mit Xcode 26 aus dem App Store, ein iPhone mit iOS 26 samt
 Im Programm „Terminal“ eingeben. Ersetze `deinname` durch einen eigenen Namen aus Kleinbuchstaben; er macht die App bei Apple eindeutig.
 
 ```
-git clone https://github.com/Voidlesh/lichtstand-app.git
+git clone https://github.com/voidorga/lichtstand-app.git
 cd lichtstand-app
 echo "BUNDLE_PREFIX = de.deinname" > Config/Local.xcconfig
 open Lichtstand.xcodeproj
@@ -73,6 +73,11 @@ Ohne eigene Daten: beim ersten Start „Mit Beispieldaten ansehen“ wählen ode
 Die Oberflächentests legen in der App Daten an und löschen sie. Die Startargumente dafür wirken deshalb nur im Simulator, auf einem echten iPhone bricht der Testlauf ab, ohne deine Daten anzufassen.
 
 Die CI prüft bei jedem Pull Request Regeln, Rechenkern, Bau und Bedienung und legt Bilder jeder Ansicht als Artefakte „bilder-…“ ab.
+
+Die Mac-Jobs laufen auf den Maschinen von GitHub. Einzelne Teile lassen sich zusätzlich zu [Blacksmith](https://docs.blacksmith.sh/) geben, damit weniger Jobs auf eine freie Maschine warten. Das geht nur, wenn das Repo einer GitHub-Organisation gehört und dort die Blacksmith-App installiert ist. Bleiben die Jobs trotzdem in der Warteschlange, in der Organisation unter Actions → Runner groups prüfen, ob öffentliche Repos erlaubt sind.
+
+- Einschalten: `gh variable set BLACKSMITH_TEILE --body '["Schrift"]'`
+- Ausschalten, zum Beispiel wenn die Freiminuten verbraucht sind: `gh variable delete BLACKSMITH_TEILE`
 
 ## Fremde Dienste
 

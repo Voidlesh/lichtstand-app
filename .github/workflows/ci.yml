@@ -20,7 +20,8 @@ jobs:
       - run: Scripts/kern.sh
   app:
     name: App, Watch und Widgets (macOS, ${{ matrix.teil }})
-    runs-on: ${{ inputs.mac || 'macos-26' }}
+    # Teile aus der Repo-Variable BLACKSMITH_TEILE laufen bei Blacksmith, alles andere bei GitHub. Ein Start von Hand nimmt immer die Eingabe „mac“.
+    runs-on: ${{ inputs.mac || (contains(fromJSON(vars.BLACKSMITH_TEILE || '[]'), matrix.teil) && 'blacksmith-6vcpu-macos-26') || 'macos-26' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
