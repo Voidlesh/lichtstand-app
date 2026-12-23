@@ -55,7 +55,13 @@ struct ZyklusStandKarte: View {
     var body: some View {
         let words = ZyklusText.state(report, needsAccess: needsAccess)
         if report.state == .empty {
-            EmptyNote(symbol: "calendar", title: words.title, text: words.text)
+            // Ohne Zeichen und linksbündig: So ist die Anleitung schon beim Öffnen unter dem Kalender zu lesen.
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                Text(words.title).font(.headline).foregroundStyle(Theme.text)
+                Text(words.text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+            }
+            .glassCard()
+            .accessibilityElement(children: .combine)
         } else {
             // Der Text steht unter Ring und Titel: Daneben maß SwiftUI die Höhe zu knapp und kürzte mit „…“.
             // Bei sehr großer Schrift steht auch der Titel unter dem Ring.

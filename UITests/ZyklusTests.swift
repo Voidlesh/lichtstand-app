@@ -53,6 +53,15 @@ final class ZyklusTests: XCTestCase {
     func testEintraegeImKalender() {
         let user = Bediener("zyklus")
         user.settle()
+        // Vor dem Eintragen: Danach gibt es womöglich keine Schätzung mehr und damit keinen nächsten Monat.
+        let next = user.app.buttons["Nächster Monat"]
+        if next.isEnabled {
+            next.tap()
+            Thread.sleep(forTimeInterval: 1)
+            user.photograph("zyklus-kalender-naechster-monat", in: self)
+            user.tap("Heute")
+            Thread.sleep(forTimeInterval: 1)
+        }
         user.tap("Zwischenblutung")
         let format = Date.FormatStyle(locale: Locale(identifier: "de_DE")).weekday(.wide).day().month(.wide)
         let yesterday = user.app.buttons[Date.now.addingTimeInterval(-86_400).formatted(format)].firstMatch
@@ -63,12 +72,6 @@ final class ZyklusTests: XCTestCase {
         user.tap("Stärke offen")
         for _ in 0..<3 { user.app.swipeDown() }
         user.photograph("zyklus-kalender-eintraege", in: self)
-        let next = user.app.buttons["Nächster Monat"]
-        if next.isEnabled {
-            next.tap()
-            Thread.sleep(forTimeInterval: 1)
-            user.photograph("zyklus-kalender-naechster-monat", in: self)
-        }
     }
 
     func testEinschaltenEintragenLoeschen() {

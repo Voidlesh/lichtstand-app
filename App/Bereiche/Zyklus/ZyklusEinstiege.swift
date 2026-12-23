@@ -117,13 +117,13 @@ struct ZyklusErklaerung: View {
     private func line(_ kind: VitalReport.Kind) -> String {
         let name = ZyklusText.name(kind)
         let general = switch kind {
-        case .wristTemperature: "ist dann oft höher."
-        case .restingHeartRate: "ist dann oft etwas höher."
-        default: "kann dann niedriger sein."
+        case .wristTemperature: "Die Handgelenktemperatur ist dann oft höher."
+        case .restingHeartRate: "Der Ruhepuls ist dann oft etwas höher."
+        default: "Die Variabilität (HRV) kann dann niedriger sein."
         }
-        guard let own = comparison.first(where: { $0.kind == kind }) else { return "\(name): \(general)" }
+        guard let own = comparison.first(where: { $0.kind == kind }) else { return general }
         let value = ZyklusText.difference(own.difference, kind)
         let fits = value != "kaum Unterschied" && (kind == .hrv ? own.difference < 0 : own.difference > 0)
-        return fits ? "\(name): \(general) Bei dir zuletzt \(value)." : "\(name): bei dir zuletzt \(value) gegenüber der ersten Hälfte."
+        return fits ? "\(general) Bei dir zuletzt \(value)." : "\(name): bei dir zuletzt \(value) gegenüber der ersten Hälfte."
     }
 }
