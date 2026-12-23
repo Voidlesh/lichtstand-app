@@ -103,7 +103,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         (.insights, "journal tagebuch einblick alkohol =wein =bier zusammenhang gewohnheit rauch"),
     ])
     /// „Brust“ allein wäre auch Brusttraining.
-    private static let symptomPhrases = ["auf der brust", "in der brust", "auf meiner brust", "in meiner brust", "keine luft", "kaum luft", "schlecht luft"]
+    static let symptomPhrases = ["auf der brust", "in der brust", "auf meiner brust", "in meiner brust", "keine luft", "kaum luft", "schlecht luft"]
     /// Zählen nur ohne genaueres Thema: „Kalorienziel“ und „Kaffee trinken“ sollen nicht zusätzlich Belastung und Wasser bringen.
     private static let weakStems = list([(.load, "ziel"), (.water, "trink getrunken")])
     private static let weekStems = list([(.week, "woche verandert veranderung vergleich trend")])
@@ -123,18 +123,5 @@ public extension Briefing.Topic {
         case .training: .form
         case .journal: .insights
         }
-    }
-}
-
-/// Nur bei eingeschaltetem Zykluskalender: Was vor allen anderen Antworten kommt.
-public enum CyclePriority: Sendable, Equatable { case symptoms, period }
-
-public extension QuestionTopic {
-    /// Beschwerden gehen jedem anderen Thema vor. `nil`: wie ohne Zyklus weiterfragen.
-    static func cyclePriority(_ text: String) -> CyclePriority? {
-        if topics(in: text) == [.symptoms] { return .symptoms }
-        // Wortanfänge, damit z. B. „Schlafzyklus“ nicht darunter fällt. `words` schreibt „ü“ als „u“.
-        let starts = ["zyklus", "periode", "menstru", "fruchtbar", "eisprung", "verhut", "schwanger"]
-        return words(text).contains { word in starts.contains { word.hasPrefix($0) } } ? .period : nil
     }
 }

@@ -63,7 +63,7 @@ struct ZyklusView: View {
     /// Ohne Zugriff der Knopf, bei verweigertem Schreiben mit wartenden Einträgen der Weg in die Health-App.
     @ViewBuilder private var access: some View {
         let waiting = !model.userData.isDemo && !model.userData.own.cycle.isEmpty
-        if model.cycle.needsAccess || waiting {
+        if model.cycle.needsAccess || (waiting && model.cycle.writeDenied) {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 Text(model.cycle.needsAccess ? (waiting ? ZyklusText.localOnly : ZyklusText.notAsked) : ZyklusText.denied)
                     .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)

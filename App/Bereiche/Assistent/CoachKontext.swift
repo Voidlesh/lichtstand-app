@@ -21,7 +21,6 @@ enum CoachKontext {
     static func text(_ model: AppModel, size: Size) -> String {
         var parts: [String] = ["Heute ist \(KoerperText.weekdayDate(.today))."]
         if model.data.settings.demoMode { parts.append("Die Werte sind Beispieldaten.") }
-        if let rule = RegelCoach.extraRule(model) { parts.append(rule) }
         parts.append(profile(model))
         if let report = model.today {
             parts.append(contentsOf: today(report, size: size))

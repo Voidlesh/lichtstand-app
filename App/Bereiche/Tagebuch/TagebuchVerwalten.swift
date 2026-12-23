@@ -8,7 +8,7 @@ struct TagebuchVerwaltenView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showNew = false
     @State private var pendingDelete: JournalTag?
-    @State private var showCycle = false
+    @State private var showsPeriods = false
 
     var body: some View {
         NavigationStack {
@@ -32,7 +32,7 @@ struct TagebuchVerwaltenView: View {
                 }
                 .listRowBackground(Theme.card)
                 Section {
-                    Button("Zykluskalender", systemImage: "calendar") { showCycle = true }
+                    Button("Zykluskalender", systemImage: "calendar") { showsPeriods = true }
                 }
                 .listRowBackground(Theme.card)
             }
@@ -42,7 +42,7 @@ struct TagebuchVerwaltenView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
             .sheet(isPresented: $showNew) { TagebuchNeuView() }
-            .sheet(isPresented: $showCycle) { ZyklusBlatt() }
+            .sheet(isPresented: $showsPeriods) { ZyklusBlatt() }
             .confirmationDialog("Eintrag löschen?", isPresented: deleteShown, titleVisibility: .visible, presenting: pendingDelete) { tag in
                 Button("„\(tag.name)“ löschen", role: .destructive) { delete(tag) }
             } message: { _ in

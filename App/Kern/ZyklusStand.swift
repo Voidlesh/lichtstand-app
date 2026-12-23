@@ -8,6 +8,8 @@ import Observation
 final class ZyklusStand {
     fileprivate(set) var report: CycleReport?            // nil = ausgeschaltet
     fileprivate(set) var needsAccess = false
+    /// Apple Health hat das Sichern abgelehnt.
+    fileprivate(set) var writeDenied = false
     fileprivate(set) var isLoaded = false
     fileprivate(set) var problem: String?
     @ObservationIgnored fileprivate var values = CycleData()   // aus Apple Health
@@ -16,7 +18,7 @@ final class ZyklusStand {
     @ObservationIgnored fileprivate var corrected: Set<DayKey> = []
 
     func forget() {
-        values = CycleData(); report = nil; problem = nil; isLoaded = false; needsAccess = false; corrected = []
+        values = CycleData(); report = nil; problem = nil; isLoaded = false; needsAccess = false; writeDenied = false; corrected = []
     }
 
     #if DEBUG
@@ -98,16 +100,18 @@ extension AppModel {
         var ticket = cache.ticket
         await CycleHandover.run(health, pending: { data.settings.cycle.isOn && !userData.isDemo ? userData.own.cycle : [] }) { step in
             switch step {
-            case .unreadable(let error):
-                if reports { reportCycle(error, isDeletion: false) }
+            case .unreadable(let entry, let error):
+                if reports { reportCycle(error, isDeletion: entry.mark == nil, isKept: true) }
             case .writing: ticket = cache.beginWrite()
             case .saved(let entry, var before):
                 cache.endWrite(ticket) { _ in }              // macht laufende Ladevorgänge ungültig
                 if cache.isCurrent(ticket) { before.apply(entry); cycle.values = before; cycle.isLoaded = true; cycle.problem = nil }
+                cycle.writeDenied = false
                 changeUserData { $0.handedOver(entry) }
                 refreshCycle()
             case .failed(let entry, let error):
                 cache.endWrite(ticket, nil)
+                if case HealthProblem.writeDenied = error { cycle.writeDenied = true }
                 // Löschen misslungen: Der Eintrag erscheint wieder.
                 if entry.mark == nil { changeUserData { $0.handedOver(entry) } }
                 refreshCycle()
@@ -116,9 +120,11 @@ extension AppModel {
         }
     }
 
-    private func reportCycle(_ error: Error, isDeletion: Bool) {
+    /// `isKept`: Der Löschauftrag bleibt liegen und folgt später.
+    private func reportCycle(_ error: Error, isDeletion: Bool, isKept: Bool = false) {
         if case HealthProblem.notAsked = error { return }
-        if isDeletion { notice = "Der Eintrag ließ sich nicht löschen: \(error.localizedDescription)" }
+        if isDeletion, isKept { notice = "Der Eintrag ist noch in Apple Health. Lichtstand löscht ihn, sobald sich die Daten dort lesen lassen." }
+        else if isDeletion { notice = "Der Eintrag ließ sich nicht löschen: \(error.localizedDescription)" }
         else { reportUnsynced("Der Eintrag", error) }
     }
 }

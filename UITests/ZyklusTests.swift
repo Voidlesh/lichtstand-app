@@ -30,6 +30,11 @@ final class ZyklusTests: XCTestCase {
         }
     }
 
+    /// Auffällige Zykluswerte ändern nichts am Text für ein Sprachmodell.
+    func testKanarie() {
+        Bediener("kanarie").expect("Kanarie: sauber", timeout: 40)
+    }
+
     func testAusBleibtUnsichtbar() {
         for screen in ["heute", "tagebuch", "koerper"] {
             let user = Bediener(screen)

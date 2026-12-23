@@ -130,7 +130,7 @@ enum ClaudeCoach {
         } catch { throw readable(error) }
     }
 
-    private static func body(_ question: String, context: String, history: [CoachRunde], model: ClaudeModell, key: String) throws -> URLRequest {
+    static func body(_ question: String, context: String, history: [CoachRunde], model: ClaudeModell, key: String) throws -> URLRequest {
         var messages: [[String: Any]] = []
         for round in history {
             messages.append(["role": "user", "content": round.question])

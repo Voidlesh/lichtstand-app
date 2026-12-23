@@ -186,12 +186,14 @@ public enum CycleModel {
     }
 
     /// Welche Tage in Apple Health neu zu schreiben sind: der Eintrag selbst und eigene Tage, deren „erster Tag“ sich ändert.
-    public static func writes(_ entry: CycleEntry, in data: CycleData) -> [CycleWrite] {
+    public static func writes(_ entry: CycleEntry, in data: CycleData, today: DayKey = .today) -> [CycleWrite] {
         let changed = data.applying([entry])
         let before = Set(periodStarts(data.marks)), after = Set(periodStarts(changed.marks))
-        var writes = [CycleWrite(day: entry.day, mark: entry.mark, startsPeriod: after.contains(entry.day))]
+        // Am Rand des Ladefensters bleibt ein gespeichertes Merkmal, wie es ist.
+        let own = isSettled(entry.day, today: today) ? after.contains(entry.day) : data.ownStarts[entry.day] ?? after.contains(entry.day)
+        var writes = [CycleWrite(day: entry.day, mark: entry.mark, startsPeriod: own)]
         // Verglichen wird mit dem, was in Apple Health steht, sonst mit dem Stand vor diesem Eintrag.
-        for (day, mark) in changed.own where day != entry.day && mark.isPeriod && (data.ownStarts[day] ?? before.contains(day)) != after.contains(day) {
+        for (day, mark) in changed.own where day != entry.day && mark.isPeriod && isSettled(day, today: today) && (data.ownStarts[day] ?? before.contains(day)) != after.contains(day) {
             writes.append(CycleWrite(day: day, mark: mark, startsPeriod: after.contains(day)))
         }
         return writes.sorted { $0.day < $1.day }

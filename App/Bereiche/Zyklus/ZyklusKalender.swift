@@ -32,8 +32,10 @@ struct ZyklusKalender: View {
 
     /// Zwölf Monate zurück, mit älteren Einträgen bis 24, nach vorn bis zum Ende der Spanne.
     private var months: [DayKey] {
+        // Nie weiter zurück als geladen wird: Ältere Einträge verschwänden beim nächsten Laden.
+        let loaded = Self.next(Self.month(of: report.today.adding(-CycleModel.history)), by: 1)
         var first = Self.next(current, by: -12)
-        if let oldest = report.marks.keys.min(), oldest < first { first = max(Self.month(of: oldest), Self.next(current, by: -24)) }
+        if let oldest = report.marks.keys.min(), oldest < first { first = max(Self.month(of: oldest), loaded) }
         let last = report.estimate.map { max(Self.month(of: $0.latest), current) } ?? current
         var months = [first]
         while let latest = months.last, latest < last { months.append(Self.next(latest, by: 1)) }
@@ -208,7 +210,7 @@ private struct ZyklusTag: View {
     private var numberColor: Color { isToday ? Theme.today : isFuture && !isPlanned ? Theme.textFaint : Theme.text }
 
     var body: some View {
-        Button(action: select) {
+        Button { if !isFuture { select() } } label: {
             VStack(spacing: 6) {
                 Text("\(day.day)").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(numberColor)
                     .lineLimit(1).minimumScaleFactor(0.5)

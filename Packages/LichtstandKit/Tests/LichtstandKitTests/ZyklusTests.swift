@@ -129,16 +129,16 @@ import Testing
 
     @Test func schreiben() {
         var data = CycleData(own: [day(10, 6): .medium, day(11, 6): .medium])
-        #expect(CycleModel.writes(CycleEntry(day: day(9, 6), mark: .light), in: data)
+        #expect(CycleModel.writes(CycleEntry(day: day(9, 6), mark: .light), in: data, today: day(30, 6))
             == [CycleWrite(day: day(9, 6), mark: .light, startsPeriod: true), CycleWrite(day: day(10, 6), mark: .medium, startsPeriod: false)])
         data.own[day(9, 6)] = .light
-        #expect(CycleModel.writes(CycleEntry(day: day(9, 6), mark: nil), in: data)
+        #expect(CycleModel.writes(CycleEntry(day: day(9, 6), mark: nil), in: data, today: day(30, 6))
             == [CycleWrite(day: day(9, 6), mark: nil, startsPeriod: false), CycleWrite(day: day(10, 6), mark: .medium, startsPeriod: true)])
         let foreign = CycleData(other: [day(9, 6): .medium])
-        #expect(CycleModel.writes(CycleEntry(day: day(10, 6), mark: .medium), in: foreign)
+        #expect(CycleModel.writes(CycleEntry(day: day(10, 6), mark: .medium), in: foreign, today: day(30, 6))
             == [CycleWrite(day: day(10, 6), mark: .medium, startsPeriod: false)])
         let own = CycleData(own: [day(10, 6): .medium])
-        #expect(CycleModel.writes(CycleEntry(day: day(1, 6), mark: .medium), in: own)
+        #expect(CycleModel.writes(CycleEntry(day: day(1, 6), mark: .medium), in: own, today: day(30, 6))
             == [CycleWrite(day: day(1, 6), mark: .medium, startsPeriod: true), CycleWrite(day: day(10, 6), mark: .medium, startsPeriod: false)])
     }
 
@@ -243,12 +243,12 @@ import Testing
 private actor FakeHealth: CycleStore {
     struct Broken: Error {}
     var own: [DayKey: CycleMark] = [:], starts: [DayKey: Bool] = [:], other: [DayKey: CycleMark] = [:]
-    var failsToRead = false, failsToDelete = false
+    var failsToRead = false, failsToDelete = false, failsToWrite = false
     var batches: [[CycleWrite]] = []
     var onSave: (@Sendable () async -> Void)?
 
     func set(own: [DayKey: CycleMark] = [:], starts: [DayKey: Bool] = [:], other: [DayKey: CycleMark] = [:]) { self.own = own; self.starts = starts; self.other = other }
-    func fail(read: Bool = false, delete: Bool = false) { failsToRead = read; failsToDelete = delete }
+    func fail(read: Bool = false, delete: Bool = false, write: Bool = false) { failsToRead = read; failsToDelete = delete; failsToWrite = write }
     func whenSaving(_ action: @escaping @Sendable () async -> Void) { onSave = action }
 
     func loadCycle(days: Int) async throws -> CycleData {
@@ -258,6 +258,7 @@ private actor FakeHealth: CycleStore {
 
     func saveCycle(_ writes: [CycleWrite]) async throws {
         if let onSave { self.onSave = nil; await onSave() }
+        if failsToWrite { throw Broken() }
         if failsToDelete, writes.contains(where: { $0.mark == nil }) { throw Broken() }
         batches.append(writes)
         for write in writes { own[write.day] = write.mark; starts[write.day] = write.mark?.isPeriod == true ? write.startsPeriod : nil }
@@ -269,9 +270,10 @@ private actor FakeHealth: CycleStore {
     var entries: [CycleEntry]
     var unreadable = 0, failed: [CycleEntry] = [], isAllowed = true
     init(_ entries: [CycleEntry]) { self.entries = entries }
+    static let today = DayKey(year: 2026, month: 6, day: 30)
 
     func run(_ health: FakeHealth) async {
-        await CycleHandover.run(health, pending: { isAllowed ? entries : [] }) { step in
+        await CycleHandover.run(health, today: Queue.today, pending: { isAllowed ? entries : [] }) { step in
             switch step {
             case .unreadable: unreadable += 1
             case .writing: break
@@ -373,11 +375,26 @@ private actor FakeHealth: CycleStore {
         let health = FakeHealth()
         await health.set(own: [day(12): .medium], starts: [day(12): true], other: [day(11): .medium])
         var done: Set<DayKey> = []
-        await CycleHandover.correct(health, done: &done, allowed: { true })
+        await CycleHandover.correct(health, today: Queue.today, done: &done, allowed: { true })
         #expect(await health.starts == [day(12): false])
         await health.set(own: [day(12): .medium], starts: [day(12): true], other: [day(11): .medium])
-        await CycleHandover.correct(health, done: &done, allowed: { true })
+        await CycleHandover.correct(health, today: Queue.today, done: &done, allowed: { true })
         #expect(await health.batches.count == 1)
+    }
+}
+
+extension ZyklusHealthTests {
+    /// Scheitert das Neuschreiben, gilt der Tag nicht als erledigt.
+    @MainActor @Test func abgleichVersuchtEsErneut() async {
+        let health = FakeHealth(), today = Queue.today, start = today.adding(-10)
+        await health.set(own: [start: .light], starts: [start: false])
+        await health.fail(write: true)
+        var done: Set<DayKey> = []
+        await CycleHandover.correct(health, today: today, done: &done, allowed: { true })
+        #expect(done.isEmpty)
+        await health.fail()
+        await CycleHandover.correct(health, today: today, done: &done, allowed: { true })
+        #expect(done == [start])
     }
 }
 
@@ -432,5 +449,68 @@ private actor FakeHealth: CycleStore {
 
     @Test(arguments: ["Wie war mein Schlafzyklus?", "Wie erholt bin ich?"]) func normaleFrage(text: String) {
         #expect(QuestionTopic.cyclePriority(text) == nil)
+    }
+}
+
+@Suite struct ZyklusRundeZweiTests {
+    private let cycleWords = ["Periode", "Zyklus", "schwanger", "Menstruation", "Eisprung"]
+
+    /// Jedes Beschwerdewort, gemischt mit mehreren Zykluswörtern, führt zum Notruf.
+    @Test func jedesBeschwerdewortGewinnt() {
+        let symptoms = QuestionTopic.stems.filter { $0.topic == .symptoms }.map(\.text)
+            + QuestionTopic.symptomPhrases + QuestionTopic.emergencyParts + QuestionTopic.emergencyPhrases + ["taub"]
+        #expect(symptoms.count > 40)
+        for symptom in symptoms {
+            for word in cycleWords {
+                for text in ["\(word) und \(symptom)", "\(symptom) bei \(word)"] {
+                    #expect(QuestionTopic.cyclePriority(text) == .symptoms, "\(text)")
+                }
+            }
+        }
+    }
+
+    @Test(arguments: [
+        "Ich habe meine Periode und kann kaum atmen", "Bei der Periode wird mir schwarz vor Augen",
+        "Periode und ich kriege schwer Luft", "Ich kann nicht atmen, Zyklustag 2", "Während der Periode umgekippt",
+        "In der Periode kollabiert", "Ich bin schwanger und blute stark", "Schwanger und mein Arm ist taub",
+        "Schwanger und ich kann nicht sprechen", "Krämpfe bei der Periode",
+    ]) func saetzeAusDerPruefung(text: String) {
+        #expect(QuestionTopic.cyclePriority(text) == .symptoms)
+    }
+
+    /// Was keine Liste kennt, fängt der Schlusssatz.
+    @Test func zyklusAntwortNenntDenNotruf() {
+        #expect(CyclePriority.periodAnswer.hasSuffix("Bei starken Beschwerden ruf die 112."))
+        #expect(QuestionTopic.cyclePriority("Wann kommt meine Periode?") == .period)
+    }
+
+    /// Vier Jahre regelmäßige Einträge, das Ladefenster wandert über mehr als zwei Jahre: nie wird ein Merkmal geändert.
+    @Test func wanderndesFensterAendertNichts() {
+        let first = DayKey(year: 2024, month: 1, day: 1)
+        var own: [DayKey: CycleMark] = [:], starts: [DayKey: Bool] = [:]
+        for cycle in 0..<52 {
+            for offset in 0..<5 {
+                let day = first.adding(cycle * 28 + offset)
+                own[day] = .medium; starts[day] = offset == 0
+            }
+        }
+        for step in 0...800 {
+            let today = first.adding(CycleModel.history + step), oldest = today.adding(-CycleModel.history)
+            let seen = own.filter { $0.key >= oldest && $0.key <= today }
+            let data = CycleData(own: seen, ownStarts: starts.filter { seen[$0.key] != nil })
+            #expect(CycleModel.corrections(data, today: today).isEmpty, "Schritt \(step)")
+            let entry = CycleEntry(day: today, mark: .spotting)
+            #expect(CycleModel.writes(entry, in: data, today: today).map(\.day) == [today], "Schritt \(step)")
+        }
+    }
+
+    @Test func nachtragAmFensterrandBehaeltDasMerkmal() {
+        let today = DayKey(year: 2026, month: 6, day: 30), edge = today.adding(20 - CycleModel.history)
+        let data = CycleData(own: [edge: .light], ownStarts: [edge: false])
+        #expect(CycleModel.writes(CycleEntry(day: edge, mark: .heavy), in: data, today: today) == [CycleWrite(day: edge, mark: .heavy, startsPeriod: false)])
+        #expect(CycleModel.corrections(data, today: today).isEmpty)
+        // Dahinter wird berichtigt.
+        let later = today.adding(-100), wrong = CycleData(own: [later: .light], ownStarts: [later: false])
+        #expect(CycleModel.corrections(wrong, today: today).map(\.startsPeriod) == [true])
     }
 }

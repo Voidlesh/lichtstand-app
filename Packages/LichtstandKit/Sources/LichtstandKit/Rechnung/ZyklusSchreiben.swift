@@ -18,6 +18,11 @@ public protocol CycleStore: Sendable {
 
 public extension CycleModel {
     static let history = 730
+    /// Am Anfang des Ladefensters fehlt, was davor lag: Ein Folgetag sähe wie ein neuer Beginn aus.
+    static let unsure = 60
+
+    /// Ob für diesen Tag sicher genug ist, ob er eine Periode beginnt.
+    static func isSettled(_ day: DayKey, today: DayKey) -> Bool { day >= today.adding(unsure - history) }
 
     /// Mittags, heute aber nie in der Zukunft: Sonst fehlte der Eintrag beim Lesen bis 12 Uhr.
     static func writeDate(for day: DayKey, now: Date, calendar: Calendar = .current) -> Date {
@@ -50,10 +55,10 @@ public extension CycleModel {
     }
 
     /// Eigene Tage, deren Merkmal in Apple Health nicht mehr stimmt, z. B. weil eine andere App einen früheren Tag ergänzt hat.
-    static func corrections(_ data: CycleData) -> [CycleWrite] {
+    static func corrections(_ data: CycleData, today: DayKey = .today) -> [CycleWrite] {
         let starts = Set(periodStarts(data.marks))
         return data.own.compactMap { day, mark in
-            guard mark.isPeriod, let stored = data.ownStarts[day], stored != starts.contains(day) else { return nil }
+            guard mark.isPeriod, isSettled(day, today: today), let stored = data.ownStarts[day], stored != starts.contains(day) else { return nil }
             return CycleWrite(day: day, mark: mark, startsPeriod: starts.contains(day))
         }
         .sorted { $0.day < $1.day }
@@ -64,7 +69,7 @@ public extension CycleModel {
 @MainActor
 public enum CycleHandover {
     public enum Step {
-        case unreadable(any Error)
+        case unreadable(CycleEntry, any Error)
         case writing
         case saved(CycleEntry, before: CycleData)
         case failed(CycleEntry, any Error)
@@ -73,26 +78,26 @@ public enum CycleHandover {
     /// Vor jedem Eintrag wird frisch geladen; ohne gelesene Werte wird nichts geschrieben.
     /// `pending` liefert, was jetzt noch offen ist, und nichts mehr, sobald nicht geschrieben werden darf.
     /// Nach `saved` muss der Eintrag dort fehlen.
-    public static func run(_ store: some CycleStore, pending: () -> [CycleEntry], report: (Step) -> Void) async {
+    public static func run(_ store: some CycleStore, today: DayKey = .today, pending: () -> [CycleEntry], report: (Step) -> Void) async {
         var failed: Set<CycleEntry> = []
         while let entry = pending().first(where: { !failed.contains($0) }) {
             let data: CycleData
-            do { data = try await store.loadCycle(days: CycleModel.history) } catch { report(.unreadable(error)); return }
+            do { data = try await store.loadCycle(days: CycleModel.history) } catch { report(.unreadable(entry, error)); return }
             // Während des Ladens geändert, gelöscht oder ausgeschaltet: neu ansehen.
             guard pending().contains(entry) else { continue }
             report(.writing)
-            do { try await store.saveCycle(CycleModel.writes(entry, in: data)) }
+            do { try await store.saveCycle(CycleModel.writes(entry, in: data, today: today)) }
             catch { failed.insert(entry); report(.failed(entry, error)); continue }
             report(.saved(entry, before: data))
         }
     }
 
-    /// Schreibt veraltete Merkmale neu, je Tag höchstens einmal: Hielte Apple Health sie nicht, liefe es sonst im Kreis.
-    public static func correct(_ store: some CycleStore, done: inout Set<DayKey>, allowed: () -> Bool) async {
+    /// Schreibt veraltete Merkmale neu. Gelungen heißt je Tag höchstens einmal je App-Lauf, sonst liefe es im Kreis,
+    /// falls Apple Health das Merkmal nicht behält. Gescheitert folgt beim nächsten Laden ein neuer Versuch.
+    public static func correct(_ store: some CycleStore, today: DayKey = .today, done: inout Set<DayKey>, allowed: () -> Bool) async {
         guard allowed(), let data = try? await store.loadCycle(days: CycleModel.history), allowed() else { return }
-        let writes = CycleModel.corrections(data).filter { !done.contains($0.day) }
-        guard !writes.isEmpty else { return }
+        let writes = CycleModel.corrections(data, today: today).filter { !done.contains($0.day) }
+        guard !writes.isEmpty, (try? await store.saveCycle(writes)) != nil else { return }
         done.formUnion(writes.map(\.day))
-        try? await store.saveCycle(writes)
     }
 }

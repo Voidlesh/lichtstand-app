@@ -11,7 +11,7 @@ struct RegelAntwort {
 /// Frei getippte Fragen und Rückfragen zu Hinweisen. Welche Themen gemeint sind, entscheidet `QuestionTopic`.
 extension RegelCoach {
     static func answer(_ text: String, model: AppModel) -> RegelAntwort {
-        if let first = priorityAnswer(text, model: model) { return first }
+        if let first = priorityAnswer(ownWords(text, model: model), isOn: model.data.settings.cycle.isOn) { return first }
         if let fixed = CoachFrage.allCases.first(where: { $0.title(model) == text }) { return RegelAntwort(text: answer(fixed, model: model)) }
         if let hint = hint(in: text, model: model) { return RegelAntwort(text: section(hint.topic, on: hint.day, model: model)) }
         let topics = QuestionTopic.topics(in: text)
@@ -26,6 +26,12 @@ extension RegelCoach {
             if !sections.contains(section) { sections.append(section) }
         }
         return RegelAntwort(text: sections.joined(separator: "\n\n"))
+    }
+
+    /// Ohne unsere eigenen Hinweistexte: Die einer Rückfrage hat niemand selbst geschrieben.
+    private static func ownWords(_ text: String, model: AppModel) -> String {
+        let hints = model.output.days.values.flatMap(\.briefings) + [model.todayTrainingHint].compactMap { $0 }
+        return hints.reduce(text) { $0.replacingOccurrences(of: $1.title, with: "").replacingOccurrences(of: $1.text, with: "") }
     }
 
     /// Hinweis, dessen Text die Frage mitbringt, samt seinem Tag. Gleicht er dem eines anderen Tages, zählt das genannte Datum.

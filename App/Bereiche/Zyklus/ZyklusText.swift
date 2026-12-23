@@ -9,13 +9,13 @@ enum ZyklusText {
     static let localOnly = "Deine Einträge liegen nur in Lichtstand. Mit deiner Erlaubnis kommen sie nach Apple Health."
     static let notAsked = "Mit deiner Erlaubnis liest Lichtstand Einträge aus Apple Health und sichert neue dort."
     static let denied = "Deine Einträge liegen noch nicht in Apple Health. Erlaube es Lichtstand in der Health-App: Profilbild antippen, dann „Apps“ und „Lichtstand“."
-    static let offNote = "Ausschalten blendet den Zyklus überall aus. Gelöscht wird dabei nichts, weder in Apple Health noch in Lichtstand."
+    static let offNote = "Ausschalten blendet den Zyklus überall aus. Gelöscht wird dabei nichts, weder in Apple Health noch in Lichtstand. Was noch nicht in Apple Health liegt, steht auf deinem iPhone und in dessen Sicherung, auch bei iCloud."
     static let estimateNote = "Schalte das aus, wenn du hormonell verhütest, schwanger bist oder stillst. Dann passt die Schätzung nicht. Steht es in Apple Health, pausiert sie von selbst. Eine Spirale erkennt Lichtstand nicht, schalte dann selbst aus. Zur Verhütung eignet sich die Schätzung nicht."
     static let exportNote = "Zyklusdaten aus Apple Health sind nicht dabei, nur Einträge, die dort noch fehlen."
 
     static let intro = "Trage deine Periode ein und sieh, wann die nächste ungefähr beginnt. Du siehst auch, wie sich Temperatur, Puls und Herzfrequenzvariabilität in deinem Zyklus ändern."
     static let points = [
-        "Einträge liegen in Apple Health. Lichtstand liest dort auch Einträge anderer Apps. Was dort noch fehlt, liegt auf deinem iPhone und in dessen Sicherung.",
+        "Einträge liegen in Apple Health. Lichtstand liest dort auch Einträge anderer Apps. Was dort noch fehlt, liegt auf deinem iPhone und in dessen Sicherung, auch bei iCloud.",
         "Apple Health fragt dich gleich nach Periode, Zwischenblutung, Schwangerschaft, Stillzeit und Verhütung. Die letzten drei braucht Lichtstand nur, um dann nichts zu schätzen.",
         "Der Coach bekommt nichts davon, außer du schreibst es ihm selbst. Widgets, Mitteilungen und Uhr zeigen nichts vom Zyklus.",
         "Alles ist eine Schätzung. Sie eignet sich nicht zur Verhütung und ersetzt keine ärztliche Untersuchung.",
@@ -102,7 +102,7 @@ enum ZyklusText {
         case .collecting(let missing):
             // Zu lange Zyklen sind eingetragen, zählen aber nicht: „nachtragen“ hülfe dann nicht.
             if report.cycles.contains(where: { $0.use == .tooLong }) {
-                return ("Noch keine Schätzung", "Zyklen über 60 Tage zählt Lichtstand nicht. Für eine Schätzung braucht es drei kürzere abgeschlossene Zyklen.")
+                return ("Noch keine Schätzung", "Zyklen über 60 Tage zählt Lichtstand nicht. Für eine Schätzung braucht es drei kürzere abgeschlossene Zyklen. Fehlt ein Eintrag dazwischen, trage ihn nach.")
             }
             let rest = missing == 1 ? "Es fehlt noch einer." : "Es fehlen noch \(missing == 2 ? "zwei" : "drei")."
             return ("Noch keine Schätzung", "Dafür braucht Lichtstand drei abgeschlossene Zyklen. \(rest) Du kannst frühere Perioden im Kalender nachtragen.")
@@ -133,7 +133,7 @@ enum ZyklusText {
         case .late: return "Später als geschätzt"
         case .paused, .stale: return "Schätzung pausiert"
         case .estimated(let estimate):
-            let next = report.today >= estimate.earliest ? "Periode etwa bis \(shortDate(estimate.latest))" : "Periode ab etwa \(shortDate(estimate.earliest))"
+            let next = report.today >= estimate.earliest ? "Beginn etwa bis \(shortDate(estimate.latest))" : "Periode ab etwa \(shortDate(estimate.earliest))"
             return [number.map { glued("Tag \($0)") }, next].compactMap { $0 }.joined(separator: " · ")
         case .off, .collecting, .irregular: return number.map { "Tag \($0)" } ?? "Noch keine Einträge"
         }
