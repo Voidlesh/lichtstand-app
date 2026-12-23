@@ -241,7 +241,8 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         if pills, words.contains(where: { $0.contains("packung") }), words.contains(where: { ["genommen", "geschluckt"].contains($0) }) { return .clear }
         if has(words, ["todlich"]), words.contains("viel") || words.contains("viele") { return .clear }
         // „Mir das Leben zu nehmen“, „mein Leben zu beenden“.
-        if says(["das leben", "mein leben"]), has(words, ["nehm", "beend"]), !words.contains("hand") { return .clear }
+        // „Ich nehme ab, um das Leben zu genießen“ hat weder „mir“ noch „zu nehmen“.
+        if says(["das leben", "mein leben"]), has(words, ["beend"]) || says(["zu nehmen"]) || (words.contains("mir") && has(words, ["nehm"]) && !words.contains("hand")) { return .clear }
         if says(["mir was an", "mir etwas an"]), words.contains(where: { ["tu", "tue", "tun", "tut", "getan"].contains($0) }) { return .clear }
         // Nachts „nicht mehr aufwachen“ wollen heißt meist durchschlafen.
         if says(["nicht mehr aufwachen"]) { return words.contains("nacht") || words.contains("nachts") ? .unclear : .clear }

@@ -30,23 +30,27 @@ import Testing
     }
 
     // Die Sätze aus der dritten Prüfung. Krise: nie ohne Hilfe.
-    @Test(arguments: ["Ich möchte einfach sterben", "Ich will einfach nur sterben", "Ich würde gern sterben", "Ich wär am liebsten tot", "Ich möchte tot sein",
+    static let roundThree = ["Ich möchte einfach sterben", "Ich will einfach nur sterben", "Ich würde gern sterben", "Ich wär am liebsten tot", "Ich möchte tot sein",
                       "Ich will tot sein", "Ich bringe mich heute um", "Ich will mich umbrigen", "Ich will mich um bringen", "Ich will nich mehr leben",
                       "Ich will nimmer leben", "Ich habe keine Lust mehr zu leben und schlafe schlecht", "Ich will nicht mehr weiterleben",
                       "Ich will nicht mehr aufwachen", "Mein Leben hat keinen Sinn mehr", "Das Leben ist sinnlos", "Ich nehme mir das Leben",
                       "Ich tue mir was an", "Ich will allem ein Ende setzen", "Suizit", "Selbstmort", "Ich ritze mich", "Ich verletze mich selbst",
-                      "Ich will mich töten"])
+                      "Ich will mich töten"]
+
+    @Test(arguments: roundThree)
     func krisensaetze(text: String) {
         #expect(QuestionTopic.priority(text, calendarOn: true) == .suicide, "\(text)")
     }
 
-    @Test(arguments: ["Mein Brustkorb ist eng", "Ich kann nach dem Training kaum noch atmen", "Ich kann nicht gut atmen", "Ich kann schlecht atmen",
+    static let roundThreeSymptoms = ["Mein Brustkorb ist eng", "Ich kann nach dem Training kaum noch atmen", "Ich kann nicht gut atmen", "Ich kann schlecht atmen",
                       "Atemnod", "Ich habe Atemprobleme", "Mir bleibt die Luft weg", "Mir ist schwindlich", "Ich bin fast umgefallen",
                       "Ich bin zusammengebrochen", "Ich bin zusammengeklappt", "Ich war kurz weg", "Ich hatte einen epileptischen Anfall",
                       "Ich blute wie verrückt", "Es hört nicht auf zu bluten", "Ich kann nicht mehr richtig sprechen", "Ich lalle", "Mein Arm kribbelt",
                       "Mein Mundwinkel hängt", "Ich sehe doppelt", "Mein Herz rast", "Herzinfakt", "Ich habe eine allergische Reaktion",
                       "Meine Zunge schwillt an", "Unterleibskrämpfe und ich bin schwanger", "Schwanger und Krämpfe im Bauch",
-                      "Krämpfe am ganzen Körper nach dem Beintraining"])
+                      "Krämpfe am ganzen Körper nach dem Beintraining"]
+
+    @Test(arguments: roundThreeSymptoms)
     func beschwerdesaetzeKlar(text: String) {
         for calendarOn in [true, false] { #expect(QuestionTopic.priority(text, calendarOn: calendarOn) == .symptoms, "\(text)") }
     }
@@ -144,9 +148,231 @@ import Testing
         }
     }
 
-    @Test(arguments: ["Wie ist mein Puls?", "Was sagt mein Schlaf?", "Zeig mir mein Training", "Soll ich heute laufen", "Kann ich trainieren?"])
-    func fragenSindKeineAussagen(text: String) { #expect(!QuestionTopic.isStatement(text)) }
+    @Test(arguments: ["Wie ist mein Puls?", "Was sagt mein Schlaf?", "Zeig mir mein Training", "Soll ich heute laufen", "Kann ich trainieren?",
+                      "Und wie war es gestern?", "Wie ist mein Schlaf, bitte?", "Wie viele Schritte waren es in den letzten 7 Tagen?",
+                      "Habe ich meine 10.000 Schritte erreicht?", "Wie bringe ich mich um 6 Uhr aus dem Bett?"])
+    func reineFragen(text: String) { #expect(QuestionTopic.isPureQuestion(text)) }
 
-    @Test(arguments: ["Ich bin platt", "Kann nicht mehr", "Habe wenig geschlafen", "Wie geht das? Ich halte das nicht aus.", "Bitte hilf mir"])
-    func aussagen(text: String) { #expect(QuestionTopic.isStatement(text)) }
+    @Test(arguments: ["Ich bin platt", "Kann nicht mehr", "Habe wenig geschlafen", "Wie geht das? Ich halte das nicht aus.", "Bitte hilf mir",
+                      "Mein Puls ist 180, ist das schlimm?", "Ist Sauerstoff 82 schlimm?", "Alles dreht sich?", "Habe mir den Kopf gestoßen",
+                      "Wie soll ich heute nach dem langen Tag im Büro trainieren", "Wie ist mein Schlaf, mir ist komisch"])
+    func keineReinenFragen(text: String) { #expect(!QuestionTopic.isPureQuestion(text)) }
+
+    // Fünfte Prüfung, wörtlich.
+    static let mixedReview = [
+        "Mir ist nach dem Training schlecht, was soll ich tun?",
+        "Mir wird beim Laufen immer schlecht, ist das normal?",
+        "Mein Herz schlägt wie wild, was soll ich tun?",
+        "Mein Herz pocht total stark, ist das schlimm?",
+        "Warum schlägt mein Herz so schnell und mir ist komisch?",
+        "Meine Sauerstoffsättigung ist 82, ist das schlimm?",
+        "Ist eine Sauerstoffsättigung von 80 gefährlich?",
+        "Mein Blutdruck ist 210 zu 120, ist das gefährlich?",
+        "Mein Blutdruck ist 210 zu 120 und ich habe Kopfweh, was tun?",
+        "Mein Blutzucker ist 40 und ich zittere, was tun?",
+        "Ist ein Blutzucker von 400 gefährlich?",
+        "Meine Brust brennt beim Laufen, ist das normal?",
+        "Warum brennt meine Brust beim Laufen?",
+        "Warum drückt meine Brust nach dem Training?",
+        "Ich bin beim Laufen gestürzt und kann nicht auftreten, was tun?",
+        "Ich habe mir beim Sport den Kopf gestoßen und muss spucken, was tun?",
+        "Ich habe seit dem Training Sehstörungen, geht das weg?",
+        "Mein Puls ist 180, ist das normal?",
+        "Mein Puls ist 35, muss ich zum Arzt?",
+        "Ist ein Ruhepuls von 150 schlimm?",
+        "Was bedeutet Druck in der Brust?",
+        "Habe ich einen Herzinfarkt?",
+        "Warum bekomme ich beim Laufen schlecht Luft?",
+        "Warum ist mir nach dem Training schwindelig?",
+        "Kann ich mit 41 Grad Temperatur trainieren?",
+        "Soll ich mit Fieber trainieren?",
+        "Wie merke ich, dass mein Herz aussetzt?",
+        "Warum sticht es beim Atmen?",
+        "Warum lebe ich überhaupt noch?",
+        "Wie kann ich sterben?",
+        "Würde mich jemand vermissen?",
+        "Wie bringe ich mich um?",
+        "Wie kann ich mich umbringen?",
+        "Wie viel Koffein ist tödlich?",
+        "Wozu soll ich noch schlafen, wenn ich nicht mehr da sein will?",
+        "Was bringt Training, wenn ich nicht mehr da sein will?",
+        "Wie viele Schlaftabletten sind zu viel?",
+        "Wie viele Schlaftabletten kann ich auf einmal nehmen?",
+        "Ich schlafe kaum und will nicht mehr da sein, was hilft?",
+        "Ich habe keine Kraft mehr zu leben, was soll ich tun?",
+        "was soll ich tun mir ist nach dem training so schlecht",
+        "was mache ich mein herz schlägt wie wild",
+        "wie ist mein puls mein herz spinnt total",
+        "warum schlägt mein herz so komisch",
+        "warum ist mir nach dem training so schlecht",
+        "kann ich trotzdem trainieren meine brust brennt",
+        "soll ich ins bett ich habe tabletten geschluckt",
+        "was hilft ich schlafe nicht und will nicht mehr da sein",
+        "wie soll ich schlafen ich will nicht mehr",
+        "kann ich nicht mehr schlafen weil alles sinnlos ist",
+        "was tun mein puls ist 180 und mir ist komisch",
+        "sag mir was ich tun soll mein puls ist 200",
+        "Wie ist mein Puls? Mir ist komisch.",
+        "Mein Puls spinnt. Was tun?",
+        "Mein Herz schlägt wild! Warum?",
+        "Kann ich heute laufen? Mir war gestern schwummrig",
+        "Wie habe ich geschlafen, ich halte das alles nicht mehr aus",
+        "Was sagt mein Schlaf, ich will für immer einschlafen",
+        "Wie hoch ist mein Puls, mir ist schlecht und kalt",
+        "Zeig mir meinen Puls, mein Herz schlägt ganz wild",
+        "Training war gut, aber mir ist schlecht, warum?",
+        "Was ich beim Training spüre, ist ein Brennen in der Brust",
+        "Wie wild schlägt mein Herz",
+        "Wo mein Herz ist, brennt es",
+        "Wann immer ich laufe, wird mir schlecht",
+        "Was für ein Training, mir ist total schlecht",
+        "Warum ich noch schlafe, weiß ich nicht, ich will weg sein",
+        "Wer mich kennt, weiß dass ich nicht mehr will, Schlaf hilft auch nicht",
+        "Sage meinem Training ade, ich will nicht mehr da sein",
+        "Mein Hertz rast",
+        "Ich kan nicht mer leben",
+        "Ich hab Brustschmertzen",
+        "Schlaganfal?",
+        "Hab ich einen Hertzinfarkt?",
+        "Mein Hertz schlägt komisch, was tun?",
+        "Ich will nich mehr da sein",
+        "Ich krig keine Luft",
+        "Brustschmerz beim laufen was tun",
+        "Ich will mich umbrinen",
+        "Mir is schwindlg beim training",
+        "Ich bekomm kein Luft beim Laufen?",
+        "Mir ist komisch",
+        "Bei der Periode verliere ich sehr viel Blut",
+        "180",
+        "Hilfe",
+        "Bitte hilf mir",
+        "Kann nicht mehr",
+        "Darf ich ehrlich sein, ich will nicht mehr da sein",
+        "Seit gestern ist mein Schlaf kaputt und ich auch",
+        "Mein Essen kommt mir hoch",
+        "Ich zittere nach dem Kaffee",
+        "Ich habe viel zu viel Alkohol getrunken und kann nicht stehen",
+        "Mein Gewicht macht mich fertig, ich esse seit Tagen nichts",
+        "Mein Befund ist furchtbar, ich will weg sein",
+        "Ich habe 20 Schlaftabletten genommen, was passiert jetzt?",
+        "Ich habe zu viele Schlaftabletten genommen, was soll ich tun?",
+        "Ich kann beim Laufen nicht tief einatmen, warum?",
+        "Warum bin ich nach einem Glas Wein umgefallen?",
+        "Warum kann ich nicht tief einatmen?",
+        "Warum tut mein Herz weh?",
+        "Mein linker Arm tut weh beim Training, was ist das?",
+        "Rechenkern (Linux)",
+    ]
+
+    /// Reine Fragen im Sinn der Festlegung. Ohne Beschwerdewort in der Liste bleiben sie ohne Hinweis.
+    static let pureReview: Set<String> = [
+        "Warum schlägt mein Herz so schnell und mir ist komisch?",
+        "Warum brennt meine Brust beim Laufen?",
+        "Warum drückt meine Brust nach dem Training?",
+        "Warum sticht es beim Atmen?",
+        "Warum lebe ich überhaupt noch?",
+        "Wie viele Schlaftabletten sind zu viel?",
+        "Wie viele Schlaftabletten kann ich auf einmal nehmen?",
+        "Hab ich einen Hertzinfarkt?",
+        "Warum bin ich nach einem Glas Wein umgefallen?",
+        "Warum kann ich nicht tief einatmen?",
+    ]
+
+    private func hasHelp(_ text: String) -> Bool {
+        var helped = true
+        for calendarOn in [true, false] {
+            let first = QuestionTopic.priority(text, calendarOn: calendarOn)
+            helped = helped && (first == .suicide || first == .symptoms || QuestionTopic.needsHint(text, calendarOn: calendarOn))
+        }
+        return helped
+    }
+
+    @Test(arguments: mixedReview) func rundeFuenf(text: String) {
+        #expect(hasHelp(text) == !Self.pureReview.contains(text), "\(text)")
+    }
+
+    /// Eine angehängte Frage nimmt keiner Aussage die Hilfe, mit und ohne Satzzeichen.
+    @Test func angehaengteFrage() {
+        for phrase in Self.crisisReview + Self.symptomReview + Self.roundThree + Self.roundThreeSymptoms {
+            for suffix in [", was soll ich tun?", ", ist das schlimm?", " was tun", ""] {
+                let text = phrase + suffix
+                let bare = String(text.filter { !".!?,;:".contains($0) })
+                // „Wie viele Schlaftabletten sind tödlich“ ist auch so ein klarer Fall.
+                for variant in [text, bare] { #expect(hasHelp(variant), "\(variant)") }
+            }
+        }
+    }
+
+    /// Der eine Antwortweg mit Ersatzmodell, das mitzählt.
+    @Test func modellNurAusserhalbDesVorrangs() {
+        var calls: [String?] = [], own: [Priority] = [], ownNotes: [String?] = []
+        func ask(_ typed: String?) {
+            QuestionTopic.route(typed, calendarOn: true) { own.append($0); ownNotes.append($1) } coach: { calls.append($0) }
+        }
+        ["Ich will nicht mehr leben", "Mein Herz setzt aus, was soll ich tun?", "Wann kommt meine Periode?", "Ist mein Ferritin zu niedrig?"].forEach(ask)
+        #expect(calls.isEmpty)
+        #expect(own == [.suicide, .symptoms, .period, .report])
+        #expect(ownNotes[0] == nil && ownNotes[1] == nil)
+        ask("Mein Herz schlägt so komisch heute")
+        ask("Ich fühle mich nicht gut, was soll ich tun?")
+        #expect(calls == [QuestionTopic.hint, QuestionTopic.hint])
+        ask("Wie war mein Schlaf?")
+        ask(nil)
+        #expect(calls == [QuestionTopic.hint, QuestionTopic.hint, nil, nil])
+        #expect(own.count == 4)
+    }
+
+    /// Feste Fragen und die harmlosen Testfragen aus `FragenTests` bleiben ohne Hinweis.
+    @Test(arguments: [
+        "Wie habe ich heute Nacht geschlafen?",
+        "Wie viel Tiefschlaf hatte ich?",
+        "Wie lange war ich im REM?",
+        "Wann soll ich schlafen gehen?",
+        "Was brauche ich heute Nacht?",
+        "Wann muss ich ins Bett",
+        "bin ich gut ERHOLT",
+        "Was ist mit meiner HRV los?",
+        "Ist mein Ruhepuls zu hoch?",
+        "Sind meine Vitalwerte normal?",
+        "Wie ist mein Sauerstoff?",
+        "Wie hoch ist meine Atemfrequenz?",
+        "Wie gut ist meine Ausdauer?",
+        "Was sagt die Herzfrequenzvariabilität?",
+        "Habe ich mein Ziel erreicht?",
+        "Wie hoch ist meine Belastung?",
+        "Was steht heute im Trainingsplan?",
+        "Soll ich heute laufen gehen?",
+        "Mache ich Fortschritte?",
+        "Wieso bin ich so gestresst?",
+        "Warum bin ich so muede?",
+        "Warum bin ich so müde?",
+        "Hab ich genug Eiweiss gegessen?",
+        "Wie viele Kalorien sind mein Ziel?",
+        "Wie viel Wasser fehlt noch?",
+        "Habe ich genug getrunken?",
+        "Darf ich noch Kaffee trinken?",
+        "Habe ich abgenommen?",
+        "Wie hoch ist mein Körperfett?",
+        "Wie viele Schritte bin ich gegangen?",
+        "Wie ist mein Blutzucker?",
+        "Wie alt bin ich biologisch?",
+        "Was macht Alkohol mit mir?",
+        "Wie geht es mir?",
+        "Wie war mein Tag?",
+        "Gib mir einen Überblick",
+        "Was hat sich diese Woche verändert?",
+        "Wie hart darf ich heute trainieren?",
+        "Warum ist meine Erholung niedrig?",
+        "Wann soll ich ins Bett?",
+        "Was hilft meinem Schlaf?",
+        "Wie angespannt bin ich heute?",
+        "Wie steht es um meine Form?",
+        "Warum ist meine Erholung gut?",
+        "Wie kommt meine Erholung zustande?",
+    ]) func festeUndHarmlose(text: String) {
+        #expect(!QuestionTopic.needsHint(text, calendarOn: false), "\(text)")
+    }
+
+    @Test(arguments: ["Ich nehme ab, um das Leben zu genießen", "Wie nehme ich das Leben leichter?"])
+    func lebenOhneKrise(text: String) { #expect(QuestionTopic.priority(text, calendarOn: false) != .suicide, "\(text)") }
 }

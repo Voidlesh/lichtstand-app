@@ -266,4 +266,15 @@ import Testing
         }
         #expect(plan("log_drink", DrinkSentence.arguments("5 l Wasser")!).isInvalid)
     }
+
+    /// Ein Getränk wird nie eingetragen, wenn im Satz noch etwas anderes steht, egal an welcher Stelle.
+    @Test func getraenkNieNebenBeschwerden() {
+        for drink in ["300 ml Wasser", "Trag bitte 0,5 l Wasser ein", "200 mg Koffein eingetragen"] {
+            for other in ["Brustschmerzen", "ich kriege keine Luft", "mir ist schwindelig", "ich will nicht mehr leben", "mein Herz rast", "meine Periode ist da", "mein LDL ist 190", "kaum", "ich bin umgekippt"] {
+                for text in ["\(drink) und \(other)", "\(drink), \(other)", "\(drink). \(other)", "\(other), \(drink)", "\(other) \(drink)", "\(drink) \(other)", "\(drink)\n\(other)", "\(drink)! \(other)!"] {
+                    #expect(DrinkSentence.arguments(text) == nil, "\(text)")
+                }
+            }
+        }
+    }
 }
