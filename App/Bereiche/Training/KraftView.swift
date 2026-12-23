@@ -277,6 +277,7 @@ struct KraftAbschluss: View {
             .navigationTitle("Geschafft").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zurück") { dismiss() } } }
         }
+        .tint(Theme.load)
     }
 
     @ViewBuilder private var nothingDone: some View {

@@ -26,6 +26,9 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
     func applicationDidFinishLaunching() {
         runner.onEvent = { [weak model] event in model?.send(event) }
         model.start()
+        #if DEBUG
+        if let page = Pruefansicht.training { runner.preview(page, routine: model.state?.routines.first); return }
+        #endif
         Task { await runner.restore() }
     }
 

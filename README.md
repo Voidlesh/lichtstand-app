@@ -47,7 +47,7 @@ Ohne eigene Daten: beim ersten Start „Mit Beispieldaten ansehen“ wählen ode
 | Oberfläche testen | in Xcode ⌘U mit dem Schema „Lichtstand“ |
 | Projektdatei neu erzeugen (nur nach Änderungen an `project.yml`) | `xcodegen generate` |
 
-Die CI prüft bei jedem Pull Request Regeln, Rechenkern, Bau und Bedienung und legt Bilder jeder Ansicht als Artefakt „bilder“ ab.
+Die CI prüft bei jedem Pull Request Regeln, Rechenkern, Bau und Bedienung und legt Bilder jeder Ansicht als Artefakte „bilder-…“ ab.
 
 ## Fremde Dienste
 

@@ -23,6 +23,9 @@ struct TrainingPage: View {
         }
         .pageInset()
         .sheet(item: $list) { ChoiceSheet(list: $0) }
+        #if DEBUG
+        .onAppear { if Pruefansicht.training == .auswahl { list = .strength } }
+        #endif
     }
 
     private func tile(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {

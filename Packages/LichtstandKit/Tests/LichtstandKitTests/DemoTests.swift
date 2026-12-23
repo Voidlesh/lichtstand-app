@@ -18,6 +18,15 @@ import Testing
         #expect(s.sleep == r.sleep!.score && s.recovery != nil && s.load != nil && s.energy != nil && s.bedtime != nil && s.tonightNeedMinutes == r.sleep!.tonight.needMinutes)
     }
 
+    /// Kurz nach Mitternacht zeigt die Demo trotzdem einen gefüllten Tag mit einer Nacht zur üblichen Zeit.
+    @Test(arguments: [0.1, 5, 18.9]) func uhrDerDemoZeigtEinenVollenTag(hour: Double) throws {
+        let now = DemoData.clock(at(Self.day, hour), calendar: berlin)
+        #expect(now == at(Self.day, 19)); #expect(DemoData.clock(at(Self.day, 21), calendar: berlin) == at(Self.day, 21))
+        let r = try #require(Engine.run(DemoData.make(now: now, calendar: berlin).input, now: now, calendar: berlin).days[Self.day])
+        let night = try #require(r.sleep), wake = berlin.component(.hour, from: night.wakeTime)
+        #expect((5...9).contains(wake)); #expect(r.stress != nil && r.load!.score > 0)
+    }
+
     @Test func gleicherSeedGleicheZahlen() {
         let now = at(Self.day, 18), a = DemoData.make(days: 60, now: now, calendar: berlin), b = DemoData.make(days: 60, now: now, calendar: berlin)
         let x = Engine.run(a.input, now: now, calendar: berlin), y = Engine.run(b.input, now: now, calendar: berlin)

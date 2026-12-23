@@ -11,7 +11,7 @@ Lichtstand ist eine eigenständige iPhone- und Apple-Watch-App (iOS 26, watchOS 
 | `…/LichtstandHealth` | HealthKit lesen und schreiben (iPhone und Watch) | Kit |
 | `App/` | iPhone-App: `Kern/` (Zustand, Speicher, Dienste), `Bereiche/<Name>/` (Oberflächen) | alles oben |
 | `Watch/` | Watch-App | alles oben |
-| `Widgets/`, `WatchWidgets/`, `WidgetsGemeinsam/` | Widgets und Komplikationen, der gemeinsame Teil liegt in beiden Targets; lesen nur den `Snapshot` aus der App Group | Kit, UI |
+| `Widgets/`, `WatchWidgets/`, `WidgetsGemeinsam/`, `WidgetsAnsichten/`, `KomplikationAnsichten/` | Widgets und Komplikationen; der gemeinsame Teil liegt in beiden Targets, die Ansichten zusätzlich in den UI-Tests, die sie zeichnen; lesen nur den `Snapshot` aus der App Group | Kit, UI |
 
 Datenfluss: HealthKit → `DayRecord` je Tag → `Engine.run(EngineInput)` → `EngineOutput` → `AppModel` → Oberfläche. Oberflächen rechnen nichts selbst.
 

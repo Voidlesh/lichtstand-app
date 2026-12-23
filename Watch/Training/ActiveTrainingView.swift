@@ -6,8 +6,17 @@ import SwiftUI
 struct ActiveTrainingView: View {
     @Environment(TrainingRunner.self) private var runner
     @Environment(\.isLuminanceReduced) private var isDimmed
-    @State private var page = Page.main
-    private enum Page: Hashable { case controls, main, list }
+    @State private var page = Page.first
+    private enum Page: Hashable {
+        case controls, main, list
+        static var first: Page {
+            #if DEBUG
+            if Pruefansicht.training == .steuerung { return .controls }
+            if Pruefansicht.training == .uebungen { return .list }
+            #endif
+            return .main
+        }
+    }
 
     var body: some View {
         TabView(selection: $page) {

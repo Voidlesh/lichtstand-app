@@ -19,7 +19,7 @@ struct StressView: View {
                 StressCurve(stress: stress, day: model.selectedDay)
                 levels(stress)
             } else {
-                EmptyNote(symbol: "waveform.path.ecg", title: "Kein Stresswert", text: "Dafür braucht Lichtstand Pulsmessungen über den Tag sowie zwei Nächte und zwei Tage zum Vergleich. Trage deine Apple Watch auch im Alltag.")
+                EmptyNote(symbol: "waveform.path.ecg", title: "Kein Stresswert", text: waitsForToday ? "Für heute gibt es noch keine ruhige Pulsmessung. Der Wert erscheint, sobald deine Apple Watch im Alltag gemessen hat." : "Dafür braucht Lichtstand Pulsmessungen über den Tag sowie zwei Nächte und zwei Tage zum Vergleich. Trage deine Apple Watch auch im Alltag.")
             }
             TwoWeekSection(title: "Tagesmittel, 14 Tage", color: Theme.sleep, metric: .stress) { $0.stress?.average }
             MeaningSection(
@@ -27,6 +27,11 @@ struct StressView: View {
                 "Auch Kaffee, Hitze, eine Mahlzeit oder Vorfreude können ihn heben. Zeiten mit Training sind ausgelassen, weil ein hoher Puls dort gewollt ist.",
                 "Wichtiger als einzelne Spitzen ist, ob dein Körper zwischendurch wieder zur Ruhe kommt.")
         }
+    }
+
+    /// Heute fehlt nur die Messung, zum Vergleich ist schon genug da.
+    private var waitsForToday: Bool {
+        model.selectedDay == .today && model.output.days[model.selectedDay.adding(-1)]?.stress != nil
     }
 
     private func levels(_ stress: StressReport) -> some View {

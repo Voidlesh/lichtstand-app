@@ -37,11 +37,6 @@ struct WertIntent: WidgetConfigurationIntent {
     init() {}
 }
 
-struct WertEntry: TimelineEntry {
-    let stand: StandEntry, metric: Metric
-    var date: Date { stand.date }
-}
-
 struct WertProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> WertEntry { WertEntry(stand: .sample(Date()), metric: .recovery) }
     func snapshot(for configuration: WertIntent, in context: Context) async -> WertEntry {

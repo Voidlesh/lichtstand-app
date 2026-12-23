@@ -4,7 +4,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 fail=0
 report() { echo "FEHLER: $1"; echo "$2" | sed 's/^/  /'; fail=1; }
-src=(App Watch Widgets WatchWidgets WidgetsGemeinsam Packages/LichtstandKit/Sources)
+src=(App Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten KomplikationAnsichten Packages/LichtstandKit/Sources)
 
 hits=$(grep -rnE 'Color\((red|hue|white|hex|\.sRGB)|#colorLiteral|\.foregroundStyle\(\.(red|green|blue|orange|yellow|purple|pink|mint|teal|cyan|indigo)\)' "${src[@]}" --include='*.swift' | grep -v 'LichtstandUI/Theme.swift')
 [ -n "$hits" ] && report "Farbe außerhalb von Theme.swift. Lösung: Farbton aus Theme benutzen." "$hits"

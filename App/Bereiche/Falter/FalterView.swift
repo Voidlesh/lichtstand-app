@@ -270,7 +270,7 @@ struct ClaudeZustimmung: View {
         "Vitalwerte, Ernährung, Wasser und Koffein von heute",
         "Tageswerte der letzten 14 Tage",
         "Trainingsstand, Trainingsplan dieser Woche und biologisches Alter",
-        "Einsichten aus deinem Tagebuch, zum Beispiel zu Alkohol",
+        "Einblicke aus deinem Tagebuch, zum Beispiel zu Alkohol",
         "deine Fragen und das laufende Gespräch"
     ]
 

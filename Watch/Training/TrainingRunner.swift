@@ -51,7 +51,12 @@ final class TrainingRunner {
     init() { bridge.runner = self }
 
     /// Trainingszeit ohne Pausen.
-    func elapsed(at date: Date) -> TimeInterval { builder?.elapsedTime(at: date) ?? 0 }
+    func elapsed(at date: Date) -> TimeInterval {
+        #if DEBUG
+        if builder == nil, let started { return max(0, date.timeIntervalSince(started)) }
+        #endif
+        return builder?.elapsedTime(at: date) ?? 0
+    }
 
     // MARK: Start
 
@@ -284,6 +289,26 @@ final class TrainingRunner {
     private func clearDraft() { try? draftFile.save(nil) }
     private func play(_ haptic: WKHapticType) { WKInterfaceDevice.current().play(haptic) }
 }
+
+#if DEBUG
+extension TrainingRunner {
+    /// Stellt einen Trainingszustand ohne Messung her, damit die CI ihn fotografieren kann.
+    func preview(_ page: Pruefansicht.Training, routine: Routine?) {
+        let now = Date(), isRun = page == .lauf || page == .steuerung
+        kind = isRun ? .running : .strength; title = isRun ? "Laufen draußen" : routine?.name ?? "Kraft"
+        started = now.addingTimeInterval(-1884)
+        reading = Reading(heartRate: 148, average: 139, highest: 171, kcal: 312, meters: isRun ? 5230 : nil)
+        flow = isRun ? nil : routine.map { StrengthFlow(routine: $0, start: now) }
+        for _ in 0..<3 { if let set = flow?.currentSet { _ = flow?.complete(weightKg: set.weightKg, reps: set.reps, seconds: set.seconds) } }
+        switch page {
+        case .auswahl: started = nil; flow = nil
+        case .pause: phase = .active; startRest(until: now.addingTimeInterval(105), from: now.addingTimeInterval(-75))
+        case .fertig, .anstrengung: phase = .summary(Summary(kind: kind, title: title, seconds: 1884, reading: reading, workoutID: UUID(), strength: flow?.session))
+        case .lauf, .steuerung, .satz, .uebungen: phase = .active
+        }
+    }
+}
+#endif
 
 /// Nimmt die HealthKit-Rückrufe auf ihrem eigenen Thread an und reicht sie an den Hauptthread weiter.
 final class SessionBridge: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate, @unchecked Sendable {

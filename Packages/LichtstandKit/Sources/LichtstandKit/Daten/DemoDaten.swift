@@ -3,7 +3,12 @@ import Foundation
 /// Erfundener, aber realistischer Verlauf: sportlich, 38 Jahre, Kraft, Laufen, Rad und Fußball mit Uhr, selten eine Einheit ohne.
 /// Gleicher `seed` und gleiches `now` ergeben dieselben Messwerte.
 public enum DemoData {
-    public static func make(days: Int = 200, now: Date = Date(), calendar: Calendar = .current, seed: UInt64 = 7) -> (input: EngineInput, routines: [Routine], plan: TrainingPlan) {
+    /// Uhrzeit der Beispieldaten: frühestens 19 Uhr. So liegt immer ein gefüllter Tag vor, auch kurz nach Mitternacht.
+    public static func clock(_ now: Date = Date(), calendar: Calendar = .current) -> Date {
+        max(now, DayKey(now, calendar: calendar).start(calendar).addingTimeInterval(19 * 3600))
+    }
+
+    public static func make(days: Int = 200, now: Date = clock(), calendar: Calendar = .current, seed: UInt64 = 7) -> (input: EngineInput, routines: [Routine], plan: TrainingPlan) {
         var maker = DemoMaker(count: max(days, 1), now: now, calendar: calendar, seed: seed)
         return maker.run()
     }

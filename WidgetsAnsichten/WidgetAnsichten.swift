@@ -13,6 +13,11 @@ struct WidgetNight: View {
     }
 }
 
+struct WertEntry: TimelineEntry {
+    let stand: StandEntry, metric: Metric
+    var date: Date { stand.date }
+}
+
 /// Uhrzeit des Stands oder der nächste Schritt, wenn für heute noch nichts da ist.
 private struct StandLine: View {
     let entry: StandEntry
@@ -25,11 +30,14 @@ private struct StandLine: View {
 struct TagesstandView: View {
     let entry: WertEntry
     @Environment(\.widgetFamily) private var family
-    private let three: [Metric] = [.load, .recovery, .sleep]
 
-    var body: some View { if family == .systemMedium { medium } else { small } }
+    var body: some View { if family == .systemMedium { DreiWerteView(stand: entry.stand) } else { EinWertView(entry: entry) } }
+}
 
-    private var small: some View {
+struct EinWertView: View {
+    let entry: WertEntry
+
+    var body: some View {
         HStack(alignment: .bottom, spacing: Theme.Space.s) {
             MetricWindow(metric: entry.metric, snapshot: entry.stand.today, size: 32).frame(width: 66)
             VStack(alignment: .leading, spacing: 2) {
@@ -43,19 +51,24 @@ struct TagesstandView: View {
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
     }
+}
 
-    private var medium: some View {
+struct DreiWerteView: View {
+    let stand: StandEntry
+    private let three: [Metric] = [.load, .recovery, .sleep]
+
+    var body: some View {
         HStack(spacing: Theme.Space.l) {
             ForEach(three, id: \.self) { metric in
                 VStack(spacing: 6) {
-                    MetricWindow(metric: metric, snapshot: entry.stand.today, size: 32).frame(maxWidth: 74)
+                    MetricWindow(metric: metric, snapshot: stand.today, size: 32).frame(maxWidth: 74)
                     Text(metric.name).font(.caption).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
                 }.frame(maxWidth: .infinity)
             }
             VStack(alignment: .leading, spacing: 4) {
                 MothMark().frame(width: 26, height: 26).widgetAccentable()
                 Spacer(minLength: 0)
-                StandLine(entry: entry.stand)
+                StandLine(entry: stand)
             }.frame(width: 62, alignment: .leading)
         }
     }
@@ -142,28 +155,35 @@ struct WasserView: View {
 struct SperrbildschirmView: View {
     let entry: WertEntry
     @Environment(\.widgetFamily) private var family
-    private let three: [Metric] = [.load, .recovery, .sleep]
 
     var body: some View {
         switch family {
         case .accessoryInline: Label("\(entry.metric.name) \(entry.metric.text(entry.stand.today))", systemImage: entry.metric.symbol)
-        case .accessoryRectangular: rectangular
-        default: circular
+        case .accessoryRectangular: SperrRechteckView(stand: entry.stand)
+        default: SperrRundView(entry: entry)
         }
     }
+}
 
-    private var circular: some View {
+struct SperrRundView: View {
+    let entry: WertEntry
+    var body: some View {
         ZStack {
             AccessoryWidgetBackground()
             MetricWindow(metric: entry.metric, snapshot: entry.stand.today, size: 19, showsSymbol: true).frame(width: 36, height: 46)
         }
     }
+}
 
-    private var rectangular: some View {
+struct SperrRechteckView: View {
+    let stand: StandEntry
+    private let three: [Metric] = [.load, .recovery, .sleep]
+
+    var body: some View {
         HStack(spacing: 6) {
             ForEach(three, id: \.self) { metric in
                 VStack(spacing: 1) {
-                    MetricWindow(metric: metric, snapshot: entry.stand.today, size: 19)
+                    MetricWindow(metric: metric, snapshot: stand.today, size: 19)
                     Text(metric.name).font(.system(size: 10)).lineLimit(1).minimumScaleFactor(0.7)
                 }.frame(maxWidth: .infinity)
             }

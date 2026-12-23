@@ -9,11 +9,12 @@ struct SummaryView: View {
     @State private var isRating = false
 
     var body: some View {
-        if isRating {
-            EffortView { runner.close(effort: $0) }
-        } else {
-            overview
+        Group {
+            if isRating { EffortView { runner.close(effort: $0) } } else { overview }
         }
+        #if DEBUG
+        .onAppear { if Pruefansicht.training == .anstrengung { isRating = true } }
+        #endif
     }
 
     private var overview: some View {

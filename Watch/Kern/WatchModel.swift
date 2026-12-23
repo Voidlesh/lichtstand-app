@@ -43,7 +43,7 @@ final class WatchModel {
     func start() {
         guard link == nil else { return }
         #if DEBUG
-        if let page = Pruefansicht.page { state = Pruefansicht.sampleState(); self.page = page; return }
+        if let page = Pruefansicht.page ?? (Pruefansicht.training == nil ? nil : .training) { state = Pruefansicht.sampleState(); self.page = page; return }
         #endif
         state = stateFile.load(); outbox = outboxFile.load() ?? []; waterMemo = waterFile.load()
         let link = PhoneLink(onState: { [weak self] in self?.receive($0) }, onActive: { [weak self] in self?.flush() })

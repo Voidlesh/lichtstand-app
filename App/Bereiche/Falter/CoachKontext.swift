@@ -111,7 +111,7 @@ enum CoachKontext {
         let lines: [String] = top.map { item in
             "- \(item.differenceText) (\(item.daysWith) Tage mit, \(item.daysWithout) ohne, Sicherheit \(Format.percent(item.certainty)))"
         }
-        return "Einsichten aus dem Tagebuch:\n" + lines.joined(separator: "\n")
+        return "Einblicke aus dem Tagebuch:\n" + lines.joined(separator: "\n")
     }
 
     private static func history(_ model: AppModel, days: Int) -> String {

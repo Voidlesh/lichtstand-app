@@ -144,12 +144,13 @@ final class AppModel {
         let input = EngineInput(
             records: merged, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
             journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises)
-        let result = await Task.detached(priority: .userInitiated) { Engine.run(input) }.value
+        let now = data.settings.demoMode ? DemoData.clock() : Date()
+        let result = await Task.detached(priority: .userInitiated) { Engine.run(input, now: now) }.value
         guard run == computeRun else { return }
         records = merged; output = result
-        let snapshot = Snapshot(output: result, day: .today, record: merged[.today], profile: input.profile, now: Date())
+        let snapshot = Snapshot(output: result, day: .today, record: merged[.today], profile: input.profile, now: now)
         SnapshotPublisher.publish(snapshot, routines: data.routines, exercises: exercises,
-                                  maxHeartRate: HeartZones.maxHeartRate(profile: input.profile, workouts: allWorkouts, on: Date()))
+                                  maxHeartRate: HeartZones.maxHeartRate(profile: input.profile, workouts: allWorkouts, on: now))
     }
 
     /// Rechnet nach Eingaben neu, zusammengefasst nach kurzer Pause.

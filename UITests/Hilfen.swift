@@ -11,6 +11,12 @@ struct Bediener {
         app.launch()
     }
 
+    /// Wartet, bis geladen ist und Balken und Bögen eingelaufen sind.
+    func settle() {
+        _ = app.otherElements["Lichtstand lädt"].waitForNonExistence(timeout: 20)
+        Thread.sleep(forTimeInterval: 1.2)
+    }
+
     /// Erstes Element, dessen Beschriftung den Text enthält.
     func element(_ text: String, in type: XCUIElement.ElementType = .any) -> XCUIElement {
         app.descendants(matching: type).matching(NSPredicate(format: "label CONTAINS[c] %@", text)).firstMatch
@@ -22,6 +28,13 @@ struct Bediener {
         guard target.waitForExistence(timeout: 8) || scroll(to: target) else { XCTFail("„\(text)“ fehlt", file: file, line: line); return }
         if !target.isHittable { _ = scroll(to: target) }
         guard target.isHittable else { XCTFail("„\(text)“ ist verdeckt", file: file, line: line); return }
+        target.tap()
+    }
+
+    /// Tippt das erste Element, das genau eine der Beschriftungen trägt.
+    func tapFirst(_ labels: [String], file: StaticString = #filePath, line: UInt = #line) {
+        let target = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", labels)).firstMatch
+        guard target.waitForExistence(timeout: 15) else { XCTFail("Keines von \(labels) da", file: file, line: line); return }
         target.tap()
     }
 
@@ -86,5 +99,21 @@ struct Bediener {
         for _ in 0..<4 where !button.exists { app.swipeDown(velocity: .fast) }
         guard button.waitForExistence(timeout: 5) else { XCTFail("Bereich „\(tab)“ fehlt", file: file, line: line); return }
         button.tap()
+    }
+}
+
+extension XCTestCase {
+    /// Öffnet jede Ansicht, prüft Knopfgrößen und fotografiert sie von oben bis unten.
+    @MainActor
+    func showScreens(_ screens: [String], pages: Int, prefix: String = "", options: [String] = []) {
+        for screen in screens {
+            let user = Bediener(screen, options: options)
+            XCTAssertTrue(user.app.staticTexts.firstMatch.waitForExistence(timeout: 20), "\(screen) bleibt leer")
+            user.settle()
+            let small = user.smallTargets()
+            XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe in \(prefix)\(screen): \(small.joined(separator: ", "))")
+            user.photograph(prefix + screen, pages: pages, in: self)
+            XCTAssertEqual(user.app.state, .runningForeground, "\(screen) ist abgestürzt")
+        }
     }
 }

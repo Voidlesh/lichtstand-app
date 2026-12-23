@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0ED3120BD5AE98E7D59E6931 /* LichtstandUI in Frameworks */ = {isa = PBXBuildFile; productRef = EE4ACB02381D4EF3C095E6F7 /* LichtstandUI */; };
+		0F95C5FA829AB4D6BFB69FA2 /* LichtstandUI in Frameworks */ = {isa = PBXBuildFile; productRef = E3FE5DA0CC693C06D9AA71A5 /* LichtstandUI */; };
 		2062E60F547BDC3DA1562DBE /* LichtstandWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = DB93439D02D531EB0B7B843A /* LichtstandWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		2E698FF80EDC424364984E31 /* LichtstandKit in Frameworks */ = {isa = PBXBuildFile; productRef = 80C80DE94E462A200B13A547 /* LichtstandKit */; };
 		398181F421CB3942FAB0ED10 /* LichtstandUI in Frameworks */ = {isa = PBXBuildFile; productRef = 17E72044C8298C670025DE7F /* LichtstandUI */; };
@@ -19,6 +20,7 @@
 		A8697ADDB8092745D058CE9C /* LichtstandHealth in Frameworks */ = {isa = PBXBuildFile; productRef = F13214B55158A6A310D510E6 /* LichtstandHealth */; };
 		B1096BD5303D416B4F5B2CCA /* LichtstandWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 30BAAAD8602290069376EDC2 /* LichtstandWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		BFFAC3BF9ADF777CA66388FA /* LichtstandKit in Frameworks */ = {isa = PBXBuildFile; productRef = 6862D1F91BBB665ECD320DFF /* LichtstandKit */; };
+		FB8A48E24831DF6F89C82C2D /* LichtstandKit in Frameworks */ = {isa = PBXBuildFile; productRef = B2D284E1FAF7E03F5F41268B /* LichtstandKit */; };
 		FE3EB871FD66F16650953396 /* LichtstandKit in Frameworks */ = {isa = PBXBuildFile; productRef = 504E266BDABE2E41D2610916 /* LichtstandKit */; };
 /* End PBXBuildFile section */
 
@@ -135,6 +137,15 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		2F63169D752218E876A82899 /* KomplikationAnsichten */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = KomplikationAnsichten;
+			sourceTree = "<group>";
+		};
 		2F87C4DF1834B9F3723393F2 /* Watch */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -145,6 +156,15 @@
 			explicitFolders = (
 			);
 			path = Watch;
+			sourceTree = "<group>";
+		};
+		305026AE113C40FDBBBA7086 /* WidgetsAnsichten */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = WidgetsAnsichten;
 			sourceTree = "<group>";
 		};
 		4A728EF698E2493C6116B056 /* UITests */ = {
@@ -232,6 +252,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BDAB3A61590041010C21705D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FB8A48E24831DF6F89C82C2D /* LichtstandKit in Frameworks */,
+				0F95C5FA829AB4D6BFB69FA2 /* LichtstandUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		D21006100CD47375FCA88477 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -270,11 +299,13 @@
 			children = (
 				EB1D97753B3D3536922DC88A /* App */,
 				90AD654FA77F7E3C314077D5 /* Config */,
+				2F63169D752218E876A82899 /* KomplikationAnsichten */,
 				D780724799C51E9D0A97136D /* Packages */,
 				4A728EF698E2493C6116B056 /* UITests */,
 				2F87C4DF1834B9F3723393F2 /* Watch */,
 				AFB0415DAF72FAAD89A40AEF /* WatchWidgets */,
 				8F6D3C00126ECFEA26082CE8 /* Widgets */,
+				305026AE113C40FDBBBA7086 /* WidgetsAnsichten */,
 				B016054B8E65E4A29DFFDBA6 /* WidgetsGemeinsam */,
 				385B6A462881F53B66416C2C /* Products */,
 			);
@@ -305,6 +336,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				8F6D3C00126ECFEA26082CE8 /* Widgets */,
+				305026AE113C40FDBBBA7086 /* WidgetsAnsichten */,
 				B016054B8E65E4A29DFFDBA6 /* WidgetsGemeinsam */,
 			);
 			name = LichtstandWidgets;
@@ -351,6 +383,7 @@
 			buildPhases = (
 				11DBA650D5D407C58C26AFB4 /* Sources */,
 				06FA8064868B16F685632496 /* Resources */,
+				BDAB3A61590041010C21705D /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -358,10 +391,15 @@
 				57F180DD56B2304631C85EAB /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
+				2F63169D752218E876A82899 /* KomplikationAnsichten */,
 				4A728EF698E2493C6116B056 /* UITests */,
+				305026AE113C40FDBBBA7086 /* WidgetsAnsichten */,
+				B016054B8E65E4A29DFFDBA6 /* WidgetsGemeinsam */,
 			);
 			name = LichtstandUITests;
 			packageProductDependencies = (
+				B2D284E1FAF7E03F5F41268B /* LichtstandKit */,
+				E3FE5DA0CC693C06D9AA71A5 /* LichtstandUI */,
 			);
 			productName = LichtstandUITests;
 			productReference = 9CA302D512CD3B58F7DC9B7B /* LichtstandUITests.xctest */;
@@ -380,6 +418,7 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
+				2F63169D752218E876A82899 /* KomplikationAnsichten */,
 				AFB0415DAF72FAAD89A40AEF /* WatchWidgets */,
 				B016054B8E65E4A29DFFDBA6 /* WidgetsGemeinsam */,
 			);
@@ -957,11 +996,19 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = LichtstandKit;
 		};
+		B2D284E1FAF7E03F5F41268B /* LichtstandKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LichtstandKit;
+		};
 		BABADDB3B44CD7C31191FEDB /* LichtstandKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = LichtstandKit;
 		};
 		D31E2AF0120F2FC513828F59 /* LichtstandUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LichtstandUI;
+		};
+		E3FE5DA0CC693C06D9AA71A5 /* LichtstandUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = LichtstandUI;
 		};

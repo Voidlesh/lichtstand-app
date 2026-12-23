@@ -7,6 +7,8 @@ import SwiftUI
 enum Pruefansicht: String, CaseIterable {
     case heute, tagebuch, training, koerper, start, eintrag, falter, einstellungen
     case schlaf, erholung, belastung, stress, energie, vitalwerte, ernaehrung, einblicke, verlauf, trainingsdetail, essen, nachtragen
+    case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker
+    case verwalten, menge, lebensmittel, ziele, mahlzeit, scheiben, barcode
 
     static let current: Pruefansicht? = {
         let args = ProcessInfo.processInfo.arguments
@@ -29,6 +31,16 @@ enum Pruefansicht: String, CaseIterable {
         case .einstellungen: EinstellungenView()
         case .essen: EssenEintragenView(slot: .lunch, day: .today)
         case .nachtragen: TrainingEintragenView()
+        case .planBearbeiten: if let plan = model.data.plans.first { PlanEditor(plan: plan) }
+        case .routineBearbeiten: if let routine = model.data.routines.first { RoutineEditor(routine: routine) }
+        case .uebungen: UebungsAuswahl(title: "Übungen", allowsMany: true) { _ in }
+        case .verwalten: TagebuchVerwaltenView()
+        case .menge: if let tag = model.data.tags.first(where: { $0.id == "alcohol" }) { TagebuchMengeSheet(tag: tag, day: .today) }
+        case .lebensmittel: EssenEigenesView(name: "Linsensuppe") { _ in }
+        case .ziele: ErnaehrungZieleSheet()
+        case .mahlzeit: if let meal = model.data.meals.last { ErnaehrungMengeAendern(meal: meal) }
+        case .scheiben: ScheibenRechner(weight: 92.5)
+        case .barcode: EssenBarcodeView { _ in }
         default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }
         }
     }
@@ -46,6 +58,14 @@ enum Pruefansicht: String, CaseIterable {
         case .verlauf: VerlaufView(metric: .hrv)
         case .trainingsdetail:
             if let workout = model.allWorkouts.first(where: { !$0.heartRate.isEmpty }) { TrainingDetailView(workout: workout) } else { Text("kein Training mit Puls") }
+        case .plaene: PlaeneView()
+        case .plan: if let plan = model.data.plans.first { PlanDetailView(planID: plan.id) }
+        case .vorlage: if let plan = StarterPlans.all(start: .today).first { PlanVorlageView(template: plan) }
+        case .routinen: RoutinenView()
+        case .uebung: if let id = model.data.routines.first?.blocks.first?.exerciseID { UebungDetailView(exerciseID: id) }
+        case .eigeneUebung: EigeneUebungView { _ in }
+        case .muskeln: if let report = model.output.strength { TrainingMuskelnView(report: report) }
+        case .marker: if let marker = model.output.bioAge?.markers.first(where: \.isMeasured) { MarkerDetailView(marker: marker) }
         default: EmptyView()
         }
     }

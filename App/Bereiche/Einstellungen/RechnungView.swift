@@ -33,7 +33,7 @@ struct RechnungView: View {
         Topic(id: "Biologisches Alter", symbol: "hourglass",
               text: "Jeden Montag schaut Lichtstand auf die vier Wochen davor. Veröffentlichte Studien sagen, wie stark zum Beispiel Schritte oder Ruhepuls mit dem Sterberisiko zusammenhängen. Dieses Risiko wird in Jahre umgerechnet, mit der Faustregel, dass es sich etwa alle acht Lebensjahre verdoppelt.\n\nVerwandte Marker messen teils dasselbe. Deshalb zählt der stärkste voll und jeder weitere nur noch zum Teil. Das Ergebnis liegt höchstens 10 Jahre unter und 15 Jahre über deinem Kalenderalter, bei jüngeren Menschen weniger.",
               own: "Die Abschwächung verwandter Marker, die Höchstgrenzen und die Sicherheit in Prozent."),
-        Topic(id: "Einsichten aus dem Tagebuch", symbol: "lightbulb.fill",
+        Topic(id: "Einblicke aus dem Tagebuch", symbol: "lightbulb.fill",
               text: "Lichtstand vergleicht Nächte nach Tagen mit einem Eintrag mit Nächten nach Tagen ohne ihn, über 90 Tage. Beide Gruppen brauchen mindestens fünf Tage. Gezeigt wird nur, was in einem statistischen Test mindestens 95 Prozent Sicherheit erreicht und auch die Korrektur für viele Vergleiche übersteht.\n\nEin Zusammenhang beweist keine Ursache.",
               own: "Die Mindestzahl an Tagen und die Schwellen."),
         Topic(id: "Pulszonen und Normalbereiche", symbol: "heart.fill",

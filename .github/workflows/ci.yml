@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix: { teil: [Ablauf, Bilder] }      # nebeneinander, sonst dauert die Bedienung im Simulator eine halbe Stunde
+      matrix: { teil: [Ablauf, Bilder, Unterseiten] }      # nebeneinander, sonst dauert die Bedienung im Simulator eine halbe Stunde
     steps:
       - uses: actions/checkout@v5
       - name: Bauen

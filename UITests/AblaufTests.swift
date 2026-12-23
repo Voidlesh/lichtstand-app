@@ -27,9 +27,9 @@ final class AblaufTests: XCTestCase {
         user.tap("Los geht"); user.tap("Weiter"); user.tap("Zugriff erlauben")
         Thread.sleep(forTimeInterval: 6)
         user.photograph("health-dialog", in: self)
-        let all = user.element("Alle aktivieren"), allow = user.app.navigationBars.buttons.element(boundBy: 1)
-        if all.waitForExistence(timeout: 10) { all.tap() }
-        if allow.exists { allow.tap() }
+        // Der Dialog gehört iOS und folgt der Sprache des Geräts, nicht der App.
+        user.tapFirst(["Turn On All", "Alle aktivieren", "Alles aktivieren"])
+        user.tapFirst(["Allow", "Erlauben"])
         Thread.sleep(forTimeInterval: 3)
         user.photograph("health-danach", in: self)
         user.tap("Lichtstand öffnen")
@@ -65,7 +65,7 @@ final class AblaufTests: XCTestCase {
         search.tap(); search.typeText("Banane")
         user.tap("Banane")
         user.photograph("ablauf-essen-menge", in: self)
-        user.tap("Eintragen")
+        user.app.navigationBars.buttons["Eintragen"].tap()      // genau dieser Knopf, „Essen eintragen“ führt zurück
         user.expect("Banane eingetragen")
         user.photograph("ablauf-essen-fertig", in: self)
     }
