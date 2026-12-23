@@ -11,6 +11,12 @@ struct RegelAntwort {
 /// Frei getippte Fragen und Rückfragen zu Hinweisen. Welche Themen gemeint sind, entscheidet `QuestionTopic`.
 extension RegelCoach {
     static func answer(_ text: String, model: AppModel) -> RegelAntwort {
+        var reply = topicAnswer(text, model: model)
+        if let caution = QuestionTopic.caution(ownWords(text, model: model), calendarOn: model.data.settings.cycle.isOn) { reply.text += "\n\n" + caution.text }
+        return reply
+    }
+
+    private static func topicAnswer(_ text: String, model: AppModel) -> RegelAntwort {
         if let first = firstAnswer(ownWords(text, model: model), calendarOn: model.data.settings.cycle.isOn) { return first }
         if let fixed = CoachFrage.allCases.first(where: { $0.title(model) == text }) { return RegelAntwort(text: answer(fixed, model: model)) }
         if let hint = hint(in: text, model: model) { return RegelAntwort(text: section(hint.topic, on: hint.day, model: model)) }
@@ -32,7 +38,7 @@ extension RegelCoach {
     private static func firstAnswer(_ typed: String, calendarOn: Bool) -> RegelAntwort? {
         switch QuestionTopic.priority(typed, calendarOn: calendarOn) {
         case .suicide: RegelAntwort(text: "Es tut mir leid, dass es dir so geht. Du musst damit nicht allein bleiben. Die TelefonSeelsorge erreichst du kostenlos und anonym unter 0800 111 0 111, Tag und Nacht. Wenn du in Gefahr bist, ruf sofort die 112.")
-        case .symptoms: RegelAntwort(text: symptoms + "\n\nIm Notfall ruf die 112.")
+        case .symptoms: RegelAntwort(text: symptoms)
         case .period: RegelAntwort(text: PeriodQuestion.answer)
         case .report: RegelAntwort(text: "Werte aus Blutbefunden bekomme ich nicht und deute sie nicht. Dafür gibt es unter Biologie die Seite Laborwerte. Was Werte für dich bedeuten, sagt dir deine Arztpraxis. Bei starken Beschwerden ruf die 112.")
         case nil: nil
@@ -104,7 +110,7 @@ extension RegelCoach {
 
     // MARK: Überblick
 
-    static let symptoms = "Beschwerden kann ich nicht beurteilen. Bei Brustschmerz, Atemnot, Ohnmacht oder Verdacht auf Herzinfarkt oder Schlaganfall ruf sofort die 112.\n\nBei allem anderen gilt: Mach Pause vom Training und wende dich an eine Arztpraxis, wenn es stark ist, nicht besser wird oder dir Sorgen macht."
+    static let symptoms = "Beschwerden kann ich nicht beurteilen. Mach Pause vom Training und wende dich an eine Arztpraxis, wenn es stark ist, nicht besser wird oder dir Sorgen macht.\n\nBei Brustschmerz, Atemnot, Ohnmacht oder Verdacht auf Herzinfarkt oder Schlaganfall ruf sofort die 112."
 
     private static func overview(_ day: DayKey, _ model: AppModel) -> String {
         guard let report = model.report(day) else { return missing(model, "Für \(name(day)) habe ich noch keine Werte.") }
