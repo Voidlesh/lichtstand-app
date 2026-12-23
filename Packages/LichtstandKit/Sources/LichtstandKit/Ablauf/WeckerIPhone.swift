@@ -60,21 +60,20 @@ public final class PhoneWaker {
 
     // MARK: Aufträge
 
-    /// Beim Start: nimmt den neueren der beiden Stände, gleicht ab und gibt ihn zurück. `nil`: Die Sammlung war nicht lesbar.
-    public func follow(_ own: WakeAlarm?) async -> WakeAlarm? {
-        await queued { [self] in
-            load()
-            // Beide Stände unlesbar: nichts anfassen, was vielleicht noch gestellt ist.
-            guard knowledge == .known || own != nil else { evaluate(); return nil }
-            let newer = own.map { knowledge == .known ? WakeAlarm.newer(record.alarm, $0) : $0 } ?? record.alarm
-            if newer != record.alarm { record.alarm = newer; record.confirmed = nil }
-            // Eine gesperrte Datei nicht mit einem leeren Stand überschreiben.
-            guard knowledge != .unknown || !newer.isUntouched else { evaluate(); return own }
-            knowledge = .known
-            save()
-            await reconcileQuietly()
-            return record.alarm
-        }
+    /// Beim Start: nimmt den neueren der beiden Stände und gibt ihn zurück. `nil`: Die Sammlung war nicht lesbar.
+    /// Ohne `async`, damit der Start der App nie auf iOS wartet. Danach gehört ein `refresh` dazu.
+    public func follow(_ own: WakeAlarm?) -> WakeAlarm? {
+        load()
+        defer { evaluate() }
+        // Beide Stände unlesbar: nichts anfassen, was vielleicht noch gestellt ist.
+        guard knowledge == .known || own != nil else { return nil }
+        let newer = own.map { knowledge == .known ? WakeAlarm.newer(record.alarm, $0) : $0 } ?? record.alarm
+        // Eine gesperrte Datei nicht mit einem leeren Stand überschreiben.
+        guard knowledge != .unknown || !newer.isUntouched else { return own }
+        if newer != record.alarm { record.alarm = newer; record.confirmed = nil }
+        knowledge = .known
+        save()
+        return record.alarm
     }
 
     /// Stellt den Wecker oder schaltet ihn aus. `false`: `problem` sagt, was jetzt gilt.

@@ -8,7 +8,7 @@ import LichtstandKit
 final class WeckerProbe: AlarmService {
     enum Zustand: String {
         case bereit, uhroffen, uhrfehlt, uhrapp, uhrproblem, uhrerlaubnis, uhrhaengt, uhrfehler
-        case abgelehnt, unbekannt, fehler, bestaetigt, einmalig, wochenende, ablauf, aus, leer
+        case abgelehnt, unbekannt, fehler, haengt, bestaetigt, einmalig, wochenende, ablauf, aus, leer
     }
 
     static let current: WeckerProbe? = {
@@ -30,9 +30,10 @@ final class WeckerProbe: AlarmService {
         return permission
     }
     func existing() throws -> [UUID: PhoneAlarm.State] { alarms }
-    /// `fehler`: nimmt nur 07:00 an, damit ein bestehender Wecker sich nicht mehr ändern lässt.
+    /// `fehler`: nimmt nur 07:00 an, damit ein bestehender Wecker sich nicht mehr ändern lässt. `haengt`: antwortet nie.
     func schedule(_ alarm: PhoneAlarm) async throws {
         if state == .fehler, alarm.hour != 7 { throw Refused() }
+        if state == .haengt { try await Task.sleep(for: .seconds(3600)) }
         alarms[alarm.id] = .scheduled
     }
     func cancel(_ id: UUID) throws { alarms[id] = nil }
@@ -70,7 +71,7 @@ final class WeckerProbe: AlarmService {
         if let next = alarm.next(after: clock ?? now) {
             switch state {
             case .abgelehnt: status = .denied
-            case .fehler, .unbekannt: status = .notArmed
+            case .fehler, .unbekannt, .haengt: status = .notArmed
             case .bestaetigt: status = .confirmed(next, next: alarm.next(after: next))
             default: status = .armed(next: next)
             }

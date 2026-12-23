@@ -22,11 +22,14 @@ enum BackgroundRefresh {
 
     static func run(_ model: AppModel) async {
         schedule()
-        await Wecker.shared.refresh()
+        // Hängt der Abgleich mit iOS, bekommen Widgets und Uhr trotzdem neue Werte.
+        let wake = Task { await Wecker.shared.refresh() }
         // Bei gesperrtem Gerät ist Apple Health verschlüsselt; der nächste Lauf versucht es wieder.
-        guard UIApplication.shared.isProtectedDataAvailable else { return }
-        await model.start()
-        await Reminders.reschedule(settings: model.data.settings, today: model.today)
+        if UIApplication.shared.isProtectedDataAvailable {
+            await model.start()
+            await Reminders.reschedule(settings: model.data.settings, today: model.today)
+        }
+        await wake.value
     }
 
     private static func schedule() {

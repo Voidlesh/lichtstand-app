@@ -37,10 +37,10 @@ final class Wecker {
 
     // MARK: Aufträge
 
-    /// Beim Start: der neuere der beiden Stände. `own` ist `nil`, wenn die Sammlung nicht lesbar war.
-    func follow(_ own: WakeAlarm?) async -> WakeAlarm? {
-        let newer = await waker.follow(own)
-        await planExpiryNotice()
+    /// Beim Start: der neuere der beiden Stände. `own` ist `nil`, wenn die Sammlung nicht lesbar war. Der Abgleich mit iOS läuft danach für sich.
+    func follow(_ own: WakeAlarm?) -> WakeAlarm? {
+        let newer = waker.follow(own)
+        refreshSoon()
         return newer
     }
 
@@ -67,13 +67,14 @@ final class Wecker {
     /// Kopplung oder Installation auf der Uhr hat sich geändert.
     func watchChanged() {
         waker.evaluate()
-        Task { await inBackground("Wecker abgleichen") { await self.refresh() } }
+        refreshSoon()
     }
+    private func refreshSoon() { Task { await inBackground("Wecker abgleichen") { await self.refresh() } } }
 
     /// Hält die App wach, bis die Arbeit fertig ist, wenn iOS sie nur kurz geweckt hat.
     private func inBackground<Value>(_ name: String, _ work: @MainActor () async -> Value) async -> Value {
-        let task = UIApplication.shared.beginBackgroundTask(withName: name)
-        defer { if task != .invalid { UIApplication.shared.endBackgroundTask(task) } }
+        let time = BackgroundTime(name)
+        defer { time.end() }
         return await work()
     }
 
@@ -106,26 +107,31 @@ final class Wecker {
     // MARK: Mitteilungen
 
     private static let alertID = "wecker-ausfall", alertKey = "wecker.gemeldet"
+    /// Titel des Ausfalls, dessen Mitteilung gerade übergeben wird.
+    @ObservationIgnored private var reporting: String?
 
     /// Fällt der Wecker aus, ohne dass jemand die App öffnet, sagt es eine Mitteilung. Wann, entscheidet `WakeReport`.
     private func notify(now: Date) {
         let center = UNUserNotificationCenter.current(), defaults = UserDefaults.standard
-        switch WakeReport.notice(display, isChecked: waker.isChecked, isBackground: UIApplication.shared.applicationState == .background, told: defaults.string(forKey: Self.alertKey), now: now) {
+        switch WakeReport.notice(display, isChecked: waker.isChecked, isBackground: UIApplication.shared.applicationState == .background, told: reporting ?? defaults.string(forKey: Self.alertKey), now: now) {
         case .none: break
         case .withdraw:
+            reporting = nil
             defaults.removeObject(forKey: Self.alertKey)
             center.removeDeliveredNotifications(withIdentifiers: [Self.alertID])
         case .send(let alert):
             let content = UNMutableNotificationContent()
             content.title = alert.title; content.body = alert.text; content.sound = .default
-            defaults.set(alert.title, forKey: Self.alertKey)
+            reporting = alert.title
             Task {
                 do {
                     try await center.add(UNNotificationRequest(identifier: Self.alertID, content: content, trigger: nil))
+                    // Dauerhaft gemerkt erst jetzt: Endet die App vorher, meldet es der nächste Start. Lieber einmal zu viel.
+                    if reporting == alert.title { defaults.set(alert.title, forKey: Self.alertKey); reporting = nil }
                     // Hat sich der Ausfall inzwischen erledigt, verschwindet sie gleich wieder.
-                    if defaults.string(forKey: Self.alertKey) == nil { center.removeDeliveredNotifications(withIdentifiers: [Self.alertID]) }
+                    else if reporting == nil { center.removeDeliveredNotifications(withIdentifiers: [Self.alertID]) }
                 } catch {
-                    if defaults.string(forKey: Self.alertKey) == alert.title { defaults.removeObject(forKey: Self.alertKey) }
+                    if reporting == alert.title { reporting = nil }
                     log.error("Ausfall nicht gemeldet: \(error.localizedDescription, privacy: .public)")
                 }
             }
@@ -146,6 +152,17 @@ final class Wecker {
         content.title = "Dein Wecker läuft bald ab"; content.body = WakeText.expiry(expiry); content.sound = .default
         let trigger = UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date), repeats: false)
         try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+    }
+}
+
+/// Zusätzliche Laufzeit im Hintergrund. Geht sie zu Ende, gibt die App sie selbst zurück, sonst beendet iOS die App.
+@MainActor
+private final class BackgroundTime {
+    private var id = UIBackgroundTaskIdentifier.invalid
+    init(_ name: String) { id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in self?.end() } }
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id); id = .invalid
     }
 }
 

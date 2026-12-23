@@ -113,6 +113,21 @@ final class WeckerTests: XCTestCase {
         expectRinging(user, "07:00")
     }
 
+    /// Antwortet iOS nicht, öffnet sich die App trotzdem und sagt nach kurzer Zeit, dass der Wecker nicht gestellt ist.
+    func testStartBeiHaengendemWecker() {
+        let first = openFresh("uhrfehlt")
+        first.tap("Wecker stellen")
+        confirm(first)
+        expectRinging(first, "07:00")
+        first.app.terminate()
+
+        let user = Bediener(keepsData: true, options: ["-weckerprobe", "haengt"])
+        XCTAssertTrue(user.app.tabBars.buttons["Journal"].waitForExistence(timeout: 20), "Die App wartet beim Start auf den Wecker")
+        user.expect("Dein Wecker ist nicht gestellt", timeout: 25)
+        user.open(tab: "Journal")
+        XCTAssertFalse(user.element("Lichtstand lädt").exists, "Die App lädt noch")
+    }
+
     func testDemo() {
         let user = Bediener("wecker")
         user.expect("Nur ein Beispiel. Er klingelt nicht")

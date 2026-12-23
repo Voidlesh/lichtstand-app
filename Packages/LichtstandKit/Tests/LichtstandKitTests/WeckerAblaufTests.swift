@@ -252,6 +252,32 @@ private struct Refused: Error {}
         #expect(new.status == .armed(next: at(lastDay.adding(1, calendar: berlin), 7)))
     }
 
+    /// Der Start der App fragt nur nach dem Stand. Er darf nicht warten, wenn iOS beim Stellen hängt, auch nicht auf einen Abgleich davor.
+    @Test func startWartetNichtAufIOS() async {
+        #expect(await waker.set(alarm()))
+        alarms.entries = [:]
+        var isReleased = false
+        alarms.duringSchedule = { while !isReleased { await Task.yield() } }
+        let new = Self.start(alarms, store), own = waker.record.alarm
+        let before = Task { await new.refresh() }
+        for _ in 0..<20 { await Task.yield() }
+        #expect(new.follow(own) == own)
+        isReleased = true
+        await before.value
+        #expect(new.status == .armed(next: ring))
+    }
+
+    /// Montag, Mittwoch, Freitag: Mittwoch bestätigt, Neustart am Donnerstag, an dem nichts klingelt.
+    @Test func neustartAmFreienTag() async {
+        let new = await restartAfterConfirming(days: [1, 3, 5]), friday = at(lastDay.adding(2, calendar: berlin), 7)
+        #expect(new.status == .armed(next: friday))
+        alarms.now = at(lastDay.adding(1, calendar: berlin), 9)
+        let thursday = Self.start(alarms, store)
+        #expect(thursday.status == .armed(next: friday) && notice(thursday) == .none && sent(thursday)?.isArmed == true)
+        alarms.entries = alarms.entries.filter { $0.value.alarm.rule != .weekly(1) }
+        #expect(Self.start(alarms, store).status == .notArmed)
+    }
+
     @Test func ohneErlaubnisUndAusgeschaltet() async {
         #expect(await waker.set(alarm()))
         alarms.permission = .denied
@@ -366,14 +392,16 @@ private struct Refused: Error {}
         await early.refresh()
         #expect(alarms.entries.count == 5 && early.status == .off)
         #expect(await !early.confirm(WakeConfirmation(occurrence: ring, at: alarms.now)).isOff)
-        #expect(await early.follow(nil) == nil && alarms.entries.count == 5)
-        #expect(await early.follow(WakeAlarm()) == WakeAlarm() && alarms.entries.count == 5)      // beide Stände unklar
+        #expect(early.follow(nil) == nil && alarms.entries.count == 5)
+        #expect(early.follow(WakeAlarm()) == WakeAlarm() && alarms.entries.count == 5)      // beide Stände unklar
         store.isLocked = false
-        #expect(await early.follow(WakeAlarm()) == waker.record.alarm && early.status == .armed(next: ring))
+        #expect(early.follow(WakeAlarm()) == waker.record.alarm && early.status == .armed(next: ring))
         // Der neuere der beiden Stände gewinnt.
         alarms.now += 60
         let newer = alarm(8)
-        #expect(await early.follow(newer) == newer && alarms.rings(until: at(lastDay, 12)) == [at(lastDay, 8)])
+        #expect(early.follow(newer) == newer)
+        await early.refresh()
+        #expect(alarms.rings(until: at(lastDay, 12)) == [at(lastDay, 8)])
     }
 
     @Test func allesLoeschen() async {
