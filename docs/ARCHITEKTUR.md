@@ -34,7 +34,7 @@ Mitgelieferte Werte stehen in `LabCatalog`, eigene in `UserCollections.labMarker
 
 Sie gehen an keine KI, auch nicht mit Zustimmung, und nicht an Uhr oder Widgets; das gilt auch für das Alter aus Blutwerten. `Scripts/pruefe.sh` (`guarded`) erlaubt die Namen der Laborwerte, den Export und den ganzen Datenbestand nur in einer festen Liste von Dateien. Das ist ein Textmuster: Ein Zugriff ohne die Namen, ein Weg über die Berechnung, fällt nicht immer auf. Dafür trägt der UI-Test `testKanarie` auffällige Werte ein und verlangt, dass der Text für ein Sprachmodell gleich bleibt (`Kanarienprobe`, je Datenart eine Probe).
 
-Jede Frage an den Assistenten geht durch `QuestionTopic.route` (`CoachGespraech.deliver`): Krise, Beschwerden, Zyklus und Befund beantwortet die App selbst, ohne ein Sprachmodell zu fragen und ohne die Runde in dessen Verlauf zu geben. Unter allem außer reinen Fragen (`isPureQuestion`) setzt die App die Notrufnummern, gleich wer geantwortet hat.
+Jede Frage an den Assistenten geht durch `QuestionTopic.route` (`CoachGespraech.deliver`): Krise, Beschwerden, Zyklus und Befund beantwortet die App selbst, ohne ein Sprachmodell zu fragen und ohne die Runde in dessen Verlauf zu geben. Die Notrufnummern fehlen darunter nur, wenn jedes Wort der Eingabe in `harmlessWords` steht und kein eigener Messwert mit Zahl dabei ist; stehen sie da, streicht die App beruhigende Sätze, gleich wer geantwortet hat.
 
 Die Werte liegen auf dem iPhone und in dessen Sicherung, wie alle eigenen Daten. Ein angefangener Befund liegt in den Einstellungen der App (`UserDefaults`), bis er gesichert oder verworfen ist. Ein späterer Zugang für eine fremde KI braucht für Laborwerte eine eigene Freigabe.
 

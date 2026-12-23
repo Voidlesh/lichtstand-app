@@ -54,9 +54,12 @@ struct AssistentView: View {
             if let last = talk.messages.last, last.role == .coach { AccessibilityNotification.Announcement([last.text, last.note].compactMap { $0 }.joined(separator: " ")).post() }
             askPending()
         }
+        .onChange(of: talk.failureNote) {
+            if let note = talk.failureNote { AccessibilityNotification.Announcement(note).post() }
+        }
         .onChange(of: talk.messages.count) {
-            // Antworten ohne Sprachmodell sind sofort da, `isAnswering` ändert sich dabei nicht.
-            guard provider == .rules, let last = talk.messages.last, last.role == .coach else { return }
+            // Antworten ohne Sprachmodell und Vorrangfälle sind sofort da, `isAnswering` ändert sich dabei nicht.
+            guard let last = talk.messages.last, last.role == .coach, provider == .rules || last.isOwn else { return }
             AccessibilityNotification.Announcement([last.text, last.note].compactMap { $0 }.joined(separator: " ")).post()
         }
     }
