@@ -32,6 +32,10 @@ Fehler und Hinweise gehen an `AppModel.notice`. Offene Journal-Blätter zeigen s
 
 Aus Text oder Foto entsteht ein `MealEstimate`, von Claude (eigener Schlüssel, eigene Zustimmung) oder nur aus Text vom Modell auf dem iPhone. `EstimateCheck` verwirft unmögliche Werte und nimmt, wo es passt, Nährwerte aus eigenen Lebensmitteln und der Grundliste. Eingetragen wird erst, was der Nutzer geprüft hat. Eigene Gerichte sind `Recipe`; eingetragen werden sie als normales `Food`.
 
+## Wecker
+
+Das iPhone ist die Absicherung: `PhoneAlarm.wanted` berechnet, welche AlarmKit-Wecker es geben soll, `Wecker` gleicht ab, erst stellen, dann absagen. Abgesagt wird ein Termin nur nach „Ich bin wach“ in der Uhr-App. Bis der Termin vorbei ist, hält ein wöchentlicher Ersatzwecker den Wochentag besetzt. Die Uhr folgt `WakeMachine`; `WeckerUhr` und `AlarmKitDienst` führen nur aus. Der Stand liegt zusätzlich in `wecker-stand.json`, weil iOS die App für die Uhr ohne Oberfläche weckt. Im Demo-Modus bleibt der echte Wecker gestellt. `-weckerprobe <zustand>` ersetzt AlarmKit im Simulator.
+
 ## Prüfen im Simulator
 
 `-pruefansicht <name>` öffnet eine Ansicht mit Beispieldaten, `-frisch` startet ohne Daten. Beides gibt es nur im Debug-Build und nur im Simulator. Eine neue Ansicht bekommt einen Fall in `Pruefansicht` und steht in den UI-Tests.

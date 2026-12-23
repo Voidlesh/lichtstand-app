@@ -64,9 +64,15 @@ Die Grenzen sind eigene Festlegungen.
 
 ### Empfohlene Bettzeit
 
-Übliche Aufstehzeit (Mittel der letzten 28 Tage, Werktage und Wochenende getrennt, sonst 7 Uhr) minus Bedarf und Wachzeit im Bett. Ohne gemessene Effizienz gilt 90 %. Die Effizienz verschiebt nur die Bettzeit, der angezeigte Bedarf ist reine Schlafzeit.
+Übliche Aufstehzeit (Mittel der letzten 28 Tage, Werktage und Wochenende getrennt, sonst 7 Uhr) minus Bedarf und Wachzeit im Bett. Ohne gemessene Effizienz gilt 90 %. Die Effizienz verschiebt nur die Bettzeit, der angezeigte Bedarf ist reine Schlafzeit. Ist für den Morgen ein Wecker gestellt, zählt seine Zeit statt der üblichen, wenn beide höchstens 4 Stunden auseinanderliegen.
 
 **Grenzen:** Wer Schichten arbeitet, bekommt eine ungenaue Aufstehzeit. Ohne Schlafphasen zählen nur die übrigen Teile.
+
+## Wecker
+
+Die Uhr misst im Weckfenster 50-mal je Sekunde die Beschleunigung senkrecht zum Display, lässt nur 3 bis 11 Hz durch und fasst sie zu einer Aktivität je 15 Sekunden zusammen, nach [te Lindert 2013](https://academic.oup.com/sleep/article/36/5/781/2559074), aber mit einem einfacheren Filter, der live läuft [E]. Je Abschnitt zählt seine Aktivität vierfach, dazu je 20 % der vier und je 4 % der vier nächsten Nachbarn auf beiden Seiten ([Formel](https://arxiv.org/pdf/1908.06013)). Über der [Schwelle 40](https://ghammad.github.io/pyActigraphy/_autosummary/pyActigraphy.io.BaseRaw.Oakley.html) gilt der Abschnitt als wach und die Uhr weckt, spätestens eine Minute vor der eingestellten Zeit.
+
+**Grenzen:** Bewegung ist ein Hinweis auf leichteren Schlaf, keine gemessene Schlafphase. Das Verfahren unterscheidet Schlaf und Wachsein, als Wecker ist es nicht geprüft. Eine kräftige Bewegung reicht.
 
 ## Erholung
 
