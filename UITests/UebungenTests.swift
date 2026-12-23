@@ -53,6 +53,8 @@ final class UebungenTests: XCTestCase {
         search(user, "trap bar")
         user.tap("Kreuzheben mit der Trap Bar")
         user.photograph("uebungen-auswahl", in: self)
+        // Während der Suche blendet iOS die obere Leiste aus. Die Auswahl bleibt, wenn man die Suche schließt.
+        user.tapFirst(["Schließen", "Abbrechen", "Suche abbrechen", "Close", "close"])
         user.tap("1 hinzufügen")
         user.expect("Trap Bar")
         user.tap("Sichern")

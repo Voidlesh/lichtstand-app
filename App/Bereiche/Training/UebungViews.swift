@@ -3,7 +3,7 @@ import LichtstandUI
 import SwiftUI
 
 /// Suche und Filter der Übungsliste.
-struct UebungsFilter {
+struct UebungsFilter: Equatable {
     var query = "", muscle: Muscle?, equipment: Equipment?
 
     var isActive: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty || muscle != nil || equipment != nil }
@@ -23,6 +23,7 @@ private struct UebungsListe<Row: View>: View {
 
     /// Wird nur neu gebaut, wenn sich die eigenen Übungen ändern.
     @State private var search = ExerciseSearch()
+    @State private var position = ScrollPosition(edge: .top)
 
     private var recent: [Recent] {
         var seen = Set<String>()
@@ -48,6 +49,9 @@ private struct UebungsListe<Row: View>: View {
             .padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xxl)
         }
         .onChange(of: model.data.customExercises, initial: true) { _, custom in search = ExerciseSearch(custom: custom) }
+        // Neue Suche, neuer Anfang: Sonst stünde man mitten oder am Ende der Treffer.
+        .scrollPosition($position)
+        .onChange(of: filter) { position.scrollTo(edge: .top) }
         .scrollDismissesKeyboard(.immediately)
         .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Übung, Muskel oder Gerät")
     }
