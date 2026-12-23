@@ -156,9 +156,12 @@ final class AblaufTests: XCTestCase {
         let user = Bediener("heute")
         for name in ["Schlaf", "Erholung", "Belastung"] {
             // Genau der Ring: Auch andere Karten nennen „Schlafdauer“ oder „Erholung“.
-            let ring = user.app.buttons.matching(NSPredicate(format: "label == %@", name)).firstMatch
-            guard ring.waitForExistence(timeout: 15) else { print(user.app.debugDescription); return XCTFail("Ring „\(name)“ fehlt für VoiceOver") }
-            ring.tap()
+            let rings = user.app.buttons.matching(NSPredicate(format: "label == %@", name))
+            // Die Ringe der Nachbartage liegen neben dem Bildschirm und dürfen nicht vorgelesen werden.
+            guard rings.firstMatch.waitForExistence(timeout: 15), rings.count == 1 else {
+                print(user.app.debugDescription); return XCTFail("Ring „\(name)“: \(rings.count) für VoiceOver statt genau einem")
+            }
+            rings.firstMatch.tap()
             XCTAssertTrue(user.app.navigationBars[name].waitForExistence(timeout: 8), "\(name) öffnet sich nicht")
             user.app.navigationBars.buttons.firstMatch.tap()
         }
