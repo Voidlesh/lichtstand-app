@@ -94,9 +94,9 @@ extension RegelCoach {
         let hints = model.output.days.values.flatMap(\.briefings) + [model.todayTrainingHint].compactMap { $0 }
         for hint in hints { typed = typed.replacingOccurrences(of: hint.title, with: "").replacingOccurrences(of: hint.text, with: "") }
         switch QuestionTopic.bloodPriority(typed) {
-        case .suicide: return RegelAntwort(text: "Es tut mir leid, dass es dir so geht. Du musst damit nicht allein bleiben. Wenn du in Gefahr bist, ruf sofort die 112. Die TelefonSeelsorge erreichst du kostenlos und anonym unter 0800 111 0 111, Tag und Nacht.")
-        case .symptoms: return RegelAntwort(text: symptoms)
-        case .report: return RegelAntwort(text: "Werte aus Blutbefunden bekomme ich nicht und deute sie nicht. Deine stehen unter Biologie auf der Seite Laborwerte. Was sie für dich bedeuten, sagt dir deine Arztpraxis. Bei starken Beschwerden ruf die 112.")
+        case .suicide: return RegelAntwort(text: "Es tut mir leid, dass es dir so geht. Du musst damit nicht allein bleiben. Die TelefonSeelsorge erreichst du kostenlos und anonym unter 0800 111 0 111, Tag und Nacht. Wenn du in Gefahr bist, ruf sofort die 112.")
+        case .symptoms: return RegelAntwort(text: symptoms + "\n\nIm Notfall ruf die 112.")
+        case .report: return RegelAntwort(text: "Werte aus Blutbefunden bekomme ich nicht und deute sie nicht. Dafür gibt es unter Biologie die Seite Laborwerte. Was Werte für dich bedeuten, sagt dir deine Arztpraxis. Bei starken Beschwerden ruf die 112.")
         case nil: return nil
         }
     }

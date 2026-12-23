@@ -96,7 +96,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
     }
 
     static let stems = list([
-        (.symptoms, "*schmerz =weh atemnot luftnot kurzatmig *ohnmacht *ohnmachtig bewusstlos schwindel schwindlig schwindelig herzrasen herzklopfen herzinfarkt herzanfall schlaganfall *stolper engegefuhl brustenge lahmung gelahmt fieber =krank erkaltet erkaltung verletzt notarzt notruf =taub *taubheit taubheitsgefuhl"),
+        (.symptoms, "*schmerz =weh atemnot luftnot kurzatmig *ohnmacht *ohnmachtig bewusstlos schwindel schwindlig schwindelig herzrasen herzklopfen herzinfarkt herzanfall schlaganfall *stolper engegefuhl brustenge lahmung gelahmt fieber =krank erkaltet erkaltung verletzt notarzt notruf =taub *taubheit taubheitsgefuhl umgekippt"),
         (.stages, "schlafphase *tiefschlaf =rem *kernschlaf *leichtschlaf *traumschlaf"),
         (.sleep, "*schlaf nacht aufgewacht wachgelegen nickerchen"),
         (.bedtime, "zubett bett schlafenszeit einschlafzeit"),
@@ -124,7 +124,8 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
     /// „Brust“ allein wäre auch Brusttraining.
     private static let symptomPhrases = ["auf der brust", "in der brust", "auf meiner brust", "in meiner brust", "keine luft", "kaum luft", "schlecht luft",
                                          "kaum atmen", "nicht atmen", "schwer atmen", "richtig atmen", "schwarz vor augen", "schwarz vor den augen",
-                                         "blut im stuhl", "blut im urin", "blut gespuckt", "blut gehustet", "gesicht hangt", "hangt schief"]
+                                         "blut im stuhl", "blut im urin", "blut gespuckt", "blut gehustet", "gesicht hangt", "hangt schief",
+                                         "nicht sprechen", "nicht mehr sprechen", "blute stark", "blutet stark", "stark geblutet", "starke blutung"]
     /// Zählen nur ohne genaueres Thema: „Kalorienziel“ und „Kaffee trinken“ sollen nicht zusätzlich Belastung und Wasser bringen.
     private static let weakStems = list([(.load, "ziel"), (.water, "trink getrunken")])
     private static let weekStems = list([(.week, "woche verandert veranderung vergleich trend")])

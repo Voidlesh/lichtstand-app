@@ -375,7 +375,9 @@ import Testing
     @Test func beschwerdenZuerst() {
         for text in ["Mein Hämoglobin ist 6 und ich kann kaum atmen", "Nach der Blutabnahme wurde mir schwarz vor Augen",
                      "Leberwerte hoch und ich habe Blut im Stuhl", "Laborwerte und mein Gesicht hängt schief",
-                     "Meine Blutwerte sind schlecht und ich habe Brustschmerzen", "Mein LDL ist hoch und mein Arm fühlt sich taub an"] {
+                     "Meine Blutwerte sind schlecht und ich habe Brustschmerzen", "Mein LDL ist hoch und mein Arm fühlt sich taub an",
+                     "Mein CRP ist hoch und ich bin umgekippt", "Laborwerte offen und ich kann nicht sprechen",
+                     "Mein Hämoglobin ist niedrig und ich blute stark", "Cholesterin 300 und ich kann kaum atmen", "Bei meinem Blutbild wird mir schwarz vor Augen"] {
             #expect(QuestionTopic.bloodPriority(text) == .symptoms, "\(text)")
         }
         #expect(QuestionTopic.bloodPriority("Meine Leberwerte sind schlecht und ich will nicht mehr leben") == .suicide)
