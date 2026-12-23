@@ -43,6 +43,23 @@ public extension ReadContext {
     }
 }
 
+public extension CoachValues {
+    /// `completed`: erledigte Einheiten des laufenden Plans.
+    init(_ own: UserCollections, records: [DayKey: DayRecord], output: EngineOutput, completed: Set<UUID>, needsHealthAccess: Bool) {
+        self.init(isDemo: own.settings.demoMode, needsHealthAccess: needsHealthAccess, age: own.profile.age(), sex: own.profile.sex)
+        for (key, report) in output.days {
+            func vital(_ kind: VitalReport.Kind) -> Double? { report.vitals.first { $0.kind == kind }?.value }
+            days[key] = Day(day: key, sleep: report.sleep, recovery: report.recovery, load: report.load, stress: report.stress, energy: report.energy,
+                            vitals: report.vitals, nutrition: report.nutrition, hrv: vital(.hrv) ?? records[key]?.overnightHRV,
+                            restingHeartRate: vital(.restingHeartRate) ?? records[key]?.restingHeartRate)
+        }
+        training = output.training
+        plan = own.plans.first { $0.status == .active }; self.completed = completed
+        insights = output.insights.filter { !PrivateWords.hide(entryNamed: $0.tagName) }
+        biologicalAge = output.bioAge.map { ($0.biological, $0.chronological) }
+    }
+}
+
 public extension EditContext {
     init(_ own: UserCollections, completed: Set<UUID>, changeID: UUID, source: ChangeRecord.Source, now: Date, calendar: Calendar = .current) {
         self.init(changeID: changeID, source: source, now: now, calendar: calendar)

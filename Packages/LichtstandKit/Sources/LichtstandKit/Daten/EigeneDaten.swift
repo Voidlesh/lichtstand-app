@@ -133,7 +133,7 @@ public struct UserData: Sendable {
     }
 
     /// Echter Eintrag, den Apple Health nicht annahm. Bleibt auch dann erhalten, wenn inzwischen der Demo-Modus begann.
-    public mutating func keep(_ value: LocalValue) { own.localValues.append(value) }
+    public mutating func keep(_ value: LocalValue) { if !own.localValues.contains(where: { $0.id == value.id }) { own.localValues.append(value) } }
     /// Der Wert steht jetzt in Apple Health.
     public mutating func handedOver(_ id: UUID) { own.localValues.removeAll { $0.id == id } }
     /// Nur, wenn sich der Eintrag inzwischen nicht geändert hat.

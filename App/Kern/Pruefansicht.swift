@@ -11,6 +11,7 @@ enum Pruefansicht: String, CaseIterable {
     case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
     case labor, laborwert, laborwechsel, blutalter, laborEintrag
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, kanarie
+    case aenderungen, aenderungenVoll
 
     /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch den Demo-Modus einschalten.
     private static let arguments: [String] = {
@@ -101,6 +102,8 @@ enum Pruefansicht: String, CaseIterable {
         case .laborwert: LaborWertView("ldl")
         case .laborwechsel: LaborWertView("ferritin")
         case .blutalter: BlutalterView()
+        case .aenderungen: AenderungenView()
+        case .aenderungenVoll: AenderungenBeispiel()
         default: EmptyView()
         }
     }

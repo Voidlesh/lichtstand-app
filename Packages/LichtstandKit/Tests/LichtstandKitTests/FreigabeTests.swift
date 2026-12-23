@@ -70,6 +70,15 @@ import Testing
         }
     }
 
+    /// Was der Coach an ein Sprachmodell gibt, auf dem Gerät oder bei Claude.
+    @Test func kanarieImCoach() {
+        let marked = marked()
+        let values = CoachValues(marked.own, records: marked.records, output: marked.output, completed: [], needsHealthAccess: false)
+        #expect(values.days.count > 100 && !values.insights.isEmpty && values.training != nil && values.biologicalAge != nil)
+        let text = String(reflecting: values.days.values.sorted { $0.day < $1.day }.suffix(3)) + String(reflecting: values.insights) + String(reflecting: values.training)
+        for word in (7771...7775).map({ "\($0).0" }) + ["Kanarie", "kanarie"] + hiddenNames { #expect(!text.contains(word), "\(word)") }
+    }
+
     @Test func umbenanntBleibtVerborgen() {
         var world = world
         world.own.tags.append(JournalTag(id: "custom-a", name: "Lesen", symbol: "book", isCustom: true, isShared: true))

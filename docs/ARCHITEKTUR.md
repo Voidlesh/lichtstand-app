@@ -7,6 +7,7 @@ Lichtstand ist eine eigenständige iPhone- und Apple-Watch-App (iOS 26, watchOS 
 | Ordner | Aufgabe | darf benutzen |
 |---|---|---|
 | `Packages/LichtstandKit/Sources/LichtstandKit` | Datentypen und alle Berechnungen, reines Foundation, läuft unter Linux | nichts |
+| `…/LichtstandAktionen` | Aktionen für Assistent und eigene KI, Export je Bereich. Eigener Datentyp ohne Laborwerte, Zyklus, Blutzucker, Blutdruck und Namen | Kit |
 | `…/LichtstandUI` | Farben, Schrift, gemeinsame Bausteine | Kit |
 | `…/LichtstandHealth` | HealthKit lesen und schreiben (iPhone und Watch) | Kit |
 | `App/` | iPhone-App: `Kern/` (Zustand, Speicher, Dienste), `Bereiche/<Name>/` (Oberflächen) | alles oben |
@@ -41,6 +42,14 @@ Die Werte liegen auf dem iPhone und in dessen Sicherung, wie alle eigenen Daten.
 Der Zykluskalender ist freiwillig und fragt seine Apple-Health-Rechte selbst ab, sie stehen nicht in `HealthTypes`. Die Daten laufen getrennt von `DayRecord`: `HealthCycle` → `CycleData` → `CycleModel` → `ZyklusStand`. `UserCollections.cycle` hält nur, was Apple Health noch fehlt; eingetragen wird zuerst lokal, dann in Health. Widgets, Uhr, Mitteilungen, Coach und `Snapshot` kennen nichts davon: `Scripts/pruefe.sh` verbietet die Namen überall außer in einer festen Dateiliste (`guarded`, für eine weitere Datenart genügt ein weiterer Aufruf). Auch die Sammeltypen (`UserCollections`, `userData`, `model.data` als Ganzes) sind nur dort erlaubt. Zusätzlich trägt der UI-Test `testKanarie` auffällige Werte ein und verlangt, dass der Text für ein Sprachmodell gleich bleibt (`Kanarienprobe`, je Datenart eine Zeile). Die Regeln für das Sprachmodell verbieten allen gleich Aussagen zu fruchtbaren oder sicheren Tagen, Verhütung und Schwangerschaft, so verrät der Satz nicht, ob der Zyklus an ist.
 
 Nach Apple Health reicht `CycleHandover` (`Rechnung/ZyklusSchreiben.swift`) die Einträge weiter, unter Linux gegen einen Ersatz getestet: vor jedem Eintrag frisch laden, bei einem Ladefehler nichts schreiben, für heute höchstens die aktuelle Uhrzeit schreiben (`min(12 Uhr, jetzt)`), bis zum Ende von morgen lesen und auf Tage bis heute begrenzen. Weicht das gespeicherte Merkmal „Periodenanfang“ eines eigenen Eintrags ab, wird er neu geschrieben, gelungen höchstens einmal je App-Lauf. In den ersten 60 Tagen des Ladefensters ändert sich kein Merkmal, weil fehlt, was davor lag. Jede neue Anbindung (Server, MCP, Export) braucht eine eigene Zustimmung.
+
+## Aktionen und Änderungen
+
+`ActionCatalog` nennt alles, was der Assistent oder eine eigene KI lesen und ändern kann, mit Schema und Regeln. Lesen (`ActionReader`), Rechnen einer Änderung (`ActionEngine`) und Export (`AreaExport`) sind reine Funktionen auf `ReadContext` und `EditContext`. Diese Typen kennen Laborwerte, Alter aus Blutwerten, Zyklus, Blutzucker, Blutdruck, Namen und Geburtsdatum nicht, ein Zugriff übersetzt also nicht. Gefüllt werden sie nur in `Fuellung.swift`; dort entsteht auch `CoachValues`, aus dem der Text für ein Sprachmodell kommt. Eigene Journal-Einträge gehen nur mit `JournalTag.isShared` hinaus, und nie, wenn ihr Name nach Zyklus oder Blutwerten klingt (`PrivateWords`).
+
+Ausgeführt wird nur über `ActionRunner`: `running` sichern, ausführen, `applied` sichern. Nach einem Abbruch entscheidet der nächste Start anhand des Stands, ob die Änderung fertig ist, wiederholt oder nachgefragt wird. Neue Objekte tragen eine aus der Änderung abgeleitete Kennung, in Apple Health als `HKMetadataKeySyncIdentifier`, deshalb entsteht nichts doppelt. Mahlzeiten und Änderungen an Plänen warten immer auf den Nutzer. Jede Änderung steht 180 Tage in `UserCollections.changes` und lässt sich 30 Tage lang zurücknehmen, mit Rückfrage, wenn der Nutzer das Objekt danach selbst geändert hat. Im Demo-Modus trifft alles nur das Beispiel.
+
+`Vertrag/` hält fest, was App und Server voneinander wissen: Katalog, Bereiche, Übungen und Beispiele mit erfundenen Werten. `Scripts/vertrag.sh` erzeugt ihn, ein Test vergleicht ihn mit dem Code.
 
 ## Übungskatalog
 

@@ -56,7 +56,7 @@ struct AssistentView: View {
         }
         .onChange(of: talk.messages.count) {
             // Antworten ohne Sprachmodell sind sofort da, `isAnswering` ändert sich dabei nicht.
-            guard provider == .rules, let last = talk.messages.last, last.role == .coach else { return }
+            guard provider == .rules, let last = talk.messages.last, last.role == .coach, last.state == .done else { return }
             AccessibilityNotification.Announcement([last.text, last.note].compactMap { $0 }.joined(separator: " ")).post()
         }
     }
@@ -270,6 +270,7 @@ private struct AssistentVorschlaege: View {
 }
 
 private struct NachrichtZeile: View {
+    @Environment(AppModel.self) private var model
     let message: CoachGespraech.Message
 
     var body: some View {
@@ -287,6 +288,8 @@ private struct NachrichtZeile: View {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     if message.text.isEmpty {
                         Text("Lichtstand denkt nach").font(.subheadline).foregroundStyle(Theme.textSoft).padding(.top, 4)
+                    } else if let change = model.data.changes.first(where: { $0.id == message.change }) {
+                        Aktionszeile(record: change).padding(Theme.Space.m).glassCard(padding: 0, radius: 22)
                     } else {
                         Text(formatted).font(.subheadline).lineSpacing(4).foregroundStyle(Theme.text).textSelection(.enabled).padding(.top, 4)
                     }

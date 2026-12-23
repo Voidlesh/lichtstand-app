@@ -52,8 +52,8 @@ struct KanarienView: View {
         let asked = CoachFrage.allCases.map { $0.title(model) }
             + hints.map { "Was bedeutet der Hinweis „\($0.title)“ für mich? \($0.text)" }
         let history = asked.map { CoachRunde(question: $0, answer: RegelCoach.answer($0, model: model).text) }
-        let onDevice = CoachKontext.rules + "\n" + CoachKontext.text(model, size: .short)
-        let request = try? ClaudeCoach.body("Wie geht es mir?", context: CoachKontext.text(model, size: .full), history: history, model: .find(""), key: "test")
+        let onDevice = CoachKontext.rules + "\n" + CoachKontext.text(model.coachValues, size: .short)
+        let request = try? ClaudeCoach.body("Wie geht es mir?", context: CoachKontext.text(model.coachValues, size: .full), history: history, model: .find(""), key: "test")
         let payload = request?.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) }
         let sorted = payload.flatMap { try? JSONSerialization.data(withJSONObject: $0, options: .sortedKeys) }
         return [onDevice, sorted.map { String(decoding: $0, as: UTF8.self) } ?? "Anfrage fehlt \(UUID())"]

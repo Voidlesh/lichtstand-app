@@ -1,4 +1,5 @@
 import Foundation
+import LichtstandAktionen
 import LichtstandHealth
 import LichtstandKit
 import Observation
@@ -23,6 +24,7 @@ final class AppModel {
     private(set) var output = EngineOutput()
     var selectedDay = DayKey.today
     let cycle = ZyklusStand()
+    @ObservationIgnored private(set) lazy var actions = ActionRunner(model: self)
 
     @ObservationIgnored let health: HealthGateway
     @ObservationIgnored private let store: LocalStore
@@ -40,7 +42,7 @@ final class AppModel {
     /// Zählt Berechnungen, damit eine langsame ältere kein neueres Ergebnis überschreibt.
     @ObservationIgnored private var computeRun = 0
     /// Im Demo-Modus eingetragene Getränke; nur sie lassen sich dort zurücknehmen.
-    @ObservationIgnored private var demoDrinks: [(drink: Drink, amount: Double, date: Date)] = []
+    @ObservationIgnored private var demoDrinks: [LocalValue] = []
 
     init(health: HealthGateway = HealthGateway(), store: LocalStore = LocalStore()) { self.health = health; self.store = store }
 
@@ -85,6 +87,7 @@ final class AppModel {
         #endif
         forgetValues()
         connectWatch()
+        await actions.recover()
         await refresh()
         observeHealth()
     }
@@ -224,6 +227,25 @@ final class AppModel {
         }
     }
 
+    /// Wie `save`, kehrt aber erst zurück, wenn die Dateien geschrieben sind.
+    func saveNow() async throws {
+        saveNumber += 1
+        try await store.save(userData, number: saveNumber)
+    }
+
+    // MARK: Aktionen
+
+    /// Was Aktionen von den eigenen Daten kennen. Gefüllt wird es im Modul `LichtstandAktionen`.
+    func editContext(for changeID: UUID, from source: ChangeRecord.Source) -> EditContext {
+        let completed = data.plans.reduce(into: Set<UUID>()) { $0.formUnion(completedUnits(in: $1)) }
+        return EditContext(data, completed: completed, changeID: changeID, source: source, now: clock)
+    }
+
+    /// Was ein Sprachmodell erfahren darf.
+    var coachValues: CoachValues {
+        CoachValues(data, records: records, output: output, completed: activePlan.map { completedUnits(in: $0) } ?? [], needsHealthAccess: needsHealthAccess)
+    }
+
     // MARK: Eintragen
 
     func setEntry(_ tagID: String, on day: DayKey, value: Double?) {
@@ -239,24 +261,46 @@ final class AppModel {
 
     /// Schreibt nach Apple Health, im Demo-Modus nur ins Beispiel. Nimmt Health den Wert nicht an, bleibt er in der App.
     /// Einen Hinweis gibt es nur, wenn etwas schiefging, nicht wenn nie nach Zugriff gefragt wurde.
-    private func enter(_ value: LocalValue) async {
+    func enter(_ value: LocalValue) async {
         var isWritten = true, problem: Error?
         let ticket = cache.beginWrite()
         if userData.isDemo {
-            if let drink = value.drink { demoDrinks.append((drink, value.amount, value.date)) }
+            if value.drink != nil { demoDrinks.append(value) }
         } else {
             do { try await write(value) }
             catch HealthProblem.notAsked { isWritten = false }
             catch { isWritten = false; problem = error }
         }
         if isWritten { cache.endWrite(ticket) { $0.add(value) } } else { cache.endWrite(ticket, nil); userData.keep(value); save() }
-        await compute()
+        await computeIfLoaded()
         if let problem { reportUnsynced("Der Eintrag", problem) }      // zuletzt, damit das offene Blatt ihn gleich abholt
     }
 
+    /// Vor dem ersten Laden fehlen die Messwerte. Dann rechnet erst das Laden, sonst sähen Widgets kurz leere Werte.
+    private func computeIfLoaded() async { if phase != .loading { await compute() } }
+
     private func write(_ value: LocalValue) async throws {
-        if let drink = value.drink { try await health.save(drink, value.amount, at: value.date) }
-        else { try await health.saveWeight(value.amount, at: value.date) }
+        if let drink = value.drink { try await health.save(drink, value.amount, at: value.date, id: value.id) }
+        else { try await health.saveWeight(value.amount, at: value.date, id: value.id) }
+    }
+
+    /// Nimmt genau dieses Getränk zurück, wo immer es liegt. Ist es schon weg, passiert nichts.
+    func remove(_ value: LocalValue) async throws {
+        guard let drink = value.drink else { return }
+        let ticket = cache.beginWrite(), entry = Sample(value.date, value.amount), day = DayKey(value.date)
+        if userData.isDemo {
+            let isThere = demoDrinks.contains { $0.id == value.id }
+            demoDrinks.removeAll { $0.id == value.id }
+            if isThere { cache.endWrite(ticket) { $0[day]?.remove(drink, entry) } } else { cache.endWrite(ticket, nil) }
+        } else if data.localValues.contains(where: { $0.id == value.id }) {
+            cache.endWrite(ticket, nil)
+            update(\.localValues, recompute: false) { $0.removeAll { $0.id == value.id } }
+        } else {
+            let removed: Sample?
+            do { removed = try await health.delete(drink, id: value.id) } catch { cache.endWrite(ticket, nil); throw error }
+            if let removed { cache.endWrite(ticket) { $0[day]?.remove(drink, removed) } } else { cache.endWrite(ticket, nil) }
+        }
+        await computeIfLoaded()
     }
 
     /// Reicht Werte nach, die bisher nur in der App liegen. Was Apple Health nicht annimmt, bleibt hier.
@@ -264,6 +308,12 @@ final class AppModel {
         for value in data.localValues {
             let ticket = cache.beginWrite()
             do { try await write(value) } catch { cache.endWrite(ticket, nil); continue }
+            // Inzwischen in der App zurückgenommen: auch in Apple Health wieder entfernen.
+            guard userData.own.localValues.contains(where: { $0.id == value.id }) else {
+                cache.endWrite(ticket, nil)
+                if let drink = value.drink { _ = try? await health.delete(drink, id: value.id) }
+                continue
+            }
             cache.endWrite(ticket) { $0.add(value) }
             userData.handedOver(value.id); save()
             guard cache.isCurrent(ticket) else { return }
@@ -343,6 +393,7 @@ final class AppModel {
     func setDemoMode(_ on: Bool) async {
         update(\.settings, recompute: false) { $0.demoMode = on }
         forgetValues(); phase = .loading
+        if !on { await actions.recover() }
         await refresh()
         if !on { connectWatch() }      // liefert nach, was die Uhr im Demo-Modus geschickt hat
     }

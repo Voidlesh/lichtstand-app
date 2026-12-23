@@ -1,0 +1,105 @@
+import XCTest
+
+/// Einträge durch den Coach, „Rückgängig“ und die Seite „Änderungen“.
+@MainActor
+final class AktionenTests: XCTestCase {
+    private static let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+
+    override func setUp() { continueAfterFailure = false }
+
+    func testSeiten() {
+        showScreens(["aenderungen"], pages: 1)
+        filledPage(prefix: "")
+    }
+
+    func testGrosseSchrift() {
+        showScreens(["aenderungen"], pages: 1, prefix: "gross-", options: Self.large)
+        filledPage(prefix: "gross-", options: Self.large)
+    }
+
+    private func filledPage(prefix: String, options: [String] = []) {
+        let user = Bediener("aenderungenVoll", options: options)
+        user.expect("Wartet auf dich", timeout: 25); user.expect("Haferbrei"); user.settle()
+        let small = user.smallTargets()
+        XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe: \(small.joined(separator: ", "))")
+        user.photograph(prefix + "aenderungen-voll", pages: options.isEmpty ? 4 : 7, in: self)
+    }
+
+    func testCoachTraegtEin() {
+        let user = Bediener("assistent")
+        write("300 ml Wasser", user)
+        user.expect("300 ml Wasser eingetragen", timeout: 15); user.settle()
+        user.photograph("aktionen-coach", in: self)
+        undoButton(user).tap()
+        user.expect("Zurückgenommen"); user.settle()
+        XCTAssertFalse(undoButton(user).exists, "Nach dem Zurücknehmen bleibt der Knopf stehen")
+        user.photograph("aktionen-coach-zurueck", in: self)
+        write("Warum schlafe ich schlecht?", user)
+        user.expect("Schlafwert")
+    }
+
+    func testCoachGrosseSchrift() {
+        let user = Bediener("assistent", options: Self.large)
+        write("80 mg Koffein", user, placeholder: "Frag etwas")
+        user.expect("80 mg Koffein eingetragen", timeout: 15); user.settle()
+        user.photograph("gross-aktionen-coach", in: self)
+    }
+
+    /// Eigene Daten: Die Zeile und der Eintrag überstehen einen Neustart, danach nimmt „Rückgängig“ genau ihn zurück.
+    func testNeustartUndRueckgaengig() {
+        var user = Bediener()
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.open(tab: "Eintragen"); user.tap("250 ml"); user.expect("Heute 250 ml"); user.tap("Fertig")
+        openCoach(user)
+        write("300 ml Wasser", user)
+        user.expect("300 ml Wasser eingetragen", timeout: 15)
+        user.app.terminate()
+        user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"])
+        user.open(tab: "Eintragen"); user.expect("Heute 550 ml", timeout: 20); user.tap("Fertig")
+        user.tap("Einstellungen"); user.tap("Änderungen")
+        user.expect("300 ml Wasser eingetragen"); user.settle()
+        user.photograph("aenderungen-eigene", in: self)
+        undoButton(user).tap()
+        user.expect("Zurückgenommen: 300 ml Wasser"); user.settle()
+        user.photograph("aenderungen-eigene-zurueck", in: self)
+        user.app.navigationBars.buttons.firstMatch.tap()
+        user.app.navigationBars["Einstellungen"].buttons["Schließen"].tap()
+        user.open(tab: "Eintragen"); user.expect("Heute 250 ml", timeout: 20)
+    }
+
+    /// Eine Planänderung wartet, die strittige Zeile ist abgewählt. Nach dem Übernehmen lässt sie sich zurücknehmen.
+    func testVorschlagUebernehmenUndZuruecknehmen() {
+        let user = Bediener("aenderungenVoll")
+        user.expect("Haferbrei", timeout: 25)
+        user.tap("Wartet"); user.settle()
+        XCTAssertTrue(user.scroll(to: user.element("Inzwischen von dir geändert")), "Die strittige Zeile ist nicht gekennzeichnet")
+        user.photograph("aktionen-vorschlag", in: self)
+        let accept = user.app.buttons.matching(identifier: "Übernehmen")
+        XCTAssertEqual(accept.count, 2, "Es warten nicht genau zwei Vorschläge")
+        user.tap("Übernehmen"); user.settle()
+        user.tap("Übernehmen")
+        user.expect("Nichts wartet auf dich"); user.settle()
+        user.photograph("aktionen-nichts-wartet", in: self)
+        user.tap("Alle zeigen"); user.settle()
+        user.expect("geändert, 2 Änderungen")
+        user.photograph("aktionen-uebernommen", pages: 3, in: self)
+    }
+
+    // MARK: Hilfen
+
+    private func undoButton(_ user: Bediener) -> XCUIElement {
+        user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Rückgängig")).firstMatch
+    }
+
+    private func openCoach(_ user: Bediener) {
+        user.settle()
+        user.tap("Frag Lichtstand")
+    }
+
+    private func write(_ text: String, _ user: Bediener, placeholder: String = "Frag Lichtstand etwas") {
+        let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", placeholder)).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 15), "Das Eingabefeld fehlt")
+        field.tap(); field.typeText(text)
+        user.tap("Senden")
+    }
+}

@@ -1,4 +1,5 @@
 import Foundation
+import LichtstandAktionen
 import LichtstandKit
 import LichtstandUI
 
@@ -22,6 +23,12 @@ extension RegelCoach {
         let reassures = typed.contains(where: \.isNumber) && reply.text.contains("üblichen Bereich")
         if reassures || QuestionTopic.needsHint(typed, calendarOn: model.data.settings.cycle.isOn) { reply.note = QuestionTopic.hint }
         return reply
+    }
+
+    /// „300 ml Wasser“: Argumente für `log_drink`. Beschwerden, Krisen und Fragen nach Befunden gehen immer vor.
+    static func drink(in text: String, model: AppModel) -> JSONValue? {
+        guard QuestionTopic.priority(text, calendarOn: model.data.settings.cycle.isOn) == nil else { return nil }
+        return DrinkSentence.arguments(text)
     }
 
     private static let helpline = "0800 111 0 111"

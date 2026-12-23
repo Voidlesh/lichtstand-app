@@ -17,6 +17,8 @@ final class CoachGespraech {
         /// Fragen zum Antippen, wenn die Regeln keine Antwort hatten.
         var suggestions: [CoachFrage] = []
         var note: String?
+        /// Zeile im Verlauf, wenn die Antwort etwas eingetragen hat. Statt des Textes steht dann diese Zeile da.
+        var change: UUID?
     }
 
     private(set) var messages: [Message] = []
@@ -47,8 +49,24 @@ final class CoachGespraech {
         guard !isAnswering, !question.isEmpty else { return }
         messages.append(Message(role: .user, text: question))
         guard model.data.settings.coach == .rules else { respond(model); return }
+        if let drink = RegelCoach.drink(in: question, model: model) { enter(drink, model); return }
         let answer = RegelCoach.answer(question, model: model)
         messages.append(Message(role: .coach, text: answer.text, suggestions: answer.suggestions, note: answer.note))
+    }
+
+    private func enter(_ drink: JSONValue, _ model: AppModel) {
+        let reply = Message(role: .coach, text: "", state: .running)
+        messages.append(reply)
+        Task { [weak self] in
+            let answer = await model.actions.run("log_drink", drink, from: .rules)
+            guard let self, let index = messages.firstIndex(where: { $0.id == reply.id }) else { return }
+            switch answer {
+            case .done(let record), .waiting(let record): messages[index].text = record.summary + "."; messages[index].change = record.id
+            case .failed(let text): messages[index].text = text
+            case .changedSince: messages.remove(at: index); return
+            }
+            messages[index].state = .done
+        }
     }
 
     func retry(_ model: AppModel) {
@@ -63,7 +81,7 @@ final class CoachGespraech {
         failure = nil
         let history = rounds()
         let settings = model.data.settings
-        let values = context ?? CoachKontext.text(model, size: settings.coach == .onDevice ? .short : .full)
+        let values = context ?? CoachKontext.text(model.coachValues, size: settings.coach == .onDevice ? .short : .full)
         context = values
         let reply = Message(role: .coach, text: "", state: .running)
         messages.append(reply)

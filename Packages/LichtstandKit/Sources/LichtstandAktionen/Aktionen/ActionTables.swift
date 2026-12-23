@@ -320,7 +320,7 @@ extension JournalTag {
 }
 extension PlannedWorkout {
     /// Ändert sich, sobald sich an der Einheit etwas ändert. Erledigt zählt nicht mit.
-    func revision(week: Int) -> String {
+    public func revision(week: Int) -> String {
         Stable.short([title, kind.rawValue, String(targetMinutes), routineID?.uuidString ?? "-", String(week), String(weekday)].joined(separator: "\u{1F}"))
     }
 }

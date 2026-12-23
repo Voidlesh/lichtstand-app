@@ -204,6 +204,13 @@ private struct DatenAbschnitt: View {
         .listRowBackground(Theme.card)
 
         Section {
+            NavigationLink { AenderungenView() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: changesText) }
+        } header: { Text("Daten") } footer: {
+            Text("Was der Assistent oder deine KI eingetragen hat. Du kannst es 30 Tage lang zurücknehmen.")
+        }
+        .listRowBackground(Theme.card)
+
+        Section {
             Toggle(isOn: $includesHealth) { FarbLabel("Mit Tageswerten aus Apple Health", "heart.fill", Theme.food) }
             Button(action: export) { HStack { FarbLabel("Daten als JSON sichern", "square.and.arrow.down", Theme.accent); Spacer(); if isPreparing { ProgressView() } } }
                 .disabled(isPreparing || model.data.settings.demoMode)
@@ -234,6 +241,11 @@ private struct DatenAbschnitt: View {
         .listRowBackground(Theme.card)
     }
 
+    private var changesText: String? {
+        let waiting = model.data.changes.filter { $0.state == .waiting }.count
+        return waiting == 0 ? nil : waiting == 1 ? "1 wartet auf dich" : "\(waiting) warten auf dich"
+    }
+
     private var exportNote: String {
         if model.data.settings.demoMode { return "Im Demo-Modus gesperrt. Schalte ihn aus, um deine eigenen Daten zu sichern." }
         let note = "Enthält alles, was du in Lichtstand eingetragen hast, und deine Einstellungen. Die Datei ist nicht verschlüsselt. Dein Claude-Schlüssel ist nie dabei."
@@ -245,7 +257,7 @@ private struct DatenAbschnitt: View {
 
     private var eraseList: String {
         let periods = hasPeriodData ? "Zyklus-Einträge, " : ""
-        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Laborwerte, \(periods)"
+        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Laborwerte, Änderungen, \(periods)"
     }
 
     private func switchDemo(_ isOn: Bool) {
