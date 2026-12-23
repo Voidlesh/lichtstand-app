@@ -39,6 +39,7 @@ Das iPhone ist die Absicherung. Der ganze Ablauf liegt im Rechenkern und ist dor
 - **Absagen:** Ein Termin fällt nur nach „Ich bin wach“ in der Uhr-App weg. Die Bestätigung geht einmal als direkte Nachricht hinaus und wird nie nachgereicht. Das iPhone ignoriert sie, wenn sie älter als 15 Sekunden ist oder nicht zum Termin gehört, und stoppt nie einen schlummernden Wecker. Bleibt die Antwort aus, sagt die Uhr „unklar“, weil auch nur die Antwort fehlen kann.
 - **Ersatz:** Bis der bestätigte Termin vorbei ist, hält ein wöchentlicher Ersatzwecker den Wochentag besetzt.
 - **Texte:** Jede Stelle zeigt nur, was `WakeDisplay` (iPhone) und `WatchWakeDisplay` (Uhr) sagen. „Klingelt“ steht dort nur, wenn iOS alle Wecker führt und die App vorher nicht abläuft. Ein Test geht dafür alle Zustände durch.
+- **Ausfall melden:** `WakeReport` entscheidet, wann eine Mitteilung hinausgeht und was die Uhr bekommt. Einen Ausfall melden beide erst nach einem Abgleich mit iOS, auch wenn er scheitert oder iOS 10 Sekunden lang nicht antwortet.
 - **Stand:** Er liegt zusätzlich in `wecker-stand.json`, weil iOS die App für die Uhr ohne Oberfläche weckt. Im Demo-Modus bleibt der echte Wecker, wie er ist.
 - **Bilder:** `-weckerprobe <zustand>` ersetzt AlarmKit im Simulator, die Zustände stehen in `WeckerProbe`.
 

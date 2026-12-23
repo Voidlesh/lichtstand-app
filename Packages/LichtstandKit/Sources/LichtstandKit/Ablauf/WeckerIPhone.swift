@@ -36,6 +36,8 @@ public final class PhoneWaker {
 
     public private(set) var record = WakeRecord()
     public private(set) var status = WakeStatus.off
+    /// `status` stammt aus einem Abgleich mit iOS, auch einem gescheiterten. Sonst fehlt er noch und folgt.
+    public private(set) var isChecked = false
     /// Warum das letzte Stellen oder Ausschalten nicht ging.
     public private(set) var problem: String?
     /// Nach jeder Änderung von Stand oder Status.
@@ -81,7 +83,7 @@ public final class PhoneWaker {
         // Außerhalb der Warteschlange: Der Dialog darf eine Bestätigung der Uhr nicht aufhalten.
         if alarm.isOn, await !askPermission() {
             problem = "Der Wecker ist nicht gestellt. Lichtstand braucht deine Erlaubnis."
-            evaluate()
+            evaluate(isChecked: true)
             return false
         }
         return await queued { [self] in
@@ -109,13 +111,13 @@ public final class PhoneWaker {
                 // Holt fehlende alte Wecker zurück und nimmt danach die neuen wieder weg. Ohne bekannten alten Stand bleibt alles, wie es ist.
                 var isRestored = false
                 if knowledge != .unknown { isRestored = (try? await reconcile(old, includingBusy: false)) != nil }
-                status = currentStatus()
+                status = currentStatus(); isChecked = true
                 problem = reason + " " + consequence(isRestored: isRestored)
                 onChange()
                 return false
             }
             record = new; knowledge = .known
-            evaluate()
+            evaluate(isChecked: true)
             return true
         }
     }
@@ -130,17 +132,23 @@ public final class PhoneWaker {
         }
     }
 
-    /// Abgleich ohne Änderung.
+    /// Abgleich ohne Änderung. Antwortet iOS nicht, gilt nach `patience` Sekunden, was bis dahin feststeht: Ein Ausfall wird nie verschluckt.
     public func refresh() async {
+        let watchdog = Task { @MainActor in
+            await pause(Self.patience)
+            if !Task.isCancelled, knowledge == .known { evaluate(isChecked: true) }
+        }
         await queued { [self] in
             load()
             await reconcileQuietly()
         }
+        watchdog.cancel()
     }
+    static let patience = 10.0
 
     /// Wie `refresh`, fragt aber vorher nach der Erlaubnis, falls iOS das noch nie getan hat.
     public func retry() async {
-        guard await askPermission() else { evaluate(); return }
+        guard await askPermission() else { evaluate(isChecked: true); return }
         await refresh()
     }
 
@@ -151,11 +159,11 @@ public final class PhoneWaker {
             guard knowledge == .known else { return WakeReply(isOff: false) }
             let isOff: Bool
             switch WakeRules.verdict(c, alarm: record.alarm, now: clock(), calendar: calendar()) {
-            case .ignore: isOff = false
+            case .ignore: isOff = false; await reconcileQuietly()
             case .cancelNext(let occurrence): isOff = await cancelNext(occurrence)
             case .stopRinging(let occurrence): isOff = await stopRinging(occurrence)
             }
-            evaluate()
+            evaluate(isChecked: true)
             let next: Date? = switch status { case .armed(let next): next; case .confirmed(_, let next): next; default: nil }
             return WakeReply(isOff: isOff, next: next)
         }
@@ -183,7 +191,7 @@ public final class PhoneWaker {
                 knowledge = .known
                 save()
             }
-            evaluate()
+            evaluate(isChecked: true)
         }
     }
 
@@ -208,8 +216,8 @@ public final class PhoneWaker {
         }
     }
 
-    private func wanted(_ target: WakeRecord, _ existing: [UUID: PhoneAlarm.State]) -> [PhoneAlarm] {
-        PhoneAlarm.wanted(target.alarm, confirmed: target.confirmed, now: clock(), existing: existing, calendar: calendar())
+    private func wanted(_ target: WakeRecord, _ existing: [UUID: PhoneAlarm.State], at date: Date? = nil) -> [PhoneAlarm] {
+        PhoneAlarm.wanted(target.alarm, confirmed: target.confirmed, now: date ?? clock(), existing: existing, calendar: calendar())
     }
 
     /// Bringt das System auf den gewünschten Stand: erst alles Fehlende stellen und nachsehen, dann Überzähliges absagen.
@@ -239,7 +247,7 @@ public final class PhoneWaker {
         if knowledge == .known, service.permission == .allowed || !record.alarm.isOn {
             do { try await reconcile(record, includingBusy: false) } catch { onError("Abgleich unvollständig: \(error.localizedDescription)") }
         }
-        evaluate()
+        evaluate(isChecked: knowledge == .known)
     }
 
     private func cancelNext(_ occurrence: Date) async -> Bool {
@@ -285,8 +293,9 @@ public final class PhoneWaker {
     // MARK: Stand
 
     /// Prüft den Status neu, auch ohne Abgleich.
-    public func evaluate() {
-        status = currentStatus()
+    public func evaluate() { evaluate(isChecked: false) }
+    private func evaluate(isChecked: Bool) {
+        status = currentStatus(); self.isChecked = isChecked
         onChange()
     }
 
@@ -297,9 +306,17 @@ public final class PhoneWaker {
         let next = alarm.next(after: done ?? now, calendar: calendar)
         guard alarm.isOn, next != nil || done != nil else { return .off }
         guard service.permission != .denied else { return .denied }
-        guard service.permission == .allowed, let existing = try? service.existing(), wanted(record, existing).allSatisfy({ existing[$0.id] != nil }) else { return .notArmed }
+        guard service.permission == .allowed, let existing = try? service.existing(), holds(existing, next: next) else { return .notArmed }
         if let done { return .confirmed(done, next: next) }
         return next.map { .armed(next: $0) } ?? .off
+    }
+
+    private func holds(_ existing: [UUID: PhoneAlarm.State], next: Date?) -> Bool {
+        if wanted(record, existing).allSatisfy({ existing[$0.id] != nil }) { return true }
+        // Der bestätigte Termin ist vorbei, sein Ersatz noch nicht zurückgetauscht. Der nächste Termin muss mit seinem eigenen Wecker dastehen.
+        guard let done = record.confirmed?.occurrence, done <= clock(), let next,
+              let usual = PhoneAlarm.ringers(record.alarm, at: next, calendar: calendar()).first, existing[usual.id] != nil else { return false }
+        return wanted(record, existing, at: done - 1).allSatisfy { existing[$0.id] != nil }
     }
 
     /// Liest den Stand, bis es einmal geklappt hat. Vor dem ersten Entsperren nach einem Neustart ist die Datei gesperrt.

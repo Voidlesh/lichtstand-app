@@ -54,20 +54,28 @@ final class Wecker {
     func refresh() async { await waker.refresh(); await planExpiryNotice() }
     /// Fragt vorher nach der Erlaubnis, falls iOS das noch nie getan hat.
     func retry() async { await waker.retry(); await planExpiryNotice() }
-    func report(_ readiness: WatchReadiness) async { await waker.report(readiness) }
+    func report(_ readiness: WatchReadiness) async { await inBackground("Meldung der Uhr") { await waker.report(readiness) } }
     func eraseAll() async { await waker.eraseAll(); await planExpiryNotice() }
 
     /// „Ich bin wach“ von der Uhr. iOS weckt die App dafür auch im Hintergrund.
     func confirm(_ confirmation: WakeConfirmation) async -> WakeReply {
-        let task = UIApplication.shared.beginBackgroundTask(withName: "Wecker absagen")
-        defer { if task != .invalid { UIApplication.shared.endBackgroundTask(task) } }
-        let reply = await waker.confirm(confirmation)
+        let reply = await inBackground("Wecker absagen") { await waker.confirm(confirmation) }
         log.info("Bestätigung der Uhr: \(reply.isOff ? "Termin ist aus" : "Termin bleibt", privacy: .public)")
         return reply
     }
 
     /// Kopplung oder Installation auf der Uhr hat sich geändert.
-    func watchChanged() { waker.evaluate() }
+    func watchChanged() {
+        waker.evaluate()
+        Task { await inBackground("Wecker abgleichen") { await self.refresh() } }
+    }
+
+    /// Hält die App wach, bis die Arbeit fertig ist, wenn iOS sie nur kurz geweckt hat.
+    private func inBackground<Value>(_ name: String, _ work: @MainActor () async -> Value) async -> Value {
+        let task = UIApplication.shared.beginBackgroundTask(withName: name)
+        defer { if task != .invalid { UIApplication.shared.endBackgroundTask(task) } }
+        return await work()
+    }
 
     // MARK: Anzeige
 
@@ -78,12 +86,8 @@ final class Wecker {
         let record = waker.record, now = Date()
         alarm = record.alarm; status = waker.status; problem = waker.problem
         watch = watchStatus(record, now: now)
-        guard !alarm.isUntouched else { return }
-        let isArmed = switch display.state(now: now) { case .rings, .done: true; default: false }
-        var skipped: Date?
-        if case .confirmed(let date, _) = status { skipped = date }
-        PhoneLink.shared.setWake(PhoneWake(alarm: alarm, isArmed: isArmed, skipped: skipped, at: now))
-        notifyInBackground(display.alert(now: now))
+        if let wake = WakeReport.watch(display, isChecked: waker.isChecked, now: now) { PhoneLink.shared.setWake(wake) }
+        notify(now: now)
     }
 
     private func watchStatus(_ record: WakeRecord, now: Date) -> WatchStatus {
@@ -103,19 +107,28 @@ final class Wecker {
 
     private static let alertID = "wecker-ausfall", alertKey = "wecker.gemeldet"
 
-    /// Fällt der Wecker aus, ohne dass jemand die App öffnet, sagt es eine Mitteilung, einmal je Ausfall.
-    private func notifyInBackground(_ alert: WakeAlert?) {
+    /// Fällt der Wecker aus, ohne dass jemand die App öffnet, sagt es eine Mitteilung. Wann, entscheidet `WakeReport`.
+    private func notify(now: Date) {
         let center = UNUserNotificationCenter.current(), defaults = UserDefaults.standard
-        guard let alert, alert.fix != nil else {
-            if defaults.string(forKey: Self.alertKey) != nil { defaults.removeObject(forKey: Self.alertKey); center.removeDeliveredNotifications(withIdentifiers: [Self.alertID]) }
-            return
-        }
-        guard UIApplication.shared.applicationState == .background, defaults.string(forKey: Self.alertKey) != alert.title else { return }
-        let content = UNMutableNotificationContent()
-        content.title = alert.title; content.body = alert.text; content.sound = .default
-        Task {
-            do { try await center.add(UNNotificationRequest(identifier: Self.alertID, content: content, trigger: nil)); defaults.set(alert.title, forKey: Self.alertKey) }
-            catch { log.error("Ausfall nicht gemeldet: \(error.localizedDescription, privacy: .public)") }
+        switch WakeReport.notice(display, isChecked: waker.isChecked, isBackground: UIApplication.shared.applicationState == .background, told: defaults.string(forKey: Self.alertKey), now: now) {
+        case .none: break
+        case .withdraw:
+            defaults.removeObject(forKey: Self.alertKey)
+            center.removeDeliveredNotifications(withIdentifiers: [Self.alertID])
+        case .send(let alert):
+            let content = UNMutableNotificationContent()
+            content.title = alert.title; content.body = alert.text; content.sound = .default
+            defaults.set(alert.title, forKey: Self.alertKey)
+            Task {
+                do {
+                    try await center.add(UNNotificationRequest(identifier: Self.alertID, content: content, trigger: nil))
+                    // Hat sich der Ausfall inzwischen erledigt, verschwindet sie gleich wieder.
+                    if defaults.string(forKey: Self.alertKey) == nil { center.removeDeliveredNotifications(withIdentifiers: [Self.alertID]) }
+                } catch {
+                    if defaults.string(forKey: Self.alertKey) == alert.title { defaults.removeObject(forKey: Self.alertKey) }
+                    log.error("Ausfall nicht gemeldet: \(error.localizedDescription, privacy: .public)")
+                }
+            }
         }
     }
 

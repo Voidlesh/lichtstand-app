@@ -12,6 +12,8 @@ private struct Refused: Error {}
     var entries: [UUID: Entry] = [:]
     /// Nummern der Aufrufe, die scheitern, ab 1 gezählt.
     var failingSchedules: Set<Int> = [], failsReading = false, failsCancelling = false
+    /// iOS antwortet so lange nicht, dass die Geduld des Abgleichs endet.
+    var isStuck = false
     private(set) var schedules = 0
     var log: [String] = []
     /// Läuft, während der Dialog offen ist oder ein Wecker gestellt wird.
@@ -70,7 +72,11 @@ private struct Refused: Error {}
         waker = Self.start(alarms, store)
     }
     private static func start(_ alarms: FakeAlarms, _ store: FakeStore) -> PhoneWaker {
-        PhoneWaker(service: alarms, store: store, clock: { alarms.now }, calendar: { alarms.calendar }, pause: { alarms.now += $0 })
+        PhoneWaker(service: alarms, store: store, clock: { alarms.now }, calendar: { alarms.calendar }, pause: { seconds in
+            // Kurze Pausen vergehen sofort. Die Geduld endet nur, wenn der Test iOS hängen lässt.
+            guard seconds >= PhoneWaker.patience else { alarms.now += seconds; return }
+            while !alarms.isStuck, !Task.isCancelled { await Task.yield() }
+        })
     }
     private func alarm(_ hour: Int = 7, days: [Int] = [1, 2, 3, 4, 5]) -> WakeAlarm {
         var alarm = WakeAlarm(); alarm.hour = hour; alarm.weekdays = days
@@ -163,6 +169,102 @@ private struct Refused: Error {}
         await waker.report(WatchReadiness(occurrence: thursday, windowMinutes: 20, at: alarms.now))
         #expect(alarms.rings(until: nextWeek).last == at(lastDay.adding(7, calendar: berlin), 7))
         #expect(waker.record.readiness?.occurrence == thursday)
+    }
+
+    /// iOS beendet die App nach „Ich bin wach“ und startet sie am Vormittag im Hintergrund neu. Donnerstag ist gestellt, also kein Alarm.
+    @Test func neustartNachBestaetigtemMorgen() async {
+        #expect(await waker.set(alarm()))
+        alarms.now = at(lastDay, 6.75)
+        #expect(await confirm().isOff)
+        alarms.now = at(lastDay, 9)
+        #expect(Self.start(alarms, store).status == .armed(next: at(lastDay.adding(1, calendar: berlin), 7)))
+    }
+
+    /// Gegenfall: Fehlt der Ersatz oder der nächste Termin wirklich, bleibt es beim Ausfall.
+    @Test(arguments: [3, 4]) func neustartMitFehlendemWecker(_ weekday: Int) async {
+        #expect(await waker.set(alarm()))
+        alarms.now = at(lastDay, 6.75)
+        #expect(await confirm().isOff)
+        alarms.now = at(lastDay, 9)
+        alarms.entries = alarms.entries.filter { $0.value.alarm.rule != .weekly(weekday) }
+        #expect(alarms.entries.count == 4)
+        #expect(Self.start(alarms, store).status == .notArmed)
+    }
+
+    // MARK: Was hinausgeht
+
+    /// Mittwoch bestätigt, 09:00, die App startet im Hintergrund neu.
+    private func restartAfterConfirming(days: [Int] = [1, 2, 3, 4, 5]) async -> PhoneWaker {
+        #expect(await waker.set(alarm(days: days)))
+        alarms.now = at(lastDay, 6.75)
+        #expect(await confirm().isOff)
+        alarms.now = at(lastDay, 9)
+        return Self.start(alarms, store)
+    }
+    private func notice(_ waker: PhoneWaker, told: String? = nil, isBackground: Bool = true) -> WakeReport.Notice {
+        WakeReport.notice(display(waker), isChecked: waker.isChecked, isBackground: isBackground, told: told, now: alarms.now, calendar: berlin)
+    }
+    private func sent(_ waker: PhoneWaker) -> PhoneWake? { WakeReport.watch(display(waker), isChecked: waker.isChecked, now: alarms.now, calendar: berlin) }
+    private func display(_ waker: PhoneWaker) -> WakeDisplay { WakeDisplay(alarm: waker.record.alarm, status: waker.status, watch: .ready) }
+    private static let failure = "Dein Wecker ist nicht gestellt"
+    private func isFailure(_ notice: WakeReport.Notice) -> Bool { if case .send(let alert) = notice { alert.title == Self.failure } else { false } }
+
+    /// Kein Schritt nach dem Neustart meldet einen Ausfall, auch nicht vor dem Abgleich.
+    @Test(arguments: [[1, 2, 3, 4, 5], [3]]) func keinFalscherAlarmNachDemMorgen(_ days: [Int]) async {
+        let new = await restartAfterConfirming(days: days)
+        var notices = [notice(new)], wakes = [sent(new)]
+        new.onChange = { [new] in notices.append(notice(new)); wakes.append(sent(new)) }
+        new.evaluate()
+        await new.report(WatchReadiness(occurrence: at(lastDay.adding(1, calendar: berlin), 7), windowMinutes: 20, at: alarms.now))
+        #expect(notices.allSatisfy { $0 == .none } && wakes.allSatisfy { $0?.isArmed != false } && wakes.last??.isArmed == true)
+        #expect(new.isChecked && new.status == .armed(next: at(lastDay.adding(days.count == 1 ? 7 : 1, calendar: berlin), 7)))
+    }
+
+    /// Scheitert der Abgleich, kommt die Warnung trotzdem, einmal je Ausfall, und verschwindet, wenn es wieder klappt.
+    @Test func gescheiterterAbgleichWirdGemeldet() async {
+        let new = await restartAfterConfirming()
+        alarms.entries = [:]; alarms.failingSchedules = Set(1...100)
+        new.evaluate()
+        #expect(new.status == .notArmed && notice(new) == .none && sent(new) == nil)      // erst nachsehen
+        await new.refresh()
+        #expect(isFailure(notice(new)) && sent(new)?.isArmed == false)
+        #expect(notice(new, isBackground: false) == .none)      // in der offenen App steht es auf der Übersicht
+        await new.refresh()
+        #expect(notice(new, told: Self.failure) == .none)
+        alarms.failingSchedules = []
+        await new.refresh()
+        #expect(notice(new, told: Self.failure) == .withdraw && notice(new) == .none && sent(new)?.isArmed == true)
+    }
+
+    /// Antwortet iOS gar nicht, wird der Ausfall nach kurzer Geduld gemeldet.
+    @Test func haengenderAbgleichWirdGemeldet() async {
+        let new = await restartAfterConfirming()
+        alarms.entries = [:]
+        var notices: [WakeReport.Notice] = []
+        new.onChange = { [new] in notices.append(notice(new)) }
+        alarms.duringSchedule = { [alarms] in
+            guard !alarms.isStuck else { return }
+            alarms.isStuck = true
+            for _ in 0..<50 { await Task.yield() }
+        }
+        await new.refresh()
+        #expect(notices.first.map(isFailure) == true && notices.last == WakeReport.Notice.none)
+        #expect(new.status == .armed(next: at(lastDay.adding(1, calendar: berlin), 7)))
+    }
+
+    @Test func ohneErlaubnisUndAusgeschaltet() async {
+        #expect(await waker.set(alarm()))
+        alarms.permission = .denied
+        waker.evaluate()
+        #expect(notice(waker) == .none && sent(waker) == nil)
+        await waker.refresh()
+        #expect(notice(waker) != .none && notice(waker, told: Self.failure) != .none && sent(waker)?.isArmed == false)      // anderer Ausfall, neue Meldung
+        alarms.permission = .allowed
+        #expect(await waker.set(waker.record.alarm.turnedOff(at: alarms.now)))
+        #expect(notice(waker) == .none && notice(waker, told: Self.failure) == .withdraw)
+        #expect(sent(waker)?.alarm.isOn == false && sent(waker)?.isArmed == false)
+        // Noch nie ein Wecker gestellt: Die Uhr hört nichts.
+        #expect(sent(Self.start(FakeAlarms(alarms.now), FakeStore())) == nil)
     }
 
     @Test(arguments: [6.75, 7.0]) func spaeteBestaetigung(_ hour: Double) async {
@@ -576,6 +678,13 @@ private struct Refused: Error {}
         #expect(texts(.confirmed(ring, next: nil), now: ring - 900) == ["Für heute aus. Nächster Termin: morgen um 07:00.", "Für heute aus, du bist schon wach. Nächster Termin: morgen um 07:00.", "Für heute aus", "07:00, Mo bis Fr"])
         // Nach dem Termin, bevor neu abgeglichen wurde.
         #expect(texts(.armed(next: ring), now: ring + 60).first == "Morgen um 07:00, in 23 Std. 59 Min.")
+    }
+
+    /// Einmalig und bestätigt: Es gibt keinen Termin mehr, für den die Uhr bereit sein müsste.
+    @Test func einmaligBestaetigtOhneUhrzeile() {
+        var once = alarm; once.weekdays = []; once.onceDay = lastDay
+        func line(_ status: WakeStatus) -> WakeLine? { WakeDisplay(alarm: once, status: status, watch: .notOpened).watchLine(now: ring - 900, calendar: berlin) }
+        #expect(line(.confirmed(ring, next: nil)) == nil && line(.armed(next: ring))?.text.hasPrefix("Noch nicht bereit") == true)
     }
 
     @Test func freitagabend() {

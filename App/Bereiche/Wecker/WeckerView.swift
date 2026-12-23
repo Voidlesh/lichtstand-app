@@ -45,7 +45,7 @@ struct WeckerView: View {
                 timeCard(display, now: now)
                 readiness(display, now: now)
             }
-            if display.hasWatch { explanation(display.alarm) }
+            explanation(display)
         }
     }
 
@@ -110,12 +110,16 @@ struct WeckerView: View {
 
     // MARK: Erklärung
 
-    private func explanation(_ alarm: WakeAlarm) -> some View {
-        CardSection(title: "So wirst du geweckt") {
-            step("waveform.path", "In den letzten \(alarm.windowMinutes) Minuten achtet die Uhr auf Bewegung. Im tiefen Schlaf bewegst du dich selten, deshalb ist das meist ein guter Moment.")
-            step("hand.tap.fill", "Vibriert die Uhr, tippe auf „Öffnen“ und dann auf „Ich bin wach“. Nur das schaltet das iPhone für heute aus.")
-            step("moon.zzz.fill", "„Stopp“ und „Weiterschlafen“ halten vor \(WakeText.time(alarm)) nur die Uhr an.")
-            step("applewatch", "Die Uhr stellt sich, wenn du Lichtstand dort öffnest. Nach einem Neustart der Uhr öffne es noch einmal.")
+    private func explanation(_ display: WakeDisplay) -> some View {
+        let alarm = display.alarm
+        return CardSection(title: display.hasWatch ? "So wirst du geweckt" : "Vor der ersten Nacht") {
+            if display.hasWatch {
+                step("waveform.path", "In den letzten \(alarm.windowMinutes) Minuten achtet die Uhr auf Bewegung. Im tiefen Schlaf bewegst du dich selten, deshalb ist das meist ein guter Moment.")
+                step("hand.tap.fill", "Vibriert die Uhr, tippe auf „Öffnen“ und dann auf „Ich bin wach“. Nur das schaltet das iPhone für heute aus.")
+                step("moon.zzz.fill", "„Stopp“ und „Weiterschlafen“ halten vor \(WakeText.time(alarm)) nur die Uhr an.")
+                step("applewatch", "Die Uhr stellt sich, wenn du Lichtstand dort öffnest. Nach einem Neustart der Uhr öffne es noch einmal.")
+            }
+            step("checkmark.shield.fill", "Mach einen Probelauf, bevor du dich zum ersten Mal auf den Wecker verlässt. Stell in den ersten Nächten einen zweiten Wecker in der iPhone-App „Uhr“.")
         }
     }
     private func step(_ symbol: String, _ text: String) -> some View {

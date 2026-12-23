@@ -14,7 +14,7 @@ Eine iPhone- und Apple-Watch-App, die aus deinen Apple-Health-Daten jeden Tag Sc
 | Biologie | biologisches Alter mit Verlauf, alle Werte und ihr üblicher Bereich |
 | Lichtstand fragen | beantwortet Fragen zu deinen Werten (Regeln auf dem Gerät, Apple Intelligence oder dein eigener Claude-Schlüssel) |
 | Apple Watch | Stand, Energie, Stress, Nacht, Training mit Puls und Sätzen, Wasser, Komplikationen |
-| Wecker | Die Apple Watch weckt dich kurz vor deiner Zeit, sobald du dich bewegst. Spätestens zur eingestellten Zeit klingelt das iPhone, auch stumm und im Fokus |
+| Wecker | Die Apple Watch weckt dich kurz vor deiner Zeit, sobald du dich bewegst. Spätestens zur eingestellten Zeit klingelt das iPhone, auch stumm und im Fokus. Mach einen Probelauf, bevor du dich zum ersten Mal darauf verlässt, und stell in den ersten Nächten einen zweiten Wecker |
 | Widgets | Home-Bildschirm und Sperrbildschirm, darunter die drei Ringe |
 
 Wie jeder Wert entsteht, steht in [docs/BERECHNUNG.md](docs/BERECHNUNG.md), der Aufbau in [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).

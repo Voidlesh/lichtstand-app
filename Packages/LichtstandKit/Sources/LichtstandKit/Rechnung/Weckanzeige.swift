@@ -99,7 +99,8 @@ public struct WakeDisplay: Equatable, Sendable {
 
     /// Zeile „Apple Watch“.
     public func watchLine(now: Date, calendar: Calendar = .current) -> WakeLine? {
-        guard isOn, !isDemo else { return nil }
+        // Einmalig und schon bestätigt: Für die Uhr gibt es nichts mehr vorzubereiten.
+        guard isOn, !isDemo, target(now, calendar) != nil else { return nil }
         switch watch {
         case .ready:
             let next = target(now, calendar), day = next.map { WakeText.day($0, now: now, calendar: calendar) } ?? ""
