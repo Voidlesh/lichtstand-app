@@ -243,6 +243,7 @@ private let firstLibrary: [(String, String, UInt64)] = [
         ("Klimmzüge", "pull-up"), ("Liegestütze", "push-up"), ("Crunches", "crunch"), ("Curls", "barbell-curl"), ("pullup", "pull-up"),
         ("situp", "sit-up"), ("Trapbar", "trap-bar-deadlift"), ("hex bar", "trap-bar-deadlift"), ("Hyperextension", "back-extension"),
         ("Military Press", "overhead-press"), ("kniebeugen langhantel", "barbell-back-squat"),
+        ("Sit-ups", "sit-up"), ("sit ups", "sit-up"), ("Pull-ups", "pull-up"), ("Push-ups", "push-up"), ("Step-ups", "step-up"), ("Latziehen", "lat-pulldown"),
     ]) func mehrzahlUndZweitnamen(_ query: String, _ id: String) {
         #expect(ExerciseSearch().matches(query).contains { $0.id == id })
     }
@@ -258,6 +259,20 @@ private let firstLibrary: [(String, String, UInt64)] = [
         let band = ExerciseSearch().matches("band").filter { !$0.name.lowercased().replacingOccurrences(of: "ä", with: "a").contains("band") }
         let lastDevice = try #require(band.lastIndex { $0.equipment == .band })
         #expect(band[..<lastDevice].filter { $0.equipment != .band }.map(\.id) == [])
+    }
+
+    @Test(arguments: [("Kniebeugen", "barbell-back-squat"), ("Klimmzüge", "pull-up"), ("Situps", "sit-up"), ("Sit-ups", "sit-up")])
+    func mehrzahlZeigtDieGrunduebungZuerst(_ query: String, _ id: String) {
+        #expect(ExerciseSearch().matches(query).first?.id == id)
+    }
+
+    @Test func abschnitteNachBuchstaben() {
+        let list = ExerciseSearch().matches()
+        let sections = ExerciseSearch.sections(list)
+        #expect(sections.flatMap(\.exercises) == list)
+        #expect(sections.map(\.id) == sections.map(\.id).sorted())
+        #expect(sections.first?.id == "A")
+        #expect(sections.contains { $0.id == "U" && $0.exercises.contains { $0.name.hasPrefix("Ü") } })
     }
 
     @Test func nurZeichenOhneTreffer() {

@@ -12,6 +12,7 @@ final class UebungenTests: XCTestCase {
         user.photograph("uebungen-liste", pages: 2, in: self)
         search(user, "bench press")
         user.expect("Treffer"); user.settle()
+        XCTAssertTrue(user.app.staticTexts["Treffer"].isHittable, "Eine neue Suche beginnt nicht oben")
         user.expect("Bankdrücken")
         XCTAssertFalse(user.element("Klimmzug", in: .button).exists, "Die Suche filtert nicht")
         XCTAssertTrue((1..<100).contains(count(user)))
@@ -34,8 +35,11 @@ final class UebungenTests: XCTestCase {
     func testFilterUndKeinTreffer() {
         let user = Bediener("katalog")
         user.expect("Alle Übungen")
-        user.tap("Muskel"); user.tap("Waden")
-        user.tap("Gerät"); user.tap("Kurzhantel")
+        user.tap("Muskel")
+        XCTAssertTrue(user.app.buttons["Waden"].waitForExistence(timeout: 8)); user.settle()
+        user.photograph("uebungen-filtermenue", in: self)
+        user.app.buttons["Waden"].tap()
+        user.tap("Gerät"); user.app.buttons["Kurzhantel"].tap()
         user.expect("Treffer"); user.settle()
         XCTAssertTrue((1..<100).contains(count(user)))
         XCTAssertTrue(user.smallTargets().isEmpty)
@@ -52,8 +56,11 @@ final class UebungenTests: XCTestCase {
         user.tap("Übung hinzufügen")
         search(user, "trap bar")
         user.tap("Kreuzheben mit der Trap Bar")
+        let add = user.app.buttons["1 hinzufügen"]
+        XCTAssertTrue(add.waitForExistence(timeout: 8) && add.isHittable, "„hinzufügen“ fehlt während der Suche")
+        XCTAssertLessThanOrEqual(add.frame.maxY, user.app.keyboards.firstMatch.frame.minY + 1, "Die Tastatur verdeckt „hinzufügen“")
         user.photograph("uebungen-auswahl", in: self)
-        user.tap("1 hinzufügen")
+        add.tap()
         user.expect("Trap Bar")
         user.tap("Sichern")
         user.expect("Trap Bar"); user.settle()
@@ -64,8 +71,28 @@ final class UebungenTests: XCTestCase {
         XCTAssertTrue(user.scroll(to: row), "Die Übung fehlt in der gespeicherten Routine")
     }
 
+    func testLangerNameEigeneUebungUndVerlauf() {
+        var user = Bediener("katalog")
+        search(user, "gestreckten beinen multipresse")
+        user.tap("Kreuzheben mit gestreckten Beinen an der Multipresse")
+        user.expect("Näher an die Stange"); user.settle()
+        user.photograph("uebungen-detail-langer-name", in: self)
+        user = Bediener("eigeneUebung"); user.expect("Hauptmuskeln"); user.settle()
+        user.photograph("uebungen-eigene", pages: 2, in: self)
+        user = Bediener("uebung"); user.expect("Geschätztes Maximum"); user.settle()
+        user.photograph("uebungen-detail-verlauf", pages: 2, in: self)
+    }
+
     func testGrosseSchrift() {
-        showScreens(["katalog", "uebungen"], pages: 2, prefix: "gross-", options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        let options = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        showScreens(["katalog", "uebungen"], pages: 2, prefix: "gross-", options: options)
+        let user = Bediener("uebungen", options: options)
+        user.tap("Kniebeuge")
+        user.expect("1 hinzufügen"); user.settle()
+        user.photograph("gross-auswahl-gewaehlt", in: self)
+        user.tap("Ausführung und Verlauf von Kniebeuge")
+        user.expect("Langhantel"); user.settle()
+        user.photograph("gross-detail", pages: 2, in: self)
     }
 
     /// Die Anzahl neben „Alle Übungen“ und „Treffer“, die einzige reine Zahl auf dem Bildschirm.

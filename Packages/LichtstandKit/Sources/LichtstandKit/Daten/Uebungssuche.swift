@@ -1,5 +1,11 @@
 import Foundation
 
+/// Übungen mit demselben Anfangsbuchstaben, für die ungefilterte Liste.
+public struct ExerciseSection: Identifiable, Sendable {
+    public let id: String
+    public let exercises: [Exercise]
+}
+
 /// Suche und Filter über Übungen. Der Suchtext jeder Übung wird nur einmal vorbereitet, damit Tippen nicht ruckelt.
 public struct ExerciseSearch: Sendable {
     private struct Entry: Sendable {
@@ -56,8 +62,8 @@ public struct ExerciseSearch: Sendable {
         if typed.isEmpty, !query.allSatisfy(\.isWhitespace) { return [] }
         let variants = Self.variants(typed).map { words in
             let spellings = words.map(Self.spellings)
-            // Für den Namensanfang dieselben Schreibweisen wie für die einzelnen Wörter, ohne Trennzeichen.
-            let starts = words.isEmpty ? [] : [words.joined(), words.map(Self.plain).joined()].map { " " + $0 }
+            // Für den Namensanfang jede Kombination dieser Schreibweisen, sonst stünde „Klimmzüge“ nicht beim „Klimmzug“.
+            let starts = words.isEmpty ? [] : spellings.reduce([" "]) { starts, next in starts.flatMap { start in next.map { start + $0 } } }
             return (spellings: spellings, starts: starts)
         }
         var ranked: [[Exercise]] = Array(repeating: [], count: 8)
@@ -82,6 +88,18 @@ public struct ExerciseSearch: Sendable {
         return ranked.flatMap { $0 }
     }
 
+    /// Teilt eine alphabetische Liste nach Anfangsbuchstaben; Umlaute zählen zum Grundbuchstaben.
+    public static func sections(_ exercises: [Exercise]) -> [ExerciseSection] {
+        var letters: [String] = [], groups: [String: [Exercise]] = [:]
+        for exercise in exercises {
+            let first = words(exercise.name).first?.first
+            let letter = first.map { $0.isLetter ? $0.uppercased() : "#" } ?? "#"
+            if groups[letter] == nil { letters.append(letter) }
+            groups[letter, default: []].append(exercise)
+        }
+        return letters.map { ExerciseSection(id: $0, exercises: groups[$0] ?? []) }
+    }
+
     private static func alphabetical(_ a: Entry, _ b: Entry) -> Bool { a.exercise.name.localizedStandardCompare(b.exercise.name) == .orderedAscending }
 
     /// Klein, ohne Umlautpunkte und an allem getrennt, was weder Buchstabe noch Ziffer ist.
@@ -101,7 +119,7 @@ public struct ExerciseSearch: Sendable {
     private static let aliases = [
         (["hyperextension"], ["ruckenstrecker"]), (["hyperextensions"], ["ruckenstrecker"]),
         (["military", "press"], ["schulterdrucken", "im", "stand"]), (["hex", "bar"], ["trap", "bar"]),
-        (["quadrizeps"], ["oberschenkel", "vorn"]),
+        (["quadrizeps"], ["oberschenkel", "vorn"]), (["latziehen"], ["latzug"]),
     ]
 
     private static func variants(_ words: [String]) -> [[String]] {
@@ -124,6 +142,8 @@ public struct ExerciseSearch: Sendable {
         switch word {
         case "kh": return [word, "kurzhantel"]
         case "lh": return [word, "langhantel"]
+        // Aus „Sit-ups“ wird das Wort „ups“, zu kurz für die Regel unten.
+        case "ups": return [word, "up"]
         default:
             var all = [word]
             if plain(word) != word { all.append(plain(word)) }

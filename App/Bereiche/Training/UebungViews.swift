@@ -33,27 +33,58 @@ private struct UebungsListe<Row: View>: View {
 
     var body: some View {
         let matches = filter.matches(search)
+        let showsRecent = !filter.isActive && !recent.isEmpty
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: Theme.Space.s) { muscles; devices }
-                if !filter.isActive, !recent.isEmpty {
+                if showsRecent {
                     SectionHeader("Zuletzt benutzt")
                     ForEach(recent) { item in row(item.exercise) }
                 }
-                SectionHeader(filter.isActive ? "Treffer" : "Alle Übungen") { Text("\(matches.count)").monospacedDigit() }.padding(.top, Theme.Space.s)
-                ForEach(matches) { exercise in row(exercise) }
-                if matches.isEmpty {
-                    EmptyNote(symbol: "magnifyingglass", title: "Keine passende Übung", text: "Ändere die Suche oder leg die Übung selbst an.", actionTitle: "Eigene Übung anlegen", action: create)
-                }
+                // Abstand nur unter „Zuletzt benutzt“, sonst springt die erste Karte beim Filtern.
+                SectionHeader(filter.isActive ? "Treffer" : "Alle Übungen") { count(matches) }.padding(.top, showsRecent ? Theme.Space.s : 0)
+                results(matches)
+                if matches.isEmpty { noResult }
             }
             .padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xxl)
+        }
+        .safeAreaBar(edge: .top) {
+            HStack(spacing: Theme.Space.s) { muscles; devices }
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.l)
         }
         .onChange(of: model.data.customExercises, initial: true) { _, custom in search = ExerciseSearch(custom: custom) }
         // Neue Suche, neuer Anfang: Sonst stünde man mitten oder am Ende der Treffer.
         .scrollPosition($position)
         .onChange(of: filter) { position.scrollTo(edge: .top) }
         .scrollDismissesKeyboard(.immediately)
-        .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Übung, Muskel oder Gerät")
+        .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, Muskel, Gerät")
+    }
+
+    /// Ohne Filter nach Buchstaben, mit Muskelfilter der Hauptmuskel zuerst.
+    @ViewBuilder private func results(_ matches: [Exercise]) -> some View {
+        if !filter.isActive {
+            ForEach(ExerciseSearch.sections(matches)) { section in
+                Text(section.id).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft).padding(.top, Theme.Space.xs).accessibilityAddTraits(.isHeader)
+                ForEach(section.exercises) { exercise in row(exercise) }
+            }
+        } else if let muscle = filter.muscle {
+            ForEach(matches.filter { $0.primary.contains(muscle) }) { exercise in row(exercise) }
+            let also = matches.filter { !$0.primary.contains(muscle) }
+            if !also.isEmpty {
+                SectionHeader("Auch beteiligt") { count(also) }.padding(.top, Theme.Space.s)
+                ForEach(also) { exercise in row(exercise) }
+            }
+        } else {
+            ForEach(matches) { exercise in row(exercise) }
+        }
+    }
+
+    private func count(_ list: [Exercise]) -> some View { Text("\(list.count)").monospacedDigit() }
+
+    @ViewBuilder private var noResult: some View {
+        EmptyNote(symbol: "magnifyingglass", title: "Keine passende Übung", text: "Ändere die Suche oder lege die Übung selbst\u{00A0}an.", actionTitle: "Eigene Übung anlegen", action: create)
+        if filter.muscle != nil || filter.equipment != nil {
+            Button("Filter zurücksetzen") { filter.muscle = nil; filter.equipment = nil }.buttonStyle(TextButtonStyle()).frame(maxWidth: .infinity)
+        }
     }
 
     private var muscles: some View {
@@ -77,19 +108,31 @@ private struct UebungsListe<Row: View>: View {
     private func capsule(_ text: String, isOn: Bool) -> some View {
         HStack(spacing: 6) { Text(text).lineLimit(1); Image(systemName: "chevron.down").imageScale(.small).accessibilityHidden(true) }
             .font(.footnote.weight(.semibold)).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
-            .padding(.horizontal, 14).frame(minHeight: 35).background(isOn ? Theme.selected : Theme.card, in: .capsule)
+            .padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 35).background(isOn ? Theme.selected : Theme.card, in: .capsule)
             .frame(minHeight: 44).contentShape(.rect)
     }
 }
 
 /// Name, Muskeln und Gerät einer Übung.
 private struct UebungsName: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let exercise: Exercise
     var body: some View {
+        HStack(spacing: Theme.Space.m) {
+            // In sehr großer Schrift braucht der Name den Platz.
+            if !typeSize.isAccessibilitySize, let muscle = exercise.primary.first {
+                Image(systemName: muscle.symbol).font(.system(size: 16)).foregroundStyle(Theme.textSoft)
+                    .frame(width: 34, height: 34).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
+            }
+            texts
+        }
+    }
+
+    private var texts: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(exercise.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
             // „Eigene“ unterscheidet sie von einer gleichnamigen aus dem Katalog.
-            Text(((exercise.id.hasPrefix("eigen-") ? ["Eigene"] : []) + exercise.primary.map(\.name) + [exercise.equipment.name]).joined(separator: " · ")).font(.footnote).foregroundStyle(Theme.textSoft)
+            Text(((exercise.id.hasPrefix("eigen-") ? ["Eigene"] : []) + exercise.primary.map(\.name) + [exercise.equipment.name]).joined(separator: "\u{00A0}· ")).font(.footnote).foregroundStyle(Theme.textSoft)
         }
         .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -130,6 +173,7 @@ struct UebungsAuswahl: View {
             UebungsListe(filter: $filter, create: { createsOwn = true }) { exercise in row(exercise) }
                 // „hinzufügen“ bleibt auch während der Suche erreichbar.
                 .searchPresentationToolbarBehavior(.avoidHidingContent)
+                .safeAreaBar(edge: .bottom) { addButton }
                 .trainingScreen()
                 .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
                 .toolbar { bar }
@@ -147,8 +191,13 @@ struct UebungsAuswahl: View {
         ToolbarItem(placement: .primaryAction) {
             Button { createsOwn = true } label: { Image(systemName: "plus") }.accessibilityLabel("Eigene Übung anlegen")
         }
+    }
+
+    /// Eigener Knopf unten, auch über der Tastatur.
+    @ViewBuilder private var addButton: some View {
         if allowsMany, !chosen.isEmpty {
-            ToolbarItem(placement: .confirmationAction) { Button("\(chosen.count) hinzufügen") { choose(chosen.compactMap { model.exercise($0) }); dismiss() } }
+            Button("\(chosen.count) hinzufügen") { choose(chosen.compactMap { model.exercise($0) }); dismiss() }
+                .buttonStyle(.main).padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
         }
     }
 
@@ -290,7 +339,8 @@ struct UebungDetailView: View {
             if isCustom { deleteButton }
         }
         .trainingScreen(Theme.strength)
-        .navigationTitle(model.exerciseName(exerciseID)).navigationBarTitleDisplayMode(.inline)
+        // Der Name steht vollständig in der Karte, in der Leiste wäre er abgeschnitten.
+        .navigationTitle(model.exercise(exerciseID) == nil ? model.exerciseName(exerciseID) : "Übung").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if isCustom, let exercise = model.exercise(exerciseID) {
                 ToolbarItem(placement: .primaryAction) { NavigationLink("Bearbeiten") { EigeneUebungView(editing: exercise) } }
@@ -300,8 +350,9 @@ struct UebungDetailView: View {
 
     private func info(_ exercise: Exercise) -> some View {
         VStack(alignment: .leading, spacing: 14) {
+            Text(exercise.name).font(.title3.weight(.semibold)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             HStack(spacing: 14) {
-                TrainingSymbol("figure.strengthtraining.traditional", color: Theme.strength, size: 44)
+                TrainingSymbol(exercise.primary.first?.symbol ?? "dumbbell.fill", color: Theme.strength, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(exercise.primary.map(\.name).joined(separator: ", ")).font(.headline).foregroundStyle(Theme.text)
                     Text(exercise.equipment.name).font(.footnote).foregroundStyle(Theme.textSoft)
