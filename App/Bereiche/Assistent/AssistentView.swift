@@ -140,6 +140,9 @@ struct AssistentView: View {
                     }
                     if let failure = talk.failure {
                         FehlerKarte(failure: failure, retry: { talk.retry(model) }, settings: { showsSettings = true })
+                        if let note = talk.failureNote {
+                            Text(note).font(.caption).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     }
                     Color.clear.frame(height: 1).id("ende").accessibilityHidden(true)
                 }
@@ -285,9 +288,9 @@ private struct NachrichtZeile: View {
             HStack(alignment: .top, spacing: Theme.Space.m) {
                 LightOrb(isMoving: message.state == .running).frame(width: 28, height: 28)
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    if message.text.isEmpty {
+                    if message.text.isEmpty, message.state == .running {
                         Text("Lichtstand denkt nach").font(.subheadline).foregroundStyle(Theme.textSoft).padding(.top, 4)
-                    } else {
+                    } else if !message.text.isEmpty {
                         Text(formatted).font(.subheadline).lineSpacing(4).foregroundStyle(Theme.text).textSelection(.enabled).padding(.top, 4)
                     }
                     if let note = message.note { Text(note).font(.caption).foregroundStyle(Theme.textSoft) }

@@ -128,6 +128,19 @@ final class AblaufTests: XCTestCase {
         user.photograph("ablauf-frage", in: self)
     }
 
+    /// Unter einer Aussage stehen die Notrufnummern, auch in sehr großer Schrift.
+    func testHinweisUnterAussage() {
+        for (name, options) in [("ablauf-notruf", []), ("ablauf-notruf-gross", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])] {
+            let user = Bediener("assistent", options: options)
+            let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Frag Lichtstand etwas")).firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 15))
+            field.tap(); field.typeText("Mein Schlaf war komisch")
+            user.tap("Senden")
+            user.expect("TelefonSeelsorge")
+            user.settle(); user.photograph(name, in: self)
+        }
+    }
+
     /// Vom Hinweis der Übersicht ins Gespräch.
     func testHinweisNachfragen() {
         let user = Bediener("heute")

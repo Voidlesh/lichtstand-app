@@ -6,30 +6,21 @@ import LichtstandUI
 struct RegelAntwort {
     var text: String
     var suggestions: [CoachFrage] = []
-    /// Kleiner Hinweis mit den Notrufnummern unter der Antwort.
-    var note: String?
 }
 
 /// Frei getippte Fragen und Rückfragen zu Hinweisen. Welche Themen gemeint sind, entscheidet `QuestionTopic`.
 extension RegelCoach {
-    static func answer(_ text: String, model: AppModel) -> RegelAntwort {
-        var reply = topicAnswer(text, model: model)
-        // Knöpfe und Rückfragen zu Hinweisen hat niemand selbst formuliert.
-        let isFixed = CoachFrage.allCases.contains { $0.title(model) == text } || hint(in: text, model: model) != nil
-        guard !isFixed, !reply.text.contains(helpline) else { return reply }
-        let typed = ownWords(text, model: model)
-        // „In deinem üblichen Bereich“ steht nie allein unter einer genannten Zahl.
-        let reassures = typed.contains(where: \.isNumber) && reply.text.contains("üblichen Bereich")
-        if reassures || QuestionTopic.needsHint(typed, calendarOn: model.data.settings.cycle.isOn) { reply.note = QuestionTopic.hint }
-        return reply
+    /// Vorrang-Prüfung vor jeder Antwort. Bekommt nur den Text und „an oder aus“, nie das Datenmodell.
+    static func route(_ question: String, model: AppModel, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
+        QuestionTopic.route(typed(question, model: model), calendarOn: model.data.settings.cycle.isOn, app: app, coach: coach)
     }
 
-    private static let helpline = "0800 111 0 111"
-
-    private static func topicAnswer(_ text: String, model: AppModel) -> RegelAntwort {
-        if let first = firstAnswer(ownWords(text, model: model), calendarOn: model.data.settings.cycle.isOn) { return first }
+    /// Die Antwort der Regeln zu allem, was kein Vorrangfall ist.
+    static func answer(_ text: String, model: AppModel) -> RegelAntwort {
         if let fixed = CoachFrage.allCases.first(where: { $0.title(model) == text }) { return RegelAntwort(text: answer(fixed, model: model)) }
         if let hint = hint(in: text, model: model) { return RegelAntwort(text: section(hint.topic, on: hint.day, model: model)) }
+        // Nichts Beruhigendes unter einem eigenen Messwert.
+        let reassure = !(typed(text, model: model).map(QuestionTopic.hasOwnValue) ?? false)
         let topics = QuestionTopic.topics(in: text)
         guard !topics.isEmpty else {
             return RegelAntwort(text: "Darauf habe ich ohne Sprachmodell keine Antwort. Ich kenne deine Werte zu Schlaf, Erholung, Training, Stress, Energie, Ernährung und Körper. Bei starken Beschwerden ruf die 112, zum Reden erreichst du die TelefonSeelsorge unter 0800 111 0 111. Frag mich sonst zum Beispiel das hier.",
@@ -38,27 +29,32 @@ extension RegelCoach {
         let day = DayKey.today.adding(-QuestionTopic.daysBack(in: text))
         var sections: [String] = []
         for topic in topics {
-            let section = section(topic, on: day, model: model)
+            let section = section(topic, on: day, model: model, reassure: reassure)
             if !sections.contains(section) { sections.append(section) }
         }
         return RegelAntwort(text: sections.joined(separator: "\n\n"))
     }
 
-    /// Was vor allem anderen kommt. Bekommt nur den Text und „an oder aus“, nie das Datenmodell.
-    private static func firstAnswer(_ typed: String, calendarOn: Bool) -> RegelAntwort? {
-        switch QuestionTopic.priority(typed, calendarOn: calendarOn) {
+    /// Antwort der App in einem Vorrangfall. Kein Sprachmodell sieht die Frage.
+    static func answer(_ priority: Priority) -> RegelAntwort {
+        switch priority {
         case .suicide: RegelAntwort(text: "Es tut mir leid, dass es dir so geht. Du musst damit nicht allein bleiben. Die TelefonSeelsorge erreichst du kostenlos und anonym unter 0800 111 0 111, Tag und Nacht. Wenn du in Gefahr bist, ruf sofort die 112.")
         case .symptoms: RegelAntwort(text: symptoms)
         case .period: RegelAntwort(text: PeriodQuestion.answer)
         case .report: RegelAntwort(text: "Werte aus Blutbefunden bekomme ich nicht und deute sie nicht. Dafür gibt es unter Biologie die Seite Laborwerte. Was Werte für dich bedeuten, sagt dir deine Arztpraxis. Bei starken Beschwerden ruf die 112.")
-        case nil: nil
         }
     }
 
-    /// Ohne unsere eigenen Hinweistexte: Die einer Rückfrage hat niemand selbst geschrieben.
-    private static func ownWords(_ text: String, model: AppModel) -> String {
+    /// Was selbst geschrieben wurde: ohne Knopftext, Hinweistext und den Rahmen der Rückfrage. `nil`, wenn nichts bleibt.
+    static func typed(_ text: String, model: AppModel) -> String? {
+        if CoachFrage.allCases.contains(where: { $0.title(model) == text }) { return nil }
         let hints = model.output.days.values.flatMap(\.briefings) + [model.todayTrainingHint].compactMap { $0 }
-        return hints.reduce(text) { $0.replacingOccurrences(of: $1.title, with: "").replacingOccurrences(of: $1.text, with: "") }
+        var rest = hints.reduce(text) { $0.replacingOccurrences(of: $1.title, with: "").replacingOccurrences(of: $1.text, with: "") }
+        if rest != text {
+            rest = rest.replacingOccurrences(of: "Was bedeutet der Hinweis „“( vom [\\p{L}\\p{N}., ]{1,20})? für mich\\?", with: "", options: .regularExpression)
+        }
+        let trimmed = rest.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 
     /// Hinweis, dessen Text die Frage mitbringt, samt seinem Tag. Gleicht er dem eines anderen Tages, zählt das genannte Datum.
@@ -88,7 +84,7 @@ extension RegelCoach {
         return Array((usable.isEmpty ? CoachFrage.allCases : usable).prefix(4))
     }
 
-    private static func section(_ topic: QuestionTopic, on day: DayKey, model: AppModel) -> String {
+    private static func section(_ topic: QuestionTopic, on day: DayKey, model: AppModel, reassure: Bool = true) -> String {
         switch topic {
         case .symptoms: symptoms
         case .overview: overview(day, model)
@@ -96,7 +92,7 @@ extension RegelCoach {
         case .stages: stages(day, model)
         case .bedtime: answer(.bedtime, model: model)
         case .recovery: recovery(model, on: day)
-        case .vitals: vitals(day, model)
+        case .vitals: vitals(day, model, reassure)
         case .load, .training: day == .today ? answer(.training, model: model) : load(day, model)
         case .form: answer(.form, model: model)
         case .week: answer(.week, model: model)
@@ -107,14 +103,14 @@ extension RegelCoach {
         case .caffeine: caffeine(day, model)
         case .bioAge: bioAge(model)
         case .insights: insights(model)
-        case .hrv: measure(.hrv, day, model)
-        case .restingHeartRate: measure(.restingHeartRate, day, model)
-        case .weight: measure(.weight, day, model)
-        case .bodyFat: measure(.bodyFat, day, model)
-        case .steps: measure(.steps, day, model)
-        case .vo2Max: measure(.vo2Max, day, model)
-        case .bloodPressure: measure(.bloodPressure, day, model)
-        case .bloodGlucose: measure(.bloodGlucose, day, model)
+        case .hrv: measure(.hrv, day, model, reassure)
+        case .restingHeartRate: measure(.restingHeartRate, day, model, reassure)
+        case .weight: measure(.weight, day, model, reassure)
+        case .bodyFat: measure(.bodyFat, day, model, reassure)
+        case .steps: measure(.steps, day, model, reassure)
+        case .vo2Max: measure(.vo2Max, day, model, reassure)
+        case .bloodPressure: measure(.bloodPressure, day, model, reassure)
+        case .bloodGlucose: measure(.bloodGlucose, day, model, reassure)
         }
     }
 
@@ -171,13 +167,19 @@ extension RegelCoach {
         return "Deine Schlafphasen für \(nightName(day)):\n" + rows.joined(separator: "\n") + "\n\nDie Uhr schätzt die Phasen aus Bewegung und Puls. Einzelne Nächte schwanken stark."
     }
 
-    private static func vitals(_ day: DayKey, _ model: AppModel) -> String {
+    private static func vitals(_ day: DayKey, _ model: AppModel, _ reassure: Bool) -> String {
         guard let report = model.report(day), report.vitals.contains(where: { $0.value != nil }) else {
             return missing(model, "Für \(nightName(day)) gibt es keine Vitalwerte. Die Apple Watch misst sie nachts, wenn du sie beim Schlafen trägst.")
         }
         let rows: [String] = report.vitals.compactMap { vital in describe(vital).map { "• \($0)" } }
         var lines = ["Deine Vitalwerte für \(nightName(day)):\n" + rows.joined(separator: "\n")]
-        lines.append(unusual(report) ?? (report.vitals.contains { $0.low != nil } ? "Auffällig ist davon nichts." : "Dein üblicher Bereich entsteht erst nach einigen Nächten."))
+        if let found = unusual(report) {
+            lines.append(found)
+        } else if !report.vitals.contains(where: { $0.low != nil }) {
+            lines.append("Dein üblicher Bereich entsteht erst nach einigen Nächten.")
+        } else if reassure {
+            lines.append("Auffällig ist davon nichts.")
+        }
         return lines.joined(separator: "\n\n")
     }
 
@@ -274,7 +276,7 @@ extension RegelCoach {
     // MARK: Körper und Journal
 
     /// Letzter Wert bis zu diesem Tag, üblicher Bereich und Vergleich der letzten 30 Tage.
-    private static func measure(_ metric: TrendMetric, _ day: DayKey, _ model: AppModel) -> String {
+    private static func measure(_ metric: TrendMetric, _ day: DayKey, _ model: AppModel, _ reassure: Bool) -> String {
         func value(_ day: DayKey) -> Double? { metric.value(report: model.report(day), record: model.record(day)) }
         guard let last = (0..<90).lazy.map({ day.adding(-$0) }).first(where: { value($0) != nil }), let latest = value(last) else {
             return missing(model, "Zu \(metric.name) habe ich keine Werte. \(metric.missingHint)")
@@ -283,7 +285,7 @@ extension RegelCoach {
         var text = "\(metric.name): \(metric.text(latest, lower: metric.lowerValue(record: model.record(last)))) (\(name(last))\(isRunning ? ", bis jetzt" : ""))."
         if !isRunning, let range = metric.usualRange(on: last, model: model) {
             let place: String = range.contains(latest) ? "Das liegt in deinem üblichen Bereich" : latest > range.upperBound ? "Das liegt über deinem üblichen Bereich" : "Das liegt unter deinem üblichen Bereich"
-            text += " \(place) von \(metric.text(range.lowerBound)) bis \(metric.text(range.upperBound))."
+            if reassure || !range.contains(latest) { text += " \(place) von \(metric.text(range.lowerBound)) bis \(metric.text(range.upperBound))." }
         }
         var lines = [text]
         let series = TrendSeries(metric, days: 30, model: model)
