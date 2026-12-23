@@ -97,10 +97,10 @@ struct LaborFeld: View {
             Text(Self.text(issue)).font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true)
             if case .maybeUnit(let name) = issue {
                 HStack(spacing: Theme.Space.l) {
-                    Button("\(name) nehmen") { draft.changeUnit(to: name) }
-                    Button("Stimmt so") { draft.keepsUnit = true }
+                    Button { draft.changeUnit(to: name) } label: { Text("\(name) nehmen").frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
+                    Button { draft.keepsUnit = true } label: { Text("Stimmt so").frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
                 }
-                .font(.footnote.weight(.semibold)).buttonStyle(.borderless).frame(minHeight: 44)
+                .font(.footnote.weight(.semibold)).buttonStyle(.borderless)
             }
         }
     }
@@ -233,6 +233,8 @@ struct LaborEintragView: View {
             }
             .navigationTitle("Befund eintragen").navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Wert suchen, z. B. LDL")
+            // „Sichern“ bleibt auch beim Suchen erreichbar.
+            .searchPresentationToolbarBehavior(.avoidHidingContent)
             .autocorrectionDisabled()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -28,6 +28,12 @@ Zugriff auf Apple Health: `AppModel.needsHealthAccess` ist wahr, solange iOS noc
 
 Fehler und Hinweise gehen an `AppModel.notice`. Offene Journal-Blätter zeigen sie selbst, sonst erscheint `HinweisFenster` über allem, auch über Blättern und dem laufenden Training.
 
+## Laborwerte
+
+Mitgelieferte Werte stehen in `LabCatalog`, eigene in `UserCollections.labMarkers`, Ergebnisse in `labResults`, immer in der Einheit und mit dem Bereich aus dem Befund. Umgerechnet wird nur zum Anzeigen (`LabHistory`) und für `PhenoAge`. `LabMarker.low`, `high` und `anchor` fangen nur Tippfehler ab und werden nie gezeigt. Laborwerte laufen nicht durch `Engine` und gehen nicht nach Apple Health.
+
+Sie gehen an keine KI, auch nicht mit Zustimmung, und nicht an Uhr oder Widgets; das gilt auch für das Alter aus Blutwerten. `Scripts/pruefe.sh` stoppt jeden Zugriff aus diesen Ordnern. Ein späterer Zugang für eine fremde KI braucht für Laborwerte eine eigene Freigabe.
+
 ## Essen schätzen
 
 Aus Text oder Foto entsteht ein `MealEstimate`, von Claude (eigener Schlüssel, eigene Zustimmung) oder nur aus Text vom Modell auf dem iPhone. `EstimateCheck` verwirft unmögliche Werte und nimmt, wo es passt, Nährwerte aus eigenen Lebensmitteln und der Grundliste. Eingetragen wird erst, was der Nutzer geprüft hat. Eigene Gerichte sind `Recipe`; eingetragen werden sie als normales `Food`.

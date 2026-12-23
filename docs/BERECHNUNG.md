@@ -209,6 +209,39 @@ Der [Schlafregelmäßigkeitsindex](https://pubmed.ncbi.nlm.nih.gov/28607474/) ve
 
 **Grenzen:** Die Studien zeigen Zusammenhänge, keine Ursachen, und untersuchten überwiegend Menschen ab etwa 40 Jahren. Unter 30 Jahren folgt die Sterblichkeit dem Gompertz-Gesetz nur schlecht, dort ist der Wert vor allem eine Orientierung an Gewohnheiten.
 
+## Alter aus Blutwerten
+
+Ein zweiter, eigener Wert neben dem biologischen Alter, nach der Formel PhenoAge. Er erscheint nur, wenn alle neun Werte von derselben Blutabnahme genau vorliegen (ohne „<“ oder „>“, Glukose nüchtern) und das Alter am Tag der Abnahme zwischen 20 und 84 Jahren liegt.
+
+**Werte und Einheiten** [Q: [PhenoAge-Originalarbeit 2018, Tabelle 1](https://pmc.ncbi.nlm.nih.gov/articles/PMC5940111/)]: Albumin g/l, Kreatinin µmol/l, Glukose mmol/l, ln(CRP) mit CRP in mg/dl, Lymphozyten %, MCV fl, RDW %, alkalische Phosphatase U/l, Leukozyten 1000/µl, Alter in Jahren.
+
+```
+xb = −19,90667 − 0,03359355·Albumin + 0,009506491·Kreatinin + 0,1953192·Glukose + 0,09536762·ln(CRP)
+     − 0,01199984·Lymphozyten + 0,02676401·MCV + 0,3306156·RDW + 0,001868778·AP + 0,05542406·Leukozyten + 0,08035356·Alter
+M  = 1 − exp(−1,51714 · exp(xb) ÷ 0,007692696)
+PhenoAge = 141,50225 + ln(−0,0055305 · ln(1 − M)) ÷ 0,090165
+```
+
+Gerechnet wird in der gleichwertigen Form `141,50225 + (ln(0,0055305 · 1,51714 ÷ 0,007692696) + xb) ÷ 0,090165`, weil M bei Extremwerten auf 1 rundet.
+
+**Druckfehler:** [Liu 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC6312200/) druckt die Gleichung falsch; die [Korrektur 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6388911/) stellt den Schritt über M und zwei Koeffizienten richtig. Auch sie nennt als Nenner 0,09165. Das R-Paket [BioAge](https://github.com/dayoonkwon/BioAge/blob/master/R/phenoage_calc.R) rechnet mit 0,090165 und den ungerundeten Koeffizienten; wir folgen ihm (im Druck fehlt sehr wahrscheinlich eine Null). Der Anhang der Originalarbeit war nicht abrufbar. Die Beispieldaten des R-Pakets setzen `ln(1 + CRP)` ein; das passt nicht zu den Koeffizienten: Eine eigene Nachschätzung an seinen NHANES-III-Daten ergibt für `ln(CRP)` 0,096 bis 0,110 (veröffentlicht 0,0954), für `ln(1 + CRP)` 0,27 bis 0,31.
+
+**Übliche Spanne** (10. bis 90. Perzentil von PhenoAge minus Alter). Eigene Auswertung: NHANES-Runden 1999 bis 2021 aus dem R-Paket, 23 418 nüchterne Erwachsene, ungewichtet.
+
+| Alter | 10 % | Mitte | 90 % |
+|---|---|---|---|
+| 20 bis 39 | −12,5 | −6,4 | +1,6 |
+| 40 bis 64 | −12,3 | −5,6 | +4,5 |
+| 65 bis 84 | −11,5 | −3,9 | +7,3 |
+
+**Beispiel:** Albumin 45, Kreatinin 80, Glukose 5,0, CRP 1,0 mg/l (also 0,1 mg/dl), Lymphozyten 30, MCV 90, RDW 13,0, AP 60, Leukozyten 6,0, Alter 40: xb = −9,895275, PhenoAge = 32,72.
+
+**Grenzen:** Die Formel stammt aus US-Daten von 1988 bis 1994 und wurde an 20- bis 84-Jährigen nach mindestens 8 Stunden ohne Essen geprüft. Damals ließ sich CRP erst ab 2,1 mg/l messen (zwei Drittel der Werte lagen darunter), bei niedrigeren Werten rechnet die Formel über ihre Daten hinaus. Sie beschreibt das Sterberisiko von Gruppen. Das biologische Alter aus den Alltagswerten bleibt davon unberührt, weil es keine belegte Formel gibt, die beides verbindet.
+
+### Einheiten der Laborwerte
+
+Umgerechnet wird über die molaren Massen (g/mol): Glukose 180,156 · Cholesterin 386,65 · Kreatinin 113,12 · Harnstoff 60,055 · Harnsäure 168,11 · Bilirubin 584,66 · Hämoglobin je Kette 16 114,5 · 25-OH-Vitamin D 400,64 · B12 1355,37 · Folsäure 441,40 · T3 650,97 · T4 776,87 · Testosteron 288,42 · Östradiol 272,38 · Kortisol 362,46. Triglyzeride mit dem üblichen Faktor 88,5. Verglichen mit der [Tabelle von Labcorp](https://www.labcorp.com/resource/si-unit-conversion-table), Abweichung höchstens 0,3 %. HbA1c: `% = 0,09148 × mmol/mol + 2,152` [Q: [NGSP](https://ngsp.org/ifccngsp.asp)]. Insulin gibt es nur in mU/l, Lipoprotein(a) als Masse und als Teilchenzahl getrennt, weil es dafür keinen einheitlichen Faktor gibt. Die Bereiche in der App stammen allein aus dem Befund des Nutzers.
+
 ## Einblicke aus dem Journal
 
 Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an der folgenden Nacht und der Erholung am Folgetag.
