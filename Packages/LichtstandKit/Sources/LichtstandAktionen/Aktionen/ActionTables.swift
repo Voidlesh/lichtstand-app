@@ -22,6 +22,9 @@ struct Column<Row>: Sendable {
     static func text(_ name: String, max: Int = 80, required: Bool = false, note: String? = nil, _ value: @escaping @Sendable (Row) -> String?) -> Column {
         Column(name, .text(max: max), required: required, note: note) { row in value(row).flatMap { Format.outgoing($0, max: max) }.map(JSONValue.string) }
     }
+    static func id(_ name: String, _ form: IDForm = .object, required: Bool = true, note: String? = nil, _ value: @escaping @Sendable (Row) -> String?) -> Column {
+        Column(name, .id(form), required: required, note: note) { value($0).map(JSONValue.string) }
+    }
     static func date(_ name: String, _ value: @escaping @Sendable (Row) -> DayKey) -> Column { Column(name, .date, required: true) { .string(value($0).description) } }
     static func flag(_ name: String, note: String? = nil, _ value: @escaping @Sendable (Row) -> Bool) -> Column { Column(name, .boolean, required: true, note: note) { .bool(value($0)) } }
     static func choice(_ name: String, _ allowed: [String], note: String? = nil, _ value: @escaping @Sendable (Row) -> String) -> Column {
@@ -56,7 +59,8 @@ struct DayRow: Sendable {
     func stage(_ stage: SleepStage) -> Double? {
         guard let minutes = day.sleep?.stageMinutes else { return nil }
         // Ältere Uhren liefern nur „Schlaf“: Dann gibt es keine Phasen, nicht 0 Minuten davon.
-        if stage != .awake, (minutes[.deep] ?? 0) + (minutes[.rem] ?? 0) <= 0 { return nil }
+        let deep: Double = minutes[.deep] ?? 0, rem: Double = minutes[.rem] ?? 0
+        if stage != .awake, deep + rem <= 0 { return nil }
         return minutes[stage] ?? (stage == .awake ? nil : 0)
     }
     /// Uhrzeit dort, wo geschlafen wurde. Nach einer Reise bleibt 7 Uhr so 7 Uhr.
@@ -153,7 +157,7 @@ enum Tables {
     ])
 
     static let meal = Table<MealRow>([
-        .text("id", required: true) { $0.id },
+        .id("id") { $0.id },
         Column("time", .time, required: true) { .string($0.meal.date.clock($0.calendar)) },
         .choice("slot", MealSlot.allCases.map(\.rawValue)) { $0.meal.slot.rawValue },
         .text("name") { $0.meal.food.name },
@@ -187,7 +191,7 @@ enum Tables {
     // MARK: Training
 
     static let workout = Table<WorkoutRow>([
-        .text("id", required: true) { $0.id },
+        .id("id") { $0.id },
         .date("date") { DayKey($0.workout.start, calendar: $0.calendar) },
         Column("time", .time, required: true) { .string($0.workout.start.clock($0.calendar)) },
         .choice("kind", WorkoutKind.allCases.map(\.rawValue)) { $0.workout.kind.rawValue },
@@ -201,13 +205,13 @@ enum Tables {
         .flag("is_manual", note: "nachgetragen, nicht gemessen") { $0.workout.isManual },
     ])
     static let unit = Table<UnitRow>([
-        .text("id", required: true) { $0.id },
-        .text("revision", required: true, note: "bei move, update und remove mitgeben") { $0.revision },
+        .id("id") { $0.id },
+        .id("revision", .revision, note: "bei move, update und remove mitgeben") { $0.revision },
         .whole("weekday", note: "1 = Montag bis 7 = Sonntag") { Double($0.unit.weekday) },
         .text("title") { $0.unit.title },
         .choice("kind", WorkoutKind.allCases.map(\.rawValue)) { $0.unit.kind.rawValue },
         .whole("minutes") { Double($0.unit.targetMinutes) },
-        .text("routine_id") { $0.routine },
+        .id("routine_id", required: false) { $0.routine },
         .flag("done") { $0.isDone },
     ])
     static let week = Table<WeekRow>([
@@ -216,7 +220,7 @@ enum Tables {
         .list("units", unit, required: true) { $0.units },
     ])
     static let plan = Table<PlanRow>([
-        .text("id", required: true) { $0.id },
+        .id("id") { $0.id },
         .text("name") { $0.plan.name },
         .text("goal", max: 200) { $0.plan.goal },
         .choice("status", TrainingPlan.Status.allCases.map(\.rawValue)) { $0.plan.status.rawValue },
@@ -225,7 +229,7 @@ enum Tables {
         .list("weeks", week, required: true) { $0.weeks },
     ])
     static let block = Table<BlockRow>([
-        .text("exercise_id", required: true) { $0.block.exerciseID },
+        .id("exercise_id", .exercise) { $0.block.exerciseID },
         .text("name") { $0.name },
         .whole("sets", note: "Arbeitssätze") { Double($0.block.workSets.count) },
         .whole("warmup_sets") { row in row.block.warmupCount > 0 ? Double(row.block.warmupCount) : nil },
@@ -235,7 +239,7 @@ enum Tables {
         .whole("rest_seconds") { Double($0.block.restSeconds) },
     ])
     static let routine = Table<RoutineRow>([
-        .text("id", required: true) { $0.id },
+        .id("id") { $0.id },
         .text("name") { $0.routine.name },
         .list("blocks", block, required: true) { $0.blocks },
     ])
@@ -245,7 +249,7 @@ enum Tables {
         .decimal("weight_kg", 2) { $0.weightKg > 0 ? $0.weightKg : nil },
     ])
     static let lift = Table<LiftRow>([
-        .text("exercise_id", required: true) { $0.progress.exerciseID },
+        .id("exercise_id", .exercise) { $0.progress.exerciseID },
         .text("name") { $0.name },
         .decimal("best_1rm_kg", note: "geschätztes Maximum für eine Wiederholung") { $0.progress.bestOneRepMax },
         Column("last_date", .date) { row in row.last.map { .string(DayKey($0, calendar: row.calendar).description) } },
@@ -261,18 +265,18 @@ enum Tables {
     // MARK: Journal und biologisches Alter
 
     static let tag = Table<JournalTag>([
-        .text("id", required: true) { $0.id },
-        .text("name", required: true) { $0.name },
+        .id("id", .tag) { $0.id },
+        .text("name", required: true) { Format.outgoing($0.name) ?? "Ohne Namen" },
         .choice("kind", ["yes_no", "amount", "scale"], note: "yes_no: 1 oder 0, scale: 1 bis 5, amount: Menge") { $0.kindName },
         .text("unit") { tag in if case .amount(let unit, _) = tag.input { return unit } else { return nil } },
     ])
     static let entry = Table<JournalEntry>([
         .date("date") { $0.day },
-        .text("tag_id", required: true) { $0.tagID },
+        .id("tag_id", .tag) { $0.tagID },
         .decimal("value", 2, required: true) { $0.value },
     ])
     static let insight = Table<JournalInsight>([
-        .text("tag_id", required: true) { $0.tagID },
+        .id("tag_id", .tag) { $0.tagID },
         .choice("outcome", JournalInsight.Outcome.allCases.map(\.rawValue)) { $0.outcome.rawValue },
         .decimal("difference", note: "mit minus ohne; Erholung und Schlaf in Punkten, HRV in ms, Ruhepuls in Schlägen je Minute, Tiefschlaf in Minuten") { $0.difference },
         .whole("days_with") { Double($0.daysWith) },

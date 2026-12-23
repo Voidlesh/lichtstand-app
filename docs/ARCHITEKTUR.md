@@ -51,7 +51,7 @@ Nach Apple Health reicht `CycleHandover` (`Rechnung/ZyklusSchreiben.swift`) die 
 
 Ausgeführt wird nur über `ActionRunner`: `running` sichern, ausführen, `applied` sichern. Nach einem Abbruch entscheidet der nächste Start anhand des Stands, ob die Änderung fertig ist, wiederholt oder nachgefragt wird. Neue Objekte tragen eine aus der Änderung abgeleitete Kennung, in Apple Health als `HKMetadataKeySyncIdentifier`, deshalb entsteht nichts doppelt. Mahlzeiten und Änderungen an Plänen warten immer auf den Nutzer. Jede Änderung steht 180 Tage in `UserCollections.changes` und lässt sich 30 Tage lang zurücknehmen, mit Rückfrage, wenn der Nutzer das Objekt danach selbst geändert hat. Im Demo-Modus trifft alles nur das Beispiel.
 
-`Vertrag/` hält fest, was App und Server voneinander wissen: Katalog, Bereiche, Übungen und Beispiele mit erfundenen Werten. `Scripts/vertrag.sh` erzeugt ihn, ein Test vergleicht ihn mit dem Code.
+`Vertrag/` hält fest, was App und Server voneinander wissen: Katalog, Bereiche, Übungen und Beispiele mit erfundenen Werten. `Scripts/vertrag.sh` erzeugt ihn, ein Test vergleicht ihn mit dem Code. Zu jeder Aktion steht dort auch die Form ihrer Antwort (`result`), der Server lässt nichts anderes durch. `ActionReader` prüft jede Antwort selbst dagegen und meldet sonst einen Fehler, damit kein Gespräch daran hängen bleibt. Die erste Nachricht eines Gesprächs baut `ChatOpening`: Stand, Übersicht als JSON, zuletzt die Frage.
 
 ## Übungskatalog
 

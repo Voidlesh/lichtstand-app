@@ -3,6 +3,8 @@ import LichtstandKit
 
 public enum ActionFailure: Error, Equatable, Sendable {
     case unknown, invalid(String), notShared, notFound(String), conflict(String), tooOld
+    /// Die eigene Antwort passt nicht zu ihrer Form. Der Server ließe sie nicht durch, und das Gespräch hinge fest.
+    case broken
 
     /// Ein Satz für den Nutzer oder das Modell.
     public var text: String {
@@ -11,6 +13,7 @@ public enum ActionFailure: Error, Equatable, Sendable {
         case .invalid(let text), .notFound(let text), .conflict(let text): text
         case .notShared: "Dieser Bereich ist nicht freigegeben."
         case .tooOld: "Das ist länger als \(ChangeRecord.undoDays) Tage her und lässt sich nicht mehr zurücknehmen."
+        case .broken: "Diese Werte lassen sich gerade nicht lesen."
         }
     }
     /// Kurze Kennung für die Antwort an ein Modell.
@@ -22,13 +25,22 @@ public enum ActionFailure: Error, Equatable, Sendable {
         case .notFound: "not_found"
         case .conflict: "conflict"
         case .tooOld: "too_old"
+        case .broken: "internal"
         }
     }
+    /// Antwort an das Modell, wenn eine Aktion nicht ging.
+    public var reply: JSONValue { ["error": .string(code), "message": .string(Format.outgoing(text, max: Self.longestText) ?? code)] }
+    static let longestText = 600
+    static let form: ActionSchema = {
+        let all: [ActionFailure] = [.unknown, .invalid(""), .notShared, .notFound(""), .conflict(""), .tooOld, .broken]
+        return .object([.init("error", .choice(all.map(\.code))), .init("message", .text(max: longestText))])
+    }()
 }
 
 /// Form von Argumenten und Antworten. Prüft Werte und schreibt sich selbst als JSON-Schema, beides aus derselben Angabe.
 public indirect enum ActionSchema: Sendable, Equatable {
-    case text(max: Int?), choice([String]), date, time, boolean
+    /// `max` zählt Codepunkte wie JSON-Schema, nicht sichtbare Zeichen.
+    case text(max: Int?), id(IDForm), choice([String]), date, time, boolean
     case number(min: Double?, max: Double?), integer(min: Int?, max: Int?)
     case list(ActionSchema, min: Int, max: Int?)
     case object([Field])
@@ -56,8 +68,9 @@ public indirect enum ActionSchema: Sendable, Equatable {
         case .text(let limit):
             guard let text = value.text else { throw fail("Text") }
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw fail("Text, nicht leer") }
-            guard limit.map({ text.count <= $0 }) ?? true else { throw fail("höchstens \(limit ?? 0) Zeichen, sind \(text.count)") }
+            guard limit.map({ text.unicodeScalars.count <= $0 }) ?? true else { throw fail("höchstens \(limit ?? 0) Zeichen, sind \(text.unicodeScalars.count)") }
             guard !text.unicodeScalars.contains(where: Self.isControl) else { throw fail("Text ohne Steuerzeichen und Zeilenumbrüche") }
+        case .id(let form): guard let text = value.text, form.fits(text) else { throw fail(form.expected) }
         case .choice(let allowed):
             guard let text = value.text, allowed.contains(text) else { throw fail("eines von \(allowed.joined(separator: ", "))") }
         case .date: guard value.text.flatMap(DayKey.init(isoText:)) != nil else { throw fail("ein Datum als JJJJ-MM-TT") }
@@ -124,6 +137,7 @@ public indirect enum ActionSchema: Sendable, Equatable {
             var fields: [String: JSONValue] = ["type": "string", "minLength": 1]
             if let limit { fields["maxLength"] = .number(Double(limit)) }
             return .object(fields)
+        case .id(let form): return ["type": "string", "pattern": .string(form.pattern)]
         case .choice(let allowed): return ["type": "string", "enum": .array(allowed.map(JSONValue.string))]
         case .date: return ["type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"]
         case .time: return ["type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"]

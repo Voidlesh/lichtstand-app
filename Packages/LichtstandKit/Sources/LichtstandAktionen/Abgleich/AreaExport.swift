@@ -65,36 +65,31 @@ public enum AreaExport {
         }
     }
 
-    /// Form eines Bereichs, aus denselben Spalten wie der Inhalt. Unbekannte Felder sind nicht erlaubt.
+    /// Form eines Bereichs, aus denselben Formen wie die Antworten. Unbekannte Felder sind nicht erlaubt.
     static func form(_ area: ShareArea) -> ActionSchema {
         typealias Field = ActionSchema.Field
-        func list<Row>(_ name: String, _ table: Table<Row>, isRequired: Bool = true) -> Field { Field(name, .list(table.schema, min: 0, max: nil), isRequired: isRequired) }
-        let overview: ActionSchema, content: [Field]
+        func fields(_ action: String) -> [Field] {
+            // Der Export kennt keine Wochenmittel, dafür stehen die einzelnen Einträge immer da.
+            (ActionResults.form(action)?.fields ?? []).filter { !["from", "to", "today", "weeks"].contains($0.name) }
+                .map { Field($0.name, $0.schema, isRequired: area != .body, note: $0.note) }
+        }
+        let content: [Field]
         switch area {
-        case .sleep: overview = Tables.sleep.schema; content = [list("days", Tables.sleep)]
-        case .recovery: overview = Tables.recovery.schema; content = [list("days", Tables.recovery)]
-        case .load: overview = Tables.load.schema; content = [list("days", Tables.load)]
-        case .stress: overview = Tables.stress.schema; content = [list("days", Tables.stress)]
-        case .vitals: overview = Tables.vitals.schema; content = [list("days", Tables.vitals)]
-        case .nutrition: overview = Tables.nutritionToday.schema; content = [list("days", Tables.nutrition)]
-        case .journal:
-            overview = Tables.journalToday.schema
-            content = [list("tags", Tables.tag), list("entries", Tables.entry), list("insights", Tables.insight), Field("not_shared", .integer(min: 0, max: nil))]
-        case .body:
-            // Ohne genug Daten gibt es noch kein biologisches Alter, dann fehlt alles.
-            overview = Self.optional(Tables.bodyShort.schema); content = Self.optional(Tables.body.schema).fields
-        case .training:
-            overview = Tables.trainingToday.schema
-            content = [list("workouts", Tables.workout), list("plans", Tables.plan), list("routines", Tables.routine),
-                       Field("strength", .object([list("exercises", Tables.lift), list("muscles", Tables.muscle)]), isRequired: false)]
+        case .sleep: content = fields("get_sleep")
+        case .recovery: content = fields("get_recovery")
+        case .load: content = fields("get_load")
+        case .stress: content = fields("get_stress")
+        case .vitals: content = fields("get_vitals")
+        case .nutrition: content = fields("get_nutrition")
+        case .journal: content = fields("get_journal")
+        case .body: content = fields("get_body_age")
+        case .training: content = fields("get_workouts") + fields("get_plans") + [Field("strength", ActionResults.strength, isRequired: false)]
         }
         return .object([
             Field("schema", .integer(min: schema, max: schema)), Field("as_of", .text(max: 40)), Field("is_demo", .boolean), Field("guide", .text(max: 600)),
-            Field("today", .date), Field("overview", overview),
+            Field("today", .date), Field("overview", ActionResults.overview(area)),
         ] + content)
     }
-
-    private static func optional(_ schema: ActionSchema) -> ActionSchema { .object(schema.fields.map { .init($0.name, $0.schema, isRequired: false, note: $0.note) }) }
 }
 
 extension ActionSchema {

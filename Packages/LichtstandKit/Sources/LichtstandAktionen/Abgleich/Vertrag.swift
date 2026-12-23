@@ -8,12 +8,13 @@ enum Contract {
     }
 
     static var actions: JSONValue {
-        ["contract": .number(Double(ActionCatalog.contract)), "actions": .array(ActionCatalog.all.map { spec in
+        ["contract": .number(Double(ActionCatalog.contract)), "failure": ActionFailure.form.json, "journal_tags": journalTags, "actions": .array(ActionCatalog.all.map { spec in
             var fields: [String: JSONValue] = [
                 "id": .string(spec.id), "title": .string(spec.title), "summary": .string(spec.summary), "kind": .string(spec.kind.rawValue),
                 "channels": .array(ActionSpec.Channel.allCases.filter(spec.channels.contains).map { .string($0.rawValue) }),
                 "confirmation": .string(spec.confirmation.rawValue), "schema": spec.schema.json,
             ]
+            if let result = spec.result { fields["result"] = result.json }
             switch spec.access {
             case .area(let area): fields["access"] = "area"; fields["area"] = .string(area.rawValue)
             case .anyShared: fields["access"] = "any_shared"
@@ -23,6 +24,14 @@ enum Contract {
             }
             return .object(fields)
         })]
+    }
+
+    /// Mitgelieferte Journal-Einträge. `readable_by` nennt die Kanäle, in deren Antworten die Kennung stehen darf.
+    private static var journalTags: JSONValue {
+        .array(DefaultTags.all.map { tag in
+            let channels = ActionSpec.Channel.allCases.filter { $0 == .mcp || !ShareableJournal.symptoms.contains(tag.id) }
+            return ["id": .string(tag.id), "readable_by": .array(channels.map { .string($0.rawValue) })]
+        })
     }
 
     static var areas: JSONValue {

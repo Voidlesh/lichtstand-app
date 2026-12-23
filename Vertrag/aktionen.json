@@ -9,6 +9,604 @@
       "confirmation" : "none",
       "id" : "get_overview",
       "kind" : "read",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "areas" : {
+            "additionalProperties" : false,
+            "description" : "nur freigegebene Bereiche",
+            "properties" : {
+              "body" : {
+                "additionalProperties" : false,
+                "properties" : {
+                  "age_years" : {
+                    "type" : "integer"
+                  },
+                  "biological_age" : {
+                    "type" : "number"
+                  }
+                },
+                "required" : [
+
+                ],
+                "type" : "object"
+              },
+              "journal" : {
+                "additionalProperties" : false,
+                "properties" : {
+                  "entries" : {
+                    "description" : "heute beantwortet",
+                    "items" : {
+                      "additionalProperties" : false,
+                      "properties" : {
+                        "date" : {
+                          "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                          "type" : "string"
+                        },
+                        "tag_id" : {
+                          "pattern" : "^(custom-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|mood|soreness|illness|pain|morning-light|creatine|vitamin-d|stress-day|stretching|sauna|cold-shower|meditation|social|travel|smoking|late-caffeine|alcohol|late-meal|late-training|screen-in-bed|reading|magnesium|melatonin|cool-bedroom|earplugs)$",
+                          "type" : "string"
+                        },
+                        "value" : {
+                          "type" : "number"
+                        }
+                      },
+                      "required" : [
+                        "date",
+                        "tag_id",
+                        "value"
+                      ],
+                      "type" : "object"
+                    },
+                    "type" : "array"
+                  }
+                },
+                "required" : [
+                  "entries"
+                ],
+                "type" : "object"
+              },
+              "load" : {
+                "additionalProperties" : false,
+                "properties" : {
+                  "active_kcal" : {
+                    "type" : "integer"
+                  },
+                  "date" : {
+                    "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                    "type" : "string"
+                  },
+                  "exercise_min" : {
+                    "type" : "integer"
+                  },
+                  "fatigue" : {
+                    "description" : "akute Last, 7 Tage",
+                    "type" : "number"
+                  },
+                  "fitness" : {
+                    "description" : "chronische Last, 42 Tage",
+                    "type" : "number"
+                  },
+                  "form" : {
+                    "description" : "fitness minus fatigue",
+                    "type" : "number"
+                  },
+                  "score" : {
+                    "description" : "Belastung 0 bis 100, wächst über den Tag",
+                    "type" : "integer"
+                  },
+                  "steps" : {
+                    "type" : "integer"
+                  },
+                  "target_high" : {
+                    "type" : "integer"
+                  },
+                  "target_low" : {
+                    "description" : "0 heißt: nur die Obergrenze zählt",
+                    "type" : "integer"
+                  },
+                  "zone_min" : {
+                    "description" : "Minuten in den Pulszonen 1 bis 5",
+                    "items" : {
+                      "type" : "integer"
+                    },
+                    "maxItems" : 5,
+                    "minItems" : 5,
+                    "type" : "array"
+                  }
+                },
+                "required" : [
+                  "date"
+                ],
+                "type" : "object"
+              },
+              "nutrition" : {
+                "additionalProperties" : false,
+                "properties" : {
+                  "caffeine_mg" : {
+                    "type" : "integer"
+                  },
+                  "carbs_g" : {
+                    "type" : "integer"
+                  },
+                  "date" : {
+                    "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                    "type" : "string"
+                  },
+                  "fat_g" : {
+                    "type" : "integer"
+                  },
+                  "fiber_g" : {
+                    "type" : "integer"
+                  },
+                  "goals" : {
+                    "additionalProperties" : false,
+                    "description" : "Tagesziele",
+                    "properties" : {
+                      "carbs_g" : {
+                        "type" : "integer"
+                      },
+                      "fat_g" : {
+                        "type" : "integer"
+                      },
+                      "kcal" : {
+                        "type" : "integer"
+                      },
+                      "protein_g" : {
+                        "type" : "integer"
+                      },
+                      "water_ml" : {
+                        "type" : "integer"
+                      }
+                    },
+                    "required" : [
+
+                    ],
+                    "type" : "object"
+                  },
+                  "kcal" : {
+                    "type" : "integer"
+                  },
+                  "protein_g" : {
+                    "type" : "integer"
+                  },
+                  "salt_g" : {
+                    "type" : "number"
+                  },
+                  "sugar_g" : {
+                    "type" : "integer"
+                  },
+                  "water_ml" : {
+                    "type" : "integer"
+                  }
+                },
+                "required" : [
+                  "date"
+                ],
+                "type" : "object"
+              },
+              "recovery" : {
+                "additionalProperties" : false,
+                "properties" : {
+                  "date" : {
+                    "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                    "type" : "string"
+                  },
+                  "hrv_ms" : {
+                    "description" : "Herzfrequenzvariabilität im Schlaf",
+                    "type" : "integer"
+                  },
+                  "parts" : {
+                    "description" : "Bestandteile des Scores",
+                    "items" : {
+                      "additionalProperties" : false,
+                      "properties" : {
+                        "name" : {
+                          "maxLength" : 80,
+                          "minLength" : 1,
+                          "type" : "string"
+                        },
+                        "points" : {
+                          "description" : "0 bis 100, höher ist besser",
+                          "type" : "integer"
+                        }
+                      },
+                      "required" : [
+                        "name"
+                      ],
+                      "type" : "object"
+                    },
+                    "type" : "array"
+                  },
+                  "resting_hr_bpm" : {
+                    "type" : "integer"
+                  },
+                  "score" : {
+                    "description" : "0 bis 100, höher ist besser",
+                    "type" : "integer"
+                  }
+                },
+                "required" : [
+                  "date"
+                ],
+                "type" : "object"
+              },
+              "sleep" : {
+                "additionalProperties" : false,
+                "properties" : {
+                  "asleep_min" : {
+                    "type" : "integer"
+                  },
+                  "awake_min" : {
+                    "type" : "integer"
+                  },
+                  "awakenings" : {
+                    "type" : "integer"
+                  },
+                  "bedtime" : {
+                    "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                    "type" : "string"
+                  },
+                  "core_min" : {
+                    "type" : "integer"
+                  },
+                  "date" : {
+                    "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                    "type" : "string"
+                  },
+                  "debt_min" : {
+                    "description" : "gewichtetes Defizit der letzten 14 Nächte",
+                    "type" : "integer"
+                  },
+                  "deep_min" : {
+                    "type" : "integer"
+                  },
+                  "efficiency_pct" : {
+                    "type" : "integer"
+                  },
+                  "in_bed_min" : {
+                    "type" : "integer"
+                  },
+                  "nap_min" : {
+                    "type" : "integer"
+                  },
+                  "need_min" : {
+                    "description" : "persönlicher Bedarf dieser Nacht",
+                    "type" : "integer"
+                  },
+                  "rem_min" : {
+                    "type" : "integer"
+                  },
+                  "score" : {
+                    "description" : "0 bis 100, höher ist besser",
+                    "type" : "integer"
+                  },
+                  "wake_time" : {
+                    "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                    "type" : "string"
+                  }
+                },
+                "required" : [
+                  "date"
+                ],
+                "type" : "object"
+              },
+              "stress" : {
+                "additionalProperties" : false,
+                "properties" : {
+                  "date" : {
+                    "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                    "type" : "string"
+                  },
+                  "energy_now" : {
+                    "description" : "Energie zuletzt an diesem Tag, 0 bis 100",
+                    "type" : "integer"
+                  },
+                  "energy_wake" : {
+                    "description" : "Energie beim Aufwachen, 0 bis 100",
+                    "type" : "integer"
+                  },
+                  "high_min" : {
+                    "type" : "integer"
+                  },
+                  "low_min" : {
+                    "type" : "integer"
+                  },
+                  "medium_min" : {
+                    "type" : "integer"
+                  },
+                  "stress_avg" : {
+                    "description" : "0 bis 100, niedriger ist ruhiger",
+                    "type" : "integer"
+                  },
+                  "stress_high" : {
+                    "description" : "höchster Wert des Tages",
+                    "type" : "integer"
+                  }
+                },
+                "required" : [
+                  "date"
+                ],
+                "type" : "object"
+              },
+              "training" : {
+                "additionalProperties" : false,
+                "properties" : {
+                  "active_plan" : {
+                    "maxLength" : 80,
+                    "minLength" : 1,
+                    "type" : "string"
+                  },
+                  "phase" : {
+                    "description" : "building, maintaining, peaking, recovering, overreaching oder detraining",
+                    "maxLength" : 80,
+                    "minLength" : 1,
+                    "type" : "string"
+                  },
+                  "units" : {
+                    "description" : "heute geplant",
+                    "items" : {
+                      "additionalProperties" : false,
+                      "properties" : {
+                        "done" : {
+                          "type" : "boolean"
+                        },
+                        "id" : {
+                          "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                          "type" : "string"
+                        },
+                        "kind" : {
+                          "enum" : [
+                            "strength",
+                            "running",
+                            "cycling",
+                            "walking",
+                            "hiking",
+                            "swimming",
+                            "rowing",
+                            "hiit",
+                            "handball",
+                            "football",
+                            "tennis",
+                            "yoga",
+                            "core",
+                            "mobility",
+                            "other"
+                          ],
+                          "type" : "string"
+                        },
+                        "minutes" : {
+                          "type" : "integer"
+                        },
+                        "revision" : {
+                          "description" : "bei move, update und remove mitgeben",
+                          "pattern" : "^[0-9a-f]{8}$",
+                          "type" : "string"
+                        },
+                        "routine_id" : {
+                          "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                          "type" : "string"
+                        },
+                        "title" : {
+                          "maxLength" : 80,
+                          "minLength" : 1,
+                          "type" : "string"
+                        },
+                        "weekday" : {
+                          "description" : "1 = Montag bis 7 = Sonntag",
+                          "type" : "integer"
+                        }
+                      },
+                      "required" : [
+                        "id",
+                        "revision",
+                        "kind",
+                        "done"
+                      ],
+                      "type" : "object"
+                    },
+                    "type" : "array"
+                  },
+                  "workouts" : {
+                    "description" : "heute erledigt",
+                    "items" : {
+                      "additionalProperties" : false,
+                      "properties" : {
+                        "avg_hr_bpm" : {
+                          "type" : "integer"
+                        },
+                        "date" : {
+                          "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                          "type" : "string"
+                        },
+                        "distance_km" : {
+                          "type" : "number"
+                        },
+                        "effort" : {
+                          "description" : "gefühlte Anstrengung 1 bis 10",
+                          "type" : "number"
+                        },
+                        "id" : {
+                          "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                          "type" : "string"
+                        },
+                        "is_manual" : {
+                          "description" : "nachgetragen, nicht gemessen",
+                          "type" : "boolean"
+                        },
+                        "kcal" : {
+                          "type" : "integer"
+                        },
+                        "kind" : {
+                          "enum" : [
+                            "strength",
+                            "running",
+                            "cycling",
+                            "walking",
+                            "hiking",
+                            "swimming",
+                            "rowing",
+                            "hiit",
+                            "handball",
+                            "football",
+                            "tennis",
+                            "yoga",
+                            "core",
+                            "mobility",
+                            "other"
+                          ],
+                          "type" : "string"
+                        },
+                        "max_hr_bpm" : {
+                          "type" : "integer"
+                        },
+                        "minutes" : {
+                          "type" : "integer"
+                        },
+                        "time" : {
+                          "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                          "type" : "string"
+                        },
+                        "title" : {
+                          "maxLength" : 80,
+                          "minLength" : 1,
+                          "type" : "string"
+                        }
+                      },
+                      "required" : [
+                        "id",
+                        "date",
+                        "time",
+                        "kind",
+                        "is_manual"
+                      ],
+                      "type" : "object"
+                    },
+                    "type" : "array"
+                  }
+                },
+                "required" : [
+                  "units",
+                  "workouts"
+                ],
+                "type" : "object"
+              },
+              "vitals" : {
+                "additionalProperties" : false,
+                "properties" : {
+                  "body_fat_pct" : {
+                    "type" : "number"
+                  },
+                  "date" : {
+                    "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                    "type" : "string"
+                  },
+                  "respiratory_rate" : {
+                    "description" : "Atemzüge je Minute im Schlaf",
+                    "type" : "number"
+                  },
+                  "spo2_pct" : {
+                    "description" : "Sauerstoffsättigung im Schlaf",
+                    "type" : "number"
+                  },
+                  "usual" : {
+                    "additionalProperties" : false,
+                    "description" : "persönlicher üblicher Bereich",
+                    "properties" : {
+                      "respiratory_rate" : {
+                        "additionalProperties" : false,
+                        "properties" : {
+                          "high" : {
+                            "type" : "number"
+                          },
+                          "low" : {
+                            "type" : "number"
+                          }
+                        },
+                        "required" : [
+
+                        ],
+                        "type" : "object"
+                      },
+                      "spo2_pct" : {
+                        "additionalProperties" : false,
+                        "properties" : {
+                          "high" : {
+                            "type" : "number"
+                          },
+                          "low" : {
+                            "type" : "number"
+                          }
+                        },
+                        "required" : [
+
+                        ],
+                        "type" : "object"
+                      },
+                      "wrist_temp_c" : {
+                        "additionalProperties" : false,
+                        "properties" : {
+                          "high" : {
+                            "type" : "number"
+                          },
+                          "low" : {
+                            "type" : "number"
+                          }
+                        },
+                        "required" : [
+
+                        ],
+                        "type" : "object"
+                      }
+                    },
+                    "required" : [
+
+                    ],
+                    "type" : "object"
+                  },
+                  "vo2max" : {
+                    "type" : "number"
+                  },
+                  "weight_kg" : {
+                    "type" : "number"
+                  },
+                  "wrist_temp_c" : {
+                    "description" : "Temperatur am Handgelenk im Schlaf",
+                    "type" : "number"
+                  }
+                },
+                "required" : [
+                  "date"
+                ],
+                "type" : "object"
+              }
+            },
+            "required" : [
+
+            ],
+            "type" : "object"
+          },
+          "as_of" : {
+            "maxLength" : 40,
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "is_demo" : {
+            "type" : "boolean"
+          },
+          "today" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "as_of",
+          "today",
+          "is_demo",
+          "areas"
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
@@ -32,6 +630,159 @@
       "confirmation" : "none",
       "id" : "get_sleep",
       "kind" : "read",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "days" : {
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "asleep_min" : {
+                  "type" : "integer"
+                },
+                "awake_min" : {
+                  "type" : "integer"
+                },
+                "awakenings" : {
+                  "type" : "integer"
+                },
+                "bedtime" : {
+                  "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                  "type" : "string"
+                },
+                "core_min" : {
+                  "type" : "integer"
+                },
+                "date" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "debt_min" : {
+                  "description" : "gewichtetes Defizit der letzten 14 Nächte",
+                  "type" : "integer"
+                },
+                "deep_min" : {
+                  "type" : "integer"
+                },
+                "efficiency_pct" : {
+                  "type" : "integer"
+                },
+                "in_bed_min" : {
+                  "type" : "integer"
+                },
+                "nap_min" : {
+                  "type" : "integer"
+                },
+                "need_min" : {
+                  "description" : "persönlicher Bedarf dieser Nacht",
+                  "type" : "integer"
+                },
+                "rem_min" : {
+                  "type" : "integer"
+                },
+                "score" : {
+                  "description" : "0 bis 100, höher ist besser",
+                  "type" : "integer"
+                },
+                "wake_time" : {
+                  "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                  "type" : "string"
+                }
+              },
+              "required" : [
+                "date"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          },
+          "from" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "to" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "today" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "weeks" : {
+            "description" : "statt einzelner Einträge, wenn der Zeitraum länger als 31 Tage ist",
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "asleep_min" : {
+                  "type" : "number"
+                },
+                "awake_min" : {
+                  "type" : "number"
+                },
+                "awakenings" : {
+                  "type" : "number"
+                },
+                "core_min" : {
+                  "type" : "number"
+                },
+                "days" : {
+                  "description" : "Tage mit Wert",
+                  "minimum" : 0,
+                  "type" : "integer"
+                },
+                "debt_min" : {
+                  "description" : "gewichtetes Defizit der letzten 14 Nächte",
+                  "type" : "number"
+                },
+                "deep_min" : {
+                  "type" : "number"
+                },
+                "efficiency_pct" : {
+                  "type" : "number"
+                },
+                "from" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "in_bed_min" : {
+                  "type" : "number"
+                },
+                "nap_min" : {
+                  "type" : "number"
+                },
+                "need_min" : {
+                  "description" : "persönlicher Bedarf dieser Nacht",
+                  "type" : "number"
+                },
+                "rem_min" : {
+                  "type" : "number"
+                },
+                "score" : {
+                  "description" : "0 bis 100, höher ist besser",
+                  "type" : "number"
+                },
+                "to" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                }
+              },
+              "required" : [
+                "from",
+                "to",
+                "days"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "from",
+          "to",
+          "today"
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
@@ -65,6 +816,117 @@
       "confirmation" : "none",
       "id" : "get_recovery",
       "kind" : "read",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "days" : {
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "date" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "hrv_ms" : {
+                  "description" : "Herzfrequenzvariabilität im Schlaf",
+                  "type" : "integer"
+                },
+                "parts" : {
+                  "description" : "Bestandteile des Scores",
+                  "items" : {
+                    "additionalProperties" : false,
+                    "properties" : {
+                      "name" : {
+                        "maxLength" : 80,
+                        "minLength" : 1,
+                        "type" : "string"
+                      },
+                      "points" : {
+                        "description" : "0 bis 100, höher ist besser",
+                        "type" : "integer"
+                      }
+                    },
+                    "required" : [
+                      "name"
+                    ],
+                    "type" : "object"
+                  },
+                  "type" : "array"
+                },
+                "resting_hr_bpm" : {
+                  "type" : "integer"
+                },
+                "score" : {
+                  "description" : "0 bis 100, höher ist besser",
+                  "type" : "integer"
+                }
+              },
+              "required" : [
+                "date"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          },
+          "from" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "to" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "today" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "weeks" : {
+            "description" : "statt einzelner Einträge, wenn der Zeitraum länger als 31 Tage ist",
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "days" : {
+                  "description" : "Tage mit Wert",
+                  "minimum" : 0,
+                  "type" : "integer"
+                },
+                "from" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "hrv_ms" : {
+                  "description" : "Herzfrequenzvariabilität im Schlaf",
+                  "type" : "number"
+                },
+                "resting_hr_bpm" : {
+                  "type" : "number"
+                },
+                "score" : {
+                  "description" : "0 bis 100, höher ist besser",
+                  "type" : "number"
+                },
+                "to" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                }
+              },
+              "required" : [
+                "from",
+                "to",
+                "days"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "from",
+          "to",
+          "today"
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
@@ -98,6 +960,155 @@
       "confirmation" : "none",
       "id" : "get_load",
       "kind" : "read",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "days" : {
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "active_kcal" : {
+                  "type" : "integer"
+                },
+                "date" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "exercise_min" : {
+                  "type" : "integer"
+                },
+                "fatigue" : {
+                  "description" : "akute Last, 7 Tage",
+                  "type" : "number"
+                },
+                "fitness" : {
+                  "description" : "chronische Last, 42 Tage",
+                  "type" : "number"
+                },
+                "form" : {
+                  "description" : "fitness minus fatigue",
+                  "type" : "number"
+                },
+                "score" : {
+                  "description" : "Belastung 0 bis 100, wächst über den Tag",
+                  "type" : "integer"
+                },
+                "steps" : {
+                  "type" : "integer"
+                },
+                "target_high" : {
+                  "type" : "integer"
+                },
+                "target_low" : {
+                  "description" : "0 heißt: nur die Obergrenze zählt",
+                  "type" : "integer"
+                },
+                "zone_min" : {
+                  "description" : "Minuten in den Pulszonen 1 bis 5",
+                  "items" : {
+                    "type" : "integer"
+                  },
+                  "maxItems" : 5,
+                  "minItems" : 5,
+                  "type" : "array"
+                }
+              },
+              "required" : [
+                "date"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          },
+          "from" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "to" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "today" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "weeks" : {
+            "description" : "statt einzelner Einträge, wenn der Zeitraum länger als 31 Tage ist",
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "active_kcal" : {
+                  "type" : "number"
+                },
+                "days" : {
+                  "description" : "Tage mit Wert",
+                  "minimum" : 0,
+                  "type" : "integer"
+                },
+                "exercise_min" : {
+                  "type" : "number"
+                },
+                "fatigue" : {
+                  "description" : "akute Last, 7 Tage",
+                  "type" : "number"
+                },
+                "fitness" : {
+                  "description" : "chronische Last, 42 Tage",
+                  "type" : "number"
+                },
+                "form" : {
+                  "description" : "fitness minus fatigue",
+                  "type" : "number"
+                },
+                "from" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "score" : {
+                  "description" : "Belastung 0 bis 100, wächst über den Tag",
+                  "type" : "number"
+                },
+                "steps" : {
+                  "type" : "number"
+                },
+                "target_high" : {
+                  "type" : "number"
+                },
+                "target_low" : {
+                  "description" : "0 heißt: nur die Obergrenze zählt",
+                  "type" : "number"
+                },
+                "to" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "zone_min" : {
+                  "description" : "Minuten in den Pulszonen 1 bis 5",
+                  "items" : {
+                    "type" : "number"
+                  },
+                  "maxItems" : 5,
+                  "minItems" : 5,
+                  "type" : "array"
+                }
+              },
+              "required" : [
+                "from",
+                "to",
+                "days"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "from",
+          "to",
+          "today"
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
@@ -131,6 +1142,123 @@
       "confirmation" : "none",
       "id" : "get_stress",
       "kind" : "read",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "days" : {
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "date" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "energy_now" : {
+                  "description" : "Energie zuletzt an diesem Tag, 0 bis 100",
+                  "type" : "integer"
+                },
+                "energy_wake" : {
+                  "description" : "Energie beim Aufwachen, 0 bis 100",
+                  "type" : "integer"
+                },
+                "high_min" : {
+                  "type" : "integer"
+                },
+                "low_min" : {
+                  "type" : "integer"
+                },
+                "medium_min" : {
+                  "type" : "integer"
+                },
+                "stress_avg" : {
+                  "description" : "0 bis 100, niedriger ist ruhiger",
+                  "type" : "integer"
+                },
+                "stress_high" : {
+                  "description" : "höchster Wert des Tages",
+                  "type" : "integer"
+                }
+              },
+              "required" : [
+                "date"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          },
+          "from" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "to" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "today" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "weeks" : {
+            "description" : "statt einzelner Einträge, wenn der Zeitraum länger als 31 Tage ist",
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "days" : {
+                  "description" : "Tage mit Wert",
+                  "minimum" : 0,
+                  "type" : "integer"
+                },
+                "energy_now" : {
+                  "description" : "Energie zuletzt an diesem Tag, 0 bis 100",
+                  "type" : "number"
+                },
+                "energy_wake" : {
+                  "description" : "Energie beim Aufwachen, 0 bis 100",
+                  "type" : "number"
+                },
+                "from" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "high_min" : {
+                  "type" : "number"
+                },
+                "low_min" : {
+                  "type" : "number"
+                },
+                "medium_min" : {
+                  "type" : "number"
+                },
+                "stress_avg" : {
+                  "description" : "0 bis 100, niedriger ist ruhiger",
+                  "type" : "number"
+                },
+                "stress_high" : {
+                  "description" : "höchster Wert des Tages",
+                  "type" : "number"
+                },
+                "to" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                }
+              },
+              "required" : [
+                "from",
+                "to",
+                "days"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "from",
+          "to",
+          "today"
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
@@ -164,6 +1292,170 @@
       "confirmation" : "none",
       "id" : "get_vitals",
       "kind" : "read",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "days" : {
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "body_fat_pct" : {
+                  "type" : "number"
+                },
+                "date" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "respiratory_rate" : {
+                  "description" : "Atemzüge je Minute im Schlaf",
+                  "type" : "number"
+                },
+                "spo2_pct" : {
+                  "description" : "Sauerstoffsättigung im Schlaf",
+                  "type" : "number"
+                },
+                "usual" : {
+                  "additionalProperties" : false,
+                  "description" : "persönlicher üblicher Bereich",
+                  "properties" : {
+                    "respiratory_rate" : {
+                      "additionalProperties" : false,
+                      "properties" : {
+                        "high" : {
+                          "type" : "number"
+                        },
+                        "low" : {
+                          "type" : "number"
+                        }
+                      },
+                      "required" : [
+
+                      ],
+                      "type" : "object"
+                    },
+                    "spo2_pct" : {
+                      "additionalProperties" : false,
+                      "properties" : {
+                        "high" : {
+                          "type" : "number"
+                        },
+                        "low" : {
+                          "type" : "number"
+                        }
+                      },
+                      "required" : [
+
+                      ],
+                      "type" : "object"
+                    },
+                    "wrist_temp_c" : {
+                      "additionalProperties" : false,
+                      "properties" : {
+                        "high" : {
+                          "type" : "number"
+                        },
+                        "low" : {
+                          "type" : "number"
+                        }
+                      },
+                      "required" : [
+
+                      ],
+                      "type" : "object"
+                    }
+                  },
+                  "required" : [
+
+                  ],
+                  "type" : "object"
+                },
+                "vo2max" : {
+                  "type" : "number"
+                },
+                "weight_kg" : {
+                  "type" : "number"
+                },
+                "wrist_temp_c" : {
+                  "description" : "Temperatur am Handgelenk im Schlaf",
+                  "type" : "number"
+                }
+              },
+              "required" : [
+                "date"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          },
+          "from" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "to" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "today" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "weeks" : {
+            "description" : "statt einzelner Einträge, wenn der Zeitraum länger als 31 Tage ist",
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "body_fat_pct" : {
+                  "type" : "number"
+                },
+                "days" : {
+                  "description" : "Tage mit Wert",
+                  "minimum" : 0,
+                  "type" : "integer"
+                },
+                "from" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "respiratory_rate" : {
+                  "description" : "Atemzüge je Minute im Schlaf",
+                  "type" : "number"
+                },
+                "spo2_pct" : {
+                  "description" : "Sauerstoffsättigung im Schlaf",
+                  "type" : "number"
+                },
+                "to" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "vo2max" : {
+                  "type" : "number"
+                },
+                "weight_kg" : {
+                  "type" : "number"
+                },
+                "wrist_temp_c" : {
+                  "description" : "Temperatur am Handgelenk im Schlaf",
+                  "type" : "number"
+                }
+              },
+              "required" : [
+                "from",
+                "to",
+                "days"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "from",
+          "to",
+          "today"
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
@@ -197,6 +1489,67 @@
       "confirmation" : "none",
       "id" : "get_body_age",
       "kind" : "read",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "age_years" : {
+            "type" : "integer"
+          },
+          "biological_age" : {
+            "type" : "number"
+          },
+          "calculated_on" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "confidence_pct" : {
+            "type" : "integer"
+          },
+          "markers" : {
+            "description" : "Einflüsse aus Alltag, Schlaf, Fitness und Gewohnheiten",
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "name" : {
+                  "maxLength" : 80,
+                  "minLength" : 1,
+                  "type" : "string"
+                },
+                "target" : {
+                  "maxLength" : 80,
+                  "minLength" : 1,
+                  "type" : "string"
+                },
+                "value" : {
+                  "maxLength" : 80,
+                  "minLength" : 1,
+                  "type" : "string"
+                },
+                "years" : {
+                  "description" : "negativ macht jünger",
+                  "type" : "number"
+                }
+              },
+              "required" : [
+                "name"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          },
+          "next_update" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "week_change_years" : {
+            "type" : "number"
+          }
+        },
+        "required" : [
+
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
@@ -220,6 +1573,208 @@
       "confirmation" : "none",
       "id" : "get_workouts",
       "kind" : "read",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "from" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "to" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "today" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "weeks" : {
+            "description" : "statt einzelner Einträge, wenn der Zeitraum länger als 31 Tage ist",
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "from" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "kinds" : {
+                  "additionalProperties" : false,
+                  "description" : "Anzahl je Sportart",
+                  "properties" : {
+                    "core" : {
+                      "minimum" : 0,
+                      "type" : "integer"
+                    },
+                    "cycling" : {
+                      "minimum" : 0,
+                      "type" : "integer"
+                    },
+                    "football" : {
+                      "minimum" : 0,
+                      "type" : "integer"
+                    },
+                    "handball" : {
+                      "minimum" : 0,
+                      "type" : "integer"
+                    },
+                    "hiit" : {
+                      "minimum" : 0,
+                      "type" : "integer"
+                    },
+                    "hiking" : {
+                      "minimum" : 0,
+                      "type" : "integer"
+                    },
+                    "mobility" : {
+                      "minimum" : 0,
+                      "type" : "integer"
+                    },
+                    "other" : {
+                      "minimum" : 0,
+                      "type" : "integer"
+                    },
+                    "rowing" : {
+                      "minimum" : 0,
+                      "type" : "integer"
+                    },
+                    "running" : {
+                      "minimum" : 0,
+                      "type" : "integer"
+                    },
+                    "strength" : {
+                      "minimum" : 0,
+                      "type" : "integer"
+                    },
+                    "swimming" : {
+                      "minimum" : 0,
+                      "type" : "integer"
+                    },
+                    "tennis" : {
+                      "minimum" : 0,
+                      "type" : "integer"
+                    },
+                    "walking" : {
+                      "minimum" : 0,
+                      "type" : "integer"
+                    },
+                    "yoga" : {
+                      "minimum" : 0,
+                      "type" : "integer"
+                    }
+                  },
+                  "required" : [
+
+                  ],
+                  "type" : "object"
+                },
+                "minutes" : {
+                  "minimum" : 0,
+                  "type" : "integer"
+                },
+                "to" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "workouts" : {
+                  "minimum" : 0,
+                  "type" : "integer"
+                }
+              },
+              "required" : [
+                "from",
+                "to",
+                "workouts",
+                "minutes",
+                "kinds"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          },
+          "workouts" : {
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "avg_hr_bpm" : {
+                  "type" : "integer"
+                },
+                "date" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "distance_km" : {
+                  "type" : "number"
+                },
+                "effort" : {
+                  "description" : "gefühlte Anstrengung 1 bis 10",
+                  "type" : "number"
+                },
+                "id" : {
+                  "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                  "type" : "string"
+                },
+                "is_manual" : {
+                  "description" : "nachgetragen, nicht gemessen",
+                  "type" : "boolean"
+                },
+                "kcal" : {
+                  "type" : "integer"
+                },
+                "kind" : {
+                  "enum" : [
+                    "strength",
+                    "running",
+                    "cycling",
+                    "walking",
+                    "hiking",
+                    "swimming",
+                    "rowing",
+                    "hiit",
+                    "handball",
+                    "football",
+                    "tennis",
+                    "yoga",
+                    "core",
+                    "mobility",
+                    "other"
+                  ],
+                  "type" : "string"
+                },
+                "max_hr_bpm" : {
+                  "type" : "integer"
+                },
+                "minutes" : {
+                  "type" : "integer"
+                },
+                "time" : {
+                  "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                  "type" : "string"
+                },
+                "title" : {
+                  "maxLength" : 80,
+                  "minLength" : 1,
+                  "type" : "string"
+                }
+              },
+              "required" : [
+                "id",
+                "date",
+                "time",
+                "kind",
+                "is_manual"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "from",
+          "to",
+          "today"
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
@@ -253,13 +1808,116 @@
       "confirmation" : "none",
       "id" : "get_strength",
       "kind" : "read",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "exercises" : {
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "best_1rm_kg" : {
+                  "description" : "geschätztes Maximum für eine Wiederholung",
+                  "type" : "number"
+                },
+                "exercise_id" : {
+                  "pattern" : "^(eigen-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[a-z0-9]+(-[a-z0-9]+)*)$",
+                  "type" : "string"
+                },
+                "last_date" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "last_sets" : {
+                  "items" : {
+                    "additionalProperties" : false,
+                    "properties" : {
+                      "reps" : {
+                        "type" : "integer"
+                      },
+                      "seconds" : {
+                        "type" : "integer"
+                      },
+                      "weight_kg" : {
+                        "type" : "number"
+                      }
+                    },
+                    "required" : [
+
+                    ],
+                    "type" : "object"
+                  },
+                  "type" : "array"
+                },
+                "name" : {
+                  "maxLength" : 80,
+                  "minLength" : 1,
+                  "type" : "string"
+                }
+              },
+              "required" : [
+                "exercise_id"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          },
+          "muscles" : {
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "freshness_pct" : {
+                  "description" : "geschätzte Erholung",
+                  "type" : "integer"
+                },
+                "muscle" : {
+                  "enum" : [
+                    "chest",
+                    "upperBack",
+                    "lats",
+                    "lowerBack",
+                    "shoulders",
+                    "biceps",
+                    "triceps",
+                    "forearms",
+                    "abs",
+                    "obliques",
+                    "glutes",
+                    "quads",
+                    "hamstrings",
+                    "adductors",
+                    "calves"
+                  ],
+                  "type" : "string"
+                },
+                "name" : {
+                  "maxLength" : 80,
+                  "minLength" : 1,
+                  "type" : "string"
+                },
+                "sets_7d" : {
+                  "description" : "Arbeitssätze in 7 Tagen, Nebenmuskeln zählen halb",
+                  "type" : "number"
+                }
+              },
+              "required" : [
+                "muscle"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "exercises"
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
           "exercise_id" : {
             "description" : "nur diese Übung, Kennung aus search_exercises",
-            "maxLength" : 80,
-            "minLength" : 1,
+            "pattern" : "^(eigen-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[a-z0-9]+(-[a-z0-9]+)*)$",
             "type" : "string"
           }
         },
@@ -281,6 +1939,206 @@
       "confirmation" : "none",
       "id" : "get_plans",
       "kind" : "read",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "plans" : {
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "current_week" : {
+                  "type" : "integer"
+                },
+                "goal" : {
+                  "maxLength" : 200,
+                  "minLength" : 1,
+                  "type" : "string"
+                },
+                "id" : {
+                  "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                  "type" : "string"
+                },
+                "name" : {
+                  "maxLength" : 80,
+                  "minLength" : 1,
+                  "type" : "string"
+                },
+                "start" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "status" : {
+                  "enum" : [
+                    "draft",
+                    "active",
+                    "paused",
+                    "finished"
+                  ],
+                  "type" : "string"
+                },
+                "weeks" : {
+                  "items" : {
+                    "additionalProperties" : false,
+                    "properties" : {
+                      "start" : {
+                        "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                        "type" : "string"
+                      },
+                      "units" : {
+                        "items" : {
+                          "additionalProperties" : false,
+                          "properties" : {
+                            "done" : {
+                              "type" : "boolean"
+                            },
+                            "id" : {
+                              "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                              "type" : "string"
+                            },
+                            "kind" : {
+                              "enum" : [
+                                "strength",
+                                "running",
+                                "cycling",
+                                "walking",
+                                "hiking",
+                                "swimming",
+                                "rowing",
+                                "hiit",
+                                "handball",
+                                "football",
+                                "tennis",
+                                "yoga",
+                                "core",
+                                "mobility",
+                                "other"
+                              ],
+                              "type" : "string"
+                            },
+                            "minutes" : {
+                              "type" : "integer"
+                            },
+                            "revision" : {
+                              "description" : "bei move, update und remove mitgeben",
+                              "pattern" : "^[0-9a-f]{8}$",
+                              "type" : "string"
+                            },
+                            "routine_id" : {
+                              "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                              "type" : "string"
+                            },
+                            "title" : {
+                              "maxLength" : 80,
+                              "minLength" : 1,
+                              "type" : "string"
+                            },
+                            "weekday" : {
+                              "description" : "1 = Montag bis 7 = Sonntag",
+                              "type" : "integer"
+                            }
+                          },
+                          "required" : [
+                            "id",
+                            "revision",
+                            "kind",
+                            "done"
+                          ],
+                          "type" : "object"
+                        },
+                        "type" : "array"
+                      },
+                      "week" : {
+                        "type" : "integer"
+                      }
+                    },
+                    "required" : [
+                      "start",
+                      "units"
+                    ],
+                    "type" : "object"
+                  },
+                  "type" : "array"
+                }
+              },
+              "required" : [
+                "id",
+                "status",
+                "start",
+                "weeks"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          },
+          "routines" : {
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "blocks" : {
+                  "items" : {
+                    "additionalProperties" : false,
+                    "properties" : {
+                      "exercise_id" : {
+                        "pattern" : "^(eigen-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[a-z0-9]+(-[a-z0-9]+)*)$",
+                        "type" : "string"
+                      },
+                      "name" : {
+                        "maxLength" : 80,
+                        "minLength" : 1,
+                        "type" : "string"
+                      },
+                      "reps" : {
+                        "type" : "integer"
+                      },
+                      "rest_seconds" : {
+                        "type" : "integer"
+                      },
+                      "seconds" : {
+                        "type" : "integer"
+                      },
+                      "sets" : {
+                        "description" : "Arbeitssätze",
+                        "type" : "integer"
+                      },
+                      "warmup_sets" : {
+                        "type" : "integer"
+                      },
+                      "weight_kg" : {
+                        "type" : "number"
+                      }
+                    },
+                    "required" : [
+                      "exercise_id"
+                    ],
+                    "type" : "object"
+                  },
+                  "type" : "array"
+                },
+                "id" : {
+                  "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                  "type" : "string"
+                },
+                "name" : {
+                  "maxLength" : 80,
+                  "minLength" : 1,
+                  "type" : "string"
+                }
+              },
+              "required" : [
+                "id",
+                "blocks"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "plans",
+          "routines"
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
@@ -304,6 +2162,86 @@
       "confirmation" : "none",
       "id" : "search_exercises",
       "kind" : "read",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "exercises" : {
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "equipment" : {
+                  "enum" : [
+                    "barbell",
+                    "dumbbell",
+                    "machine",
+                    "cable",
+                    "bodyweight",
+                    "kettlebell",
+                    "band",
+                    "other"
+                  ],
+                  "type" : "string"
+                },
+                "id" : {
+                  "pattern" : "^(eigen-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[a-z0-9]+(-[a-z0-9]+)*)$",
+                  "type" : "string"
+                },
+                "is_timed" : {
+                  "type" : "boolean"
+                },
+                "muscles" : {
+                  "items" : {
+                    "enum" : [
+                      "Brust",
+                      "Oberer Rücken",
+                      "Latissimus",
+                      "Unterer Rücken",
+                      "Schultern",
+                      "Bizeps",
+                      "Trizeps",
+                      "Unterarme",
+                      "Bauch",
+                      "Seitlicher Bauch",
+                      "Gesäß",
+                      "Oberschenkel vorn",
+                      "Oberschenkel hinten",
+                      "Adduktoren",
+                      "Waden"
+                    ],
+                    "type" : "string"
+                  },
+                  "type" : "array"
+                },
+                "name" : {
+                  "maxLength" : 80,
+                  "minLength" : 1,
+                  "type" : "string"
+                }
+              },
+              "required" : [
+                "id",
+                "name",
+                "muscles",
+                "equipment",
+                "is_timed"
+              ],
+              "type" : "object"
+            },
+            "maxItems" : 20,
+            "type" : "array"
+          },
+          "total" : {
+            "description" : "alle Treffer, auch die nicht gezeigten",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "exercises",
+          "total"
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
@@ -365,6 +2303,194 @@
       "confirmation" : "none",
       "id" : "get_nutrition",
       "kind" : "read",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "days" : {
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "caffeine_mg" : {
+                  "type" : "integer"
+                },
+                "carbs_g" : {
+                  "type" : "integer"
+                },
+                "date" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "fat_g" : {
+                  "type" : "integer"
+                },
+                "fiber_g" : {
+                  "type" : "integer"
+                },
+                "goals" : {
+                  "additionalProperties" : false,
+                  "description" : "Tagesziele",
+                  "properties" : {
+                    "carbs_g" : {
+                      "type" : "integer"
+                    },
+                    "fat_g" : {
+                      "type" : "integer"
+                    },
+                    "kcal" : {
+                      "type" : "integer"
+                    },
+                    "protein_g" : {
+                      "type" : "integer"
+                    },
+                    "water_ml" : {
+                      "type" : "integer"
+                    }
+                  },
+                  "required" : [
+
+                  ],
+                  "type" : "object"
+                },
+                "kcal" : {
+                  "type" : "integer"
+                },
+                "meals" : {
+                  "items" : {
+                    "additionalProperties" : false,
+                    "properties" : {
+                      "grams" : {
+                        "type" : "integer"
+                      },
+                      "id" : {
+                        "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                        "type" : "string"
+                      },
+                      "kcal" : {
+                        "type" : "integer"
+                      },
+                      "name" : {
+                        "maxLength" : 80,
+                        "minLength" : 1,
+                        "type" : "string"
+                      },
+                      "slot" : {
+                        "enum" : [
+                          "breakfast",
+                          "lunch",
+                          "dinner",
+                          "snack"
+                        ],
+                        "type" : "string"
+                      },
+                      "time" : {
+                        "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                        "type" : "string"
+                      }
+                    },
+                    "required" : [
+                      "id",
+                      "time",
+                      "slot"
+                    ],
+                    "type" : "object"
+                  },
+                  "type" : "array"
+                },
+                "protein_g" : {
+                  "type" : "integer"
+                },
+                "salt_g" : {
+                  "type" : "number"
+                },
+                "sugar_g" : {
+                  "type" : "integer"
+                },
+                "water_ml" : {
+                  "type" : "integer"
+                }
+              },
+              "required" : [
+                "date"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          },
+          "from" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "to" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "today" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "weeks" : {
+            "description" : "statt einzelner Einträge, wenn der Zeitraum länger als 31 Tage ist",
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "caffeine_mg" : {
+                  "type" : "number"
+                },
+                "carbs_g" : {
+                  "type" : "number"
+                },
+                "days" : {
+                  "description" : "Tage mit Wert",
+                  "minimum" : 0,
+                  "type" : "integer"
+                },
+                "fat_g" : {
+                  "type" : "number"
+                },
+                "fiber_g" : {
+                  "type" : "number"
+                },
+                "from" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "kcal" : {
+                  "type" : "number"
+                },
+                "protein_g" : {
+                  "type" : "number"
+                },
+                "salt_g" : {
+                  "type" : "number"
+                },
+                "sugar_g" : {
+                  "type" : "number"
+                },
+                "to" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "water_ml" : {
+                  "type" : "number"
+                }
+              },
+              "required" : [
+                "from",
+                "to",
+                "days"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "from",
+          "to",
+          "today"
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
@@ -398,6 +2524,186 @@
       "confirmation" : "none",
       "id" : "get_journal",
       "kind" : "read",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "entries" : {
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "date" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "tag_id" : {
+                  "pattern" : "^(custom-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|mood|soreness|illness|pain|morning-light|creatine|vitamin-d|stress-day|stretching|sauna|cold-shower|meditation|social|travel|smoking|late-caffeine|alcohol|late-meal|late-training|screen-in-bed|reading|magnesium|melatonin|cool-bedroom|earplugs)$",
+                  "type" : "string"
+                },
+                "value" : {
+                  "type" : "number"
+                }
+              },
+              "required" : [
+                "date",
+                "tag_id",
+                "value"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          },
+          "from" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "insights" : {
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "certainty_pct" : {
+                  "type" : "integer"
+                },
+                "days_with" : {
+                  "type" : "integer"
+                },
+                "days_without" : {
+                  "type" : "integer"
+                },
+                "difference" : {
+                  "description" : "mit minus ohne; Erholung und Schlaf in Punkten, HRV in ms, Ruhepuls in Schlägen je Minute, Tiefschlaf in Minuten",
+                  "type" : "number"
+                },
+                "outcome" : {
+                  "enum" : [
+                    "recovery",
+                    "sleep",
+                    "hrv",
+                    "restingHeartRate",
+                    "deepSleep"
+                  ],
+                  "type" : "string"
+                },
+                "tag_id" : {
+                  "pattern" : "^(custom-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|mood|soreness|illness|pain|morning-light|creatine|vitamin-d|stress-day|stretching|sauna|cold-shower|meditation|social|travel|smoking|late-caffeine|alcohol|late-meal|late-training|screen-in-bed|reading|magnesium|melatonin|cool-bedroom|earplugs)$",
+                  "type" : "string"
+                }
+              },
+              "required" : [
+                "tag_id",
+                "outcome"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          },
+          "not_shared" : {
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "tags" : {
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "id" : {
+                  "pattern" : "^(custom-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|mood|soreness|illness|pain|morning-light|creatine|vitamin-d|stress-day|stretching|sauna|cold-shower|meditation|social|travel|smoking|late-caffeine|alcohol|late-meal|late-training|screen-in-bed|reading|magnesium|melatonin|cool-bedroom|earplugs)$",
+                  "type" : "string"
+                },
+                "kind" : {
+                  "description" : "yes_no: 1 oder 0, scale: 1 bis 5, amount: Menge",
+                  "enum" : [
+                    "yes_no",
+                    "amount",
+                    "scale"
+                  ],
+                  "type" : "string"
+                },
+                "name" : {
+                  "maxLength" : 80,
+                  "minLength" : 1,
+                  "type" : "string"
+                },
+                "unit" : {
+                  "maxLength" : 80,
+                  "minLength" : 1,
+                  "type" : "string"
+                }
+              },
+              "required" : [
+                "id",
+                "name",
+                "kind"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          },
+          "to" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "today" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "weeks" : {
+            "description" : "statt einzelner Einträge, wenn der Zeitraum länger als 31 Tage ist",
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "from" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "tags" : {
+                  "items" : {
+                    "additionalProperties" : false,
+                    "properties" : {
+                      "days" : {
+                        "minimum" : 0,
+                        "type" : "integer"
+                      },
+                      "mean" : {
+                        "type" : "number"
+                      },
+                      "tag_id" : {
+                        "pattern" : "^(custom-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|mood|soreness|illness|pain|morning-light|creatine|vitamin-d|stress-day|stretching|sauna|cold-shower|meditation|social|travel|smoking|late-caffeine|alcohol|late-meal|late-training|screen-in-bed|reading|magnesium|melatonin|cool-bedroom|earplugs)$",
+                        "type" : "string"
+                      }
+                    },
+                    "required" : [
+                      "tag_id",
+                      "days",
+                      "mean"
+                    ],
+                    "type" : "object"
+                  },
+                  "type" : "array"
+                },
+                "to" : {
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                }
+              },
+              "required" : [
+                "from",
+                "to",
+                "tags"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "from",
+          "to",
+          "today",
+          "tags",
+          "insights",
+          "not_shared"
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
@@ -452,6 +2758,27 @@
       "confirmation" : "none",
       "id" : "log_drink",
       "kind" : "write",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "change_id" : {
+            "description" : "für undo_change",
+            "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "type" : "string"
+          },
+          "summary" : {
+            "description" : "ist ausgeführt",
+            "maxLength" : 300,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "summary",
+          "change_id"
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
@@ -498,6 +2825,27 @@
       "confirmation" : "always",
       "id" : "log_meal",
       "kind" : "write",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "kcal" : {
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "state" : {
+            "description" : "wartet auf die Zustimmung der Person, noch ist nichts geändert",
+            "enum" : [
+              "shown_to_user"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "state",
+          "kcal"
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
@@ -640,6 +2988,27 @@
       "confirmation" : "none",
       "id" : "set_journal_entry",
       "kind" : "write",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "change_id" : {
+            "description" : "für undo_change",
+            "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "type" : "string"
+          },
+          "summary" : {
+            "description" : "ist ausgeführt",
+            "maxLength" : 300,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "summary",
+          "change_id"
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
@@ -650,8 +3019,7 @@
           },
           "tag_id" : {
             "description" : "Kennung aus get_journal",
-            "maxLength" : 80,
-            "minLength" : 1,
+            "pattern" : "^(custom-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|mood|soreness|illness|pain|morning-light|creatine|vitamin-d|stress-day|stretching|sauna|cold-shower|meditation|social|travel|smoking|late-caffeine|alcohol|late-meal|late-training|screen-in-bed|reading|magnesium|melatonin|cool-bedroom|earplugs)$",
             "type" : "string"
           },
           "value" : {
@@ -688,6 +3056,27 @@
       "confirmation" : "none",
       "id" : "log_workout",
       "kind" : "write",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "change_id" : {
+            "description" : "für undo_change",
+            "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "type" : "string"
+          },
+          "summary" : {
+            "description" : "ist ausgeführt",
+            "maxLength" : 300,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "summary",
+          "change_id"
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
@@ -753,6 +3142,37 @@
       "confirmation" : "when_replacing",
       "id" : "save_routine",
       "kind" : "write",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "change_id" : {
+            "description" : "für undo_change",
+            "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "type" : "string"
+          },
+          "routine_id" : {
+            "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "type" : "string"
+          },
+          "state" : {
+            "description" : "wartet auf die Zustimmung der Person, noch ist nichts geändert",
+            "enum" : [
+              "shown_to_user"
+            ],
+            "type" : "string"
+          },
+          "summary" : {
+            "description" : "ist ausgeführt",
+            "maxLength" : 300,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "routine_id"
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
@@ -762,8 +3182,7 @@
               "properties" : {
                 "exercise_id" : {
                   "description" : "Kennung aus search_exercises",
-                  "maxLength" : 80,
-                  "minLength" : 1,
+                  "pattern" : "^(eigen-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[a-z0-9]+(-[a-z0-9]+)*)$",
                   "type" : "string"
                 },
                 "reps" : {
@@ -808,8 +3227,7 @@
           },
           "id" : {
             "description" : "nur zum Ändern einer vorhandenen Routine",
-            "maxLength" : 36,
-            "minLength" : 1,
+            "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "type" : "string"
           },
           "name" : {
@@ -837,6 +3255,27 @@
       "confirmation" : "always",
       "id" : "create_plan",
       "kind" : "write",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "plan_id" : {
+            "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "type" : "string"
+          },
+          "state" : {
+            "description" : "wartet auf die Zustimmung der Person, noch ist nichts geändert",
+            "enum" : [
+              "shown_to_user"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "state",
+          "plan_id"
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
@@ -906,8 +3345,7 @@
                       },
                       "routine_id" : {
                         "description" : "Kennung aus get_plans",
-                        "maxLength" : 36,
-                        "minLength" : 1,
+                        "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
                         "type" : "string"
                       },
                       "title" : {
@@ -964,6 +3402,33 @@
       "confirmation" : "always",
       "id" : "change_plan",
       "kind" : "write",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "changes" : {
+            "items" : {
+              "maxLength" : 300,
+              "minLength" : 1,
+              "type" : "string"
+            },
+            "maxItems" : 40,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "state" : {
+            "description" : "wartet auf die Zustimmung der Person, noch ist nichts geändert",
+            "enum" : [
+              "shown_to_user"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "state",
+          "changes"
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
@@ -976,8 +3441,7 @@
                   "properties" : {
                     "revision" : {
                       "description" : "aus get_plans",
-                      "maxLength" : 8,
-                      "minLength" : 1,
+                      "pattern" : "^[0-9a-f]{8}$",
                       "type" : "string"
                     },
                     "type" : {
@@ -987,8 +3451,7 @@
                       "type" : "string"
                     },
                     "unit_id" : {
-                      "maxLength" : 36,
-                      "minLength" : 1,
+                      "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
                       "type" : "string"
                     },
                     "week" : {
@@ -1041,15 +3504,13 @@
                     },
                     "revision" : {
                       "description" : "aus get_plans",
-                      "maxLength" : 8,
-                      "minLength" : 1,
+                      "pattern" : "^[0-9a-f]{8}$",
                       "type" : "string"
                     },
                     "routine_id" : {
                       "anyOf" : [
                         {
-                          "maxLength" : 36,
-                          "minLength" : 1,
+                          "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
                           "type" : "string"
                         },
                         {
@@ -1070,8 +3531,7 @@
                       "type" : "string"
                     },
                     "unit_id" : {
-                      "maxLength" : 36,
-                      "minLength" : 1,
+                      "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
                       "type" : "string"
                     }
                   },
@@ -1112,8 +3572,7 @@
                     },
                     "routine_id" : {
                       "description" : "Kennung aus get_plans",
-                      "maxLength" : 36,
-                      "minLength" : 1,
+                      "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
                       "type" : "string"
                     },
                     "title" : {
@@ -1154,8 +3613,7 @@
                   "properties" : {
                     "revision" : {
                       "description" : "aus get_plans",
-                      "maxLength" : 8,
-                      "minLength" : 1,
+                      "pattern" : "^[0-9a-f]{8}$",
                       "type" : "string"
                     },
                     "type" : {
@@ -1165,8 +3623,7 @@
                       "type" : "string"
                     },
                     "unit_id" : {
-                      "maxLength" : 36,
-                      "minLength" : 1,
+                      "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
                       "type" : "string"
                     }
                   },
@@ -1245,8 +3702,7 @@
             "type" : "array"
           },
           "plan_id" : {
-            "maxLength" : 36,
-            "minLength" : 1,
+            "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "type" : "string"
           }
         },
@@ -1269,12 +3725,27 @@
       "confirmation" : "always",
       "id" : "set_plan_status",
       "kind" : "write",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "state" : {
+            "description" : "wartet auf die Zustimmung der Person, noch ist nichts geändert",
+            "enum" : [
+              "shown_to_user"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "state"
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
           "plan_id" : {
-            "maxLength" : 36,
-            "minLength" : 1,
+            "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "type" : "string"
           },
           "status" : {
@@ -1304,12 +3775,38 @@
       "confirmation" : "none",
       "id" : "undo_change",
       "kind" : "write",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "change_id" : {
+            "description" : "für undo_change",
+            "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "type" : "string"
+          },
+          "state" : {
+            "description" : "wartet auf die Zustimmung der Person, noch ist nichts geändert",
+            "enum" : [
+              "shown_to_user"
+            ],
+            "type" : "string"
+          },
+          "summary" : {
+            "description" : "ist ausgeführt",
+            "maxLength" : 300,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+
+        ],
+        "type" : "object"
+      },
       "schema" : {
         "additionalProperties" : false,
         "properties" : {
           "change_id" : {
-            "maxLength" : 36,
-            "minLength" : 1,
+            "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "type" : "string"
           }
         },
@@ -1322,5 +3819,207 @@
       "title" : "Änderung zurücknehmen"
     }
   ],
-  "contract" : 1
+  "contract" : 1,
+  "failure" : {
+    "additionalProperties" : false,
+    "properties" : {
+      "error" : {
+        "enum" : [
+          "unknown",
+          "invalid",
+          "not_shared",
+          "not_found",
+          "conflict",
+          "too_old",
+          "internal"
+        ],
+        "type" : "string"
+      },
+      "message" : {
+        "maxLength" : 600,
+        "minLength" : 1,
+        "type" : "string"
+      }
+    },
+    "required" : [
+      "error",
+      "message"
+    ],
+    "type" : "object"
+  },
+  "journal_tags" : [
+    {
+      "id" : "mood",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "soreness",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "illness",
+      "readable_by" : [
+        "mcp"
+      ]
+    },
+    {
+      "id" : "pain",
+      "readable_by" : [
+        "mcp"
+      ]
+    },
+    {
+      "id" : "morning-light",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "creatine",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "vitamin-d",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "stress-day",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "stretching",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "sauna",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "cold-shower",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "meditation",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "social",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "travel",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "smoking",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "late-caffeine",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "alcohol",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "late-meal",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "late-training",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "screen-in-bed",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "reading",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "magnesium",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "melatonin",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "cool-bedroom",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    },
+    {
+      "id" : "earplugs",
+      "readable_by" : [
+        "assistant",
+        "mcp"
+      ]
+    }
+  ]
 }

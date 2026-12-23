@@ -41,13 +41,13 @@ import Testing
         world.own.labResults = [LabResult(markerID: "ldl", day: lastDay, value: 7774, unit: "mg/dl"), LabResult(markerID: marker.id, day: lastDay, value: 7775, unit: "mg/dl")]
         world.own.cycle = (0..<5).map { CycleEntry(day: lastDay.adding(-$0), mark: .heavy) }
         for (index, name) in hiddenNames.enumerated() {
-            let id = "custom-kanarie-\(index)"
+            let id = "custom-" + UUID().uuidString
             // Auch ausdrücklich freigegeben und mit einem gefundenen Zusammenhang.
             world.own.tags.append(JournalTag(id: id, name: name, symbol: "drop", isCustom: true, isShared: true))
             for back in 0..<80 { world.own.journal.append(JournalEntry(day: lastDay.adding(-back), tagID: id, value: Double(back % 2))) }
         }
         world.compute()
-        world.output.insights += world.own.tags.filter { $0.id.hasPrefix("custom-kanarie") }.map { insight($0) }
+        world.output.insights += world.own.tags.suffix(hiddenNames.count).map { insight($0) }
         return world
     }
     private let hiddenNames = ["Periode", "Regelschmerzen", "Ferritin", "Zyklustag", "Blutzucker gemessen", "Meine Tage", "Pille", "PMS", "Verhütung", "Laborwerte", "Blutdruck hoch"]
@@ -81,14 +81,14 @@ import Testing
 
     @Test func umbenanntBleibtVerborgen() {
         var world = world
-        world.own.tags.append(JournalTag(id: "custom-a", name: "Lesen", symbol: "book", isCustom: true, isShared: true))
-        world.own.journal.append(JournalEntry(day: lastDay, tagID: "custom-a", value: 1))
+        world.own.tags.append(JournalTag(id: "custom-aaaaaaaa-0000-4000-8000-000000000000", name: "Lesen", symbol: "book", isCustom: true, isShared: true))
+        world.own.journal.append(JournalEntry(day: lastDay, tagID: "custom-aaaaaaaa-0000-4000-8000-000000000000", value: 1))
         world.output.insights = world.own.tags.suffix(1).map(insight)
-        #expect(world.get("get_journal", period(3)).string.contains("custom-a") && world.get("get_journal", period(3))["insights"]?.items?.count == 1)
+        #expect(world.get("get_journal", period(3)).string.contains("custom-aaaa") && world.get("get_journal", period(3))["insights"]?.items?.count == 1)
         // Nach dem Umbenennen gilt der neue Name, auch für schon gerechnete Zusammenhänge und beim Schreiben.
         world.own.tags[world.own.tags.count - 1].name = "Periode"
-        #expect(!world.get("get_journal", period(3), .mcp).string.contains("custom-a"))
-        let write = ActionEngine.plan("set_journal_entry", ["tag_id": "custom-a", "date": .string(lastDay.description), "value": 1], channel: .assistant, in: world.edit())
+        #expect(!world.get("get_journal", period(3), .mcp).string.contains("custom-aaaa"))
+        let write = ActionEngine.plan("set_journal_entry", ["tag_id": "custom-aaaaaaaa-0000-4000-8000-000000000000", "date": .string(lastDay.description), "value": 1], channel: .assistant, in: world.edit())
         guard case .notFound(let text) = write.failure else { Issue.record("Schreiben auf Verborgenes"); return }
         #expect(!text.contains("Periode"))
         // Auch ein umbenannter mitgelieferter Eintrag.
@@ -99,11 +99,11 @@ import Testing
     @Test func nichtFreigegebeneZaehlenNurAlsAnzahl() {
         var world = world
         let before = world.get("get_journal", period(7))["not_shared"]?.int ?? -1
-        world.own.tags += [JournalTag(id: "custom-b", name: "Tagebuch geführt", symbol: "book", isCustom: true), JournalTag(id: "custom-c", name: "Eisprung", symbol: "drop", isCustom: true)]
-        world.own.journal.append(JournalEntry(day: lastDay, tagID: "custom-b", value: 1))
+        world.own.tags += [JournalTag(id: "custom-bbbbbbbb-0000-4000-8000-000000000000", name: "Tagebuch geführt", symbol: "book", isCustom: true), JournalTag(id: "custom-cccccccc-0000-4000-8000-000000000000", name: "Eisprung", symbol: "drop", isCustom: true)]
+        world.own.journal.append(JournalEntry(day: lastDay, tagID: "custom-bbbbbbbb-0000-4000-8000-000000000000", value: 1))
         let after = world.get("get_journal", period(7))
         #expect(after["not_shared"]?.int == before + 1 && !after.string.contains("custom-") && !after.string.contains("Tagebuch"))
-        #expect(ActionEngine.plan("set_journal_entry", ["tag_id": "custom-b", "date": .string(lastDay.description), "value": 1], channel: .mcp, in: world.edit()).failure != nil)
+        #expect(ActionEngine.plan("set_journal_entry", ["tag_id": "custom-bbbbbbbb-0000-4000-8000-000000000000", "date": .string(lastDay.description), "value": 1], channel: .mcp, in: world.edit()).failure != nil)
     }
 
     @Test func beschwerdenLiestNurDieEigeneKI() {
@@ -216,6 +216,8 @@ import Testing
                 #expect(EstimateCheck.review(try JSONDecoder().decode(MealEstimate.self, from: data), own: []).dropped == 0, "\(name)")
             } else {
                 #expect(json["messages"]?.items?.isEmpty == false && json["contract"]?.int == ActionCatalog.contract, "\(name)")
+                try checkOpening(json["messages"]?.items?.first, name)
+                try checkResults(json["messages"]?.items ?? [], name)
                 for message in json["messages"]?.items ?? [] { for block in message["content"]?.items ?? [] where block["type"] == "tool_use" { try checkCall(block["name"], block["input"], isValid: true, name) } }
             }
         }
@@ -226,6 +228,22 @@ import Testing
         let spec = try #require(name?.text.flatMap(ActionCatalog.find), "\(file): unbekannte Aktion"), input = try #require(input)
         if isValid { do { try spec.schema.check(input) } catch { Issue.record("\(file), \(spec.id): \(error)") } }
         else { #expect(throws: ActionFailure.self, "\(file), \(spec.id)") { try spec.schema.check(input) } }
+    }
+
+    /// Übersicht als JSON in einem eigenen Block, die Frage zuletzt.
+    private func checkOpening(_ message: JSONValue?, _ file: String) throws {
+        let texts = (message?["content"]?.items ?? []).compactMap { $0["text"]?.text }
+        let values = texts.compactMap { try? JSONValue(data: Data($0.utf8)) }.filter { $0.fields != nil }
+        #expect(texts.count >= 3 && texts.last?.hasSuffix("?") == true && values.count == 1, "\(file)")
+        expect(try #require(values.first, "\(file)"), fits: "get_overview", file)
+    }
+
+    private func checkResults(_ messages: [JSONValue], _ file: String) throws {
+        let blocks = messages.flatMap { $0["content"]?.items ?? [] }
+        for block in blocks where block["type"] == "tool_result" {
+            let call = try #require(blocks.first { $0["type"] == "tool_use" && $0["id"] == block["tool_use_id"] }, "\(file)")
+            expect(try JSONValue(data: Data((block["content"]?.text ?? "").utf8)), fits: call["name"]?.text ?? "", file)
+        }
     }
 
     /// Setzt die Stücke eines Stroms zusammen und prüft jeden Aufruf darin.
@@ -264,6 +282,15 @@ import Testing
         guard ProcessInfo.processInfo.environment["VERTRAG_SCHREIBEN"] != nil else { return }
         let folder = Self.folder.appendingPathComponent("beispiele")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let first = folder.appendingPathComponent("anfrage-erste-frage.json"), next = folder.appendingPathComponent("anfrage-nach-werkzeug.json")
+        if !FileManager.default.fileExists(atPath: first.path) {
+            let opening: JSONValue = ["role": "user", "content": .array(ChatOpening.blocks("Wie habe ich diese Woche geschlafen?", in: world.read))]
+            let request: JSONValue = ["kind": "chat", "contract": .number(Double(ActionCatalog.contract)), "model": "standard", "persona": "calm", "messages": [opening]]
+            try (request.encoded(pretty: true) + Data("\n".utf8)).write(to: first)
+            // Dasselbe Gespräch eine Runde später.
+            let old = try JSONValue(data: Data(contentsOf: next)), rest = (old["messages"]?.items ?? []).dropFirst()
+            try (old.with("messages", .array([opening] + rest)).encoded(pretty: true) + Data("\n".utf8)).write(to: next)
+        }
         for area in ShareArea.allCases {
             let url = folder.appendingPathComponent("bereich-\(area.rawValue).json")
             guard !FileManager.default.fileExists(atPath: url.path) else { continue }

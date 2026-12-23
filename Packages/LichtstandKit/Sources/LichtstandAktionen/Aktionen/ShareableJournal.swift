@@ -24,7 +24,8 @@ public struct ShareableJournal: Sendable {
     /// Ein mitgelieferter Eintrag mit geändertem Namen gilt als eigener.
     private static func isOwn(_ tag: JournalTag) -> Bool { tag.isCustom || !DefaultTags.all.contains { $0.id == tag.id && $0.name == tag.name } }
     static func isHidden(_ tag: JournalTag) -> Bool { isOwn(tag) && PrivateWords.hide(entryNamed: tag.name) }
-    static func isShared(_ tag: JournalTag) -> Bool { !isOwn(tag) || (tag.isShared && !isHidden(tag)) }
+    /// Eine Kennung in fremder Form ließe der Server nicht durch.
+    static func isShared(_ tag: JournalTag) -> Bool { IDForm.tag.fits(tag.id) && (!isOwn(tag) || (tag.isShared && !isHidden(tag))) }
 
     /// „Krank gefühlt“ und „Schmerzen“: Persönliche Symptome bekommt der Assistent nicht zu lesen, auch nicht der Coach mit Sprachmodell.
     static let symptoms: Set<String> = ["illness", "pain"]

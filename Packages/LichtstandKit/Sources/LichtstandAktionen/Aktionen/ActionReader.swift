@@ -7,11 +7,13 @@ public enum ActionReader {
         do {
             let spec = try ActionCatalog.checked(id, arguments, kind: .read, channel: channel)
             if case .area(let area) = spec.access, !context.shared.contains(area) { throw ActionFailure.notShared }
-            return .success(try answer(spec.id, arguments, channel, context))
+            let value = try answer(spec.id, arguments, channel, context)
+            do { try spec.result?.check(value) } catch { throw ActionFailure.broken }
+            return .success(value)
         } catch let failure as ActionFailure { return .failure(failure) } catch { return .failure(.unknown) }
     }
 
-    private static func answer(_ id: String, _ arguments: JSONValue, _ channel: ActionSpec.Channel, _ context: ReadContext) throws -> JSONValue {
+    static func answer(_ id: String, _ arguments: JSONValue, _ channel: ActionSpec.Channel, _ context: ReadContext) throws -> JSONValue {
         switch id {
         case "get_overview": return overview(channel, context)
         case "get_sleep": return try days(Tables.sleep, arguments, channel, context)
@@ -125,7 +127,7 @@ public enum ActionReader {
     }
 
     static func strengthSummary(_ context: ReadContext) -> [String: JSONValue] {
-        let used = Set(context.sessions.flatMap { $0.blocks.map(\.exerciseID) }).sorted()
+        let used = Set(context.sessions.flatMap { $0.blocks.map(\.exerciseID) }).filter(IDForm.exercise.fits).sorted()
         let lifts = used.map { lift($0, context) }.filter { !$0.progress.lastSets.isEmpty }
         let muscles = Muscle.allCases.map { MuscleRow(muscle: $0, sets: context.strength?.weeklySets[$0], freshness: context.strength?.muscleFreshness[$0]) }
         return ["exercises": .array(lifts.map(Tables.lift.object)), "muscles": .array((context.strength == nil ? [] : muscles).map(Tables.muscle.object))]
@@ -158,16 +160,16 @@ public enum ActionReader {
             return PlanRow(plan: plan, id: ShortID.text(plan.id, among: planIDs), currentWeek: current, weeks: weeks)
         }
         let routines = context.routines.map { routine in
-            RoutineRow(routine: routine, id: ShortID.text(routine.id, among: routineIDs), blocks: routine.blocks.map { BlockRow(block: $0, name: context.exercise($0.exerciseID)?.name) })
+            RoutineRow(routine: routine, id: ShortID.text(routine.id, among: routineIDs), blocks: routine.blocks.filter { IDForm.exercise.fits($0.exerciseID) }.map { BlockRow(block: $0, name: context.exercise($0.exerciseID)?.name) })
         }
         return ["plans": .array(plans.map(Tables.plan.object)), "routines": .array(routines.map(Tables.routine.object))]
     }
 
     private static func search(_ arguments: JSONValue, _ context: ReadContext) -> JSONValue {
-        let hits = ExerciseSearch(custom: context.customExercises).matches(arguments["query"]?.text ?? "", muscle: arguments["muscle"]?.text.flatMap(Muscle.init),
+        let hits = ExerciseSearch(custom: context.customExercises.filter { IDForm.exercise.fits($0.id) }).matches(arguments["query"]?.text ?? "", muscle: arguments["muscle"]?.text.flatMap(Muscle.init),
                                                                            equipment: arguments["equipment"]?.text.flatMap(Equipment.init))
         let shown = hits.prefix(20).map { exercise -> JSONValue in
-            ["id": .string(exercise.id), "name": .string(Format.outgoing(exercise.name) ?? exercise.id), "muscles": .array(exercise.primary.map { .string($0.name) }),
+            ["id": .string(exercise.id), "name": .string(Format.outgoing(exercise.name) ?? "Ohne Namen"), "muscles": .array(exercise.primary.map { .string($0.name) }),
              "equipment": .string(exercise.equipment.rawValue), "is_timed": .bool(exercise.isTimed)]
         }
         return ["exercises": .array(Array(shown)), "total": .number(Double(hits.count))]

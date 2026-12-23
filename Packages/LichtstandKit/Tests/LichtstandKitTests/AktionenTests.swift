@@ -120,7 +120,7 @@ import Testing
         #expect(set("sauna", 1).failure == nil && set("sauna", 0).failure == nil && set("sauna", 2).isInvalid)
         #expect(set("alcohol", 0).failure == nil && set("alcohol", -1).isInvalid)
         #expect(set("illness", 1).failure == nil, "Eintragen darf der Assistent Beschwerden")
-        guard case .notFound = set("gibt-es-nicht", 1).failure, case .notFound = set("mood", .null).failure else { Issue.record("falscher Fehler"); return }
+        guard case .notFound = set("custom-dddddddd-0000-4000-8000-000000000000", 1).failure, set("gibt-es-nicht", 1).isInvalid, case .notFound = set("mood", .null).failure else { Issue.record("falscher Fehler"); return }
     }
 
     @Test func trainingHatGrenzen() {

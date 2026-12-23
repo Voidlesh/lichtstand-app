@@ -24,11 +24,17 @@ enum Format {
         default: "am \(day.day).\(day.month)."
         }
     }
-    /// Text aus Einträgen für die Ausgabe: höchstens 80 Zeichen, ohne Steuerzeichen.
+    /// Text aus Einträgen für die Ausgabe: höchstens `max` Codepunkte, ohne Steuerzeichen und ohne halbe Bildzeichen.
     static func outgoing(_ text: String, max: Int = 80) -> String? {
         let clean = String(String.UnicodeScalarView(text.unicodeScalars.map { ActionSchema.isControl($0) ? " " : $0 }))
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return clean.isEmpty ? nil : String(clean.prefix(max))
+        var short = "", count = 0
+        for character in clean {
+            count += character.unicodeScalars.count
+            if count > max { break }
+            short.append(character)
+        }
+        return short.isEmpty ? nil : short
     }
 }
 
@@ -87,6 +93,39 @@ enum Stable {
         return UUID(uuid: (bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
                            bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]))
     }
+}
+
+/// Form einer Kennung, als Prüfung und als `pattern` im Schema.
+public enum IDForm: Sendable, Equatable {
+    /// 8 Hexzeichen oder die ganze UUID.
+    case object
+    /// Stand einer Einheit im Plan.
+    case revision
+    /// Mitgelieferter Eintrag im Journal oder `custom-<UUID>`.
+    case tag
+    /// Übung aus der Bibliothek oder eigene.
+    case exercise
+
+    private static let uuid = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+    private static let tags = DefaultTags.all.map(\.id).joined(separator: "|")
+    var pattern: String {
+        switch self {
+        case .object: "^([0-9a-fA-F]{8}|\(Self.uuid))$"
+        case .revision: "^[0-9a-f]{8}$"
+        case .tag: "^(custom-\(Self.uuid)|\(Self.tags))$"
+        case .exercise: "^(eigen-\(Self.uuid)|[a-z0-9]+(-[a-z0-9]+)*)$"
+        }
+    }
+    var expected: String {
+        switch self {
+        case .object: "eine Kennung mit 8 Zeichen oder die ganze"
+        case .revision: "8 Zeichen aus get_plans"
+        case .tag: "eine Kennung aus get_journal"
+        case .exercise: "eine Kennung aus search_exercises"
+        }
+    }
+    /// Der ganze Text muss passen: `$` allein ließe einen Zeilenumbruch am Ende zu.
+    func fits(_ text: String) -> Bool { text.utf8.count <= 80 && text.range(of: pattern, options: .regularExpression) == text.startIndex..<text.endIndex }
 }
 
 /// Kurze Kennungen: die ersten 8 Zeichen. Teilen sich mehrere Objekte den Anfang (die mitgelieferten Routinen), steht die ganze da.

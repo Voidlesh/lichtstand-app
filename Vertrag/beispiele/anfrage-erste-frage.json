@@ -1,21 +1,25 @@
 {
-  "kind": "chat",
-  "contract": 1,
-  "model": "standard",
-  "persona": "calm",
-  "messages": [
+  "contract" : 1,
+  "kind" : "chat",
+  "messages" : [
     {
-      "role": "user",
-      "content": [
+      "content" : [
         {
-          "type": "text",
-          "text": "[Stand: Mittwoch, 17.06.2026, 14:38 Uhr]"
+          "text" : "[Stand: Mittwoch, 17.06.2026, 19:00 Uhr]",
+          "type" : "text"
         },
         {
-          "type": "text",
-          "text": "Wie habe ich diese Woche geschlafen?"
+          "text" : "{\"areas\":{\"body\":{\"age_years\":38,\"biological_age\":33.2},\"journal\":{\"entries\":[{\"date\":\"2026-06-17\",\"tag_id\":\"creatine\",\"value\":1},{\"date\":\"2026-06-17\",\"tag_id\":\"morning-light\",\"value\":1},{\"date\":\"2026-06-17\",\"tag_id\":\"soreness\",\"value\":3}]},\"load\":{\"active_kcal\":480,\"date\":\"2026-06-17\",\"exercise_min\":15,\"fatigue\":121.6,\"fitness\":114.9,\"form\":-6.7,\"score\":28,\"steps\":10310,\"target_high\":77,\"target_low\":57,\"zone_min\":[0,0,0,0,0]},\"nutrition\":{\"caffeine_mg\":240,\"carbs_g\":201,\"date\":\"2026-06-17\",\"fat_g\":48,\"fiber_g\":28,\"goals\":{\"carbs_g\":354,\"fat_g\":93,\"kcal\":2790,\"protein_g\":134,\"water_ml\":2800},\"kcal\":1847,\"protein_g\":137,\"salt_g\":1.3,\"sugar_g\":65,\"water_ml\":2000},\"recovery\":{\"date\":\"2026-06-17\",\"hrv_ms\":79,\"parts\":[{\"name\":\"Variabilität (HRV)\",\"points\":60},{\"name\":\"Puls im Schlaf\",\"points\":63},{\"name\":\"Schlaf\",\"points\":94},{\"name\":\"Atemfrequenz\",\"points\":92},{\"name\":\"Handgelenktemperatur\",\"points\":90},{\"name\":\"Sauerstoffsättigung\",\"points\":100}],\"resting_hr_bpm\":52,\"score\":74},\"sleep\":{\"asleep_min\":485,\"awake_min\":17,\"awakenings\":0,\"bedtime\":\"22:35\",\"core_min\":270,\"date\":\"2026-06-17\",\"debt_min\":123,\"deep_min\":65,\"efficiency_pct\":97,\"in_bed_min\":502,\"nap_min\":0,\"need_min\":510,\"rem_min\":150,\"score\":94,\"wake_time\":\"06:57\"},\"stress\":{\"date\":\"2026-06-17\",\"energy_now\":61,\"energy_wake\":92,\"high_min\":15,\"low_min\":495,\"medium_min\":120,\"stress_avg\":34,\"stress_high\":74},\"training\":{\"active_plan\":\"Kraft, Ausdauer, Fußball\",\"phase\":\"maintaining\",\"units\":[{\"done\":false,\"id\":\"519c7d89\",\"kind\":\"football\",\"minutes\":75,\"revision\":\"85dad2eb\",\"title\":\"Fußballtraining\",\"weekday\":3}],\"workouts\":[]},\"vitals\":{\"body_fat_pct\":13.8,\"date\":\"2026-06-17\",\"respiratory_rate\":14.4,\"spo2_pct\":97.2,\"usual\":{\"respiratory_rate\":{\"high\":15,\"low\":13.6},\"spo2_pct\":{\"high\":97.9,\"low\":95.6},\"wrist_temp_c\":{\"high\":36,\"low\":35.3}},\"vo2max\":52.5,\"weight_kg\":74.3,\"wrist_temp_c\":35.53}},\"as_of\":\"2026-06-17T19:00:00+02:00\",\"is_demo\":false,\"today\":\"2026-06-17\"}",
+          "type" : "text"
+        },
+        {
+          "text" : "Wie habe ich diese Woche geschlafen?",
+          "type" : "text"
         }
-      ]
+      ],
+      "role" : "user"
     }
-  ]
+  ],
+  "model" : "standard",
+  "persona" : "calm"
 }

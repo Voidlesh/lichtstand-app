@@ -120,8 +120,7 @@
                 "type" : "string"
               },
               "tag_id" : {
-                "maxLength" : 80,
-                "minLength" : 1,
+                "pattern" : "^(custom-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|mood|soreness|illness|pain|morning-light|creatine|vitamin-d|stress-day|stretching|sauna|cold-shower|meditation|social|travel|smoking|late-caffeine|alcohol|late-meal|late-training|screen-in-bed|reading|magnesium|melatonin|cool-bedroom|earplugs)$",
                 "type" : "string"
               },
               "value" : {
@@ -170,8 +169,7 @@
                 "type" : "string"
               },
               "tag_id" : {
-                "maxLength" : 80,
-                "minLength" : 1,
+                "pattern" : "^(custom-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|mood|soreness|illness|pain|morning-light|creatine|vitamin-d|stress-day|stretching|sauna|cold-shower|meditation|social|travel|smoking|late-caffeine|alcohol|late-meal|late-training|screen-in-bed|reading|magnesium|melatonin|cool-bedroom|earplugs)$",
                 "type" : "string"
               }
             },
@@ -203,8 +201,7 @@
                     "type" : "string"
                   },
                   "tag_id" : {
-                    "maxLength" : 80,
-                    "minLength" : 1,
+                    "pattern" : "^(custom-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|mood|soreness|illness|pain|morning-light|creatine|vitamin-d|stress-day|stretching|sauna|cold-shower|meditation|social|travel|smoking|late-caffeine|alcohol|late-meal|late-training|screen-in-bed|reading|magnesium|melatonin|cool-bedroom|earplugs)$",
                     "type" : "string"
                   },
                   "value" : {
@@ -236,8 +233,7 @@
             "additionalProperties" : false,
             "properties" : {
               "id" : {
-                "maxLength" : 80,
-                "minLength" : 1,
+                "pattern" : "^(custom-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|mood|soreness|illness|pain|morning-light|creatine|vitamin-d|stress-day|stretching|sauna|cold-shower|meditation|social|travel|smoking|late-caffeine|alcohol|late-meal|late-training|screen-in-bed|reading|magnesium|melatonin|cool-bedroom|earplugs)$",
                 "type" : "string"
               },
               "kind" : {
@@ -282,9 +278,9 @@
         "today",
         "overview",
         "tags",
-        "entries",
         "insights",
-        "not_shared"
+        "not_shared",
+        "entries"
       ],
       "type" : "object"
     },
@@ -500,8 +496,7 @@
                       "type" : "integer"
                     },
                     "id" : {
-                      "maxLength" : 80,
-                      "minLength" : 1,
+                      "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
                       "type" : "string"
                     },
                     "kcal" : {
@@ -1096,8 +1091,7 @@
                     "type" : "boolean"
                   },
                   "id" : {
-                    "maxLength" : 80,
-                    "minLength" : 1,
+                    "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
                     "type" : "string"
                   },
                   "kind" : {
@@ -1125,13 +1119,11 @@
                   },
                   "revision" : {
                     "description" : "bei move, update und remove mitgeben",
-                    "maxLength" : 80,
-                    "minLength" : 1,
+                    "pattern" : "^[0-9a-f]{8}$",
                     "type" : "string"
                   },
                   "routine_id" : {
-                    "maxLength" : 80,
-                    "minLength" : 1,
+                    "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
                     "type" : "string"
                   },
                   "title" : {
@@ -1174,8 +1166,7 @@
                     "type" : "number"
                   },
                   "id" : {
-                    "maxLength" : 80,
-                    "minLength" : 1,
+                    "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
                     "type" : "string"
                   },
                   "is_manual" : {
@@ -1252,8 +1243,7 @@
                 "type" : "string"
               },
               "id" : {
-                "maxLength" : 80,
-                "minLength" : 1,
+                "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
                 "type" : "string"
               },
               "name" : {
@@ -1290,8 +1280,7 @@
                             "type" : "boolean"
                           },
                           "id" : {
-                            "maxLength" : 80,
-                            "minLength" : 1,
+                            "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
                             "type" : "string"
                           },
                           "kind" : {
@@ -1319,13 +1308,11 @@
                           },
                           "revision" : {
                             "description" : "bei move, update und remove mitgeben",
-                            "maxLength" : 80,
-                            "minLength" : 1,
+                            "pattern" : "^[0-9a-f]{8}$",
                             "type" : "string"
                           },
                           "routine_id" : {
-                            "maxLength" : 80,
-                            "minLength" : 1,
+                            "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
                             "type" : "string"
                           },
                           "title" : {
@@ -1380,8 +1367,7 @@
                   "additionalProperties" : false,
                   "properties" : {
                     "exercise_id" : {
-                      "maxLength" : 80,
-                      "minLength" : 1,
+                      "pattern" : "^(eigen-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[a-z0-9]+(-[a-z0-9]+)*)$",
                       "type" : "string"
                     },
                     "name" : {
@@ -1417,8 +1403,7 @@
                 "type" : "array"
               },
               "id" : {
-                "maxLength" : 80,
-                "minLength" : 1,
+                "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
                 "type" : "string"
               },
               "name" : {
@@ -1452,8 +1437,7 @@
                     "type" : "number"
                   },
                   "exercise_id" : {
-                    "maxLength" : 80,
-                    "minLength" : 1,
+                    "pattern" : "^(eigen-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[a-z0-9]+(-[a-z0-9]+)*)$",
                     "type" : "string"
                   },
                   "last_date" : {
@@ -1541,8 +1525,7 @@
             }
           },
           "required" : [
-            "exercises",
-            "muscles"
+            "exercises"
           ],
           "type" : "object"
         },
@@ -1569,8 +1552,7 @@
                 "type" : "number"
               },
               "id" : {
-                "maxLength" : 80,
-                "minLength" : 1,
+                "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
                 "type" : "string"
               },
               "is_manual" : {

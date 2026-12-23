@@ -21,6 +21,8 @@ public struct ActionSpec: Sendable, Identifiable {
     /// Für das Modell: wann benutzen, was kommt zurück.
     public let summary: String
     public let schema: ActionSchema, access: Access, kind: Kind, channels: Set<Channel>, confirmation: Confirmation
+    /// Form der Antwort, `nil` nur bei `get_changes`.
+    public var result: ActionSchema? { ActionResults.form(id) }
 }
 
 public enum ActionCatalog {
@@ -44,7 +46,7 @@ public enum ActionCatalog {
     private typealias Field = ActionSchema.Field
     static let kinds = ActionSchema.choice(WorkoutKind.allCases.map(\.rawValue))
     static let name = ActionSchema.text(max: 60)
-    private static let id = ActionSchema.text(max: 36)
+    private static let id = ActionSchema.id(.object)
     private static let weekday = ActionSchema.integer(min: 1, max: 7)
     private static let minutes = ActionSchema.integer(min: 1, max: 600)
     private static let weekNumber = ActionSchema.integer(min: 1, max: PlanLimits.weeks)
@@ -79,7 +81,7 @@ public enum ActionCatalog {
         read("get_body_age", "Biologisches Alter", .area(.body), nothing, "Geschätztes biologisches Alter mit seinen Einflüssen aus Alltag, Schlaf und Fitness. Eine Schätzung, keine Untersuchung."),
         read("get_workouts", "Trainings", .area(.training), period, "Trainings im Zeitraum mit Art, Dauer, Puls, Kalorien und Anstrengung."),
         read("get_strength", "Krafttraining", .area(.training),
-             .object([Field("exercise_id", .text(max: 80), isRequired: false, note: "nur diese Übung, Kennung aus search_exercises")]),
+             .object([Field("exercise_id", .id(.exercise), isRequired: false, note: "nur diese Übung, Kennung aus search_exercises")]),
              "Bestwerte und letzte Sätze je Übung, Sätze und Erholung je Muskel."),
         read("get_plans", "Trainingspläne", .area(.training), nothing,
              "Alle Trainingspläne mit Wochen und Einheiten, dazu die Routinen. Vor change_plan immer lesen: Dort stehen id und revision jeder Einheit."),
@@ -105,7 +107,7 @@ public enum ActionCatalog {
         Field("saturatedFat", .nullable(.number(min: 0, max: 100)), isRequired: false), Field("salt", .nullable(.number(min: 0, max: 100)), isRequired: false),
     ])
     private static let block: ActionSchema = .object([
-        Field("exercise_id", .text(max: 80), note: "Kennung aus search_exercises"), Field("sets", .integer(min: 1, max: 10), note: "Arbeitssätze"),
+        Field("exercise_id", .id(.exercise), note: "Kennung aus search_exercises"), Field("sets", .integer(min: 1, max: 10), note: "Arbeitssätze"),
         Field("reps", .integer(min: 1, max: 100), isRequired: false, note: "Wiederholungen, außer bei Halteübungen"),
         Field("seconds", .integer(min: 5, max: 3600), isRequired: false, note: "nur bei Halteübungen"),
         Field("weight_kg", .number(min: 0, max: 500), isRequired: false), Field("rest_seconds", .integer(min: 0, max: 600)),
@@ -114,7 +116,7 @@ public enum ActionCatalog {
         Field("weekday", weekday, note: "1 = Montag bis 7 = Sonntag"), Field("title", name), Field("kind", kinds), Field("minutes", minutes),
         Field("routine_id", id, isRequired: false, note: "Kennung aus get_plans"),
     ]
-    private static let known = [Field("unit_id", id), Field("revision", .text(max: 8), note: "aus get_plans")]
+    private static let known = [Field("unit_id", id), Field("revision", .id(.revision), note: "aus get_plans")]
 
     private static let planEdits: ActionSchema = .oneOf(key: "type", [
         .init("move", known + [Field("week", weekNumber), Field("weekday", weekday)]),
@@ -138,7 +140,7 @@ public enum ActionCatalog {
               "Schlägt eine Mahlzeit mit ihren Lebensmitteln vor. Die Person bestätigt sie, vorher ist nichts eingetragen."),
         write("set_journal_entry", "Journal-Eintrag setzen", .area(.journal), .none,
               .object([
-                Field("tag_id", .text(max: 80), note: "Kennung aus get_journal"), Field("date", .date, note: "JJJJ-MM-TT, höchstens 30 Tage zurück"),
+                Field("tag_id", .id(.tag), note: "Kennung aus get_journal"), Field("date", .date, note: "JJJJ-MM-TT, höchstens 30 Tage zurück"),
                 Field("value", .nullable(.number(min: 0, max: 10_000)), note: "yes_no: 1 oder 0, scale: 1 bis 5, amount: Menge, null leert den Eintrag"),
               ]),
               "Beantwortet einen Journal-Eintrag für einen Tag oder leert ihn."),
