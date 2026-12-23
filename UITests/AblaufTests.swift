@@ -1,0 +1,168 @@
+import XCTest
+
+/// Bedient die wichtigsten Wege wie ein Nutzer.
+@MainActor
+final class AblaufTests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    func testErsterStartOhneDaten() {
+        let user = Bediener()
+        user.tap("Los geht")
+        user.photograph("ablauf-start-profil", in: self)
+        user.tap("Weiter")
+        user.photograph("ablauf-start-health", in: self)
+        user.tap("Später")
+        user.photograph("ablauf-start-ende", in: self)
+        user.tap("Lichtstand öffnen")
+        for tab in ["Übersicht", "Journal", "Fitness", "Biologie"] {
+            user.open(tab: tab)
+            XCTAssertFalse(user.element("nicht geklappt").exists || user.element("fehlgeschlagen").exists, "\(tab) meldet einen Ladefehler")
+            user.photograph("leer-\(tab)", pages: 4, in: self)
+        }
+    }
+
+    /// Geht durch den echten Rechte-Dialog von iOS und lädt danach aus Apple Health.
+    func testAppleHealthVerbinden() {
+        let user = Bediener()
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Zugriff erlauben")
+        Thread.sleep(forTimeInterval: 6)
+        user.photograph("health-dialog", in: self)
+        // Der Dialog gehört iOS und folgt der Sprache des Geräts, nicht der App.
+        user.tapFirst(["Turn On All", "Alle aktivieren", "Alles aktivieren"])
+        user.tapFirst(["Allow", "Erlauben"])
+        Thread.sleep(forTimeInterval: 3)
+        user.photograph("health-danach", in: self)
+        user.tap("Lichtstand öffnen")
+        for tab in ["Übersicht", "Journal", "Fitness", "Biologie"] {
+            user.open(tab: tab)
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertFalse(user.element("nicht geklappt").exists || user.element("fehlgeschlagen").exists, "\(tab) meldet einen Ladefehler")
+            user.photograph("health-\(tab)", in: self)
+        }
+    }
+
+    func testErsterStartMitBeispieldaten() {
+        let user = Bediener()
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später")
+        user.tap("Mit Beispieldaten ansehen")
+        user.expect("Erholung", timeout: 20)
+    }
+
+    func testWasserEintragenUndZuruecknehmen() {
+        let user = Bediener("heute")
+        user.open(tab: "Eintragen")
+        user.tap("250 ml")
+        user.expect("250 ml Wasser eingetragen")
+        user.photograph("ablauf-wasser", in: self)
+        user.tap("Letzten Eintrag löschen")
+        user.expect("250 ml Wasser gelöscht")
+    }
+
+    /// Eigene Einträge dürfen durch den Demo-Modus weder verschwinden noch mit den Beispieldaten vermischt werden.
+    func testEigenerEintragUeberlebtDemoModus() {
+        let user = Bediener()
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.open(tab: "Eintragen")
+        user.tap("250 ml")
+        user.expect("Heute 250 ml")
+        user.tap("Fertig")
+        switchDemo(user)
+        user.expect("Du siehst Beispieldaten", timeout: 20)
+        user.photograph("ablauf-demo-an", in: self)
+        switchDemo(user)
+        user.open(tab: "Eintragen")
+        user.expect("Heute 250 ml", timeout: 20)
+        user.photograph("ablauf-demo-aus", in: self)
+    }
+
+    private func switchDemo(_ user: Bediener) {
+        user.tap("Einstellungen")
+        user.toggle("Demo-Modus")
+        XCTAssertTrue(user.app.navigationBars["Einstellungen"].waitForNonExistence(timeout: 10), "Der Demo-Modus schaltet nicht um")
+        user.settle()
+    }
+
+    func testMahlzeitEintragen() {
+        let user = Bediener("essen")
+        let search = user.app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 15))
+        search.tap(); search.typeText("Banane")
+        user.tap("Banane")
+        user.photograph("ablauf-essen-menge", in: self)
+        user.app.navigationBars.buttons["Eintragen"].tap()      // genau dieser Knopf, „Essen eintragen“ führt zurück
+        user.expect("Banane eingetragen")
+        user.photograph("ablauf-essen-fertig", in: self)
+    }
+
+    func testKrafttrainingVonAnfangBisEnde() {
+        let user = Bediener("training")
+        user.tap("Ganzkörper A starten")
+        user.expect("Beenden")
+        user.photograph("ablauf-kraft-start", pages: 2, in: self)
+        user.app.swipeDown(velocity: .fast)
+        user.tap("Satz 1 erledigt")
+        user.photograph("ablauf-kraft-pause", in: self)
+        user.tap("Pause überspringen")
+        user.tap("Beenden")
+        user.photograph("ablauf-kraft-ende", pages: 2, in: self)
+    }
+
+    func testAssistentAntwortet() {
+        let user = Bediener("assistent")
+        let question = user.app.scrollViews.buttons.firstMatch
+        XCTAssertTrue(question.waitForExistence(timeout: 15))
+        question.tap()
+        user.expect("Du:")
+        Thread.sleep(forTimeInterval: 2)
+        user.photograph("ablauf-assistent", pages: 2, in: self)
+    }
+
+    /// Eigene Fragen gehen auch ohne Sprachmodell.
+    func testEigeneFrageOhneSprachmodell() {
+        let user = Bediener("assistent")
+        let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Frag Lichtstand etwas")).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        field.tap(); field.typeText("Wie war mein Schlaf?")
+        user.tap("Senden")
+        user.expect("Schlafwert")
+        user.photograph("ablauf-frage", in: self)
+    }
+
+    /// Vom Hinweis der Übersicht ins Gespräch.
+    func testHinweisNachfragen() {
+        let user = Bediener("heute")
+        let hint = user.app.buttons["hinweis"].firstMatch
+        XCTAssertTrue(hint.waitForExistence(timeout: 15))
+        hint.tap(); user.settle()
+        user.photograph("hinweis", in: self)
+        user.tap("Dazu nachfragen")
+        user.expect("Was bedeutet der Hinweis")
+        user.settle(); user.photograph("hinweis-gespraech", in: self)
+    }
+
+    func testEinstellungenUnterseiten() {
+        let user = Bediener("einstellungen")
+        for (row, name) in [("Profil", "profil"), ("Apple Health", "health"), ("Coach", "coach"), ("Wie wird gerechnet", "rechnung"), ("Datenquellen", "quellen")] {
+            user.tap(row)
+            Thread.sleep(forTimeInterval: 0.8)
+            user.photograph("einstellungen-\(name)", pages: name == "rechnung" ? 6 : 2, in: self)
+            user.app.navigationBars.buttons.firstMatch.tap()
+        }
+        user.tap("Wie wird gerechnet"); user.tap("Erholung")
+        user.settle(); user.photograph("einstellungen-rechnung-thema", pages: 2, in: self)
+    }
+
+    func testDetailsVonHeute() {
+        let user = Bediener("heute")
+        for name in ["Schlaf", "Erholung", "Belastung"] {
+            // Genau der Ring: Auch andere Karten nennen „Schlafdauer“ oder „Erholung“.
+            let rings = user.app.buttons.matching(NSPredicate(format: "label == %@", name))
+            _ = rings.firstMatch.waitForExistence(timeout: 15)
+            // Der Testbaum führt auch die Ringe der Nachbartage, die neben dem Bildschirm liegen und für VoiceOver verborgen sind.
+            guard let ring = rings.allElementsBoundByIndex.first(where: { user.app.frame.contains($0.frame) }) else { return XCTFail("Ring „\(name)“ ist nicht zu sehen") }
+            ring.tap()
+            XCTAssertTrue(user.app.navigationBars[name].waitForExistence(timeout: 8), "\(name) öffnet sich nicht")
+            user.app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+}

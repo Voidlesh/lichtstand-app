@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3D47"/><stop offset="1" stop-color="#17181C"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".62" r=".5"><stop offset="0" stop-color="#F9A94E" stop-opacity=".42"/><stop offset="1" stop-color="#F9A94E" stop-opacity="0"/></radialGradient>
+<radialGradient id="glass" cx=".35" cy=".22" r=".95"><stop offset="0" stop-color="#7A7E92"/><stop offset=".55" stop-color="#3D404B"/><stop offset="1" stop-color="#1E1F24"/></radialGradient>
+<linearGradient id="light" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF0BC"/><stop offset=".45" stop-color="#FBC36C"/><stop offset="1" stop-color="#EE7F35"/></linearGradient>
+<linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".45" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity=".5"/></linearGradient>
+<clipPath id="in"><circle cx="512" cy="512" r="284"/></clipPath>
+<filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+</defs>
+<rect width="1024" height="1024" fill="url(#bg)"/><rect width="1024" height="1024" fill="url(#glow)"/>
+<circle cx="512" cy="512" r="318" fill="url(#glass)"/>
+<g clip-path="url(#in)">
+<path d="M200 520C300 455 400 470 512 520S730 590 830 520V830H200Z" fill="#EE8A3C" opacity=".55"/>
+<path d="M200 545C310 600 405 585 512 535S720 470 830 535V830H200Z" fill="url(#light)"/>
+</g>
+<ellipse cx="402" cy="322" rx="112" ry="42" fill="#fff" opacity=".42" transform="rotate(-26 402 322)" filter="url(#soft)"/>
+<circle cx="512" cy="512" r="314" fill="none" stroke="url(#edge)" stroke-width="9"/>
+</svg>

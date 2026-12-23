@@ -1,0 +1,266 @@
+import LichtstandHealth
+import LichtstandKit
+import LichtstandUI
+import SwiftUI
+import UIKit
+
+struct EinstellungenView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    init() {}
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                profile
+                personal
+                NachrichtenAbschnitt()
+                WetterAbschnitt()
+                DatenAbschnitt()
+                about
+            }
+            .lichtForm()
+            .navigationTitle("Einstellungen").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+        }
+    }
+
+    /// Große Karte mit Anfangsbuchstaben, führt zum Profil.
+    private var profile: some View {
+        Section {
+            NavigationLink { ProfilView() } label: {
+                HStack(spacing: Theme.Space.l) {
+                    ZStack {
+                        Circle().fill(LinearGradient(colors: Ramp.accent.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                        if initials.isEmpty { Image(systemName: "person.fill").font(.system(size: 26)) } else { Text(initials).font(.system(size: 23, weight: .semibold)) }
+                    }
+                    .foregroundStyle(Theme.onAccent).frame(width: 62, height: 62)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(model.data.profile.name.isEmpty ? "Dein Profil" : model.data.profile.name).font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
+                        Text(profileText).font(.subheadline).foregroundStyle(Theme.textSoft)
+                    }
+                }
+                .padding(.vertical, Theme.Space.s)
+                .accessibilityElement(children: .ignore).accessibilityLabel("Profil, \(model.data.profile.name.isEmpty ? "" : model.data.profile.name + ", ")\(profileText)")
+            }
+        }
+        .listRowBackground(Theme.card)
+    }
+
+    private var initials: String {
+        model.data.profile.name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
+    }
+
+    private var personal: some View {
+        Section {
+            NavigationLink { HealthEinstellungenView() } label: { FarbLabel("Apple Health", "heart.fill", Theme.food, detail: healthText) }
+            NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Coach", "bubble.left.and.text.bubble.right.fill", Theme.sleep, detail: model.data.settings.coach.coachName) }
+        }
+        .listRowBackground(Theme.card)
+    }
+
+    private var about: some View {
+        Section {
+            NavigationLink { RechnungView() } label: { FarbLabel("Wie wird gerechnet?", "function", Theme.accent) }
+            NavigationLink { QuellenView() } label: { FarbLabel("Datenquellen und Lizenzen", "doc.text.fill", Theme.textSoft) }
+            LabeledContent { Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–") } label: { FarbLabel("Version", "info", Theme.textFaint) }
+        } header: { Text("Über Lichtstand") } footer: {
+            Text("Lichtstand ist kein Medizinprodukt. Die Werte ersetzen keine ärztliche Untersuchung.")
+        }
+        .listRowBackground(Theme.card)
+    }
+
+    private var profileText: String {
+        let profile = model.data.profile
+        return profile.age().map { "\(Int($0)) Jahre" } ?? "Geburtsdatum fehlt"
+    }
+
+    private var healthText: String {
+        if model.data.settings.demoMode { return "Pausiert, Demo-Modus ist an" }
+        if model.needsHealthAccess { return "Noch nicht verbunden" }
+        if case .failed = model.phase { return "Letztes Laden fehlgeschlagen" }
+        return model.lastRefresh.map { "Aktualisiert um \(Format.time($0)) Uhr" } ?? "Noch nicht geladen"
+    }
+}
+
+/// Farbiges Kästchen mit Zeichen vor einer Zeile.
+struct FarbSymbol: View {
+    let symbol: String, color: Color
+    var body: some View {
+        Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.onAccent)
+            .frame(width: 30, height: 30).background(color, in: .rect(cornerRadius: 8, style: .continuous)).accessibilityHidden(true)
+    }
+}
+
+/// Zeilentitel mit farbigem Kästchen davor, auf Wunsch mit einer zweiten Zeile.
+/// Kein `Label`: Bei großer Schrift rückt iOS dessen Text sonst unter das Kästchen oder weit nach rechts.
+struct FarbLabel: View {
+    let title: String, symbol: String, color: Color, detail: String?
+    init(_ title: String, _ symbol: String, _ color: Color, detail: String? = nil) { self.title = title; self.symbol = symbol; self.color = color; self.detail = detail }
+    var body: some View {
+        HStack(spacing: 14) {
+            FarbSymbol(symbol: symbol, color: color)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).foregroundStyle(Theme.text)
+                if let detail { Text(detail).font(.footnote).foregroundStyle(Theme.textSoft) }
+            }
+        }
+    }
+}
+
+// MARK: Benachrichtigungen
+
+private struct NachrichtenAbschnitt: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var isDenied = false
+
+    var body: some View {
+        Section {
+            Toggle(isOn: binding(\.notifyMorning)) { FarbLabel("Morgenbericht", "sunrise.fill", Theme.load) }
+            Toggle(isOn: binding(\.notifyBedtime)) { FarbLabel("Zeit fürs Bett", "bed.double.fill", Theme.sleep) }
+            if isDenied {
+                Text("iOS zeigt keine Mitteilungen von Lichtstand. Schalte sie in den iPhone-Einstellungen ein.").font(.footnote).foregroundStyle(Theme.attention)
+                Button("iPhone-Einstellungen öffnen") {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                }
+            }
+        } header: { Text("Mitteilungen") } footer: { if let note { Text(note) } }
+        .listRowBackground(Theme.card)
+        .task { isDenied = await Reminders.isDenied() }
+        // Zurück aus den iPhone-Einstellungen kann es sich geändert haben.
+        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await checkAgain() } } }
+    }
+
+    private var note: String? {
+        let settings = model.data.settings
+        if settings.demoMode { return "Im Demo-Modus kommen keine Mitteilungen." }
+        guard settings.notifyMorning || settings.notifyBedtime, !Reminders.knowsTimes(today: model.today) else { return nil }
+        return "Die Uhrzeiten entstehen aus deinem Schlaf. Sobald die erste Nacht ausgewertet ist, geht es los."
+    }
+
+    private func checkAgain() async {
+        let wasDenied = isDenied
+        isDenied = await Reminders.isDenied()
+        if wasDenied && !isDenied { await Reminders.reschedule(settings: model.data.settings, today: model.today) }
+    }
+
+    private func binding(_ path: WritableKeyPath<AppSettings, Bool>) -> Binding<Bool> {
+        Binding(get: { model.data.settings[keyPath: path] }, set: { isOn in Task { await set(path, isOn) } })
+    }
+
+    private func set(_ path: WritableKeyPath<AppSettings, Bool>, _ isOn: Bool) async {
+        if isOn {
+            guard await Reminders.requestPermission() else { isDenied = true; return }
+        }
+        isDenied = false
+        model.update(\.settings, recompute: false) { $0[keyPath: path] = isOn }
+        await Reminders.reschedule(settings: model.data.settings, today: model.today)
+    }
+}
+
+// MARK: Wetter
+
+private struct WetterAbschnitt: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { model.data.settings.weatherEnabled }, set: { isOn in
+                model.update(\.settings, recompute: false) { $0.weatherEnabled = isOn }
+                if isOn { Task { await WeatherService.shared.refresh() } } else { WeatherService.shared.stop() }
+            })) { FarbLabel("Wetter anzeigen", "cloud.sun.fill", Theme.water) }
+            if model.data.settings.weatherEnabled, let problem = WeatherService.shared.problem {
+                Text(problem).font(.footnote).foregroundStyle(Theme.attention)
+            }
+        } header: { Text("Wetter") } footer: {
+            Text(WeatherService.privacy)
+        }
+        .listRowBackground(Theme.card)
+    }
+}
+
+// MARK: Daten
+
+private struct DatenAbschnitt: View {
+    @Environment(AppModel.self) private var model
+    @Environment(AppRouter.self) private var router
+    @State private var includesHealth = false
+    @State private var isPreparing = false
+    @State private var document: JSONDokument?
+    @State private var isExporting = false
+    @State private var asksToErase = false
+    @State private var message: String?
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { model.data.settings.demoMode }, set: switchDemo)) { FarbLabel("Demo-Modus", "theatermasks.fill", Theme.strength) }
+        } footer: {
+            Text("Zeigt Beispieldaten. Deine eigenen Einträge bleiben gespeichert und sind nach dem Ausschalten wieder da. Was du im Demo-Modus einträgst, wird nicht behalten.")
+        }
+        .listRowBackground(Theme.card)
+
+        Section {
+            Toggle(isOn: $includesHealth) { FarbLabel("Mit Tageswerten aus Apple Health", "heart.fill", Theme.food) }
+            Button(action: export) { HStack { FarbLabel("Daten als JSON sichern", "square.and.arrow.down", Theme.accent); Spacer(); if isPreparing { ProgressView() } } }
+                .disabled(isPreparing || model.data.settings.demoMode)
+                .fileExporter(isPresented: $isExporting, document: document, contentType: .json, defaultFilename: "Lichtstand-\(DayKey.today)") { result in
+                    document = nil
+                    switch result {
+                    case .success: message = "Die Datei ist gesichert."
+                    case .failure(let error): message = "Sichern fehlgeschlagen: \(error.localizedDescription)"
+                    }
+                }
+            if let message { Text(message).font(.footnote).foregroundStyle(Theme.textSoft) }
+        } header: { Text("Export") } footer: {
+            Text(model.data.settings.demoMode ? "Im Demo-Modus gesperrt. Schalte ihn aus, um deine eigenen Daten zu sichern." : "Enthält alles, was du in Lichtstand eingetragen hast, und deine Einstellungen. Die Datei ist nicht verschlüsselt. Dein Claude-Schlüssel ist nie dabei.")
+        }
+        .listRowBackground(Theme.card)
+
+        Section {
+            Button(role: .destructive) { asksToErase = true } label: {
+                Label { Text("Alle eigenen Daten löschen").foregroundStyle(Theme.alert) } icon: { FarbSymbol(symbol: "trash.fill", color: Theme.alert) }
+            }
+                .alert("Alle eigenen Daten löschen?", isPresented: $asksToErase) {
+                    Button("Löschen", role: .destructive, action: erase)
+                    Button("Abbrechen", role: .cancel) { asksToErase = false }
+                } message: { Text("Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
+        } footer: {
+            Text("Löscht alles, was Lichtstand gespeichert hat, auch den Claude-Schlüssel. Was in Apple Health steht, bleibt dort.")
+        }
+        .listRowBackground(Theme.card)
+    }
+
+    private func switchDemo(_ isOn: Bool) {
+        router.sheet = nil   // Die App lädt neu, dahinter baut sich alles neu auf.
+        let app = model
+        Task {
+            await app.setDemoMode(isOn)
+            await Reminders.reschedule(settings: app.data.settings, today: app.today)
+        }
+    }
+
+    private func export() {
+        isPreparing = true; message = nil
+        let package = UserExport(model.userData, records: includesHealth ? model.records : nil)
+        Task {
+            defer { isPreparing = false }
+            do {
+                let data = try await Task.detached(priority: .userInitiated) { try package.json() }.value
+                document = JSONDokument(data: data); isExporting = true
+            } catch { message = "Export fehlgeschlagen: \(error.localizedDescription)" }
+        }
+    }
+
+    private func erase() {
+        let app = model
+        do { try SchluesselTresor.delete() } catch { message = error.localizedDescription; return }
+        CoachGespraech.shared.reset()
+        router.sheet = nil; router.section = .heute
+        Reminders.cancelAll()
+        KraftMitteilung.cancel(); KraftAnzeige.end(except: nil)
+        Task { await app.eraseAll() }
+    }
+}

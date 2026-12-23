@@ -1,0 +1,99 @@
+#if DEBUG
+import LichtstandKit
+import SwiftUI
+
+/// Nur im Debug-Build: öffnet eine Ansicht direkt mit Beispieldaten, damit die CI jede Seite fotografieren kann.
+/// Start: `-pruefansicht schlaf`
+enum Pruefansicht: String, CaseIterable {
+    case heute, tagebuch, training, koerper, start, eintrag, assistent, einstellungen
+    case schlaf, erholung, belastung, stress, energie, vitalwerte, ernaehrung, einblicke, verlauf, trainingsdetail, essen, nachtragen
+    case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
+    case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
+
+    /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch den Demo-Modus einschalten.
+    private static let arguments: [String] = {
+        #if targetEnvironment(simulator)
+        return ProcessInfo.processInfo.arguments
+        #else
+        return []
+        #endif
+    }()
+
+    static let current: Pruefansicht? = {
+        let args = arguments
+        guard let i = args.firstIndex(of: "-pruefansicht"), args.indices.contains(i + 1) else { return nil }
+        return Pruefansicht(rawValue: args[i + 1])
+    }()
+
+    /// `-frisch`: eigene Daten vor dem Start löschen, wie nach einer Neuinstallation.
+    static let isFresh = arguments.contains("-frisch")
+
+    /// `-wetter`: Wetter eingeschaltet, mit festen Werten.
+    static let hasWeather = arguments.contains("-wetter")
+
+    var section: AppRouter.Section? {
+        switch self { case .heute: .heute; case .tagebuch: .tagebuch; case .training: .training; case .koerper: .koerper; default: nil }
+    }
+
+    @MainActor @ViewBuilder func view(_ model: AppModel) -> some View {
+        switch self {
+        case .start: StartView()
+        case .startEnde: StartView(step: .finish)
+        case .eintrag: SchnellEintragSheet()
+        case .assistent: AssistentView()
+        case .einstellungen: EinstellungenView()
+        case .essen: EssenEintragenView(slot: .lunch, day: .today)
+        case .nachtragen: TrainingEintragenView()
+        case .planBearbeiten: if let plan = model.data.plans.first { PlanEditor(plan: plan) }
+        case .routineBearbeiten: if let routine = model.data.routines.first { RoutineEditor(routine: routine) }
+        case .uebungen: UebungsAuswahl(title: "Übungen", allowsMany: true) { _ in }
+        case .verwalten: TagebuchVerwaltenView()
+        case .menge: if let tag = model.data.tags.first(where: { $0.id == "alcohol" }) { TagebuchMengeSheet(tag: tag, day: .today) }
+        case .lebensmittel: EssenEigenesView(name: "Linsensuppe") { _ in }
+        case .ziele: ErnaehrungZieleSheet()
+        case .mahlzeit: if let meal = model.data.meals.last { ErnaehrungMengeAendern(meal: meal) }
+        case .gericht: if let recipe = model.data.recipes.first { EssenGerichtView(recipe: recipe) { _ in } }
+        case .schaetzung: EssenSchaetzungView(slot: .lunch, day: .today) { _ in }
+        case .scheiben: ScheibenRechner(weight: 92.5)
+        case .barcode: EssenBarcodeView { _ in }
+        default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }.environment(TrainingAblauf())
+        }
+    }
+
+    @MainActor @ViewBuilder private func detail(_ model: AppModel) -> some View {
+        switch self {
+        case .schlaf: SchlafView()
+        case .erholung: ErholungView()
+        case .belastung: BelastungView()
+        case .stress: StressView()
+        case .energie: EnergieView()
+        case .vitalwerte: VitalwerteView()
+        case .ernaehrung: ErnaehrungView()
+        case .einblicke: EinblickeView()
+        case .verlauf: VerlaufView(metric: .hrv)
+        case .trainingsdetail:
+            if let workout = model.allWorkouts.first(where: { !$0.heartRate.isEmpty }) { TrainingDetailView(workout: workout) } else { Text("kein Training mit Puls") }
+        case .plaene: PlaeneView()
+        case .plan: if let plan = model.data.plans.first { PlanDetailView(planID: plan.id) }
+        case .vorlage: if let plan = StarterPlans.all(start: .today).first { PlanVorlageView(template: plan) }
+        case .routinen: RoutinenView()
+        case .uebung: if let id = model.data.routines.first?.blocks.first?.exerciseID { UebungDetailView(exerciseID: id) }
+        case .eigeneUebung: EigeneUebungView { _ in }
+        case .katalog: UebungenView()
+        case .puls: PulsView()
+        case .altersverlauf: if let report = model.output.bioAge { AltersVerlaufView(report: report) }
+        case .muskeln: if let report = model.output.strength { TrainingMuskelnView(report: report) }
+        case .gemischt: BiomarkerGruppeView(group: .sleep, markers: Self.mixed(model.output.bioAge?.markers ?? []))
+        case .marker: if let marker = model.output.bioAge?.markers.first(where: \.isMeasured) { MarkerDetailView(marker: marker) }
+        default: EmptyView()
+        }
+    }
+
+    /// Ein Bereich mit allen vier Ringfarben. In den Beispieldaten kommt er nicht vor.
+    private static func mixed(_ markers: [BioAgeReport.Marker]) -> [BioAgeReport.Marker] {
+        zip(markers, [-0.8, -0.4, 0.6, 0, 0]).enumerated().map { index, pair in
+            var marker = pair.0; marker.years = pair.1; marker.isMeasured = index < 4; return marker
+        }
+    }
+}
+#endif

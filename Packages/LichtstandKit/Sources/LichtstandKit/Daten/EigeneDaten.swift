@@ -1,0 +1,136 @@
+import Foundation
+
+/// Alles, was der Nutzer selbst einträgt. Liegt als eine JSON-Datei je Sammlung in der App Group.
+/// Eine neue Sammlung braucht einen Eintrag in `files`; ein Test meldet, wenn er fehlt.
+public struct UserCollections: Sendable {
+    public var profile = UserProfile()
+    public var settings = AppSettings()
+    public var tags = DefaultTags.all
+    public var journal: [JournalEntry] = []
+    public var meals: [MealEntry] = []
+    public var foods: [Food] = []                 // eigene und zuletzt benutzte
+    public var recipes: [Recipe] = []             // eigene Gerichte
+    public var routines = StarterRoutines.all
+    public var customExercises: [Exercise] = []
+    public var sessions: [StrengthSession] = []
+    public var plans: [TrainingPlan] = []
+    public var manualWorkouts: [Workout] = []     // nachgetragen, z. B. Training ohne Uhr
+    public var efforts: [UUID: Double] = [:]      // Anstrengung zu Trainings aus Apple Health
+    public var localValues: [LocalValue] = []     // noch nicht in Apple Health, weil der Zugriff fehlt
+    public init() {}
+}
+
+/// Getränk oder Gewicht, das nur in der App liegt. Sobald Apple Health es annimmt, zieht es dorthin um.
+public struct LocalValue: Codable, Sendable, Identifiable, Hashable {
+    public enum Kind: String, Codable, Sendable { case water, caffeine, weight }
+    public var id: UUID, kind: Kind, amount: Double, date: Date
+    public init(id: UUID = UUID(), kind: Kind, amount: Double, date: Date) { self.id = id; self.kind = kind; self.amount = amount; self.date = date }
+
+    public var drink: Drink? { switch kind { case .water: .water; case .caffeine: .caffeine; case .weight: nil } }
+}
+
+public extension [DayKey: DayRecord] {
+    /// Rechnet einen Eintrag in die Messwerte seines Tages ein.
+    mutating func add(_ value: LocalValue) {
+        let day = DayKey(value.date)
+        if let drink = value.drink { self[day, default: DayRecord(day: day)].add(drink, value.amount, at: value.date) }
+        else { self[day, default: DayRecord(day: day)].weightKg = value.amount }
+    }
+}
+
+public extension UserCollections {
+    /// Die Einträge des Beispiels, dazu ein eigenes Gericht.
+    init(demo: (input: EngineInput, routines: [Routine], plan: TrainingPlan)) {
+        self.init()
+        profile = demo.input.profile; tags = demo.input.tags; journal = demo.input.journal
+        meals = demo.input.meals; sessions = demo.input.strength
+        routines = demo.routines; plans = [demo.plan]
+        let amounts = [("reis-gekocht", 600.0), ("haehnchenbrust", 400), ("brokkoli", 400), ("olivenoel", 20)]
+        let ingredients = amounts.compactMap { name, grams in
+            BasicFoods.all.first { $0.id == "basic-" + name }.map { Recipe.Ingredient(food: $0, grams: grams) }
+        }
+        recipes = [Recipe(name: "Reispfanne", portions: 3, ingredients: ingredients)]
+    }
+}
+
+public extension [Food] {
+    /// Setzt ein gegessenes Lebensmittel an den Anfang. Fremde fallen nach `limit` weg, selbst angelegte bleiben immer.
+    mutating func use(_ food: Food, limit: Int = 200) {
+        removeAll { $0.id == food.id }
+        insert(food, at: 0)
+        self = enumerated().filter { $0.offset < limit || $0.element.origin == .own }.map(\.element)
+    }
+}
+
+public struct AppSettings: Codable, Sendable, Equatable {
+    public var onboardingDone = false
+    public var demoMode = false
+    public var historyDays = 365
+    public var notifyMorning = false
+    public var notifyBedtime = false
+    public var weatherEnabled = false
+    public var coach: CoachProvider = .rules
+    public var claudeModel = "claude-opus-5-6"
+
+    public enum CoachProvider: String, Codable, Sendable, CaseIterable { case rules, onDevice, claude }
+
+    public init() {}
+    // Fehlende Schlüssel dürfen ältere Dateien nicht unlesbar machen.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self); let d = AppSettings()
+        onboardingDone = try c.decodeIfPresent(Bool.self, forKey: .onboardingDone) ?? d.onboardingDone
+        demoMode = try c.decodeIfPresent(Bool.self, forKey: .demoMode) ?? d.demoMode
+        historyDays = try c.decodeIfPresent(Int.self, forKey: .historyDays) ?? d.historyDays
+        notifyMorning = try c.decodeIfPresent(Bool.self, forKey: .notifyMorning) ?? d.notifyMorning
+        notifyBedtime = try c.decodeIfPresent(Bool.self, forKey: .notifyBedtime) ?? d.notifyBedtime
+        weatherEnabled = try c.decodeIfPresent(Bool.self, forKey: .weatherEnabled) ?? d.weatherEnabled
+        coach = (try? c.decodeIfPresent(CoachProvider.self, forKey: .coach)) ?? d.coach
+        claudeModel = try c.decodeIfPresent(String.self, forKey: .claudeModel) ?? d.claudeModel
+    }
+}
+
+/// Hält eigene Daten und Beispieldaten getrennt. Gespeichert und exportiert wird nur `own`; im Demo-Modus landen
+/// Änderungen im Beispiel. Einzige Ausnahme sind die Einstellungen, sie gelten in beiden Fällen.
+public struct UserData: Sendable {
+    public private(set) var own: UserCollections
+    /// Nur im Demo-Modus vorhanden, danach vergessen.
+    private var sample: UserCollections?
+    private var sampleDay: DayKey?
+
+    public init(own: UserCollections = UserCollections()) { self.own = own; align() }
+
+    public var isDemo: Bool { own.settings.demoMode }
+    /// Was die Oberfläche zeigt.
+    public var shown: UserCollections { sample ?? own }
+
+    public mutating func change<Value>(_ path: WritableKeyPath<UserCollections, Value>, _ change: (inout Value) -> Void) {
+        if sample != nil {
+            change(&sample![keyPath: path])
+            own.settings = sample!.settings
+        } else {
+            change(&own[keyPath: path])
+        }
+        align()
+    }
+
+    /// Echter Eintrag, den Apple Health nicht annahm. Bleibt auch dann erhalten, wenn inzwischen der Demo-Modus begann.
+    public mutating func keep(_ value: LocalValue) { own.localValues.append(value) }
+    /// Der Wert steht jetzt in Apple Health.
+    public mutating func handedOver(_ id: UUID) { own.localValues.removeAll { $0.id == id } }
+
+    /// Ob der Demo-Modus für diesen Tag noch Beispieldaten braucht.
+    public func needsSample(for day: DayKey) -> Bool { isDemo && sampleDay != day }
+
+    public mutating func show(sample new: UserCollections, for day: DayKey) {
+        guard isDemo else { return }
+        sample = new; sampleDay = day
+        align()
+    }
+
+    private mutating func align() {
+        guard isDemo else { sample = nil; sampleDay = nil; return }
+        var current = sample ?? UserCollections()
+        current.settings = own.settings
+        sample = current
+    }
+}

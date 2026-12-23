@@ -27,7 +27,7 @@
 	<key>WKCompanionAppBundleIdentifier</key>
 	<string>$(BUNDLE_PREFIX).lichtstand</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Lichtstand liest Schlaf, Puls, HRV, Atmung, Trainings und Aktivität, um deine Tageswerte auf dem Gerät zu berechnen.</string>
+	<string>Lichtstand liest Schlaf, Puls, Herzfrequenzvariabilität, Atmung, Blutsauerstoff, Temperatur am Handgelenk, Blutdruck, Blutzucker, Gewicht, Körperfett, Magermasse, Ausdauer (VO₂max), Trainings samt Anstrengung, Bewegung, Energieverbrauch, Stehstunden, Tageslicht, Wasser und Koffein. Daraus berechnet die App deine Tageswerte auf dem Gerät.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Lichtstand speichert Trainings, Wasser, Koffein, Ernährung und Gewicht, die du hier einträgst, in Apple Health.</string>
 	<key>WKBackgroundModes</key>

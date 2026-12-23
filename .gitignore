@@ -7,3 +7,7 @@ xcuserdata/
 .swiftpm/
 .env*
 Config/Local.xcconfig
+ergebnis.xcresult
+roh/
+bilder/
+*.log

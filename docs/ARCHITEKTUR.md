@@ -1,0 +1,54 @@
+# Architektur
+
+Lichtstand ist eine eigenständige iPhone- und Apple-Watch-App (iOS 26, watchOS 26, Swift, SwiftUI). Sie liest Apple Health, rechnet alles auf dem Gerät und braucht weder Konto noch Server noch bezahltes Entwicklerkonto.
+
+## Schichten
+
+| Ordner | Aufgabe | darf benutzen |
+|---|---|---|
+| `Packages/LichtstandKit/Sources/LichtstandKit` | Datentypen und alle Berechnungen, reines Foundation, läuft unter Linux | nichts |
+| `…/LichtstandUI` | Farben, Schrift, gemeinsame Bausteine | Kit |
+| `…/LichtstandHealth` | HealthKit lesen und schreiben (iPhone und Watch) | Kit |
+| `App/` | iPhone-App: `Kern/` (Zustand, Speicher, Dienste), `Bereiche/<Name>/` (Oberflächen) | alles oben |
+| `Watch/` | Watch-App | alles oben |
+| `Widgets/`, `WatchWidgets/`, `WidgetsGemeinsam/`, `WidgetsAnsichten/`, `KomplikationAnsichten/` | Widgets, Komplikationen und die Live-Aktivität des Krafttrainings; der gemeinsame Teil liegt in beiden Targets, die Ansichten zusätzlich in den UI-Tests, die sie zeichnen; Widgets und Komplikationen lesen nur den `Snapshot` aus der App Group | Kit, UI |
+
+Datenfluss: HealthKit → `DayRecord` je Tag → `Engine.run(EngineInput)` → `EngineOutput` → `AppModel` → Oberfläche. Oberflächen rechnen nichts selbst. Jede Messgröße in `DayRecord` wird in `App/Bereiche` gezeigt oder in der Rechnung benutzt, das prüft `Scripts/pruefe.sh`.
+
+Zugriff auf Apple Health: `AppModel.needsHealthAccess` ist wahr, solange iOS noch nicht gefragt hat, `requestHealthAccess()` zeigt den Dialog. Ohne Zugriff lädt die App normal, nur ohne Messwerte. Getränke und Gewicht liegen dann in `UserCollections.localValues` und ziehen beim nächsten Laden nach Apple Health um, sobald es sie annimmt. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen einfach.
+
+## Datenhaltung
+
+- `UserCollections` enthält alles, was der Nutzer einträgt. Geändert wird es nur über `AppModel.update(…)`, das auch sichert und neu rechnet. `LocalStore` schreibt eine JSON-Datei je Sammlung.
+- Eine neue Sammlung braucht eine Eigenschaft in `UserCollections` und einen Eintrag in `UserCollections.files`. Speichern, Laden und Export folgen daraus; ein Test meldet einen fehlenden Eintrag.
+- `UserData` trennt eigene Daten und Beispieldaten. Oberflächen lesen `AppModel.data`, gespeichert und exportiert werden nur die eigenen.
+- `RecordCache` hält die Messwerte. Jeder Ladevorgang bekommt ein Ticket: Wurde währenddessen etwas eingetragen oder umgeschaltet, wird sein Ergebnis verworfen und neu geladen.
+- Im Demo-Modus schreibt die App nichts nach Apple Health. `Snapshot.isDemo` sagt es Widgets und Uhr, die „Beispiel“ dazuschreiben. Wasser zählt die Uhr dann nur bei sich; Trainings zeichnet sie nach einer Rückfrage echt auf.
+- Kleine Merker wie Zustimmungen liegen in `UserDefaults.standard`. „Alle eigenen Daten löschen“ leert sie mit, der Claude-Schlüssel liegt im Schlüsselbund und wird ebenfalls gelöscht.
+
+Fehler und Hinweise gehen an `AppModel.notice`. Offene Journal-Blätter zeigen sie selbst, sonst erscheint `HinweisFenster` über allem, auch über Blättern und dem laufenden Training.
+
+## Essen schätzen
+
+Aus Text oder Foto entsteht ein `MealEstimate`, von Claude (eigener Schlüssel, eigene Zustimmung) oder nur aus Text vom Modell auf dem iPhone. `EstimateCheck` verwirft unmögliche Werte und nimmt, wo es passt, Nährwerte aus eigenen Lebensmitteln und der Grundliste. Eingetragen wird erst, was der Nutzer geprüft hat. Eigene Gerichte sind `Recipe`; eingetragen werden sie als normales `Food`.
+
+## Prüfen im Simulator
+
+`-pruefansicht <name>` öffnet eine Ansicht mit Beispieldaten, `-frisch` startet ohne Daten. Beides gibt es nur im Debug-Build und nur im Simulator. Eine neue Ansicht bekommt einen Fall in `Pruefansicht` und steht in den UI-Tests.
+
+## Eigene Gestaltung
+
+Eigener Name, eigenes Symbol, eigene Texte und Bilder. Keine Namen, Logos, Texte, Figuren oder Bilder anderer Gesundheits-Apps übernehmen.
+- Nur dunkel: Graphit als Grund (`Theme.page`), Karten als mattes Glas mit heller Kante (`glassCard`, `rowCard`), Bedienelemente mit dem `glassEffect` von iOS 26. Die Übersicht liegt vor einem Himmel, der Wetter und Tageszeit zeigt (`SkyBackdrop`).
+- Werte von 0 bis 100 sind Ringe mit Verlauf (`ScoreRing`), Bereiche sind Strichskalen (`TickGauge`, `TickBar`), Verläufe sind Linien mit üblichem Bereich.
+- Farben nur aus `Theme`, Verläufe nur aus `Ramp`. Belastung, Erholung, Schlaf, Stress und Energie haben je eine feste Farbe. Knöpfe in Kopfleisten und der gewählte Bereich sind weiß, Mint (`Theme.accent`) markiert Schalter, Auswahl, Links und Kalender (in Formularen über `lichtForm`). Bedeutung immer zusätzlich als Wort. Die drei Ringe der Übersicht zeigen nur Zahl und Name: Ihre Farbe steht für den Bereich, die Einordnung steht auf der Detailseite und in VoiceOver.
+- Nur Systemschrift. Icons nur SF Symbols, je Bereich überall dasselbe. Der Begleiter ist die Lichtkugel (`LightOrb`).
+- Deutsch, du-Form, kurze Sätze. Zahlen und Zeiten über `Format`.
+
+## Keine halben Funktionen
+
+- Jeder sichtbare Knopf tut, was er sagt. Keine Platzhalter, kein „bald verfügbar“, keine leeren Closures, kein TODO.
+- Jede Ansicht behandelt: lädt, keine Daten (mit Grund und nächstem Schritt, `EmptyNote`), Fehler.
+- Fehlende Messwerte sind `nil` und werden als „–“ oder Leerzustand gezeigt, nie als 0.
+- Antippbare Flächen mindestens 44 × 44 pt, VoiceOver-Beschriftung an Diagrammen und Symbolknöpfen, Dynamic Type ohne abgeschnittene Texte.
+- Was nicht fertig wird, kommt nicht in die Oberfläche.
