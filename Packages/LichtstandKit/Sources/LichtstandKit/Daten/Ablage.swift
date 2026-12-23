@@ -44,6 +44,7 @@ public extension UserCollections {
                 Dictionary(uniqueKeysWithValues: efforts.map { ($0.key.uuidString, $0.value) })
             },
             CollectionFile("messwerte", "Getränke und Gewicht", "localValues", \.localValues),
+            CollectionFile("wecker", "Wecker", "wakeAlarm", \.wakeAlarm),
         ]
     }
 }

@@ -17,6 +17,7 @@ public struct UserCollections: Sendable {
     public var manualWorkouts: [Workout] = []     // nachgetragen, z. B. Training ohne Uhr
     public var efforts: [UUID: Double] = [:]      // Anstrengung zu Trainings aus Apple Health
     public var localValues: [LocalValue] = []     // noch nicht in Apple Health, weil der Zugriff fehlt
+    public var wakeAlarm = WakeAlarm()
     public init() {}
 }
 
@@ -50,6 +51,7 @@ public extension UserCollections {
             BasicFoods.all.first { $0.id == "basic-" + name }.map { Recipe.Ingredient(food: $0, grams: grams) }
         }
         recipes = [Recipe(name: "Reispfanne", portions: 3, ingredients: ingredients)]
+        wakeAlarm.weekdays = Array(1...7); wakeAlarm = wakeAlarm.armed(at: Date())
     }
 }
 
@@ -115,6 +117,8 @@ public struct UserData: Sendable {
 
     /// Echter Eintrag, den Apple Health nicht annahm. Bleibt auch dann erhalten, wenn inzwischen der Demo-Modus begann.
     public mutating func keep(_ value: LocalValue) { own.localValues.append(value) }
+    /// Einziger Weg, den echten Wecker auch im Demo-Modus nachzuziehen.
+    public mutating func adopt(_ alarm: WakeAlarm) { own.wakeAlarm = alarm }
     /// Der Wert steht jetzt in Apple Health.
     public mutating func handedOver(_ id: UUID) { own.localValues.removeAll { $0.id == id } }
 

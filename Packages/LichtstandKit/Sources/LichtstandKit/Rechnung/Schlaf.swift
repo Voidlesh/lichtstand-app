@@ -113,14 +113,19 @@ struct SleepModel {
         wakeTimes.append((day.number, day.key.weekday > 5, Double(wakeMinute)))
     }
 
-    /// Plan für die Nacht nach `day`. Aufstehzeit: übliche Zeit an gleichen Wochentagen (Arbeitstag oder Wochenende).
-    func tonight(after day: DayContext, need: SleepNeed, calendar: Calendar) -> TonightPlan {
+    /// Plan für die Nacht nach `day`. Aufstehzeit: übliche Zeit an gleichen Wochentagen (Arbeitstag oder Wochenende),
+    /// oder der Wecker, wenn er höchstens vier Stunden daneben liegt.
+    func tonight(after day: DayContext, need: SleepNeed, alarm: WakeAlarm? = nil, calendar: Calendar) -> TonightPlan {
         let next = DayKey(number: day.number + 1), weekend = next.weekday > 5
         let recent = wakeTimes.suffix(28).filter { $0.day > day.number - 28 }
         let same = recent.filter { $0.isWeekend == weekend }.map(\.minutes)
         let usual = Maths.meanTimeOfDay(same.count >= 3 ? same : recent.map(\.minutes)) ?? 420
         let minute = Int(Self.round5(usual)) % 1440
-        let wake = calendar.date(from: DateComponents(year: next.year, month: next.month, day: next.day, hour: minute / 60, minute: minute % 60))
+        let rings = alarm.flatMap { (alarm: WakeAlarm) -> Date? in
+            let gap = abs(alarm.hour * 60 + alarm.minute - minute)
+            return min(gap, 1440 - gap) <= 240 ? alarm.occurrence(on: next, calendar: calendar) : nil
+        }
+        let wake = rings ?? calendar.date(from: DateComponents(year: next.year, month: next.month, day: next.day, hour: minute / 60, minute: minute % 60))
             ?? day.end.addingTimeInterval(usual * 60)
         let efficiency = efficiencies.stats(before: day.number + 1, window: 14).map { Maths.clamp($0.mean, 0.75, 1) }
         let latency = latencies.stats(before: day.number + 1, window: 14)?.mean ?? 0
@@ -132,6 +137,7 @@ struct SleepModel {
         if need.debt > 0 { reasons.append("+\(Text.duration(need.debt)) für dein Schlafdefizit") }
         if need.nap > 0 { reasons.append("−\(Text.duration(need.nap)) durch dein Nickerchen") }
         if inBedExtra > 0 { reasons.append("\(Text.duration(inBedExtra)) früher ins Bett für Einschlafen und Wachzeiten") }
+        if let rings { reasons.append("Aufstehen mit deinem Wecker um \(Text.time(rings, calendar))") }
         return TonightPlan(needMinutes: need.total, bedtime: wake.addingTimeInterval(-(need.total + inBedExtra) * 60), wakeTime: wake, reasons: reasons)
     }
 
