@@ -15,6 +15,7 @@ Eine iPhone- und Apple-Watch-App, die aus deinen Apple-Health-Daten jeden Tag Sc
 | Lichtstand fragen | beantwortet Fragen zu deinen Werten (Regeln auf dem Gerät, Apple Intelligence oder dein eigener Claude-Schlüssel) |
 | Apple Watch | Stand, Energie, Stress, Nacht, Training mit Puls und Sätzen, Wasser, Komplikationen |
 | Widgets | Home-Bildschirm und Sperrbildschirm, darunter die drei Ringe |
+| Zyklus (freiwillig) | Kalender für die Periode, geschätzte Spanne der nächsten, eigene Werte je Zyklushälfte. Nicht zur Verhütung geeignet |
 
 Wie jeder Wert entsteht, steht in [docs/BERECHNUNG.md](docs/BERECHNUNG.md), der Aufbau in [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
 
@@ -78,5 +79,5 @@ Die CI prüft bei jedem Pull Request Regeln, Rechenkern, Bau und Bedienung und l
 
 - Wetter (abschaltbar): [Open-Meteo](https://open-meteo.com/), CC BY 4.0. Übertragen wird nur ein auf etwa einen Kilometer gerundeter Standort. Denselben gerundeten Standort bekommt Apple, um den Ortsnamen zu liefern.
 - Lebensmittelsuche: [Open Food Facts](https://world.openfoodfacts.org/), ODbL. Übertragen wird nur der Suchbegriff oder Barcode.
-- Claude als Begleiter (nur mit eigenem Schlüssel und Zustimmung): Anthropic. Übertragen werden deine Fragen und die Werte, die die App vor der Zustimmung auflistet. Die App gibt deine Laborwerte nie an Claude. Was du selbst in den Chat schreibst, wird gesendet. In der Gerätesicherung deines iPhones sind die Laborwerte enthalten.
+- Claude als Begleiter (nur mit eigenem Schlüssel und Zustimmung): Anthropic. Übertragen werden deine Fragen und die Werte, die die App vor der Zustimmung auflistet. Die App gibt deine Laborwerte und Zyklusdaten nie an Claude weiter. Was du selbst in den Chat schreibst, wird gesendet. In der Gerätesicherung deines iPhones sind die Laborwerte enthalten.
 - Essen schätzen mit Claude (eigener Schlüssel, eigene Zustimmung): Anthropic. Übertragen wird deine Beschreibung oder dein Foto, verkleinert und ohne Ort und Aufnahmedaten. Beschreibungen schätzt auf Wunsch stattdessen das Modell von Apple auf dem iPhone, dann verlässt nichts das Gerät.

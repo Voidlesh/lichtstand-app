@@ -18,6 +18,7 @@ struct HeuteView: View {
                     if showsRings { DayRings(day: model.selectedDay, space: space) { openScore = $0 }.padding(.vertical, -Theme.Space.xs) }
                     LoadFailureNote()
                     content
+                    if model.selectedDay == .today, model.data.settings.cycle.onToday { ZyklusEinstieg() }
                     credit
                 }
                 .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.l)

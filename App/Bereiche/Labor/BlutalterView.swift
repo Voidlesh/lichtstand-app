@@ -76,10 +76,10 @@ struct BlutalterKarte: View {
     }
 
     private func check(_ day: DayKey, _ names: [String]) -> String {
-        let cause = names.isEmpty ? "Die neun Werte vom \(LaborFormat.day(day)) ergeben zusammen ein Ergebnis"
-            : "Am \(LaborFormat.day(day)) \(names.count == 1 ? "liegt ein Wert" : "liegen Werte"), die Lichtstand nachsehen lässt: \(names.joined(separator: ", ")). \(names.count == 1 ? "Er ist" : "Sie sind")"
-        return names.isEmpty ? "\(cause) außerhalb dessen, wofür die Formel gedacht ist. Prüfe Zahlen und Einheiten."
-            : "\(cause) weit außerhalb dessen, wofür die Formel gedacht ist. Prüfe Zahl und Einheit."
+        let date = LaborFormat.day(day), list = names.joined(separator: ", ")
+        if names.isEmpty { return "Die neun Werte vom \(date) ergeben zusammen ein Ergebnis außerhalb dessen, wofür die Formel gedacht ist. Prüfe Zahlen und Einheiten." }
+        return names.count == 1 ? "Am \(date) passt ein Wert nicht zur Formel: \(list). Prüfe Zahl und Einheit."
+            : "Am \(date) passen diese Werte nicht zur Formel: \(list). Prüfe Zahlen und Einheiten."
     }
 
     private func missing(_ day: DayKey, _ names: [String], _ inexact: [String]) -> String {

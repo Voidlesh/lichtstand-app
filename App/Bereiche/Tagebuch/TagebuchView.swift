@@ -81,6 +81,7 @@ struct TagebuchView: View {
             }
             .buttonStyle(.card)
             TagebuchGewicht(day: model.selectedDay, hint: $hint)
+            if model.data.settings.cycle.isOn { ZyklusZeile(day: model.selectedDay) }
             ForEach(model.data.tags.filter { $0.isActive && $0.isPinned }) { tag in TagebuchZeile(tag: tag, day: model.selectedDay) { editTag = tag } }
         }
         groups

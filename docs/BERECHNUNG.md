@@ -89,7 +89,7 @@ Kurve für HRV und Puls: z −2,5→2 · −1,5→17 · −0,75→37 · 0→58 �
 
 **Vorwerte der Streuung:** ln-HRV 0,18 · Puls 3 S/min · Atmung 0,6/min · Temperatur 0,25 °C. Die Datenlage gilt nach 30 Nächten als vollständig.
 
-**Grenzen:** Alkohol, Krankheit, Zyklus und ein anderer Sitz der Uhr verändern die Werte ebenfalls. Der Score erkennt die Abweichung, nicht den Grund.
+**Grenzen:** Alkohol, Krankheit, Zyklus und ein anderer Sitz der Uhr verändern die Werte ebenfalls. Der Score erkennt die Abweichung, nicht den Grund. Mit eingeschaltetem Zykluskalender erklärt die App solche Tage, rechnet sie aber nicht heraus.
 
 ## Belastung
 
@@ -262,6 +262,24 @@ Ist die jüngste vollständige Abnahme so auffällig, tritt keine ältere Zahl a
 Umgerechnet wird über die molaren Massen (g/mol): Glukose 180,156 · Cholesterin 386,65 · Kreatinin 113,12 · Harnstoff 60,055 · Harnsäure 168,11 · Bilirubin 584,66 · Hämoglobin je Kette 16 114,5 · 25-OH-Vitamin D 400,64 · B12 1355,37 · Folsäure 441,40 · T3 650,97 · T4 776,87 · Testosteron 288,42 · Östradiol 272,38 · Kortisol 362,46. Triglyzeride mit dem üblichen Faktor 88,5. Verglichen mit der [Tabelle von Labcorp](https://www.labcorp.com/resource/si-unit-conversion-table), Abweichung höchstens 0,3 %. HbA1c: `% = 0,09148 × mmol/mol + 2,152` [Q: [NGSP](https://ngsp.org/ifccngsp.asp)]. Insulin gibt es nur in mU/l, Lipoprotein(a) als Masse und als Teilchenzahl getrennt, weil es dafür keinen einheitlichen Faktor gibt. Die Bereiche in der App stammen allein aus dem Befund des Nutzers.
 
 **Verwechselte Einheit.** Jeder Wert wird mit dem letzten eigenen verglichen, ohne einen solchen mit der üblichen Größenordnung (`anchor`, weite Schwelle: Faktor 8). Passt eine andere Einheit viel besser, fragt die App; gesperrt wird nur, was außerhalb der Grenzen gegen Tippfehler liegt. Kleine Faktoren ohne früheren Wert (CRP 2 mg/dl als mg/l) lassen sich so nicht erkennen.
+
+## Zyklus
+
+Freiwillig. Gerechnet wird nur mit Kalendertagen. Alle Zahlen ohne **[Q]** sind eigene Festlegungen.
+
+1. **Periode:** Blutungstage mit höchstens 2 leeren Tagen dazwischen gehören zusammen. Der erste Tag beginnt eine Periode, außer der letzte Beginn liegt weniger als 15 Tage zurück. Zwischenblutung beginnt oder verlängert nie etwas.
+2. **Zyklus:** Beginn bis Tag vor dem nächsten Beginn, der letzte läuft noch.
+3. **Was zählt:** nicht länger als 60 Tage, nicht in oder vor einer Pause (Schwangerschaft, Stillzeit, hormonelle Verhütung), nicht älter als ein Jahr. Ab 4 übrigen gilt ein Zyklus ab dem 1,7-Fachen des Medians als vergessener Eintrag, wenn danach mindestens 3 bleiben. Gezählt werden die letzten 6.
+4. **Mitte:** Median, bei gerader Anzahl die Mitte der beiden mittleren, ,5 aufgerundet.
+5. **Spanne:** ab 3 gezählten Zyklen vom kürzesten bis zum längsten, mindestens aber Median ∓ 4 Tage bei 3, ∓ 3 bei 4 oder 5, ∓ 2 bei 6 Zyklen. Eigene Simulation unter der Annahme normalverteilter Zykluslängen einer Person: Bei einer Streuung von 2,5 Tagen trifft die Spanne in 80 bis 88 % der Fälle, bei 3,5 Tagen in 71 bis 75 %.
+6. **Keine Schätzung** ohne Periode, in einer Pause, nach einer Pause ohne neuen Beginn, mit weniger als 3 gezählten Zyklen, bei mehr als 9 Tagen Unterschied zwischen kürzestem und längstem, oder wenn der letzte Beginn sehr lange her ist (mehr als 60 Tage und mehr als 14 Tage über die Spanne hinaus).
+7. **Zyklustag:** Beginn = Tag 1, höchstens 60.
+8. **Hälften:** Tage der Periode heißen Periode. Sonst zählt der Abstand bis zum nächsten Beginn (beim laufenden Zyklus bis zur geschätzten Mitte): ab 18 Tagen erste Hälfte, 11 bis 17 ohne Angabe, 1 bis 10 zweite Hälfte. 17 Tage ist die obere 95-%-Grenze der zweiten Hälfte, 10 ihr Mittel minus eine Streuung [Q: Bull 2019]. Tage mit einem Periodeneintrag außerhalb einer Periode (zu früh nach dem letzten Beginn) bekommen keine Hälfte. Die Einteilung ist eine Schätzung.
+9. **Vergleich:** Handgelenktemperatur, Ruhepuls und HRV je abgeschlossenem gezählten Zyklus: Mittel der letzten 10 Tage minus Mittel der Tage ab 18 vor dem nächsten Beginn, mit mindestens 4 Werten je Seite. Gezeigt wird das Mittel ab 2 Zyklen. Unter 0,05 °C, 1 Schlag pro Minute oder 3 ms HRV heißt es „kaum Unterschied“. Passt ein Wert des Tages in der zweiten Hälfte dazu (Temperatur oder Ruhepuls über, HRV unter dem üblichen Bereich), erklärt eine Karte, dass es daran liegen kann.
+
+Quellen: Zykluslänge 29,3 ± 5,2 Tage, zweite Hälfte 12,4 ± 2,4 (95 %: 7 bis 17), Blutung 4,0 ± 1,5 ([Bull 2019](https://pubmed.ncbi.nlm.nih.gov/31482137/)) [Q]. Schwankungen über 7 Tage sind häufig ([Fehring 2006](https://pubmed.ncbi.nlm.nih.gov/16700687/)) [Q], üblich sind 24 bis 38 Tage ([Merck Manual](https://www.merckmanuals.com/professional/multimedia/table/normal-menstrual-parameters)) [Q]. Handgelenktemperatur in der zweiten Hälfte höher ([Shilaih 2018](https://pubmed.ncbi.nlm.nih.gov/29175999/)), Puls höher und HRV niedriger ([Studie mit 11.590 Personen](https://pubmed.ncbi.nlm.nih.gov/39715818/), Autoren arbeiten bei einem Wearable-Hersteller), wobei HRV nur schwach von der Phase abhängt ([Goodale 2019](https://pubmed.ncbi.nlm.nih.gov/30998226/)) [Q].
+
+**Grenzen:** Nicht zur Verhütung. Keine fruchtbaren Tage, kein Eisprung, keine Diagnose. Zyklen schwanken, die Schätzung kann daneben liegen.
 
 ## Einblicke aus dem Journal
 

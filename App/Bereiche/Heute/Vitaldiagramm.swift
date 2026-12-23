@@ -107,6 +107,7 @@ struct VitalDetailView: View {
                 VitalCard(vital: vital, color: color)
                 Text(vital.explanation).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                ZyklusHinweis(vitals: [vital], only: kind)
             } else {
                 EmptyNote(symbol: kind.symbol, title: "Keine Messung", text: "Die Apple Watch misst diesen Wert vor allem nachts. Trage sie im Schlaf.")
             }

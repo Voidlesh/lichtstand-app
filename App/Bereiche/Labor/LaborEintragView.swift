@@ -447,14 +447,17 @@ struct LaborEintragView: View {
         }
     }
 
+    /// Nur das große Blatt hat einen Entwurf; „Fehlende eintragen“ lässt ihn liegen.
+    private var ownsDraft: Bool { !model.data.settings.demoMode && fixedDay == nil && preset.isEmpty }
+
     private func keep() {
-        guard !model.data.settings.demoMode, fixedDay == nil else { return }
-        if filled.isEmpty { return }
+        guard ownsDraft else { return }
+        if filled.isEmpty { LaborEntwurf.clear(); return }
         LaborEntwurf(date: date, rows: filled.map { .init(id: $0.id, unit: $0.unit, text: $0.text, low: $0.lowText, high: $0.highText) }, added: added).save()
     }
 
     private func restore() {
-        guard drafts.isEmpty, fixedDay == nil, preset.isEmpty, !model.data.settings.demoMode, let saved = LaborEntwurf.load() else { return }
+        guard drafts.isEmpty, ownsDraft, let saved = LaborEntwurf.load() else { return }
         date = saved.date; dateTouched = true; added = saved.added
         for row in saved.rows {
             guard let marker = markers.first(where: { $0.id == row.id }) else { continue }
@@ -467,7 +470,7 @@ struct LaborEintragView: View {
     }
 
     private func close() {
-        if !model.data.settings.demoMode { LaborEntwurf.clear() }
+        if ownsDraft { LaborEntwurf.clear() }
         dismiss()
     }
 

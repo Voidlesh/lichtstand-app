@@ -46,6 +46,7 @@ public extension UserCollections {
             CollectionFile("messwerte", "Getränke und Gewicht", "localValues", \.localValues),
             CollectionFile("laborwerte", "Laborwerte", "labResults", \.labResults),
             CollectionFile("eigene-laborwerte", "Eigene Laborwerte", "labMarkers", \.labMarkers),
+            CollectionFile("zyklus", "Zyklus-Einträge", "cycle", \.cycle),
         ]
     }
 }

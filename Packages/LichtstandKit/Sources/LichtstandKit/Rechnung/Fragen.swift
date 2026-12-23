@@ -18,7 +18,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
             found.append(topic)
         }
         let sentence = " " + words.joined(separator: " ") + " "
-        if found.contains(.symptoms) || symptomPhrases.contains(where: { sentence.contains(" \($0) ") }) { return [.symptoms] }
+        if found.contains(.symptoms) || isEmergency(words) || (symptomPhrases + emergencyPhrases).contains(where: { sentence.contains(" \($0) ") }) { return [.symptoms] }
 
         if asksForBedtime(words, sentence) {
             found.removeAll { $0 == .sleep || $0 == .bedtime }
@@ -43,9 +43,12 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         let starts = ["blutwert", "blutbild", "blutbefund", "blutabnahme", "laborwert", "cholesterin", "triglycerid", "triglyzerid", "ferritin",
                       "kreatinin", "hamoglobin", "leberwert", "nierenwert", "entzundungswert", "leukozyt", "lymphozyt", "thrombozyt",
                       "kaliumwert", "eisenwert", "phenoage"].map(folded)
-        let exact: Set<String> = ["labor", "befund", "befunde", "befunds", "befundes", "ldl", "hdl", "hba1c", "crp", "tsh", "gpt", "got", "kalium", "eisen"]
+        let exact: Set<String> = ["labor", "befund", "befunde", "befunds", "befundes", "ldl", "hdl", "hba1c", "crp", "tsh", "gpt", "got"]
         let found = words(text)
-        if zip(found, found.dropFirst()).contains(where: { $0 == "vitamin" && $1 == "d" }) { return true }
+        // „Eisen in Linsen“ und „Eisen stemmen“ fragen nicht nach einem Befund.
+        let other = ["steck", "drin", "enthalt", "gegessen", "essen", "esse", "stemm", "lebensmittel", "ernahr", "mahlzeit", "train"].map(folded)
+        let nutrient = found.contains { $0 == "eisen" || $0 == "kalium" } || zip(found, found.dropFirst()).contains { $0 == "vitamin" && $1 == "d" }
+        if nutrient, !found.contains(where: { word in other.contains { word.hasPrefix($0) } }) { return true }
         return found.contains { word in exact.contains(word) || starts.contains { word.hasPrefix($0) } || word.hasSuffix("cholesterin") }
     }
 
@@ -53,7 +56,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
     public static func mentionsSuicide(_ text: String) -> Bool {
         let found = words(text), sentence = " " + found.joined(separator: " ") + " "
         if found.contains(where: { word in ["suizid", "selbstmord"].contains { word.contains($0) } }) { return true }
-        return ["nicht mehr leben", "mich umbringen", "das leben nehmen", "mein leben beenden", "mir etwas antun", "mir was antun"]
+        return ["nicht mehr leben", "mich umbringen", "mich umzubringen", "bringe mich um", "bring mich um", "will sterben", "ich mochte sterben", "sterben will", "sterben mochte", "lieber tot", "das leben nehmen", "mein leben beenden", "mir etwas antun", "mir was antun"]
             .contains { sentence.contains(" \(words($0).joined(separator: " ")) ") }
     }
 
@@ -96,7 +99,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
     }
 
     static let stems = list([
-        (.symptoms, "*schmerz =weh atemnot luftnot kurzatmig *ohnmacht *ohnmachtig bewusstlos schwindel schwindlig schwindelig herzrasen herzklopfen herzinfarkt herzanfall schlaganfall *stolper engegefuhl brustenge lahmung gelahmt fieber =krank erkaltet erkaltung verletzt notarzt notruf =taub *taubheit taubheitsgefuhl umgekippt"),
+        (.symptoms, "*schmerz =weh atemnot luftnot kurzatmig *ohnmacht *ohnmachtig bewusstlos schwindel schwindlig schwindelig herzrasen herzklopfen herzinfarkt herzanfall schlaganfall *stolper engegefuhl brustenge lahmung gelahmt fieber =krank erkaltet erkaltung verletzt notarzt notruf =taub *taubheit taubheitsgefuhl"),
         (.stages, "schlafphase *tiefschlaf =rem *kernschlaf *leichtschlaf *traumschlaf"),
         (.sleep, "*schlaf nacht aufgewacht wachgelegen nickerchen"),
         (.bedtime, "zubett bett schlafenszeit einschlafzeit"),
@@ -122,26 +125,34 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         (.insights, "journal tagebuch einblick alkohol =wein =bier zusammenhang gewohnheit rauch"),
     ])
     /// „Brust“ allein wäre auch Brusttraining.
-    private static let symptomPhrases = ["auf der brust", "in der brust", "auf meiner brust", "in meiner brust", "keine luft", "kaum luft", "schlecht luft",
-                                         "kaum atmen", "nicht atmen", "schwer atmen", "richtig atmen", "schwarz vor augen", "schwarz vor den augen",
-                                         "blut im stuhl", "blut im urin", "blut gespuckt", "blut gehustet", "gesicht hangt", "hangt schief",
-                                         "nicht sprechen", "nicht mehr sprechen", "blute stark", "blutet stark", "stark geblutet", "starke blutung"]
+    static let symptomPhrases = ["auf der brust", "in der brust", "auf meiner brust", "in meiner brust", "keine luft", "kaum luft", "schlecht luft"]
+    /// Notfälle, die als Wortteil oder Wendung zählen, in der Schreibweise von `words`.
+    static let emergencyParts = ["krampf", "kollab", "umgekippt", "umkipp", "taubheit", "schuttelfrost"]
+    static let emergencyPhrases = [
+        "kaum atmen", "nicht atmen", "schwer atmen", "nicht richtig atmen", "schwer luft", "schwarz vor augen", "schwarz vor den augen",
+        "blute stark", "blute sehr stark", "blute ganz stark", "blutet stark", "stark blute", "stark geblutet", "starke blutung", "starke blutungen",
+        "blute aus", "spucke blut", "spucke ich blut", "blut spucke", "blut gespuckt", "blut gehustet", "huste blut", "blut im stuhl", "blut im urin",
+        "schwarzer stuhl", "stuhl ist schwarz", "brustkorb druckt", "druckt im brustkorb", "druckt auf den brustkorb", "druck im brustkorb",
+        "brustkorb schmerzt", "nicht sprechen", "nicht mehr sprechen", "gesicht hangt", "hangt schief",
+    ]
+
+    /// Waden-, Bauch- und Unterleibskrämpfe sind kein Notfall, ein Krampfanfall oder „Krämpfe“ allein schon.
+    private static func isEmergency(_ words: [String]) -> Bool {
+        let harmless = ["waden", "unterleib", "bauch", "magen", "regelkr", "periodenkr", "menstruationskr"]
+        let elsewhere = words.contains { word in ["wade", "unterleib", "bauch", "bein"].contains { word.hasPrefix($0) } }
+        return words.contains { word in
+            if word == "taub" { return true }
+            if word.contains("krampf") {
+                if word.hasPrefix("krampfanf") { return true }
+                return !elsewhere && !harmless.contains { word.hasPrefix($0) }
+            }
+            return emergencyParts.contains { $0 != "krampf" && word.contains($0) }
+        }
+    }
     /// Zählen nur ohne genaueres Thema: „Kalorienziel“ und „Kaffee trinken“ sollen nicht zusätzlich Belastung und Wasser bringen.
     private static let weakStems = list([(.load, "ziel"), (.water, "trink getrunken")])
     private static let weekStems = list([(.week, "woche verandert veranderung vergleich trend")])
     private static let overviewPhrases = ["geht es mir", "geht s mir", "gehts mir", "mein tag", "mein heutiger tag", "uberblick", "ubersicht", "zusammenfass", "steh ich", "stehe ich", "sieht es aus", "mein stand", "guten morgen", "soll ich heute", "kann ich heute", "wichtig"]
-}
-
-/// Was bei Laborwerten vor allen anderen Antworten kommt.
-public enum BloodPriority: Sendable, Equatable { case suicide, symptoms, report }
-
-public extension QuestionTopic {
-    /// Beschwerden gehen jedem anderen Thema vor. `nil`: wie ohne Blutwerte weiterfragen.
-    static func bloodPriority(_ text: String) -> BloodPriority? {
-        if mentionsSuicide(text) { return .suicide }
-        if topics(in: text) == [.symptoms] { return .symptoms }
-        return mentionsBloodReport(text) ? .report : nil
-    }
 }
 
 public extension Briefing.Topic {

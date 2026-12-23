@@ -56,6 +56,7 @@ struct EinstellungenView: View {
         Section {
             NavigationLink { HealthEinstellungenView() } label: { FarbLabel("Apple Health", "heart.fill", Theme.food, detail: healthText) }
             NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Coach", "bubble.left.and.text.bubble.right.fill", Theme.sleep, detail: model.data.settings.coach.coachName) }
+            NavigationLink { ZyklusEinstellungenView() } label: { FarbLabel("Zyklus", "calendar", Theme.food, detail: model.data.settings.cycle.isOn ? "An" : "Aus") }
         }
         .listRowBackground(Theme.card)
     }
@@ -215,7 +216,7 @@ private struct DatenAbschnitt: View {
                 }
             if let message { Text(message).font(.footnote).foregroundStyle(Theme.textSoft) }
         } header: { Text("Export") } footer: {
-            Text(model.data.settings.demoMode ? "Im Demo-Modus gesperrt. Schalte ihn aus, um deine eigenen Daten zu sichern." : "Enthält alles, was du in Lichtstand eingetragen hast, und deine Einstellungen. Die Datei ist nicht verschlüsselt. Dein Claude-Schlüssel ist nie dabei.")
+            Text(exportNote)
         }
         .listRowBackground(Theme.card)
 
@@ -226,11 +227,25 @@ private struct DatenAbschnitt: View {
                 .alert("Alle eigenen Daten löschen?", isPresented: $asksToErase) {
                     Button("Löschen", role: .destructive, action: erase)
                     Button("Abbrechen", role: .cancel) { asksToErase = false }
-                } message: { Text("Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Laborwerte und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
+                } message: { Text("\(eraseList.dropLast(2)) und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
         } footer: {
             Text("Löscht alles, was Lichtstand gespeichert hat, auch den Claude-Schlüssel. Was in Apple Health steht, bleibt dort.")
         }
         .listRowBackground(Theme.card)
+    }
+
+    private var exportNote: String {
+        if model.data.settings.demoMode { return "Im Demo-Modus gesperrt. Schalte ihn aus, um deine eigenen Daten zu sichern." }
+        let note = "Enthält alles, was du in Lichtstand eingetragen hast, und deine Einstellungen. Die Datei ist nicht verschlüsselt. Dein Claude-Schlüssel ist nie dabei."
+        return hasPeriodData ? "\(note) \(ZyklusText.exportNote)" : note
+    }
+
+    /// Wartende Einträge liegen auch bei ausgeschaltetem Zyklus in Lichtstand.
+    private var hasPeriodData: Bool { model.data.settings.cycle.isOn || !model.userData.own.cycle.isEmpty }
+
+    private var eraseList: String {
+        let periods = hasPeriodData ? "Zyklus-Einträge, " : ""
+        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Laborwerte, \(periods)"
     }
 
     private func switchDemo(_ isOn: Bool) {

@@ -353,10 +353,10 @@ public struct LabDraft: Sendable, Hashable, Identifiable {
         // RDW gibt es auch in fl (RDW-SD), Lymphozyten auch als absolute Zahl. Beides ist hier nicht gemeint.
         if marker.id == "rdw", max(number.value, high ?? 0) > 25 { return .maybeFemtoliter }
         if marker.id == "lymphocytes", high.map({ $0 <= 10 }) ?? (number.value < 5) { return .maybeAbsolute }
-        if let units = swapped(number.value, last: last, chosen: chosen, others: others) { return .maybeUnit(units, canKeep: true) }
+        if number.bound == .exact, let units = swapped(number.value, last: last, chosen: chosen, others: others) { return .maybeUnit(units, canKeep: true) }
         guard let anchor = marker.anchor, low != nil || high != nil else { return nil }
         if let units = swapped(low, high, anchor: anchor, chosen: chosen, others: others) { return .maybeUnit(units, canKeep: true) }
-        if let top = [low, high].compactMap({ $0 }).max(), chosen.toBase(top) > anchor * 6 { return .rangeSuspicious }
+        if let top = [low, high].compactMap({ $0 }).max(), chosen.toBase(top) > anchor * 6 || chosen.toBase(top) < anchor / 6 { return .rangeSuspicious }
         return nil
     }
 

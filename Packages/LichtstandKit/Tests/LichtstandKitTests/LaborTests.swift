@@ -378,16 +378,21 @@ import Testing
                      "Meine Blutwerte sind schlecht und ich habe Brustschmerzen", "Mein LDL ist hoch und mein Arm fühlt sich taub an",
                      "Mein CRP ist hoch und ich bin umgekippt", "Laborwerte offen und ich kann nicht sprechen",
                      "Mein Hämoglobin ist niedrig und ich blute stark", "Cholesterin 300 und ich kann kaum atmen", "Bei meinem Blutbild wird mir schwarz vor Augen"] {
-            #expect(QuestionTopic.bloodPriority(text) == .symptoms, "\(text)")
+            #expect(QuestionTopic.priority(text, calendarOn: false) == .symptoms, "\(text)")
         }
-        #expect(QuestionTopic.bloodPriority("Meine Leberwerte sind schlecht und ich will nicht mehr leben") == .suicide)
-        #expect(QuestionTopic.bloodPriority("Was sagt mein Cholesterin?") == .report)
+        #expect(QuestionTopic.priority("Meine Leberwerte sind schlecht und ich will nicht mehr leben", calendarOn: false) == .suicide)
+        #expect(QuestionTopic.priority("Was sagt mein Cholesterin?", calendarOn: false) == .report)
         for text in ["Wie ist mein Blutdruck?", "Mein Blutzucker heute", "Ich habe einen Bluterguss", "Wie ist mein Befinden?", "Wie haben wir das befunden?"] {
-            #expect(QuestionTopic.bloodPriority(text) == nil, "\(text)")
+            #expect(QuestionTopic.priority(text, calendarOn: false) == nil, "\(text)")
         }
         for text in ["Meine Triglyzeride", "Leukozyten 12", "Mein Kalium", "Ist mein Eisen niedrig?", "Vitamin D 12", "GPT erhöht", "Was ist PhenoAge?"] {
             #expect(QuestionTopic.mentionsBloodReport(text), "\(text)")
         }
+    }
+
+    @Test func bereichWeitDarunterFragtNach() {
+        #expect(draft("ldl", "128", high: "11,6").issue(last: nil) == .rangeSuspicious)
+        #expect(draft("crp", "<0,6").issue(last: LabResult(markerID: "crp", day: lastDay, value: 6, unit: "mg/l")) == nil)
     }
 
     // MARK: Zahlenproben

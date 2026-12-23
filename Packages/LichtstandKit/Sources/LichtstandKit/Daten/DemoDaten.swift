@@ -180,15 +180,15 @@ private struct DemoMaker {
             segments.append(SleepSegment(start: t, end: end, stage: stage)); t = end
         }
         append(.awake, uniform(5, 14) + (b?.screen == true ? 8 : 0))
-        var cycle = 0
+        var phaseIndex = 0
         while t < p.wake {
-            let deepBase = [30.0, 24, 12, 4, 0, 0][min(cycle, 5)] * deepShare, remBase = [8.0, 18, 26, 32, 34, 30][min(cycle, 5)]
+            let deepBase = [30.0, 24, 12, 4, 0, 0][min(phaseIndex, 5)] * deepShare, remBase = [8.0, 18, 26, 32, 34, 30][min(phaseIndex, 5)]
             append(.core, uniform(14, 24))
             if deepBase > 0 { append(.deep, deepBase * uniform(0.75, 1.2)) }
             append(.core, uniform(16, 26))
             append(.rem, remBase * uniform(0.75, 1.2))
             if chance(b?.alcohol ?? 0 > 0 ? 0.75 : 0.4) { append(.awake, uniform(1, chance(0.3) ? 14 : 5)) }
-            cycle += 1
+            phaseIndex += 1
         }
         if let last = segments.last, last.stage == .awake { segments[segments.count - 1].stage = .core }
         r.sleep = SleepSession(id: id(), segments: segments)

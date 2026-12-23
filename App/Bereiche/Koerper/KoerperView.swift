@@ -53,6 +53,7 @@ struct KoerperView: View {
                     VertrauenKarte(report: report)
                     BiomarkerListe(report: report)
                     LaborAbschnitt()
+                    ZyklusEinstieg()
                     VerlaufListe()
                 }
                 .padding(.top, Theme.Space.l)
@@ -61,6 +62,7 @@ struct KoerperView: View {
             section {
                 PageTitle("Biologie", alignment: .center).padding(.bottom, Theme.Space.l)
                 withoutReport
+                ZyklusEinstieg()
             }
         }
     }

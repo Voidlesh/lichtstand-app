@@ -15,7 +15,7 @@ import SwiftUI
 /// Nur für den UI-Test (`-pruefansicht kanarie`).
 struct KanarienView: View {
     /// Eine weitere geschützte Datenart ist eine weitere Zeile.
-    private static let probes: [Kanarienprobe] = [.befund]
+    private static let probes: [Kanarienprobe] = [.befund, .periode]
     @Environment(AppModel.self) private var model
     @State private var result = "läuft"
 
