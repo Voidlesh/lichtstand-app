@@ -51,8 +51,6 @@ private struct UebungsListe<Row: View>: View {
         .safeAreaBar(edge: .top) {
             HStack(spacing: Theme.Space.s) { muscles; devices }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.l)
-                .padding(.bottom, typeSize.isAccessibilitySize ? Theme.Space.m : 0)
-                .background { if typeSize.isAccessibilitySize { fade } }
         }
         .onChange(of: model.data.customExercises, initial: true) { _, custom in search = ExerciseSearch(custom: custom) }
         // Neue Suche, neuer Anfang: Sonst stünde man mitten oder am Ende der Treffer.
@@ -60,11 +58,6 @@ private struct UebungsListe<Row: View>: View {
         .onChange(of: filter) { position.scrollTo(edge: .top) }
         .scrollDismissesKeyboard(.immediately)
         .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, Muskel, Gerät")
-    }
-
-    /// In sehr großer Schrift schiene die angeschnittene Zeile sonst fast hell unter den Filtern durch.
-    private var fade: some View {
-        LinearGradient(stops: [.init(color: Theme.page, location: 0.6), .init(color: Theme.page.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
     }
 
     /// Ohne Filter nach Buchstaben, mit Muskelfilter der Hauptmuskel zuerst. Jede Überschrift zählt nur ihren Abschnitt.
