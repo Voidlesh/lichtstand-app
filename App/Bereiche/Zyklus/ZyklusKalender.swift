@@ -182,7 +182,7 @@ struct ZyklusKreis: View {
             case .heavy: filled(1)
             case .unspecified:
                 Circle().fill(Theme.food)
-                Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.onAccent)
+                Image(systemName: "questionmark").font(.system(size: 15, weight: .heavy)).foregroundStyle(Theme.onAccent)
             case .spotting:
                 Circle().strokeBorder(Theme.food, lineWidth: 1)
                 Circle().fill(Theme.food).frame(width: 8, height: 8)

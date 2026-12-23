@@ -207,15 +207,26 @@ struct TagebuchMengenwahl: View {
 struct TagebuchBlatt<Content: View, Actions: View>: View {
     let title: String
     var detents: Set<PresentationDetent> = [.medium, .large]
+    /// Das Blatt wird so hoch wie sein Inhalt, bei sehr großer Schrift gilt `detents`.
+    var fitsContent = false
     @ViewBuilder let content: () -> Content
     @ViewBuilder let actions: () -> Actions
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var contentHeight: CGFloat = 0
+    @State private var barHeight: CGFloat = 0
+
+    private var activeDetents: Set<PresentationDetent> {
+        fitsContent && !typeSize.isAccessibilitySize && contentHeight > 0 ? [.height(contentHeight + barHeight)] : detents
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Theme.Space.xl, content: content).padding(Theme.Space.l).frame(maxWidth: .infinity)
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = $0 }
             }
+            .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { barHeight = $0 }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) {
@@ -226,6 +237,6 @@ struct TagebuchBlatt<Content: View, Actions: View>: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { dismiss() } } }
         }
-        .presentationDetents(detents)
+        .presentationDetents(activeDetents)
     }
 }

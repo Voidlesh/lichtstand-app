@@ -18,6 +18,23 @@ struct ZyklusFaelle: View {
         .navigationTitle("Zyklus-Zustände").navigationBarTitleDisplayMode(.inline)
     }
 
+    /// Was in der Liste oben keinen Platz im Bild hat: Kapsel in der Spanne, Kalender in der Pause, Leerkarte.
+    struct Weitere: View {
+        @State private var selected = DayKey.today
+
+        var body: some View {
+            ScrollView {
+                VStack(spacing: Theme.Space.m) {
+                    ZyklusKapsel(report: ZyklusFaelle.report([28, 28, 28], day: 28))
+                    ZyklusStandKarte(report: ZyklusFaelle.report(nil, day: 0))
+                    ZyklusKalender(report: ZyklusFaelle.report([28, 28, 28], day: 10, pauses: [CyclePause(start: DayKey.today.adding(-40), end: nil)]), selected: $selected)
+                }
+                .padding(Theme.Space.l)
+            }
+            .pageBackground()
+        }
+    }
+
     private static let comparison: [CycleReport.Comparison] = [
         .init(kind: .wristTemperature, difference: 0.3, cycles: 6), .init(kind: .restingHeartRate, difference: 2, cycles: 6),
         .init(kind: .hrv, difference: -5, cycles: 5),
@@ -31,7 +48,7 @@ struct ZyklusFaelle: View {
     }
 
     /// Beginne rückwärts aus den Längen (alt → neu) und dem Zyklustag heute. `nil` = gar keine Periode.
-    private static func report(_ lengths: [Int]?, day: Int, pauses: [CyclePause] = [], estimates: Bool = true) -> CycleReport {
+    fileprivate static func report(_ lengths: [Int]?, day: Int, pauses: [CyclePause] = [], estimates: Bool = true) -> CycleReport {
         var data = CycleData(pauses: pauses)
         if let lengths {
             var starts = [DayKey.today.adding(1 - day)]
