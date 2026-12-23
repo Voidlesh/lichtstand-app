@@ -8,7 +8,7 @@ struct WeckerKlingelt: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: Theme.Space.s) {
+            VStack(spacing: 4) {
                 if let outcome = wake.outcome { after(outcome) } else if case .ringing(let ticket) = wake.phase { ringing(ticket) }
             }
             .frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.s)
@@ -19,17 +19,17 @@ struct WeckerKlingelt: View {
     @ViewBuilder private func ringing(_ ticket: WakeTicket) -> some View {
         TimelineView(.everyMinute) { time in
             let now = wake.frozen ?? time.date
-            VStack(spacing: Theme.Space.s) {
+            VStack(spacing: 4) {
                 VStack(spacing: -2) {
-                    Text("Guten Morgen").font(.headline).foregroundStyle(Theme.text)
-                    Text(Format.time(now)).font(.figure(46)).foregroundStyle(Theme.sleep).lineLimit(1).minimumScaleFactor(0.7)
+                    Text("Guten Morgen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                    Text(Format.time(now)).font(.figure(36)).foregroundStyle(Theme.sleep).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .accessibilityElement(children: .combine)
                 Button { wake.confirm() } label: { Text("Ich bin wach").frame(maxWidth: .infinity) }
                     .mainButton().accessibilityHint("Schaltet auch den Wecker am iPhone aus.")
                 Button { wake.sleepOn() } label: {
                     Text(ticket.occurrence.timeIntervalSince(now) >= 120 ? "Bis \(Format.time(ticket.occurrence)) weiterschlafen" : "Stopp")
-                        .lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                        .font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
                 }
                 .softButton()
             }

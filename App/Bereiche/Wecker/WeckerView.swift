@@ -89,12 +89,12 @@ struct WeckerView: View {
                 WeckerZeile(symbol: "iphone", title: "iPhone", text: phone.text, color: phone.color) {
                     switch lage.status {
                     case .denied: SettingsButton()
-                    case .notArmed: Button("Noch einmal versuchen") { Task { await Wecker.shared.retry() } }.buttonStyle(.glass).controlSize(.large)
+                    case .notArmed: Button("Noch einmal versuchen") { Task { await Wecker.shared.retry() } }.buttonStyle(.glass).controlSize(.large).padding(.top, Theme.Space.xs)
                     default: EmptyView()
                     }
                 }
                 WeckerZeile(symbol: "applewatch", title: "Apple Watch", text: watch.text, color: watch.color) {
-                    if lage.watch != .ready, case .armed = lage.status {
+                    if lage.watch != .ready, lage.watch != .noWatch, case .armed = lage.status {
                         Text("Das iPhone klingelt trotzdem.").font(.footnote).foregroundStyle(Theme.textSoft)
                     }
                 }
@@ -133,7 +133,7 @@ struct WeckerView: View {
 
     private func explanation(_ alarm: WakeAlarm) -> some View {
         CardSection(title: "So weckt dich Lichtstand") {
-            step("figure.roll", "In den letzten \(alarm.windowMinutes) Minuten achtet die Uhr auf Bewegung. Im tiefen Schlaf bewegst du dich selten, deshalb ist das meist ein guter Moment.")
+            step("waveform.path", "In den letzten \(alarm.windowMinutes) Minuten achtet die Uhr auf Bewegung. Im tiefen Schlaf bewegst du dich selten, deshalb ist das meist ein guter Moment.")
             step("hand.tap.fill", "Tippe auf der Uhr auf „Ich bin wach“, dann bleibt das iPhone still. „Stopp“ hält nur die Uhr an.")
             step("applewatch", "Die Uhr stellt sich, wenn du Lichtstand dort öffnest. Nach einem Neustart der Uhr öffne es noch einmal.")
         }
@@ -171,7 +171,7 @@ private struct WeckerZeile<Extra: View>: View {
             }
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         }
-        .padding(.vertical, 6).rowCard()
+        .glassCard(padding: Theme.Space.m, radius: Theme.Radius.row)
     }
 }
 

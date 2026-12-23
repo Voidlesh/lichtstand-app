@@ -37,7 +37,7 @@ struct WeckerPage: View {
     @ViewBuilder private func state(_ alarm: WakeAlarm) -> some View {
         switch wake.phase {
         case .listening, .ringing:
-            line("figure.roll", "Achtet auf Bewegung", Theme.good)
+            line("waveform.path", "Achtet auf Bewegung", Theme.good)
             Button { wake.confirm() } label: { Text("Ich bin wach").frame(maxWidth: .infinity) }
                 .mainButton().accessibilityHint("Schaltet auch den Wecker am iPhone aus.")
         case .planned(let ticket) where wake.isBooked(ticket):

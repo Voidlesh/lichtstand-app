@@ -24,7 +24,7 @@ struct WeckerStellenSheet: View {
                         Text(daysText).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                     }
                     CardSection(title: "Weckfenster") {
-                        PillPicker(WakeAlarm.windows, selection: bind(\.windowMinutes)) { "\($0) Min." }
+                        PillPicker(WakeAlarm.windows, selection: bind(\.windowMinutes)) { "\($0) Min." }.clipped()
                         Text("Die Uhr darf dich ab \(WeckerLage.opens(alarm)) wecken.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                     }
                     Toggle(isOn: bind(\.snoozes)) {
@@ -52,7 +52,9 @@ struct WeckerStellenSheet: View {
             Button(action: save) { if isBusy { ProgressView().tint(Theme.onAccent) } else { Text("Wecker stellen") } }
                 .buttonStyle(.main).disabled(isBusy)
         }
-        .padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.s)
+        .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.xl).padding(.bottom, Theme.Space.s)
+        // Verdeckt, was darunter durchläuft.
+        .background { LinearGradient(stops: [.init(color: Theme.nightPage.opacity(0), location: 0), .init(color: Theme.nightPage, location: 0.3)], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false) }
     }
 
     private var daysText: String {
@@ -93,7 +95,7 @@ private struct WeckerTage: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 4) { ForEach(1...7, id: \.self) { day in button(day); if day < 7 { Spacer(minLength: 0) } } }
+            HStack(spacing: 0) { ForEach(1...7, id: \.self) { day in button(day); if day < 7 { Spacer(minLength: 0) } } }
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 HStack(spacing: Theme.Space.s) { ForEach(1...4, id: \.self, content: button) }
                 HStack(spacing: Theme.Space.s) { ForEach(5...7, id: \.self, content: button) }
