@@ -34,7 +34,13 @@ Aus Text oder Foto entsteht ein `MealEstimate`, von Claude (eigener Schlüssel, 
 
 ## Wecker
 
-Das iPhone ist die Absicherung: `PhoneAlarm.wanted` berechnet, welche AlarmKit-Wecker es geben soll, `Wecker` gleicht ab, erst stellen, dann absagen. Abgesagt wird ein Termin nur nach „Ich bin wach“ in der Uhr-App. Bis der Termin vorbei ist, hält ein wöchentlicher Ersatzwecker den Wochentag besetzt. Die Uhr folgt `WakeMachine`; `WeckerUhr` und `AlarmKitDienst` führen nur aus. Der Stand liegt zusätzlich in `wecker-stand.json`, weil iOS die App für die Uhr ohne Oberfläche weckt. Im Demo-Modus bleibt der echte Wecker gestellt. `-weckerprobe <zustand>` ersetzt AlarmKit im Simulator.
+Das iPhone ist die Absicherung. Der ganze Ablauf liegt im Rechenkern und ist dort mit nachgestellten Fehlern getestet: `PhoneWaker` gleicht die AlarmKit-Wecker mit `PhoneAlarm.wanted` ab, erst stellen, dann absagen. `WatchWaker` folgt auf der Uhr `WakeMachine`. `Wecker`, `AlarmKitDienst` und `WeckerUhr` verbinden sie nur mit iOS und watchOS.
+
+- **Absagen:** Ein Termin fällt nur nach „Ich bin wach“ in der Uhr-App weg. Die Bestätigung geht einmal als direkte Nachricht hinaus und wird nie nachgereicht. Das iPhone ignoriert sie, wenn sie älter als 15 Sekunden ist oder nicht zum Termin gehört, und stoppt nie einen schlummernden Wecker. Bleibt die Antwort aus, sagt die Uhr „unklar“, weil auch nur die Antwort fehlen kann.
+- **Ersatz:** Bis der bestätigte Termin vorbei ist, hält ein wöchentlicher Ersatzwecker den Wochentag besetzt.
+- **Texte:** Jede Stelle zeigt nur, was `WakeDisplay` (iPhone) und `WatchWakeDisplay` (Uhr) sagen. „Klingelt“ steht dort nur, wenn iOS alle Wecker führt und die App vorher nicht abläuft. Ein Test geht dafür alle Zustände durch.
+- **Stand:** Er liegt zusätzlich in `wecker-stand.json`, weil iOS die App für die Uhr ohne Oberfläche weckt. Im Demo-Modus bleibt der echte Wecker, wie er ist.
+- **Bilder:** `-weckerprobe <zustand>` ersetzt AlarmKit im Simulator, die Zustände stehen in `WeckerProbe`.
 
 ## Prüfen im Simulator
 

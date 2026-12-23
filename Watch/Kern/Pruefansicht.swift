@@ -9,7 +9,10 @@ enum Pruefansicht {
     enum Training: String { case auswahl, lauf, steuerung, beenden, satz, pause, uebungen, fertig, anstrengung }
 
     /// Zustände des Weckers, die sonst eine Nacht brauchen.
-    enum Wecker: String { case wecker, weckerleer, weckerproblem, weckerlauscht, weckerklingelt, weckeraus, weckeroffline }
+    enum Wecker: String {
+        case wecker, weckerleer, weckerproblem, weckerstumm, weckerstellt, weckerweit, weckerakku, weckereinmal
+        case weckerlauscht, weckerklingelt, weckerstopp, weckersendet, weckeraus, weckeroffline, weckernoch, weckerunklar, weckermorgen
+    }
 
     private static let name: String? = {
         #if !targetEnvironment(simulator)

@@ -20,7 +20,7 @@ struct WatchRootView: View {
             .alert("Hinweis", isPresented: noticeShown, actions: { Button("Verstanden") { clearNotice() } }, message: { Text(notice ?? "") })
     }
 
-    private var isWaking: Bool { if case .ringing = wake.phase { true } else { wake.outcome != nil } }
+    private var isWaking: Bool { if case .ringing = wake.phase { true } else { wake.showsOutcome } }
 
     @ViewBuilder private var content: some View {
         if isWaking { WeckerKlingelt() } else { pages }

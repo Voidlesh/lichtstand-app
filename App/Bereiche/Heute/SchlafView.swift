@@ -12,6 +12,7 @@ struct SchlafView: View {
         DetailPage(title: "Schlaf", look: .night, about: about) {
             if let sleep = model.selected?.sleep {
                 DetailHero(label: "Schlaf", value: sleep.score, ramp: .sleep, headline: sleep.headline, standing: sleep.standing)
+                alarm
                 VStack(spacing: Abstand.card) {
                     if let session = record?.sleep, session.segments.contains(where: { $0.stage != .inBed }) { Hypnogram(session: session) }
                     StageTiles(report: sleep)
@@ -22,15 +23,18 @@ struct SchlafView: View {
                 PartsSection(parts: sleep.parts, color: Theme.sleep)
             } else {
                 EmptyNote(symbol: "moon.zzz", title: "Keine Nacht aufgezeichnet", text: "Trage deine Apple Watch im Schlaf und schalte in der Health-App den Schlaffokus ein.")
+                alarm
             }
             if let naps = record?.naps, !naps.isEmpty { napSection(naps) }
             SleepBalanceSection(debt: model.selected?.sleep?.debtMinutes)
-            if model.selectedDay == .today { WeckerAbschnitt() }
             if model.selectedDay == .today { TonightSection(plan: model.selected?.sleep?.tonight) }
             TwoWeekSection(title: "Schlafwert, 14 Tage", ramp: .sleep, metric: .sleepScore, text: { "\(Format.number($0)) %" }) { $0.sleep?.score }
         }
         .sheet(isPresented: $showsNeed) { if let sleep = model.selected?.sleep { SleepNeedSheet(sleep: sleep) } }
     }
+
+    /// Weit oben: Die Uhr verweist für den Wecker hierher.
+    @ViewBuilder private var alarm: some View { if model.selectedDay == .today { WeckerAbschnitt() } }
 
     private var about: [String] {
         ["Der Wert fasst zusammen, wie gut deine Nacht zu deinem Bedarf gepasst hat. Welche Teile dabei wie stark zählen, steht auf der Seite als Anteil.",

@@ -1,3 +1,4 @@
+import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
@@ -21,7 +22,7 @@ struct WeckerAktivitaetAnsicht: View {
             IconRing("alarm.fill", color: Theme.sleep).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(fires == nil ? "Guten Morgen" : "Schlummern").font(.headline).foregroundStyle(Theme.text)
-                if let fires { Text("Klingelt wieder um \(Format.time(fires))").font(.subheadline).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.8) }
+                if let fires { Text(WakeText.snooze(until: fires)).font(.subheadline).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.8) }
             }
             Spacer(minLength: Theme.Space.s)
             if let fires { WeckerRestzeit(fires: fires).font(.figure(34)).foregroundStyle(Theme.sleep).minimumScaleFactor(0.6).frame(width: 100, alignment: .trailing) }

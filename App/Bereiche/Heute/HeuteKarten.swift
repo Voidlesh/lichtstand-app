@@ -290,14 +290,14 @@ struct VitalColumn: View {
     }
 }
 
-// MARK: Heutige Nacht
+// MARK: Heute Nacht
 
 struct TonightSection: View {
     let plan: TonightPlan?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Abstand.header) {
-            SectionHeader("Heutige Nacht")
+            SectionHeader("Heute Nacht")
             if let plan { card(plan) } else {
                 EmptyNote(symbol: "moon.zzz", title: "Noch keine Empfehlung", text: "Nach einer aufgezeichneten Nacht steht hier, wann du ins Bett gehen solltest.")
             }

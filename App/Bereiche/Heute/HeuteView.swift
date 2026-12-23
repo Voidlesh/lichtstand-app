@@ -15,6 +15,7 @@ struct HeuteView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Abstand.section) {
                     TodayHeader()
+                    WeckerWarnung()
                     if showsRings { DayRings(day: model.selectedDay, space: space) { openScore = $0 }.padding(.vertical, -Theme.Space.xs) }
                     LoadFailureNote()
                     content

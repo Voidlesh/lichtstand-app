@@ -8,18 +8,31 @@ final class WeckerTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
+    /// Bei „bereit“ die ganze Seite, sonst reicht der obere Teil.
     func testBilder() {
         continueAfterFailure = true
-        for state in ["bereit", "uhrfehlt", "uhrproblem", "abgelehnt", "fehler", "bestaetigt", "aus"] {
-            showScreens(["wecker"], pages: 3, prefix: "\(state)-", options: ["-weckerprobe", state])
+        for state in ["bereit", "leer", "uhroffen", "uhrfehlt", "uhrapp", "uhrproblem", "uhrerlaubnis", "uhrhaengt", "uhrfehler", "abgelehnt", "fehler", "bestaetigt", "einmalig", "wochenende", "ablauf", "aus"] {
+            showScreens(["wecker"], pages: state == "bereit" ? 3 : 1, prefix: "\(state)-", options: ["-weckerprobe", state])
         }
-        showScreens(["weckerStellen"], pages: 2)
-        showScreens(["schlaf"], pages: 5, prefix: "wecker-")
+        showScreens(["wecker", "weckerStellen"], pages: 2, prefix: "demo-")
+        showScreens(["weckerStellen"], pages: 2, options: ["-weckerprobe", "bereit"])
+    }
+
+    /// Schlafseite, Einstellungen und Übersicht müssen dasselbe sagen wie die Wecker-Seite.
+    func testAndereSeiten() {
+        continueAfterFailure = true
+        for state in ["bereit", "uhroffen", "abgelehnt", "fehler", "wochenende", "ablauf", "leer"] {
+            showScreens(["schlaf", "einstellungen"], pages: 1, prefix: "\(state)-", options: ["-weckerprobe", state])
+        }
+        for state in ["abgelehnt", "fehler", "ablauf"] { showScreens(["heute"], pages: 1, prefix: "\(state)-", options: ["-weckerprobe", state]) }
+        showScreens(["schlaf"], pages: 4, prefix: "demo-")
     }
 
     func testGrosseSchrift() {
         continueAfterFailure = true
-        showScreens(["wecker", "weckerStellen"], pages: 4, prefix: "gross-", options: Self.large)
+        for state in ["bereit", "abgelehnt"] { showScreens(["wecker"], pages: 4, prefix: "gross-\(state)-", options: Self.large + ["-weckerprobe", state]) }
+        showScreens(["weckerStellen"], pages: 4, prefix: "gross-", options: Self.large + ["-weckerprobe", "bereit"])
+        showScreens(["heute", "schlaf", "einstellungen"], pages: 2, prefix: "gross-abgelehnt-", options: Self.large + ["-weckerprobe", "abgelehnt"])
     }
 
     func testStellenAendernAusschalten() {
@@ -29,16 +42,19 @@ final class WeckerTests: XCTestCase {
         user.tap("Wecker stellen")
         user.app.pickerWheels.firstMatch.adjust(toPickerWheelValue: "06")
         user.tap("Samstag")
-        user.expect("Mo, Di, Mi, Do, Fr, Sa")
+        user.expect("Mo bis Sa")
         user.photograph("wecker-stellen-entwurf", in: self)
         confirm(user)
-        user.expect("Klingelt spätestens um 06:00")
+        expectRinging(user, "06:00")
         user.photograph("wecker-gestellt", in: self)
 
         user.tap("Ändern")
         user.tap("Samstag")
         confirm(user)
         user.expect("Mo bis Fr")
+        user.tap("Erklärung")
+        user.photograph("wecker-info", in: self)
+        user.app.swipeDown(velocity: .fast)
 
         user.app.switches["Wecker"].firstMatch.tap()
         XCTAssertTrue(user.element("Klingelt spätestens").waitForNonExistence(timeout: 8), "Der Wecker bleibt an")
@@ -57,30 +73,61 @@ final class WeckerTests: XCTestCase {
         user.expect("Noch kein Wecker")
     }
 
-    /// Nimmt iOS die Änderung nicht an, gilt der alte Wecker weiter.
+    /// Nimmt iOS die Änderung nicht an, gilt der alte Wecker weiter. Gibt es keinen, sagt die App auch das.
     func testFehler() {
         let user = openFresh("fehler")
         user.tap("Wecker stellen")
+        user.app.pickerWheels.firstMatch.adjust(toPickerWheelValue: "06")
+        confirm(user, closes: false)
+        user.expect("Es ist kein Wecker gestellt")
+        user.photograph("wecker-nicht-angenommen-erster", in: self)
+        user.app.pickerWheels.firstMatch.adjust(toPickerWheelValue: "07")
         confirm(user)
-        user.expect("Klingelt spätestens um 07:00")
+        expectRinging(user, "07:00")
         user.tap("Ändern")
         user.app.pickerWheels.firstMatch.adjust(toPickerWheelValue: "06")
         confirm(user, closes: false)
-        user.expect("Dein bisheriger Wecker gilt weiter")
+        user.expect("Dein bisheriger Wecker um 07:00 gilt weiter")
         user.photograph("wecker-nicht-angenommen", in: self)
         user.tap("Schließen")
-        user.expect("Klingelt spätestens um 07:00")
+        expectRinging(user, "07:00")
+    }
+
+    /// Neues iPhone aus der Sicherung: Der Wecker ist an, aber iOS führt ihn nicht. Die App sagt es von sich aus und stellt ihn auf Knopfdruck.
+    func testAusfallNachNeustart() {
+        let first = openFresh("uhrfehlt")
+        first.tap("Wecker stellen")
+        confirm(first)
+        expectRinging(first, "07:00")
+        first.app.terminate()
+
+        let user = Bediener(keepsData: true, options: ["-weckerprobe", "unbekannt"])
+        user.expect("Dein Wecker ist nicht gestellt", timeout: 20)
+        user.photograph("wecker-hinweis", in: self)
+        user.tap("Verstanden")
+        user.expect("Dein Wecker ist nicht gestellt")
+        user.photograph("wecker-uebersicht-ausfall", in: self)
+        user.tap("Noch einmal stellen")
+        XCTAssertTrue(user.element("Dein Wecker ist nicht gestellt").waitForNonExistence(timeout: 8), "Der Ausfall bleibt stehen")
+        user.tap("Einstellungen"); user.tap("Wecker")
+        expectRinging(user, "07:00")
     }
 
     func testDemo() {
         let user = Bediener("wecker")
-        user.expect("Klingelt spätestens")
+        user.expect("Nur ein Beispiel. Er klingelt nicht")
+        user.expect("Du siehst ein Beispiel, es klingelt nicht")
+        XCTAssertFalse(user.element("Klingelt spätestens").exists, "Der Beispielwecker verspricht zu klingeln")
         user.tap("Ändern")
         user.app.pickerWheels.firstMatch.adjust(toPickerWheelValue: "05")
         confirm(user)
-        user.expect("Klingelt spätestens um 05:")
-        let hint = user.element("Er klingelt nicht")
-        XCTAssertTrue(hint.exists || user.scroll(to: hint), "Der Hinweis auf den Beispielwecker fehlt")
+        user.expect("05:")
+        XCTAssertFalse(user.element("Klingelt spätestens").exists, "Der Beispielwecker verspricht zu klingeln")
+    }
+
+    private func expectRinging(_ user: Bediener, _ time: String, file: StaticString = #filePath, line: UInt = #line) {
+        let match = user.app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Klingelt spätestens", "um \(time)")).firstMatch
+        XCTAssertTrue(match.waitForExistence(timeout: 8), "„Klingelt spätestens … um \(time)“ erscheint nicht", file: file, line: line)
     }
 
     private func openFresh(_ state: String) -> Bediener {

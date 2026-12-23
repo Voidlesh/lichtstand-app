@@ -3,9 +3,13 @@ import Foundation
 import LichtstandKit
 
 /// Nur im Debug-Build und nur im Simulator: ersetzt AlarmKit, das dort nicht zuverlässig ist. Start: `-weckerprobe bereit`
+/// Zusammen mit `-pruefansicht` zeigt sie den Zustand wie bei einem echten Wecker, ohne sie steht dort der Demo-Modus.
 @MainActor
-final class WeckerProbe: WeckerDienst {
-    enum Zustand: String { case bereit, uhrfehlt, uhrproblem, abgelehnt, fehler, bestaetigt, aus }
+final class WeckerProbe: AlarmService {
+    enum Zustand: String {
+        case bereit, uhroffen, uhrfehlt, uhrapp, uhrproblem, uhrerlaubnis, uhrhaengt, uhrfehler
+        case abgelehnt, unbekannt, fehler, bestaetigt, einmalig, wochenende, ablauf, aus, leer
+    }
 
     static let current: WeckerProbe? = {
         if let state = Pruefansicht.alarmProbe.flatMap(Zustand.init) { return WeckerProbe(state) }
@@ -15,10 +19,16 @@ final class WeckerProbe: WeckerDienst {
     private struct Refused: LocalizedError { var errorDescription: String? { "Probe lehnt ab" } }
     let state: Zustand
     private var alarms: [UUID: PhoneAlarm.State] = [:]
-    private init(_ state: Zustand) { self.state = state }
+    private(set) var permission: AlarmPermission
+    private init(_ state: Zustand) {
+        self.state = state
+        permission = state == .abgelehnt ? .denied : state == .unbekannt ? .unknown : .allowed
+    }
 
-    var permission: WeckerErlaubnis { state == .abgelehnt ? .denied : .allowed }
-    func requestPermission() async throws -> WeckerErlaubnis { permission }
+    func requestPermission() async throws -> AlarmPermission {
+        if permission == .unknown { permission = .allowed }
+        return permission
+    }
     func existing() throws -> [UUID: PhoneAlarm.State] { alarms }
     /// `fehler`: nimmt nur 07:00 an, damit ein bestehender Wecker sich nicht mehr ändern lässt.
     func schedule(_ alarm: PhoneAlarm) async throws {
@@ -26,23 +36,47 @@ final class WeckerProbe: WeckerDienst {
         alarms[alarm.id] = .scheduled
     }
     func cancel(_ id: UUID) throws { alarms[id] = nil }
-    func stop(_ id: UUID) throws { if alarms[id] == .busy { alarms[id] = .scheduled } }
-    func observe(_ onChange: @escaping @MainActor () async -> Void) {}
+    func stop(_ id: UUID) throws {}
 
     var watch: WatchStatus {
-        switch state { case .uhrfehlt: .noWatch; case .uhrproblem: .problem(.backgroundOff); default: .ready }
+        switch state {
+        case .uhroffen: .notOpened
+        case .uhrfehlt: .noWatch
+        case .uhrapp: .appMissing
+        case .uhrproblem: .problem(.backgroundOff)
+        case .uhrerlaubnis: .problem(.notApproved)
+        case .uhrhaengt: .problem(.stuck)
+        case .uhrfehler: .problem(.other)
+        case .wochenende: .problem(.tooFar)
+        default: .ready
+        }
     }
 
-    /// Was die Seite für den Beispielwecker zeigen soll.
-    func show(_ alarm: WakeAlarm, now: Date) -> (alarm: WakeAlarm, status: WakeStatus) {
-        if state == .aus { return (alarm.turnedOff(at: now), .off) }
-        guard let next = alarm.next(after: now) else { return (alarm, .off) }
+    /// Zustand für ein Bild, dazu die Uhrzeit, zu der er im Betrieb vorkommt.
+    func show(_ sample: WakeAlarm) -> (display: WakeDisplay, clock: Date?) {
+        let now = Date()
+        var alarm = sample, clock: Date?, status = WakeStatus.off, expiry: Date?
         switch state {
-        case .abgelehnt: return (alarm, .denied)
-        case .fehler: return (alarm, .notArmed)
-        case .bestaetigt: return (alarm, .confirmed(next, next: alarm.next(after: next)))
-        default: return (alarm, .armed(next: next))
+        case .leer: alarm = WakeAlarm()
+        case .aus: alarm = alarm.turnedOff(at: now)
+        case .einmalig: alarm.weekdays = []; alarm = alarm.armed(at: now)
+        case .wochenende:
+            alarm.weekdays = Array(1...5)
+            let friday = (0...6).map { DayKey(now).adding($0) }.first { $0.weekday == 5 } ?? DayKey(now)
+            clock = Calendar.current.date(bySettingHour: 21, minute: 0, second: 0, of: friday.start())
+        case .bestaetigt: clock = alarm.next(after: now)?.addingTimeInterval(-12 * 60)
+        default: break
         }
+        if let next = alarm.next(after: clock ?? now) {
+            switch state {
+            case .abgelehnt: status = .denied
+            case .fehler, .unbekannt: status = .notArmed
+            case .bestaetigt: status = .confirmed(next, next: alarm.next(after: next))
+            default: status = .armed(next: next)
+            }
+            if state == .ablauf { expiry = next.addingTimeInterval(-3600) }
+        }
+        return (WakeDisplay(alarm: alarm, status: status, watch: watch, expiry: expiry), clock)
     }
 }
 #endif

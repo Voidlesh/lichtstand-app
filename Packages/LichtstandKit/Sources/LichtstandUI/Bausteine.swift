@@ -149,24 +149,38 @@ public struct StandingLabel: View {
 
 /// Wischbare Reihe von Kapseln, eine davon hell gewählt.
 public struct PillPicker<Item: Hashable>: View {
-    let items: [Item], name: (Item) -> String
+    let items: [Item], wraps: Bool, name: (Item) -> String
     @Binding var selection: Item
-    public init(_ items: [Item], selection: Binding<Item>, name: @escaping (Item) -> String) { self.items = items; self._selection = selection; self.name = name }
+    /// `wraps`: Reicht die Breite nicht, stehen die Kapseln in zwei Reihen, statt seitlich zu laufen.
+    public init(_ items: [Item], selection: Binding<Item>, wraps: Bool = false, name: @escaping (Item) -> String) {
+        self.items = items; self._selection = selection; self.wraps = wraps; self.name = name
+    }
     public var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: Theme.Space.s) {
-                ForEach(items, id: \.self) { item in
-                    let isSelected = item == selection
-                    Button { withAnimation(.smooth(duration: 0.25)) { selection = item } } label: {
-                        Text(name(item)).font(.footnote.weight(.semibold)).foregroundStyle(isSelected ? Theme.onAccent : Theme.textSoft)
-                            .padding(.horizontal, 14).frame(minHeight: 33).background(isSelected ? Theme.selected : Theme.card, in: .capsule)
-                            .frame(minHeight: 44).contentShape(.rect)
-                    }
-                    .buttonStyle(.plain).accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        Group {
+            if wraps {
+                ViewThatFits(in: .horizontal) {
+                    row(items).fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 0) { row(Array(items.prefix((items.count + 1) / 2))); row(Array(items.suffix(items.count / 2))) }
                 }
+            } else {
+                ScrollView(.horizontal) { row(items) }.scrollIndicators(.hidden).scrollClipDisabled()
             }
         }
-        .scrollIndicators(.hidden).scrollClipDisabled().sensoryFeedback(.selection, trigger: selection)
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+
+    private func row(_ items: [Item]) -> some View {
+        HStack(spacing: Theme.Space.s) {
+            ForEach(items, id: \.self) { item in
+                let isSelected = item == selection
+                Button { withAnimation(.smooth(duration: 0.25)) { selection = item } } label: {
+                    Text(name(item)).font(.footnote.weight(.semibold)).foregroundStyle(isSelected ? Theme.onAccent : Theme.textSoft)
+                        .padding(.horizontal, 14).frame(minHeight: 33).background(isSelected ? Theme.selected : Theme.card, in: .capsule)
+                        .frame(minHeight: 44).contentShape(.rect)
+                }
+                .buttonStyle(.plain).accessibilityAddTraits(isSelected ? [.isSelected] : [])
+            }
+        }
     }
 }
 
@@ -321,5 +335,11 @@ public enum Format {
         let parts = Calendar.current.dateComponents([.hour, .minute], from: d)
         return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
     }
+}
+
+// MARK: Wecker
+
+public extension WakeTone {
+    var color: Color { switch self { case .good: Theme.good; case .soft: Theme.textSoft; case .hint: Theme.load; case .warn: Theme.attention } }
 }
 #endif

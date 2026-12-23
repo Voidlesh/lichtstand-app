@@ -16,16 +16,19 @@ struct WeckerStellenSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Abstand.section) {
+                    if let demo = model.wecker.display.demo(now: Date()) { WeckerText(demo.text).font(.subheadline).foregroundStyle(demo.tone.color).fixedSize(horizontal: false, vertical: true) }
                     DatePicker("Weckzeit", selection: time, displayedComponents: .hourAndMinute)
                         .datePickerStyle(.wheel).labelsHidden().environment(\.locale, HeuteText.locale)
-                        .frame(maxWidth: .infinity).glassCard(padding: Theme.Space.s)
+                        .frame(maxWidth: .infinity).frame(height: 150).clipped().glassCard(padding: Theme.Space.s)
                     CardSection(title: "Tage") {
                         WeckerTage(selection: bind(\.weekdays))
                         Text(daysText).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                     }
-                    CardSection(title: "Weckfenster") {
-                        PillPicker(WakeAlarm.windows, selection: bind(\.windowMinutes)) { "\($0) Min." }.clipped()
-                        Text("Die Uhr darf dich ab \(WeckerLage.opens(alarm)) wecken.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                    if model.wecker.display.hasWatch {
+                        CardSection(title: "Weckfenster") {
+                            PillPicker(WakeAlarm.windows, selection: bind(\.windowMinutes), wraps: true) { "\($0) Min." }
+                            Text("Die Uhr darf dich ab \(WakeText.opens(alarm)) wecken.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     Toggle(isOn: bind(\.snoozes)) {
                         VStack(alignment: .leading, spacing: 2) {

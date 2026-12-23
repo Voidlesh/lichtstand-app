@@ -13,7 +13,7 @@ for want in sys.argv[2:]:
     for name,udid in names:
         if want in name: print(udid); raise SystemExit
 raise SystemExit('Kein passender Watch-Simulator: '+', '.join(sys.argv[2:]))" "$min" "$@"; }
-fail=0
+fail=0; schrift=()
 # Aufruf: fotografiere <Gerät> <Namensanfang> <Seite> …
 fotografiere() {
   watch=$1; prefix=$2; shift 2
@@ -22,7 +22,7 @@ fotografiere() {
   for page in "$@"; do
     [[ $page == "$nur"* ]] || continue
     xcrun simctl terminate "$watch" "$id" >/dev/null 2>&1
-    xcrun simctl launch "$watch" "$id" -pruefansicht "$page" -AppleLanguages '(de)' -AppleLocale de_DE >/dev/null || { echo "START FEHLGESCHLAGEN: $page"; fail=1; }
+    xcrun simctl launch "$watch" "$id" -pruefansicht "$page" -AppleLanguages '(de)' -AppleLocale de_DE ${schrift[@]+"${schrift[@]}"} >/dev/null || { echo "START FEHLGESCHLAGEN: $page"; fail=1; }
     sleep 5
     xcrun simctl io "$watch" screenshot "$out/$prefix-$page.png" >/dev/null 2>&1
     running=$(xcrun simctl spawn "$watch" launchctl list)      # erst sammeln: grep -q schließt die Leitung zu früh, das zählte als Absturz
@@ -30,10 +30,14 @@ fotografiere() {
   done
   xcrun simctl shutdown "$watch"      # sonst bremst sie den iPhone-Simulator aus
 }
+wecker=(wecker weckerleer weckerproblem weckerstumm weckerstellt weckerweit weckerakku weckereinmal weckerlauscht weckerklingelt weckerstopp weckersendet weckeraus weckeroffline weckernoch weckerunklar weckermorgen)
 normal=$(suche 'Series 11 (42mm)' 'Series 10 (42mm)' 'Series 11' 'Series 10' 'Apple Watch') || exit 1
 fotografiere "$normal" watch leer stand beispiel energie stress nacht training wasser auswahl lauf steuerung beenden satz pause uebungen fertig anstrengung \
-  wecker weckerleer weckerproblem weckerlauscht weckerklingelt weckeraus weckeroffline
+  "${wecker[@]}"
 # Die kleinste Uhr nur auf den dichten Seiten
 if klein=$(suche '(40mm)' '(41mm)'); then fotografiere "$klein" watch-klein stand stress nacht wasser lauf steuerung satz pause anstrengung \
-  wecker weckerleer weckerproblem weckerlauscht weckerklingelt weckeraus weckeroffline; fi
+  "${wecker[@]}"; fi
+# Große Schrift nur für den Wecker: Ihn liest man im Halbschlaf.
+schrift=(-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM)
+fotografiere "$normal" watch-gross wecker weckerproblem weckerklingelt weckerunklar
 exit $fail

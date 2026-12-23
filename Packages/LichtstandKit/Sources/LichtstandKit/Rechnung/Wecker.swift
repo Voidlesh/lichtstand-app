@@ -9,8 +9,7 @@ public struct AcceptedWake: Codable, Hashable, Sendable {
 /// Ein Wecker beim System. Aus `wanted` und `changes` folgt, was gestellt und was abgesagt wird.
 public struct PhoneAlarm: Hashable, Sendable, Identifiable {
     public enum Rule: Hashable, Sendable { case weekly(Int), once(DayKey), fixed(Date) }
-    /// `busy`: klingelt, schlummert oder angehalten.
-    public enum State: Sendable { case scheduled, busy }
+    public enum State: Sendable { case scheduled, ringing, snoozing }
     public let hour: Int, minute: Int, snoozes: Bool, rule: Rule
 
     public init(hour: Int, minute: Int, snoozes: Bool, rule: Rule) { self.hour = hour; self.minute = minute; self.snoozes = snoozes; self.rule = rule }
@@ -38,25 +37,26 @@ public struct PhoneAlarm: Hashable, Sendable, Identifiable {
         return UUID(uuid: (b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]))
     }
 
-    /// Welche Wecker das iPhone haben soll.
-    public static func wanted(_ alarm: WakeAlarm, confirmed: AcceptedWake?, now: Date, calendar: Calendar = .current) -> [PhoneAlarm] {
+    /// Welche Wecker das iPhone haben soll. `existing`: was es schon hat.
+    public static func wanted(_ alarm: WakeAlarm, confirmed: AcceptedWake?, now: Date, existing: [UUID: State] = [:], calendar: Calendar = .current) -> [PhoneAlarm] {
         guard alarm.isOn else { return [] }
         // Der bestätigte Termin und sein Tag, solange er bevorsteht.
         let done = confirmed.flatMap { $0.occurrence > now ? $0 : nil }
         let doneDay = done.flatMap { alarm.day(ringingAt: $0.occurrence, calendar: calendar) }
-        func isDone(_ date: Date) -> Bool { done.map { abs($0.occurrence.timeIntervalSince(date)) <= 60 } ?? false }
-        func make(_ rule: Rule) -> PhoneAlarm { PhoneAlarm(hour: alarm.hour, minute: alarm.minute, snoozes: alarm.snoozes, rule: rule) }
 
+        // Wird ein Termin erst kurz vorher gestellt, kommt ein Wecker mit festem Zeitpunkt dazu. Er bleibt, bis er geklingelt hat.
         var near: PhoneAlarm?
-        if let first = alarm.next(after: alarm.changed, calendar: calendar), first > now, first.timeIntervalSince(alarm.changed) < nearSeconds, !isDone(first) {
-            near = make(.fixed(first))
+        if let next = alarm.next(after: now, calendar: calendar), next.timeIntervalSince(now) < nearSeconds,
+           done.map({ abs($0.occurrence.timeIntervalSince(next)) > 60 }) ?? true {
+            let both = ringers(alarm, at: next, calendar: calendar)
+            if let usual = both.first, let fixed = both.last, existing[fixed.id] != nil || existing[usual.id] == nil { near = fixed }
         }
         if alarm.weekdays.isEmpty {
-            guard let day = alarm.onceDay, let next = alarm.next(after: now, calendar: calendar), !isDone(next) else { return [] }
-            return [near ?? make(.once(day))]
+            guard let day = alarm.onceDay, alarm.next(after: now, calendar: calendar) != nil, doneDay == nil else { return [] }
+            return [near ?? make(alarm, .once(day))]
         }
         var result = alarm.weekdays.map { day -> PhoneAlarm in
-            guard let done, day == doneDay?.weekday else { return make(.weekly(day)) }
+            guard let done, day == doneDay?.weekday else { return make(alarm, .weekly(day)) }
             // Ersatz: Diese Uhrzeit ist gerade vorbei, er klingelt also erst in einer Woche. So bleibt der Wochentag besetzt,
             // auch wenn die App nie wieder läuft.
             let earlier = done.accepted.addingTimeInterval(-120), time = calendar.dateComponents([.hour, .minute], from: earlier)
@@ -66,6 +66,14 @@ public struct PhoneAlarm: Hashable, Sendable, Identifiable {
         if let near { result.append(near) }
         return result
     }
+
+    /// Alle Wecker, die zu diesem Termin klingeln würden: zuerst der übliche, zuletzt der mit festem Zeitpunkt.
+    public static func ringers(_ alarm: WakeAlarm, at date: Date, calendar: Calendar = .current) -> [PhoneAlarm] {
+        guard let day = alarm.day(ringingAt: date, calendar: calendar) else { return [] }
+        return [make(alarm, alarm.weekdays.isEmpty ? .once(day) : .weekly(day.weekday)), make(alarm, .fixed(date))]
+    }
+
+    private static func make(_ alarm: WakeAlarm, _ rule: Rule) -> PhoneAlarm { PhoneAlarm(hour: alarm.hour, minute: alarm.minute, snoozes: alarm.snoozes, rule: rule) }
 
     /// Fehlende zuerst stellen, erst danach Überzählige absagen. Was klingelt oder schlummert, bleibt, außer der Nutzer schaltet aus.
     public static func changes(wanted: [PhoneAlarm], existing: [UUID: State], includingBusy: Bool) -> (add: [PhoneAlarm], remove: [UUID]) {
@@ -80,19 +88,22 @@ public enum WakeStatus: Equatable, Sendable { case off, armed(next: Date), confi
 public enum WatchStatus: Equatable, Sendable { case ready, notOpened, problem(WatchReadiness.Problem), noWatch, appMissing }
 
 public enum WakeRules {
+    /// Älter darf eine Bestätigung nicht sein. Danach schläft der Nutzer vielleicht schon im Vertrauen darauf weiter, dass es klingelt.
+    static let freshSeconds = 15.0
+
     /// Was eine Bestätigung der Uhr am iPhone bewirken darf.
     public static func verdict(_ c: WakeConfirmation, alarm: WakeAlarm, now: Date, calendar: Calendar = .current) -> WakeVerdict {
-        guard alarm.isOn, c.at >= alarm.changed, alarm.day(ringingAt: c.occurrence, calendar: calendar) != nil else { return .ignore }
+        guard alarm.isOn, c.at >= alarm.changed, abs(now.timeIntervalSince(c.at)) <= freshSeconds, alarm.day(ringingAt: c.occurrence, calendar: calendar) != nil else { return .ignore }
         let past = now.timeIntervalSince(c.occurrence)
         if past >= -1800, past < 0 { return .cancelNext(c.occurrence) }
         return past >= 0 && past <= 600 ? .stopRinging(c.occurrence) : .ignore
     }
 
-    /// `next`: der Termin, für den die Uhr bereit sein soll.
-    public static func watchStatus(readiness: WatchReadiness?, next: Date?, windowMinutes: Int) -> WatchStatus {
-        guard let readiness, let next, abs(readiness.occurrence.timeIntervalSince(next)) <= 60 else { return .notOpened }
+    /// `next`: der Termin, für den die Uhr bereit sein soll. Meldungen von vor der letzten Änderung zählen nicht, die Uhr kann seitdem abgestellt haben.
+    public static func watchStatus(readiness: WatchReadiness?, alarm: WakeAlarm, next: Date?) -> WatchStatus {
+        guard let readiness, let next, readiness.at >= alarm.changed, abs(readiness.occurrence.timeIntervalSince(next)) <= 60 else { return .notOpened }
         if let problem = readiness.problem { return .problem(problem) }
-        return readiness.windowMinutes == windowMinutes ? .ready : .notOpened
+        return readiness.windowMinutes == alarm.windowMinutes ? .ready : .notOpened
     }
 }
 
@@ -201,12 +212,19 @@ public struct WakeMachine: Codable, Equatable, Sendable {
     public private(set) var phase = Phase.idle
     public private(set) var problem: WatchReadiness.Problem?
     public private(set) var confirmed: WakeConfirmation?
+    /// Termin, den watchOS angenommen hat.
+    public private(set) var accepted: WakeTicket?
     public init() {}
+
+    public var isReady: Bool { if case .planned(let ticket) = phase { accepted == ticket } else { false } }
 
     /// Nächster unbestätigter Termin ab `now + 120 s`.
     public func target(_ alarm: WakeAlarm?, now: Date, calendar: Calendar = .current) -> WakeTicket? {
         ticket(alarm, after: now.addingTimeInterval(Self.lead - 0.001), calendar: calendar)
     }
+
+    /// Nächster unbestätigter Termin, ohne Vorlauf. Für die Anzeige.
+    public func upcoming(_ alarm: WakeAlarm?, now: Date, calendar: Calendar = .current) -> Date? { ticket(alarm, after: now, calendar: calendar)?.occurrence }
 
     private func ticket(_ alarm: WakeAlarm?, after date: Date, calendar: Calendar) -> WakeTicket? {
         guard let alarm, var next = alarm.next(after: date, calendar: calendar) else { return nil }
@@ -220,6 +238,13 @@ public struct WakeMachine: Codable, Equatable, Sendable {
 
     /// `alarm` ist `nil`, wenn die Uhr keinen kennt oder ihn nicht lesen konnte.
     public mutating func handle(_ event: Event, alarm: WakeAlarm?, isActive: Bool, now: Date, calendar: Calendar = .current) -> [Command] {
+        let commands = step(event, alarm: alarm, isActive: isActive, now: now, calendar: calendar)
+        // Eine neue oder beendete Sitzung ist noch nicht angenommen.
+        if commands.contains(where: { if case .schedule = $0 { true } else { $0 == .cancelSession } }) { accepted = nil }
+        return commands
+    }
+
+    private mutating func step(_ event: Event, alarm: WakeAlarm?, isActive: Bool, now: Date, calendar: Calendar) -> [Command] {
         switch phase {
         case .idle:
             switch event {
@@ -230,12 +255,15 @@ public struct WakeMachine: Codable, Equatable, Sendable {
 
         case .planned(let ticket):
             switch event {
+            case .alarmChanged where isReady && target(alarm, now: now, calendar: calendar) == ticket:
+                // Die Sitzung passt weiterhin. Das iPhone zählt aber nur Meldungen nach der Änderung.
+                return [.report(WatchReadiness(occurrence: ticket.occurrence, windowMinutes: ticket.windowMinutes, at: now))]
             case .alarmChanged, .appActive: return isActive ? plan(alarm, now: now, calendar: calendar) : []
             case .scheduled:
-                problem = nil
+                problem = nil; accepted = ticket
                 return ticket.windowMinutes == 0 ? [] : [.report(WatchReadiness(occurrence: ticket.occurrence, windowMinutes: ticket.windowMinutes, at: now))]
             case .refused(let reason):
-                phase = .idle; problem = reason
+                phase = .idle; problem = reason; accepted = nil
                 return [report(ticket, reason, now)]
             case .sessionStarted:
                 guard ticket.windowMinutes == 0 else { return listen(stored: ticket, alarm, now: now, calendar: calendar) }
@@ -321,6 +349,15 @@ public enum WakeText {
 
     /// Uhrzeit des Weckers, zweistellig: „07:00“.
     public static func time(_ alarm: WakeAlarm) -> String { String(format: "%02d:%02d", alarm.hour, alarm.minute) }
+    /// Uhrzeit eines Termins.
+    public static func clock(_ date: Date, calendar: Calendar = .current) -> String { Text.time(date, calendar) }
+    /// Live-Aktivität beim Schlummern. iOS zeigt sie nur, solange der Wecker wirklich herunterzählt.
+    public static func snooze(until date: Date, calendar: Calendar = .current) -> String { "Klingelt wieder um \(clock(date, calendar: calendar))" }
+    /// Ab wann die Uhr wecken darf.
+    public static func opens(_ alarm: WakeAlarm) -> String {
+        let minutes = (alarm.hour * 60 + alarm.minute - alarm.windowMinutes + 1440) % 1440
+        return String(format: "%02d:%02d", minutes / 60, minutes % 60)
+    }
     public static func shortDay(_ weekday: Int) -> String { short[min(max(weekday, 1), 7) - 1] }
 
     public static func days(_ weekdays: [Int]) -> String {
@@ -328,15 +365,22 @@ public enum WakeText {
         switch list {
         case []: return "Einmalig"
         case [1, 2, 3, 4, 5, 6, 7]: return "Jeden Tag"
-        case [1, 2, 3, 4, 5]: return "Mo bis Fr"
         case [6, 7]: return "Sa und So"
-        default: return list.map(shortDay).joined(separator: ", ")
+        default:
+            if let first = list.first, let last = list.last, list.count > 2, last - first == list.count - 1 { return "\(shortDay(first)) bis \(shortDay(last))" }
+            return list.map(shortDay).joined(separator: ", ")
         }
     }
 
     /// „Heute um 07:00“, „Montag um 07:00“, ab einer Woche mit Datum.
     public static func moment(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
         "\(day(date, now: now, calendar: calendar)) um \(Text.time(date, calendar))"
+    }
+
+    /// Dasselbe mitten im Satz: „morgen um 07:00“.
+    public static func inline(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
+        let text = moment(date, now: now, calendar: calendar)
+        return text.hasPrefix("Heute") || text.hasPrefix("Morgen") ? text.prefix(1).lowercased() + text.dropFirst() : text
     }
 
     public static func day(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
@@ -362,6 +406,10 @@ public enum WakeText {
 
     /// „30. Dezember“
     public static func fullDate(_ day: DayKey) -> String { "\(day.day). \(months[min(max(day.month, 1), 12) - 1])" }
+
+    public static func expiry(_ date: Date, calendar: Calendar = .current) -> String {
+        "Lichtstand läuft am \(fullDate(DayKey(date, calendar: calendar))) um \(clock(date, calendar: calendar)) ab. Danach ist der Wecker nicht mehr sicher. Installiere die App vorher neu über Xcode."
+    }
 
     /// „in 8 Std. 20 Min.“, angebrochene Minuten zählen voll.
     public static func distance(to date: Date, now: Date) -> String {

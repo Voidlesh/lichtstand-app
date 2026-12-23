@@ -33,7 +33,7 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
         wake.load()
         runner.onEvent = { [weak model] event in model?.send(event) }
         wake.onEvent = { [weak model] event in model?.send(event) }
-        wake.ask = { [weak model] event, reply in if let model { model.ask(event, reply: reply) } else { reply(nil) } }
+        wake.onAsk = { [weak model] event in await model?.ask(event) ?? .notSent }
         model.onWake = { [weak wake] new in wake?.receive(new) }
         model.start()
         #if DEBUG

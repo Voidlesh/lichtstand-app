@@ -94,10 +94,8 @@ final class WatchModel {
         flush()
     }
 
-    /// Fragt das iPhone direkt. `nil`: nicht erreicht.
-    func ask(_ event: WatchEvent, reply: @escaping @MainActor (WakeReply?) -> Void) {
-        if let link { link.ask(event, reply: reply) } else { reply(nil) }
-    }
+    /// Fragt das iPhone direkt. Ohne Verbindung wird nichts nachgereicht.
+    func ask(_ event: WatchEvent) async -> WakeAnswer { await link?.ask(event) ?? .notSent }
 
     private func flush() {
         if let link, link.isActive {

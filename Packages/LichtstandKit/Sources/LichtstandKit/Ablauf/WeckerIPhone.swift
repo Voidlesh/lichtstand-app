@@ -1,0 +1,316 @@
+import Foundation
+
+public enum AlarmPermission: Sendable { case unknown, allowed, denied }
+
+/// Zugang zu den Weckern des Systems. Führt nur aus, entschieden wird in `PhoneWaker`.
+@MainActor
+public protocol AlarmService {
+    var permission: AlarmPermission { get }
+    func requestPermission() async throws -> AlarmPermission
+    func existing() throws -> [UUID: PhoneAlarm.State]
+    func schedule(_ alarm: PhoneAlarm) async throws
+    func cancel(_ id: UUID) throws
+    func stop(_ id: UUID) throws
+}
+
+/// Eigener Stand des Weckers neben den Sammlungen, weil iOS die App für die Uhr weckt, ohne dass die Oberfläche lädt.
+public struct WakeRecord: Codable, Equatable, Sendable {
+    public var alarm = WakeAlarm(), confirmed: AcceptedWake?, readiness: WatchReadiness?
+    public init() {}
+}
+
+@MainActor
+public protocol WakeStore {
+    /// `nil`: noch nie gesichert. Wirft, wenn die Datei da, aber gerade nicht lesbar ist.
+    func load() throws -> WakeRecord?
+    func save(_ record: WakeRecord) throws
+    func erase() throws
+}
+
+/// Der Wecker am iPhone. Er fällt nie still aus: Erst wird gestellt, dann abgesagt, und ein einzelner Termin fällt nur nach
+/// „Ich bin wach“ in der Uhr-App weg. Aufträge laufen nacheinander.
+@MainActor
+public final class PhoneWaker {
+    private enum Knowledge { case unknown, missing, known }
+    private enum Failure: Error { case notTaken, notCancelled }
+
+    public private(set) var record = WakeRecord()
+    public private(set) var status = WakeStatus.off
+    /// Warum das letzte Stellen oder Ausschalten nicht ging.
+    public private(set) var problem: String?
+    /// Nach jeder Änderung von Stand oder Status.
+    public var onChange: @MainActor () -> Void = {}
+    public var onError: @MainActor (String) -> Void = { _ in }
+
+    private let service: any AlarmService, store: any WakeStore
+    private let clock: @MainActor () -> Date, calendar: @MainActor () -> Calendar, pause: @MainActor (Double) async -> Void
+    /// Solange der Stand nicht gelesen oder neu gesetzt ist, wird nichts gestellt und nichts abgesagt.
+    private var knowledge = Knowledge.unknown
+    private var last: Task<Void, Never>?
+
+    public init(service: any AlarmService, store: any WakeStore, clock: @escaping @MainActor () -> Date = { Date() },
+                calendar: @escaping @MainActor () -> Calendar = { .current },
+                pause: @escaping @MainActor (Double) async -> Void = { try? await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }) {
+        self.service = service; self.store = store; self.clock = clock; self.calendar = calendar; self.pause = pause
+        load()
+        evaluate()
+    }
+
+    // MARK: Aufträge
+
+    /// Beim Start: nimmt den neueren der beiden Stände, gleicht ab und gibt ihn zurück. `nil`: Die Sammlung war nicht lesbar.
+    public func follow(_ own: WakeAlarm?) async -> WakeAlarm? {
+        await queued { [self] in
+            load()
+            // Beide Stände unlesbar: nichts anfassen, was vielleicht noch gestellt ist.
+            guard knowledge == .known || own != nil else { evaluate(); return nil }
+            let newer = own.map { knowledge == .known ? WakeAlarm.newer(record.alarm, $0) : $0 } ?? record.alarm
+            if newer != record.alarm { record.alarm = newer; record.confirmed = nil }
+            // Eine gesperrte Datei nicht mit einem leeren Stand überschreiben.
+            guard knowledge != .unknown || !newer.isUntouched else { evaluate(); return own }
+            knowledge = .known
+            save()
+            await reconcileQuietly()
+            return record.alarm
+        }
+    }
+
+    /// Stellt den Wecker oder schaltet ihn aus. `false`: `problem` sagt, was jetzt gilt.
+    public func set(_ alarm: WakeAlarm) async -> Bool {
+        problem = nil
+        // Außerhalb der Warteschlange: Der Dialog darf eine Bestätigung der Uhr nicht aufhalten.
+        if alarm.isOn, await !askPermission() {
+            problem = "Der Wecker ist nicht gestellt. Lichtstand braucht deine Erlaubnis."
+            evaluate()
+            return false
+        }
+        return await queued { [self] in
+            load()
+            let old = record
+            var new = old; new.alarm = alarm; new.confirmed = nil
+            var reason = alarm.isOn ? "iOS hat den Wecker nicht angenommen." : "iOS hat den Wecker nicht ausgeschaltet."
+            @MainActor func check() throws {
+                guard alarm.isOn, alarm.next(after: clock(), calendar: calendar()) == nil else { return }
+                reason = "Die Weckzeit ist inzwischen vorbei."
+                throw Failure.notTaken
+            }
+            do {
+                // Der Dialog oder das Stellen kann über die Weckzeit hinaus dauern.
+                try check()
+                do { try await reconcile(new, includingBusy: !alarm.isOn) }
+                // Ohne Erlaubnis klingelt nichts. Kommt sie zurück, räumt der nächste Abgleich auf.
+                catch where !alarm.isOn && service.permission == .denied {}
+                try check()
+                // Kam währenddessen eine Meldung der Uhr, gilt sie weiter.
+                new.readiness = record.readiness
+                do { try store.save(new) } catch { reason = "Der Wecker ließ sich nicht sichern."; throw error }
+            } catch {
+                onError("Nicht gestellt: \(error.localizedDescription)")
+                // Holt fehlende alte Wecker zurück und nimmt danach die neuen wieder weg. Ohne bekannten alten Stand bleibt alles, wie es ist.
+                var isRestored = false
+                if knowledge != .unknown { isRestored = (try? await reconcile(old, includingBusy: false)) != nil }
+                evaluate()
+                problem = reason + " " + consequence(isRestored: isRestored)
+                return false
+            }
+            record = new; knowledge = .known
+            evaluate()
+            return true
+        }
+    }
+
+    /// Was nach einem gescheiterten Auftrag wirklich gilt.
+    private func consequence(isRestored: Bool) -> String {
+        let time = WakeText.time(record.alarm)
+        switch status {
+        case .armed, .confirmed: return "Dein bisheriger Wecker um \(time) gilt weiter."
+        case .denied, .notArmed: return "Auch dein bisheriger Wecker um \(time) ist nicht sicher gestellt."
+        case .off: return isRestored ? "Es ist kein Wecker gestellt." : "Verlass dich nicht auf ihn. Einzelne Tage können trotzdem klingeln."
+        }
+    }
+
+    /// Abgleich ohne Änderung.
+    public func refresh() async {
+        await queued { [self] in
+            load()
+            await reconcileQuietly()
+        }
+    }
+
+    /// Wie `refresh`, fragt aber vorher nach der Erlaubnis, falls iOS das noch nie getan hat.
+    public func retry() async {
+        guard await askPermission() else { evaluate(); return }
+        await refresh()
+    }
+
+    /// „Ich bin wach“ von der Uhr.
+    public func confirm(_ c: WakeConfirmation) async -> WakeReply {
+        await queued { [self] in
+            load()
+            guard knowledge == .known else { return WakeReply(isOff: false) }
+            let isOff: Bool
+            switch WakeRules.verdict(c, alarm: record.alarm, now: clock(), calendar: calendar()) {
+            case .ignore: isOff = false
+            case .cancelNext(let occurrence): isOff = await cancelNext(occurrence)
+            case .stopRinging(let occurrence): isOff = await stopRinging(occurrence)
+            }
+            evaluate()
+            let next: Date? = switch status { case .armed(let next): next; case .confirmed(_, let next): next; default: nil }
+            return WakeReply(isOff: isOff, next: next)
+        }
+    }
+
+    /// Die Uhr ist bereit oder nicht. Jede Meldung ist auch eine Gelegenheit, den Ersatzwecker zurückzutauschen.
+    public func report(_ readiness: WatchReadiness) async {
+        load()
+        record.readiness = readiness
+        if knowledge == .known { save() }
+        evaluate()
+        await refresh()
+    }
+
+    /// Beim Löschen aller Daten: sagt alles ab, auch was gerade klingelt.
+    public func eraseAll() async {
+        await queued { [self] in
+            for id in ((try? service.existing()) ?? [:]).keys { try? service.stop(id); try? service.cancel(id) }
+            record = WakeRecord(); problem = nil
+            try? store.erase()
+            knowledge = .missing
+            if (try? service.existing().isEmpty) != true {
+                // Nicht alles weg oder nicht lesbar: Mit diesem Stand versucht es jeder Abgleich noch einmal.
+                record.alarm = WakeAlarm().turnedOff(at: clock())
+                knowledge = .known
+                save()
+            }
+            evaluate()
+        }
+    }
+
+    // MARK: Abgleich
+
+    /// Hängt Arbeit hinten an, damit nie zwei Abgleiche gleichzeitig laufen.
+    private func queued<Value: Sendable>(_ work: @escaping @MainActor () async -> Value) async -> Value {
+        let before = last
+        let task = Task { @MainActor in
+            await before?.value
+            return await work()
+        }
+        last = Task { _ = await task.value }
+        return await task.value
+    }
+
+    private func askPermission() async -> Bool {
+        switch service.permission {
+        case .allowed: true
+        case .denied: false
+        case .unknown: (try? await service.requestPermission()) == .allowed
+        }
+    }
+
+    private func wanted(_ target: WakeRecord, _ existing: [UUID: PhoneAlarm.State]) -> [PhoneAlarm] {
+        PhoneAlarm.wanted(target.alarm, confirmed: target.confirmed, now: clock(), existing: existing, calendar: calendar())
+    }
+
+    /// Bringt das System auf den gewünschten Stand: erst alles Fehlende stellen und nachsehen, dann Überzähliges absagen.
+    private func reconcile(_ target: WakeRecord, includingBusy: Bool) async throws {
+        let before = try service.existing()
+        let changes = PhoneAlarm.changes(wanted: wanted(target, before), existing: before, includingBusy: includingBusy)
+        guard !changes.add.isEmpty || !changes.remove.isEmpty else { return }
+        for alarm in changes.add { try await service.schedule(alarm) }
+        let taken = try service.existing()
+        guard changes.add.allSatisfy({ taken[$0.id] != nil }) else { throw Failure.notTaken }
+
+        for id in changes.remove {
+            if let state = taken[id], state != .scheduled {
+                // Fing er erst während des Stellens an zu klingeln, bleibt er.
+                guard includingBusy else { continue }
+                try? service.stop(id)
+            }
+            try? service.cancel(id)
+        }
+        // Ob das Absagen geklappt hat, sagt nur das System: Ein inzwischen abgelaufener Wecker wirft auch einen Fehler.
+        let after = try service.existing()
+        guard changes.remove.allSatisfy({ after[$0] == nil || (!includingBusy && after[$0] != .scheduled) }) else { throw Failure.notCancelled }
+    }
+
+    private func reconcileQuietly() async {
+        // Ohne Erlaubnis kann nichts gestellt werden, Überzähliges bleibt dann lieber stehen.
+        if knowledge == .known, service.permission == .allowed || !record.alarm.isOn {
+            do { try await reconcile(record, includingBusy: false) } catch { onError("Abgleich unvollständig: \(error.localizedDescription)") }
+        }
+        evaluate()
+    }
+
+    private func cancelNext(_ occurrence: Date) async -> Bool {
+        let old = record
+        // Eine zweite Meldung zum selben Termin lässt den Ersatzwecker, wie er ist.
+        if let done = record.confirmed, abs(done.occurrence.timeIntervalSince(occurrence)) <= 60 {} else {
+            record.confirmed = AcceptedWake(occurrence: occurrence, accepted: clock())
+        }
+        // Ungesichert käme der Termin beim nächsten Start zurück, dann darf die Uhr nicht „aus“ sagen.
+        guard save() else { record = old; return false }
+        do { try await reconcile(record, includingBusy: false) } catch { onError("Termin nicht abgesagt: \(error.localizedDescription)") }
+
+        if let existing = try? service.existing() {
+            let ringers = PhoneAlarm.ringers(record.alarm, at: occurrence, calendar: calendar())
+            if ringers.allSatisfy({ existing[$0.id] == nil }), wanted(record, existing).allSatisfy({ existing[$0.id] != nil }) { return true }
+        }
+        // Nicht sicher aus: Bestätigung zurücknehmen und alles wieder stellen.
+        record.confirmed = nil
+        save()
+        do { try await reconcile(record, includingBusy: false) } catch { onError("Wecker nicht vollständig: \(error.localizedDescription)") }
+        return clock() >= occurrence ? await stopRinging(occurrence) : false
+    }
+
+    /// Stoppt nur, was gerade klingelt. Wer am iPhone schlummert, will noch einmal geweckt werden.
+    private func stopRinging(_ occurrence: Date) async -> Bool {
+        // Genau zum Termin kann das Klingeln erst einen Moment später beginnen.
+        while true {
+            guard let existing = try? service.existing(), !existing.values.contains(.snoozing) else { return false }
+            let ringing = existing.filter { $0.value == .ringing }.map(\.key)
+            if !ringing.isEmpty {
+                for id in ringing { try? service.stop(id) }
+                return ((try? service.existing())?.values.allSatisfy { $0 == .scheduled }) ?? false
+            }
+            guard clock().timeIntervalSince(occurrence) < 5 else {
+                // Ein einmaliger Wecker, der immer noch wartet, könnte verspätet klingeln.
+                let single = PhoneAlarm.ringers(record.alarm, at: occurrence, calendar: calendar()).filter { if case .weekly = $0.rule { false } else { true } }
+                return single.allSatisfy { existing[$0.id] == nil }
+            }
+            await pause(1.5)
+        }
+    }
+
+    // MARK: Stand
+
+    /// Prüft den Status neu, auch ohne Abgleich.
+    public func evaluate() {
+        status = currentStatus()
+        onChange()
+    }
+
+    /// „Gestellt“ steht nur da, wenn iOS jeden gewünschten Wecker führt.
+    private func currentStatus() -> WakeStatus {
+        let now = clock(), calendar = calendar(), alarm = record.alarm
+        let done = record.confirmed.flatMap { $0.occurrence > now && alarm.day(ringingAt: $0.occurrence, calendar: calendar) != nil ? $0.occurrence : nil }
+        let next = alarm.next(after: done ?? now, calendar: calendar)
+        guard alarm.isOn, next != nil || done != nil else { return .off }
+        guard service.permission != .denied else { return .denied }
+        guard service.permission == .allowed, let existing = try? service.existing(), wanted(record, existing).allSatisfy({ existing[$0.id] != nil }) else { return .notArmed }
+        if let done { return .confirmed(done, next: next) }
+        return next.map { .armed(next: $0) } ?? .off
+    }
+
+    /// Liest den Stand, bis es einmal geklappt hat. Vor dem ersten Entsperren nach einem Neustart ist die Datei gesperrt.
+    private func load() {
+        guard knowledge == .unknown else { return }
+        do {
+            if let saved = try store.load() { record = saved; knowledge = .known } else { knowledge = .missing }
+        } catch { onError("Stand unlesbar: \(error.localizedDescription)") }
+    }
+
+    @discardableResult
+    private func save() -> Bool {
+        do { try store.save(record); return true } catch { onError("Stand nicht gesichert: \(error.localizedDescription)"); return false }
+    }
+}

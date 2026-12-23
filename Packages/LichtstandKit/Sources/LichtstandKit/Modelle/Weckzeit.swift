@@ -74,10 +74,16 @@ public struct WakeAlarm: Codable, Sendable, Hashable {
     public static func newer(_ a: WakeAlarm, _ b: WakeAlarm) -> WakeAlarm { b.changed > a.changed ? b : a }
 }
 
-/// iPhone → Uhr. `isArmed`: AlarmKit hat den Wecker wirklich angenommen.
+/// iPhone → Uhr. `isArmed`: AlarmKit führt den Wecker wirklich, und die App läuft vorher nicht ab.
 public struct PhoneWake: Codable, Sendable, Hashable {
     public var alarm: WakeAlarm, isArmed: Bool
-    public init(alarm: WakeAlarm, isArmed: Bool) { self.alarm = alarm; self.isArmed = isArmed }
+    /// Termin, den das iPhone nach „Ich bin wach“ abgesagt hat.
+    public var skipped: Date?
+    /// Wann das iPhone das festgestellt hat.
+    public var at: Date
+    public init(alarm: WakeAlarm, isArmed: Bool, skipped: Date? = nil, at: Date) { self.alarm = alarm; self.isArmed = isArmed; self.skipped = skipped; self.at = at }
+    /// Gleiche Aussage, egal von wann.
+    public func says(_ other: PhoneWake) -> Bool { var copy = other; copy.at = at; return copy == self }
 }
 
 /// Uhr → iPhone: für welchen Termin sie bereit ist oder was fehlt.
@@ -95,8 +101,8 @@ public struct WakeConfirmation: Codable, Sendable, Hashable {
     public init(occurrence: Date, at: Date) { self.occurrence = occurrence; self.at = at }
 }
 
-/// Antwort des iPhones darauf. `isOff`: Der Termin klingelt sicher nicht mehr.
+/// Antwort des iPhones darauf. `isOff`: Der Termin klingelt sicher nicht mehr. Sonst sagt `next`, wann es das nächste Mal klingelt.
 public struct WakeReply: Codable, Sendable, Hashable {
-    public var isOff: Bool
-    public init(isOff: Bool) { self.isOff = isOff }
+    public var isOff: Bool, next: Date?
+    public init(isOff: Bool, next: Date? = nil) { self.isOff = isOff; self.next = next }
 }

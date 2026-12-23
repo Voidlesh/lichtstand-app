@@ -8,45 +8,43 @@ struct WeckerKlingelt: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 4) {
-                if let outcome = wake.outcome { after(outcome) } else if case .ringing(let ticket) = wake.phase { ringing(ticket) }
+            Group {
+                if wake.showsOutcome, let note = wake.display.note(now: wake.now) { after(note) } else if case .ringing(let ticket) = wake.phase { ringing(ticket) }
             }
-            .frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.s)
+            .frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.s).padding(.bottom, Theme.Space.m)
         }
         .background { NightGlow(color: Theme.sleep) }
     }
 
+    /// Die beiden Knöpfe liegen weit auseinander: Der eine schaltet das iPhone aus, der andere nicht.
     @ViewBuilder private func ringing(_ ticket: WakeTicket) -> some View {
         TimelineView(.everyMinute) { time in
             let now = wake.frozen ?? time.date
-            VStack(spacing: 4) {
+            VStack(spacing: Theme.Space.m) {
                 VStack(spacing: -2) {
-                    Text("Guten Morgen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                    Text(Format.time(now)).font(.figure(36)).foregroundStyle(Theme.sleep).lineLimit(1).minimumScaleFactor(0.7)
+                    Text("Guten Morgen").font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
+                    Text(Format.time(now)).font(.figure(30)).foregroundStyle(Theme.sleep).lineLimit(1).minimumScaleFactor(0.7)
                 }
-                .accessibilityElement(children: .combine)
+                .padding(.bottom, -6).accessibilityElement(children: .combine)
                 Button { wake.confirm() } label: { Text("Ich bin wach").frame(maxWidth: .infinity) }
-                    .mainButton().accessibilityHint("Schaltet auch den Wecker am iPhone aus.")
+                    .mainButton().accessibilityHint("Schaltet auch den Wecker am iPhone für heute aus.")
                 Button { wake.sleepOn() } label: {
-                    Text(ticket.occurrence.timeIntervalSince(now) >= 120 ? "Bis \(Format.time(ticket.occurrence)) weiterschlafen" : "Stopp")
-                        .font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+                    Text(ticket.occurrence.timeIntervalSince(now) >= 120 ? "Weiterschlafen" : "Stopp")
+                        .font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity)
                 }
-                .softButton()
+                .softButton().accessibilityHint("Hält nur die Uhr an.")
             }
         }
     }
 
-    @ViewBuilder private func after(_ outcome: WeckerUhr.Outcome) -> some View {
-        switch outcome {
-        case .sending:
-            ProgressView().tint(Theme.accent).frame(height: 40)
-            Text("iPhone wird benachrichtigt").font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
-        case .off: WatchNote(symbol: "checkmark.circle.fill", title: "Guten Morgen", text: "Der iPhone-Wecker ist aus.", color: Theme.good)
-        case .stays(let time, let reached):
-            WatchNote(symbol: "iphone.radiowaves.left.and.right", title: reached ? "Das iPhone klingelt noch" : "iPhone nicht erreicht",
-                      text: "Es klingelt um \(Format.time(time)) trotzdem.", color: Theme.load)
-        case .morning: WatchNote(symbol: "sun.max.fill", title: "Guten Morgen", text: "Klingelt das iPhone noch, stoppe es dort.", color: Theme.good)
+    @ViewBuilder private func after(_ note: WatchWakeDisplay.Note) -> some View {
+        VStack(spacing: Theme.Space.m) {
+            if let text = note.text { WatchNote(symbol: symbol(note.tone), title: note.title, text: text, color: note.tone.color) } else {
+                ProgressView().tint(Theme.accent).frame(height: 40)
+                Text(note.title).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
+            }
+            Button { wake.closeOutcome() } label: { Text("Fertig").frame(maxWidth: .infinity) }.softButton()
         }
-        Button { wake.closeOutcome() } label: { Text("Fertig").frame(maxWidth: .infinity) }.softButton()
     }
+    private func symbol(_ tone: WakeTone) -> String { tone == .good ? "checkmark.circle.fill" : "iphone.radiowaves.left.and.right" }
 }

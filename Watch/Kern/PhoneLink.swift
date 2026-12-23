@@ -24,13 +24,18 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
 
     func transfer(_ event: WatchEvent) throws { _ = WCSession.default.transferUserInfo(try WireFormat.encode(event)) }
 
-    /// Weckt die iPhone-App bei Bedarf im Hintergrund. `nil`: nicht erreicht oder unlesbar.
-    func ask(_ event: WatchEvent, reply: @escaping @MainActor (WakeReply?) -> Void) {
-        guard isActive, let message = try? WireFormat.encode(event) else { Task { @MainActor in reply(nil) }; return }
-        WCSession.default.sendMessage(message, replyHandler: { answer in
-            let decoded = try? WireFormat.decode(WakeReply.self, from: answer)
-            Task { @MainActor in reply(decoded) }
-        }, errorHandler: { _ in Task { @MainActor in reply(nil) } })
+    /// Weckt die iPhone-App bei Bedarf im Hintergrund.
+    func ask(_ event: WatchEvent) async -> WakeAnswer {
+        guard isActive, let message = try? WireFormat.encode(event) else { return .notSent }
+        return await withCheckedContinuation { done in
+            WCSession.default.sendMessage(message, replyHandler: { answer in
+                done.resume(returning: (try? WireFormat.decode(WakeReply.self, from: answer)).map(WakeAnswer.reply) ?? .silent)
+            }, errorHandler: { error in
+                // Nur bei diesen Fehlern ist sicher, dass nichts hinausging. Sonst kann bloß die Antwort fehlen.
+                let unsent: Set<WCError.Code> = [.notReachable, .sessionNotActivated, .deviceNotPaired, .companionAppNotInstalled]
+                done.resume(returning: (error as? WCError).map { unsent.contains($0.code) } == true ? .notSent : .silent)
+            })
+        }
     }
 
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
@@ -43,7 +48,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     /// Dringende Stände für Komplikationen schickt das iPhone auf diesem Weg.
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) { receive(userInfo) }
 
-    /// Beim Löschen aller Daten schickt das iPhone nur noch „Wecker aus“.
+    /// Ohne vollen Stand schickt das iPhone nur den Wecker, etwa gesperrt oder nach dem Löschen aller Daten.
     private func receiveWake(_ message: [String: Any]) {
         guard let wake = try? WireFormat.decode(PhoneWake.self, from: message) else { return }
         let deliver = onWake

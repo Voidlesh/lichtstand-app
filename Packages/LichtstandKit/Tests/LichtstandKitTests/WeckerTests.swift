@@ -85,10 +85,16 @@ import Testing
         #expect(wanted(once, AcceptedWake(occurrence: at(lastDay, 7), accepted: at(lastDay, 6.75)), now: at(lastDay, 6.75)).isEmpty)
 
         let justBefore = at(lastDay, 6.95), ring = at(lastDay, 7)      // drei Minuten vorher
-        #expect(wanted(alarm(days: [], at: justBefore), now: justBefore).map(\.rule) == [.fixed(ring)])
-        let close = wanted(alarm(days: [3], at: justBefore), now: justBefore)
-        #expect(close.map(\.rule) == [.weekly(3), .fixed(ring)])
-        #expect(wanted(alarm(days: [3], at: justBefore), now: ring).map(\.rule) == [.weekly(3)])
+        #expect(wanted(once, now: justBefore).map(\.rule) == [.fixed(ring)])
+        #expect(wanted(alarm(days: [3]), now: justBefore).map(\.rule) == [.weekly(3), .fixed(ring)])
+        #expect(wanted(alarm(days: [3]), now: ring).map(\.rule) == [.weekly(3)])
+        // Schon länger gestellt: kein zweiter Wecker. Ein zusätzlicher bleibt bis zum Klingeln.
+        func again(_ alarm: WakeAlarm, _ existing: [PhoneAlarm]) -> [PhoneAlarm.Rule] {
+            PhoneAlarm.wanted(alarm, confirmed: nil, now: justBefore, existing: Dictionary(uniqueKeysWithValues: existing.map { ($0.id, .scheduled) }), calendar: berlin).map(\.rule)
+        }
+        let fixed = PhoneAlarm(hour: 7, minute: 0, snoozes: true, rule: .fixed(ring))
+        #expect(again(alarm(days: [3]), [weekly(3)]) == [.weekly(3)] && again(alarm(days: [3]), [weekly(3), fixed]) == [.weekly(3), .fixed(ring)])
+        #expect(again(once, [PhoneAlarm(hour: 7, minute: 0, snoozes: true, rule: .once(lastDay))]) == [.once(lastDay)] && again(once, [fixed]) == [.fixed(ring)])
         // Bestätigt: Auch der zusätzliche Wecker geht.
         let done = AcceptedWake(occurrence: ring, accepted: at(lastDay, 6.97))
         #expect(!wanted(alarm(days: [3], at: justBefore), done, now: at(lastDay, 6.97)).contains { $0.rule == .fixed(ring) })
@@ -96,12 +102,12 @@ import Testing
 
     @Test func abgleich() {
         let list = [weekly(1), weekly(2)], old = weekly(3)
-        let none = PhoneAlarm.changes(wanted: list, existing: [list[0].id: .scheduled, list[1].id: .busy], includingBusy: false)
+        let none = PhoneAlarm.changes(wanted: list, existing: [list[0].id: .scheduled, list[1].id: .ringing], includingBusy: false)
         #expect(none.add.isEmpty && none.remove.isEmpty)
         let swap = PhoneAlarm.changes(wanted: list, existing: [list[0].id: .scheduled, old.id: .scheduled], includingBusy: false)
         #expect(swap.add == [list[1]] && swap.remove == [old.id])
-        #expect(PhoneAlarm.changes(wanted: [], existing: [old.id: .busy], includingBusy: false).remove.isEmpty)
-        #expect(PhoneAlarm.changes(wanted: [], existing: [old.id: .busy], includingBusy: true).remove == [old.id])
+        #expect(PhoneAlarm.changes(wanted: [], existing: [old.id: .snoozing], includingBusy: false).remove.isEmpty)
+        #expect(PhoneAlarm.changes(wanted: [], existing: [old.id: .snoozing], includingBusy: true).remove == [old.id])
     }
 
     @Test func bestaetigungPruefen() {
@@ -116,6 +122,12 @@ import Testing
         #expect(verdict(0) == .stopRinging(ring))
         #expect(verdict(10) == .stopRinging(ring))
         #expect(verdict(11) == .ignore)
+        // Nach 15 Sekunden ist die Bestätigung zu alt, vor und nach der Weckzeit.
+        for minutes in [-10.0, 3] {
+            let now = ring.addingTimeInterval(minutes * 60)
+            #expect(verdict(minutes, sent: now.addingTimeInterval(-5)) != .ignore)
+            #expect(verdict(minutes, sent: now.addingTimeInterval(-60)) == .ignore)
+        }
         #expect(verdict(-10, sent: daily.changed.addingTimeInterval(-1)) == .ignore)
         #expect(verdict(-10, occurrence: at(lastDay, 7.25)) == .ignore)
         #expect(verdict(-10, daily.turnedOff(at: daily.changed)) == .ignore)
@@ -123,7 +135,11 @@ import Testing
 
     @Test func statusDerUhr() {
         let ring = at(lastDay, 7), ready = WatchReadiness(occurrence: ring, windowMinutes: 20, at: at(tuesday, 22))
-        func status(_ r: WatchReadiness?, _ next: Date?, _ window: Int = 20) -> WatchStatus { WakeRules.watchStatus(readiness: r, next: next, windowMinutes: window) }
+        func status(_ r: WatchReadiness?, _ next: Date?, _ window: Int = 20, changed: Date? = nil) -> WatchStatus {
+            var alarm = alarm(at: changed); alarm.windowMinutes = window
+            return WakeRules.watchStatus(readiness: r, alarm: alarm, next: next)
+        }
+        #expect(status(ready, ring, changed: at(tuesday, 22.5)) == .notOpened)      // Meldung von vor der Änderung
         #expect(status(ready, ring) == .ready)
         #expect(status(nil, ring) == .notOpened && status(ready, nil) == .notOpened)
         #expect(status(ready, at(lastDay, 7.5)) == .notOpened && status(ready, ring, 10) == .notOpened)
@@ -187,6 +203,10 @@ import Testing
         #expect(machine.handle(.scheduled, alarm: daily, isActive: true, now: evening, calendar: berlin)
             == [.report(WatchReadiness(occurrence: at(lastDay, 7), windowMinutes: 20, at: evening))])
         #expect(machine.handle(.appActive, alarm: daily, isActive: true, now: evening, calendar: berlin).isEmpty)
+        // Aus und wieder an, die Sitzung passt noch: neu melden, auch im Hintergrund.
+        let again = daily.armed(at: at(tuesday, 22.5), calendar: berlin)
+        #expect(machine.handle(.alarmChanged, alarm: again, isActive: false, now: at(tuesday, 22.5), calendar: berlin)
+            == [.report(WatchReadiness(occurrence: at(lastDay, 7), windowMinutes: 20, at: at(tuesday, 22.5)))])
         // Geändert, aber die App ist nicht offen: nichts möglich. Offen: neu stellen.
         let later = alarm(8, at: evening), old = machine
         #expect(machine.handle(.alarmChanged, alarm: later, isActive: false, now: evening, calendar: berlin).isEmpty && machine == old)
@@ -306,10 +326,11 @@ import Testing
     @Test func ohneBestaetigungKlingeltDasIPhone() {
         let events: [WakeMachine.Event] = [.alarmChanged, .appActive, .scheduled, .refused(.stuck), .sessionStarted, .movement, .tick, .confirm, .sleepOn, .sessionEnded]
         let daily = alarm(), ring = at(lastDay, 7)
+        let usual = Dictionary(uniqueKeysWithValues: (1...7).map { (weekly($0).id, PhoneAlarm.State.scheduled) })      // längst gestellt
         var checked = 0
         func follow(_ machine: WakeMachine, _ accepted: AcceptedWake?, depth: Int, didConfirm: Bool) {
             let now = at(lastDay, 6.7).addingTimeInterval(Double(4 - depth) * 240)
-            let list = PhoneAlarm.wanted(daily, confirmed: accepted, now: now, calendar: berlin)
+            let list = PhoneAlarm.wanted(daily, confirmed: accepted, now: now, existing: usual, calendar: berlin)
             if !didConfirm {
                 checked += 1
                 #expect(list.contains(weekly(3)) && machine.confirmed == nil)
@@ -388,7 +409,7 @@ import Testing
     }
 
     @Test func texte() {
-        #expect([[], [1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 5], [6, 7], [5, 1, 3]].map(WakeText.days) == ["Einmalig", "Jeden Tag", "Mo bis Fr", "Sa und So", "Mo, Mi, Fr"])
+        #expect([[], [1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6], [6, 7], [1, 2], [5, 1, 3]].map(WakeText.days) == ["Einmalig", "Jeden Tag", "Mo bis Fr", "Mo bis Sa", "Sa und So", "Mo, Di", "Mo, Mi, Fr"])
         let now = at(lastDay, 6)
         func moment(_ days: Int) -> String { WakeText.moment(at(lastDay.adding(days, calendar: berlin), 7), now: now, calendar: berlin) }
         #expect(moment(0) == "Heute um 07:00" && moment(1) == "Morgen um 07:00")
