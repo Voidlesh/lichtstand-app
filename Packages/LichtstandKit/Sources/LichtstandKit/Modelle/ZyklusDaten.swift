@@ -25,14 +25,16 @@ public struct CyclePause: Sendable, Hashable {
 
 public struct CycleData: Sendable, Equatable {
     public var own: [DayKey: CycleMark], other: [DayKey: CycleMark], pauses: [CyclePause]
-    public init(own: [DayKey: CycleMark] = [:], other: [DayKey: CycleMark] = [:], pauses: [CyclePause] = []) {
-        self.own = own; self.other = other; self.pauses = pauses
+    /// Das „erster Tag“-Merkmal, wie es an eigenen Einträgen in Apple Health wirklich steht.
+    public var ownStarts: [DayKey: Bool]
+    public init(own: [DayKey: CycleMark] = [:], other: [DayKey: CycleMark] = [:], pauses: [CyclePause] = [], ownStarts: [DayKey: Bool] = [:]) {
+        self.own = own; self.other = other; self.pauses = pauses; self.ownStarts = ownStarts
     }
 
     /// Eigenes geht vor.
     public var marks: [DayKey: CycleMark] { other.merging(own) { _, mine in mine } }
 
-    public mutating func apply(_ entry: CycleEntry) { own[entry.day] = entry.mark }
+    public mutating func apply(_ entry: CycleEntry) { own[entry.day] = entry.mark; ownStarts[entry.day] = nil }
 
     public func applying(_ entries: [CycleEntry]) -> CycleData {
         var copy = self

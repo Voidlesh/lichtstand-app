@@ -237,11 +237,14 @@ private struct DatenAbschnitt: View {
     private var exportNote: String {
         if model.data.settings.demoMode { return "Im Demo-Modus gesperrt. Schalte ihn aus, um deine eigenen Daten zu sichern." }
         let note = "Enthält alles, was du in Lichtstand eingetragen hast, und deine Einstellungen. Die Datei ist nicht verschlüsselt. Dein Claude-Schlüssel ist nie dabei."
-        return model.data.settings.cycle.isOn ? "\(note) \(ZyklusText.exportNote)" : note
+        return hasCycle ? "\(note) \(ZyklusText.exportNote)" : note
     }
 
+    /// Wartende Einträge liegen auch bei ausgeschaltetem Zyklus in Lichtstand.
+    private var hasCycle: Bool { model.data.settings.cycle.isOn || !model.userData.own.cycle.isEmpty }
+
     private var eraseList: String {
-        let cycle = model.data.settings.cycle.isOn || !model.userData.own.cycle.isEmpty ? "Zyklus-Einträge, " : ""
+        let cycle = hasCycle ? "Zyklus-Einträge, " : ""
         return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, \(cycle)"
     }
 

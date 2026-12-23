@@ -9,7 +9,7 @@ enum Pruefansicht: String, CaseIterable {
     case schlaf, erholung, belastung, stress, energie, vitalwerte, ernaehrung, einblicke, verlauf, trainingsdetail, essen, nachtragen
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
     case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
-    case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle
+    case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler
 
     /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch den Demo-Modus einschalten.
     private static let arguments: [String] = {
@@ -33,7 +33,7 @@ enum Pruefansicht: String, CaseIterable {
     static let hasWeather = arguments.contains("-wetter")
 
     /// `-zyklus` oder eine Zyklus-Ansicht: Zykluskalender eingeschaltet.
-    static let hasCycle = arguments.contains("-zyklus") || current.map { [.zyklus, .zyklusEintrag, .zyklusEinstellungen, .zyklusFaelle].contains($0) } == true
+    static let hasCycle = arguments.contains("-zyklus") || current.map { [.zyklus, .zyklusEintrag, .zyklusEinstellungen, .zyklusFaelle, .zyklusLadefehler].contains($0) } == true
 
     var section: AppRouter.Section? {
         switch self { case .heute: .heute; case .tagebuch: .tagebuch; case .training: .training; case .koerper: .koerper; default: nil }
@@ -88,7 +88,8 @@ enum Pruefansicht: String, CaseIterable {
         case .puls: PulsView()
         case .altersverlauf: if let report = model.output.bioAge { AltersVerlaufView(report: report) }
         case .zyklus: ZyklusView()
-        case .zyklusEinstellungen: ZyklusEinstellungenView()
+        case .zyklusEinstellungen, .zyklusWillkommen: ZyklusEinstellungenView()
+        case .zyklusLadefehler: ZyklusView().task { model.cycle.show(problem: "Die Zyklusdaten aus Apple Health ließen sich nicht lesen.") }
         case .zyklusFaelle: ZyklusFaelle()
         case .muskeln: if let report = model.output.strength { TrainingMuskelnView(report: report) }
         case .gemischt: BiomarkerGruppeView(group: .sleep, markers: Self.mixed(model.output.bioAge?.markers ?? []))

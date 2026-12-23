@@ -17,6 +17,7 @@ struct ZyklusAuswahl: View {
                     Text(line).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
             }
+            Text("Blutung eintragen").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textFaint)
             TagebuchRaster(columns: 3) {
                 ForEach([CycleMark.light, .medium, .heavy, .unspecified, .spotting], id: \.self) { choice in
                     tile(ZyklusText.title(choice), symbol: ZyklusText.symbol(choice), isChosen: mark == choice) { enter(choice) }
@@ -38,7 +39,7 @@ struct ZyklusAuswahl: View {
 
     private func tile(_ title: String, symbol: String, isChosen: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            TagebuchKachel(title, symbol: symbol, color: Theme.food)
+            TagebuchKachel(title, symbol: symbol, color: Theme.food, alignment: .top)
                 .overlay { if isChosen { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.food, lineWidth: 2) } }
         }
         .accessibilityAddTraits(isChosen ? .isSelected : [])
@@ -48,15 +49,19 @@ struct ZyklusAuswahl: View {
 /// Wo der Zyklus steht. Reine Ansicht: Der Bericht kommt von außen.
 struct ZyklusStandKarte: View {
     let report: CycleReport
+    var needsAccess = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let words = ZyklusText.state(report)
+        let words = ZyklusText.state(report, needsAccess: needsAccess)
         if report.state == .empty {
             EmptyNote(symbol: "calendar", title: words.title, text: words.text)
         } else {
             // Der Text steht unter Ring und Titel: Daneben maß SwiftUI die Höhe zu knapp und kürzte mit „…“.
+            // Bei sehr großer Schrift steht auch der Titel unter dem Ring.
+            let header = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.s)) : AnyLayout(HStackLayout(spacing: 15))
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                HStack(spacing: 15) {
+                header {
                     IconRing("calendar", color: Theme.food, fraction: fraction).frame(width: 56, height: 56)
                     Text(words.title).font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 }
@@ -96,7 +101,7 @@ struct ZyklusVergleich: View {
     }
 }
 
-/// Die letzten Zyklen, neueste zuerst.
+/// Die letzten Zyklen, neueste zuerst. Im Balken ist der Anteil der Periode kräftig.
 struct ZyklusVerlauf: View {
     let report: CycleReport
 
@@ -106,7 +111,10 @@ struct ZyklusVerlauf: View {
         if !report.cycles.isEmpty {
             SectionHeader("Letzte Zyklen")
             let longest = max(shown.compactMap(\.length).max() ?? 1, 1)
-            ForEach(shown) { cycle in row(cycle, longest: longest) }
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                ForEach(shown) { cycle in row(cycle, longest: longest) }
+            }
+            .glassCard()
         }
     }
 
@@ -114,20 +122,27 @@ struct ZyklusVerlauf: View {
         let day = report.today.days(since: cycle.start) + 1
         return VStack(alignment: .leading, spacing: 6) {
             if let length = cycle.length {
-                Text("\(KoerperText.date(cycle.start)) bis \(KoerperText.date(cycle.start.adding(length - 1)))").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text("\(ZyklusText.date(cycle.start)) bis \(ZyklusText.date(cycle.start.adding(length - 1)))").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 Text("\(length) Tage, Periode \(cycle.periodDays) \(cycle.periodDays == 1 ? "Tag" : "Tage")").font(.footnote).foregroundStyle(Theme.textSoft)
-                LevelBar(value: Double(length) / Double(longest), color: cycle.use == .counted ? Theme.food : Theme.textFaint)
+                bar(length, period: cycle.periodDays, longest: longest, color: cycle.use == .counted ? Theme.food : Theme.textFaint)
             } else {
-                Text("seit \(KoerperText.date(cycle.start))").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text("Seit \(ZyklusText.date(cycle.start))").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 Text("Tag \(day)").font(.footnote).foregroundStyle(Theme.textSoft)
-                LevelBar(value: Double(day) / Double(longest), color: Theme.food)
+                bar(day, period: cycle.periodDays, longest: longest, color: Theme.food)
             }
             if let note = note(cycle.use) { Text(note).font(.footnote).foregroundStyle(Theme.textFaint) }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.vertical, Theme.Space.s)
-        .rowCard()
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+
+    private func bar(_ length: Int, period: Int, longest: Int, color: Color) -> some View {
+        LevelBar(value: Double(length) / Double(longest), color: color.opacity(0.4))
+            .overlay(alignment: .leading) {
+                GeometryReader { space in Capsule().fill(color).frame(width: space.size.width * min(Double(period) / Double(longest), 1)) }
+            }
+            .accessibilityHidden(true)
     }
 
     private func note(_ use: CycleReport.Use) -> String? {

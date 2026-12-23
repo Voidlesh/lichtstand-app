@@ -16,12 +16,12 @@ enum CoachKontext {
     - Ein Zusammenhang in den Einblicken ist kein Beweis für eine Ursache.
     - Stelle keine Diagnosen und empfiehl keine Medikamente. Bei Beschwerden, Schmerzen oder auffälligen Werten rate zu ärztlicher Hilfe, bei Brustschmerz, Atemnot oder Ohnmacht zum Notruf 112.
     - Bleib bei Schlaf, Erholung, Training, Ernährung und Alltag. Andere Themen lehnst du freundlich in einem Satz ab.
-    - Zyklusdaten bekommst du nicht. Fragt jemand danach, sag das und verweise auf den Zykluskalender in der App. Sag nichts zu Fruchtbarkeit, Verhütung oder Schwangerschaft und nenne keine sicheren Tage, rate dafür zur Arztpraxis.
     """
 
     static func text(_ model: AppModel, size: Size) -> String {
         var parts: [String] = ["Heute ist \(KoerperText.weekdayDate(.today))."]
         if model.data.settings.demoMode { parts.append("Die Werte sind Beispieldaten.") }
+        if let rule = RegelCoach.extraRule(model) { parts.append(rule) }
         parts.append(profile(model))
         if let report = model.today {
             parts.append(contentsOf: today(report, size: size))

@@ -238,3 +238,199 @@ import Testing
         for word in ["cycle", "spotting", "period"] { #expect(!text.contains(word), "\(word)") }
     }
 }
+
+/// Ersatz für Apple Health: eigene Tage mit Merkmal, fremde Tage, auf Wunsch Fehler.
+private actor FakeHealth: CycleStore {
+    struct Broken: Error {}
+    var own: [DayKey: CycleMark] = [:], starts: [DayKey: Bool] = [:], other: [DayKey: CycleMark] = [:]
+    var failsToRead = false, failsToDelete = false
+    var batches: [[CycleWrite]] = []
+    var onSave: (@Sendable () async -> Void)?
+
+    func set(own: [DayKey: CycleMark] = [:], starts: [DayKey: Bool] = [:], other: [DayKey: CycleMark] = [:]) { self.own = own; self.starts = starts; self.other = other }
+    func fail(read: Bool = false, delete: Bool = false) { failsToRead = read; failsToDelete = delete }
+    func whenSaving(_ action: @escaping @Sendable () async -> Void) { onSave = action }
+
+    func loadCycle(days: Int) async throws -> CycleData {
+        if failsToRead { throw Broken() }
+        return CycleData(own: own, other: other, ownStarts: starts)
+    }
+
+    func saveCycle(_ writes: [CycleWrite]) async throws {
+        if let onSave { self.onSave = nil; await onSave() }
+        if failsToDelete, writes.contains(where: { $0.mark == nil }) { throw Broken() }
+        batches.append(writes)
+        for write in writes { own[write.day] = write.mark; starts[write.day] = write.mark?.isPeriod == true ? write.startsPeriod : nil }
+    }
+}
+
+/// Die offenen Einträge wie in der App: Gespeichertes und misslungene Löschungen fallen heraus.
+@MainActor private final class Queue {
+    var entries: [CycleEntry]
+    var unreadable = 0, failed: [CycleEntry] = [], isAllowed = true
+    init(_ entries: [CycleEntry]) { self.entries = entries }
+
+    func run(_ health: FakeHealth) async {
+        await CycleHandover.run(health, pending: { isAllowed ? entries : [] }) { step in
+            switch step {
+            case .unreadable: unreadable += 1
+            case .writing: break
+            case .saved(let entry, _): entries.removeAll { $0 == entry }
+            case .failed(let entry, _):
+                failed.append(entry)
+                if entry.mark == nil { entries.removeAll { $0 == entry } }
+            }
+        }
+    }
+}
+
+@Suite struct ZyklusHealthTests {
+    private var utc: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; return c }
+    private func day(_ d: Int, _ m: Int = 6, _ y: Int = 2026) -> DayKey { DayKey(year: y, month: m, day: d) }
+    private func time(_ day: DayKey, _ hour: Int, _ minute: Int = 0) -> Date { day.start(utc).addingTimeInterval(Double(hour * 3_600 + minute * 60)) }
+
+    @Test(arguments: [(8, 0), (12, 0), (23, 59)]) func schreibzeit(hour: Int, minute: Int) {
+        let now = time(day(17), hour, minute)
+        let today = CycleModel.writeDate(for: day(17), now: now, calendar: utc)
+        #expect(today == min(time(day(17), 12), now) && today <= now)
+        #expect(CycleModel.writeDate(for: day(16), now: now, calendar: utc) == time(day(16), 12))
+        // Das Lesefenster endet nach morgen, auch kurz vor Mitternacht.
+        #expect(CycleModel.readEnd(now: now, calendar: utc) == time(day(19), 0))
+    }
+
+    @Test func tageswechsel() {
+        let now = time(day(18), 0, 1)
+        #expect(CycleModel.writeDate(for: day(18), now: now, calendar: utc) == now)
+        #expect(CycleModel.writeDate(for: day(17), now: now, calendar: utc) == time(day(17), 12))
+    }
+
+    @Test func zusammenfuehren() {
+        let samples = [
+            CycleSample(day: day(10), mark: .light, isOwn: false), CycleSample(day: day(10), mark: .heavy, isOwn: false),
+            CycleSample(day: day(11), mark: .spotting, isOwn: true), CycleSample(day: day(11), mark: .unspecified, isOwn: true, startsPeriod: false),
+            CycleSample(day: day(18), mark: .medium, isOwn: false),           // morgen
+        ]
+        let data = CycleModel.data(samples, pauses: [CyclePause(start: day(20), end: nil)], today: day(17))
+        #expect(data.other == [day(10): .heavy] && data.own == [day(11): .unspecified] && data.ownStarts == [day(11): false])
+        #expect(data.pauses.isEmpty)
+    }
+
+    @Test @MainActor func fremdeVortageBekommenKeinenZweitenBeginn() async {
+        let health = FakeHealth()
+        await health.set(other: [day(10): .medium, day(11): .medium, day(12): .light])
+        let queue = Queue([CycleEntry(day: day(13), mark: .light)])
+        await queue.run(health)
+        #expect(await health.batches == [[CycleWrite(day: day(13), mark: .light, startsPeriod: false)]])
+        #expect(queue.entries.isEmpty)
+    }
+
+    @Test @MainActor func ladefehlerSchreibtNichts() async {
+        let health = FakeHealth()
+        await health.fail(read: true)
+        let queue = Queue([CycleEntry(day: day(13), mark: .light)])
+        await queue.run(health)
+        #expect(await health.batches.isEmpty)
+        #expect(queue.entries.count == 1 && queue.unreadable == 1)
+    }
+
+    @Test @MainActor func loeschfehlerHaeltDieAnderenNichtAuf() async {
+        let health = FakeHealth()
+        await health.set(own: [day(3): .medium], starts: [day(3): true])
+        await health.fail(delete: true)
+        let queue = Queue([CycleEntry(day: day(3), mark: nil), CycleEntry(day: day(10), mark: .spotting)])
+        await queue.run(health)
+        #expect(queue.failed == [CycleEntry(day: day(3), mark: nil)] && queue.entries.isEmpty)
+        #expect(await health.batches.count == 1)
+    }
+
+    @Test @MainActor func zweiterEintragWaehrendDesSchreibens() async {
+        let health = FakeHealth()
+        let queue = Queue([CycleEntry(day: day(12), mark: .medium)])
+        let earlier = CycleEntry(day: day(11), mark: .medium)
+        await health.whenSaving { await MainActor.run { queue.entries.append(earlier) } }
+        await queue.run(health)
+        // Der später eingetragene frühere Tag wird Beginn, der erste verliert sein Merkmal.
+        #expect(await health.starts == [day(11): true, day(12): false])
+        #expect(queue.entries.isEmpty)
+    }
+
+    @Test @MainActor func nachgereichtInFalscherReihenfolge() async {
+        let health = FakeHealth()
+        let queue = Queue([14, 12, 13].map { CycleEntry(day: day($0), mark: .medium) })
+        await queue.run(health)
+        #expect(await health.starts == [day(12): true, day(13): false, day(14): false])
+    }
+
+    @Test @MainActor func ausgeschaltetSchreibtNichts() async {
+        let health = FakeHealth()
+        let queue = Queue([CycleEntry(day: day(12), mark: .medium)])
+        queue.isAllowed = false
+        await queue.run(health)
+        #expect(await health.batches.isEmpty)
+    }
+
+    @Test @MainActor func merkmalWirdEinmalBerichtigt() async {
+        let health = FakeHealth()
+        await health.set(own: [day(12): .medium], starts: [day(12): true], other: [day(11): .medium])
+        var done: Set<DayKey> = []
+        await CycleHandover.correct(health, done: &done, allowed: { true })
+        #expect(await health.starts == [day(12): false])
+        await health.set(own: [day(12): .medium], starts: [day(12): true], other: [day(11): .medium])
+        await CycleHandover.correct(health, done: &done, allowed: { true })
+        #expect(await health.batches.count == 1)
+    }
+}
+
+@Suite struct ZyklusGrenzenTests {
+    private func day(_ d: Int, _ m: Int, _ y: Int = 2026) -> DayKey { DayKey(year: y, month: m, day: d) }
+    private func shifted(_ day: DayKey, _ by: Int) -> DayKey { DayKey(number: day.number + by) }
+    private func report(_ starts: [DayKey], today: DayKey, extra: [DayKey] = []) -> CycleReport {
+        var own: [DayKey: CycleMark] = [:]
+        for start in starts { for offset in 0..<3 where shifted(start, offset) <= today { own[shifted(start, offset)] = .medium } }
+        for day in extra { own[day] = .heavy }
+        return CycleModel.report(CycleData(own: own), records: [:], today: today, estimates: true)
+    }
+
+    @Test func schalttag() {
+        let first = day(3, 1, 2028)
+        let found = report([first, shifted(first, 28), shifted(first, 57), shifted(first, 85)], today: day(3, 4, 2028))
+        #expect(found.estimate?.length == 28)
+        #expect(found.cycles.compactMap(\.length) == [28, 29, 28])
+    }
+
+    @Test func sechzigUndEinundsechzig() {
+        let first = day(1, 1)
+        for (length, use) in [(60, CycleReport.Use.counted), (61, .tooLong)] {
+            #expect(report([first, shifted(first, length)], today: shifted(first, length + 3)).cycles.first?.use == use)
+        }
+    }
+
+    @Test func vierzehnUndFuenfzehn() {
+        let first = day(1, 6)
+        #expect(report([first, shifted(first, 14)], today: day(30, 6)).cycles.count == 1)
+        #expect(report([first, shifted(first, 15)], today: day(30, 6)).cycles.count == 2)
+    }
+
+    @Test func blutungOhneHaelfte() {
+        let first = day(1, 6)
+        let early = shifted(first, 10)
+        #expect(report([first], today: day(30, 6), extra: [early]).phase(early) == nil)
+    }
+}
+
+@Suite struct ZyklusFragenTests {
+    @Test(arguments: [
+        "Ich bin schwanger und habe Brustschmerzen", "Bei der Periode werde ich ohnmächtig", "Atemnot seit meinem Zyklusbeginn",
+        "Ist mein Schwindel wegen der Verhütung?", "Ich habe Schmerzen während der Periode und habe schlecht geschlafen",
+    ]) func beschwerdenZuerst(text: String) {
+        #expect(QuestionTopic.cyclePriority(text) == .symptoms)
+    }
+
+    @Test(arguments: ["Wann kommt meine Periode?", "Wie ist das mit der Verhuetung?", "Habe ich gerade den Eisprung?"]) func zyklusfrage(text: String) {
+        #expect(QuestionTopic.cyclePriority(text) == .period)
+    }
+
+    @Test(arguments: ["Wie war mein Schlafzyklus?", "Wie erholt bin ich?"]) func normaleFrage(text: String) {
+        #expect(QuestionTopic.cyclePriority(text) == nil)
+    }
+}

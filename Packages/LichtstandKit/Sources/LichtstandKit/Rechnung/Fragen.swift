@@ -125,3 +125,16 @@ public extension Briefing.Topic {
         }
     }
 }
+
+/// Nur bei eingeschaltetem Zykluskalender: Was vor allen anderen Antworten kommt.
+public enum CyclePriority: Sendable, Equatable { case symptoms, period }
+
+public extension QuestionTopic {
+    /// Beschwerden gehen jedem anderen Thema vor. `nil`: wie ohne Zyklus weiterfragen.
+    static func cyclePriority(_ text: String) -> CyclePriority? {
+        if topics(in: text) == [.symptoms] { return .symptoms }
+        // Wortanfänge, damit z. B. „Schlafzyklus“ nicht darunter fällt. `words` schreibt „ü“ als „u“.
+        let starts = ["zyklus", "periode", "menstru", "fruchtbar", "eisprung", "verhut", "schwanger"]
+        return words(text).contains { word in starts.contains { word.hasPrefix($0) } } ? .period : nil
+    }
+}

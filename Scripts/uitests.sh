@@ -12,6 +12,16 @@ for want in ('iPhone 17 Pro','iPhone 17','iPhone 16 Pro'):
     for name,udid in reversed(d):
         if name==want: print(udid); raise SystemExit
 raise SystemExit('Kein iPhone-Simulator')") || exit 1
+export_pictures() {  # Bilder aus ergebnis.xcresult, Aufruf: export_pictures <Vorsilbe>
+  xcrun xcresulttool export attachments --path ergebnis.xcresult --output-path roh >/dev/null && python3 - "$out" "${1:-}" <<'PY'
+import json, re, shutil, sys
+for test in json.load(open('roh/manifest.json')):
+    for item in test['attachments']:
+        if not item['suggestedHumanReadableName'].endswith('.png'): continue
+        name = re.sub(r'_\d+_[0-9A-F-]{36}(?=\.png$)', '', item['suggestedHumanReadableName'])
+        shutil.copy('roh/' + item['exportedFileName'], f"{sys.argv[1]}/{sys.argv[2]}{name}")
+PY
+}
 result=0; : > uitests.log
 for n in "${!runs[@]}"; do
   [ "$n" -gt 0 ] && xcrun simctl shutdown "$phone" && xcrun simctl erase "$phone"
@@ -20,15 +30,25 @@ for n in "${!runs[@]}"; do
   rm -rf ergebnis.xcresult roh
   xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctestrun | head -1)" -destination "id=$phone" \
     ${runs[$n]} -resultBundlePath ergebnis.xcresult >> uitests.log 2>&1 || result=1
-  xcrun xcresulttool export attachments --path ergebnis.xcresult --output-path roh >/dev/null && python3 - "$out" <<'PY'
-import json, re, shutil, sys
-for test in json.load(open('roh/manifest.json')):
-    for item in test['attachments']:
-        if not item['suggestedHumanReadableName'].endswith('.png'): continue
-        name = re.sub(r'_\d+_[0-9A-F-]{36}(?=\.png$)', '', item['suggestedHumanReadableName'])
-        shutil.copy('roh/' + item['exportedFileName'], f"{sys.argv[1]}/{name}")
-PY
+  export_pictures
 done
+# Die Zyklusseiten zusätzlich auf dem kleinsten vorhandenen iPhone, nur für Bilder.
+if [ "${3:-}" = LichtstandUITests/ZyklusTests ]; then
+  small=$(xcrun simctl list devices available -j | python3 -c "
+import json,sys
+d={x['name']:x['udid'] for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for x in l}
+print(next((d[n] for n in ('iPhone SE (3rd generation)','iPhone 16e','iPhone 17e','iPhone 13 mini') if n in d), ''))")
+  if [ -n "$small" ]; then
+    xcrun simctl shutdown "$phone"; phone=$small
+    xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
+    xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
+    rm -rf ergebnis.xcresult roh
+    xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctestrun | head -1)" -destination "id=$phone" \
+      -only-testing:LichtstandUITests/ZyklusTests/testBilder -only-testing:LichtstandUITests/ZyklusTests/testEinstiege \
+      -resultBundlePath ergebnis.xcresult >> uitests.log 2>&1 || result=1
+    export_pictures klein-
+  else echo "Kein kleines iPhone im Simulator, Bilder dafür fehlen"; fi
+fi
 grep -E "Test Case .*(passed|failed)|: error:" uitests.log | sed -E 's/^.*(UITests\/)/\1/' | sort -u
 ls "$out" | wc -l
 exit $result

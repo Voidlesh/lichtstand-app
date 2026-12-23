@@ -14,7 +14,7 @@ private enum CycleTypes {
     }
 }
 
-extension HealthGateway {
+extension HealthGateway: CycleStore {
     public func requestCycleAuthorization() async throws {
         guard Self.isAvailable else { throw HealthProblem.unavailable }
         do { try await store.requestAuthorization(toShare: CycleTypes.share, read: CycleTypes.read) }
@@ -30,18 +30,19 @@ extension HealthGateway {
         }
     }
 
-    public func loadCycle(days: Int = 730) async throws -> CycleData {
+    public func loadCycle(days: Int) async throws -> CycleData {
         guard Self.isAvailable else { throw HealthProblem.unavailable }
-        let now = Date(), from = DayKey.today.adding(-days).start()
+        let now = Date(), from = DayKey.today.adding(-days).start(), until = CycleModel.readEnd(now: now)
         do {
-            var data = CycleData()
+            var samples: [CycleSample] = [], pauses: [CyclePause] = []
             for id in [HKCategoryTypeIdentifier.menstrualFlow, .intermenstrualBleeding] {
-                for sample in try await categories(id, from: from, to: now) {
+                for sample in try await categories(id, from: from, to: until) {
                     guard let mark = Self.mark(of: sample, id) else { continue }
                     let zone = (sample.metadata?[HKMetadataKeyTimeZone] as? String).flatMap(TimeZone.init(identifier:))
+                    let isOwn = sample.sourceRevision.source == HKSource.default()
+                    let starts = sample.metadata?[HKMetadataKeyMenstrualCycleStart] as? Bool
                     for day in CycleModel.days(from: sample.startDate, to: sample.endDate, timeZone: zone) {
-                        if sample.sourceRevision.source == HKSource.default() { data.own[day] = Self.stronger(mark, data.own[day]) }
-                        else { data.other[day] = Self.stronger(mark, data.other[day]) }
+                        samples.append(CycleSample(day: day, mark: mark, isOwn: isOwn, startsPeriod: starts))
                     }
                 }
             }
@@ -50,10 +51,10 @@ extension HealthGateway {
                     // Eine Spirale kann ohne Hormone sein. Wer hormonell verhütet, schaltet die Schätzung selbst aus.
                     if id == .contraceptive, sample.value == HKCategoryValueContraceptive.intrauterineDevice.rawValue { continue }
                     let last = max(sample.startDate, sample.endDate.addingTimeInterval(-1))
-                    data.pauses.append(CyclePause(start: DayKey(sample.startDate), end: sample.endDate > now ? nil : DayKey(last)))
+                    pauses.append(CyclePause(start: DayKey(sample.startDate), end: sample.endDate > now ? nil : DayKey(last)))
                 }
             }
-            return data
+            return CycleModel.data(samples, pauses: pauses, today: .today)
         } catch { throw HealthProblem.translate(error, while: .reading) }
     }
 
@@ -69,7 +70,7 @@ extension HealthGateway {
             if let mark = write.mark {
                 let type = mark == .spotting ? CycleTypes.spotting : CycleTypes.flow
                 guard mayWrite(type) else { throw HealthProblem.writeDenied("Zyklusdaten") }
-                let date = write.day.start().addingTimeInterval(43_200)
+                let date = CycleModel.writeDate(for: write.day, now: Date())
                 var metadata: [String: Any] = [HKMetadataKeyWasUserEntered: true, HKMetadataKeyTimeZone: TimeZone.current.identifier]
                 if mark != .spotting { metadata[HKMetadataKeyMenstrualCycleStart] = write.startsPeriod }
                 let sample = HKCategorySample(type: type, value: Self.value(of: mark), start: date, end: date, metadata: metadata)
@@ -114,13 +115,6 @@ extension HealthGateway {
         case .unspecified: HKCategoryValueVaginalBleeding.unspecified.rawValue
         case .spotting: HKCategoryValue.notApplicable.rawValue
         }
-    }
-
-    /// Mehrere Werte an einem Tag: stärkste Blutung vor „ohne Angabe“ vor Zwischenblutung.
-    private static func stronger(_ new: CycleMark, _ old: CycleMark?) -> CycleMark {
-        let order: [CycleMark] = [.spotting, .unspecified, .light, .medium, .heavy]
-        guard let old, (order.firstIndex(of: old) ?? 0) > (order.firstIndex(of: new) ?? 0) else { return new }
-        return old
     }
 }
 #endif

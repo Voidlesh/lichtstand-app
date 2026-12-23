@@ -14,6 +14,6 @@
 | Jede gelesene Messgröße (`DayRecord`) wird angezeigt oder verrechnet | `Scripts/pruefe.sh` |
 | Jede eigene Sammlung wird gespeichert, geladen und exportiert | Test zu `UserCollections.files` |
 | Beispieldaten überschreiben nie eigene Daten | Typ `UserData`, Test und UI-Test |
-| Zyklusdaten gehen nie an Coach, Widgets, Uhr, Mitteilungen oder Austausch | `Scripts/pruefe.sh` |
+| Zyklusdaten gehen nie an Coach, Widgets, Uhr, Mitteilungen oder Austausch | `Scripts/pruefe.sh`: Die Namen sind überall verboten, außer in einer festen Dateiliste. Ein Hilfswert mit harmlosem Namen in einer erlaubten Datei käme durch, deshalb dort beim Ändern darauf achten |
 
 Neue Swift-Dateien einfach in den passenden Ordner legen. Die Ordner sind im Xcode-Projekt synchronisiert, `project.yml` muss dafür nicht geändert werden.

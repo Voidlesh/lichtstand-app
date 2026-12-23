@@ -8,6 +8,9 @@ struct ZyklusKalender: View {
     @Binding var selected: DayKey
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var visibleMonth: DayKey?
+    /// Höhe der Zahl eines Tages; die Zeile wächst mit der Schrift.
+    @ScaledMetric(relativeTo: .footnote) private var numberHeight = 18.0
+    private var rowHeight: CGFloat { numberHeight + 44 }
 
     private static let weekdays = ["Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa.", "So."]
     private static let inset = 6.0
@@ -58,11 +61,24 @@ struct ZyklusKalender: View {
             if selected != report.today || (visibleMonth ?? current) != current {
                 Button("Heute") {
                     selected = report.today
-                    withAnimation(reduceMotion ? nil : .smooth) { visibleMonth = current }
+                    show(current)
                 }
                 .buttonStyle(TextButtonStyle(alignment: .trailing)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.today)
             }
+            arrow("Voriger Monat", symbol: "chevron.left", by: -1)
+            arrow("Nächster Monat", symbol: "chevron.right", by: 1)
         }
+    }
+
+    private func show(_ month: DayKey) { withAnimation(reduceMotion ? nil : .smooth) { visibleMonth = month } }
+
+    private func arrow(_ label: String, symbol: String, by count: Int) -> some View {
+        let target = Self.next(visibleMonth ?? current, by: count), exists = months.contains(target)
+        return Button { show(target) } label: {
+            Image(systemName: symbol).font(.subheadline.weight(.semibold)).foregroundStyle(exists ? Theme.text : Theme.textFaint.opacity(0.5))
+                .frame(width: 44, height: 44).contentShape(.rect)
+        }
+        .buttonStyle(.plain).disabled(!exists).accessibilityLabel(label)
     }
 
     private var weekdays: some View {
@@ -86,20 +102,27 @@ struct ZyklusKalender: View {
         .scrollIndicators(.hidden)
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $visibleMonth)
-        .fixedSize(horizontal: false, vertical: true)
+        // So hoch wie der gezeigte Monat: Eine leere sechste Zeile schöbe die Kacheln aus dem Bild.
+        .frame(height: CGFloat(rows(visibleMonth ?? current)) * rowHeight)
+        .clipped()
     }
 
-    /// Immer sechs Zeilen, damit die Höhe beim Blättern gleich bleibt. Tage anderer Monate bleiben leer.
+    /// Leere Felder vor dem Ersten.
+    private func lead(_ month: DayKey) -> Int { (Calendar.current.component(.weekday, from: month.start().addingTimeInterval(43_200)) + 5) % 7 }
+
+    private func rows(_ month: DayKey) -> Int { (lead(month) + Self.next(month, by: 1).days(since: month) + 6) / 7 }
+
+    /// Tage anderer Monate bleiben leer.
     private func grid(_ month: DayKey) -> some View {
-        let lead = (Calendar.current.component(.weekday, from: month.start().addingTimeInterval(43_200)) + 5) % 7
+        let lead = lead(month)
         let count = Self.next(month, by: 1).days(since: month)
         return VStack(spacing: 0) {
-            ForEach(0..<6, id: \.self) { row in
+            ForEach(0..<rows(month), id: \.self) { row in
                 HStack(spacing: 0) {
                     ForEach(0..<7, id: \.self) { column in
                         let index = row * 7 + column - lead
-                        if index >= 0, index < count { cell(DayKey(year: month.year, month: month.month, day: index + 1)) }
-                        else { Color.clear.frame(maxWidth: .infinity, minHeight: 56).accessibilityHidden(true) }
+                        if index >= 0, index < count { cell(DayKey(year: month.year, month: month.month, day: index + 1)).frame(height: rowHeight) }
+                        else { Color.clear.frame(maxWidth: .infinity, maxHeight: rowHeight).accessibilityHidden(true) }
                     }
                 }
             }
@@ -115,18 +138,28 @@ struct ZyklusKalender: View {
     }
 
     private var legend: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Theme.Space.l) { legendItems }
-            VStack(alignment: .leading, spacing: Theme.Space.s) { legendItems }
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            legendRow {
+                item(ZyklusKreis(mark: .light), "Leicht")
+                item(ZyklusKreis(mark: .medium), "Mittel")
+                item(ZyklusKreis(mark: .heavy), "Stark")
+                item(ZyklusKreis(mark: .unspecified), "Stärke offen")
+            }
+            legendRow {
+                item(ZyklusKreis(mark: .spotting), "Zwischenblutung")
+                item(ZyklusKreis(mark: nil, isPlanned: true), "Geschätzter Beginn")
+            }
         }
         .font(.footnote).foregroundStyle(Theme.textSoft)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    @ViewBuilder private var legendItems: some View {
-        item(ZyklusKreis(mark: .heavy), "Periode")
-        item(ZyklusKreis(mark: .spotting), "Zwischenblutung")
-        item(ZyklusKreis(mark: nil, isPlanned: true), "geschätzter Beginn")
+    private func legendRow<Items: View>(@ViewBuilder _ items: () -> Items) -> some View {
+        let content = items()
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: Theme.Space.l) { content }
+            VStack(alignment: .leading, spacing: Theme.Space.s) { content }
+        }
     }
 
     private func item(_ sign: ZyklusKreis, _ text: String) -> some View {
@@ -172,7 +205,7 @@ private struct ZyklusTag: View {
     let day: DayKey, mark: CycleMark?, isPlanned: Bool, isToday: Bool, isFuture: Bool, isSelected: Bool
     let select: () -> Void
 
-    private var numberColor: Color { isToday ? Theme.today : isFuture ? Theme.textFaint : Theme.text }
+    private var numberColor: Color { isToday ? Theme.today : isFuture && !isPlanned ? Theme.textFaint : Theme.text }
 
     var body: some View {
         Button(action: select) {
@@ -184,11 +217,13 @@ private struct ZyklusTag: View {
             .padding(.top, 6).padding(.bottom, 7)
             .frame(width: 38)
             .background { if isSelected { Capsule().fill(Theme.cardStrong) } }
-            .frame(maxWidth: .infinity, minHeight: 56)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .disabled(isFuture)
+        // Kein `disabled`: Das System dunkelte sonst auch die geschätzten Tage ab.
+        .allowsHitTesting(!isFuture)
+        .accessibilityRemoveTraits(isFuture ? .isButton : [])
         .accessibilityLabel(TagebuchDatum.long(day))
         .accessibilityValue(mark.map(ZyklusText.spoken) ?? (isPlanned ? ZyklusText.planned : ZyklusText.empty))
         .accessibilityAddTraits(isSelected ? .isSelected : [])

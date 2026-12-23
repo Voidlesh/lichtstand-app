@@ -134,14 +134,15 @@ final class AppModel {
             guard cache.isCurrent(ticket) else { return }
             ticket = cache.ticket
             let cycleValues = await loadCycle()
+            let cycleTicket = ticket
             do {
                 // Ohne Zugriff kommt ein leeres Ergebnis: Dann zählen nur die eigenen Einträge.
                 let loaded = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile)
                 guard accept(loaded, for: ticket) else { return }
-                takeCycle(cycleValues)
+                takeCycle(cycleValues, for: cycleTicket)
                 await compute()
             } catch {
-                if cache.isCurrent(ticket) { phase = .failed(error.localizedDescription); takeCycle(cycleValues) }
+                if cache.isCurrent(ticket) { phase = .failed(error.localizedDescription); takeCycle(cycleValues, for: cycleTicket) }
                 return
             }
         }
@@ -348,6 +349,7 @@ final class AppModel {
     func eraseAll() async {
         let before = userData
         userData = UserData(); forgetValues(); needsHealthAccess = false; phase = .ready
+        observeHealth()      // ohne die Zyklusdaten weiter beobachten
         saveNumber += 1
         do { try await store.erase(number: saveNumber); WeatherService.shared.stop() }
         catch {

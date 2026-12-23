@@ -124,7 +124,10 @@ struct TagebuchDreierschalter: View {
 /// Rundes Farbsymbol mit Beschriftung. Nur Zeichen, getippt wird der Knopf darum.
 struct TagebuchKachel: View {
     let title: String, note: String?, symbol: String, color: Color
-    init(_ title: String, note: String? = nil, symbol: String, color: Color) { self.title = title; self.note = note; self.symbol = symbol; self.color = color }
+    init(_ title: String, note: String? = nil, symbol: String, color: Color, alignment: Alignment = .center) {
+        self.title = title; self.note = note; self.symbol = symbol; self.color = color; self.alignment = alignment
+    }
+    private let alignment: Alignment
     @ScaledMetric(relativeTo: .title2) private var size = 50.0
 
     var body: some View {
@@ -138,7 +141,7 @@ struct TagebuchKachel: View {
             .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
         }
         .padding(.horizontal, 6).padding(.vertical, Theme.Space.m)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
         .background(Theme.card, in: .rect(cornerRadius: 20, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.line, lineWidth: 1) }
         .contentShape(.rect(cornerRadius: 20))
@@ -203,6 +206,7 @@ struct TagebuchMengenwahl: View {
 /// Kleines Blatt: Titel, Inhalt und unten die Haupthandlung.
 struct TagebuchBlatt<Content: View, Actions: View>: View {
     let title: String
+    var detents: Set<PresentationDetent> = [.medium, .large]
     @ViewBuilder let content: () -> Content
     @ViewBuilder let actions: () -> Actions
     @Environment(\.dismiss) private var dismiss
@@ -222,6 +226,6 @@ struct TagebuchBlatt<Content: View, Actions: View>: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(detents)
     }
 }

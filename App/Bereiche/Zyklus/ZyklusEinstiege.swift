@@ -10,6 +10,8 @@ struct ZyklusEinstieg: View {
 
     var body: some View {
         if let report = model.cycle.report {
+            // Eigene Überschrift: sonst gehört die Kapsel scheinbar zum Abschnitt darüber.
+            SectionHeader("Dein Zyklus")
             NavigationLink { ZyklusView() } label: { kapsel(report) }.buttonStyle(.card)
         }
     }
@@ -38,8 +40,8 @@ struct ZyklusZeile: View {
 
     var body: some View {
         Button { showsSheet = true } label: {
-            TagebuchReihe(emoji: "🩸", title: "Periode") {
-                TagebuchWert(model.cycle.report?.marks[day].map(ZyklusText.title) ?? "–")
+            TagebuchReihe(emoji: "🩸", title: "Periode und Blutung") {
+                TagebuchWert(model.cycle.report?.marks[day].map(ZyklusText.journal) ?? "–")
                 ArrowBox()
             }
         }
@@ -52,7 +54,8 @@ struct ZyklusEintragBlatt: View {
     let day: DayKey
 
     var body: some View {
-        TagebuchBlatt(title: "Periode") {
+        // Gleich groß geöffnet: In halber Höhe wäre „Zum Kalender“ abgeschnitten.
+        TagebuchBlatt(title: "Periode und Blutung", detents: [.large]) {
             ZyklusAuswahl(day: day)
             NavigationLink { ZyklusView(isInSheet: true) } label: {
                 HStack { Text("Zum Kalender").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text); Spacer(); ArrowBox() }.rowCard()
@@ -98,26 +101,29 @@ struct ZyklusErklaerung: View {
             Label {
                 Text("Zweite Zyklushälfte").font(.headline).foregroundStyle(Theme.text)
             } icon: { Image(systemName: "calendar").foregroundStyle(Theme.food) }
-            Text(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+            paragraph(isToday ? "Heute bist du wahrscheinlich in der zweiten Zyklushälfte." : "An diesem Tag warst du wahrscheinlich in der zweiten Zyklushälfte.")
+            ForEach(kinds, id: \.self) { kind in paragraph(line(kind)) }
+            paragraph("Ein auffälliger Wert kann auch einen anderen Grund haben, etwa einen Infekt. Die Erholung ist nicht angepasst.")
         }
         .glassCard()
         .accessibilityElement(children: .combine)
     }
 
-    private var text: String {
-        var sentences = [isToday ? "Heute bist du wahrscheinlich in der zweiten Zyklushälfte." : "An diesem Tag warst du wahrscheinlich in der zweiten Zyklushälfte."]
-        for kind in kinds {
-            switch kind {
-            case .wristTemperature: sentences.append("Die Temperatur am Handgelenk ist dann oft höher.")
-            case .restingHeartRate: sentences.append("Der Ruhepuls ist dann oft etwas höher.")
-            case .hrv: sentences.append("Die Herzfrequenzvariabilität kann dann niedriger sein.")
-            case .respiratoryRate, .oxygenSaturation, .sleepDuration: continue
-            }
-            guard let own = comparison.first(where: { $0.kind == kind }) else { continue }
-            let value = ZyklusText.difference(own.difference, kind)
-            if value != "kaum Unterschied" { sentences.append("Bei dir waren es zuletzt im Schnitt \(value).") }
+    private func paragraph(_ text: String) -> some View {
+        Text(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Verglichen wird nur, wenn der eigene Schnitt zur Aussage passt. Sonst steht dort nur der eigene Wert.
+    private func line(_ kind: VitalReport.Kind) -> String {
+        let name = ZyklusText.name(kind)
+        let general = switch kind {
+        case .wristTemperature: "ist dann oft höher."
+        case .restingHeartRate: "ist dann oft etwas höher."
+        default: "kann dann niedriger sein."
         }
-        sentences.append("Es kann auch einen anderen Grund haben, etwa einen Infekt. Die Erholung ist nicht angepasst.")
-        return sentences.joined(separator: " ")
+        guard let own = comparison.first(where: { $0.kind == kind }) else { return "\(name): \(general)" }
+        let value = ZyklusText.difference(own.difference, kind)
+        let fits = value != "kaum Unterschied" && (kind == .hrv ? own.difference < 0 : own.difference > 0)
+        return fits ? "\(name): \(general) Bei dir zuletzt \(value)." : "\(name): bei dir zuletzt \(value) gegenüber der ersten Hälfte."
     }
 }

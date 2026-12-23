@@ -11,9 +11,9 @@ struct RegelAntwort {
 /// Frei getippte Fragen und Rückfragen zu Hinweisen. Welche Themen gemeint sind, entscheidet `QuestionTopic`.
 extension RegelCoach {
     static func answer(_ text: String, model: AppModel) -> RegelAntwort {
+        if let first = priorityAnswer(text, model: model) { return first }
         if let fixed = CoachFrage.allCases.first(where: { $0.title(model) == text }) { return RegelAntwort(text: answer(fixed, model: model)) }
         if let hint = hint(in: text, model: model) { return RegelAntwort(text: section(hint.topic, on: hint.day, model: model)) }
-        if asksAboutPeriod(text) { return RegelAntwort(text: periodAnswer) }
         let topics = QuestionTopic.topics(in: text)
         guard !topics.isEmpty else {
             return RegelAntwort(text: "Darauf habe ich ohne Sprachmodell keine Antwort. Ich kenne deine Werte zu Schlaf, Erholung, Training, Stress, Energie, Ernährung und Körper. Bei starken Beschwerden ruf die 112. Frag mich sonst zum Beispiel das hier.",
@@ -27,14 +27,6 @@ extension RegelCoach {
         }
         return RegelAntwort(text: sections.joined(separator: "\n\n"))
     }
-
-    /// Wortanfänge, damit z. B. „Schlafzyklus“ nicht darunter fällt.
-    private static func asksAboutPeriod(_ text: String) -> Bool {
-        let starts = ["zyklus", "periode", "menstru", "fruchtbar", "eisprung", "verhüt", "schwanger"]
-        return text.lowercased().split { !$0.isLetter }.contains { word in starts.contains { word.hasPrefix($0) } }
-    }
-
-    private static let periodAnswer = "Zyklusdaten bekomme ich nicht. Schau dafür in den Zykluskalender in der App. Zu Fruchtbarkeit, Verhütung oder Schwangerschaft sage ich nichts und nenne keine sicheren Tage, frag dazu in einer Arztpraxis."
 
     /// Hinweis, dessen Text die Frage mitbringt, samt seinem Tag. Gleicht er dem eines anderen Tages, zählt das genannte Datum.
     private static func hint(in text: String, model: AppModel) -> (topic: QuestionTopic, day: DayKey)? {
@@ -95,7 +87,7 @@ extension RegelCoach {
 
     // MARK: Überblick
 
-    private static let symptoms = "Beschwerden kann ich nicht beurteilen. Bei Brustschmerz, Atemnot, Ohnmacht oder Verdacht auf Herzinfarkt oder Schlaganfall ruf sofort die 112.\n\nBei allem anderen gilt: Mach Pause vom Training und wende dich an eine Arztpraxis, wenn es stark ist, nicht besser wird oder dir Sorgen macht."
+    static let symptoms = "Beschwerden kann ich nicht beurteilen. Bei Brustschmerz, Atemnot, Ohnmacht oder Verdacht auf Herzinfarkt oder Schlaganfall ruf sofort die 112.\n\nBei allem anderen gilt: Mach Pause vom Training und wende dich an eine Arztpraxis, wenn es stark ist, nicht besser wird oder dir Sorgen macht."
 
     private static func overview(_ day: DayKey, _ model: AppModel) -> String {
         guard let report = model.report(day) else { return missing(model, "Für \(name(day)) habe ich noch keine Werte.") }

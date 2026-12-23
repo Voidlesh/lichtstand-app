@@ -11,13 +11,22 @@ final class ZyklusTests: XCTestCase {
         showScreens(["zyklus", "zyklusFaelle"], pages: 5, prefix: "gross-", options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
     }
 
-    func testEinstiege() {
+    func testEinstiege() { entries() }
+
+    private static let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+
+    /// Die Kapseln und die Journalzeile, dazu das Blatt in echter Größe.
+    private func entries(prefix: String = "", options: [String] = []) {
         for (screen, text) in [("heute", "Zyklus"), ("tagebuch", "Periode"), ("koerper", "Zyklus")] {
-            let user = Bediener(screen, options: ["-zyklus"])
+            let user = Bediener(screen, options: ["-zyklus"] + options)
             user.settle()
             let entry = user.element(text, in: .button)
             XCTAssertTrue(entry.waitForExistence(timeout: 15) && user.scroll(to: entry), "\(screen): „\(text)“ fehlt")
-            user.photograph("zyklus-einstieg-\(screen)", in: self)
+            user.photograph("\(prefix)zyklus-einstieg-\(screen)", in: self)
+            guard screen == "tagebuch" else { continue }
+            entry.tap()
+            user.expect("Blutung eintragen")
+            user.photograph("\(prefix)zyklus-blatt", in: self)
         }
     }
 
@@ -28,6 +37,37 @@ final class ZyklusTests: XCTestCase {
             XCTAssertTrue(user.app.staticTexts.firstMatch.waitForExistence(timeout: 20))
             XCTAssertFalse(user.element("Periode").exists, "\(screen) zeigt „Periode“, obwohl der Zyklus aus ist")
             XCTAssertFalse(user.element("Zyklus").exists, "\(screen) zeigt „Zyklus“, obwohl der Zyklus aus ist")
+        }
+    }
+
+    /// Zustände, die sich nicht in den Beispieldaten finden.
+    func testSeltene() {
+        showScreens(["zyklusWillkommen", "zyklusLadefehler"], pages: 3)
+        showScreens(["zyklusWillkommen", "zyklusEinstellungen"], pages: 5, prefix: "gross-", options: Self.large)
+    }
+
+    /// Einstiege und Blatt in großer Schrift.
+    func testEinstiegeGross() { entries(prefix: "gross-", options: Self.large) }
+
+    /// Zwischenblutung, „Stärke offen“, ein anderer gewählter Tag und der nächste Monat, so wie man sie antippt.
+    func testEintraegeImKalender() {
+        let user = Bediener("zyklus")
+        user.settle()
+        user.tap("Zwischenblutung")
+        let format = Date.FormatStyle(locale: Locale(identifier: "de_DE")).weekday(.wide).day().month(.wide)
+        let yesterday = user.app.buttons[Date.now.addingTimeInterval(-86_400).formatted(format)].firstMatch
+        if yesterday.exists {                                   // am Ersten liegt gestern im Vormonat
+            for _ in 0..<3 where !yesterday.isHittable { user.app.swipeDown() }
+            yesterday.tap()
+        }
+        user.tap("Stärke offen")
+        for _ in 0..<3 { user.app.swipeDown() }
+        user.photograph("zyklus-kalender-eintraege", in: self)
+        let next = user.app.buttons["Nächster Monat"]
+        if next.isEnabled {
+            next.tap()
+            Thread.sleep(forTimeInterval: 1)
+            user.photograph("zyklus-kalender-naechster-monat", in: self)
         }
     }
 

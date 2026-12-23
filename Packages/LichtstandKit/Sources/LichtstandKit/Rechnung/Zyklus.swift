@@ -52,6 +52,8 @@ public struct CycleReport: Sendable, Equatable {
     public func phase(_ day: DayKey) -> CyclePhase? {
         guard let found = cycle(of: day) else { return nil }
         if day.number - found.cycle.start.number < found.cycle.periodDays { return .period }
+        // An einem Tag mit eingetragener Blutung nennt keine Stelle eine Hälfte.
+        if marks[day]?.isPeriod == true { return nil }
         guard state != .off, !isPaused(day), ![.tooLong, .gap, .paused].contains(found.cycle.use) else { return nil }
         let next: DayKey
         if found.index + 1 < cycles.count { next = cycles[found.index + 1].start }
@@ -84,6 +86,10 @@ public enum CycleModel {
         let foreign = Set(data.other.keys.filter { data.own[$0] == nil })
         return CycleReport(today: today, state: state, marks: marks, foreignOnly: foreign, cycles: cycles,
                            comparison: state == .off ? [] : comparison(cycles, records: records), pauses: data.pauses)
+    }
+
+    static func periodStarts(_ marks: [DayKey: CycleMark]) -> [DayKey] {
+        periods(marks, until: DayKey(year: 9999, month: 12, day: 31)).map(\.start)
     }
 
     /// Blutungstage mit höchstens zwei leeren Tagen dazwischen. Zu kurz nach dem letzten Beginn startet keine neue Periode.
@@ -182,10 +188,10 @@ public enum CycleModel {
     /// Welche Tage in Apple Health neu zu schreiben sind: der Eintrag selbst und eigene Tage, deren „erster Tag“ sich ändert.
     public static func writes(_ entry: CycleEntry, in data: CycleData) -> [CycleWrite] {
         let changed = data.applying([entry])
-        let end = DayKey(year: 9999, month: 12, day: 31)
-        let before = Set(periods(data.marks, until: end).map(\.start)), after = Set(periods(changed.marks, until: end).map(\.start))
+        let before = Set(periodStarts(data.marks)), after = Set(periodStarts(changed.marks))
         var writes = [CycleWrite(day: entry.day, mark: entry.mark, startsPeriod: after.contains(entry.day))]
-        for (day, mark) in changed.own where day != entry.day && mark.isPeriod && before.contains(day) != after.contains(day) {
+        // Verglichen wird mit dem, was in Apple Health steht, sonst mit dem Stand vor diesem Eintrag.
+        for (day, mark) in changed.own where day != entry.day && mark.isPeriod && (data.ownStarts[day] ?? before.contains(day)) != after.contains(day) {
             writes.append(CycleWrite(day: day, mark: mark, startsPeriod: after.contains(day)))
         }
         return writes.sorted { $0.day < $1.day }

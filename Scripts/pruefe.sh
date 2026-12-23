@@ -29,14 +29,34 @@ for name in $(sed -n '/struct DayRecord/,/init(/p' "$kit/Modelle/Koerperdaten.sw
 done
 [ -n "$hits" ] && report "Messgröße in DayRecord, die niemand benutzt. Lösung: in App/Bereiche zeigen (z. B. TrendMetric) oder in $kit/Rechnung verrechnen, sonst aus DayRecord und HealthRead entfernen." "${hits%$'\n'}"
 
-# Zyklusdaten bleiben in ihrem Bereich: Uhr, Widgets, Mitteilungen, Coach und Austausch bekommen nichts davon.
+# Geschützte Daten: Ihre Namen sind überall verboten, außer in einer festen Liste von Dateien. Eine weitere Datenart ist ein
+# weiterer Aufruf. Eine Datei aus der Liste, die es nicht mehr gibt, ist ein Fehler, damit die Liste nicht veraltet.
+# Aufruf: guarded <Name> <Muster> <Lösung> <erlaubte Datei oder Ordner/> …
+guarded() {
+  local name=$1 pattern=$2 fix=$3 path found="" missing=""; shift 3
+  for path in "$@"; do [ -e "$path" ] || missing+="$path"$'\n'; done
+  [ -n "$missing" ] && report "$name: Datei aus der Erlaubnisliste fehlt. Lösung: Liste in Scripts/pruefe.sh anpassen." "${missing%$'\n'}"
+  # Die beiden Symbolnamen werden vor der Suche entfernt, der Rest der Zeile zählt.
+  found=$(grep -rnE '' "${src[@]}" --include='*.swift' | sed -E 's/figure\.(outdoor|indoor)\.cycle//g' | grep -E "$pattern" \
+    | awk -F: -v allowed="$*" 'BEGIN { n = split(allowed, list, " ") }
+        { for (i = 1; i <= n; i++) if ($1 == list[i] || (list[i] ~ /\/$/ && index($1, list[i]) == 1)) next; print }')
+  [ -n "$found" ] && report "$name außerhalb des geschützten Bereichs. Lösung: $fix" "$found"
+}
+
 kit=Packages/LichtstandKit/Sources/LichtstandKit
-locked=(Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten KomplikationAnsichten App/Bereiche/Assistent
-        App/Kern/{Reminders,SnapshotPublisher,PhoneLink,BackgroundRefresh}.swift
-        "$kit"/Modelle/{Austausch,Koerperdaten}.swift "$kit"/Berichte/Berichte.swift "$kit"/Rechnung/{Engine,Hinweise,Kurzstand}.swift)
-# Die beiden Symbolnamen werden vor der Suche entfernt, der Rest der Zeile zählt.
-hits=$(grep -rnE '' "${locked[@]}" --include='*.swift' | sed -E 's/figure\.(outdoor|indoor)\.cycle//g' | grep -E '\b(Cycle[A-Z]|Zyklus[A-Z])|\.cycle\b')
-[ -n "$hits" ] && report "Zyklusdaten außerhalb des geschützten Bereichs. Lösung: Zyklusdaten bleiben im Zykluskalender und gehen nie an Coach, Widgets, Uhr, Mitteilungen oder Austausch." "$hits"
+health=Packages/LichtstandKit/Sources/LichtstandHealth
+guarded "Zyklusdaten" \
+  '[Cc]ycle([A-Z0-9_]|[^A-Za-z0-9_]|$)|[a-z]Cycle|[Zz]yklus[A-Z]|[Mm]enstrual|[Cc]ontraceptive|[Pp]regnancy|[Ll]actation' \
+  "Zyklusdaten bleiben im Zykluskalender und gehen nie an Coach, Widgets, Uhr, Mitteilungen oder Austausch." \
+  App/Bereiche/Zyklus/ App/Kern/ZyklusStand.swift "$health"/HealthCycle.swift \
+  "$kit"/Modelle/ZyklusDaten.swift "$kit"/Rechnung/{Zyklus,ZyklusSchreiben}.swift "$kit"/Daten/DemoZyklus.swift \
+  App/Kern/{AppModel,Pruefansicht}.swift "$health"/HealthChanges.swift "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten}.swift "$kit"/Rechnung/Fragen.swift \
+  App/Bereiche/Einstellungen/{EinstellungenView,RechnungView}.swift App/Bereiche/Heute/{ErholungView,HeuteView,Vitaldiagramm}.swift \
+  App/Bereiche/Koerper/KoerperView.swift App/Bereiche/Tagebuch/{TagebuchVerwalten,TagebuchView}.swift
+
+# Der Export enthält die offenen Einträge, deshalb gilt für ihn dasselbe.
+guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." \
+  "$kit"/Daten/Ablage.swift App/Bereiche/Einstellungen/{EinstellungenView,DatenExport}.swift
 
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.
