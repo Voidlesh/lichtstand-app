@@ -77,7 +77,7 @@ private struct FirstSyncPage: View {
     var body: some View {
         ScrollView {
             VStack(spacing: Theme.Space.s) {
-                MothMark().frame(width: 44, height: 44)
+                LightOrb().frame(width: 44, height: 44)
                 WatchNote(symbol: "iphone", title: "Noch kein Stand", text: "Öffne Lichtstand einmal auf deinem iPhone. Danach erscheinen deine Werte hier von selbst. Training und Wasser gehen schon jetzt.")
             }.padding(.horizontal, Theme.Space.s)
         }

@@ -33,7 +33,7 @@ struct StressKomplikation: Widget {
 @MainActor private func komplikation(_ metric: Metric, _ text: String) -> some WidgetConfiguration {
     StaticConfiguration(kind: "lichtstand.uhr.\(metric.rawValue)", provider: StandProvider()) { entry in
         KomplikationView(metric: metric, entry: entry)
-            .containerBackground(Theme.night, for: .widget)
+            .containerBackground(Theme.page, for: .widget)
             .widgetURL(URL(string: "lichtstand://\(metric == .energy || metric == .stress ? "energie" : "stand")"))
     }
     .configurationDisplayName(metric.name)
@@ -72,6 +72,6 @@ struct KomplikationView: View {
         return targetText.map { "\(base) · \($0)" } ?? base
     }
     private var targetText: String? {
-        metric.target(snapshot).map { "Ziel \(Int($0.lowerBound.rounded()))–\(Int($0.upperBound.rounded()))" }
+        metric.target(snapshot).map { $0.text }
     }
 }

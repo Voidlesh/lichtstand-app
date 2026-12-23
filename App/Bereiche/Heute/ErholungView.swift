@@ -8,7 +8,7 @@ struct ErholungView: View {
     var body: some View {
         DetailPage(title: "Erholung", glow: Theme.recovery) {
             if let recovery = model.selected?.recovery {
-                DetailHero(label: "Erholung", value: recovery.score, color: Theme.recovery, headline: recovery.headline, standing: recovery.standing)
+                DetailHero(label: "Erholung", value: recovery.score, ramp: .recovery, headline: recovery.headline, standing: recovery.standing)
                 if recovery.baselineCoverage < 0.995 { baselineNote(recovery.baselineCoverage) }
                 PartsSection(parts: recovery.parts, color: Theme.recovery)
             } else {

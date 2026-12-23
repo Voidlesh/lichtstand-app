@@ -10,7 +10,7 @@ struct BelastungView: View {
         let workouts = model.record(model.selectedDay)?.workouts ?? []
         DetailPage(title: "Belastung", glow: Theme.load) {
             if let load = model.selected?.load {
-                DetailHero(label: "Belastung", value: load.score, color: Theme.load, headline: load.headline, standing: load.standing,
+                DetailHero(label: "Belastung", value: load.score, ramp: .load, headline: load.headline, standing: load.standing,
                            target: load.target.range)
                 Text(load.isLimitOnly ? "Obergrenze: \(Format.number(load.targetHigh))" : "Zielbereich: \(Format.number(load.targetLow)) bis \(Format.number(load.targetHigh))")
                     .font(.subheadline).foregroundStyle(Theme.textSoft)

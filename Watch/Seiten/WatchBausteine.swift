@@ -9,7 +9,7 @@ struct NightGlow: View {
     @Environment(\.isLuminanceReduced) private var isDimmed
     var body: some View {
         ZStack {
-            Theme.night
+            Theme.page
             if !isDimmed {
                 RadialGradient(colors: [color.opacity(0.28), .clear], center: .init(x: 0.5, y: -0.05), startRadius: 0, endRadius: 210)
             }
@@ -22,27 +22,21 @@ extension View {
     func pageInset() -> some View { padding(.leading, 4).padding(.trailing, 12) }
 }
 
-/// Bogenfenster ohne eigene Bewegung, für Werte, die sich beim Drehen der Krone sofort ändern.
-struct ArchMeter<Label: View>: View {
-    let fraction: Double, color: Color, label: (Color) -> Label
+/// Ring ohne eigene Bewegung, für Werte, die sich beim Drehen der Krone sofort ändern.
+struct RingMeter<Label: View>: View {
+    let fraction: Double, ramp: Ramp, label: Label
     @Environment(\.isLuminanceReduced) private var isDimmed
-    init(fraction: Double, color: Color, @ViewBuilder label: @escaping (Color) -> Label) { self.fraction = fraction; self.color = color; self.label = label }
+    init(fraction: Double, ramp: Ramp, @ViewBuilder label: () -> Label = { EmptyView() }) { self.fraction = fraction; self.ramp = ramp; self.label = label() }
 
     var body: some View {
         GeometryReader { geo in
-            ZStack(alignment: .bottom) {
-                ArchShape().fill(Theme.card)
-                Theme.light(color)
-                    .frame(height: geo.size.height * level)
-                    .opacity(isDimmed ? 0.4 : 1)
-                if isDimmed { label(Theme.text).frame(maxWidth: .infinity, maxHeight: .infinity) }
-                else { TwoTone(level: level, content: label) }
-            }
-            .clipShape(ArchShape())
-            .overlay(ArchShape().strokeBorder(Theme.text.opacity(0.25), lineWidth: 1))
-        }
+            let size = min(geo.size.width, geo.size.height)
+            ZStack {
+                RingArc(fraction, ramp: ramp, lineWidth: size * 0.11, track: Theme.cardStrong).opacity(isDimmed ? 0.5 : 1)
+                label
+            }.frame(width: size, height: size).frame(maxWidth: .infinity, maxHeight: .infinity)
+        }.aspectRatio(1, contentMode: .fit)
     }
-    private var level: Double { min(max(fraction, 0), 1) }
 }
 
 /// Kurve 0…100 über den Tag, mit Uhrzeiten am Rand.
@@ -76,7 +70,7 @@ struct WatchNote: View {
     var body: some View {
         VStack(spacing: 6) {
             Image(systemName: symbol).font(.title2).foregroundStyle(Theme.recovery).accessibilityHidden(true)
-            Text(title).font(.system(.headline, design: .serif)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
+            Text(title).font(.system(.headline)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
             Text(text).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -90,7 +84,7 @@ struct PageTitle: View {
     init(_ title: String, detail: String? = nil) { self.title = title; self.detail = detail }
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.system(.title3, design: .serif, weight: .medium)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            Text(title).font(.system(.title3, weight: .medium)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 4)
             if let detail { Text(detail).font(.caption2).foregroundStyle(Theme.textFaint) }
         }.lineLimit(1).minimumScaleFactor(0.7)

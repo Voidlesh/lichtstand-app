@@ -41,7 +41,7 @@ struct ControlsView: View {
 
     var body: some View {
         VStack(spacing: Theme.Space.s) {
-            Text(runner.title).font(.system(.headline, design: .serif)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
+            Text(runner.title).font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
             Button { runner.togglePause() } label: {
                 Label(runner.isPaused ? "Weiter" : "Pause", systemImage: runner.isPaused ? "play.fill" : "pause.fill").frame(maxWidth: .infinity)
             }.buttonStyle(.glass)

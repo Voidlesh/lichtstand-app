@@ -2,7 +2,7 @@ import Foundation
 import LichtstandKit
 import Observation
 
-/// Ein Gespräch mit dem Falter. Lebt nur im Arbeitsspeicher und endet mit Tag, Anbieter oder Datenquelle.
+/// Ein Gespräch mit dem Assistenten. Lebt nur im Arbeitsspeicher und endet mit Tag, Anbieter oder Datenquelle.
 @MainActor @Observable
 final class CoachGespraech {
     static let shared = CoachGespraech()

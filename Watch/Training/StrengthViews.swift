@@ -71,7 +71,7 @@ private struct SetView: View {
         VStack(alignment: .leading, spacing: 5) {
             StatusLine()
             VStack(alignment: .leading, spacing: 0) {
-                Text(exercise?.name ?? "Unbekannte Übung").font(.system(.headline, design: .serif)).foregroundStyle(Theme.text).lineLimit(2).minimumScaleFactor(0.75)
+                Text(exercise?.name ?? "Unbekannte Übung").font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(2).minimumScaleFactor(0.75)
                 Text("Satz \(number) von \(block.sets.count) · \(WatchText.set(set.kind))").font(.caption2).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
             }
             HStack(spacing: 6) {
@@ -127,7 +127,7 @@ private struct RestView: View {
         VStack(spacing: 6) {
             HStack(spacing: Theme.Space.m) {
                 TimelineView(.periodic(from: rest.lowerBound, by: 1)) { context in
-                    ArchMeter(fraction: remaining(at: context.date), color: Theme.sleep) { _ in EmptyView() }
+                    RingMeter(fraction: remaining(at: context.date), ramp: .sleep)
                 }
                 .frame(width: 60).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {

@@ -11,7 +11,7 @@ struct StressView: View {
             if let stress = model.selected?.stress {
                 let level = StressLevel(stress.current ?? stress.average)
                 // Ohne frische Messung steht hier das Tagesmittel statt eines veralteten Werts.
-                DetailHero(label: stress.current == nil ? "Stress, Tagesmittel" : "Stress, jetzt", value: stress.current ?? stress.average, color: level.color,
+                DetailHero(label: stress.current == nil ? "Stress, Tagesmittel" : "Stress, jetzt", value: stress.current ?? stress.average, ramp: .stress,
                            headline: stress.headline, word: stress.current == nil ? "Tagesmittel: \(level.name)" : "Jetzt \(level.name)", wordColor: level.color)
                 if let updated = stress.updated {
                     Text("Letzte Messung um \(Format.time(updated)) Uhr").font(.subheadline).foregroundStyle(Theme.textSoft)

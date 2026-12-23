@@ -186,11 +186,11 @@ private struct TrainingTagZelle: View {
     private func window(_ mark: Mark) -> some View {
         ZStack {
             switch mark {
-            case .done(let symbol): ArchShape().fill(Theme.load); Image(systemName: symbol).foregroundStyle(Theme.onAccent)
-            case .planned(let symbol): ArchShape().strokeBorder(Theme.load, lineWidth: 1.5); Image(systemName: symbol).foregroundStyle(Theme.load)
-            case .missed(let symbol): ArchShape().strokeBorder(Theme.textFaint, style: StrokeStyle(lineWidth: 1, dash: [3, 3])); Image(systemName: symbol).foregroundStyle(Theme.textFaint)
-            case .rest: ArchShape().fill(Theme.card); Image(systemName: "moon.zzz").foregroundStyle(Theme.textFaint)
-            case .none: ArchShape().fill(Theme.card)
+            case .done(let symbol): Circle().fill(Theme.load); Image(systemName: symbol).foregroundStyle(Theme.onAccent)
+            case .planned(let symbol): Circle().strokeBorder(Theme.load, lineWidth: 1.5); Image(systemName: symbol).foregroundStyle(Theme.load)
+            case .missed(let symbol): Circle().strokeBorder(Theme.textFaint, style: StrokeStyle(lineWidth: 1, dash: [3, 3])); Image(systemName: symbol).foregroundStyle(Theme.textFaint)
+            case .rest: Circle().fill(Theme.card); Image(systemName: "moon.zzz").foregroundStyle(Theme.textFaint)
+            case .none: Circle().fill(Theme.card)
             }
         }
         .font(.caption).dynamicTypeSize(...DynamicTypeSize.xLarge).frame(width: 32, height: 42)
@@ -230,7 +230,7 @@ private struct TrainingTag: View {
         if let plan = model.activePlan { ForEach(units) { unit in planned(unit, plan: plan, isCompleted: completed.contains(unit.id)) } }
         ForEach(activities) { workout in
             NavigationLink { TrainingDetailView(workout: workout) } label: {
-                TrainingZeile(symbol: workout.kind.symbol, title: workout.title ?? workout.kind.name, detail: detail(workout)) { TrainingPfeil() }.glassCard(interactive: true)
+                TrainingZeile(symbol: workout.kind.symbol, title: workout.title ?? workout.kind.name, detail: detail(workout)) { TrainingPfeil() }.glassCard()
             }
             .buttonStyle(.plain)
         }
@@ -296,7 +296,7 @@ private struct TrainingPlanKarte: View {
                     .font(.subheadline).foregroundStyle(Theme.textSoft)
             }
         }
-        .glassCard(interactive: true).accessibilityElement(children: .combine)
+        .glassCard().accessibilityElement(children: .combine)
     }
 }
 

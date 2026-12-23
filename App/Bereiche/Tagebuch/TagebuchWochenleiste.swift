@@ -100,7 +100,7 @@ private struct TagebuchTagKnopf: View {
         Button(action: select) {
             VStack(spacing: Theme.Space.xs) {
                 Text(TagebuchDatum.weekday(day)).font(.caption2)
-                Text("\(day.day)").font(.system(.headline, design: .serif).monospacedDigit())
+                Text("\(day.day)").font(.system(.headline).monospacedDigit())
                 Circle()
                     .fill(isSelected ? Theme.onAccent : Theme.sleep)
                     .frame(width: 6, height: 6)
@@ -111,8 +111,8 @@ private struct TagebuchTagKnopf: View {
             .foregroundStyle(isSelected ? Theme.onAccent : (isFuture ? Theme.textFaint : Theme.text))
             .padding(.vertical, Theme.Space.s)
             .frame(maxWidth: .infinity, minHeight: 68)
-            .background(isSelected ? Theme.recovery : Theme.card, in: ArchShape())
-            .overlay { if day == .today { ArchShape().strokeBorder(Theme.recovery, lineWidth: 1.5) } }
+            .background(isSelected ? Theme.recovery : Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay { if day == .today { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.recovery, lineWidth: 1.5) } }
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

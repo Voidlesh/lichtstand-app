@@ -2,26 +2,6 @@
 import LichtstandKit
 import SwiftUI
 
-public extension View {
-    /// Standardkarte: ruhige Glasfläche. Für antippbare Karten `interactive: true`.
-    @ViewBuilder func glassCard(padding: CGFloat = Theme.Space.l, radius: CGFloat = Theme.Radius.card, interactive: Bool = false) -> some View {
-        self.padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(.rect(cornerRadius: radius))
-            .glassEffect(interactive ? .regular.tint(Theme.card).interactive() : .regular.tint(Theme.card), in: .rect(cornerRadius: radius))
-    }
-
-    /// Hintergrund jeder Seite: Nacht mit weichem Lichtschein in der Farbe des Themas.
-    func nightBackground(_ glow: Color = Theme.recovery, strength: Double = 0.20) -> some View {
-        background {
-            ZStack {
-                Theme.night
-                RadialGradient(colors: [glow.opacity(strength), .clear], center: .init(x: 0.5, y: -0.05), startRadius: 0, endRadius: 420)
-            }.ignoresSafeArea()
-        }
-    }
-}
-
 /// Textknopf ohne Fläche mit mindestens 44 × 44 Punkt zum Tippen. Der Rahmen gehört zum Knopf, außen gesetzt vergrößert er nichts.
 public struct TextButtonStyle: ButtonStyle {
     let alignment: Alignment
@@ -34,7 +14,55 @@ public struct TextButtonStyle: ButtonStyle {
     }
 }
 
-/// Seitenüberschrift eines Abschnitts. Knöpfe rechts daneben bekommen von selbst die volle Trefferfläche.
+/// Karten und Zeilen zum Antippen: geben beim Drücken leicht nach.
+public struct CardButtonStyle: ButtonStyle {
+    public init() {}
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.8 : 1).scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .animation(.smooth(duration: 0.18), value: configuration.isPressed)
+    }
+}
+public extension ButtonStyle where Self == CardButtonStyle { static var card: CardButtonStyle { CardButtonStyle() } }
+
+/// Kräftige Kapsel für die eine Haupthandlung einer Seite.
+public struct MainButtonStyle: ButtonStyle {
+    let color: Color
+    @Environment(\.isEnabled) private var isEnabled
+    public init(_ color: Color = Theme.selected) { self.color = color }
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.headline).foregroundStyle(Theme.onAccent).multilineTextAlignment(.center)
+            .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
+            .frame(maxWidth: .infinity, minHeight: 50).background(color, in: .capsule).contentShape(.capsule)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.4)
+    }
+}
+public extension ButtonStyle where Self == MainButtonStyle {
+    static var main: MainButtonStyle { MainButtonStyle() }
+    static func main(_ color: Color) -> MainButtonStyle { MainButtonStyle(color) }
+}
+
+// MARK: Überschriften
+
+/// Titel einer Hauptseite mit grauer Zeile darunter.
+public struct PageTitle: View {
+    let title: String, subtitle: String?, alignment: HorizontalAlignment
+    public init(_ title: String, subtitle: String? = nil, alignment: HorizontalAlignment = .leading) { self.title = title; self.subtitle = subtitle; self.alignment = alignment }
+    public var body: some View {
+        VStack(alignment: alignment, spacing: 2) {
+            Text(title).scaledTitle().foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            if let subtitle { Text(subtitle).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft) }
+        }
+        .multilineTextAlignment(alignment == .center ? .center : .leading).fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
+    }
+}
+private struct ScaledTitle: ViewModifier {
+    @ScaledMetric(relativeTo: .title2) private var size = 24.0
+    func body(content: Content) -> some View { content.font(.system(size: size, weight: .semibold)) }
+}
+private extension View { func scaledTitle() -> some View { modifier(ScaledTitle()) } }
+
+/// Überschrift eines Abschnitts. Knöpfe rechts daneben bekommen von selbst die volle Trefferfläche.
 public struct SectionHeader<Trailing: View>: View {
     let title: String, trailing: Trailing
     public init(_ title: String, @ViewBuilder trailing: () -> Trailing = { EmptyView() }) { self.title = title; self.trailing = trailing() }
@@ -43,9 +71,158 @@ public struct SectionHeader<Trailing: View>: View {
             Text(title).font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             Spacer()
             // Die Trefferfläche ragt über die Zeile hinaus, damit der Abstand zur Karte gleich bleibt.
-            trailing.font(.subheadline).foregroundStyle(Theme.textSoft)
+            trailing.font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
                 .buttonStyle(TextButtonStyle(alignment: .trailing)).padding(.vertical, -Theme.Space.m)
         }.padding(.top, Theme.Space.s)
+    }
+}
+
+/// Unterstrichener Verweis neben einer Überschrift, z. B. „Alle anzeigen“.
+public struct LinkText: View {
+    let text: String
+    public init(_ text: String) { self.text = text }
+    public var body: some View { Text(text).underline() }
+}
+
+// MARK: Zeichen
+
+/// Runder Knopf mit Pfeil unten rechts auf Karten. Nur Zeichen, getippt wird die Karte.
+public struct ArrowBadge: View {
+    public init() {}
+    public var body: some View {
+        Image(systemName: "arrow.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
+            .frame(width: 33, height: 33).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
+    }
+}
+
+/// Pfeil in einem abgerundeten Kästchen am Ende einer flachen Zeile.
+public struct ArrowBox: View {
+    public init() {}
+    public var body: some View {
+        Image(systemName: "arrow.right").font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.textSoft)
+            .frame(width: 37, height: 37)
+            .overlay { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Theme.line, lineWidth: 1) }.accessibilityHidden(true)
+    }
+}
+
+/// Sportart eines Tages im Kreis: erledigt gefüllt, geplant gestrichelt, Ruhetag mit Zzz.
+public struct ActivityDot: View {
+    public enum State: Sendable { case done(symbol: String, color: Color), planned(symbol: String, color: Color), missed(symbol: String), rest, plannedRest }
+    let state: State, size: CGFloat
+    public init(_ state: State, size: CGFloat = 32) { self.state = state; self.size = size }
+    public var body: some View {
+        ZStack {
+            switch state {
+            case .done(let symbol, let color): Circle().fill(color.opacity(0.28)); icon(symbol, color)
+            case .planned(let symbol, let color): ring(color.opacity(0.6), dashed: true, width: 1.5); icon(symbol, color)
+            case .missed(let symbol): ring(Theme.textFaint.opacity(0.5), dashed: true, width: 1.5); icon(symbol, Theme.textFaint)
+            case .rest: ring(Theme.textFaint.opacity(0.4), dashed: false, width: 1); icon("zzz", Theme.textFaint)
+            case .plannedRest: ring(Theme.textFaint.opacity(0.4), dashed: true, width: 1); icon("zzz", Theme.textFaint)
+            }
+        }.frame(width: size, height: size).accessibilityHidden(true)
+    }
+    private func icon(_ symbol: String, _ color: Color) -> some View {
+        Image(systemName: symbol).resizable().scaledToFit().fontWeight(.semibold).foregroundStyle(color).frame(width: size * 0.56, height: size * 0.56)
+    }
+    private func ring(_ color: Color, dashed: Bool, width: CGFloat) -> some View {
+        Circle().strokeBorder(color, style: StrokeStyle(lineWidth: width, lineCap: .round, dash: dashed ? [size * 0.09, size * 0.11] : []))
+    }
+}
+
+/// Einordnung mit Zeichen und Farbe, z. B. „Normaler Bereich“.
+public struct StandingLabel: View {
+    let text: String, standing: Standing
+    public init(_ text: String, _ standing: Standing) { self.text = text; self.standing = standing }
+    public var body: some View {
+        HStack(spacing: 4) {
+            if let symbol { Image(systemName: symbol).imageScale(.small).accessibilityHidden(true) }
+            Text(text)
+        }.font(.footnote.weight(.semibold)).foregroundStyle(standing == .okay ? Theme.textSoft : Theme.color(standing))
+    }
+    private var symbol: String? {
+        switch standing { case .good: "checkmark.circle.fill"; case .attention: "exclamationmark.triangle.fill"; case .okay, .unknown: nil }
+    }
+}
+
+// MARK: Auswahl
+
+/// Wischbare Reihe von Kapseln, eine davon hell gewählt.
+public struct PillPicker<Item: Hashable>: View {
+    let items: [Item], name: (Item) -> String
+    @Binding var selection: Item
+    public init(_ items: [Item], selection: Binding<Item>, name: @escaping (Item) -> String) { self.items = items; self._selection = selection; self.name = name }
+    public var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: Theme.Space.s) {
+                ForEach(items, id: \.self) { item in
+                    let isSelected = item == selection
+                    Button { withAnimation(.smooth(duration: 0.25)) { selection = item } } label: {
+                        Text(name(item)).font(.footnote.weight(.semibold)).foregroundStyle(isSelected ? Theme.onAccent : Theme.textSoft)
+                            .padding(.horizontal, 14).frame(minHeight: 33).background(isSelected ? Theme.selected : Theme.card, in: .capsule)
+                            .frame(minHeight: 44).contentShape(.rect)
+                    }
+                    .buttonStyle(.plain).accessibilityAddTraits(isSelected ? [.isSelected] : [])
+                }
+            }
+        }
+        .scrollIndicators(.hidden).scrollClipDisabled().sensoryFeedback(.selection, trigger: selection)
+    }
+}
+
+// MARK: Karten
+
+/// Hinweis zum Tag: Emoji, Titel, Text, der ausläuft, Uhrzeit und Pfeil.
+public struct InsightCard: View {
+    let emoji: String, title: String, text: String, stamp: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
+    public init(emoji: String, title: String, text: String, stamp: String? = nil) { self.emoji = emoji; self.title = title; self.text = text; self.stamp = stamp }
+    public var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            HStack(spacing: 6) { Text(emoji).accessibilityHidden(true); Text(title).lineLimit(typeSize.isAccessibilitySize ? 3 : 1) }
+                .font(.headline).foregroundStyle(Theme.text)
+            Text(text).font(.system(.subheadline)).lineSpacing(4).foregroundStyle(Theme.text.opacity(0.92))
+                .lineLimit(4, reservesSpace: true).frame(maxWidth: .infinity, alignment: .leading)
+                .mask { LinearGradient(stops: [.init(color: .black, location: 0.7), .init(color: .black.opacity(0.25), location: 1)], startPoint: .top, endPoint: .bottom) }
+            HStack {
+                if let stamp { Text(stamp).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint) }
+                Spacer(minLength: 0)
+                ArrowBadge()
+            }.padding(.bottom, -Theme.Space.xs)
+        }
+        .multilineTextAlignment(.leading)
+        .glassCard(featured: true)
+        .accessibilityElement(children: .ignore).accessibilityLabel("\(title). \(text)")
+    }
+}
+
+/// Messwert als Karte: Name, Wert, Einordnung und kleine Kurve mit persönlichem Bereich.
+public struct MetricCard: View {
+    let symbol: String, title: String, value: String, unit: String?, status: String?, standing: Standing, values: [Double?], band: ClosedRange<Double>?, color: Color
+    public init(symbol: String, title: String, value: String, unit: String? = nil, status: String? = nil, standing: Standing = .okay, values: [Double?] = [], band: ClosedRange<Double>? = nil, color: Color) {
+        self.symbol = symbol; self.title = title; self.value = value; self.unit = unit; self.status = status; self.standing = standing; self.values = values; self.band = band; self.color = color
+    }
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).accessibilityHidden(true)
+                Text(title).lineLimit(2)
+                Spacer(minLength: Theme.Space.s)
+                Image(systemName: "arrow.right").accessibilityHidden(true)
+            }.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
+            HStack(alignment: .bottom, spacing: Theme.Space.m) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(value).scaledFigure(23).foregroundStyle(Theme.text)
+                        if let unit { Text(unit).font(.body.weight(.medium)).foregroundStyle(Theme.textSoft) }
+                    }.lineLimit(1).minimumScaleFactor(0.6)
+                    if let status { StandingLabel(status, standing) }
+                }
+                Spacer(minLength: 0)
+                if values.compactMap({ $0 }).count > 1 { Sparkline(values, band: band, color: color).frame(width: 124, height: 44) }
+            }
+        }
+        .glassCard()
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -57,7 +234,7 @@ public struct EmptyNote: View {
     }
     public var body: some View {
         VStack(spacing: Theme.Space.s) {
-            Image(systemName: symbol).font(.title2).foregroundStyle(Theme.textFaint).accessibilityHidden(true)
+            Image(systemName: symbol).font(.title3).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
             Text(title).font(.headline).foregroundStyle(Theme.text)
             Text(text).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             if let actionTitle, let action { Button(actionTitle, action: action).buttonStyle(.glass).controlSize(.large).padding(.top, Theme.Space.xs) }
@@ -86,19 +263,6 @@ public struct ScorePartRow: View {
     private var value: some View { Text(part.valueText).font(.body.monospacedDigit()).foregroundStyle(Theme.color(part.standing)) }
     @ViewBuilder private var comparison: some View { if let c = part.comparison { Text(c) } }
     private var share: some View { Text("Anteil \(Int((part.weight * 100).rounded())) %") }
-}
-
-public struct LevelBar: View {
-    let value: Double, color: Color, height: CGFloat
-    public init(value: Double, color: Color, height: CGFloat = 5) { self.value = value; self.color = color; self.height = height }
-    public var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Theme.cardStrong)
-                Capsule().fill(color).frame(width: g.size.width * min(max(value, 0), 1))
-            }
-        }.frame(height: height).accessibilityHidden(true)
-    }
 }
 
 /// Kleine Kennzahl: Beschriftung, Wert, Einheit.

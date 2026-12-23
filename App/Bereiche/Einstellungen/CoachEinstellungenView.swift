@@ -2,7 +2,7 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Wer im Falter antwortet und Essen schätzt, dazu Schlüssel, Modell und Zustimmungen für Claude.
+/// Wer im Gespräch antwortet und Essen schätzt, dazu Schlüssel, Modell und Zustimmungen für Claude.
 struct CoachEinstellungenView: View {
     @Environment(AppModel.self) private var model
     @AppStorage(ClaudeCoach.consentKey) private var hasConsent = false
@@ -67,7 +67,7 @@ struct CoachEinstellungenView: View {
 
     private var consentSection: some View {
         Section {
-            Toggle("Gespräche mit dem Falter", isOn: withdrawal($hasConsent)).disabled(!hasConsent)
+            Toggle("Gespräche mit dem Assistenten", isOn: withdrawal($hasConsent)).disabled(!hasConsent)
             Toggle("Essen beschreiben oder fotografieren", isOn: withdrawal($hasMealConsent)).disabled(!hasMealConsent)
         } header: { Text("Übertragung an Anthropic erlaubt") } footer: {
             Text("Hier kannst du nur widerrufen. Zustimmen kannst du dort, wo Claude zum ersten Mal gebraucht wird. Lichtstand zeigt dir vorher, was gesendet wird.")
@@ -127,5 +127,5 @@ private struct ProviderZeile: View {
 }
 
 extension AppSettings.CoachProvider {
-    var coachName: String { switch self { case .rules: "Falter ohne Sprachmodell"; case .onDevice: "Auf dem iPhone"; case .claude: "Claude" } }
+    var coachName: String { switch self { case .rules: "Ohne Sprachmodell"; case .onDevice: "Auf dem iPhone"; case .claude: "Claude" } }
 }

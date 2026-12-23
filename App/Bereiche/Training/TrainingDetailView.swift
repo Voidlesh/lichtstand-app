@@ -76,7 +76,7 @@ struct TrainingDetailView: View {
             }
             if !block.note.isEmpty { Text(block.note).font(.footnote).foregroundStyle(Theme.textFaint) }
         }
-        .glassCard(interactive: true)
+        .glassCard()
     }
 
     /// Löschbar ist nur, was in Lichtstand entstanden ist und nicht aus Apple Health kommt.

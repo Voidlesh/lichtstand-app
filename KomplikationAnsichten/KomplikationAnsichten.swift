@@ -8,7 +8,7 @@ struct KomplikationRund: View {
     var body: some View {
         ZStack {
             AccessoryWidgetBackground()
-            MetricWindow(metric: metric, snapshot: snapshot, size: 17, showsSymbol: true)
+            MetricRing(metric: metric, snapshot: snapshot, size: 17, showsSymbol: true)
                 .frame(width: 32, height: 40)
         }
     }
@@ -48,7 +48,7 @@ struct KomplikationRechteck: View {
             HStack(spacing: 6) {
                 ForEach(all, id: \.self) { item in
                     VStack(spacing: 1) {
-                        MetricWindow(metric: item, snapshot: snapshot, size: 18)
+                        MetricRing(metric: item, snapshot: snapshot, size: 18)
                         Text(item.name).font(.system(size: 10)).foregroundStyle(item == metric ? Theme.text : Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
                     }.frame(maxWidth: .infinity)
                 }

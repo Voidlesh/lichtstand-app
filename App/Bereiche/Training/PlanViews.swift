@@ -42,7 +42,7 @@ struct PlaeneView: View {
     }
 
     private func row(_ plan: TrainingPlan, detail: String) -> some View {
-        TrainingZeile(symbol: "calendar", title: plan.name, detail: detail) { TrainingPfeil() }.glassCard(interactive: true)
+        TrainingZeile(symbol: "calendar", title: plan.name, detail: detail) { TrainingPfeil() }.glassCard()
     }
     private func progress(_ plan: TrainingPlan) -> String {
         let units = plan.trainingUnits

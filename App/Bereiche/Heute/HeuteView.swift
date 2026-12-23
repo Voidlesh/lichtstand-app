@@ -19,7 +19,7 @@ struct HeuteView: View {
                 .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.xxl)
             }
             .refreshable { await reload() }
-            .nightBackground(Daytime.now.glow, strength: 0.30)
+            .pageBackground(Daytime.now.glow, strength: 0.30)
             .navigationTitle("Heute").navigationBarTitleDisplayMode(.inline)
             .toolbar(removing: .title)
             .toolbar { HauptToolbar() }
@@ -84,7 +84,7 @@ struct HeuteView: View {
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.textFaint).accessibilityHidden(true)
             }
             .multilineTextAlignment(.leading)
-            .glassCard(padding: Theme.Space.m, radius: Theme.Radius.small, interactive: true)
+            .glassCard(padding: Theme.Space.m, radius: Theme.Radius.small)
         }
         .buttonStyle(.plain)
     }
@@ -171,16 +171,16 @@ private struct TodayWindows: View {
         layout {
             NavigationLink { BelastungView().modifier(GentleZoom(id: "load", space: space)) } label: {
                 WindowLabel(id: "load", space: space, name: "Belastung", word: HeuteText.loadWord(report.load),
-                            value: report.load?.score, color: Theme.load, standing: report.load?.standing ?? .unknown,
+                            value: report.load?.score, ramp: .load, standing: report.load?.standing ?? .unknown,
                             target: report.load?.target)
             }
             NavigationLink { ErholungView().modifier(GentleZoom(id: "recovery", space: space)) } label: {
                 WindowLabel(id: "recovery", space: space, name: "Erholung", word: HeuteText.recoveryWord(report.recovery),
-                            value: report.recovery?.score, color: Theme.recovery, standing: report.recovery?.standing ?? .unknown, target: nil)
+                            value: report.recovery?.score, ramp: .recovery, standing: report.recovery?.standing ?? .unknown, target: nil)
             }
             NavigationLink { SchlafView().modifier(GentleZoom(id: "sleep", space: space)) } label: {
                 WindowLabel(id: "sleep", space: space, name: "Schlaf", word: HeuteText.sleepWord(report.sleep),
-                            value: report.sleep?.score, color: Theme.sleep, standing: report.sleep?.standing ?? .unknown, target: nil)
+                            value: report.sleep?.score, ramp: .sleep, standing: report.sleep?.standing ?? .unknown, target: nil)
             }
         }
         .buttonStyle(.plain)
@@ -189,7 +189,7 @@ private struct TodayWindows: View {
 
 private struct WindowLabel: View {
     let id: String, space: Namespace.ID
-    let name: String, word: String, value: Double?, color: Color, standing: Standing, target: LoadTarget?
+    let name: String, word: String, value: Double?, ramp: Ramp, standing: Standing, target: LoadTarget?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -197,8 +197,8 @@ private struct WindowLabel: View {
             ? AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Space.l))
             : AnyLayout(VStackLayout(alignment: .center, spacing: Theme.Space.m))
         layout {
-            LightWindow(value: value, color: color, target: target)
-                .aspectRatio(0.74, contentMode: .fit)
+            ScoreRing(value: value, ramp: ramp, target: target?.range)
+                
                 .frame(maxWidth: typeSize.isAccessibilitySize ? 104 : .infinity)
                 .matchedTransitionSource(id: id, in: space)
             VStack(alignment: typeSize.isAccessibilitySize ? .leading : .center, spacing: 2) {

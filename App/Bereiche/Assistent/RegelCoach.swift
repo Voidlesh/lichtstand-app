@@ -2,7 +2,7 @@ import Foundation
 import LichtstandKit
 import LichtstandUI
 
-/// Fragen, die der Falter ohne Sprachmodell aus den Berichten beantwortet.
+/// Fragen, die der Ohne Sprachmodell aus den Berichten beantwortet.
 enum CoachFrage: String, CaseIterable, Identifiable {
     case training, recovery, bedtime, week, sleep, stress, form
     var id: String { rawValue }

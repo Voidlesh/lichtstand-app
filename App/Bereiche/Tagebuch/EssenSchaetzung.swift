@@ -114,7 +114,7 @@ struct EssenSchaetzungView: View {
     }
 
     private func page<Inner: View>(@ViewBuilder _ inner: () -> Inner) -> some View {
-        ScrollView { inner().padding(Theme.Space.l) }.nightBackground(strength: 0.14)
+        ScrollView { inner().padding(Theme.Space.l) }.pageBackground(strength: 0.14)
     }
 
     private var form: some View {
@@ -238,7 +238,7 @@ struct EssenSchaetzungView: View {
             Button("Schätzung abbrechen") { request = nil }.buttonStyle(.glass).controlSize(.large)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .nightBackground(strength: 0.14)
+        .pageBackground(strength: 0.14)
     }
 
     private func start() {

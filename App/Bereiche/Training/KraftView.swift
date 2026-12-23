@@ -218,7 +218,7 @@ private struct KraftPausenleiste: View {
             TimelineView(.periodic(from: .now, by: 1)) { context in timer(rest, now: context.date) }
         } else if let hint = control.hint {
             Text(hint).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text).frame(maxWidth: .infinity)
-                .padding(Theme.Space.m).glassEffect(.regular.tint(Theme.nightRaised), in: .capsule)
+                .padding(Theme.Space.m).glassEffect(.regular.tint(Theme.raised), in: .capsule)
         }
     }
 
@@ -243,7 +243,7 @@ private struct KraftPausenleiste: View {
             }
         }
         .padding(Theme.Space.l)
-        .glassEffect(.regular.tint(Theme.nightRaised), in: .rect(cornerRadius: Theme.Radius.card))
+        .glassEffect(.regular.tint(Theme.raised), in: .rect(cornerRadius: Theme.Radius.card))
     }
 }
 

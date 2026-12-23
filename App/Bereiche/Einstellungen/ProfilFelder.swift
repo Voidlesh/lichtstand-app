@@ -138,6 +138,6 @@ extension View {
 
     /// Einheitliches Aussehen aller Formularseiten.
     func lichtForm(_ glow: Color = Theme.recovery) -> some View {
-        self.scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively).nightBackground(glow, strength: 0.14)
+        self.scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively).pageBackground(glow, strength: 0.14)
     }
 }

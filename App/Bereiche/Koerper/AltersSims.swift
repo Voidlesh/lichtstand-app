@@ -65,9 +65,9 @@ struct AltersSims: View {
     }
 
     private func window(filled: Bool, color: Color) -> some View {
-        ArchShape()
+        Capsule()
             .fill(filled ? color : Color.clear)
-            .overlay { ArchShape().strokeBorder(filled ? Theme.text.opacity(0.7) : color, lineWidth: 1.5) }
+            .overlay { Capsule().strokeBorder(filled ? Theme.text.opacity(0.7) : color, lineWidth: 1.5) }
             .frame(width: 22, height: 44)
             .shadow(color: filled ? color.opacity(0.7) : .clear, radius: 8)
     }

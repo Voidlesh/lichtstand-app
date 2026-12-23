@@ -29,7 +29,7 @@ struct TrainingZeile<Trailing: View>: View {
     var body: some View {
         HStack(spacing: Theme.Space.m) {
             Image(systemName: symbol).font(.body).foregroundStyle(Theme.load).dynamicTypeSize(...DynamicTypeSize.xLarge).frame(width: 36, height: 44)
-                .background(ArchShape().fill(Theme.cardStrong)).accessibilityHidden(true)
+                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.cardStrong)).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.medium)).foregroundStyle(Theme.text)
                 if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Theme.textSoft).lineLimit(detailLines) }
@@ -94,7 +94,7 @@ struct TrainingZahlenfeld: View {
     var body: some View {
         TextField("0", text: $text)
             .keyboardType(decimals ? .decimalPad : .numberPad)
-            .font(.system(.title3, design: .serif, weight: .medium).monospacedDigit())
+            .font(.system(.title3, weight: .medium).monospacedDigit())
             .multilineTextAlignment(.center)
             .foregroundStyle(Theme.text)
             .frame(maxWidth: .infinity, minHeight: 44)

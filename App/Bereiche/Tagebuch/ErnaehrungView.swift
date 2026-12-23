@@ -22,7 +22,7 @@ struct ErnaehrungView: View {
             }
             .padding(Theme.Space.l)
         }
-        .nightBackground(Theme.recovery)
+        .pageBackground(Theme.recovery)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -118,7 +118,7 @@ struct ErnaehrungZiel: Identifiable {
     var id: String { slot.rawValue }
 }
 
-/// Kalorien im Bogenfenster und die drei Makros.
+/// Kalorien im Ring und die drei Makros.
 private struct ErnaehrungUebersicht: View {
     let report: NutritionReport
     @ScaledMetric private var windowWidth = 96.0
@@ -129,8 +129,8 @@ private struct ErnaehrungUebersicht: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             HStack(spacing: Theme.Space.xl) {
-                LightWindow(value: goal > 0 ? min(eaten / goal, 1) * 100 : nil, color: Theme.recovery, showsNumber: false)
-                    .frame(width: min(windowWidth, 130), height: min(windowWidth, 130) * 1.35)
+                ScoreRing(value: goal > 0 ? min(eaten / goal, 1) * 100 : nil, ramp: .food, showsNumber: false)
+                    .frame(width: min(windowWidth, 130), height: min(windowWidth, 130))
                     .accessibilityLabel("Kalorien im Verhältnis zum Ziel")
                 calories
             }

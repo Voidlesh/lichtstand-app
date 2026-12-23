@@ -31,7 +31,7 @@ struct EssenBarcodeView: View {
                 manualEntry
             }
             .padding(Theme.Space.l)
-            .nightBackground(strength: 0.14)
+            .pageBackground(strength: 0.14)
             .navigationTitle("Barcode")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }

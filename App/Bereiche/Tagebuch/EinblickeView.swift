@@ -18,7 +18,7 @@ struct EinblickeView: View {
             }
             .padding(Theme.Space.l)
         }
-        .nightBackground(Theme.sleep)
+        .pageBackground(Theme.sleep)
         .navigationBarTitleDisplayMode(.inline)
     }
 

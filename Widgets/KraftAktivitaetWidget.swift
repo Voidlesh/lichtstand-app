@@ -9,7 +9,7 @@ struct KraftAktivitaetWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: KraftAktivitaetAttribute.self) { context in
             KraftAktivitaetAnsicht(title: context.attributes.title, start: context.attributes.start, stand: context.state, isOver: context.isStale)
-                .activityBackgroundTint(Theme.night)
+                .activityBackgroundTint(Theme.page)
                 .activitySystemActionForegroundColor(Theme.text)
         } dynamicIsland: { context in
             DynamicIsland {

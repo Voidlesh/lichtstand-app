@@ -3,8 +3,8 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Gespräch mit dem Falter.
-struct FalterView: View {
+/// Gespräch mit dem Assistenten.
+struct AssistentView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -34,7 +34,7 @@ struct FalterView: View {
     var body: some View {
         NavigationStack {
             content
-                .nightBackground(Theme.recovery)
+                .pageBackground(Theme.recovery)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { barItems }
                 .navigationDestination(isPresented: $showsSettings) { CoachEinstellungenView() }
@@ -69,14 +69,14 @@ struct FalterView: View {
     }
 
     private func blocked(_ view: some View) -> some View {
-        ScrollView { VStack(alignment: .leading, spacing: Theme.Space.l) { FalterKopf(provider: provider); view }.padding(Theme.Space.l) }
+        ScrollView { VStack(alignment: .leading, spacing: Theme.Space.l) { AssistentKopf(provider: provider); view }.padding(Theme.Space.l) }
     }
 
     @ViewBuilder private var start: some View {
-        FalterKopf(provider: provider)
-        FalterFragen { talk.ask($0, model: model) }
+        AssistentKopf(provider: provider)
+        AssistentFragen { talk.ask($0, model: model) }
         if model.needsHealthAccess {
-            HealthZugriffHinweis(text: "Ohne Apple Health kennt der Falter deine Messwerte nicht und kann das meiste nur allgemein beantworten.")
+            HealthZugriffHinweis(text: "Ohne Apple Health kennt Lichtstand deine Messwerte nicht und kann das meiste nur allgemein beantworten.")
         }
     }
 
@@ -100,7 +100,7 @@ struct FalterView: View {
             }
             .id(talk.messages.isEmpty)      // Startseite und Gespräch beginnen jeweils oben
         }
-        .safeAreaInset(edge: .bottom) { FalterEingabe(talk: talk) }
+        .safeAreaInset(edge: .bottom) { AssistentEingabe(talk: talk) }
         .onChange(of: talk.isAnswering) { _, answering in
             if !answering, let last = talk.messages.last, last.role == .coach { AccessibilityNotification.Announcement(last.text).post() }
         }
@@ -108,7 +108,7 @@ struct FalterView: View {
 }
 
 /// Alle Fragen untereinander, solange noch kein Gespräch läuft.
-private struct FalterFragen: View {
+private struct AssistentFragen: View {
     @Environment(AppModel.self) private var model
     let ask: (CoachFrage) -> Void
 
@@ -129,18 +129,18 @@ private struct FalterFragen: View {
                 Spacer(minLength: 0)
             }
             .frame(minHeight: 28)
-            .glassCard(padding: Theme.Space.m, interactive: true)
+            .glassCard(padding: Theme.Space.m)
         }
         .buttonStyle(.plain)
     }
 }
 
-private struct FalterKopf: View {
+private struct AssistentKopf: View {
     let provider: AppSettings.CoachProvider
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            MothMark().frame(width: 56, height: 56)
+            LightOrb().frame(width: 56, height: 56)
             Text("Was möchtest du wissen?").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             Text(note).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
         }
@@ -169,9 +169,9 @@ private struct NachrichtZeile: View {
             .accessibilityElement(children: .combine).accessibilityLabel("Du: \(message.text)")
         } else {
             HStack(alignment: .top, spacing: Theme.Space.m) {
-                MothMark().frame(width: 28, height: 28)
+                LightOrb().frame(width: 28, height: 28)
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    if message.text.isEmpty { ProgressView().accessibilityLabel("Falter denkt nach") } else {
+                    if message.text.isEmpty { ProgressView().accessibilityLabel("Antwort entsteht") } else {
                         Text(formatted).foregroundStyle(Theme.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     }
                     if message.state == .stopped { Text("Abgebrochen").font(.footnote).foregroundStyle(Theme.textFaint) }
@@ -204,7 +204,7 @@ private struct FehlerKarte: View {
 }
 
 /// Vorschläge und, bei Sprachmodellen, ein Textfeld.
-private struct FalterEingabe: View {
+private struct AssistentEingabe: View {
     let talk: CoachGespraech
     @Environment(AppModel.self) private var model
     @State private var draft = ""
@@ -242,7 +242,7 @@ private struct FalterEingabe: View {
 
     private var field: some View {
         HStack(alignment: .bottom, spacing: Theme.Space.s) {
-            TextField("Frag den Falter", text: $draft, axis: .vertical).lineLimit(1...5).foregroundStyle(Theme.text)
+            TextField("Frag Lichtstand etwas", text: $draft, axis: .vertical).lineLimit(1...5).foregroundStyle(Theme.text)
                 .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.m).frame(minHeight: 48)
                 .glassEffect(.regular, in: .rect(cornerRadius: 24))
             if talk.isAnswering {

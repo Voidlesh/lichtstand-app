@@ -18,7 +18,7 @@ struct KoerperView: View {
                 }
                 .padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xxl)
             }
-            .nightBackground(Theme.sleep)
+            .pageBackground(Theme.sleep)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { HauptToolbar() }
             .refreshable { await model.refresh() }

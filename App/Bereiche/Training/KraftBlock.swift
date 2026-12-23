@@ -180,7 +180,7 @@ struct KraftSatzZeile: View {
     private var check: some View {
         Button(action: toggle) {
             Image(systemName: "checkmark").font(.body.weight(.bold)).foregroundStyle(set.done ? Theme.onAccent : Theme.textFaint)
-                .frame(width: 38, height: 44).background(ArchShape().fill(set.done ? Theme.good : Theme.cardStrong))
+                .frame(width: 38, height: 44).background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(set.done ? Theme.good : Theme.cardStrong))
                 .frame(width: 44, height: 44).contentShape(.rect)
         }
         .buttonStyle(.plain)

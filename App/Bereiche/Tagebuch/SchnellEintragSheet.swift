@@ -31,7 +31,7 @@ struct SchnellEintragSheet: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
-            .nightBackground()
+            .pageBackground()
             .sheet(item: $sheet) { item in destination(item) }
         }
         .tagebuchHinweis($hint)
@@ -98,7 +98,7 @@ struct SchnellEintragSheet: View {
                 Text(subtitle).font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .frame(minHeight: 88, alignment: .topLeading)
-            .glassCard(radius: Theme.Radius.card, interactive: true)
+            .glassCard(radius: Theme.Radius.card)
         }
         .buttonStyle(.plain)
     }
@@ -185,7 +185,7 @@ struct SchnellMengeView: View {
             }
             .padding(Theme.Space.xl)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .nightBackground(strength: 0.14)
+            .pageBackground(strength: 0.14)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -265,7 +265,7 @@ private struct SchnellStimmungView: View {
             }
             .padding(Theme.Space.l)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .nightBackground(strength: 0.14)
+            .pageBackground(strength: 0.14)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
         }
         .presentationDetents([.medium])

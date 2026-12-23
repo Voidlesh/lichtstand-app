@@ -7,7 +7,7 @@ struct WidgetNight: View {
     let color: Color
     var body: some View {
         ZStack {
-            Theme.night
+            Theme.page
             RadialGradient(colors: [color.opacity(0.26), .clear], center: .init(x: 0.5, y: -0.1), startRadius: 0, endRadius: 240)
         }
     }
@@ -39,7 +39,7 @@ struct EinWertView: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: Theme.Space.s) {
-            MetricWindow(metric: entry.metric, snapshot: entry.stand.today, size: 32).frame(width: 66)
+            MetricRing(metric: entry.metric, snapshot: entry.stand.today, size: 32).frame(width: 66)
             VStack(alignment: .leading, spacing: 2) {
                 Image(systemName: entry.metric.symbol).foregroundStyle(entry.metric.color).widgetAccentable().accessibilityHidden(true)
                 Spacer(minLength: 0)
@@ -61,12 +61,12 @@ struct DreiWerteView: View {
         HStack(spacing: Theme.Space.l) {
             ForEach(three, id: \.self) { metric in
                 VStack(spacing: 6) {
-                    MetricWindow(metric: metric, snapshot: stand.today, size: 32).frame(maxWidth: 74)
+                    MetricRing(metric: metric, snapshot: stand.today, size: 32).frame(maxWidth: 74)
                     Text(metric.name).font(.caption).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
                 }.frame(maxWidth: .infinity)
             }
             VStack(alignment: .leading, spacing: 4) {
-                MothMark().frame(width: 26, height: 26).widgetAccentable()
+                LightOrb().frame(width: 26, height: 26).widgetAccentable()
                 Spacer(minLength: 0)
                 StandLine(entry: stand)
             }.frame(width: 62, alignment: .leading)
@@ -133,10 +133,10 @@ struct WasserView: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: Theme.Space.s) {
-            StillWindow(fraction: fraction, color: Theme.sleep) { tone in
-                Text(fraction.map { Format.percent($0) } ?? "–").font(.figure(19)).foregroundStyle(tone).lineLimit(1).minimumScaleFactor(0.6)
-                    .padding(.horizontal, 4)
-            }.frame(width: 62)
+            ZStack {
+                RingArc(fraction ?? 0, ramp: .water, lineWidth: 7, track: Theme.cardStrong).widgetAccentable()
+                Text(fraction.map { Format.percent($0) } ?? "–").font(.figure(16)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 10)
+            }.frame(width: 66, height: 66)
             VStack(alignment: .leading, spacing: 2) {
                 Image(systemName: "drop.fill").foregroundStyle(Theme.sleep).widgetAccentable()
                 Spacer(minLength: 0)
@@ -171,7 +171,7 @@ struct SperrRundView: View {
     var body: some View {
         ZStack {
             AccessoryWidgetBackground()
-            MetricWindow(metric: entry.metric, snapshot: entry.stand.today, size: 19, showsSymbol: true).frame(width: 36, height: 46)
+            MetricRing(metric: entry.metric, snapshot: entry.stand.today, size: 19, showsSymbol: true).frame(width: 36, height: 46)
         }
     }
 }
@@ -185,7 +185,7 @@ struct SperrRechteckView: View {
             HStack(spacing: 6) {
                 ForEach(three, id: \.self) { metric in
                     VStack(spacing: 1) {
-                        MetricWindow(metric: metric, snapshot: stand.today, size: 19)
+                        MetricRing(metric: metric, snapshot: stand.today, size: 19)
                         Text(metric.name).font(.system(size: 10)).lineLimit(1).minimumScaleFactor(0.7)
                     }.frame(maxWidth: .infinity)
                 }

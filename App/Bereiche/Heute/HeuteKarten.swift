@@ -68,7 +68,7 @@ private struct BriefingCard: View {
                 text
             }
             .multilineTextAlignment(.leading)
-            .glassCard(interactive: canExpand)
+            .glassCard()
         }
         .buttonStyle(.plain).allowsHitTesting(canExpand)
         .accessibilityElement(children: .ignore)
@@ -183,7 +183,7 @@ private struct PulseCard<Graph: View>: View {
             Text(stamp)
                 .font(.caption).foregroundStyle(Theme.textFaint).lineLimit(1).minimumScaleFactor(0.8)
         }
-        .glassCard(interactive: true)
+        .glassCard()
         .accessibilityElement(children: .combine)
     }
 }
@@ -271,7 +271,7 @@ struct TodayVitals: View {
             }
         }
         .padding(.vertical, -Theme.Space.s)
-        .glassCard(interactive: true)
+        .glassCard()
     }
 }
 
@@ -392,7 +392,7 @@ struct TodayNutrition: View {
                     .font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.leading)
             }
         }
-        .glassCard(interactive: true)
+        .glassCard()
     }
 
     private func row(_ name: String, _ value: Double, _ goal: Double, unit: String, digits: Int = 0, color: Color) -> some View {

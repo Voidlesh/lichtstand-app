@@ -10,7 +10,7 @@ struct SchlafView: View {
         let record = model.record(model.selectedDay)
         DetailPage(title: "Schlaf", glow: Theme.sleep) {
             if let sleep = model.selected?.sleep {
-                DetailHero(label: "Schlaf", value: sleep.score, color: Theme.sleep, headline: sleep.headline, standing: sleep.standing)
+                DetailHero(label: "Schlaf", value: sleep.score, ramp: .sleep, headline: sleep.headline, standing: sleep.standing)
                 facts(sleep)
                 if let session = record?.sleep, session.segments.contains(where: { $0.stage != .inBed }) {
                     CardSection(title: "Verlauf der Nacht") { Hypnogram(session: session) }

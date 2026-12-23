@@ -18,7 +18,7 @@ struct TagebuchView: View {
                 }
                 .padding(Theme.Space.l)
             }
-            .nightBackground(Theme.sleep)
+            .pageBackground(Theme.sleep)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { HauptToolbar() }
             .sheet(isPresented: $showManage) { TagebuchVerwaltenView() }
@@ -123,7 +123,7 @@ private struct TagebuchVerweise: View {
             Text(text).font(.footnote).foregroundStyle(Theme.textSoft)
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .glassCard(interactive: true)
+        .glassCard()
         .accessibilityElement(children: .combine)
     }
 }

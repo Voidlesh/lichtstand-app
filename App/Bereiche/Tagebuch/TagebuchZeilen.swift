@@ -156,7 +156,7 @@ struct TagebuchSkalaWahl: View {
             pick(isOn ? nil : step)
         } label: {
             VStack(spacing: 2) {
-                Text("\(step)").font(.system(.headline, design: .serif))
+                Text("\(step)").font(.system(.headline))
                 if showsWords {
                     Text(TagebuchSkala.word(step, isMood: isMood))
                         .font(.caption2)
@@ -217,7 +217,7 @@ struct TagebuchMengeSheet: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(Theme.Space.l)
-            .nightBackground(Theme.sleep, strength: 0.14)
+            .pageBackground(Theme.sleep, strength: 0.14)
             .navigationTitle(tag.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

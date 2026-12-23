@@ -221,14 +221,14 @@ struct DetailPage<Content: View>: View {
             .frame(maxWidth: .infinity)
             .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.xxl)
         }
-        .nightBackground(glow, strength: 0.26)
+        .pageBackground(glow, strength: 0.26)
         .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
     }
 }
 
 /// Großes Fenster mit Einordnung und einem Satz.
 struct DetailHero: View {
-    let label: String, value: Double?, color: Color, headline: String
+    let label: String, value: Double?, ramp: Ramp, headline: String
     /// Zusatz über der Überschrift, nur wenn er etwas anderes sagt als sie.
     var word: String?
     var wordColor = Theme.text
@@ -242,8 +242,8 @@ struct DetailHero: View {
 
     var body: some View {
         VStack(spacing: Theme.Space.l) {
-            LightWindow(value: value, color: color, target: target)
-                .frame(width: 168, height: 226)
+            ScoreRing(value: value, ramp: ramp, target: target)
+                .frame(width: 158, height: 158)
                 .accessibilityLabel(label)
             VStack(spacing: Theme.Space.s) {
                 if let sign { Image(systemName: sign).font(.title3).foregroundStyle(Theme.color(standing)).accessibilityHidden(true) }

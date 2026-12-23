@@ -6,10 +6,14 @@ struct RootView: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.scenePhase) private var scenePhase
     @State private var isShowingNotice = false
+    @State private var place = Place.section(.heute)
+
+    /// Ziele der unteren Leiste: die vier Bereiche und das Plus.
+    private enum Place: Hashable { case section(AppRouter.Section), add }
 
     var body: some View {
         content
-            .tint(Theme.recovery)
+            .tint(Theme.accent)
             .preferredColorScheme(.dark)
             .task { await model.start() }
             .onChange(of: scenePhase) { _, phase in
@@ -31,7 +35,7 @@ struct RootView: View {
 
     @ViewBuilder private var content: some View {
         if model.phase == .loading {
-            ZStack { Theme.night.ignoresSafeArea(); MothMark().frame(width: 72, height: 72) }.accessibilityLabel("Lichtstand lädt")
+            ZStack { Theme.page.ignoresSafeArea(); LightOrb(isMoving: true).frame(width: 72, height: 72) }.accessibilityLabel("Lichtstand lädt")
         } else {
             #if DEBUG
             if let screen = Pruefansicht.current, screen.section == nil { screen.view(model) } else { main }
@@ -47,19 +51,44 @@ struct RootView: View {
 
     private var tabs: some View {
         @Bindable var router = router
-        return TabView(selection: $router.section) {
-            Tab("Heute", systemImage: "sun.horizon.fill", value: AppRouter.Section.heute) { HeuteView() }
-            Tab("Tagebuch", systemImage: "text.book.closed.fill", value: AppRouter.Section.tagebuch) { TagebuchView() }
-            Tab("Training", systemImage: "dumbbell.fill", value: AppRouter.Section.training) { TrainingView() }
-            Tab("Körper", systemImage: "figure.stand", value: AppRouter.Section.koerper) { KoerperView() }
+        return TabView(selection: $place) {
+            Tab("Übersicht", systemImage: "house.fill", value: Place.section(.heute)) { HeuteView() }
+            Tab("Journal", systemImage: "text.book.closed.fill", value: Place.section(.tagebuch)) { TagebuchView() }
+            Tab("Fitness", systemImage: "figure.run", value: Place.section(.training)) { TrainingView() }
+            Tab("Biologie", systemImage: "heart.fill", value: Place.section(.koerper)) { KoerperView() }
+            // iOS stellt diese Rolle als eigenen runden Knopf neben die Leiste. Sie öffnet nur das Blatt, siehe `onChange`.
+            Tab("Eintragen", systemImage: "plus", value: Place.add, role: .search) { Theme.page.ignoresSafeArea() }
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
+        .tabViewBottomAccessory { FrageLeiste { router.ask() } }
+        .onChange(of: place) { old, new in
+            switch new {
+            case .section(let section): router.section = section
+            case .add: place = old; router.sheet = .schnellEintrag
+            }
+        }
+        .onChange(of: router.section, initial: true) { _, section in place = .section(section) }
         .sheet(item: $router.sheet) { sheet in
             switch sheet {
             case .schnellEintrag: SchnellEintragSheet()
-            case .falter: FalterView()
+            case .assistent: AssistentView()
             case .einstellungen: EinstellungenView()
             }
         }
+    }
+}
+
+/// Glasleiste über den Bereichen: ein Tipp öffnet das Gespräch.
+private struct FrageLeiste: View {
+    let open: () -> Void
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: Theme.Space.m) {
+                LightOrb().frame(width: 28, height: 28)
+                Text("Frag Lichtstand etwas").font(.body).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)
+        }
+        .buttonStyle(.plain).dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }

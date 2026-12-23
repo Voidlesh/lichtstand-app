@@ -171,7 +171,7 @@ private struct TagebuchHinweisModifier: ViewModifier {
             .foregroundStyle(hint.isError ? Theme.attention : Theme.text)
             .padding(.horizontal, Theme.Space.l)
             .padding(.vertical, Theme.Space.m)
-            .background(Theme.nightRaised.opacity(0.9), in: RoundedRectangle(cornerRadius: Theme.Radius.card))
+            .background(Theme.raised.opacity(0.9), in: RoundedRectangle(cornerRadius: Theme.Radius.card))
             .glassEffect(.regular.tint(Theme.cardStrong), in: .rect(cornerRadius: Theme.Radius.card))
             .padding(Theme.Space.l)
             .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.move(edge: .bottom).combined(with: .opacity))

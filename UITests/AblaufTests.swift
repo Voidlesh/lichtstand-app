@@ -107,14 +107,14 @@ final class AblaufTests: XCTestCase {
         user.photograph("ablauf-kraft-ende", pages: 2, in: self)
     }
 
-    func testFalterAntwortet() {
-        let user = Bediener("falter")
+    func testAssistentAntwortet() {
+        let user = Bediener("assistent")
         let question = user.app.scrollViews.buttons.firstMatch
         XCTAssertTrue(question.waitForExistence(timeout: 15))
         question.tap()
         user.expect("Du:")
         Thread.sleep(forTimeInterval: 2)
-        user.photograph("ablauf-falter", pages: 2, in: self)
+        user.photograph("ablauf-assistent", pages: 2, in: self)
     }
 
     func testEinstellungenUnterseiten() {

@@ -30,7 +30,7 @@ struct VerlaufView: View {
             }
             .padding(Theme.Space.l)
         }
-        .nightBackground(metric.color)
+        .pageBackground(metric.color)
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.refresh() }
     }

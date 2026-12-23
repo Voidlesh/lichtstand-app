@@ -54,10 +54,13 @@ enum Metric: String, CaseIterable {
         switch self { case .recovery: "Erholung"; case .load: "Belastung"; case .sleep: "Schlaf"; case .energy: "Energie"; case .stress: "Stress" }
     }
     var symbol: String {
-        switch self { case .recovery: "sun.max.fill"; case .load: "flame.fill"; case .sleep: "moon.fill"; case .energy: "bolt.fill"; case .stress: "waveform.path.ecg" }
+        switch self { case .recovery: "leaf.fill"; case .load: "flame.fill"; case .sleep: "moon.fill"; case .energy: "bolt.fill"; case .stress: "waveform.path.ecg" }
     }
     var color: Color {
-        switch self { case .recovery, .energy: Theme.recovery; case .load: Theme.load; case .sleep, .stress: Theme.sleep }
+        switch self { case .recovery: Theme.recovery; case .energy: Theme.energy; case .load: Theme.load; case .sleep: Theme.sleep; case .stress: Theme.neutral }
+    }
+    var ramp: Ramp {
+        switch self { case .recovery: .recovery; case .energy: .energy; case .load: .load; case .sleep: .sleep; case .stress: .stress }
     }
     func value(_ snapshot: Snapshot?) -> Double? {
         switch self {
@@ -69,70 +72,36 @@ enum Metric: String, CaseIterable {
         }
     }
     func text(_ snapshot: Snapshot?) -> String { value(snapshot).map { "\(Int($0.rounded()))" } ?? "–" }
-    func spoken(_ snapshot: Snapshot?) -> String { value(snapshot).map { "\(Int($0.rounded())) von 100" } ?? "keine Daten" }
+    func spoken(_ snapshot: Snapshot?) -> String { value(snapshot).map { "\(Int($0.rounded())) Prozent" } ?? "keine Daten" }
     /// Name mit dem Hinweis auf den Demo-Modus.
     func label(_ snapshot: Snapshot?) -> String { snapshot?.isDemo == true ? "\(name) (Beispiel)" : name }
     /// Zielbereich, nur bei der Belastung.
     func target(_ snapshot: Snapshot?) -> LoadTarget? { self == .load ? snapshot?.target : nil }
 }
 
-/// Bogenfenster ohne Bewegung. Der Inhalt bekommt seine Farbe je nach Füllkante; in einfarbigen Darstellungen wird
-/// stattdessen das Licht durchscheinend.
-struct StillWindow<Content: View>: View {
-    let fraction: Double?, color: Color, target: ClosedRange<Double>?, content: (Color) -> Content
-    @Environment(\.widgetRenderingMode) private var mode
-
-    init(fraction: Double?, color: Color, target: ClosedRange<Double>? = nil, @ViewBuilder content: @escaping (Color) -> Content) {
-        self.fraction = fraction; self.color = color; self.target = target; self.content = content
-    }
-
-    var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .bottom) {
-                ArchShape().fill(Theme.cardStrong)
-                light.frame(height: geo.size.height * level).widgetAccentable()
-                if let target {
-                    if target.lowerBound > 0 { mark.offset(y: -geo.size.height * target.lowerBound / 100) }
-                    mark.offset(y: -geo.size.height * target.upperBound / 100)
-                }
-                if mode == .fullColor { TwoTone(level: level, content: content) }
-                else { content(Theme.text).frame(maxWidth: .infinity, maxHeight: .infinity) }
-            }
-            .clipShape(ArchShape())
-            .overlay(ArchShape().strokeBorder(Theme.text.opacity(0.3), lineWidth: 1).widgetAccentable())
-        }
-    }
-
-    private var level: Double { min(max(fraction ?? 0, 0), 1) }
-
-    @ViewBuilder private var light: some View {
-        if mode == .fullColor {
-            Theme.light(color)
-        } else {
-            Rectangle().fill(color.opacity(0.35))
-        }
-    }
-    private var mark: some View { Rectangle().fill(Theme.text.opacity(0.8)).frame(height: 1.5) }
-}
-
-/// Bogenfenster mit Zahl für einen der fünf Werte.
-struct MetricWindow: View {
+/// Ring mit Zahl für einen der fünf Werte. In einfarbigen Darstellungen färbt iOS den Ring selbst.
+struct MetricRing: View {
     let metric: Metric, snapshot: Snapshot?, size: CGFloat
     var showsSymbol = false
 
     var body: some View {
-        StillWindow(fraction: metric.value(snapshot).map { $0 / 100 }, color: metric.color, target: metric.target(snapshot)?.range) { tone in
-            VStack(spacing: 0) {
-                Text(metric.text(snapshot)).font(.figure(size)).lineLimit(1).minimumScaleFactor(0.5)
-                // Rund ist nur Platz für eines von beiden, und Beispieldaten müssen erkennbar sein.
-                if showsSymbol {
-                    if snapshot?.isDemo == true { Text("Bsp.").font(.system(size: size * 0.45, weight: .semibold)) }
-                    else { Image(systemName: metric.symbol).font(.system(size: size * 0.45)) }
+        GeometryReader { geo in
+            let width = min(geo.size.width, geo.size.height)
+            ZStack {
+                RingArc((metric.value(snapshot) ?? 0) / 100, ramp: metric.ramp, lineWidth: width * 0.11, target: metric.target(snapshot)?.range, track: Theme.cardStrong).widgetAccentable()
+                VStack(spacing: 0) {
+                    Text(metric.text(snapshot)).font(.figure(size)).lineLimit(1).minimumScaleFactor(0.5)
+                    // Rund ist nur Platz für eines von beiden, und Beispieldaten müssen erkennbar sein.
+                    if showsSymbol {
+                        if snapshot?.isDemo == true { Text("Bsp.").font(.system(size: size * 0.45, weight: .semibold)) }
+                        else { Image(systemName: metric.symbol).font(.system(size: size * 0.45)) }
+                    }
                 }
+                .foregroundStyle(Theme.text).padding(.horizontal, width * 0.14)
             }
-            .foregroundStyle(tone)
-            .padding(.horizontal, 2)
+            .frame(width: width, height: width).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .aspectRatio(1, contentMode: .fit)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(metric.label(snapshot))
         .accessibilityValue(metric.spoken(snapshot))

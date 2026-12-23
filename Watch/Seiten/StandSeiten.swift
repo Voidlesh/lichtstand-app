@@ -27,9 +27,9 @@ struct StandPage: View {
             PageTitle(model.isStale ? "Zuletzt" : "Heute", detail: snapshot.isDemo ? "Beispiel" : "Stand \(Format.time(snapshot.updated))")
             StandNote(snapshot: snapshot)
             HStack(alignment: .bottom, spacing: 5) {
-                window("Belastung", snapshot.load, Theme.load, target: snapshot.target?.range)
-                window("Erholung", snapshot.recovery, Theme.recovery)
-                window("Schlaf", snapshot.sleep, Theme.sleep)
+                window("Belastung", snapshot.load, .load, target: snapshot.target?.range)
+                window("Erholung", snapshot.recovery, .recovery)
+                window("Schlaf", snapshot.sleep, .sleep)
             }
             .opacity(model.isStale ? 0.55 : 1)
             BalancedLine(text: footer)
@@ -46,9 +46,9 @@ struct StandPage: View {
     /// Eine Größe für alle drei Namen, passend zur Breite der Uhr. Einzeln verkleinert wären die Fenster verschieden hoch.
     private static let nameSize: CGFloat = (WKInterfaceDevice.current().screenBounds.width * 0.059).rounded(.down)
 
-    private func window(_ name: String, _ value: Double?, _ color: Color, target: ClosedRange<Double>? = nil) -> some View {
+    private func window(_ name: String, _ value: Double?, _ ramp: Ramp, target: ClosedRange<Double>? = nil) -> some View {
         VStack(spacing: 4) {
-            LightWindow(value: value, color: color, target: target).frame(maxHeight: 104)
+            ScoreRing(value: value, ramp: ramp, target: target, showsBezel: false).frame(maxHeight: 104)
             Text(name).font(.system(size: Self.nameSize)).foregroundStyle(Theme.textSoft).lineLimit(1).fixedSize()
         }
         .frame(minWidth: 0, maxWidth: .infinity)

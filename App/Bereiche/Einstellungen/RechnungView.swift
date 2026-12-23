@@ -64,7 +64,7 @@ struct RechnungView: View {
             }
             .padding(Theme.Space.l)
         }
-        .nightBackground()
+        .pageBackground()
         .navigationBarTitleDisplayMode(.inline)
     }
 

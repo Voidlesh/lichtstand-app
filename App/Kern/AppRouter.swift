@@ -5,8 +5,13 @@ import SwiftUI
 @MainActor @Observable
 final class AppRouter {
     enum Section: Hashable { case heute, tagebuch, training, koerper }
-    enum Sheet: String, Identifiable { case schnellEintrag, falter, einstellungen; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case schnellEintrag, assistent, einstellungen; var id: String { rawValue } }
     var section: Section
     var sheet: Sheet?
+    /// Frage, mit der das Gespräch beginnt. Der Assistent nimmt sie heraus, sobald er offen ist.
+    var question: String?
     init(section: Section = .heute) { self.section = section }
+
+    /// Öffnet das Gespräch, auf Wunsch gleich mit einer Frage.
+    func ask(_ question: String? = nil) { self.question = question; sheet = .assistent }
 }

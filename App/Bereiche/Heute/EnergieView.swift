@@ -9,7 +9,7 @@ struct EnergieView: View {
     var body: some View {
         DetailPage(title: "Energie", glow: Theme.recovery) {
             if let energy = model.selected?.energy {
-                DetailHero(label: "Energie", value: energy.current, color: Theme.recovery, headline: energy.headline)
+                DetailHero(label: "Energie", value: energy.current, ramp: .recovery, headline: energy.headline)
                 EnergyCurve(energy: energy, day: model.selectedDay)
                 CardSection(title: "So setzt sich der Wert zusammen") {
                     // Ganze Punkte, die sich nachrechnen lassen: Start + geladen − verbraucht = Stand.

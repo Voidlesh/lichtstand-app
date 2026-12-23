@@ -23,7 +23,7 @@ struct StartView: View {
             page.frame(maxWidth: .infinity, maxHeight: .infinity)
             buttons.padding(.horizontal, Theme.Space.xl).padding(.vertical, Theme.Space.l)
         }
-        .nightBackground(step == .health ? Theme.load : (step == .profile ? Theme.sleep : Theme.recovery), strength: 0.26)
+        .pageBackground(step == .health ? Theme.load : (step == .profile ? Theme.sleep : Theme.recovery), strength: 0.26)
     }
 
     private var header: some View {
@@ -57,8 +57,8 @@ struct StartView: View {
     // MARK: Seiten
 
     private var welcome: some View {
-        StartSeite(title: "Willkommen bei Lichtstand", text: "Der Falter zeigt dir, wie viel Licht heute in dir steckt.") {
-            MothMark().frame(width: 120, height: 120).frame(maxWidth: .infinity)
+        StartSeite(title: "Willkommen bei Lichtstand", text: "Schlaf, Erholung und Belastung auf einen Blick, berechnet aus Apple Health.") {
+            LightOrb(isMoving: true).frame(width: 120, height: 120).frame(maxWidth: .infinity)
         } content: {
             StartPunkt(symbol: "moon.stars.fill", color: Theme.sleep, title: "Schlaf", text: "Wie gut deine Nacht zu deinem Bedarf passte.")
             StartPunkt(symbol: "sun.max.fill", color: Theme.recovery, title: "Erholung", text: "Wie bereit dein Körper heute ist.")
@@ -104,9 +104,9 @@ struct StartView: View {
     private var finishPage: some View {
         StartSeite(title: "Alles bereit", text: "Schlaf und Belastung siehst du sofort, wenn Werte da sind. Erholung und Stress brauchen mindestens zwei Nächte mit der Apple Watch.") {
             HStack(alignment: .bottom, spacing: Theme.Space.m) {
-                LightWindow(value: 72, color: Theme.sleep, showsNumber: false).frame(width: 54, height: 92)
-                LightWindow(value: 88, color: Theme.recovery, showsNumber: false).frame(width: 68, height: 116)
-                LightWindow(value: 46, color: Theme.load, showsNumber: false).frame(width: 54, height: 92)
+                ScoreRing(value: 46, ramp: .load, target: 45...65).frame(width: 92)
+                ScoreRing(value: 72, ramp: .recovery).frame(width: 92)
+                ScoreRing(value: 81, ramp: .sleep).frame(width: 92)
             }
             .frame(maxWidth: .infinity).accessibilityHidden(true)
         } content: {

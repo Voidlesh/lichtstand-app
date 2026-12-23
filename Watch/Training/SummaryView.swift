@@ -20,7 +20,7 @@ struct SummaryView: View {
     private var overview: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
-                Text(summary.title).font(.system(.title3, design: .serif, weight: .medium)).foregroundStyle(Theme.text).lineLimit(2)
+                Text(summary.title).font(.system(.title3, weight: .medium)).foregroundStyle(Theme.text).lineLimit(2)
                 line("Dauer", WatchText.clock(summary.seconds))
                 if let v = summary.reading.kcal { line("Aktiv", "\(Format.number(v)) kcal") }
                 if summary.measuresDistance, let v = summary.reading.meters { line("Strecke", "\(Format.number(v / 1000, digits: 2)) km") }
@@ -36,7 +36,7 @@ struct SummaryView: View {
                 .buttonStyle(.glassProminent).foregroundStyle(Theme.onAccent).padding(.top, 4)
             }.padding(.horizontal, Theme.Space.s)
         }
-        .background { NightGlow(color: Theme.load) }
+        .background { NightGlow(ramp: .load) }
     }
 
     @ViewBuilder private func strengthLines(_ session: StrengthSession) -> some View {
@@ -66,10 +66,10 @@ private struct EffortView: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            Text("Wie anstrengend?").font(.system(.headline, design: .serif)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
+            Text("Wie anstrengend?").font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
             HStack(spacing: Theme.Space.m) {
-                ArchMeter(fraction: Double(level) / 10, color: Theme.load) { tone in
-                    Text("\(level)").font(.figure(32)).foregroundStyle(tone)
+                RingMeter(fraction: Double(level) / 10, ramp: .load) {
+                    Text("\(level)").font(.figure(32)).foregroundStyle(Theme.text)
                 }.frame(width: 70)
                 Text(WatchText.effort(level)).font(.footnote).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -86,7 +86,7 @@ private struct EffortView: View {
             }
         }
         .padding(.horizontal, Theme.Space.s)
-        .background { NightGlow(color: Theme.load) }
+        .background { NightGlow(ramp: .load) }
         .onAppear { hasCrown = true }
     }
 }
