@@ -125,6 +125,7 @@ final class AblaufTests: XCTestCase {
         field.tap(); field.typeText("Wie war mein Schlaf?")
         user.tap("Senden")
         user.expect("Schlafwert")
+        XCTAssertFalse(user.element("TelefonSeelsorge").exists, "Unter einer harmlosen Frage steht kein Hinweis")
         user.photograph("ablauf-frage", in: self)
     }
 

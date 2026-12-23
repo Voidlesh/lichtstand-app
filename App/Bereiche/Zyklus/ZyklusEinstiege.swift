@@ -10,13 +10,21 @@ struct ZyklusEinstieg: View {
 
     var body: some View {
         if let report = model.cycle.report {
-            // Eigene Überschrift: sonst gehört die Kapsel scheinbar zum Abschnitt darüber.
-            SectionHeader("Dein Zyklus")
-            NavigationLink { ZyklusView() } label: { kapsel(report) }.buttonStyle(.card)
+            // Ein Block: Sonst läge zwischen Überschrift und Kapsel der Abstand zweier Abschnitte.
+            VStack(alignment: .leading, spacing: Abstand.header) {
+                // Eigene Überschrift: sonst gehört die Kapsel scheinbar zum Abschnitt darüber.
+                SectionHeader("Dein Zyklus")
+                NavigationLink { ZyklusView() } label: { ZyklusKapsel(report: report) }.buttonStyle(.card)
+            }
         }
     }
+}
 
-    private func kapsel(_ report: CycleReport) -> some View {
+/// Reine Ansicht: Der Bericht kommt von außen.
+struct ZyklusKapsel: View {
+    let report: CycleReport
+
+    var body: some View {
         let fraction = report.estimate.flatMap { estimate in report.cycleDay(report.today).map { min(Double($0) / Double(max(estimate.length, 1)), 1) } } ?? 0
         return HStack(spacing: 15) {
             IconRing("calendar", color: Theme.food, fraction: fraction).frame(width: 56, height: 56)
@@ -52,15 +60,17 @@ struct ZyklusZeile: View {
 
 struct ZyklusEintragBlatt: View {
     let day: DayKey
+    @State private var showsCalendar = false
 
     var body: some View {
-        // Gleich groß geöffnet: In halber Höhe wäre „Zum Kalender“ abgeschnitten.
-        TagebuchBlatt(title: "Periode und Blutung", detents: [.large]) {
+        // So hoch wie Kacheln und „Zum Kalender“; der Kalender selbst braucht die volle Höhe.
+        TagebuchBlatt(title: "Periode und Blutung", detents: [.large], fitsContent: !showsCalendar) {
             ZyklusAuswahl(day: day)
-            NavigationLink { ZyklusView(isInSheet: true) } label: {
+            Button { showsCalendar = true } label: {
                 HStack { Text("Zum Kalender").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text); Spacer(); ArrowBox() }.rowCard()
             }
             .buttonStyle(.card)
+            .navigationDestination(isPresented: $showsCalendar) { ZyklusView(isInSheet: true) }
         } actions: { EmptyView() }
     }
 }

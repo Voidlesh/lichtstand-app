@@ -47,8 +47,8 @@ final class ZyklusTests: XCTestCase {
 
     /// Zustände, die sich nicht in den Beispieldaten finden.
     func testSeltene() {
-        showScreens(["zyklusWillkommen", "zyklusLadefehler"], pages: 3)
-        showScreens(["zyklusWillkommen", "zyklusEinstellungen"], pages: 5, prefix: "gross-", options: Self.large)
+        showScreens(["zyklusWillkommen", "zyklusLadefehler", "zyklusMehr"], pages: 3)
+        showScreens(["zyklusWillkommen", "zyklusEinstellungen", "zyklusMehr"], pages: 5, prefix: "gross-", options: Self.large)
     }
 
     /// Einstiege und Blatt in großer Schrift.
@@ -84,7 +84,7 @@ final class ZyklusTests: XCTestCase {
         enable(user)
         user.tapFirst(["Turn On All", "Alle aktivieren", "Alles aktivieren"])
         user.tapFirst(["Allow", "Erlauben"])
-        user.expect("Nächste Periode schätzen", timeout: 20)
+        user.expect("Periode schätzen", timeout: 20)
         user.photograph("zyklus-eingeschaltet", in: self)
         close(user)
         user.open(tab: "Journal")
@@ -145,7 +145,7 @@ final class ZyklusAblehnenTests: XCTestCase {
         let user = start()
         enable(user)
         user.tapFirst(["Don’t Allow", "Don't Allow", "Nicht erlauben"])
-        user.expect("Nächste Periode schätzen", timeout: 20)
+        user.expect("Periode schätzen", timeout: 20)
         close(user)
         user.open(tab: "Journal")
         user.tap("Periode")

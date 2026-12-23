@@ -52,7 +52,7 @@ struct ZyklusEinstellungenView: View {
         .listRowBackground(Theme.card)
 
         Section {
-            Toggle(isOn: binding(\.estimates)) { FarbLabel("Nächste Periode schätzen", "wand.and.stars", Theme.sleep) }
+            Toggle(isOn: binding(\.estimates)) { FarbLabel("Periode schätzen", "wand.and.stars", Theme.sleep) }
         } footer: { Text(ZyklusText.estimateNote) }
         .listRowBackground(Theme.card)
 
