@@ -81,3 +81,7 @@ Die CI prüft bei jedem Pull Request Regeln, Rechenkern, Bau und Bedienung und l
 - Lebensmittelsuche: [Open Food Facts](https://world.openfoodfacts.org/), ODbL. Übertragen wird nur der Suchbegriff oder Barcode.
 - Claude als Begleiter (nur mit eigenem Schlüssel und Zustimmung): Anthropic. Übertragen werden deine Fragen und die Werte, die die App vor der Zustimmung auflistet. Die App gibt deine Laborwerte und Zyklusdaten nie an Claude weiter. Was du selbst in den Chat schreibst, wird gesendet. In der Gerätesicherung deines iPhones sind die Laborwerte enthalten.
 - Essen schätzen mit Claude (eigener Schlüssel, eigene Zustimmung): Anthropic. Übertragen wird deine Beschreibung oder dein Foto, verkleinert und ohne Ort und Aufnahmedaten. Beschreibungen schätzt auf Wunsch stattdessen das Modell von Apple auf dem iPhone, dann verlässt nichts das Gerät.
+
+## Fremde Daten
+
+- Die Bestandsliste der Übungen (welche Übung, welche Muskeln, welches Gerät) stützt sich auf [free-exercise-db](https://github.com/yuhonas/free-exercise-db), Unlicense. Namen und Hinweise sind eigene Texte, Bilder werden nicht übernommen.

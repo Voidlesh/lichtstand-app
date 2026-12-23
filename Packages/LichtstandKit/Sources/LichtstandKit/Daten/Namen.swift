@@ -20,6 +20,19 @@ public extension Muscle {
         case .calves: return "Waden"
         }
     }
+
+    /// Name eines SF Symbols für die Muskelgruppe.
+    var symbol: String {
+        switch self {
+        case .chest: return "figure.strengthtraining.traditional"
+        case .upperBack, .lats, .lowerBack: return "figure.rower"
+        case .shoulders: return "figure.arms.open"
+        case .biceps, .triceps, .forearms: return "dumbbell.fill"
+        case .abs, .obliques: return "figure.core.training"
+        case .glutes: return "figure.step.training"
+        case .quads, .hamstrings, .adductors, .calves: return "figure.strengthtraining.functional"
+        }
+    }
 }
 
 public extension Equipment {
@@ -32,7 +45,7 @@ public extension Equipment {
         case .bodyweight: return "Körpergewicht"
         case .kettlebell: return "Kettlebell"
         case .band: return "Widerstandsband"
-        case .other: return "Sonstiges"
+        case .other: return "Anderes Gerät"
         }
     }
 }
