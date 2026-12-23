@@ -109,7 +109,7 @@ struct DaySwitcher: View {
                     Text(HeuteText.titledDay(model.selectedDay)).multilineTextAlignment(.center)
                     Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true)
                 }
-                .font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+                .font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
                 .padding(.horizontal, Theme.Space.xs).frame(minHeight: 44).contentShape(.rect)
             }
             .buttonStyle(.plain).accessibilityHint("Öffnet den Kalender")
@@ -124,7 +124,7 @@ struct DaySwitcher: View {
             let next = model.selectedDay.adding(days)
             if reduceMotion { model.selectedDay = next } else { withAnimation(.smooth(duration: 0.35)) { model.selectedDay = next } }
         } label: {
-            Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft).opacity(enabled ? 1 : 0.3)
+            Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).opacity(enabled ? 1 : 0.3)
                 .frame(width: 44, height: 44).contentShape(.rect)
         }
         .buttonStyle(.plain).disabled(!enabled).accessibilityLabel(label)

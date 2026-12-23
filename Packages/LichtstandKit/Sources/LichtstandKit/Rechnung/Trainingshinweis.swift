@@ -43,7 +43,9 @@ public enum TrainingHint {
             return nil
         }
         let morning = report?.sleep?.wakeTime ?? day.start(calendar).addingTimeInterval(8 * 3600)
-        let date = open.isEmpty ? workouts.map(\.end).max() ?? morning : morning
+        // Wer den Stand der Belastung nennt, gilt für jetzt, sonst seit dem letzten Training oder dem Aufstehen.
+        let tellsLoad = load != nil && (!isKnown || isReached || load?.targetPosition == .above)
+        let date = tellsLoad ? now : open.isEmpty ? workouts.map(\.end).max() ?? morning : morning
         return Briefing(id: "\(day)-training-heute", topic: .training, title: title, text: sentences.compactMap { $0 }.joined(separator: " "), date: min(date, now))
     }
 

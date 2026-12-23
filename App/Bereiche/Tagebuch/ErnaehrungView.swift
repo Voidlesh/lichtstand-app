@@ -112,10 +112,15 @@ struct ErnaehrungView: View {
 
     @ViewBuilder private var quality: some View {
         if let report, let score = report.qualityScore {
-            SectionHeader("Qualität") { Text("\(Format.number(score)) von 100") }
-            ForEach(report.parts) { part in
-                Button { sheet = .quality(report) } label: { ErnaehrungBeitrag(part: part) }.buttonStyle(.card)
+            SectionHeader("Qualität") {
+                HStack(spacing: Theme.Space.m) {
+                    Text("\(Format.number(score)) von 100")
+                    Button { sheet = .quality(report) } label: { LinkText("Mehr") }.accessibilityLabel("Mehr zur Qualität")
+                }
             }
+            // Die gerundeten Punkte ergeben zusammen genau den Wert darüber.
+            let points = WholeShares.split(report.parts.map { $0.points * $0.weight }, total: Int(score.rounded()))
+            ForEach(Array(zip(report.parts, points)), id: \.0.id) { part, points in ErnaehrungBeitrag(part: part, points: points) }
         } else {
             SectionHeader("Qualität")
             EmptyNote(symbol: "leaf", title: "Noch keine Bewertung", text: missingQuality)

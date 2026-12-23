@@ -45,7 +45,7 @@ struct CoachEinstellungenView: View {
                 Label("Schlüssel gespeichert", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.good)
                 Button("Schlüssel löschen", role: .destructive, action: deleteKey)
             } else {
-                SecureField("sk-ant-…", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityLabel("Claude-Schlüssel")
+                SecureField("sk-ant-…", text: $key, prompt: Text("sk-ant-…").foregroundStyle(Theme.textSoft)).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityLabel("Claude-Schlüssel")
                 Button(action: saveKey) { HStack { Text("Prüfen und sichern"); Spacer(); if isChecking { ProgressView() } } }
                     .disabled(isChecking || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }

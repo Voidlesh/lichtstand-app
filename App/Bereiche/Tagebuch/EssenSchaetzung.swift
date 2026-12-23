@@ -125,7 +125,7 @@ struct EssenSchaetzungView: View {
                     .listRowBackground(Theme.card)
             }
             Section {
-                TextField("Zum Beispiel: zwei Brötchen mit Käse und ein Ei", text: $text, axis: .vertical)
+                TextField(leise: "Zum Beispiel: zwei Brötchen mit Käse und ein Ei", text: $text, axis: .vertical)
                     .lineLimit(3...8)
                     .onChange(of: text) { if text.count > EssensFrage.maximumLength { text = String(text.prefix(EssensFrage.maximumLength)) } }
                     .accessibilityLabel("Beschreibung")

@@ -244,3 +244,11 @@ public struct Snapshot: Codable, Sendable, Equatable {
         isDemo = try c.decodeIfPresent(Bool.self, forKey: .isDemo) ?? false
     }
 }
+
+public extension SleepReport {
+    /// Anteile an der ganzen Nacht in Prozent, wache Zeit eingeschlossen. Zusammen ergeben sie immer 100.
+    var stageShares: [SleepStage: Int] {
+        let shown = SleepStage.allCases.filter { $0 != .inBed && (stageMinutes[$0] ?? 0) > 0 }
+        return Dictionary(uniqueKeysWithValues: zip(shown, WholeShares.split(shown.map { stageMinutes[$0] ?? 0 }, total: 100)))
+    }
+}

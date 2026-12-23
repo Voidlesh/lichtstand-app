@@ -54,8 +54,8 @@ struct EinstellungenView: View {
 
     private var personal: some View {
         Section {
-            NavigationLink { HealthEinstellungenView() } label: { zeile("Apple Health", "heart.fill", Theme.food, healthText) }
-            NavigationLink { CoachEinstellungenView() } label: { zeile("Coach", "bubble.left.and.text.bubble.right.fill", Theme.sleep, model.data.settings.coach.coachName) }
+            NavigationLink { HealthEinstellungenView() } label: { FarbLabel("Apple Health", "heart.fill", Theme.food, detail: healthText) }
+            NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Coach", "bubble.left.and.text.bubble.right.fill", Theme.sleep, detail: model.data.settings.coach.coachName) }
         }
         .listRowBackground(Theme.card)
     }
@@ -69,16 +69,6 @@ struct EinstellungenView: View {
             Text("Lichtstand ist kein Medizinprodukt. Die Werte ersetzen keine ärztliche Untersuchung.")
         }
         .listRowBackground(Theme.card)
-    }
-
-    private func zeile(_ title: String, _ symbol: String, _ color: Color, _ detail: String) -> some View {
-        Label {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).foregroundStyle(Theme.text)
-                Text(detail).font(.footnote).foregroundStyle(Theme.textSoft)
-            }
-        } icon: { FarbSymbol(symbol: symbol, color: color) }
-        .accessibilityElement(children: .combine)
     }
 
     private var profileText: String {
@@ -103,11 +93,21 @@ struct FarbSymbol: View {
     }
 }
 
-/// Zeilentitel mit farbigem Kästchen davor.
+/// Zeilentitel mit farbigem Kästchen davor, auf Wunsch mit einer zweiten Zeile.
+/// Kein `Label`: Bei großer Schrift rückt iOS dessen Text sonst unter das Kästchen oder weit nach rechts.
 struct FarbLabel: View {
-    let title: String, symbol: String, color: Color
-    init(_ title: String, _ symbol: String, _ color: Color) { self.title = title; self.symbol = symbol; self.color = color }
-    var body: some View { Label { Text(title).foregroundStyle(Theme.text) } icon: { FarbSymbol(symbol: symbol, color: color) } }
+    let title: String, symbol: String, color: Color, detail: String?
+    init(_ title: String, _ symbol: String, _ color: Color, detail: String? = nil) { self.title = title; self.symbol = symbol; self.color = color; self.detail = detail }
+    var body: some View {
+        HStack(spacing: 14) {
+            FarbSymbol(symbol: symbol, color: color)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).foregroundStyle(Theme.text)
+                if let detail { Text(detail).font(.footnote).foregroundStyle(Theme.textSoft) }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
 }
 
 // MARK: Benachrichtigungen
@@ -173,8 +173,11 @@ private struct WetterAbschnitt: View {
                 model.update(\.settings, recompute: false) { $0.weatherEnabled = isOn }
                 if isOn { Task { await WeatherService.shared.refresh() } }
             })) { FarbLabel("Wetter anzeigen", "cloud.sun.fill", Theme.water) }
+            if model.data.settings.weatherEnabled, let problem = WeatherService.shared.problem {
+                Text(problem).font(.footnote).foregroundStyle(Theme.attention)
+            }
         } header: { Text("Wetter") } footer: {
-            Text("Dafür schickt Lichtstand deinen auf etwa einen Kilometer gerundeten Standort an Open-Meteo und für den Ortsnamen an Apple. Gesundheitswerte sind nicht dabei.")
+            Text(WeatherService.privacy)
         }
         .listRowBackground(Theme.card)
     }

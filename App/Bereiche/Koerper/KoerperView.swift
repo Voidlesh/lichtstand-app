@@ -218,7 +218,7 @@ private struct BiomarkerKapsel: View {
 
     var body: some View {
         HStack(spacing: 15) {
-            IconRing(summary.group.koerperSymbol, color: summary.color, fraction: summary.share).frame(width: 56, height: 56)
+            IconRing(summary.group.koerperSymbol, color: summary.color, parts: summary.ring).frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 1) {
                 Text(summary.group.koerperName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 Text(summary.text).font(.subheadline.weight(.medium)).foregroundStyle(summary.color)

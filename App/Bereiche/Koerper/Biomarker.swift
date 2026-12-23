@@ -23,6 +23,7 @@ extension BioAgeReport {
     var trustColor: Color { confidence >= 0.8 ? Theme.good : Theme.attention }
     var trustNote: String {
         switch confidence {
+        case 0.995...: "Alles ist gemessen"
         case 0.8...: "Fast alles ist gemessen"
         case 0.55..<0.8: "Einige Werte fehlen oder haben Lücken"
         default: "Viele Werte fehlen oder haben Lücken"
@@ -36,8 +37,12 @@ struct BiomarkerSumme {
 
     private var measured: Int { markers.filter(\.isMeasured).count }
     private var years: Double { markers.reduce(0) { $0 + $1.years } }
-    /// Anteil der gemessenen Marker, füllt den Ring.
-    var share: Double { markers.isEmpty ? 0 : Double(measured) / Double(markers.count) }
+    /// Je Marker ein Stück des Rings in der Farbe seiner Wirkung, nicht gemessene bleiben grau.
+    var ring: [IconRing.Part] {
+        let found = markers.filter(\.isMeasured)
+        let counts = [(Theme.accent, found.filter { $0.years <= -0.05 }.count), (Theme.attention, found.filter { $0.years >= 0.05 }.count), (Theme.textSoft, found.filter { abs($0.years) < 0.05 }.count)]
+        return counts.filter { $0.1 > 0 }.map { IconRing.Part($0.0, Double($0.1) / Double(markers.count)) }
+    }
     var measuredText: String { "\(measured) von \(markers.count) Werten gemessen" }
     var text: String { measured == 0 ? "Nicht gemessen" : (abs(years) < 0.05 ? "Kein Unterschied" : KoerperText.difference(years)) }
     var color: Color { measured == 0 ? Theme.textFaint : KoerperText.color(years) }
@@ -51,12 +56,12 @@ struct BiomarkerGruppeView: View {
         let summary = BiomarkerSumme(group: group, markers: markers)
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                BiomarkerKopf(symbol: group.koerperSymbol, share: summary.share, title: summary.text, note: summary.measuredText, color: summary.color)
+                BiomarkerKopf(symbol: group.koerperSymbol, ring: summary.ring, title: summary.text, note: summary.measuredText, color: summary.color)
                     .padding(.bottom, Theme.Space.l)
                 ForEach(markers) { marker in
                     NavigationLink { MarkerDetailView(marker: marker) } label: { MarkerKarte(marker: marker) }.buttonStyle(.card)
                 }
-                Text("Überschneiden sich Marker, zählt der schwächere nur teilweise.").font(.footnote).foregroundStyle(Theme.textFaint)
+                Text("Im Ring steht jedes Stück für einen Wert: Grün macht dich jünger, Orange älter. Überschneiden sich Marker, zählt der schwächere nur teilweise.").font(.footnote).foregroundStyle(Theme.textFaint)
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs)
             }
             .padding(Theme.Space.l)
@@ -68,11 +73,11 @@ struct BiomarkerGruppeView: View {
 
 /// Großer Ring mit Ergebnis, Kopf der Bereichs- und Markerseiten.
 struct BiomarkerKopf: View {
-    let symbol: String, share: Double, title: String, note: String, color: Color
+    let symbol: String, ring: [IconRing.Part], title: String, note: String, color: Color
 
     var body: some View {
         VStack(spacing: 2) {
-            IconRing(symbol, color: color, fraction: share).frame(width: 116, height: 116).padding(.bottom, Theme.Space.m)
+            IconRing(symbol, color: color, parts: ring).frame(width: 116, height: 116).padding(.bottom, Theme.Space.m)
             Text(title).scaledFigure(26, relativeTo: .title).foregroundStyle(color)
             Text(note).font(.subheadline).foregroundStyle(Theme.textSoft)
         }
@@ -105,7 +110,7 @@ struct VertrauenBlatt: View {
     var body: some View {
         let missing = report.markers.filter { !$0.isMeasured }, measured = report.markers.filter(\.isMeasured)
         KoerperBlatt(title: "Vertrauen") {
-            BiomarkerKopf(symbol: "checkmark.seal.fill", share: report.confidence, title: Format.percent(report.confidence), note: report.trustNote, color: report.trustColor)
+            BiomarkerKopf(symbol: "checkmark.seal.fill", ring: [.init(report.trustColor, report.confidence)], title: Format.percent(report.confidence), note: report.trustNote, color: report.trustColor)
             Text("Die Zahl sagt, wie vollständig deine Messwerte der vier Wochen vor dem \(KoerperText.date(report.asOf)) sind. Je höher sie ist, desto verlässlicher ist dein biologisches Alter. Die meisten Werte zählen voll, wenn sie an mindestens 20 Tagen gemessen sind.")
                 .font(.subheadline).foregroundStyle(Theme.textSoft)
             if !missing.isEmpty {

@@ -70,7 +70,7 @@ struct EssenBarcodeView: View {
 
     private var manualEntry: some View {
         HStack {
-            TextField("Nummer eingeben", text: $manual)
+            TextField(leise: "Nummer eingeben", text: $manual)
                 .keyboardType(.numberPad)
                 .foregroundStyle(Theme.text)
                 .padding(.horizontal, Theme.Space.l)

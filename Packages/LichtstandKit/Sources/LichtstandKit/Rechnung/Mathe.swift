@@ -1,5 +1,18 @@
 import Foundation
 
+/// Verteilt eine ganze Zahl nach Anteilen, sodass die gerundeten Teile zusammen genau `total` ergeben (größte Reste zuerst).
+public enum WholeShares {
+    public static func split(_ values: [Double], total: Int) -> [Int] {
+        let clean = values.map { $0.isFinite ? max($0, 0) : 0 }, sum = clean.reduce(0, +)
+        guard sum > 0, total > 0 else { return values.map { _ in 0 } }
+        let exact = clean.map { $0 / sum * Double(total) }
+        var whole = exact.map { Int($0) }
+        let byRest = exact.indices.sorted { (exact[$0] - Double(whole[$0]), $1) > (exact[$1] - Double(whole[$1]), $0) }
+        for index in byRest.prefix(max(total - whole.reduce(0, +), 0)) { whole[index] += 1 }
+        return whole
+    }
+}
+
 /// Kleine Rechenhilfen. Nichts hiervon darf NaN oder unendlich liefern.
 enum Maths {
     static func clamp(_ x: Double, _ low: Double, _ high: Double) -> Double {

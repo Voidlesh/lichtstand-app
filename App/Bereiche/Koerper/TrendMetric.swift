@@ -240,8 +240,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
 
     private var digits: Int {
         switch self {
-        case .weight, .bodyFat, .leanMass, .respiratoryRate, .vo2Max, .oxygenSaturation, .distance, .walkingSpeed: 1
-        case .wristTemperature: 2
+        case .weight, .bodyFat, .leanMass, .respiratoryRate, .vo2Max, .wristTemperature, .distance, .walkingSpeed: 1
         default: 0
         }
     }
@@ -450,11 +449,8 @@ enum KoerperText {
     static func weekdayDate(_ day: DayKey) -> String { day.start().formatted(Date.FormatStyle(locale: german).weekday(.wide).day().month(.wide)) }
     /// Überschriften der Berichte haben keinen Schlusspunkt, im Fließtext brauchen sie einen.
     static func sentence(_ text: String) -> String { text.isEmpty || ".!?".contains(text.suffix(1)) ? text : text + "." }
-    /// „1 Jahr“, „2,3 Jahre“
-    static func years(_ value: Double) -> String {
-        let text = Format.number(abs(value), digits: 1)
-        return text == "1,0" ? "1 Jahr" : "\(text) Jahre"
-    }
+    /// „1,0 Jahre“, „2,3 Jahre“
+    static func years(_ value: Double) -> String { "\(Format.number(abs(value), digits: 1)) Jahre" }
     /// „1,1 Jahre jünger“
     static func difference(_ years: Double) -> String { "\(Self.years(years)) \(years < 0 ? "jünger" : "älter")" }
     /// Jünger in der Akzentfarbe, älter auffällig.

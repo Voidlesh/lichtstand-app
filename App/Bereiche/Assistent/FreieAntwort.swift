@@ -126,17 +126,14 @@ extension RegelCoach {
     }
 
     private static func stages(_ day: DayKey, _ model: AppModel) -> String {
-        let minutes = model.report(day)?.sleep?.stageMinutes ?? [:]
+        let sleep = model.report(day)?.sleep, minutes = sleep?.stageMinutes ?? [:], shares = sleep?.stageShares ?? [:]
         let shown: [SleepStage] = [.deep, .rem, .core].filter { (minutes[$0] ?? 0) >= 1 }
         guard !shown.isEmpty else {
             return missing(model, "Für \(nightName(day)) gibt es keine Schlafphasen. Die Apple Watch misst sie, wenn du sie beim Schlafen trägst.")
         }
-        let asleep = minutes.filter { $0.key.isAsleep }.reduce(0) { $0 + $1.value }
-        var rows: [String] = shown.map { stage in
-            let value = minutes[stage] ?? 0
-            return "• \(stage.name): \(Format.duration(value)), \(Format.percent(value / asleep)) des Schlafs"
-        }
-        if let awake = minutes[.awake], awake >= 1 { rows.append("• \(SleepStage.awake.name): \(Format.duration(awake))") }
+        // Dieselben Anteile wie auf der Schlafseite: an der ganzen Nacht, wache Zeit eingeschlossen.
+        var rows: [String] = shown.map { "• \($0.name): \(Format.duration(minutes[$0] ?? 0)), \(shares[$0] ?? 0) % der Nacht" }
+        if let awake = minutes[.awake], awake >= 1 { rows.append("• \(SleepStage.awake.name): \(Format.duration(awake)), \(shares[.awake] ?? 0) % der Nacht") }
         return "Deine Schlafphasen für \(nightName(day)):\n" + rows.joined(separator: "\n") + "\n\nDie Uhr schätzt die Phasen aus Bewegung und Puls. Einzelne Nächte schwanken stark."
     }
 

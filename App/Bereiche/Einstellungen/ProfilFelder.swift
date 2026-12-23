@@ -59,7 +59,7 @@ struct ZahlFeld: View {
             HStack {
                 Text(title).foregroundStyle(Theme.text)
                 Spacer()
-                TextField("–", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(maxWidth: 90)
+                TextField(leise: "–", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(maxWidth: 90)
                     .focused($isFocused).accessibilityLabel("\(title) in \(unit)")
                 Text(unit).foregroundStyle(Theme.textFaint)
             }
@@ -83,6 +83,13 @@ struct ZahlFeld: View {
                 }
             }
         }
+    }
+}
+
+extension TextField where Label == Text {
+    /// Eingabefeld mit gut lesbarem Platzhalter. Der graue Text von iOS ist auf dunklen Karten zu blass.
+    init(leise title: String, text: Binding<String>, axis: Axis = .horizontal) {
+        self.init(title, text: text, prompt: Text(title).foregroundStyle(Theme.textSoft), axis: axis)
     }
 }
 

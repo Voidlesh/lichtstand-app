@@ -23,7 +23,11 @@ struct AltersBogen: View {
     var body: some View {
         Canvas { context, size in
             let dial = Dial(size: size)
-            context.stroke(dial.arc(from: -Self.bandReach, to: Self.bandReach), with: .color(Theme.track.opacity(0.92)), lineWidth: 17)
+            // Das Band läuft wie die Striche zu beiden Enden hin aus.
+            let band = Theme.track.opacity(0.92), clear = Theme.track.opacity(0)
+            context.stroke(dial.arc(from: -Self.bandReach, to: Self.bandReach), with: .linearGradient(
+                Gradient(stops: [.init(color: clear, location: 0), .init(color: band, location: 0.24), .init(color: band, location: 0.76), .init(color: clear, location: 1)]),
+                startPoint: dial.point(-Self.bandReach), endPoint: dial.point(Self.bandReach)), lineWidth: 17)
             drawTicks(context, dial)
             drawYears(context, dial)
             drawDifference(context, dial)

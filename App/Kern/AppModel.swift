@@ -77,7 +77,10 @@ final class AppModel {
         }
         catch { notice = "Gespeicherte Einträge konnten nicht gelesen werden: \(error.localizedDescription)" }
         #if DEBUG
-        if Pruefansicht.current != nil { userData.change(\.settings) { $0.onboardingDone = true; $0.demoMode = true } }
+        if Pruefansicht.current != nil {
+            userData.change(\.settings) { $0.onboardingDone = true; $0.demoMode = true; $0.weatherEnabled = Pruefansicht.hasWeather }
+            if Pruefansicht.hasWeather { WeatherService.shared.show(.init(temperature: 4, symbol: "cloud.fill", text: "Bedeckt", place: "Hamburg")) }
+        }
         #endif
         forgetValues()
         connectWatch()
@@ -321,9 +324,9 @@ final class AppModel {
     }
 
     /// Sichert zuerst das eigene Profil, damit es nach den Beispieldaten schon da ist.
-    func finishOnboarding(profile: UserProfile, demo: Bool) async {
+    func finishOnboarding(profile: UserProfile, demo: Bool, weather: Bool) async {
         update(\.profile, recompute: false) { $0 = profile }
-        update(\.settings, recompute: false) { $0.onboardingDone = true; $0.demoMode = demo }
+        update(\.settings, recompute: false) { $0.onboardingDone = true; $0.demoMode = demo; $0.weatherEnabled = weather }
         if demo { phase = .loading }
         await refresh()
     }

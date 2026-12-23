@@ -326,12 +326,13 @@ private struct AssistentEingabe: View {
     @Binding var draft: String
     let isAnswering: Bool, canAsk: Bool
     let send: () -> Void, stop: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var canSend: Bool { canAsk && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 0) {
-            TextField("Frag Lichtstand etwas", text: $draft, axis: .vertical).lineLimit(1...5).foregroundStyle(Theme.text)
+            TextField(leise: typeSize.isAccessibilitySize ? "Frag etwas" : "Frag Lichtstand etwas", text: $draft, axis: .vertical).lineLimit(1...5).foregroundStyle(Theme.text)
                 .padding(.leading, 20).padding(.vertical, 15).frame(minHeight: 52)
             if isAnswering {
                 circle("stop.fill", label: "Antwort abbrechen", isOn: true, action: stop)

@@ -30,7 +30,7 @@ struct ProfilView: View {
         Section {
             HStack {
                 Text("Name").foregroundStyle(Theme.text)
-                TextField("Optional", text: $draft.name).multilineTextAlignment(.trailing).textContentType(.givenName).submitLabel(.done)
+                TextField(leise: "Optional", text: $draft.name).multilineTextAlignment(.trailing).textContentType(.givenName).submitLabel(.done)
             }
             GeburtsdatumFeld(date: $draft.birthDate)
             GeschlechtFeld(sex: $draft.sex)

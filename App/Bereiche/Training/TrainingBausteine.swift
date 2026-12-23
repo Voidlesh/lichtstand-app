@@ -246,7 +246,7 @@ struct TrainingZahlenfeld: View {
     @State private var text = ""
 
     var body: some View {
-        TextField("0", text: $text)
+        TextField(leise: "0", text: $text)
             .keyboardType(decimals ? .decimalPad : .numberPad)
             .font(.system(.title2, weight: .semibold).monospacedDigit())
             .multilineTextAlignment(.center)

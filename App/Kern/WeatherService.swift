@@ -9,6 +9,9 @@ import Observation
 final class WeatherService {
     static let shared = WeatherService()
 
+    /// Was für das Wetter das iPhone verlässt. Steht überall, wo man es einschalten kann.
+    static let privacy = "Dafür schickt Lichtstand deinen auf etwa einen Kilometer gerundeten Standort an Open-Meteo und für den Ortsnamen an Apple. Gesundheitswerte sind nicht dabei."
+
     struct Current { var temperature: Double, symbol: String, text: String, place: String? }
     private(set) var current: Current?
     private(set) var problem: String?
@@ -19,6 +22,11 @@ final class WeatherService {
     private static let lifetime: TimeInterval = 30 * 60
 
     private init() {}
+
+    #if DEBUG
+    /// Festes Wetter für die Bilder der CI, dort gibt es keinen Standort.
+    func show(_ sample: Current) { current = sample; loaded = Date() }
+    #endif
 
     func refresh() async {
         if let loaded, Date().timeIntervalSince(loaded) < Self.lifetime { return }

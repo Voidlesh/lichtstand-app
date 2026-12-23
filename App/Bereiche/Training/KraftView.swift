@@ -76,7 +76,7 @@ struct KraftView: View {
     private func removeShown(_ id: UUID) -> Binding<Bool> { Binding(get: { blockToRemove == id }, set: { if !$0 { blockToRemove = nil } }) }
 
     private var noteField: some View {
-        TextField("Notiz zum Training", text: Binding(get: { control.session.note }, set: { new in control.edit { $0.note = new } }), axis: .vertical)
+        TextField(leise: "Notiz zum Training", text: Binding(get: { control.session.note }, set: { new in control.edit { $0.note = new } }), axis: .vertical)
             .foregroundStyle(Theme.text).glassCard()
     }
 
@@ -320,7 +320,7 @@ struct KraftAbschluss: View {
                 }
             }
             .glassCard()
-            TextField("Notiz zum Training", text: $note, axis: .vertical).foregroundStyle(Theme.text).glassCard()
+            TextField(leise: "Notiz zum Training", text: $note, axis: .vertical).foregroundStyle(Theme.text).glassCard()
         }
         VStack(spacing: Theme.Space.m) {
             if control.openSets > 0 {

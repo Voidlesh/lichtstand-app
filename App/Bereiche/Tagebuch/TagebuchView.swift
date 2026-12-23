@@ -74,13 +74,14 @@ struct TagebuchView: View {
     /// Eigene Einträge brauchen keine Messwerte und bleiben auch nach einem Ladefehler benutzbar.
     @ViewBuilder private var entries: some View {
         intro
-        TagebuchGruppe(title: "Immer dabei") {
+        TagebuchGruppe(title: "Angeheftet") {
             TagebuchTrinken(day: model.selectedDay, hint: $hint)
             NavigationLink { ErnaehrungView() } label: {
                 TagebuchReihe(emoji: "🥗", title: "Ernährung") { TagebuchWert(foodText); ArrowBox() }
             }
             .buttonStyle(.card)
             TagebuchGewicht(day: model.selectedDay, hint: $hint)
+            ForEach(model.data.tags.filter { $0.isActive && $0.isPinned }) { tag in TagebuchZeile(tag: tag, day: model.selectedDay) { editTag = tag } }
         }
         groups
     }
@@ -112,7 +113,6 @@ struct TagebuchView: View {
             EmptyNote(symbol: "list.bullet.clipboard", title: "Keine Einträge aktiv", text: "Wähle aus, was du festhalten willst.",
                       actionTitle: "Einträge auswählen") { showManage = true }
         } else {
-            group("Angeheftet", tags.filter(\.isPinned))
             ForEach(JournalTag.Daypart.allCases, id: \.self) { part in
                 group(part.title, tags.filter { !$0.isPinned && $0.daypart == part })
             }

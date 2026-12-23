@@ -10,7 +10,7 @@ struct MarkerDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                BiomarkerKopf(symbol: marker.group.koerperSymbol, share: marker.isMeasured ? 1 : 0, title: headline, note: marker.isMeasured ? "Beitrag zu deinem Alter" : marker.group.koerperName, color: marker.koerperColor)
+                BiomarkerKopf(symbol: marker.group.koerperSymbol, ring: marker.isMeasured ? [.init(marker.koerperColor, 1)] : [], title: headline, note: marker.isMeasured ? "Beitrag zu deinem Alter" : marker.group.koerperName, color: marker.koerperColor)
                     .padding(.bottom, Theme.Space.l)
                 values
                 if let metric { trend(metric) }

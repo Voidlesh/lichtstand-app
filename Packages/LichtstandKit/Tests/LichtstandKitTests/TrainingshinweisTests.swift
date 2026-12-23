@@ -20,7 +20,7 @@ import Testing
         let result = hint(report(recovery: 74), units: [unit()])!
         #expect(result.title == "Dein Training für heute")
         #expect(result.text == "In deinem Plan steht „Oberkörper“, etwa 1 Std. Deine Erholung liegt bei 74 %, das passt gut. Deine Belastung liegt mit 20 % noch unter deinem Zielbereich von 45 bis 65 %.")
-        #expect(result.id.hasPrefix("\(lastDay)-") && result.date == at(lastDay, 8))
+        #expect(result.id.hasPrefix("\(lastDay)-") && result.date == at(lastDay, 19))
     }
 
     @Test func mehrereEinheitenZusammen() {
@@ -41,11 +41,20 @@ import Testing
     @Test func erledigtUndTrainingsfrei() {
         let plan = unit(), next = (unit: unit("Beine", weekday: 5), day: lastDay.adding(2, calendar: berlin)), run = workout(.running, from: 17, minutes: 30)
         let done = hint(report(recovery: 74, score: 55), units: [plan], completed: [plan.id], workouts: [run], next: next)!
-        #expect(done.title == "Für heute geschafft" && done.date == run.end)
+        #expect(done.title == "Für heute geschafft" && done.date == at(lastDay, 19))
         #expect(done.text == "„Oberkörper“ ist erledigt. Deine Belastung liegt mit 55 % in deinem Zielbereich von 45 bis 65 %. Am Freitag steht „Beine“ an.")
         #expect(hint(report(recovery: 74), workouts: [run])!.text.hasPrefix("Dazu gehört heute „Laufen“."))
         let free = hint(nil, next: (unit: next.unit, day: lastDay.adding(1, calendar: berlin)))!
         #expect(free.title == "Heute ist trainingsfrei" && free.text == "Für heute ist nichts geplant. Morgen steht „Beine“ an.")
+    }
+
+    /// Mit dem Stand der Belastung gilt der Hinweis für jetzt, ohne ihn seit dem Training oder dem Aufstehen.
+    @Test func uhrzeitPasstZumInhalt() {
+        let plan = unit(), run = workout(.running, from: 17, minutes: 30)
+        let known = Briefing(id: "x", topic: .load, title: "Belastung", text: "", date: at(lastDay, 18))
+        #expect(hint(nil, units: [plan])!.date == at(lastDay, 8) && hint(nil, workouts: [run])!.date == run.end)
+        #expect(hint(report(recovery: 74, briefings: [known]), units: [plan])!.date == at(lastDay, 8))
+        #expect(hint(report(recovery: 74, score: 55, briefings: [known]), units: [plan])!.date == at(lastDay, 19))
     }
 
     @Test func ohnePlanUndErholungKeinHinweis() {

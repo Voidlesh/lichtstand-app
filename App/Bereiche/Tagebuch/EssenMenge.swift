@@ -127,8 +127,8 @@ struct EssenEigenesView: View {
         NavigationStack {
             Form {
                 Section("Lebensmittel") {
-                    TextField("Name", text: $name)
-                    TextField("Marke (freiwillig)", text: $brand)
+                    TextField(leise: "Name", text: $name)
+                    TextField(leise: "Marke (freiwillig)", text: $brand)
                 }
                 .listRowBackground(Theme.card)
                 Section {

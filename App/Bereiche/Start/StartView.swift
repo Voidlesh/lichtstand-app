@@ -14,6 +14,7 @@ struct StartView: View {
     @State private var hasAsked = false
     @State private var isBusy = false
     @State private var problem: String?
+    @State private var wantsWeather = false
 
     init() {}
 
@@ -122,6 +123,7 @@ struct StartView: View {
         } content: {
             StartPunkt(symbol: "applewatch", color: Theme.accent, title: "Nachts tragen", text: "Lade die Uhr am besten abends kurz auf, dann misst sie die ganze Nacht.")
             StartPunkt(symbol: "sparkles", color: Theme.strength, title: "Erst einmal umsehen?", text: "Mit Beispieldaten siehst du alle Seiten gefüllt. In den Einstellungen wechselst du jederzeit zu deinen eigenen.")
+            StartWetter(isOn: $wantsWeather)
         }
     }
 
@@ -187,7 +189,7 @@ struct StartView: View {
     private func finish(demo: Bool) {
         isBusy = true
         Task {
-            await model.finishOnboarding(profile: profile, demo: demo)
+            await model.finishOnboarding(profile: profile, demo: demo, weather: wantsWeather)
             isBusy = false
         }
     }
@@ -231,6 +233,28 @@ private struct StartFeld<Field: View>: View {
                 .glassCard(padding: 0)
             Text(note).font(.footnote).foregroundStyle(Theme.textSoft).padding(.horizontal, Theme.Space.l)
         }
+    }
+}
+
+/// Wetter gleich beim Einstieg einschalten. Die Frage von iOS nach dem Standort kommt direkt beim Umlegen.
+private struct StartWetter: View {
+    @Binding var isOn: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Toggle(isOn: $isOn) {
+                HStack(spacing: Theme.Space.m) {
+                    Image(systemName: "cloud.sun.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.water)
+                        .frame(width: 42, height: 42).background(Theme.water.opacity(0.16), in: .circle).accessibilityHidden(true)
+                    Text("Wetter anzeigen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                }
+            }
+            .tint(Theme.accent)
+            Text(WeatherService.privacy).font(.footnote).foregroundStyle(Theme.textSoft)
+            if isOn, let problem = WeatherService.shared.problem { Text(problem).font(.footnote).foregroundStyle(Theme.attention) }
+        }
+        .glassCard(padding: 14, radius: 22)
+        .onChange(of: isOn) { if isOn { Task { await WeatherService.shared.refresh() } } }
     }
 }
 

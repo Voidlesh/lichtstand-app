@@ -52,7 +52,7 @@ struct RootView: View {
     private var tabs: some View {
         @Bindable var router = router
         return TabView(selection: $place) {
-            Tab("Übersicht", systemImage: "house.fill", value: Place.section(.heute)) { HeuteView() }
+            Tab("Übersicht", image: "Haus", value: Place.section(.heute)) { HeuteView() }
             Tab("Journal", systemImage: "text.book.closed.fill", value: Place.section(.tagebuch)) { TagebuchView() }
             Tab("Fitness", systemImage: "figure.run", value: Place.section(.training)) { TrainingView() }
             Tab("Biologie", systemImage: "heart.fill", value: Place.section(.koerper)) { KoerperView() }

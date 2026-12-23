@@ -110,14 +110,14 @@ struct TagebuchNeuView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Name") { TextField("zum Beispiel Sauna", text: $name) }.listRowBackground(Theme.card)
+                Section("Name") { TextField(leise: "zum Beispiel Sauna", text: $name) }.listRowBackground(Theme.card)
                 Section("Zeichen") { symbolGrid }.listRowBackground(Theme.card)
                 Section("Art") {
                     MenueFeld(title: "Art", selection: $kind, options: TagebuchArt.allCases.map { ($0, $0.rawValue) })
                     if kind == .amount {
                         HStack {
                             Text("Einheit")
-                            TextField("Stück", text: $unit).multilineTextAlignment(.trailing)
+                            TextField(leise: "Stück", text: $unit).multilineTextAlignment(.trailing)
                         }
                         .formularZeile()
                         TagebuchZahlFeld(title: "Schrittweite", unit: unit, text: $stepText)

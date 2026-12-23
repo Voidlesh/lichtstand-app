@@ -193,7 +193,7 @@ struct TagebuchZahlFeld: View {
         HStack {
             Text(title)
             Spacer()
-            TextField("0", text: $text)
+            TextField(leise: "0", text: $text)
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .frame(minWidth: 60, maxWidth: 110)

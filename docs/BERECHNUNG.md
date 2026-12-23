@@ -36,7 +36,7 @@ Der Code dazu liegt in `Packages/LichtstandKit/Sources/LichtstandKit/Rechnung/`.
 
 Gut ab 85, okay ab 70.
 
-**Begründung:** Dauer ist am zuverlässigsten messbar und am besten untersucht, daher die Hälfte. Schlafphasen schätzt eine Uhr nur ungefähr, deshalb zusammen unter einem Viertel. Effizienz und Wachzeit orientieren sich an den Bereichen der [National Sleep Foundation 2017](https://pubmed.ncbi.nlm.nih.gov/28346153/).
+**Begründung:** Dauer ist am zuverlässigsten messbar und am besten untersucht, daher die Hälfte. Schlafphasen schätzt eine Uhr nur ungefähr, deshalb zusammen unter einem Viertel. Effizienz und Wachzeit orientieren sich an den Bereichen der [National Sleep Foundation 2017](https://pubmed.ncbi.nlm.nih.gov/28346153/). Die Prozentwerte neben den Phasen beziehen sich auf die ganze Nacht mit der wachen Zeit und ergeben zusammen 100 %.
 
 - **Tiefschlafziel:** 13 % (Mann) bzw. 14 % (Frau) des Bedarfs bis 30 Jahre, fällt bis 70 um 4 Prozentpunkte. Unbekannt: 12,5 %.
 - **REM-Ziel:** 21 % des Bedarfs.

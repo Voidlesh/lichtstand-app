@@ -399,9 +399,9 @@ struct PlanEditor: View {
 
     @ViewBuilder private var content: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            TextField("Name des Plans", text: $draft.name).font(.title3.weight(.semibold)).frame(minHeight: 44)
+            TextField(leise: "Name des Plans", text: $draft.name).font(.title3.weight(.semibold)).frame(minHeight: 44)
             Divider().overlay(Theme.line)
-            TextField("Ziel, z. B. drei Mal Kraft pro Woche", text: $draft.goal, axis: .vertical).font(.subheadline).frame(minHeight: 44)
+            TextField(leise: "Ziel, z. B. drei Mal Kraft pro Woche", text: $draft.goal, axis: .vertical).font(.subheadline).frame(minHeight: 44)
             Divider().overlay(Theme.line)
             PlanStartwahl(start: $draft.start)
         }
@@ -519,7 +519,7 @@ private struct PlanEinheitEditor: View {
                     Stepper("Dauer: \(Format.duration(Double(unit.targetMinutes)))", value: $unit.targetMinutes, in: 10...300, step: 5)
                 }
                 .listRowBackground(Theme.card)
-                Section { TextField(fallbackTitle, text: $unit.title) } header: { Text("Titel") } footer: { Text("Leer lassen, um „\(fallbackTitle)“ zu benutzen.") }
+                Section { TextField(leise: fallbackTitle, text: $unit.title) } header: { Text("Titel") } footer: { Text("Leer lassen, um „\(fallbackTitle)“ zu benutzen.") }
                     .listRowBackground(Theme.card)
                 if let remove {
                     Button("Einheit löschen", role: .destructive) { remove(); dismiss() }.foregroundStyle(Theme.alert).listRowBackground(Theme.card)

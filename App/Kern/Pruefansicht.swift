@@ -28,6 +28,9 @@ enum Pruefansicht: String, CaseIterable {
     /// `-frisch`: eigene Daten vor dem Start löschen, wie nach einer Neuinstallation.
     static let isFresh = arguments.contains("-frisch")
 
+    /// `-wetter`: Wetter eingeschaltet, mit festen Werten.
+    static let hasWeather = arguments.contains("-wetter")
+
     var section: AppRouter.Section? {
         switch self { case .heute: .heute; case .tagebuch: .tagebuch; case .training: .training; case .koerper: .koerper; default: nil }
     }

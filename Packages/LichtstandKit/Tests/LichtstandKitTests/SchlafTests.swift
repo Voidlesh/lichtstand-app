@@ -95,3 +95,21 @@ import Testing
         #expect(r.sleep == nil); #expect(r.recovery == nil)
     }
 }
+
+@Suite struct AnteileTests {
+    /// Gerundete Teile ergeben zusammen genau die ganze Zahl.
+    @Test func teileErgebenDasGanze() {
+        #expect(WholeShares.split([1, 1, 1], total: 100) == [34, 33, 33])
+        #expect(WholeShares.split([22.6, 17.5, 20, 12.4, 9.4], total: 82).reduce(0, +) == 82)
+        #expect(WholeShares.split([0, 5], total: 10) == [0, 10] && WholeShares.split([0, 0], total: 10) == [0, 0] && WholeShares.split([], total: 10).isEmpty)
+        #expect(WholeShares.split([.nan, 3, -2], total: 7) == [0, 7, 0])
+    }
+
+    /// Die Schlafphasen samt Wachzeit ergeben in jeder Nacht 100 %.
+    @Test func schlafphasenErgeben100Prozent() {
+        let demo = DemoData.make()
+        let nights = Engine.run(demo.input).days.values.compactMap(\.sleep).filter { !$0.stageMinutes.isEmpty }
+        #expect(nights.count > 20)
+        for night in nights { #expect(night.stageShares.values.reduce(0, +) == 100) }
+    }
+}

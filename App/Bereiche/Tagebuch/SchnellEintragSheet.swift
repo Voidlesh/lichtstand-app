@@ -72,7 +72,7 @@ struct SchnellEintragSheet: View {
     private func quick(_ drink: Drink, open target: SchnellBlatt) -> some View {
         let amount = model.drunk(drink, on: .today)
         return VStack(alignment: .leading, spacing: 11) {
-            SectionHeader(drink.title) { Button("Andere Menge") { sheet = target }.accessibilityLabel("Andere Menge \(drink.title)") }
+            SectionHeader(drink.title) { Button { sheet = target } label: { LinkText("Andere Menge") }.accessibilityLabel("Andere Menge \(drink.title)") }
             TagebuchSchnellmengen(drink: drink) { add(drink, $0) }
             ViewThatFits(in: .horizontal) {
                 HStack { total(drink, amount); Spacer(); undo(drink, isShown: amount > 0) }
@@ -89,8 +89,8 @@ struct SchnellEintragSheet: View {
 
     @ViewBuilder private func undo(_ drink: Drink, isShown: Bool) -> some View {
         if isShown {
-            Button("Letzten Eintrag löschen", systemImage: "arrow.uturn.backward") {
-                Task { hint = await model.undoDrink(drink, on: .today) }
+            Button { Task { hint = await model.undoDrink(drink, on: .today) } } label: {
+                Label { LinkText("Letzten Eintrag löschen") } icon: { Image(systemName: "arrow.uturn.backward") }
             }
             .buttonStyle(TextButtonStyle(alignment: .trailing)).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
         }
@@ -147,7 +147,7 @@ struct SchnellGewichtView: View {
             HStack(spacing: Theme.Space.m) {
                 TagebuchRundknopf(label: "Weniger", symbol: "minus") { change(-0.1) }.disabled(weight == nil)
                 VStack(spacing: 0) {
-                    TextField("–", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.center)
+                    TextField(leise: "–", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.center)
                         .scaledFigure(44, relativeTo: .largeTitle).foregroundStyle(Theme.text).minimumScaleFactor(0.5)
                         .accessibilityLabel("Gewicht in kg")
                     Text("kg").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).accessibilityHidden(true)

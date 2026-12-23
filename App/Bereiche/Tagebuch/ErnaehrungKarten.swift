@@ -214,19 +214,18 @@ struct ErnaehrungBilanz: View {
 
 /// Beitrag eines Nährwerts zur Qualität: Balken und Punkte. Beim Essen gibt es keine Warnfarben.
 struct ErnaehrungBeitrag: View {
-    let part: ScorePart
+    let part: ScorePart, points: Int
 
     var body: some View {
         TagebuchReihe(emoji: Self.emoji(part.id), title: part.name) {
             HStack(spacing: Theme.Space.s) {
                 bar.frame(width: 60)
-                Text("+\(Format.number(part.points * part.weight))").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.good)
+                Text("+\(points)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.good)
                     .frame(minWidth: 32, alignment: .trailing)
             }
-            Image(systemName: "arrow.right").font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(part.name): \(Format.number(part.points * part.weight)) von \(Format.number(part.weight * 100)) Punkten")
+        .accessibilityLabel("\(part.name): \(points) von \(Format.number(part.weight * 100)) Punkten")
     }
 
     private var bar: some View {

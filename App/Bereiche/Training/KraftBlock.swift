@@ -78,7 +78,7 @@ struct KraftBlockKarte: View {
     }
 
     private var note: some View {
-        TextField("Notiz zur Übung", text: $block.note, axis: .vertical).font(.subheadline).foregroundStyle(Theme.text)
+        TextField(leise: "Notiz zur Übung", text: $block.note, axis: .vertical).font(.subheadline).foregroundStyle(Theme.text)
             .padding(Theme.Space.m).background(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).fill(Theme.track))
     }
 

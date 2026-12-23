@@ -108,9 +108,9 @@ struct RoutineEditor: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                TextField("Name der Routine", text: $draft.name).font(.title3.weight(.semibold)).frame(minHeight: 44)
+                TextField(leise: "Name der Routine", text: $draft.name).font(.title3.weight(.semibold)).frame(minHeight: 44)
                 Divider().overlay(Theme.line)
-                TextField("Notiz", text: $draft.note, axis: .vertical).font(.subheadline).frame(minHeight: 44)
+                TextField(leise: "Notiz", text: $draft.note, axis: .vertical).font(.subheadline).frame(minHeight: 44)
             }
             .foregroundStyle(Theme.text).glassCard()
             ForEach(Array(draft.blocks.enumerated()), id: \.element.id) { index, block in card(block, at: index) }

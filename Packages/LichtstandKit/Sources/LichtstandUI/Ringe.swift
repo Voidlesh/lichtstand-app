@@ -151,17 +151,39 @@ public struct SegmentRing: View {
 
 /// Zeichen in einem leuchtenden Ring: links an Zeilen für Bereiche und Biomarker.
 public struct IconRing: View {
-    let symbol: String, color: Color, fraction: Double
-    public init(_ symbol: String, color: Color, fraction: Double = 1) { self.symbol = symbol; self.color = color; self.fraction = fraction }
+    /// Farbiges Stück des Rings.
+    public struct Part: Sendable {
+        let color: Color, fraction: Double
+        public init(_ color: Color, _ fraction: Double) { self.color = color; self.fraction = fraction }
+    }
+    let symbol: String, color: Color, parts: [Part]
+    public init(_ symbol: String, color: Color, fraction: Double = 1) { self.init(symbol, color: color, parts: [Part(color, fraction)]) }
+    /// Mehrere Stücke hintereinander, was fehlt, bleibt grau.
+    public init(_ symbol: String, color: Color, parts: [Part]) { self.symbol = symbol; self.color = color; self.parts = parts }
     public var body: some View {
         GeometryReader { geo in
             let size = min(geo.size.width, geo.size.height)
             ZStack {
-                MiniRing(fraction, color: color, lineWidth: size * 0.075, track: Theme.cardStrong).shadow(color: color.opacity(0.35), radius: size * 0.08)
+                ring(size * 0.075).shadow(color: color.opacity(0.35), radius: size * 0.08)
                 Circle().fill(color.opacity(0.10)).overlay { Circle().strokeBorder(color.opacity(0.18), lineWidth: 1) }.padding(size * 0.17)
                 Image(systemName: symbol).font(.system(size: size * 0.32, weight: .semibold)).foregroundStyle(color)
             }
         }.aspectRatio(1, contentMode: .fit).accessibilityHidden(true)
+    }
+
+    @ViewBuilder private func ring(_ width: CGFloat) -> some View {
+        if parts.count < 2 {
+            MiniRing(parts.first?.fraction ?? 0, color: parts.first?.color ?? color, lineWidth: width, track: Theme.cardStrong)
+        } else {
+            ZStack {
+                Circle().inset(by: width / 2).stroke(Theme.cardStrong, lineWidth: width)
+                ForEach(parts.indices, id: \.self) { index in
+                    let start = parts[..<index].reduce(0) { $0 + $1.fraction }
+                    Circle().inset(by: width / 2).trim(from: start + 0.022, to: start + max(parts[index].fraction - 0.022, 0.023))
+                        .stroke(parts[index].color, style: StrokeStyle(lineWidth: width, lineCap: .round)).rotationEffect(.degrees(-90))
+                }
+            }
+        }
     }
 }
 #endif

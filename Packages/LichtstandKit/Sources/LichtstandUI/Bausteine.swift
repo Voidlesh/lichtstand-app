@@ -180,9 +180,12 @@ public struct InsightCard: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: 6) { Text(emoji).accessibilityHidden(true); Text(title).lineLimit(typeSize.isAccessibilitySize ? 3 : 1) }
                 .font(.headline).foregroundStyle(Theme.text)
-            Text(text).font(.system(.subheadline)).lineSpacing(4).foregroundStyle(Theme.text.opacity(0.92))
-                .lineLimit(4, reservesSpace: true).frame(maxWidth: .infinity, alignment: .leading)
-                .mask { LinearGradient(stops: [.init(color: .black, location: 0.7), .init(color: .black.opacity(0.25), location: 1)], startPoint: .top, endPoint: .bottom) }
+            // Der unsichtbare Text gibt vier Zeilen Höhe vor, der sichtbare läuft darin aus, ohne „…“ am Ende.
+            Text(text).lineLimit(4, reservesSpace: true).hidden().frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .topLeading) { Text(text).foregroundStyle(Theme.text.opacity(0.92)).fixedSize(horizontal: false, vertical: true) }
+                .clipped()
+                .mask { LinearGradient(stops: [.init(color: .black, location: 0.62), .init(color: .black.opacity(0.12), location: 1)], startPoint: .top, endPoint: .bottom) }
+                .font(.system(.subheadline)).lineSpacing(4)
             HStack {
                 if let stamp { Text(stamp).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint) }
                 Spacer(minLength: 0)

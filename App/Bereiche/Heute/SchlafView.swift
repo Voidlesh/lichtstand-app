@@ -34,7 +34,7 @@ struct SchlafView: View {
     private var about: [String] {
         ["Der Wert fasst zusammen, wie gut deine Nacht zu deinem Bedarf gepasst hat. Welche Teile dabei wie stark zählen, steht auf der Seite als Anteil.",
          "Schlafphasen schätzt die Uhr aus Bewegung und Puls. Einzelne Minuten sind ungenau, der Trend über mehrere Nächte ist verlässlicher.",
-         "Die Anteile der Phasen beziehen sich auf den Schlaf, der Anteil „Wach“ auf die Zeit im Bett. Deshalb ergeben sie zusammen mehr als 100 %.",
+         "Die Anteile der Phasen beziehen sich auf die ganze Nacht mit der wachen Zeit. Zusammen ergeben sie 100 %.",
          "Das Defizit sammelt fehlenden Schlaf der letzten 14 Nächte. Jüngere Nächte zählen dabei stärker."]
     }
 
@@ -213,8 +213,7 @@ private struct StageTiles: View {
 
     private func tile(_ stage: SleepStage) -> some View {
         let minutes = report.stageMinutes[stage] ?? 0
-        let base = stage.isAsleep ? report.asleepMinutes : report.inBedMinutes
-        let share = base > 0 ? minutes / base : 0
+        let share = Double(report.stageShares[stage] ?? 0) / 100
         return HStack(alignment: .bottom, spacing: Theme.Space.xs) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name(stage)).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
@@ -227,7 +226,7 @@ private struct StageTiles: View {
         }
         .glassCard(padding: 14, radius: 22)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(stage.name), \(Format.duration(minutes)), \(Format.percent(share)) \(stage.isAsleep ? "des Schlafs" : "der Zeit im Bett")")
+        .accessibilityLabel("\(stage.name), \(Format.duration(minutes)), \(Format.percent(share)) der Nacht")
     }
 }
 

@@ -48,7 +48,7 @@ struct EssenGerichtView: View {
 
     private var general: some View {
         Section {
-            TextField("Name", text: $recipe.name).formularZeile()
+            TextField(leise: "Name", text: $recipe.name).formularZeile()
             Stepper(value: $recipe.portions, in: 1...50) {
                 Text(recipe.portions == 1 ? "Ergibt 1 Portion" : "Ergibt \(recipe.portions) Portionen")
             }

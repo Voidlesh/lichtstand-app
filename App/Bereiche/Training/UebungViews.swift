@@ -210,7 +210,7 @@ struct EigeneUebungView: View {
 
     var body: some View {
         Form {
-            Section("Name") { TextField("z. B. Kreuzheben am Defizit", text: $name) }.listRowBackground(Theme.card)
+            Section("Name") { TextField(leise: "z. B. Kreuzheben am Defizit", text: $name) }.listRowBackground(Theme.card)
             Section {
                 MenueFeld(title: "Gerät", selection: $equipment, options: Equipment.allCases.map { ($0, $0.name) })
                 Toggle("Halteübung (Sekunden statt Wiederholungen)", isOn: $isTimed)
@@ -218,7 +218,7 @@ struct EigeneUebungView: View {
             .listRowBackground(Theme.card)
             Section("Hauptmuskeln") { grid($primary, excluding: secondary) }.listRowBackground(Theme.card)
             Section("Nebenmuskeln") { grid($secondary, excluding: primary) }.listRowBackground(Theme.card)
-            Section("Ausführung") { TextField("Worauf willst du achten?", text: $hint, axis: .vertical) }.listRowBackground(Theme.card)
+            Section("Ausführung") { TextField(leise: "Worauf willst du achten?", text: $hint, axis: .vertical) }.listRowBackground(Theme.card)
             if let problem { Text(problem).font(.footnote).foregroundStyle(Theme.attention).listRowBackground(Color.clear) }
         }
         .scrollContentBackground(.hidden).tint(Theme.accent)

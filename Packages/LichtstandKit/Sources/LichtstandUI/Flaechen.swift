@@ -71,16 +71,17 @@ public extension View {
     }
 }
 
-/// Ruhige Sterne, bei jedem Öffnen gleich verteilt und nach unten auslaufend.
+/// Ruhige Sterne, bei jedem Öffnen gleich verteilt und nach unten auslaufend. Die Mitte bleibt für Titel und Zahlen frei.
 public struct StarField: View {
     let count: Int
-    public init(count: Int = 46) { self.count = count }
+    public init(count: Int = 74) { self.count = count }
     public var body: some View {
         Canvas { context, size in
             var seed: UInt64 = 7
             func next() -> Double { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Double(seed >> 40) / Double(1 << 24) }
             for _ in 0..<count {
-                let x = next() * size.width, y = next(), radius = 0.5 + next() * 1.5, light = 0.12 + next() * 0.4
+                let across = next(), x = across * size.width, y = next(), radius = 0.5 + next() * 1.5, light = 0.12 + next() * 0.4
+                if abs(across - 0.5) < 0.32, y > 0.08 { continue }
                 context.fill(Path(ellipseIn: CGRect(x: x, y: y * size.height, width: radius * 2, height: radius * 2)), with: .color(.white.opacity(light * (1 - y * 0.8))))
             }
         }.allowsHitTesting(false).accessibilityHidden(true)
