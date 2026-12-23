@@ -6,3 +6,6 @@ data: {"type":"message_start","message":{"id":"msg_beispiel_9","type":"message",
 event: error
 data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}
 
+event: lichtstand
+data: {"type":"error","code":"overloaded"}
+

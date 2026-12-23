@@ -110,9 +110,12 @@ import Testing
         var world = world
         for id in ["illness", "pain"] { world.own.journal.append(JournalEntry(day: lastDay, tagID: id, value: 1)) }
         world.output.insights = world.own.tags.filter { ["illness", "pain"].contains($0.id) }.map(insight)
-        for days in [7, 60] {
-            let text = world.get("get_journal", period(days)).string + world.get("get_overview").string
-            for word in ["illness", "\"pain\"", "Krank", "Schmerz"] { #expect(!text.contains(word), "\(word)") }
+        // Jede lesende Aktion des Assistenten, dazu der Text für ein Sprachmodell. Der Export geht nur an die eigene KI.
+        let assistant = outputs(world).filter { $0.key.contains(" assistant ") }
+        #expect(assistant.count > 20)
+        let coach = CoachValues(world.own, records: world.records, output: world.output, completed: [], needsHealthAccess: false)
+        for (name, text) in assistant.merging(["Coach": String(reflecting: coach.insights)], uniquingKeysWith: { $1 }) {
+            for word in ["illness", "\"pain\"", "Krank", "Schmerz"] { #expect(!text.contains(word), "\(name): \(word)") }
         }
         let own = world.get("get_journal", period(7), .mcp).string
         #expect(own.contains("illness") && own.contains("\"pain\""))
@@ -236,8 +239,24 @@ import Testing
             if let part = value["delta"]?["partial_json"]?.text { calls[index]?.json += part }
         }
         #expect(types.first == "message_start", "\(file)")
+        try checkEnd(text, file)
         guard types.contains("message_stop") else { return }
         for (_, call) in calls { try checkCall(.string(call.name), JSONValue(data: Data((call.json.isEmpty ? "{}" : call.json).utf8)), isValid: true, file) }
+    }
+
+    /// Jeder nicht abgerissene Strom endet mit `event: lichtstand`, entweder `done` mit Kontingent oder `error` mit Grund.
+    private func checkEnd(_ text: String, _ file: String) throws {
+        let ends = text.components(separatedBy: "\n\n").filter { $0.hasPrefix("event: lichtstand\n") }
+        guard file != "strom-abgerissen.sse" else { #expect(ends.isEmpty, "\(file)"); return }
+        let last = try #require(text.trimmingCharacters(in: .newlines).components(separatedBy: "\n\n").last), end = try #require(ends.first, "\(file)")
+        #expect(ends.count == 1 && end == last, "\(file)")
+        let value = try JSONValue(data: Data(end.dropFirst("event: lichtstand\ndata: ".count).utf8))
+        guard value["type"] == "done" else {
+            #expect(value["type"] == "error" && value["code"]?.text?.isEmpty == false, "\(file)")
+            return
+        }
+        let quota = value["quota"], used = try #require(quota?["used"]?.double, "\(file)"), reset = try #require(quota?["resets_at"]?.text, "\(file)")
+        #expect((0...1).contains(used) && reset.hasSuffix("Z") && ISO8601DateFormatter().date(from: reset) != nil, "\(file)")
     }
 
     /// Erzeugt die Beispiele der Bereiche aus erfundenen Werten, nur wenn sie fehlen: Ihre Kennungen sind zufällig.

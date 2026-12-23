@@ -31,5 +31,5 @@ event: message_stop
 data: {"type":"message_stop"}
 
 event: lichtstand
-data: {"type":"done","revision":"1.1","quota":{"used_pct":12,"resets_at":"2026-06-22T00:00:00+02:00"}}
+data: {"type":"done","revision":"1.1","quota":{"used":0.12,"resets_at":"2026-06-21T22:00:00Z"}}
 
