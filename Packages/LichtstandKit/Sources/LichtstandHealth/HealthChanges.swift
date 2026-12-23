@@ -5,10 +5,11 @@ import HealthKit
 extension HealthGateway {
     /// Meldet neue Daten in Apple Health, gebündelt auf höchstens ein Signal je Minute. Endet der Strom, enden auch die Abfragen.
     /// Nur solange die App läuft: Zustellung im Hintergrund braucht ein bezahltes Entwicklerkonto, dafür gibt es `BackgroundRefresh`.
-    public func changes() -> AsyncStream<Void> {
+    public func changes(includingCycle: Bool = false) -> AsyncStream<Void> {
         AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             guard Self.isAvailable else { continuation.finish(); return }
-            let watcher = ChangeWatcher(store: store) { continuation.yield() }
+            let cycle: [HKSampleType] = includingCycle ? [HKCategoryType(.menstrualFlow), HKCategoryType(.intermenstrualBleeding)] : []
+            let watcher = ChangeWatcher(store: store, extra: cycle) { continuation.yield() }
             continuation.onTermination = { _ in watcher.stop() }
             watcher.start()
         }
@@ -18,14 +19,17 @@ extension HealthGateway {
 private final class ChangeWatcher: @unchecked Sendable {
     private let store: HKHealthStore, notify: @Sendable () -> Void
     private let queue = DispatchQueue(label: "lichtstand.health.changes")
-    private let types: [HKSampleType] = [HKCategoryType(.sleepAnalysis), HKObjectType.workoutType(), HKQuantityType(.heartRateVariabilitySDNN),
-                                         HKQuantityType(.restingHeartRate), HKQuantityType(.stepCount)]
+    private let types: [HKSampleType]
     // Alles Folgende nur auf `queue`.
     private var running: [HKSampleType: HKObserverQuery] = [:]
     private var stopped = false, pending = false
     private var started = Date.distantPast, last = Date.distantPast
 
-    init(store: HKHealthStore, notify: @escaping @Sendable () -> Void) { self.store = store; self.notify = notify }
+    init(store: HKHealthStore, extra: [HKSampleType], notify: @escaping @Sendable () -> Void) {
+        self.store = store; self.notify = notify
+        types = [HKCategoryType(.sleepAnalysis), HKObjectType.workoutType(), HKQuantityType(.heartRateVariabilitySDNN),
+                 HKQuantityType(.restingHeartRate), HKQuantityType(.stepCount)] + extra
+    }
 
     func start() { queue.async { self.started = Date(); for type in self.types { self.observe(type) } } }
 
