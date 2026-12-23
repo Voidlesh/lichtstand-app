@@ -3,14 +3,16 @@
 set -uo pipefail
 app="$1/Debug-watchsimulator/LichtstandWatch.app"; out=$2; mkdir -p "$out"
 id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
-# Erste vorhandene Uhr aus einer Wunschliste
+min=$(/usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' "$app/Info.plist")
+# Erste Uhr aus einer Wunschliste, auf der die App läuft: Auf manchen Macs liegen auch Uhren mit älterem watchOS
 suche() { xcrun simctl list devices available -j | python3 -c "
 import json,sys
-names=[(x['name'],x['udid']) for r,l in json.load(sys.stdin)['devices'].items() if 'watchOS' in r for x in l]
-for want in sys.argv[1:]:
+num=lambda v: [int(t) for t in v.split('.')]
+names=[(x['name'],x['udid']) for r,l in json.load(sys.stdin)['devices'].items() if 'watchOS-' in r and num(r.split('watchOS-')[1].replace('-','.'))>=num(sys.argv[1]) for x in l]
+for want in sys.argv[2:]:
     for name,udid in names:
         if want in name: print(udid); raise SystemExit
-raise SystemExit('Kein passender Watch-Simulator: '+', '.join(sys.argv[1:]))" "$@"; }
+raise SystemExit('Kein passender Watch-Simulator: '+', '.join(sys.argv[2:]))" "$min" "$@"; }
 fail=0
 # Aufruf: fotografiere <Gerät> <Namensanfang> <Seite> …
 fotografiere() {
