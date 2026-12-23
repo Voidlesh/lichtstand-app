@@ -47,7 +47,7 @@ struct PulsView: View {
             if let high = awake.max(), let low = awake.min() {
                 TileGrid {
                     StatTile("Höchster, wach", value: Format.number(high), unit: "S/min")
-                    StatTile("Niedrigster, wach", value: Format.number(low), unit: "S/min")
+                    StatTile("Tiefster, wach", value: Format.number(low), unit: "S/min")
                 }
             }
         }

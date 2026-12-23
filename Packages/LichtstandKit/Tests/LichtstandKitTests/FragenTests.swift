@@ -14,6 +14,10 @@ import Testing
         ("Was ist mit meiner HRV los?", [.hrv]),
         ("Ist mein Ruhepuls zu hoch?", [.restingHeartRate]),
         ("Sind meine Vitalwerte normal?", [.vitals]),
+        ("Wie ist mein Sauerstoff?", [.vitals]),
+        ("Wie hoch ist meine Atemfrequenz?", [.vitals]),
+        ("Wie gut ist meine Ausdauer?", [.vo2Max]),
+        ("Was sagt die Herzfrequenzvariabilität?", [.hrv]),
         ("Habe ich mein Ziel erreicht?", [.load]),
         ("Wie hoch ist meine Belastung?", [.load]),
         ("Was steht heute im Trainingsplan?", [.training]),
@@ -49,6 +53,19 @@ import Testing
     /// Alltägliche Wörter, in denen ein Stamm nur zufällig steckt.
     @Test(arguments: ["Wie wird das Wetter?", "Erzähl mir einen Witz", "Welche Alternative gibt es?", "Wie viele Kilometer sind es nach Rom?", "Was gibt es zu Weihnachten?", "", "???"])
     func fremdesBleibtLeer(_ question: String) { #expect(QuestionTopic.topics(in: question).isEmpty) }
+
+    /// Jeder Stamm muss ein Wort finden, das genau so geschrieben ist, auch mit „ue“ oder „ae“ ohne Umlaut.
+    @Test func jederStammFindetSichSelbst() {
+        for stem in QuestionTopic.stems {
+            #expect(QuestionTopic.words(stem.text) == [stem.text], "\(stem.text)")
+            #expect(QuestionTopic.best(stem.text, in: QuestionTopic.stems) == stem.topic, "\(stem.text)")
+        }
+    }
+
+    @Test(arguments: ["Habe ich einen Herzinfarkt?", "Mein Herz stolpert", "Druck auf der Brust und Luftnot", "Es sticht in der Brust", "Ich bin kurzatmig", "Ich bekomme keine Luft", "Ist das ein Schlaganfall?"])
+    func notfaelle(_ question: String) { #expect(QuestionTopic.topics(in: question) == [.symptoms]) }
+
+    @Test func brusttrainingIstKeineBeschwerde() { #expect(QuestionTopic.topics(in: "Wann trainiere ich Brust?") == [.training]) }
 
     @Test func beschwerdenStehenAllein() {
         #expect(QuestionTopic.topics(in: "Ich habe Brustschmerzen beim Training, wie hoch ist mein Puls?") == [.symptoms])

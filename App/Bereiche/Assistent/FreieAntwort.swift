@@ -84,7 +84,7 @@ extension RegelCoach {
 
     // MARK: Überblick
 
-    private static let symptoms = "Beschwerden kann ich nicht beurteilen. Bei Brustschmerz, Atemnot oder Ohnmacht ruf sofort die 112.\n\nBei allem anderen gilt: Mach Pause vom Training und wende dich an eine Arztpraxis, wenn es stark ist, nicht besser wird oder dir Sorgen macht."
+    private static let symptoms = "Beschwerden kann ich nicht beurteilen. Bei Brustschmerz, Atemnot, Ohnmacht oder Verdacht auf Herzinfarkt oder Schlaganfall ruf sofort die 112.\n\nBei allem anderen gilt: Mach Pause vom Training und wende dich an eine Arztpraxis, wenn es stark ist, nicht besser wird oder dir Sorgen macht."
 
     private static func overview(_ day: DayKey, _ model: AppModel) -> String {
         guard let report = model.report(day) else { return missing(model, "Für \(name(day)) habe ich noch keine Werte.") }

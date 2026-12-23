@@ -342,7 +342,7 @@ private struct VerlaufKennzahlen: View {
             case .none:
                 row("Höchster Wert", metric.text(high.value, lower: high.lower), detail: KoerperText.date(high.day))
                 Divider().overlay(Theme.line)
-                row("Niedrigster Wert", metric.text(low.value, lower: low.lower), detail: KoerperText.date(low.day))
+                row("Tiefster Wert", metric.text(low.value, lower: low.lower), detail: KoerperText.date(low.day))
             }
         }
     }

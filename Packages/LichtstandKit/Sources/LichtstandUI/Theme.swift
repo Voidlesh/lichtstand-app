@@ -33,7 +33,7 @@ public enum Theme {
     // Bereiche
     /// Knöpfe, Auswahl, Bewegung.
     public static let accent = hex(0x59BBA4)
-    public static let today = hex(0x7AA5FF)
+    public static let today = hex(0x90B4FF)
     public static let strength = hex(0xF2A842)
     public static let food = hex(0xF278A8)
     public static let water = hex(0x6CB6F5)

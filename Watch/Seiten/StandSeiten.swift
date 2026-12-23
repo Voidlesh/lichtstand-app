@@ -8,6 +8,8 @@ import WatchKit
 /// Titel mit Uhrzeit des Stands. Ist er von einem anderen Tag, steht dort auffällig das Datum.
 private struct StandTitle: View {
     let title: String, snapshot: Snapshot
+    /// Der Wert ist das Mittel des Tages, keine frische Messung.
+    var isAverage = false
     @Environment(WatchModel.self) private var model
     var body: some View {
         WatchTitle(title, detail: detail, color: model.isStale ? Theme.attention : Theme.textFaint)
@@ -15,8 +17,9 @@ private struct StandTitle: View {
     }
     private var detail: String {
         let day = WatchText.day(snapshot.day)
-        if snapshot.isDemo { return model.isStale ? "Beispiel, \(day)" : "Beispiel" }
-        return model.isStale ? day : "Stand \(Format.time(snapshot.updated))"
+        let lead = isAverage ? "Mittel · " : ""
+        if snapshot.isDemo { return lead + (model.isStale ? "Beispiel, \(day)" : "Beispiel") }
+        return lead + (model.isStale ? day : isAverage ? Format.time(snapshot.updated) : "Stand \(Format.time(snapshot.updated))")
     }
 }
 
@@ -121,7 +124,7 @@ struct StressPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            StandTitle(title: snapshot.stressIsAverage ? "Tagesmittel" : "Stress", snapshot: snapshot)
+            StandTitle(title: "Stress", snapshot: snapshot, isAverage: snapshot.stressIsAverage)
             Group {
                 HStack(spacing: Theme.Space.s) {
                     TickGauge(value: snapshot.stress, word: snapshot.stress.map(WatchText.stress) ?? "Kein Wert")
