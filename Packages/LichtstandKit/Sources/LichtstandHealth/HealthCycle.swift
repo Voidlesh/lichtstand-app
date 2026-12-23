@@ -8,7 +8,10 @@ private enum CycleTypes {
     static let flow = HKCategoryType(.menstrualFlow), spotting = HKCategoryType(.intermenstrualBleeding)
     static let pauses: [HKCategoryTypeIdentifier] = [.pregnancy, .lactation, .contraceptive]
     static let share: Set<HKSampleType> = [flow, spotting]
-    static var read: Set<HKObjectType> { Set(pauses.map { HKCategoryType($0) as HKObjectType }).union(share) }
+    static var read: Set<HKObjectType> {
+        let types: [HKObjectType] = [flow, spotting] + pauses.map { HKCategoryType($0) }
+        return Set(types)
+    }
 }
 
 extension HealthGateway {

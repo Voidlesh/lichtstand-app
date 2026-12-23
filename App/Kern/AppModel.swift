@@ -91,9 +91,9 @@ final class AppModel {
 
     func observeHealth() {
         observer?.cancel()
-        let cycle = data.settings.cycle.isOn
+        let includesCycle = data.settings.cycle.isOn
         observer = Task { [weak self, health] in
-            for await _ in health.changes(includingCycle: cycle) { await self?.refresh() }
+            for await _ in health.changes(includingCycle: includesCycle) { await self?.refresh() }
         }
     }
 
