@@ -57,8 +57,16 @@ enum RegelCoach {
         }
         // Mit den angezeigten Zahlen rechnen, damit die Abstände dazu passen.
         let score = whole(load.score), low = whole(load.targetLow), high = whole(load.targetHigh)
-        var lines = ["Dein Zielbereich für die Belastung liegt heute bei \(low) bis \(high). Bisher stehst du bei \(score)."]
-        if score < low {
+        var lines: [String] = []
+        if load.isLimitOnly {
+            let reason = model.today?.recovery?.standing == .attention ? "Deine Erholung ist niedrig." : "Mehrere deiner Vitalwerte sind ungewöhnlich."
+            lines.append("\(reason) Heute gibt es deshalb kein Ziel, nur eine Obergrenze: Bleib bei der Belastung unter \(high). Bisher stehst du bei \(score).")
+        } else {
+            lines.append("Dein Zielbereich für die Belastung liegt heute bei \(low) bis \(high). Bisher stehst du bei \(score).")
+        }
+        if load.isLimitOnly {
+            lines.append(score < high ? "Ein Spaziergang oder lockere Bewegung ist in Ordnung, mehr muss heute nicht sein." : "Für heute reicht es.")
+        } else if score < low {
             lines.append("Bis zum Anfang des Bereichs \(low - score == 1 ? "fehlt" : "fehlen") \(points(low - score)). Da ist Platz für Training.")
         } else if score < high {
             lines.append("Du bist schon im Zielbereich. Nach oben \(high - score == 1 ? "bleibt" : "bleiben") \(points(high - score)), also eher etwas Lockeres.")
@@ -76,7 +84,9 @@ enum RegelCoach {
         let remaining = units.filter { !completed.contains($0.id) }.map { "\($0.title), \($0.targetMinutes) Min." }
         let done = units.filter { completed.contains($0.id) }.map(\.title)
         if !done.isEmpty { lines.append("Aus deinem Plan schon erledigt: \(done.joined(separator: ", ")).") }
-        if !remaining.isEmpty { lines.append("\(done.isEmpty ? "Im Plan steht heute" : "Im Plan noch offen"):\n" + remaining.map { "• \($0)" }.joined(separator: "\n")) }
+        if !remaining.isEmpty, load.isLimitOnly {
+            lines.append("Im Plan steht noch:\n" + remaining.map { "• \($0)" }.joined(separator: "\n") + "\nVerschiebe es besser oder mach nur eine lockere, kurze Fassung.")
+        } else if !remaining.isEmpty { lines.append("\(done.isEmpty ? "Im Plan steht heute" : "Im Plan noch offen"):\n" + remaining.map { "• \($0)" }.joined(separator: "\n")) }
         lines.append("Bei Schmerzen oder wenn du dich krank fühlst, mach Pause, egal was die Zahlen sagen.")
         return lines.joined(separator: "\n\n")
     }
@@ -106,7 +116,7 @@ enum RegelCoach {
         let plan = report.tonight
         var lines = ["Geh gegen \(Format.time(plan.bedtime)) Uhr ins Bett. Dann kommst du bis \(Format.time(plan.wakeTime)) Uhr auf deinen Bedarf von \(Format.duration(plan.needMinutes)) Schlaf."]
         if !plan.reasons.isEmpty { lines.append("So kommt der Bedarf zustande:\n" + plan.reasons.map { "• \($0)" }.joined(separator: "\n")) }
-        if report.debtMinutes >= 15 { lines.append(KoerperText.sentence("Deine Schlafschuld der letzten 14 Nächte beträgt \(Format.duration(report.debtMinutes))")) }
+        if report.debtMinutes >= 15 { lines.append(KoerperText.sentence("Dein Schlafdefizit der letzten 14 Nächte beträgt \(Format.duration(report.debtMinutes))")) }
         return lines.joined(separator: "\n\n")
     }
 

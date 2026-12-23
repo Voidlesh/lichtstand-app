@@ -201,47 +201,49 @@ private struct EinblickKarte: View {
     }
 }
 
-/// Zeigt, welche Ja/Nein-Einträge als Nächstes genug Tage haben.
+/// Sagt, ob noch Tage fehlen oder ob es genug gibt, aber keinen klaren Unterschied.
 private struct EinblickeLeer: View {
     @Environment(AppModel.self) private var model
 
-    private struct Progress: Identifiable {
-        let id: String
-        let name: String
-        let yes: Int
-        let no: Int
-        var missing: Int { max(0, 5 - yes) + max(0, 5 - no) }
-    }
-
-    private var closest: [Progress] {
-        let journal = model.data.journal
-        let all = model.data.tags.filter { $0.isActive && $0.input == .yesNo }.map { tag in
-            let entries = journal.filter { $0.tagID == tag.id }
-            let yes = entries.filter { $0.value > 0 }.count
-            return Progress(id: tag.id, name: tag.name, yes: yes, no: entries.count - yes)
-        }
-        return Array(all.filter { $0.missing > 0 && $0.yes + $0.no > 0 }.sorted { $0.missing < $1.missing }.prefix(4))
-    }
+    private let needed = InsightProgress.neededDays, window = InsightProgress.window
 
     var body: some View {
-        let items = closest
-        EmptyNote(symbol: "sparkles", title: "Noch keine Einblicke",
-                  text: "Ein Eintrag braucht mindestens 5 Tage mit Ja und 5 Tage mit Nein, dazu Messwerte aus diesen Nächten.")
-        if !items.isEmpty {
-            SectionHeader("Kurz davor")
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
-                ForEach(items) { item in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(item.name).foregroundStyle(Theme.text)
-                        Text("Ja: \(min(item.yes, 5)) von 5 Tagen · Nein: \(min(item.no, 5)) von 5 Tagen")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.textSoft)
-                        LevelBar(value: Double(10 - item.missing) / 10, color: Theme.sleep)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            .glassCard()
+        let all = InsightProgress.all(tags: model.data.tags, journal: model.data.journal, reports: model.output.days, today: .today)
+        let ready = all.filter { $0.missing == 0 }
+        let open = Array(all.filter { $0.missing > 0 && $0.with + $0.without > 0 }.sorted { $0.missing < $1.missing }.prefix(4))
+        if ready.isEmpty {
+            EmptyNote(symbol: "sparkles", title: "Noch keine Einblicke",
+                      text: "Ein Eintrag braucht in den letzten \(window) Tagen mindestens \(needed) Tage mit und \(needed) Tage ohne, dazu Messwerte aus den Nächten danach.")
+        } else {
+            EmptyNote(symbol: "equal.circle", title: "Kein klarer Unterschied", text: Self.unclear(ready.map(\.name), window: window))
         }
+        if !open.isEmpty { progress(open) }
+    }
+
+    private static func unclear(_ names: [String], window: Int) -> String {
+        let shown = names.count == 4 ? 4 : 3      // nie „und 1 weiteren Einträgen“
+        let list = names.prefix(shown).map { "„\($0)“" }.joined(separator: ", ") + (names.count > shown ? " und \(names.count - shown) weiteren Einträgen" : "")
+        return "Zu \(list) gibt es aus den letzten \(window) Tagen genug Vergleichstage. Die Nächte danach unterscheiden sich bisher nicht deutlich genug für eine Aussage."
+    }
+
+    @ViewBuilder private func progress(_ items: [InsightProgress]) -> some View {
+        SectionHeader("Es fehlen noch Tage")
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            ForEach(items) { item in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(item.name).foregroundStyle(Theme.text)
+                    Text(counts(item)).font(.footnote).foregroundStyle(Theme.textSoft)
+                    LevelBar(value: Double(2 * needed - item.missing) / Double(2 * needed), color: Theme.sleep)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .glassCard()
+    }
+
+    private func counts(_ item: InsightProgress) -> String {
+        let isScale = model.data.tags.first { $0.id == item.id }?.input == .scale
+        let with = "\(min(item.with, needed)) von \(needed) Tagen", without = "\(min(item.without, needed)) von \(needed) Tagen"
+        return isScale ? "Hoher Wert: \(with) · Niedriger Wert: \(without)" : "Mit: \(with) · Ohne: \(without)"
     }
 }

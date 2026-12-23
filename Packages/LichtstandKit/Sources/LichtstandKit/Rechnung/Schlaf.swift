@@ -37,14 +37,16 @@ struct Night {
         awakenings = long
         stages = Dictionary(grouping: session.segments, by: \.stage).mapValues { $0.reduce(0) { $0 + $1.minutes } }.filter { $0.value > 0 }
 
-        let asleepSpan = Span(start: onset, end: wake)
+        // Lag man zwischen zwei Schlafblöcken länger wach, gehört diese Zeit nicht zu den Nachtwerten.
+        let asleepSpan = Span(start: onset, end: wake), gaps = session.gaps
+        func isNight(_ d: Date) -> Bool { asleepSpan.contains(d) && !gaps.contains { d > $0.start && d < $0.end } }
         let samples: [Sample] = (previous?.record.heartRate ?? []) + day.record.heartRate
-        let pulse = samples.filter { asleepSpan.contains($0.date) }.map(\.value)
+        let pulse = samples.filter { isNight($0.date) }.map(\.value)
         // Eigenes Mittel nur, wenn mindestens die halbe Nacht gemessen ist (ein Wert je 5 Minuten).
         let isCovered: Bool = Double(pulse.count) * 10 >= asleep
         heartRate = day.record.overnightHeartRate ?? (isCovered ? Maths.mean(pulse) : nil)
         let variability: [Sample] = (previous?.record.hrv ?? []) + day.record.hrv
-        hrv = day.record.overnightHRV ?? Maths.quantile(variability.filter { asleepSpan.contains($0.date) }.map(\.value), 0.5)
+        hrv = day.record.overnightHRV ?? Maths.quantile(variability.filter { isNight($0.date) }.map(\.value), 0.5)
 
         // Wachpuls der 16 Stunden vor dem Schlaf, ohne Trainings (plus 30 Minuten Nachlauf) und Schlafzeiten.
         let window = Span(start: session.start.addingTimeInterval(-16 * 3600), end: session.start)
@@ -105,7 +107,8 @@ struct SleepModel {
         balance.add(day.number, base - total)
         if night.awakeAfterOnset != nil { efficiencies.add(day.number, night.efficiency) }
         if let l = night.latency { latencies.add(day.number, min(l, 60)) }
-        let c = calendar.dateComponents([.hour, .minute], from: night.session.end)
+        // Uhrzeit dort, wo geschlafen wurde: Nach einer Reise wären die Nächte davor sonst um Stunden verschoben.
+        let c = night.session.local(calendar).dateComponents([.hour, .minute], from: night.session.end)
         let wakeMinute: Int = (c.hour ?? 7) * 60 + (c.minute ?? 0)
         wakeTimes.append((day.number, day.key.weekday > 5, Double(wakeMinute)))
     }

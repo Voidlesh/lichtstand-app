@@ -1,0 +1,189 @@
+import Foundation
+import Testing
+@testable import LichtstandKit
+
+/// Eigene Daten und Beispieldaten: Was gespeichert, gezeigt und exportiert wird.
+@Suite struct DatenhaltungTests {
+    private let noon = at(lastDay, 12)
+
+    private func meal(_ name: String) -> MealEntry { MealEntry(date: noon, slot: .lunch, food: Food(id: name, name: name, per100g: Nutrients(kcal: 100)), grams: 100) }
+
+    /// Inhalt der Dateien, so wie `LocalStore` ihn schreibt.
+    private func files(_ data: UserData) throws -> [String: Data] {
+        try Dictionary(uniqueKeysWithValues: UserCollections.files.map { ($0.file, try $0.encode(data.own)) })
+    }
+
+    private func ownData() -> UserData {
+        var data = UserData()
+        data.change(\.settings) { $0.onboardingDone = true }
+        data.change(\.profile) { $0.name = "Eigen"; $0.waterGoalMl = 3000 }
+        data.change(\.journal) { $0.append(JournalEntry(day: lastDay, tagID: "alcohol", value: 2, updated: self.noon)) }
+        data.change(\.meals) { $0.append(self.meal("Eigenes")) }
+        data.change(\.sessions) { $0.append(session()) }
+        return data
+    }
+
+    private func startDemo(_ data: inout UserData) {
+        data.change(\.settings) { $0.demoMode = true }
+        let demo = DemoData.make(days: 20, now: at(lastDay, 19), calendar: berlin)
+        data.show(sample: UserCollections(demo: demo), for: lastDay)
+    }
+
+    @Test func eigeneDatenUeberlebenDenDemoModus() throws {
+        var data = ownData()
+        let before = try files(data)
+        startDemo(&data)
+        #expect(data.isDemo && data.shown.meals.count > 1 && !data.shown.meals.contains { $0.food.name == "Eigenes" })
+        // Im Beispiel eintragen und löschen.
+        data.change(\.meals) { $0 = [self.meal("Beispiel")] }
+        data.change(\.journal) { $0.removeAll() }
+        data.change(\.sessions) { $0.removeAll() }
+        data.change(\.profile) { $0.name = "Beispiel" }
+        #expect(data.shown.meals.map(\.food.name) == ["Beispiel"] && data.shown.profile.name == "Beispiel")
+        for (name, content) in try files(data) where name != "einstellungen.json" { #expect(content == before[name], "\(name) wurde im Demo-Modus verändert") }
+
+        data.change(\.settings) { $0.demoMode = false }
+        #expect(!data.isDemo && data.shown.meals.map(\.food.name) == ["Eigenes"] && data.shown.profile.name == "Eigen")
+        #expect(data.shown.journal.count == 1 && data.shown.sessions.count == 1)
+        #expect(try files(data) == before)
+        // Beim nächsten Einschalten ist das alte Beispiel vergessen.
+        data.change(\.settings) { $0.demoMode = true }
+        #expect(data.needsSample(for: lastDay) && data.shown.meals.isEmpty)
+    }
+
+    @Test func einstellungenGeltenInBeidenFaellen() {
+        var data = ownData()
+        startDemo(&data)
+        data.change(\.settings) { $0.weatherEnabled = true; $0.historyDays = 90 }
+        #expect(data.shown.settings.weatherEnabled && data.own.settings.weatherEnabled)
+        data.change(\.settings) { $0.demoMode = false }
+        #expect(data.shown.settings.weatherEnabled && data.shown.settings.historyDays == 90 && data.shown.settings.onboardingDone)
+    }
+
+    /// Erster Start mit Beispieldaten: Das eingegebene Profil ist nach dem Ausschalten da.
+    @Test func profilAusDemEinstiegBleibt() {
+        var data = UserData()
+        data.change(\.profile) { $0.heightCm = 171 }
+        data.change(\.settings) { $0.onboardingDone = true; $0.demoMode = true }
+        #expect(data.needsSample(for: lastDay))
+        startDemo(&data)
+        #expect(data.shown.profile.heightCm != 171 && !data.needsSample(for: lastDay) && data.needsSample(for: lastDay.adding(1)))
+        data.change(\.settings) { $0.demoMode = false }
+        #expect(data.shown.profile.heightCm == 171)
+    }
+
+    /// Zweiter Start im selben Prozess: frisch gelesene Daten im Demo-Modus brauchen neue Beispieldaten und zeigen nie die eigenen.
+    @Test func neuGeleseneDatenMischenSichNicht() {
+        var data = ownData()
+        startDemo(&data)
+        let again = UserData(own: data.own)
+        #expect(again.isDemo && again.needsSample(for: lastDay) && again.shown.meals.isEmpty)
+        #expect(again.own.meals.map(\.food.name) == ["Eigenes"])
+    }
+
+    /// Lehnt Apple Health einen echten Eintrag erst ab, wenn der Demo-Modus schon läuft, geht er nicht verloren.
+    @Test func echterEintragBleibtEigen() {
+        var data = ownData()
+        startDemo(&data)
+        let water = LocalValue(kind: .water, amount: 250, date: noon)
+        data.keep(water)
+        #expect(data.own.localValues == [water] && data.shown.localValues.isEmpty)
+        data.handedOver(water.id)
+        #expect(data.own.localValues.isEmpty)
+    }
+
+    /// Schlägt an, wenn eine neue Sammlung in `UserCollections.files` fehlt: Sie würde weder gespeichert noch exportiert.
+    @Test func jedeSammlungWirdGespeichertUndExportiert() throws {
+        let names = Mirror(reflecting: UserCollections()).children.compactMap(\.label)
+        #expect(Set(UserCollections.files.map(\.key)) == Set(names)); #expect(UserCollections.files.count == names.count)
+        #expect(Set(UserCollections.files.map(\.file)).count == names.count)
+
+        var data = ownData()
+        data.change(\.recipes) { $0 = [Recipe(name: "Eintopf", ingredients: [Recipe.Ingredient(food: self.meal("Linsen").food, grams: 200)])] }
+        data.change(\.localValues) { $0 = [LocalValue(kind: .weight, amount: 80, date: self.noon)] }
+        let id = UUID()
+        data.change(\.efforts) { $0[id] = 7 }
+        var read = UserCollections()
+        for file in UserCollections.files { try file.decode(try file.encode(data.own), &read) }
+        #expect(try files(UserData(own: read)) == files(data)); #expect(read.recipes == data.own.recipes && read.localValues == data.own.localValues)
+
+        let json = try #require(try JSONSerialization.jsonObject(with: UserExport(data, records: [lastDay: record(lastDay)]).json()) as? [String: Any])
+        #expect(Set(names).isSubset(of: json.keys)); #expect((json["efforts"] as? [String: Double]) == [id.uuidString: 7])
+        #expect((json["days"] as? [Any])?.count == 1 && (json["recipes"] as? [Any])?.count == 1 && (json["localValues"] as? [Any])?.count == 1)
+    }
+
+    /// Der Export enthält auch im Demo-Modus nur Eigenes.
+    @Test func exportOhneBeispieldaten() throws {
+        var data = ownData()
+        startDemo(&data)
+        let text = String(decoding: try UserExport(data, records: [lastDay: record(lastDay)]).json(), as: UTF8.self)
+        #expect(text.contains("Eigenes") && !text.contains("\"days\""))
+    }
+
+    @Test func aeltereEinstellungenBleibenLesbar() throws {
+        let old = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"onboardingDone":true,"coach":"unbekannt"}"#.utf8))
+        #expect(old.onboardingDone && !old.demoMode && old.historyDays == 365 && old.coach == .rules)
+    }
+
+    // MARK: Laden und Eintragen gleichzeitig
+
+    private func loaded(water: Double?) -> [DayKey: DayRecord] { var r = DayRecord(day: lastDay); r.waterMl = water; return [lastDay: r] }
+
+    @Test func eintragWaehrendDesLadensBleibt() {
+        var cache = RecordCache()
+        let load = cache.ticket, write = cache.beginWrite()
+        cache.endWrite(write) { $0 = self.loaded(water: 250) }
+        #expect(cache.take(loaded(water: nil), for: load) == .outdated); #expect(cache.records[lastDay]?.waterMl == 250)
+        #expect(cache.take(loaded(water: 250), for: cache.ticket) == .taken); #expect(cache.records[lastDay]?.waterMl == 250)
+    }
+
+    /// Das Schreiben beginnt vor dem Laden und endet danach: Das Ergebnis kennt den Wert vielleicht schon und würde ihn doppelt zählen.
+    @Test func offenesSchreibenVerwirftDasErgebnis() {
+        var cache = RecordCache()
+        let write = cache.beginWrite(), load = cache.ticket
+        #expect(cache.take(loaded(water: 250), for: load) == .outdated)
+        cache.endWrite(write, nil)
+        #expect(cache.take(loaded(water: 250), for: load) == .taken)
+    }
+
+    @Test func nachDemUmschaltenZaehltNichtsAltesMehr() {
+        var cache = RecordCache()
+        let load = cache.ticket, write = cache.beginWrite()
+        cache.reset()
+        cache.endWrite(write) { $0 = self.loaded(water: 250) }
+        #expect(cache.records.isEmpty && !cache.isCurrent(load)); #expect(cache.take(loaded(water: 500), for: load) == .foreign)
+        #expect(cache.records.isEmpty); #expect(cache.take(loaded(water: 100), for: cache.ticket) == .taken)
+    }
+
+    @Test func beispielHatEinVollstaendigesGericht() {
+        let demo = UserCollections(demo: DemoData.make(days: 10, now: noon))
+        #expect(demo.recipes.first?.ingredients.count == 4 && !demo.meals.isEmpty && demo.plans.count == 1)
+    }
+
+    @Test func eigeneLebensmittelFallenNieAusDerListe() {
+        let own = Food(id: "own", name: "Linsensuppe", per100g: Nutrients(kcal: 80))
+        var foods = [own]
+        for i in 0..<5 { foods.use(Food(id: "off-\(i)", name: "Produkt \(i)", per100g: Nutrients(kcal: 100)), limit: 3) }
+        #expect(foods.map(\.id) == ["off-4", "off-3", "off-2", "own"])
+        foods.use(own, limit: 3)
+        #expect(foods.map(\.id) == ["own", "off-4", "off-3"])
+    }
+
+    // MARK: Austausch
+
+    @Test func standAusAeltererVersionBleibtLesbar() throws {
+        let full = Snapshot(day: lastDay, updated: noon, sleep: 81, recovery: 70, energyCurve: [Sample(noon, 50)], headline: "Gut", waterMl: 500, bedtime: noon, tonightNeedMinutes: 480, isDemo: true)
+        let data = try JSONEncoder().encode(full)
+        #expect(try JSONDecoder().decode(Snapshot.self, from: data) == full)
+        var old = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        old["isDemo"] = nil
+        var expected = full; expected.isDemo = false
+        #expect(try JSONDecoder().decode(Snapshot.self, from: JSONSerialization.data(withJSONObject: old)) == expected)
+    }
+
+    @Test func spaeteBewertungKommtAn() throws {
+        let id = UUID(), message = try WireFormat.encode(WatchEvent.strengthEffort(sessionID: id, value: 8))
+        guard case .strengthEffort(let session, let value)? = try WireFormat.decode(WatchEvent.self, from: message) else { Issue.record("falsches Ereignis"); return }
+        #expect(session == id && value == 8)
+    }
+}

@@ -23,7 +23,7 @@ struct SummaryView: View {
                 Text(summary.title).font(.system(.title3, design: .serif, weight: .medium)).foregroundStyle(Theme.text).lineLimit(2)
                 line("Dauer", WatchText.clock(summary.seconds))
                 if let v = summary.reading.kcal { line("Aktiv", "\(Format.number(v)) kcal") }
-                if summary.kind.hasDistance, let v = summary.reading.meters { line("Strecke", "\(Format.number(v / 1000, digits: 2)) km") }
+                if summary.measuresDistance, let v = summary.reading.meters { line("Strecke", "\(Format.number(v / 1000, digits: 2)) km") }
                 if let v = summary.reading.average { line("Ø Puls", "\(Format.number(v)) S/min") }
                 if let v = summary.reading.highest { line("Höchster Puls", "\(Format.number(v)) S/min") }
                 if let strength = summary.strength { strengthLines(strength) }

@@ -17,6 +17,11 @@ enum TrainingText {
     static let weekdays = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
     static let unknownExercise = "Gelöschte Übung"
 
+    /// Pulszonen 1 bis 5, überall in der App gleich benannt: „Zone 2, locker“.
+    static func zone(_ number: Int) -> String {
+        "Zone \(number), \(["sehr locker", "locker", "zügig", "hart", "maximal"][min(max(number, 1), 5) - 1])"
+    }
+
     static func weekday(_ number: Int) -> String { weekdays[min(max(number, 1), 7) - 1] }
 
     static func day(_ day: DayKey) -> String {

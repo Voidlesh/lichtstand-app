@@ -84,7 +84,7 @@ struct MetricsView: View {
             Spacer(minLength: 2)
             HStack(alignment: .top) {
                 value("Aktiv", runner.reading.kcal.map { Format.number($0) }, "kcal")
-                if runner.kind.hasDistance {
+                if runner.measuresDistance {
                     value("Strecke", runner.reading.meters.map { Format.number($0 / 1000, digits: 2) }, "km")
                 } else {
                     value("Ø Puls", runner.reading.average.map { Format.number($0) }, "S/min")
@@ -138,5 +138,5 @@ struct PulseRow: View {
         guard let pulse = runner.reading.heartRate, let highest = model.state?.maxHeartRate, highest > 0 else { return nil }
         return HeartZones.zone(pulse, maximum: highest)
     }
-    private var zoneText: String { zone.map { $0 == 0 ? "locker" : "Zone \($0)" } ?? "Zone –" }
+    private var zoneText: String { zone.map { $0 == 0 ? "unter Zone 1" : "Zone \($0)" } ?? "Zone –" }
 }

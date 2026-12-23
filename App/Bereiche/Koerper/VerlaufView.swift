@@ -65,6 +65,7 @@ struct VerlaufView: View {
     private var note: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             Text(metric.explanation)
+            if let medical = metric.medicalNote { Text(medical) }
             if metric.needsFullDay { Text("Der heutige Tag läuft noch und zählt erst ab morgen mit.") }
             if span.rawValue > model.data.settings.historyDays && !model.data.settings.demoMode {
                 Text("Lichtstand liest zurzeit \(model.data.settings.historyDays) Tage aus Apple Health. Mehr kannst du in den Einstellungen wählen.")
@@ -98,15 +99,15 @@ private struct VerlaufChart: View {
         if let point = selected ?? series.points.last {
             VStack(alignment: .leading, spacing: 2) {
                 Text(KoerperText.weekdayDate(point.day)).font(.footnote).foregroundStyle(Theme.textSoft)
-                Text(metric.text(point.value)).scaledFigure(30, relativeTo: .title).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
-                Text("7-Tage-Mittel \(metric.text(point.average))").font(.footnote).foregroundStyle(Theme.textSoft)
+                Text(metric.text(point.value, lower: point.lower)).scaledFigure(30, relativeTo: .title).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
+                Text("7-Tage-Mittel \(metric.text(point.average, lower: point.lowerAverage))").font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .accessibilityElement(children: .combine)
         }
     }
 
     private var bounds: ClosedRange<Double> {
-        let low = series.lowest?.value ?? 0, high = series.highest?.value ?? 1
+        let low = series.points.compactMap(\.lower).min() ?? series.lowest?.value ?? 0, high = series.highest?.value ?? 1
         let room = max((high - low) * 0.15, metric.noticeableDifference)
         let floor = low >= 0 ? max(0, low - room) : low - room
         return floor...(high + room)
@@ -119,9 +120,26 @@ private struct VerlaufChart: View {
         return last.adding(1 - span.rawValue).start().addingTimeInterval(noon)...last.start().addingTimeInterval(noon)
     }
 
+    /// Der Blutdruck hat zwei Kurven, dafür keine Durchschnittslinie.
+    private var hasPair: Bool { series.lowerMean != nil }
+
+    @ChartContentBuilder private var lowerMarks: some ChartContent {
+        ForEach(series.points) { point in
+            if let lower = point.lower {
+                PointMark(x: .value("Tag", point.date), y: .value("Unterer Wert", lower))
+                    .symbolSize(span == .month ? 22 : 9).foregroundStyle(Theme.sleep.opacity(0.38))
+            }
+            if let average = point.lowerAverage {
+                LineMark(x: .value("Tag", point.date), y: .value("7-Tage-Mittel", average), series: .value("Reihe", "Unterer Wert"))
+                    .interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                    .foregroundStyle(Theme.sleep)
+            }
+        }
+    }
+
     private var chart: some View {
         Chart {
-            if let mean = series.mean {
+            if !hasPair, let mean = series.mean {
                 RuleMark(y: .value("Durchschnitt", mean))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4])).foregroundStyle(Theme.textFaint)
             }
@@ -130,13 +148,17 @@ private struct VerlaufChart: View {
                     .symbolSize(span == .month ? 22 : 9).foregroundStyle(metric.color.opacity(0.38))
             }
             ForEach(series.points) { point in
-                LineMark(x: .value("Tag", point.date), y: .value("7-Tage-Mittel", point.average))
+                LineMark(x: .value("Tag", point.date), y: .value("7-Tage-Mittel", point.average), series: .value("Reihe", "Wert"))
                     .interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                     .foregroundStyle(metric.color)
             }
+            lowerMarks
             if let selected {
                 RuleMark(x: .value("Auswahl", selected.date)).lineStyle(StrokeStyle(lineWidth: 1)).foregroundStyle(Theme.textSoft)
                 PointMark(x: .value("Auswahl", selected.date), y: .value("Wert", selected.value)).symbolSize(70).foregroundStyle(Theme.text)
+                if let lower = selected.lower {
+                    PointMark(x: .value("Auswahl", selected.date), y: .value("Unterer Wert", lower)).symbolSize(70).foregroundStyle(Theme.text)
+                }
             }
         }
         .chartYScale(domain: bounds)
@@ -157,7 +179,7 @@ private struct VerlaufChart: View {
 
     private var spokenSummary: String {
         guard let mean = series.mean, let low = series.lowest, let high = series.highest else { return "keine Werte" }
-        return "Durchschnitt \(metric.text(mean)), niedrigster Wert \(metric.text(low.value)), höchster Wert \(metric.text(high.value))"
+        return "Durchschnitt \(metric.text(mean, lower: series.lowerMean)), niedrigster Wert \(metric.text(low.value, lower: low.lower)), höchster Wert \(metric.text(high.value, lower: high.lower))"
     }
 
     private var legend: some View {
@@ -169,9 +191,10 @@ private struct VerlaufChart: View {
     }
 
     @ViewBuilder private var legendItems: some View {
-        HStack(spacing: 6) { Capsule().fill(metric.color).frame(width: 16, height: 3); Text("7-Tage-Mittel") }
+        HStack(spacing: 6) { Capsule().fill(metric.color).frame(width: 16, height: 3); Text(hasPair ? "Systolisch, 7-Tage-Mittel" : "7-Tage-Mittel") }
+        if hasPair { HStack(spacing: 6) { Capsule().fill(Theme.sleep).frame(width: 16, height: 3); Text("Diastolisch, 7-Tage-Mittel") } }
         HStack(spacing: 6) { Circle().fill(metric.color.opacity(0.45)).frame(width: 6, height: 6); Text("Tageswert") }
-        HStack(spacing: 6) { Rectangle().fill(Theme.textFaint).frame(width: 14, height: 1); Text("Durchschnitt") }
+        if !hasPair { HStack(spacing: 6) { Rectangle().fill(Theme.textFaint).frame(width: 14, height: 1); Text("Durchschnitt") } }
     }
 }
 
@@ -180,7 +203,7 @@ private struct VerlaufKennzahlen: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
-            row("Durchschnitt", series.mean.map(metric.text) ?? "–")
+            row("Durchschnitt", series.mean.map { metric.text($0, lower: series.lowerMean) } ?? "–")
             Divider().overlay(Theme.line)
             changeRow
             Divider().overlay(Theme.line)
@@ -199,9 +222,9 @@ private struct VerlaufKennzahlen: View {
 
     @ViewBuilder private var changeRow: some View {
         if let change = series.change, let before = series.previousMean {
-            let small = abs(change) < metric.noticeableDifference
-            row("Zum Zeitraum davor", small ? "unverändert" : metric.differenceText(change),
-                detail: "Davor im Schnitt \(metric.text(before))" + (small ? "" : judgement(change)), color: small ? Theme.text : changeColor(change))
+            let small = max(abs(change), abs(series.lowerChange ?? 0)) < metric.noticeableDifference
+            row("Zum Zeitraum davor", small ? "unverändert" : metric.differenceText(change, lower: series.lowerChange),
+                detail: "Davor im Schnitt \(metric.text(before, lower: series.previousLowerMean))" + (small ? "" : judgement(change)), color: small ? Theme.text : changeColor(change))
         } else {
             row("Zum Zeitraum davor", "–", detail: "Kein Vergleich möglich, dafür gibt es zu wenige Werte.")
         }
@@ -219,9 +242,9 @@ private struct VerlaufKennzahlen: View {
             case .higher: row("Bestwert", metric.text(high.value), detail: KoerperText.date(high.day))
             case .lower: row("Bestwert", metric.text(low.value), detail: KoerperText.date(low.day))
             case .none:
-                row("Höchster Wert", metric.text(high.value), detail: KoerperText.date(high.day))
+                row("Höchster Wert", metric.text(high.value, lower: high.lower), detail: KoerperText.date(high.day))
                 Divider().overlay(Theme.line)
-                row("Niedrigster Wert", metric.text(low.value), detail: KoerperText.date(low.day))
+                row("Niedrigster Wert", metric.text(low.value, lower: low.lower), detail: KoerperText.date(low.day))
             }
         }
     }

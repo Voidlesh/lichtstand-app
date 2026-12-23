@@ -1,4 +1,3 @@
-import Combine
 import LichtstandKit
 import LichtstandUI
 import SwiftUI
@@ -7,8 +6,6 @@ import SwiftUI
 struct HeuteView: View {
     @Environment(AppModel.self) private var model
     @Environment(AppRouter.self) private var router
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var knownToday = DayKey.today
 
     var body: some View {
         NavigationStack {
@@ -30,8 +27,13 @@ struct HeuteView: View {
         .task(id: model.data.settings.weatherEnabled) {
             if model.data.settings.weatherEnabled { await WeatherService.shared.refresh() }
         }
-        .onChange(of: scenePhase) { _, phase in if phase == .active { followNewDay() } }
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in followNewDay() }
+        // Ein bewusst gewählter Tag bleibt stehen, nur „heute“ wandert mit.
+        .onNewDay { previous in
+            if model.selectedDay == previous { model.selectedDay = .today }
+            Task { await reload() }
+        }
+        // Diese Seite steht als erste. Hier enden Live-Aktivitäten, zu denen es kein offenes Training mehr gibt.
+        .onChange(of: model.openSession?.id, initial: true) { _, open in KraftAnzeige.end(except: open) }
     }
 
     @ViewBuilder private var content: some View {
@@ -93,13 +95,6 @@ struct HeuteView: View {
             await model.refresh()
             if model.data.settings.weatherEnabled { await WeatherService.shared.refresh() }
         }.value
-    }
-
-    /// Bleibt die App über Mitternacht offen, wandert „heute“ mit. Ein bewusst gewählter Tag bleibt stehen.
-    private func followNewDay() {
-        guard knownToday != .today else { return }
-        if model.selectedDay == knownToday { model.selectedDay = .today }
-        knownToday = .today
     }
 }
 
@@ -177,7 +172,7 @@ private struct TodayWindows: View {
             NavigationLink { BelastungView().modifier(GentleZoom(id: "load", space: space)) } label: {
                 WindowLabel(id: "load", space: space, name: "Belastung", word: HeuteText.loadWord(report.load),
                             value: report.load?.score, color: Theme.load, standing: report.load?.standing ?? .unknown,
-                            target: report.load.map { min($0.targetLow, $0.targetHigh)...max($0.targetLow, $0.targetHigh) })
+                            target: report.load?.target)
             }
             NavigationLink { ErholungView().modifier(GentleZoom(id: "recovery", space: space)) } label: {
                 WindowLabel(id: "recovery", space: space, name: "Erholung", word: HeuteText.recoveryWord(report.recovery),
@@ -194,7 +189,7 @@ private struct TodayWindows: View {
 
 private struct WindowLabel: View {
     let id: String, space: Namespace.ID
-    let name: String, word: String, value: Double?, color: Color, standing: Standing, target: ClosedRange<Double>?
+    let name: String, word: String, value: Double?, color: Color, standing: Standing, target: LoadTarget?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -220,7 +215,7 @@ private struct WindowLabel: View {
 
     private var spoken: String {
         guard let value else { return "keine Daten" }
-        let goal = target.map { ", Ziel \(Format.number($0.lowerBound)) bis \(Format.number($0.upperBound))" } ?? ""
+        let goal = target.map { ", \($0.text)" } ?? ""
         return "\(Format.number(value)) von 100, \(word)\(goal)"
     }
 }

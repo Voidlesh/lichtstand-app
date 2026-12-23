@@ -99,15 +99,29 @@ func expectSane(_ out: EngineOutput) throws {
         for _ in 0..<15 {
             let records = history(25) { _, r in
                 r.overnightHRV = pick(); r.overnightHeartRate = pick(); r.restingHeartRate = pick(); r.respiratoryRate = pick(); r.oxygenSaturation = pick(); r.wristTemperature = pick()
-                r.steps = pick(); r.activeKcal = pick(); r.basalKcal = pick(); r.vo2Max = pick(); r.weightKg = pick(); r.bodyFat = pick(); r.leanMassKg = pick(); r.waterMl = pick(); r.caffeineMg = pick()
+                r.steps = pick(); r.activeKcal = pick(); r.basalKcal = pick(); r.vo2Max = pick(); r.weightKg = pick(); r.bodyFat = pick(); r.leanMassKg = pick(); r.waterMl = pick(); r.caffeineMg = pick(); r.bloodGlucose = pick()
                 if let v = pick() { r.heartRate = r.heartRate.enumerated().map { $0.offset % 7 == 0 ? Sample($0.element.date, v) : $0.element }; r.hrv = [Sample(at(r.day, 10), v)] }
-                if let v = pick() { r.workouts = [workout(.running, r.day, from: 17, minutes: 30, pulse: v, effort: v), workout(.other, r.day, from: 19, minutes: -10, effort: v)] }
+                if let v = pick() { r.workouts = [workout(.running, r.day, from: 17, minutes: 30, pulse: v, effort: v), workout(.other, r.day, from: 19, minutes: -10, effort: v)]; r.workouts[1].end = at(r.day, 20); r.workouts[1].recordedAverageHeartRate = v }
                 if pick() == nil { r.sleep = SleepSession(segments: []) }
             }
             var p = adult; p.maxHeartRateOverride = pick(); p.sleepNeedOverride = pick(); p.kcalGoal = pick(); p.heightCm = pick(); p.proteinPerKg = pick() ?? 1.6
             let journal = (0..<25).map { JournalEntry(day: DayKey(number: lastDay.number - $0), tagID: "alcohol", value: pick() ?? 0) }
             try expectSane(run(records, profile: p, strength: [session(weight: pick() ?? 0, reps: 5, effort: pick())], journal: journal))
         }
+    }
+
+    /// Gespeicherte Tage und Trainings von früher kennen die neuen Felder nicht.
+    @Test func aeltereDatenBleibenLesbar() throws {
+        var r = record(lastDay); r.workouts = [workout(.running, from: 17, minutes: 30, pulse: 140)]
+        let text = try #require(String(data: JSONEncoder().encode(r), encoding: .utf8))
+        #expect(!text.contains("bloodGlucose") && !text.contains("timeZoneID") && !text.contains("recordedAverageHeartRate"))
+        let back = try JSONDecoder().decode(DayRecord.self, from: Data(text.utf8))
+        #expect(back.bloodGlucose == nil && back.sleep == r.sleep && back.workouts == r.workouts)
+        r.bloodGlucose = 95; r.sleep?.timeZoneID = "Asia/Tokyo"; r.workouts[0].recordedAverageHeartRate = 141
+        let new = try JSONDecoder().decode(DayRecord.self, from: JSONEncoder().encode(r))
+        #expect(new.bloodGlucose == 95 && new.sleep?.timeZoneID == "Asia/Tokyo" && new.workouts[0].recordedAverageHeartRate == 141)
+        var only = DayRecord(day: lastDay); only.bloodGlucose = 95; #expect(!only.isEmpty)
+        only.bloodGlucose = -3; #expect(only.sanitized(key: lastDay, until: at(lastDay, 22)).bloodGlucose == nil)
     }
 
     @Test func langeLueckeInDenDaten() throws {

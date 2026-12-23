@@ -92,8 +92,17 @@ struct ErnaehrungView: View {
             }
             .glassCard()
         } else {
-            EmptyNote(symbol: "leaf", title: "Noch keine Bewertung", text: "Sie erscheint, sobald für diesen Tag eine Mahlzeit eingetragen ist.")
+            EmptyNote(symbol: "leaf", title: "Noch keine Bewertung", text: missingQuality)
         }
+    }
+
+    /// Welche der beiden Bedingungen der Rechnung noch fehlt.
+    private var missingQuality: String {
+        let rule = "Bewertet wird ab einem Drittel deines Kalorienziels."
+        guard let report, report.totals.kcal > 0 else { return "\(rule) Dafür müssen mindestens zwei dieser Werte angegeben sein: Protein, Ballaststoffe, Zucker, gesättigte Fette, Salz." }
+        let open = report.kcalUntilQuality
+        if open > 0 { return "\(rule) Es fehlen noch etwa \(Format.number(open.rounded(.up))) kcal." }
+        return "Nötig sind mindestens zwei dieser Werte: Protein, Ballaststoffe, Zucker, gesättigte Fette, Salz. Deine Lebensmittel von diesem Tag geben zu wenige davon an."
     }
 
     /// Beim Essen keine Warnfarben.

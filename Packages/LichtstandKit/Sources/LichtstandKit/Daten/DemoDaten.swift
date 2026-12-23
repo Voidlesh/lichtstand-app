@@ -344,7 +344,11 @@ private struct DemoMaker {
             r.leanMassKg = (weight * (1 - (r.bodyFat ?? 0.15))).rounded(toTenth: true)
         }
         if p.number % 5 == 0 || p.key == today { r.vo2Max = (49 + 3 * p.progress + normal(0, 0.3)).rounded(toTenth: true) }
-        if p.number % 7 == 0 || p.key == today { r.systolic = normal(119, 4).rounded(); r.diastolic = normal(72, 3).rounded() }
+        if p.number % 7 == 0 || p.key == today {
+            r.systolic = normal(119, 4).rounded(); r.diastolic = normal(72, 3).rounded()
+            // Gelegentliche Einzelmessung morgens, unauffällig.
+            r.bloodGlucose = 92 + Double(p.number % 5)
+        }
     }
 
     // MARK: Essen und Tagebuch

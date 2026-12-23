@@ -7,6 +7,7 @@ import SwiftUI
 struct FalterView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(ClaudeCoach.consentKey) private var hasConsent = false
     @State private var talk = CoachGespraech.shared
     @State private var hasKey = false
@@ -94,7 +95,9 @@ struct FalterView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .defaultScrollAnchor(.bottom, for: .sizeChanges)
-            .onChange(of: talk.messages.count) { withAnimation { reader.scrollTo("ende", anchor: .bottom) } }
+            .onChange(of: talk.messages.count) {
+                withAnimation(reduceMotion ? nil : .default) { reader.scrollTo("ende", anchor: .bottom) }
+            }
             .id(talk.messages.isEmpty)      // Startseite und Gespräch beginnen jeweils oben
         }
         .safeAreaInset(edge: .bottom) { FalterEingabe(talk: talk) }

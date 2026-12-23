@@ -60,15 +60,15 @@ struct KomplikationView: View {
             .font(.figure(24)).foregroundStyle(Theme.text)
             .widgetCurvesContent()
             .widgetLabel {
-                Gauge(value: min(max(metric.value(snapshot) ?? 0, 0), 100), in: 0...100) { Text(metric.name) }
+                Gauge(value: min(max(metric.value(snapshot) ?? 0, 0), 100), in: 0...100) { Text(metric.label(snapshot)) }
                     .gaugeStyle(.accessoryLinearCapacity).tint(metric.color)
             }
-            .accessibilityLabel(metric.name)
+            .accessibilityLabel(metric.label(snapshot))
             .accessibilityValue(metric.spoken(snapshot))
     }
 
     private var inlineText: String {
-        let base = "\(metric.name) \(metric.text(snapshot))"
+        let base = "\(metric.label(snapshot)) \(metric.text(snapshot))"
         return targetText.map { "\(base) · \($0)" } ?? base
     }
     private var targetText: String? {

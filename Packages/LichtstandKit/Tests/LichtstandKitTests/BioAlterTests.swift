@@ -57,6 +57,23 @@ import Testing
         #expect(worst.confidence > 0 && worst.confidence <= 1)
     }
 
+    @Test func wenigKoerperfettGibtKeinenBonus() {
+        for sex in Sex.allCases {
+            let range = BioAge.bodyFatRange(sex)
+            func years(_ fat: Double) -> Double { BioAge.bodyFatYears(fat, range: range) }
+            #expect(abs(years(range.high)) < 1e-9 && years(range.high + 0.1) > 0.9)
+            #expect(years(range.low) < 0 && years(range.low - 0.02) > years(range.low))
+            #expect(abs(years(range.low - 0.05)) < 1e-9 && abs(years(0.03)) < 1e-9)
+        }
+        #expect(bio({ $0.bodyFat = 0.15 })!.markers.first { $0.id == "bodyFat" }!.targetText == "10 bis 20 %")
+    }
+
+    /// Das Ziel heißt „7 bis 9 Std.“, also darf nichts darin schlechter sein als 7 Stunden.
+    @Test func schlafzielPasstZurKurve() {
+        for hours in stride(from: 7.0, through: 9, by: 0.25) { #expect(BioAge.relative(hours, BioAge.sleepHours, neutral: 7) <= 1e-9) }
+        #expect(BioAge.relative(9.5, BioAge.sleepHours, neutral: 7) > 0 && BioAge.relative(6.5, BioAge.sleepHours, neutral: 7) > 0)
+    }
+
     @Test func mehrDatenMehrSicherheit() {
         #expect(bio({ $0.vo2Max = 48; $0.bodyFat = 0.18 })!.confidence > bio()!.confidence)
         #expect(bio()!.confidenceNote.contains("VO₂max"))

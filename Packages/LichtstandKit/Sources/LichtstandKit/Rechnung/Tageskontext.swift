@@ -34,6 +34,19 @@ struct DayContext {
         workouts.map { Span(start: $0.start, end: $0.end.addingTimeInterval(tail)) }
             + sessions.map { Span(start: $0.start, end: $0.plausibleEnd.addingTimeInterval(tail)) }
     }
+    /// Anteil eines Trainings, der auf diesen Kalendertag fällt, 0…1.
+    func share(of w: Workout) -> Double {
+        let shared = min(w.end, end).timeIntervalSince(max(w.start, start)), length = w.end.timeIntervalSince(w.start)
+        return length > 0 ? Maths.clamp(shared / length, 0, 1) : 0
+    }
+    /// Schlaf und Trainings samt Nachlauf. Ein Training über Mitternacht gehört ganz zum Vortag und ist hier deshalb auch gesperrt.
+    func occupied(tail: Double, previous: DayContext?, nextSleep: SleepSession?) -> [Span] {
+        var result = trainingSpans(tail: tail)
+        if let previous { result += previous.trainingSpans(tail: tail) }
+        result += sleepSpans
+        if let nextSleep { result.append(Span(nextSleep)) }
+        return result
+    }
     var sleepSpans: [Span] { ([record.sleep].compactMap { $0 } + record.naps).map(Span.init) }
     func bin(_ date: Date) -> Int { min(max(Int(date.timeIntervalSince(start) / Self.binSeconds), 0), binCount - 1) }
 }
@@ -50,7 +63,7 @@ extension DayContext {
 
     /// Dasselbe Training kann von der Uhr und von Hand kommen. Das mit Puls gewinnt, sonst das mit Anstrengung.
     static func withoutDuplicates(_ workouts: [Workout]) -> [Workout] {
-        func rank(_ w: Workout) -> Int { (w.heartRate.count > 1 ? 4 : 0) + (w.effort != nil ? 2 : 0) + (w.isManual ? 0 : 1) }
+        func rank(_ w: Workout) -> Int { (w.heartRate.count > 1 || w.hasOnlyAverageHeartRate ? 4 : 0) + (w.effort != nil ? 2 : 0) + (w.isManual ? 0 : 1) }
         var kept: [Workout] = []
         for var w in workouts.sorted(by: { (rank($0), $1.start, $0.id.uuidString) > (rank($1), $0.start, $1.id.uuidString) }) {
             let twin = kept.firstIndex { other in
@@ -95,6 +108,7 @@ extension DayRecord {
             w.end = min(w.end, now, w.start.addingTimeInterval(86_400))
             w.heartRate = w.heartRate.filter { $0.date >= w.start && $0.date <= w.end && $0.value >= 25 && $0.value <= 240 }
             w.effort = inRange(w.effort, 0.5, 10)
+            w.recordedAverageHeartRate = inRange(w.recordedAverageHeartRate, 25, 240)
             return w
         }
         r.overnightHRV = inRange(overnightHRV, 4, 300)
@@ -112,6 +126,7 @@ extension DayRecord {
         r.leanMassKg = inRange(leanMassKg, 15, 200)
         r.waterMl = inRange(waterMl, 0, 30_000)
         r.caffeineMg = inRange(caffeineMg, 0, 5000)
+        r.bloodGlucose = inRange(bloodGlucose, 10, 1000)
         return r
     }
 
@@ -119,7 +134,7 @@ extension DayRecord {
         sleep == nil && naps.isEmpty && workouts.isEmpty && heartRate.isEmpty && hrv.isEmpty
             && [overnightHRV, overnightHeartRate, restingHeartRate, respiratoryRate, oxygenSaturation, wristTemperature, steps, distanceMeters,
                 activeKcal, basalKcal, exerciseMinutes, standHours, daylightMinutes, vo2Max, walkingHeartRate, walkingSpeed, weightKg, bodyFat,
-                leanMassKg, systolic, diastolic, waterMl, caffeineMg].allSatisfy { $0 == nil }
+                leanMassKg, systolic, diastolic, bloodGlucose, waterMl, caffeineMg].allSatisfy { $0 == nil }
     }
 }
 
@@ -138,12 +153,16 @@ extension StrengthSession {
     var plausibleEnd: Date { max(start, end ?? start.addingTimeInterval(3600)) }
 }
 
+extension Workout {
+    var hasOnlyAverageHeartRate: Bool { heartRate.isEmpty && recordedAverageHeartRate != nil }
+}
+
 extension SleepSession {
     func clipped(to now: Date) -> SleepSession? {
         let kept = segments.compactMap { s -> SleepSegment? in
             guard s.start < now, s.end > s.start else { return nil }
             return SleepSegment(start: s.start, end: min(s.end, now), stage: s.stage)
         }
-        return kept.isEmpty ? nil : SleepSession(id: id, segments: kept, isNap: isNap)
+        return kept.isEmpty ? nil : SleepSession(id: id, segments: kept, isNap: isNap, timeZoneID: timeZoneID)
     }
 }

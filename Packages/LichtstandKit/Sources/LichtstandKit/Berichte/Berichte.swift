@@ -47,6 +47,15 @@ public struct RecoveryReport: Codable, Sendable {
     public var baselineCoverage: Double
 }
 
+/// Ziel der Belastung mit den Worten dafür, überall gleich.
+public struct LoadTarget: Sendable, Equatable {
+    public let low: Double, high: Double
+    public init(low: Double, high: Double) { self.low = min(low, high); self.high = max(low, high) }
+    public var range: ClosedRange<Double> { low...high }
+    /// „Ziel 45 bis 65“ oder, wenn es nur eine Obergrenze gibt, „Höchstens 35“.
+    public var text: String { low <= 0 ? "Höchstens \(Text.number(high))" : "Ziel \(Text.number(low)) bis \(Text.number(high))" }
+}
+
 public struct LoadReport: Codable, Sendable {
     public var score: Double             // 0…100, wächst über den Tag
     public var targetLow: Double, targetHigh: Double
@@ -56,6 +65,11 @@ public struct LoadReport: Codable, Sendable {
     public var everyday: Double          // Rohpunkte Alltag (Schritte, aktive Energie außerhalb von Trainings)
     public var zoneMinutes: [Double]     // Index 0 = Zone 1 … 4 = Zone 5
     public var curve: [Sample]           // Score im Tagesverlauf, stündlich
+
+    /// Bei niedriger Erholung oder mehreren auffälligen Vitalwerten gibt es kein Ziel, das zu erreichen wäre:
+    /// `targetLow` ist dann 0 und `targetHigh` die Obergrenze.
+    public var isLimitOnly: Bool { targetLow <= 0 }
+    public var target: LoadTarget { LoadTarget(low: targetLow, high: targetHigh) }
 
     /// Lage zum Zielbereich. `standing` allein verrät sie nicht: `.okay` steht für „darunter“ und für „knapp darüber“.
     public enum TargetPosition: Sendable { case below, within, above }
@@ -78,11 +92,20 @@ public struct StressReport: Codable, Sendable {
 
 public struct EnergyReport: Codable, Sendable {
     public var current: Double           // 0…100
+    public var start: Double             // Stand um Mitternacht, mit dem der Tag beginnt
     public var atWake: Double
+    /// Geladen und verbraucht seit Mitternacht: `start + charged − drained = current`.
     public var charged: Double, drained: Double
     public var headline: String
     public var curve: [Sample]           // gemessen, je 30 Minuten
     public var forecast: [Sample]        // Rest des Tages, geschätzt
+
+    /// Dieselbe Rechnung in ganzen Punkten, so gerundet, dass sie auch angezeigt aufgeht.
+    public var balance: (start: Int, charged: Int, drained: Int, current: Int) {
+        let from = Int(start.rounded()), to = Int(current.rounded())
+        let up = max(Int(charged.rounded()), to - from)
+        return (from, up, up - (to - from), to)
+    }
 }
 
 public struct VitalReport: Codable, Sendable, Identifiable {
@@ -175,6 +198,8 @@ public struct DayReport: Codable, Sendable, Identifiable {
     public var vitals: [VitalReport]
     public var nutrition: NutritionReport?
     public var briefings: [Briefing]
+    /// Auffällige Vitalwerte der Nacht. Die Schlafdauer zählt nicht mit, sie hat einen eigenen Wert.
+    public var unusualVitals: [VitalReport] { vitals.filter { $0.standing == .attention && $0.kind != .sleepDuration } }
 }
 
 /// Kompakter Stand für Widgets und Watch.
@@ -187,9 +212,29 @@ public struct Snapshot: Codable, Sendable, Equatable {
     public var headline: String
     public var waterMl: Double, waterGoalMl: Double
     public var bedtime: Date?
+    public var target: LoadTarget? { if let targetLow, let targetHigh { LoadTarget(low: targetLow, high: targetHigh) } else { nil } }
     /// Schlafbedarf der kommenden Nacht; `needMinutes` gehört zur letzten Nacht.
     public var tonightNeedMinutes: Double?
-    public init(day: DayKey, updated: Date = Date(), sleep: Double? = nil, recovery: Double? = nil, load: Double? = nil, targetLow: Double? = nil, targetHigh: Double? = nil, stress: Double? = nil, energy: Double? = nil, sleepMinutes: Double? = nil, needMinutes: Double? = nil, energyCurve: [Sample] = [], stressCurve: [Sample] = [], headline: String = "", waterMl: Double = 0, waterGoalMl: Double = 2500, bedtime: Date? = nil, tonightNeedMinutes: Double? = nil) {
-        self.day = day; self.updated = updated; self.sleep = sleep; self.recovery = recovery; self.load = load; self.targetLow = targetLow; self.targetHigh = targetHigh; self.stress = stress; self.energy = energy; self.sleepMinutes = sleepMinutes; self.needMinutes = needMinutes; self.energyCurve = energyCurve; self.stressCurve = stressCurve; self.headline = headline; self.waterMl = waterMl; self.waterGoalMl = waterGoalMl; self.bedtime = bedtime; self.tonightNeedMinutes = tonightNeedMinutes
+    /// Beispieldaten aus dem Demo-Modus. Widgets und Uhr kennzeichnen sie.
+    public var isDemo: Bool
+    public init(day: DayKey, updated: Date = Date(), sleep: Double? = nil, recovery: Double? = nil, load: Double? = nil, targetLow: Double? = nil, targetHigh: Double? = nil, stress: Double? = nil, energy: Double? = nil, sleepMinutes: Double? = nil, needMinutes: Double? = nil, energyCurve: [Sample] = [], stressCurve: [Sample] = [], headline: String = "", waterMl: Double = 0, waterGoalMl: Double = 2500, bedtime: Date? = nil, tonightNeedMinutes: Double? = nil, isDemo: Bool = false) {
+        self.day = day; self.updated = updated; self.sleep = sleep; self.recovery = recovery; self.load = load; self.targetLow = targetLow; self.targetHigh = targetHigh; self.stress = stress; self.energy = energy; self.sleepMinutes = sleepMinutes; self.needMinutes = needMinutes; self.energyCurve = energyCurve; self.stressCurve = stressCurve; self.headline = headline; self.waterMl = waterMl; self.waterGoalMl = waterGoalMl; self.bedtime = bedtime; self.tonightNeedMinutes = tonightNeedMinutes; self.isDemo = isDemo
+    }
+
+    // Ein älterer Stand auf der Platte oder von der anderen Hälfte der App bleibt lesbar.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func number(_ key: CodingKeys) throws -> Double? { try c.decodeIfPresent(Double.self, forKey: key) }
+        day = try c.decode(DayKey.self, forKey: .day); updated = try c.decode(Date.self, forKey: .updated)
+        sleep = try number(.sleep); recovery = try number(.recovery); load = try number(.load)
+        targetLow = try number(.targetLow); targetHigh = try number(.targetHigh)
+        stress = try number(.stress); energy = try number(.energy)
+        sleepMinutes = try number(.sleepMinutes); needMinutes = try number(.needMinutes); tonightNeedMinutes = try number(.tonightNeedMinutes)
+        energyCurve = try c.decodeIfPresent([Sample].self, forKey: .energyCurve) ?? []
+        stressCurve = try c.decodeIfPresent([Sample].self, forKey: .stressCurve) ?? []
+        headline = try c.decodeIfPresent(String.self, forKey: .headline) ?? ""
+        waterMl = try number(.waterMl) ?? 0; waterGoalMl = try number(.waterGoalMl) ?? 2500
+        bedtime = try c.decodeIfPresent(Date.self, forKey: .bedtime)
+        isDemo = try c.decodeIfPresent(Bool.self, forKey: .isDemo) ?? false
     }
 }

@@ -5,7 +5,7 @@ import WatchKit
 
 // Die drei Lese-Seiten: Stand, Energie und Stress, heutige Nacht.
 
-/// Uhrzeit des Stands oder, bei einem anderen Tag, das Datum mit Hinweis.
+/// Datum des Stands, wenn er von einem anderen Tag ist.
 private struct StandNote: View {
     let snapshot: Snapshot
     @Environment(WatchModel.self) private var model
@@ -24,10 +24,10 @@ struct StandPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            PageTitle(model.isStale ? "Zuletzt" : "Heute", detail: "Stand \(Format.time(snapshot.updated))")
+            PageTitle(model.isStale ? "Zuletzt" : "Heute", detail: snapshot.isDemo ? "Beispiel" : "Stand \(Format.time(snapshot.updated))")
             StandNote(snapshot: snapshot)
             HStack(alignment: .bottom, spacing: 5) {
-                window("Belastung", snapshot.load, Theme.load, target: target)
+                window("Belastung", snapshot.load, Theme.load, target: snapshot.target?.range)
                 window("Erholung", snapshot.recovery, Theme.recovery)
                 window("Schlaf", snapshot.sleep, Theme.sleep)
             }
@@ -37,14 +37,10 @@ struct StandPage: View {
         .pageInset()
     }
 
-    private var target: ClosedRange<Double>? {
-        guard let low = snapshot.targetLow, let high = snapshot.targetHigh, low <= high else { return nil }
-        return low...high
-    }
     private var footer: String {
         if model.isStale { return "Öffne Lichtstand am iPhone." }
         if !snapshot.headline.isEmpty { return snapshot.headline }
-        return target.map { "Belastungsziel \(Int($0.lowerBound.rounded())) bis \(Int($0.upperBound.rounded()))" } ?? "Werte vom iPhone"
+        return snapshot.target.map { "Belastung: \($0.text)" } ?? "Werte vom iPhone"
     }
 
     /// Eine Größe für alle drei Namen, passend zur Breite der Uhr. Einzeln verkleinert wären die Fenster verschieden hoch.
@@ -67,6 +63,7 @@ struct EnergiePage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             StandNote(snapshot: snapshot)
+            if snapshot.isDemo { Text("Beispiel").font(.caption2).foregroundStyle(Theme.textFaint) }
             row("Energie", snapshot.energy, snapshot.energyCurve, Theme.recovery)
             row("Stress", snapshot.stress, snapshot.stressCurve, Theme.sleep)
         }
@@ -97,7 +94,7 @@ struct NachtPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            PageTitle("Heute Nacht")
+            PageTitle("Heute Nacht", detail: snapshot.isDemo ? "Beispiel" : nil)
             if let bedtime = model.bedtime {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Ins Bett um").font(.footnote).foregroundStyle(Theme.textSoft)

@@ -45,6 +45,7 @@ struct TagebuchView: View {
     @ViewBuilder private var entries: some View {
         SectionHeader(TagebuchDatum.title(model.selectedDay))
         TagebuchTrinken(day: model.selectedDay, hint: $hint)
+        TagebuchGewicht(day: model.selectedDay, hint: $hint)
         TagebuchVerweise()
         groups
     }

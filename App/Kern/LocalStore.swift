@@ -27,49 +27,20 @@ actor LocalStore {
 
     private static func listed(_ names: [String]) -> String { names.formatted(.list(type: .and).locale(Locale(identifier: "de_DE"))) }
 
-    /// Eine Sammlung: Dateiname, Anzeigename und wie sie gelesen und geschrieben wird.
-    private struct Slot {
-        var file: String, title: String
-        var encode: (UserCollections) throws -> Data
-        var decode: (Data, inout UserCollections) throws -> Void
-
-        init<Value: Codable>(_ file: String, _ title: String, _ path: WritableKeyPath<UserCollections, Value>) {
-            self.file = file + ".json"; self.title = title
-            encode = { collections in
-                let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
-                return try encoder.encode(collections[keyPath: path])
-            }
-            decode = { data, collections in collections[keyPath: path] = try JSONDecoder().decode(Value.self, from: data) }
-        }
-    }
-
-    private static let foodsFile = "lebensmittel"
     private static var folder: URL { SharedContainer.directory.appendingPathComponent("eigene-daten", isDirectory: true) }
 
-    private let slots: [Slot] = [
-        Slot("einstellungen", "Einstellungen", \.settings),
-        Slot("profil", "Profil", \.profile),
-        Slot("tags", "Tagebuch-Fragen", \.tags),
-        Slot("tagebuch", "Tagebuch", \.journal),
-        Slot("mahlzeiten", "Mahlzeiten", \.meals),
-        Slot(foodsFile, "Lebensmittel", \.foods),
-        Slot("vorlagen", "Trainingsvorlagen", \.routines),
-        Slot("uebungen", "Eigene Übungen", \.customExercises),
-        Slot("krafttrainings", "Krafttrainings", \.sessions),
-        Slot("plaene", "Trainingspläne", \.plans),
-        Slot("nachgetragen", "Nachgetragene Trainings", \.manualWorkouts),
-        Slot("anstrengung", "Anstrengung", \.efforts),
-        Slot("messwerte", "Getränke und Gewicht", \.localValues),
-    ]
+    private let slots = UserCollections.files
     /// Zuletzt gelesener oder geschriebener Inhalt je Datei.
     private var written: [String: Data] = [:]
     /// Dateien, die da sind, aber nicht gelesen werden konnten. Sie werden nie überschrieben.
     private var unread: Set<String> = []
+    /// Nummer der letzten Speicherung oder Löschung. Was davor beauftragt wurde und später ankommt, ist überholt.
+    private var latest = 0
 
     init() {}
 
     func load() async throws -> UserCollections {
-        var collections = UserCollections(), damaged: [Slot] = [], locked: [Slot] = []
+        var collections = UserCollections(), damaged: [CollectionFile] = [], locked: [CollectionFile] = []
         written = [:]; unread = []
         for slot in slots {
             let url = Self.folder.appendingPathComponent(slot.file)
@@ -95,7 +66,11 @@ actor LocalStore {
         throw LoadProblem(collections: collections, damaged: damaged.map(\.title), locked: locked.map(\.title))
     }
 
-    func save(_ collections: UserCollections) async throws {
+    /// Sichert die eigenen Daten, nie die Beispieldaten.
+    func save(_ data: UserData, number: Int) async throws {
+        guard number > latest else { return }
+        latest = number
+        let collections = data.own
         try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true,
                                                 attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
         var blocked: [String] = []
@@ -113,10 +88,12 @@ actor LocalStore {
         if !blocked.isEmpty { throw SaveProblem.notRead(blocked) }
     }
 
-    /// Löscht alle eigenen Einträge samt Sicherungen, den Stand für Widgets und Uhr und geplante Erinnerungen.
-    func erase() async throws {
+    /// Löscht alle eigenen Einträge samt Sicherungen, Zustimmungen und Merker, den Stand für Widgets und Uhr und geplante Erinnerungen.
+    func erase(number: Int) async throws {
+        latest = max(latest, number)
         if FileManager.default.fileExists(atPath: Self.folder.path) { try FileManager.default.removeItem(at: Self.folder) }
         written = [:]; unread = []
+        if let app = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: app) }
         await SnapshotPublisher.clear()
         await PhoneLink.shared.forgetPending()
         await Reminders.cancelAll()
@@ -124,7 +101,7 @@ actor LocalStore {
 
     /// Eigene und zuletzt benutzte Lebensmittel für die Suche.
     static func storedFoods() -> [Food] {
-        (try? Data(contentsOf: folder.appendingPathComponent(foodsFile + ".json"))).flatMap { try? JSONDecoder().decode([Food].self, from: $0) } ?? []
+        (try? Data(contentsOf: folder.appendingPathComponent(UserCollections.foodsFile + ".json"))).flatMap { try? JSONDecoder().decode([Food].self, from: $0) } ?? []
     }
 
     private func copyIntactFiles(to name: String) throws {

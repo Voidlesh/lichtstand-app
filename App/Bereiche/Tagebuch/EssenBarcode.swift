@@ -9,6 +9,12 @@ private enum EssenScanStand: Equatable {
     case checking, scanning, looking(String), notFound(String), failed(String), denied, unsupported
 }
 
+/// Jede Suche hat eine eigene Kennung, sonst startet dieselbe Nummer kein zweites Mal.
+private struct EssenCodeAnfrage: Equatable {
+    let code: String
+    let id = UUID()
+}
+
 /// Barcode mit der Kamera lesen oder von Hand eingeben.
 struct EssenBarcodeView: View {
     @Environment(\.dismiss) private var dismiss
@@ -16,7 +22,7 @@ struct EssenBarcodeView: View {
     let found: (Food) -> Void
     @State private var state = EssenScanStand.checking
     @State private var manual = ""
-    @State private var code: String?
+    @State private var request: EssenCodeAnfrage?
 
     var body: some View {
         NavigationStack {
@@ -30,7 +36,7 @@ struct EssenBarcodeView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
             .task { await prepare() }
-            .task(id: code) { await lookUp() }
+            .task(id: request) { await lookUp() }
         }
     }
 
@@ -91,16 +97,16 @@ struct EssenBarcodeView: View {
 
     private func start(_ value: String) {
         state = .looking(value)
-        code = value
+        request = EssenCodeAnfrage(code: value)
     }
 
     private func rescan() {
-        code = nil
+        request = nil
         state = cameraState
     }
 
     private func lookUp() async {
-        guard let code else { return }
+        guard let code = request?.code else { return }
         do {
             let food = try await FoodSearch.barcode(code)
             guard !Task.isCancelled else { return }

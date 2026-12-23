@@ -58,6 +58,30 @@ final class AblaufTests: XCTestCase {
         user.expect("250 ml Wasser gelöscht")
     }
 
+    /// Eigene Einträge dürfen durch den Demo-Modus weder verschwinden noch mit den Beispieldaten vermischt werden.
+    func testEigenerEintragUeberlebtDemoModus() {
+        let user = Bediener()
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.tap("Schnell eintragen")
+        user.tap("250 ml")
+        user.expect("Heute 250 ml")
+        user.tap("Fertig")
+        switchDemo(user)
+        user.expect("Du siehst Beispieldaten", timeout: 20)
+        user.photograph("ablauf-demo-an", in: self)
+        switchDemo(user)
+        user.tap("Schnell eintragen")
+        user.expect("Heute 250 ml", timeout: 20)
+        user.photograph("ablauf-demo-aus", in: self)
+    }
+
+    private func switchDemo(_ user: Bediener) {
+        user.tap("Einstellungen")
+        user.toggle("Demo-Modus")
+        XCTAssertTrue(user.app.navigationBars["Einstellungen"].waitForNonExistence(timeout: 10), "Der Demo-Modus schaltet nicht um")
+        user.settle()
+    }
+
     func testMahlzeitEintragen() {
         let user = Bediener("essen")
         let search = user.app.searchFields.firstMatch

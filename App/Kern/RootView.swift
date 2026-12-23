@@ -5,6 +5,7 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(AppRouter.self) private var router
     @Environment(\.scenePhase) private var scenePhase
+    @State private var isShowingNotice = false
 
     var body: some View {
         content
@@ -12,13 +13,21 @@ struct RootView: View {
             .preferredColorScheme(.dark)
             .task { await model.start() }
             .onChange(of: scenePhase) { _, phase in
+                if phase == .active { showNotice() }
                 guard phase == .active, let last = model.lastRefresh, Date().timeIntervalSince(last) > 300 else { return }
                 Task { await model.refresh() }
             }
-            .alert("Hinweis", isPresented: noticeShown, actions: { Button("Verstanden") { model.notice = nil } }, message: { Text(model.notice ?? "") })
+            .onChange(of: model.notice) { showNotice() }
     }
 
-    private var noticeShown: Binding<Bool> { Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } }) }
+    /// Zeigt den wartenden Hinweis, danach einen inzwischen dazugekommenen.
+    private func showNotice() {
+        guard !isShowingNotice, let text = model.notice else { return }
+        isShowingNotice = HinweisFenster.show(text) {
+            isShowingNotice = false
+            if model.notice == text { model.notice = nil } else { showNotice() }
+        }
+    }
 
     @ViewBuilder private var content: some View {
         if model.phase == .loading {

@@ -11,7 +11,7 @@ struct RechnungView: View {
 
     private static let topics: [Topic] = [
         Topic(id: "Schlaf", symbol: "moon.stars.fill",
-              text: "Jeder Teil der Nacht bekommt Punkte von 0 bis 100. Die Dauer wird mit deinem Bedarf verglichen, Tiefschlaf und REM-Schlaf mit einem Anteil davon. Fehlt ein Teil, etwa die Schlafphasen, verteilt sich sein Anteil auf die übrigen.\n\nDein Bedarf beginnt bei der Empfehlung für dein Alter. Ab 14 Nächten fließen deine längeren Nächte zu 30 Prozent ein. Nach viel Belastung kommen bis zu 30 Minuten dazu, für Schlafschuld bis zu 45. Ein Nickerchen zieht die Hälfte seiner Dauer ab, höchstens 45 Minuten.",
+              text: "Jeder Teil der Nacht bekommt Punkte von 0 bis 100. Die Dauer wird mit deinem Bedarf verglichen, Tiefschlaf und REM-Schlaf mit einem Anteil davon. Fehlt ein Teil, etwa die Schlafphasen, verteilt sich sein Anteil auf die übrigen.\n\nDein Bedarf beginnt bei der Empfehlung für dein Alter. Ab 14 Nächten fließen deine längeren Nächte zu 30 Prozent ein. Nach viel Belastung kommen bis zu 30 Minuten dazu, für ein Schlafdefizit bis zu 45. Ein Nickerchen zieht die Hälfte seiner Dauer ab, höchstens 45 Minuten. Bist du in der Nacht länger wach, zählen beide Schlafblöcke zusammen, wenn die Pause zwischen 22 und 8 Uhr liegt und höchstens drei Stunden dauert.",
               shares: [("Schlafdauer", 50), ("Tiefschlaf", 12), ("REM-Schlaf", 12), ("Schlafeffizienz", 9), ("Durchschlafen", 9), ("Pulsabsenkung", 8)],
               own: "Die Anteile, die Punktekurven und die Zuschläge."),
         Topic(id: "Erholung", symbol: "sun.max.fill",
@@ -19,13 +19,13 @@ struct RechnungView: View {
               shares: [("Herzfrequenzvariabilität", 40), ("Schlafwert", 25), ("Puls im Schlaf", 20), ("Atemfrequenz", 7), ("Handgelenktemperatur", 5), ("Sauerstoffsättigung", 3)],
               own: "Die Anteile und wie stark eine Abweichung zählt."),
         Topic(id: "Belastung", symbol: "flame.fill",
-              text: "Beim Training zählt jede Minute mit der Nummer ihrer Pulszone, eine Minute in Zone 4 also vierfach. Dieses Verfahren stammt von Edwards. Ohne Puls rechnet Lichtstand mit Dauer mal gefühlter Anstrengung. Kraftsätze zählen nach Gewicht, Wiederholungen und Muskelgröße. Dazu kommt der Alltag aus Puls oder Schritten.\n\nAus der Summe wird ein Wert von 0 bis 100, der oben immer langsamer wächst. Dein Zielbereich liegt um den Schnitt der letzten 14 Tage, verschoben um bis zu 16 Punkte nach deiner Erholung.",
-              own: "Die Punkte je Kraftsatz, die Kurve bis 100 und die Breite des Zielbereichs."),
+              text: "Beim Training zählt jede Minute mit der Nummer ihrer Pulszone, eine Minute in Zone 4 also vierfach. Dieses Verfahren stammt von Edwards. Puls, der kaum über deinem Ruhepuls liegt, zählt nicht. Bei Trainings, die mehr als 60 Tage zurückliegen, schätzt Lichtstand die Zonen aus dem Durchschnittspuls. Ohne Puls rechnet Lichtstand mit Dauer mal gefühlter Anstrengung. Kraftsätze zählen nach Gewicht, Wiederholungen und Muskelgröße. Dazu kommt der Alltag aus Schritten oder aus Puls, der mindestens 30 Prozent des Abstands zwischen Ruhe- und Maximalpuls erreicht.\n\nAus der Summe wird ein Wert von 0 bis 100, der oben immer langsamer wächst. Dein Zielbereich liegt um den Schnitt der letzten 14 Tage, verschoben um bis zu 16 Punkte nach deiner Erholung. Liegt die Erholung unter 45 oder sind mehrere Vitalwerte auffällig, gibt es kein Ziel, sondern nur eine Obergrenze.",
+              own: "Die Punkte je Kraftsatz, die Grenze von 30 Prozent, die Kurve bis 100 und die Breite des Zielbereichs."),
         Topic(id: "Stress", symbol: "waveform.path",
-              text: "Für jede Viertelstunde im Wachzustand vergleicht Lichtstand deinen Puls und, wenn in der Nähe gemessen, deine Herzfrequenzvariabilität mit deinen ruhigen Zeiten. Trainings samt 30 Minuten danach, Schlaf und viel Bewegung bleiben außen vor. Unter 40 gilt als niedrig, ab 70 als hoch.\n\nGemessen wird körperliche Anspannung. Auch Kaffee, Hitze oder Freude können sie erhöhen.",
+              text: "Für jede Viertelstunde im Wachzustand vergleicht Lichtstand deinen Puls und, wenn in der Nähe gemessen, deine Herzfrequenzvariabilität mit deinen ruhigen Zeiten der letzten 60 Tage. Trainings samt 30 Minuten danach, Schlaf und viel Bewegung bleiben außen vor. Unter 40 gilt als niedrig, ab 70 als hoch.\n\nGemessen wird körperliche Anspannung. Auch Kaffee, Hitze oder Freude können sie erhöhen.",
               own: "Die Grenzen 40 und 70 und das Verhältnis von Puls zu Variabilität."),
         Topic(id: "Energie", symbol: "bolt.fill",
-              text: "Eine Reserve von 0 bis 100, die nie auf einen festen Wert zurückgesetzt wird. Schlaf füllt sie, je voller sie ist, desto langsamer. Wachsein, Stress und Belastung leeren sie. Die gestrichelte Vorschau nimmt einen üblichen Resttag ohne weiteres Training an.",
+              text: "Eine Reserve von 0 bis 100, die nie auf einen festen Wert zurückgesetzt wird. Schlaf füllt sie, je voller sie ist, desto langsamer. Wachsein, Stress und Belastung leeren sie. Der Stand um Mitternacht plus geladen minus verbraucht ergibt den aktuellen Wert. Die gestrichelte Vorschau nimmt einen üblichen Resttag ohne weiteres Training an.",
               own: "Das ganze Modell. Es ist eine Anschauung, keine Messung."),
         Topic(id: "Trainingsstand", symbol: "chart.line.uptrend.xyaxis",
               text: "Fitness ist der gewichtete Schnitt deiner Trainingspunkte über 42 Tage, Ermüdung der über 7 Tage. Form ist Fitness minus Ermüdung. Liegt die Ermüdung über dem 1,5-Fachen der Fitness, warnt Lichtstand vor zu schneller Steigerung.",
@@ -36,6 +36,19 @@ struct RechnungView: View {
         Topic(id: "Einblicke aus dem Tagebuch", symbol: "lightbulb.fill",
               text: "Lichtstand vergleicht Nächte nach Tagen mit einem Eintrag mit Nächten nach Tagen ohne ihn, über 90 Tage. Beide Gruppen brauchen mindestens fünf Tage. Gezeigt wird nur, was in einem statistischen Test mindestens 95 Prozent Sicherheit erreicht und auch die Korrektur für viele Vergleiche übersteht.\n\nEin Zusammenhang beweist keine Ursache.",
               own: "Die Mindestzahl an Tagen und die Schwellen."),
+        Topic(id: "Kalorienziel", symbol: "fork.knife",
+              text: "Dein eigenes Ziel geht vor. Sonst gilt dein mittlerer Verbrauch der letzten 14 Tage, ab drei Tagen mit Messung. Fehlt er, rechnet Lichtstand mit der Formel von Mifflin und St Jeor aus Gewicht, Größe, Alter und Geschlecht, mal 1,5. Fehlen auch diese Angaben, gilt ein Richtwert zwischen 2000 und 2500 Kilokalorien.\n\nHast du ein Gewichtsziel und kein eigenes Kalorienziel, zieht Lichtstand 300 Kilokalorien ab, solange du mehr als ein Kilo darüber liegst. Liegst du mehr als ein Kilo darunter, kommen 250 dazu. Das berechnete Ziel bleibt zwischen 1400 und 5000.",
+              own: "Der Faktor 1,5, die 300 und 250 Kilokalorien und die Grenzen."),
+        Topic(id: "Essensqualität", symbol: "leaf.fill",
+              text: "Der Wert erscheint, sobald du ein Drittel deines Kalorienziels gegessen hast. Protein und Ballaststoffe sollen dein Ziel erreichen, Zucker, gesättigte Fette und Salz unter der Obergrenze bleiben. Verglichen wird immer mit dem Teil des Tagesziels, den du bis dahin gegessen hast. Fehlt eine Angabe, verteilt sich ihr Anteil auf die übrigen.",
+              shares: [("Protein", 25), ("Ballaststoffe", 25), ("Zucker", 20), ("Gesättigte Fette", 15), ("Salz", 15)],
+              own: "Die Anteile und die Punktekurven."),
+        Topic(id: "Koffein", symbol: "cup.and.saucer.fill",
+              text: "Die Kurve nimmt an, dass sich Koffein im Körper alle fünf Stunden halbiert. Von Mensch zu Mensch kann das stark abweichen. Kennt Lichtstand nur die Tagesmenge, nimmt es je die Hälfte eine und sechs Stunden nach dem Aufwachen an.",
+              own: "Die angenommenen Uhrzeiten."),
+        Topic(id: "Bestwert im Krafttraining", symbol: "dumbbell.fill",
+              text: "Der Bestwert ist das Gewicht, das du geschätzt genau einmal schaffst. Die Formel von Epley rechnet Gewicht mal (1 + Wiederholungen durch 30). Es zählen erledigte Sätze mit 1 bis 12 Wiederholungen, ohne Aufwärmsätze. Bei mehr Wiederholungen wird die Schätzung zu ungenau.",
+              own: "Die Grenze von 12 Wiederholungen."),
         Topic(id: "Pulszonen und Normalbereiche", symbol: "heart.fill",
               text: "Deine fünf Pulszonen beginnen bei 50, 60, 70, 80 und 90 Prozent des Maximalpulses. Ohne eigene Angabe gilt die Formel 208 minus 0,7 mal Alter nach Tanaka oder der höhere Puls, den du in einem Training sicher erreicht hast. Dein Normalbereich bei Vitalwerten entsteht ab fünf Nächten aus deinen letzten 60 Tagen.",
               own: "Die Breite der Normalbereiche.")
@@ -81,7 +94,7 @@ struct QuellenView: View {
                    links: [("Open-Meteo.com", "https://open-meteo.com/"), ("Lizenz CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.de")])
             source("Open Food Facts", "Lebensmittel und Nährwerte von den Beitragenden zu Open Food Facts. Die Datenbank steht unter der Open Database License (ODbL). Übertragen werden nur Suchbegriff oder Strichcode. Angaben können Fehler enthalten.",
                    links: [("Open Food Facts", "https://world.openfoodfacts.org/"), ("Lizenz ODbL 1.0", "https://opendatacommons.org/licenses/odbl/1-0/")])
-            source("Claude von Anthropic", "Nur wenn du Claude als Coach wählst, einen Schlüssel einträgst und zustimmst.", links: [("Datenschutz bei Anthropic", "https://www.anthropic.com/legal/privacy")])
+            source("Claude von Anthropic", "Nur mit deinem eigenen Schlüssel und deiner Zustimmung. Als Coach bekommt Claude deine Fragen und die Werte, die vor der Zustimmung aufgelistet sind. Beim Schätzen von Essen, mit eigener Zustimmung, deine Beschreibung oder dein verkleinertes Foto.", links: [("Datenschutz bei Anthropic", "https://www.anthropic.com/legal/privacy")])
         }
         .lichtForm()
         .navigationTitle("Datenquellen").navigationBarTitleDisplayMode(.inline)

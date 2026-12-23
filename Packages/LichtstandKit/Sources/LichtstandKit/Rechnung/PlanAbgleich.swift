@@ -3,20 +3,22 @@ import Foundation
 /// Gleicht geplante Einheiten mit aufgezeichneten oder eingetragenen Trainings ab.
 ///
 /// Eine Einheit gilt als erledigt, wenn sie abgehakt ist oder am selben Tag ein Training derselben Art vorliegt.
-/// Krafttraining und Rumpftraining zählen beide als Kraft. Jedes Training zählt nur für eine Einheit.
+/// Krafttraining und Rumpftraining zählen füreinander, ebenso Handball, Fußball, Basketball und Volleyball. Jedes Training zählt nur für eine Einheit.
 public enum PlanMatching {
     /// Kennungen der erledigten Einheiten eines Tages. `units` und `workouts` müssen vom selben Tag stammen.
     public static func completedUnits(_ units: [PlannedWorkout], workouts: [Workout]) -> Set<UUID> {
         var completed = Set(units.filter(\.isDone).map(\.id))
         var free = workouts.sorted { $0.start < $1.start }
 
-        func take(for unit: PlannedWorkout, where matches: (WorkoutKind, WorkoutKind) -> Bool) -> Bool {
-            guard let index = free.firstIndex(where: { matches(unit.kind, $0.kind) }) else { return false }
+        func take(for unit: PlannedWorkout, where matches: (PlannedWorkout, Workout) -> Bool) -> Bool {
+            guard let index = free.firstIndex(where: { matches(unit, $0) }) else { return false }
             free.remove(at: index)
             return true
         }
-        let same: (WorkoutKind, WorkoutKind) -> Bool = { $0 == $1 }
-        let related: (WorkoutKind, WorkoutKind) -> Bool = { $0.isStrength && $1.isStrength }
+        let same: (PlannedWorkout, Workout) -> Bool = { $0.kind == $1.kind }
+        let related: (PlannedWorkout, Workout) -> Bool = { unit, workout in
+            (unit.kind.isStrength && workout.kind.isStrength) || (isBallSport(unit.kind, unit.title) && isBallSport(workout.kind, workout.title))
+        }
 
         // Abgehakte Einheiten belegen ihr Training zuerst, sonst würde es eine zweite Einheit miterledigen.
         // Genau passende Arten gehen vor, damit Rumpf nicht das Training einer Krafteinheit verbraucht.
@@ -31,6 +33,13 @@ public enum PlanMatching {
             }
         }
         return completed
+    }
+
+    /// Basketball und Volleyball haben keine eigene Art, sie stehen als „Sonstiges“ mit ihrem Namen im Titel.
+    private static func isBallSport(_ kind: WorkoutKind, _ title: String?) -> Bool {
+        if kind == .handball || kind == .football { return true }
+        let name = title?.lowercased() ?? ""
+        return kind == .other && ["basketball", "volleyball"].contains { name.contains($0) }
     }
 
     /// Kennungen aller erledigten Einheiten eines Plans. `workouts` liefert die Trainings eines Kalendertages.

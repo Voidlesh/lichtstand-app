@@ -29,7 +29,7 @@ struct DayLoad {
     /// Training ohne Puls: Dauer × Anstrengung. Der Faktor 0,5 legt Anstrengung 10 auf Zone 5.
     static func effortPoints(minutes: Double, effort: Double) -> Double { max(0, minutes) * Maths.clamp(effort, 0, 10) * 0.5 }
 
-    init(day: DayContext, nextSleep: SleepSession?, maximum: Double, library: (String) -> Exercise?, bestLifts: [String: Double]) {
+    init(day: DayContext, previous: DayContext?, nextSleep: SleepSession?, maximum: Double, resting: Double, library: (String) -> Exercise?, bestLifts: [String: Double]) {
         bins = [Double](repeating: 0, count: day.binCount)
         var usedSessions = Set<UUID>()
 
@@ -39,10 +39,10 @@ struct DayLoad {
                 w.strengthSessionID == s.id || (w.kind.isStrength && s.start < w.end && s.plausibleEnd > w.start)
             }
             var points = 0.0, muscle = 0.0
-            let measured = HeartZones.measure(w, maximum: maximum)
+            let measured = HeartZones.measure(w, maximum: maximum, resting: resting)
             if measured.coverage >= 0.5 || (measured.coverage > 0 && w.effort == nil) {
-                let m = measured.minutes
-                for k in 1...5 { zoneMinutes[k - 1] += m[k] }
+                let m = measured.counted
+                for k in 1...5 { zoneMinutes[k - 1] += measured.minutes[k] }
                 points = Self.trimp(Array(m[1...]))
                 if w.kind.isCardio { easy += m[0] + m[1] + m[2]; hard += m[3] + m[4]; veryHard += m[5] }
                 moderate += m[2] + m[3]; vigorous += m[4] + m[5]
@@ -73,7 +73,7 @@ struct DayLoad {
             strengthMinutes += Maths.clamp(end.timeIntervalSince(s.start) / 60, 0, 240)
             add(LoadEvent(start: s.start, end: end, points: points), to: day)
         }
-        addEveryday(day, nextSleep: nextSleep, maximum: maximum)
+        addEveryday(day, previous: previous, nextSleep: nextSleep, maximum: maximum, resting: resting)
     }
 
     /// Muskelarbeit: 5,5 Punkte je hartem Satz, angepasst an Last, Wiederholungen, Muskelgröße und Anstrengung.
@@ -97,14 +97,14 @@ struct DayLoad {
     }
 
     /// Alltag außerhalb von Trainings: Puls oder Schritte, der größere Wert zählt, damit nichts doppelt vorkommt.
-    private mutating func addEveryday(_ day: DayContext, nextSleep: SleepSession?, maximum: Double) {
+    private mutating func addEveryday(_ day: DayContext, previous: DayContext?, nextSleep: SleepSession?, maximum: Double, resting: Double) {
         let r = day.record
-        let blocked = day.trainingSpans(tail: 600) + day.sleepSpans + [nextSleep].compactMap { $0 }.map(Span.init)
+        let blocked = day.occupied(tail: 600, previous: previous, nextSleep: nextSleep)
         func free(_ d: Date) -> Bool { !blocked.contains { $0.contains(d) } }
 
         var pulse: [LoadEvent] = []
         for s in r.heartRate where free(s.date) {
-            let zone = HeartZones.zone(s.value, maximum: maximum)
+            let zone = HeartZones.everydayZone(s.value, resting: resting, maximum: maximum)
             guard zone > 0 else { continue }
             pulse.append(LoadEvent(start: s.date, end: s.date.addingTimeInterval(300), points: 5 * (zone == 1 ? 0.5 : Double(zone))))
             if zone >= 4 { vigorous += 5 } else if zone >= 2 { moderate += 5 }
@@ -114,16 +114,17 @@ struct DayLoad {
             walking = samples.filter { free($0.date) }.map { LoadEvent(start: $0.date, end: $0.date.addingTimeInterval(900), points: $0.value * 0.005) }
         } else {
             // Trainingsschritte aus der Strecke geschätzt (Schrittlänge 0,75 m gehend, 1,1 m laufend).
-            let own = day.workouts.reduce(0.0) { sum, w in
+            let trainings = (previous?.workouts ?? []) + day.workouts
+            let own = trainings.reduce(0.0) { sum, w in
                 switch w.kind {
-                case .running: return sum + (w.distanceMeters ?? w.minutes * 160) / 1.1
-                case .walking, .hiking: return sum + (w.distanceMeters ?? w.minutes * 75) / 0.75
+                case .running: return sum + (w.distanceMeters ?? w.minutes * 160) / 1.1 * day.share(of: w)
+                case .walking, .hiking: return sum + (w.distanceMeters ?? w.minutes * 75) / 0.75 * day.share(of: w)
                 default: return sum
                 }
             }
             var points = r.steps.map { max(0, $0 - own) * 0.005 }
             if points == nil, r.heartRate.isEmpty, let kcal = r.activeKcal {
-                points = max(0, kcal - day.workouts.reduce(0) { $0 + ($1.energyKcal ?? 0) }) * 0.08
+                points = max(0, kcal - trainings.reduce(0) { $0 + ($1.energyKcal ?? 0) * day.share(of: $1) }) * 0.08
             }
             if let points, points > 0 {
                 let from = max(day.start, r.sleep?.end ?? day.start.addingTimeInterval(7 * 3600))
@@ -179,10 +180,13 @@ extension Muscle {
 
 enum LoadScore {
     /// Zielbereich: Mittel der letzten 14 Tage, um bis zu ±16 Punkte nach der Erholung verschoben, ±10 Punkte breit.
-    static func target(recentScores: [Double], recovery: Double?) -> (low: Double, high: Double) {
+    /// Mit `isCautious` (niedrige Erholung oder mehrere auffällige Vitalwerte) gibt es kein Ziel, nur eine Obergrenze:
+    /// Der Bereich beginnt bei 0 und endet 6 oder mehr Punkte unter dem Üblichen, aber nie unter 25. So passt ein normaler Alltag hinein.
+    static func target(recentScores: [Double], recovery: Double?, isCautious: Bool = false) -> (low: Double, high: Double) {
         // Unter drei Vergleichstagen gilt ein mittlerer Startwert.
         let base = recentScores.count >= 3 ? Maths.mean(recentScores) ?? 45 : 45
         let shift = recovery.map { Maths.clamp(($0 - 60) * 0.4, -16, 16) } ?? 0
+        if isCautious { return (0, Maths.clamp(base + min(shift, -6), 25, 85)) }
         let middle = Maths.clamp(base + shift, 15, 85)
         return (middle - 10, middle + 10)
     }
@@ -193,7 +197,10 @@ enum LoadScore {
         let shown = s.rounded(), low = target.low.rounded(), high = target.high.rounded()
         let standing: Standing = shown > high + 5 ? .attention : shown >= low && shown <= high ? .good : .okay
         let headline: String
-        if shown > high { headline = shown > high + 5 ? "Über deinem Zielbereich" : "Knapp über deinem Zielbereich" }
+        if target.low <= 0 {
+            if shown > high { headline = shown > high + 5 ? "Mehr, als heute guttut" : "Knapp über der Obergrenze" }
+            else { headline = isToday ? "Heute höchstens \(Text.number(high))" : "Ruhig geblieben" }
+        } else if shown > high { headline = shown > high + 5 ? "Über deinem Zielbereich" : "Knapp über deinem Zielbereich" }
         else if shown >= low { headline = "Im Zielbereich" }
         else if isToday { headline = "Noch \(Text.count(Int(low - shown), "Punkt", "Punkte")) bis zum Zielbereich" }
         else { headline = "Ruhiger Tag" }

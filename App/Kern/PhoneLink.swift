@@ -150,6 +150,8 @@ extension AppModel {
             update(\.sessions) { list in list.removeAll { $0.id == done.id }; list.append(done) }
         case .effort(let workoutID, let value):
             update(\.efforts) { $0[workoutID] = value }
+        case .strengthEffort(let sessionID, let value):
+            update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == sessionID }) { list[i].effort = value } }
         }
     }
 }

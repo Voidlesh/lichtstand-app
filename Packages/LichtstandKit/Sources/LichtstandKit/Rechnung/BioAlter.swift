@@ -17,7 +17,7 @@ enum BioAge {
     static func relative(_ x: Double, _ points: [(x: Double, y: Double)], neutral: Double) -> Double {
         years(hazardRatio: Maths.curve(x, points) / Maths.curve(neutral, points))
     }
-    static let sleepHours: [(x: Double, y: Double)] = [(4, 1.45), (5, 1.29), (6, 1.13), (7, 1), (7.5, 0.97), (8, 0.96), (8.75, 0.98), (9.25, 1.08), (10, 1.30)]
+    static let sleepHours: [(x: Double, y: Double)] = [(4, 1.45), (5, 1.29), (6, 1.13), (7, 1), (7.5, 0.97), (8, 0.96), (8.5, 0.97), (9, 1), (9.5, 1.12), (10, 1.30)]
     static let regularity: [(x: Double, y: Double)] = [(41, 1.53), (60, 1), (75, 0.90)]
     static let steps: [(x: Double, y: Double)] = [(3553, 1), (5801, 0.60), (7842, 0.55), (10_901, 0.47)]
     static let moderate: [(x: Double, y: Double)] = [(0, 1), (75, 0.80), (225, 0.69), (375, 0.63), (600, 0.61)]
@@ -172,22 +172,28 @@ enum BioAge {
         return result.filter { $0.value != nil }.count >= 4 ? result : nil
     }
 
+    static func bodyFatRange(_ sex: Sex) -> (low: Double, high: Double) { sex == .male ? (0.10, 0.20) : sex == .female ? (0.20, 0.28) : (0.15, 0.24) }
+
+    /// +11 % Risiko je 10 Prozentpunkte, neutral am oberen Ende des Bereichs. Unter dem Bereich schwindet der Bonus
+    /// und ist 5 Prozentpunkte tiefer ganz weg: Sehr wenig Körperfett ist kein Vorteil.
+    static func bodyFatYears(_ fat: Double, range: (low: Double, high: Double)) -> Double {
+        let result = years(hazardRatio: pow(1.11, (max(fat, range.low) - range.high) / 0.10))
+        return result * Maths.curve(fat, [(range.low - 0.05, 0), (range.low, 1)])
+    }
+
     /// Körperfett, wenn vorhanden, sonst Magermasse je Körpergröße (FFMI).
     private static func addBody(recent: ((DayRecord) -> Double?) -> (value: Double, inWindow: Bool)?, profile: UserProfile,
                                 add: (String, Marker.Group, String, String?, String, Double, Double, Double, Double) -> Void) {
         let isMale = profile.sex == .male, isFemale = profile.sex == .female
+        let range = bodyFatRange(profile.sex), fatTarget = "\(Text.number(range.low * 100)) bis \(Text.percent(range.high))"
         if let fat = recent(\.bodyFat) {
-            // +11 % Risiko je 10 Prozentpunkte über der Mitte des üblichen Bereichs. Sehr niedrige Werte zählen leicht dagegen.
-            let middle = isMale ? 0.20 : isFemale ? 0.28 : 0.24, floor = isMale ? 0.08 : isFemale ? 0.16 : 0.12
-            let effective = max(fat.value, floor) + max(0, floor - fat.value) * 2
-            add("bodyFat", .body, "Körperfett", "\(Text.number(fat.value * 100, 1)) %", "unter \(Text.percent(middle))",
-                years(hazardRatio: pow(1.11, (effective - middle) / 0.10)), 2, fat.inWindow ? 1 : 0.5, 0.04)
+            add("bodyFat", .body, "Körperfett", "\(Text.number(fat.value * 100, 1)) %", fatTarget, bodyFatYears(fat.value, range: range), 2, fat.inWindow ? 1 : 0.5, 0.04)
         } else if let lean = recent(\.leanMassKg), let height = profile.heightCm, height > 100 {
             // Nur deutlich zu wenig Magermasse zählt (Grenze 17 bzw. 15 kg/m²), mehr Muskeln geben keinen Bonus.
             let index = lean.value / pow(height / 100, 2), limit = isMale ? 17.0 : isFemale ? 15 : 16
             add("leanMass", .body, "Magermasse", "\(Text.number(index, 1)) kg/m²", "ab \(Text.number(limit)) kg/m²", max(0, limit - index), 2, lean.inWindow ? 1 : 0.5, 0.04)
         } else {
-            add("bodyFat", .body, "Körperfett", nil, isMale ? "unter 20 %" : isFemale ? "unter 28 %" : "unter 24 %", 0, 2, 0, 0.04)
+            add("bodyFat", .body, "Körperfett", nil, fatTarget, 0, 2, 0, 0.04)
         }
     }
 

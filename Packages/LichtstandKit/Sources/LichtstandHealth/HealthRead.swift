@@ -6,6 +6,7 @@ import LichtstandKit
 private extension HKUnit {
     static var perMinute: HKUnit { HKUnit.count().unitDivided(by: .minute()) }
     static var millisecond: HKUnit { .secondUnit(with: .milli) }
+    static var milligramPerDeciliter: HKUnit { HKUnit.gramUnit(with: .milli).unitDivided(by: .literUnit(with: .deci)) }
 }
 
 /// Ein Messwert mit Zeitraum, z. B. die Handgelenktemperatur einer Nacht.
@@ -15,12 +16,16 @@ private struct Span: Sendable { var start: Date, end: Date, value: Double }
 private struct Buckets: Sendable {
     var samples: [Sample] = [], step: TimeInterval = 300
     func mean(in session: SleepSession) -> Double? {
-        let half = step / 2
+        let half = step / 2, gaps = session.gaps
         // Erste passende Stelle binär suchen: Bei einem Jahr mit 5-Minuten-Werten zählt das.
         var low = 0, high = samples.count
         while low < high { let mid = (low + high) / 2; if samples[mid].date.addingTimeInterval(half) < session.start { low = mid + 1 } else { high = mid } }
         var sum = 0.0, count = 0.0
-        while low < samples.count, samples[low].date.addingTimeInterval(half) <= session.end { sum += samples[low].value; count += 1; low += 1 }
+        while low < samples.count, samples[low].date.addingTimeInterval(half) <= session.end {
+            let middle = samples[low].date.addingTimeInterval(half)
+            if !gaps.contains(where: { middle > $0.start && middle < $0.end }) { sum += samples[low].value; count += 1 }
+            low += 1
+        }
         return count > 0 ? sum / count : nil
     }
 }
@@ -28,6 +33,7 @@ private struct Buckets: Sendable {
 extension HealthGateway {
     /// Minutenpuls nur für die letzten Wochen: Ältere Tage brauchen ihn nicht mehr, und das Laden bleibt schnell.
     private static let minuteHeartRateDays = 70
+    /// Pulsverlauf nur für neuere Trainings. Bei älteren reicht der Durchschnitt, den Apple Health mitliefert.
     private static let workoutHeartRateDays = 60
 
     /// Alle Messwerte der letzten `days` Tage. Tage ohne jede Messung fehlen im Ergebnis.
@@ -77,7 +83,11 @@ extension HealthGateway {
                 record.sleep = night.main
                 record.naps = night.others
                 guard let main = night.main else { return }
-                record.overnightHRV = Self.median(hrv.filter { $0.start >= main.start && $0.start <= main.end }.map(\.value))
+                let gaps = main.gaps
+                let own = hrv.filter { item in
+                    item.start >= main.start && item.start <= main.end && !gaps.contains { item.start > $0.start && item.start < $0.end }
+                }
+                record.overnightHRV = Self.median(own.map(\.value))
                 record.overnightHeartRate = (main.start >= recentStart ? heart : heartBefore).mean(in: main)
                 record.respiratoryRate = breaths.mean(in: main)
                 record.oxygenSaturation = saturation.mean(in: main)
@@ -108,6 +118,7 @@ extension HealthGateway {
         DailySpec(path: \.vo2Max, type: .vo2Max, unit: HKUnit(from: "ml/kg*min"), option: .discreteAverage),
         DailySpec(path: \.systolic, type: .bloodPressureSystolic, unit: .millimeterOfMercury(), option: .discreteAverage),
         DailySpec(path: \.diastolic, type: .bloodPressureDiastolic, unit: .millimeterOfMercury(), option: .discreteAverage),
+        DailySpec(path: \.bloodGlucose, type: .bloodGlucose, unit: .milligramPerDeciliter, option: .discreteAverage),
         // Körpermaße: der letzte Stand des Tages gilt, kein Mittel.
         DailySpec(path: \.weightKg, type: .bodyMass, unit: .gramUnit(with: .kilo), option: .mostRecent),
         DailySpec(path: \.bodyFat, type: .bodyFatPercentage, unit: .percent(), option: .mostRecent),
@@ -190,7 +201,8 @@ extension HealthGateway {
             }
             let revision = sample.sourceRevision, product = revision.productType ?? ""
             return RawSleep(start: sample.startDate, end: sample.endDate, stage: stage,
-                            source: revision.source.bundleIdentifier + "|" + product, isWatch: product.hasPrefix("Watch"))
+                            source: revision.source.bundleIdentifier + "|" + product, isWatch: product.hasPrefix("Watch"),
+                            timeZoneID: sample.metadata?[HKMetadataKeyTimeZone] as? String)
         }
         return SleepMerge.sessions(from: raw)
     }
@@ -216,7 +228,8 @@ extension HealthGateway {
         async let effortValues = efforts()
         async let recoveryValues = spans(.heartRateRecoveryOneMinute, unit: .perMinute, from: from, to: to)
         let pulse = try await withThrowingTaskGroup(of: (UUID, [Sample]).self) { group in
-            for workout in kept where workout.startDate >= heartRateFrom {
+            // Ohne Durchschnitt (manche importierten Trainings) wird der Verlauf auch weiter zurück gelesen.
+            for workout in kept where workout.startDate >= heartRateFrom || Self.averageHeartRate(of: workout) == nil {
                 let id = workout.uuid, start = workout.startDate, end = workout.endDate
                 group.addTask {
                     (id, try await self.statistics(.heartRate, unit: .perMinute, option: .discreteAverage, interval: DateComponents(second: 15), anchor: start, from: start, to: end))
@@ -239,8 +252,12 @@ extension HealthGateway {
                 energyKcal: workout.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie()),
                 distanceMeters: Self.distance(of: workout), heartRate: pulse[workout.uuid] ?? [],
                 effort: effort[workout.uuid] ?? metadata[Self.effortKey] as? Double, heartRateRecovery: drop?.value,
-                strengthSessionID: Self.sessionID(of: workout))
+                strengthSessionID: Self.sessionID(of: workout), recordedAverageHeartRate: Self.averageHeartRate(of: workout))
         }
+    }
+
+    private static func averageHeartRate(of workout: HKWorkout) -> Double? {
+        workout.statistics(for: HKQuantityType(.heartRate))?.averageQuantity()?.doubleValue(for: .perMinute)
     }
 
     static func sessionID(of workout: HKWorkout) -> UUID? {

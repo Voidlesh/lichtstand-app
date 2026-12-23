@@ -56,9 +56,9 @@ struct TrainingStandKarte: View {
         if report.focusLow + report.focusHigh + report.focusAnaerobic > 0 {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 Text("Ausdauer nach Intensität, 28 Tage").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
-                share("Locker", report.focusLow, color: Theme.zone(1))
-                share("Zügig", report.focusHigh, color: Theme.zone(2))
-                share("Sehr hart", report.focusAnaerobic, color: Theme.zone(4))
+                share("Locker (bis Zone 2)", report.focusLow, color: Theme.zone(1))
+                share("Zügig bis hart (Zone 3 und 4)", report.focusHigh, color: Theme.zone(2))
+                share("Maximal (Zone 5)", report.focusAnaerobic, color: Theme.zone(4))
             }
         }
     }

@@ -37,11 +37,16 @@ extension VitalReport {
     }
     var valueText: String { value.map { text($0) } ?? "–" }
 
+    /// Lage in Worten, passend zur Bewertung aus dem Rechenkern.
     var positionWord: String {
         guard let value else { return "keine Messung" }
-        guard let low, let high else { return "Bereich entsteht noch" }
-        if value < low { return "darunter" }
-        return value > high ? "darüber" : "im Bereich"
+        if let low, value < low { return "darunter" }
+        if let high, value > high { return "darüber" }
+        switch standing {
+        case .attention: return "niedrig"      // Sauerstoff unter der festen Grenze, auch wenn das für dich üblich ist
+        case .good, .okay: return "im Bereich"
+        case .unknown: return "Bereich entsteht noch"
+        }
     }
     /// 0…1 auf der kleinen Skala; der Normalbereich liegt zwischen 0,25 und 0,75.
     var scalePosition: Double? {

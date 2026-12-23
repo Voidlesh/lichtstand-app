@@ -274,7 +274,7 @@ struct KraftAbschluss: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .trainingScreen()
-            .navigationTitle("Geschafft").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(control.doneSets == 0 ? "Training beenden" : "Geschafft").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zurück") { dismiss() } } }
         }
         .tint(Theme.load)

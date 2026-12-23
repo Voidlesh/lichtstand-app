@@ -63,13 +63,20 @@ enum TagebuchZahl {
         return value
     }
 
+    /// Menge eines Lebensmittels: über 0 und höchstens 5.000 g.
+    static func grams(_ text: String) -> Double? { parse(text).flatMap { $0 > 0 && $0 <= 5000 ? $0 : nil } }
+
     static func text(_ value: Double) -> String {
         Format.number(value, digits: value == value.rounded() ? 0 : 1)
     }
 
     /// Wie `text`, aber ohne Tausenderpunkt, damit `parse` den Wert wieder lesen kann.
-    static func input(_ value: Double) -> String {
-        value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value).replacingOccurrences(of: ".", with: ",")
+    static func input(_ value: Double, digits: Int = 1) -> String {
+        if value == value.rounded() { return String(Int(value)) }
+        var text = String(format: "%.\(digits)f", value)
+        while text.hasSuffix("0") { text.removeLast() }
+        if text.hasSuffix(".") { text.removeLast() }
+        return text.replacingOccurrences(of: ".", with: ",")
     }
 }
 
@@ -134,6 +141,7 @@ struct TagebuchHinweis: Equatable {
 }
 
 private struct TagebuchHinweisModifier: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var hint: TagebuchHinweis?
 
     func body(content: Content) -> some View {
@@ -142,7 +150,7 @@ private struct TagebuchHinweisModifier: ViewModifier {
                 ZStack {
                     if let hint { capsule(hint) }
                 }
-                .animation(.smooth, value: hint)
+                .animation(reduceMotion ? nil : .smooth, value: hint)
                 .allowsHitTesting(false)
             }
             .sensoryFeedback(trigger: hint) { _, new in
@@ -166,7 +174,7 @@ private struct TagebuchHinweisModifier: ViewModifier {
             .background(Theme.nightRaised.opacity(0.9), in: RoundedRectangle(cornerRadius: Theme.Radius.card))
             .glassEffect(.regular.tint(Theme.cardStrong), in: .rect(cornerRadius: Theme.Radius.card))
             .padding(Theme.Space.l)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.move(edge: .bottom).combined(with: .opacity))
     }
 }
 

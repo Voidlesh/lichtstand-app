@@ -1,4 +1,5 @@
 import Charts
+import Combine
 import LichtstandKit
 import LichtstandUI
 import SwiftUI
@@ -34,6 +35,7 @@ enum HeuteText {
     static func loadWord(_ report: LoadReport?) -> String {
         guard let report else { return "keine Daten" }
         guard report.standing != .unknown else { return "noch unklar" }
+        if report.isLimitOnly { return report.targetPosition == .above ? "über der Grenze" : "im Rahmen" }
         return switch report.targetPosition { case .below: "unter Ziel"; case .within: "im Ziel"; case .above: "über Ziel" }
     }
 }
@@ -142,6 +144,29 @@ private struct CalendarSheet: View {
 }
 
 // MARK: Seitengerüst
+
+/// Meldet einen neuen Tag, auch wenn die App über Mitternacht offen bleibt oder im Hintergrund war.
+private struct NewDay: ViewModifier {
+    let action: (_ previous: DayKey) -> Void
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var known = DayKey.today
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: scenePhase) { _, phase in if phase == .active { check() } }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in check() }
+    }
+    private func check() {
+        let previous = known
+        guard previous != .today else { return }
+        known = .today
+        action(previous)
+    }
+}
+
+extension View {
+    func onNewDay(_ action: @escaping (_ previous: DayKey) -> Void) -> some View { modifier(NewDay(action: action)) }
+}
 
 /// Hinweis bei Ladefehlern; vorhandene Werte bleiben darunter sichtbar.
 struct LoadFailureNote: View {

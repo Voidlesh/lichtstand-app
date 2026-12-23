@@ -17,6 +17,7 @@ final class TrainingRunner {
         /// `nil`, wenn Apple Health das Training erst nach dem Entsperren der Uhr ablegt.
         var workoutID: UUID?
         var strength: StrengthSession?
+        var measuresDistance: Bool
         var canRate: Bool { workoutID != nil || strength != nil }
     }
 
@@ -26,6 +27,7 @@ final class TrainingRunner {
     private(set) var phase: Phase = .idle
     private(set) var isPaused = false
     private(set) var kind: WorkoutKind = .other
+    private var isIndoor = false
     private(set) var title = ""
     private(set) var started: Date?
     private(set) var reading = Reading()
@@ -56,6 +58,12 @@ final class TrainingRunner {
         if builder == nil, let started { return max(0, date.timeIntervalSince(started)) }
         #endif
         return builder?.elapsedTime(at: date) ?? 0
+    }
+
+    /// Ein gekoppeltes Ergometer liefert die Strecke auch drinnen.
+    var measuresDistance: Bool {
+        if kind.measuresDistance(isIndoor: isIndoor) { return true }
+        return kind.measuresDistance(isIndoor: false) && (reading.meters ?? 0) > 0
     }
 
     // MARK: Start
@@ -90,6 +98,7 @@ final class TrainingRunner {
         builder.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: session.workoutConfiguration)
         session.delegate = bridge; builder.delegate = bridge
         self.session = session; self.builder = builder
+        isIndoor = session.workoutConfiguration.locationType == .indoor
         endDate = nil; collectionEnded = false; isFinalizing = false
     }
 
@@ -202,7 +211,7 @@ final class TrainingRunner {
             do { try unsentFile.save(done.session) } catch { releaseStrength(effort: nil) }
             flow = done
         }
-        phase = .summary(Summary(kind: kind, title: title, seconds: seconds, reading: reading, workoutID: workoutID, strength: flow?.session))
+        phase = .summary(Summary(kind: kind, title: title, seconds: seconds, reading: reading, workoutID: workoutID, strength: flow?.session, measuresDistance: measuresDistance))
         clearDraft()
         play(.success)
     }
@@ -218,11 +227,16 @@ final class TrainingRunner {
         do { try unsentFile.save(nil) } catch { notice = "Eine Zwischendatei ließ sich nicht löschen: \(error.localizedDescription)" }
     }
 
-    /// Schließt die Zusammenfassung, mit oder ohne Anstrengung.
+    /// Schließt die Zusammenfassung, mit oder ohne Anstrengung. Ging die Krafteinheit schon vorher ohne Bewertung ab
+    /// (Uhr weggelegt), folgt die Bewertung einzeln.
     func close(effort: Double?) {
         guard case .summary(let summary) = phase else { return }
+        let wasReleased = unsentStrength == nil
         releaseStrength(effort: effort)
-        if let effort, let id = summary.workoutID { onEvent(.effort(workoutID: id, value: effort)) }
+        if let effort {
+            if wasReleased, let id = summary.strength?.id { onEvent(.strengthEffort(sessionID: id, value: effort)) }
+            if let id = summary.workoutID { onEvent(.effort(workoutID: id, value: effort)) }
+        }
         session = nil; builder = nil; flow = nil; started = nil; reading = Reading(); isPaused = false
         phase = .idle
         if effort != nil { play(.success) }
@@ -303,7 +317,7 @@ extension TrainingRunner {
         switch page {
         case .auswahl: started = nil; flow = nil
         case .pause: phase = .active; startRest(until: now.addingTimeInterval(105), from: now.addingTimeInterval(-75))
-        case .fertig, .anstrengung: phase = .summary(Summary(kind: kind, title: title, seconds: 1884, reading: reading, workoutID: UUID(), strength: flow?.session))
+        case .fertig, .anstrengung: phase = .summary(Summary(kind: kind, title: title, seconds: 1884, reading: reading, workoutID: UUID(), strength: flow?.session, measuresDistance: measuresDistance))
         case .lauf, .steuerung, .satz, .uebungen: phase = .active
         }
     }

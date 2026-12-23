@@ -70,11 +70,10 @@ enum Metric: String, CaseIterable {
     }
     func text(_ snapshot: Snapshot?) -> String { value(snapshot).map { "\(Int($0.rounded()))" } ?? "–" }
     func spoken(_ snapshot: Snapshot?) -> String { value(snapshot).map { "\(Int($0.rounded())) von 100" } ?? "keine Daten" }
+    /// Name mit dem Hinweis auf den Demo-Modus.
+    func label(_ snapshot: Snapshot?) -> String { snapshot?.isDemo == true ? "\(name) (Beispiel)" : name }
     /// Zielbereich, nur bei der Belastung.
-    func target(_ snapshot: Snapshot?) -> ClosedRange<Double>? {
-        guard self == .load, let low = snapshot?.targetLow, let high = snapshot?.targetHigh, low <= high else { return nil }
-        return low...high
-    }
+    func target(_ snapshot: Snapshot?) -> LoadTarget? { self == .load ? snapshot?.target : nil }
 }
 
 /// Bogenfenster ohne Bewegung. Der Inhalt bekommt seine Farbe je nach Füllkante; in einfarbigen Darstellungen wird
@@ -93,7 +92,7 @@ struct StillWindow<Content: View>: View {
                 ArchShape().fill(Theme.cardStrong)
                 light.frame(height: geo.size.height * level).widgetAccentable()
                 if let target {
-                    mark.offset(y: -geo.size.height * target.lowerBound / 100)
+                    if target.lowerBound > 0 { mark.offset(y: -geo.size.height * target.lowerBound / 100) }
                     mark.offset(y: -geo.size.height * target.upperBound / 100)
                 }
                 if mode == .fullColor { TwoTone(level: level, content: content) }
@@ -122,17 +121,31 @@ struct MetricWindow: View {
     var showsSymbol = false
 
     var body: some View {
-        StillWindow(fraction: metric.value(snapshot).map { $0 / 100 }, color: metric.color, target: metric.target(snapshot)) { tone in
+        StillWindow(fraction: metric.value(snapshot).map { $0 / 100 }, color: metric.color, target: metric.target(snapshot)?.range) { tone in
             VStack(spacing: 0) {
                 Text(metric.text(snapshot)).font(.figure(size)).lineLimit(1).minimumScaleFactor(0.5)
-                if showsSymbol { Image(systemName: metric.symbol).font(.system(size: size * 0.45)) }
+                // Rund ist nur Platz für eines von beiden, und Beispieldaten müssen erkennbar sein.
+                if showsSymbol {
+                    if snapshot?.isDemo == true { Text("Bsp.").font(.system(size: size * 0.45, weight: .semibold)) }
+                    else { Image(systemName: metric.symbol).font(.system(size: size * 0.45)) }
+                }
             }
             .foregroundStyle(tone)
             .padding(.horizontal, 2)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(metric.name)
+        .accessibilityLabel(metric.label(snapshot))
         .accessibilityValue(metric.spoken(snapshot))
+    }
+}
+
+/// Zeile unter den Werten, solange der Demo-Modus an ist.
+struct DemoLine: View {
+    let snapshot: Snapshot?
+    var body: some View {
+        if snapshot?.isDemo == true {
+            Text("Beispieldaten").font(.system(size: 10)).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
+        }
     }
 }
 

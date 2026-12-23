@@ -31,6 +31,17 @@ import Testing
         #expect(PlanMatching.completedUnits([core, strength], workouts: [workout(.strength)]) == [strength.id])
     }
 
+    @Test func ballsportZaehltFuereinander() {
+        func other(_ title: String) -> Workout { var w = workout(.other); w.title = title; return w }
+        let handball = unit(.handball), football = unit(.football), volleyball = PlannedWorkout(weekday: 1, title: "Volleyball im Verein", kind: .other)
+        #expect(PlanMatching.completedUnits([handball], workouts: [workout(.football)]) == [handball.id])
+        #expect(PlanMatching.completedUnits([football], workouts: [other("Basketball")]) == [football.id])
+        #expect(PlanMatching.completedUnits([volleyball], workouts: [workout(.handball)]) == [volleyball.id])
+        // Genaue Art geht vor, andere Sportarten zählen nicht.
+        #expect(PlanMatching.completedUnits([handball, football], workouts: [workout(.football)]) == [football.id])
+        #expect(PlanMatching.completedUnits([football], workouts: [other("Klettern"), workout(.tennis), workout(.running)]) == [])
+    }
+
     @Test func ganzerPlanNutztDenRichtigenTag() {
         let monday = lastDay.adding(1 - lastDay.weekday), a = unit(.running, weekday: 1), b = unit(.running, weekday: 3), later = unit(.running, weekday: 3)
         let plan = TrainingPlan(name: "Test", start: monday, weeks: [[a, b], [later]], status: .active)

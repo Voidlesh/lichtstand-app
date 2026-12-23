@@ -67,6 +67,9 @@ extension WorkoutKind {
         }
     }
     init(healthType: HKWorkoutActivityType) { self = WorkoutKind.allCases.first { $0.healthType == healthType } ?? .other }
-    /// Sportarten, bei denen die Uhr eine Strecke misst.
-    var hasDistance: Bool { [.running, .cycling, .walking, .hiking, .rowing].contains(self) }
+    /// Ob die Uhr eine Strecke messen kann: draußen überall dort, wo man vorankommt, drinnen nur beim Laufen und Gehen (Laufband).
+    func measuresDistance(isIndoor: Bool) -> Bool {
+        let onFoot: [WorkoutKind] = [.running, .walking, .hiking], outdoors: [WorkoutKind] = [.cycling, .rowing]
+        return onFoot.contains(self) || (!isIndoor && outdoors.contains(self))
+    }
 }

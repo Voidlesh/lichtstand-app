@@ -5,11 +5,12 @@ import SwiftUI
 /// Fensterbank mit Jahresmarken: Kalenderalter und biologisches Alter stehen als zwei Bögen darauf, dazwischen fällt Licht.
 struct AltersSims: View {
     let chronological: Double, biological: Double
-    private let reach = 10.0
+    /// So weit kann das Ergebnis höchstens abweichen: 10 Jahre jünger, 15 Jahre älter (`docs/BERECHNUNG.md`).
+    private let youngerReach = 10.0, olderReach = 15.0
     private let sillTop: CGFloat = 112
 
-    private var low: Double { chronological - reach }
-    private var high: Double { chronological + reach }
+    private var low: Double { chronological - youngerReach }
+    private var high: Double { chronological + olderReach }
     private var shownBiological: Double { min(max(biological, low), high) }
     private var isYounger: Bool { biological <= chronological }
     private var light: Color { abs(biological - chronological) < 0.5 ? Theme.recovery : (isYounger ? Theme.good : Theme.attention) }

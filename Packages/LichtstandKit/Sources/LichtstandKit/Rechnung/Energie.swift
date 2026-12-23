@@ -31,7 +31,6 @@ enum EnergyModel {
 
     static func run(_ days: inout [DayContext], now: Date) {
         var energy = 50.0, hasSleep = false
-        var pending = (charged: 0.0, drained: 0.0, isOpen: false)
         var recentStress: [Double] = []
 
         for i in days.indices {
@@ -39,15 +38,15 @@ enum EnergyModel {
             if i > 0 {
                 // Tage ohne jede Messung: Die Reserve nähert sich der Mitte, halbiert den Abstand je Tag.
                 let gap = day.number - days[i - 1].number - 1
-                if gap > 0 { energy = 50 + (energy - 50) * pow(0.5, Double(gap)); pending = (0, 0, false) }
+                if gap > 0 { energy = 50 + (energy - 50) * pow(0.5, Double(gap)) }
             }
             let next = i + 1 < days.count && days[i + 1].number == day.number + 1 ? days[i + 1] : nil
             hasSleep = hasSleep || day.night != nil
             let typicalStress = Maths.mean(recentStress) ?? 35
 
             let phases = phases(of: day, index: i, next: next)
-            var totals = pending.isOpen ? (pending.charged, pending.drained) : (0.0, 0.0)
-            pending = (0, 0, false)
+            let start = energy
+            var charged = 0.0, drained = 0.0
             var curve: [Sample] = [], atWake: Double?
             for b in 0..<day.binCount {
                 let from = day.start.addingTimeInterval(Double(b) * DayContext.binSeconds)
@@ -55,12 +54,10 @@ enum EnergyModel {
                 if b % 2 == 0 { curve.append(Sample(from, energy)) }
                 let hours = min(day.limit.timeIntervalSince(from), DayContext.binSeconds) / 3600
                 let before = energy
-                var belongsToNext = false
                 switch phases[b] {
                 case .main(let owner):
                     let r = days[owner].report
                     energy = asleep(energy, hours: hours, quality: quality(sleep: r.sleep?.score, recovery: r.recovery?.score))
-                    belongsToNext = owner != i
                 case .nap: energy = asleep(energy, hours: hours, quality: 0.9)
                 case .assumed: energy = asleep(energy, hours: hours, quality: 0.8)
                 case .awake:
@@ -68,11 +65,7 @@ enum EnergyModel {
                     energy = awake(energy, hours: hours, stress: stress ?? typicalStress, load: day.load.map { b < $0.bins.count ? $0.bins[b] : 0 } ?? 0)
                 }
                 let change = energy - before
-                if belongsToNext || pending.isOpen {
-                    pending = (pending.charged + max(0, change), pending.drained + max(0, -change), true)
-                } else {
-                    totals = (totals.0 + max(0, change), totals.1 + max(0, -change))
-                }
+                charged += max(0, change); drained += max(0, -change)
                 switch phases[b] {
                 case .main(let owner) where owner == i: atWake = energy
                 case .assumed: atWake = energy
@@ -86,7 +79,7 @@ enum EnergyModel {
             guard hasSleep, measured else { continue }
             let isToday = now >= day.start && now < day.end
             let forecast = isToday ? forecast(from: energy, day: day, stress: Maths.mean(recentStress) ?? 35) : []
-            days[i].report.energy = EnergyReport(current: energy, atWake: atWake ?? curve.first?.value ?? energy, charged: totals.0, drained: totals.1,
+            days[i].report.energy = EnergyReport(current: energy, start: start, atWake: atWake ?? start, charged: charged, drained: drained,
                                                  headline: headline(energy, isToday: isToday, hasNight: day.night != nil), curve: curve, forecast: forecast)
         }
     }

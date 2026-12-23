@@ -12,21 +12,27 @@ enum Briefings {
             list.append(Briefing(id: "\(day.key)-\(topic.rawValue)", topic: topic, title: title, text: text, date: date))
         }
 
-        let unusual = r.vitals.filter { $0.standing == .attention && $0.kind != .sleepDuration }
+        let unusual = r.unusualVitals
         if !unusual.isEmpty {
             let names = unusual.compactMap(describe)
             add(.vitals, unusual.count == 1 ? "Ein Wert ist ungewöhnlich" : "\(unusual.count) Werte sind ungewöhnlich",
                 "\(names.joined(separator: ", ")). \(unusual.count > 1 ? "Mehrere Abweichungen zugleich sprechen für einen ruhigen Tag. " : "Eine einzelne Nacht sagt noch wenig. ")\(medicalNote)", at: morning)
         }
 
+        // Eine Überlastung gehört nach vorn, sonst fällt sie an vollen Tagen aus den vier Hinweisen heraus.
+        if let training, let ratio = training.ratio, training.phase == .overreaching {
+            add(.training, training.headline, "Deine letzten 7 Tage liegen beim \(Text.number(ratio, 1))-Fachen deiner Gewohnheit. In manchen Studien ging ein so schneller Anstieg mit mehr Verletzungen einher. Ein paar leichtere Tage sind die vorsichtige Wahl.", at: day.limit)
+        }
+
         if let recovery = r.recovery {
+            let limit = r.load.flatMap { $0.isLimitOnly ? Text.number($0.targetHigh) : nil }
             let range = r.load.map { "\(Text.number($0.targetLow)) bis \(Text.number($0.targetHigh))" }
             let hrv = recovery.parts.first { $0.id == "hrv" }.map { " Deine Herzfrequenzvariabilität lag bei \($0.valueText)\($0.comparison.map { ", \($0)" } ?? "")." } ?? ""
-            let advice: String
-            switch recovery.standing {
-            case .good: advice = range.map { " Heute passt ein Belastungsziel von \($0)." } ?? ""
-            case .okay: advice = range.map { " Ein mittlerer Tag mit \($0) Belastung passt gut." } ?? ""
-            default: advice = range.map { " Bleib heute eher bei \($0) Belastung und geh früh schlafen." } ?? ""
+            var advice = ""
+            if let limit {
+                advice = " Belaste dich heute höchstens bis \(limit)" + (recovery.standing == .attention ? " und geh früh schlafen." : ", weil mehrere Werte ungewöhnlich sind.")
+            } else if let range {
+                advice = recovery.standing == .good ? " Heute passt ein Belastungsziel von \(range)." : " Ein mittlerer Tag mit \(range) Belastung passt gut."
             }
             add(.recovery, recovery.headline, "Deine Erholung liegt bei \(Text.number(recovery.score)) von 100.\(hrv)\(isToday ? advice : "")", at: morning)
         }
@@ -46,8 +52,8 @@ enum Briefings {
         if let open = day.load?.unrated.first {
             add(.load, "Anstrengung fehlt", "Für „\(open.title ?? open.kind.name)“ (\(Text.duration(open.minutes))) gibt es keinen Puls. Trag ein, wie anstrengend es war, dann zählt das Training zu deiner Belastung.", at: open.end)
         } else if let load = r.load, load.score.rounded() > load.targetHigh.rounded() {
-            add(.load, load.headline, "Deine Belastung liegt bei \(Text.number(load.score)), dein Bereich endet bei \(Text.number(load.targetHigh)).\(load.standing == .attention ? " Plane danach Erholung ein." : "")", at: day.limit)
-        } else if let load = r.load, load.score.rounded() >= load.targetLow.rounded() {
+            add(.load, load.headline, "Deine Belastung liegt bei \(Text.number(load.score)), \(load.isLimitOnly ? "die Obergrenze war" : "dein Bereich endet bei") \(Text.number(load.targetHigh)).\(load.standing == .attention ? " Plane danach Erholung ein." : "")", at: day.limit)
+        } else if let load = r.load, !load.isLimitOnly, load.score.rounded() >= load.targetLow.rounded() {
             add(.load, load.headline, "Deine Belastung liegt bei \(Text.number(load.score)) und damit im Bereich von \(Text.number(load.targetLow)) bis \(Text.number(load.targetHigh)).", at: day.limit)
         }
 
@@ -55,9 +61,8 @@ enum Briefings {
             add(.stress, stress.headline, "Dein Stresswert lag im Schnitt bei \(Text.number(stress.average)), davon \(Text.duration(stress.minutesHigh)) im hohen Bereich.\(isToday ? " Ein paar ruhige Minuten mit langsamer Atmung können helfen." : "")", at: stress.updated ?? day.limit)
         }
 
-        if let training, let ratio = training.ratio, training.phase == .overreaching || training.phase == .building {
-            let text = "Deine letzten 7 Tage liegen beim \(Text.number(ratio, 1))-Fachen deiner Gewohnheit."
-            add(.training, training.headline, text + (training.phase == .overreaching ? " Ein oder zwei leichte Tage bringen dich zurück in den üblichen Bereich." : " Das ist ein sinnvoller Aufbau."), at: day.limit)
+        if let training, let ratio = training.ratio, training.phase == .building {
+            add(.training, training.headline, "Deine letzten 7 Tage liegen beim \(Text.number(ratio, 1))-Fachen deiner Gewohnheit. Du steigerst dich, aber nicht sprunghaft.", at: day.limit)
         }
         if let insight {
             add(.journal, "Aus deinem Tagebuch", "\(insight.differenceText) Das ist ein Zusammenhang, kein Beweis für eine Ursache.", at: day.limit)

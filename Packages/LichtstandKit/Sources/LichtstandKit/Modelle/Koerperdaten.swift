@@ -13,9 +13,11 @@ public struct SleepSegment: Codable, Sendable, Hashable {
 
 public struct SleepSession: Codable, Sendable, Identifiable, Hashable {
     public var id: UUID, segments: [SleepSegment], isNap: Bool
+    /// Zeitzone, in der geschlafen wurde, z. B. „Europe/Berlin“. `nil` = nicht mitgeliefert, dann gilt die des Geräts.
+    public var timeZoneID: String?
     /// `segments` sind zeitlich sortiert und überlappen nicht.
-    public init(id: UUID = UUID(), segments: [SleepSegment], isNap: Bool = false) {
-        self.id = id; self.segments = segments.sorted { $0.start < $1.start }; self.isNap = isNap
+    public init(id: UUID = UUID(), segments: [SleepSegment], isNap: Bool = false, timeZoneID: String? = nil) {
+        self.id = id; self.segments = segments.sorted { $0.start < $1.start }; self.isNap = isNap; self.timeZoneID = timeZoneID
     }
     public var start: Date { segments.first?.start ?? .distantPast }
     public var end: Date { segments.last?.end ?? .distantPast }
@@ -23,6 +25,15 @@ public struct SleepSession: Codable, Sendable, Identifiable, Hashable {
     public var asleepMinutes: Double { segments.filter(\.stage.isAsleep).reduce(0) { $0 + $1.minutes } }
     public var inBedMinutes: Double { max(asleepMinutes, end.timeIntervalSince(start) / 60) }
     public var hasStages: Bool { segments.contains { $0.stage == .deep || $0.stage == .rem } }
+    /// Zeiten zwischen den Abschnitten, für die keine Quelle etwas aufgezeichnet hat, z. B. eine Pause mitten in der Nacht.
+    public var gaps: [(start: Date, end: Date)] {
+        zip(segments, segments.dropFirst()).filter { $1.start > $0.end }.map { (start: $0.end, end: $1.start) }
+    }
+    /// Kalender mit der Zeitzone, in der geschlafen wurde. Nach einer Reise bleibt 7 Uhr so 7 Uhr.
+    func local(_ calendar: Calendar) -> Calendar {
+        guard let zone = timeZoneID.flatMap(TimeZone.init(identifier:)) else { return calendar }
+        var result = calendar; result.timeZone = zone; return result
+    }
 }
 
 public struct Sample: Codable, Sendable, Hashable {
@@ -56,16 +67,19 @@ public struct Workout: Codable, Sendable, Identifiable, Hashable {
     public var strengthSessionID: UUID?
     /// In Lichtstand nachgetragen, nicht von einer Uhr gemessen.
     public var isManual: Bool
+    /// Durchschnittspuls laut Apple Health. Bei älteren Trainings der einzige Pulswert, ihr Verlauf wird nicht geladen.
+    public var recordedAverageHeartRate: Double?
 
     public init(id: UUID = UUID(), kind: WorkoutKind, start: Date, end: Date, title: String? = nil, energyKcal: Double? = nil,
                 distanceMeters: Double? = nil, heartRate: [Sample] = [], effort: Double? = nil, heartRateRecovery: Double? = nil,
-                strengthSessionID: UUID? = nil, isManual: Bool = false) {
+                strengthSessionID: UUID? = nil, isManual: Bool = false, recordedAverageHeartRate: Double? = nil) {
         self.id = id; self.kind = kind; self.start = start; self.end = end; self.title = title; self.energyKcal = energyKcal
         self.distanceMeters = distanceMeters; self.heartRate = heartRate; self.effort = effort
         self.heartRateRecovery = heartRateRecovery; self.strengthSessionID = strengthSessionID; self.isManual = isManual
+        self.recordedAverageHeartRate = recordedAverageHeartRate
     }
     public var minutes: Double { max(0, end.timeIntervalSince(start) / 60) }
-    public var averageHeartRate: Double? { heartRate.isEmpty ? nil : heartRate.map(\.value).reduce(0, +) / Double(heartRate.count) }
+    public var averageHeartRate: Double? { heartRate.isEmpty ? recordedAverageHeartRate : heartRate.map(\.value).reduce(0, +) / Double(heartRate.count) }
     public var maxHeartRate: Double? { heartRate.map(\.value).max() }
 }
 
@@ -101,6 +115,7 @@ public struct DayRecord: Codable, Sendable, Identifiable {
     public var leanMassKg: Double?
     public var systolic: Double?
     public var diastolic: Double?
+    public var bloodGlucose: Double?         // Tagesmittel in mg/dl
     public var waterMl: Double?
     public var caffeineMg: Double?
     /// Einzelne Koffein-Einträge in mg mit Uhrzeit; `nil` = nur die Tagessumme ist bekannt.
@@ -142,7 +157,7 @@ public struct UserProfile: Codable, Sendable, Equatable {
     public var waterGoalMl: Double = 2500
     public var kcalGoal: Double?             // nil = automatisch aus Verbrauch
     public var proteinPerKg: Double = 1.6
-    public var weightGoalKg: Double?
+    public var weightGoalKg: Double?         // nil = kein Gewichtsziel
     public init() {}
 
     public func age(on date: Date = Date(), calendar: Calendar = .current) -> Double? {

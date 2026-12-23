@@ -62,7 +62,7 @@ struct ProfilView: View {
                 }
             }
         } footer: {
-            Text("Automatisch geht Lichtstand von der Empfehlung für dein Alter aus und passt sie an deine längeren Nächte an. Zuschläge für Belastung und Schlafschuld kommen in beiden Fällen dazu.")
+            Text("Automatisch geht Lichtstand von der Empfehlung für dein Alter aus und passt sie an deine längeren Nächte an. Zuschläge für Belastung und Schlafdefizit kommen in beiden Fällen dazu.")
         }
         .listRowBackground(Theme.card)
     }

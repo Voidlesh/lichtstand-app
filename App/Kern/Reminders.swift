@@ -20,6 +20,14 @@ enum Reminders {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
     }
 
+    /// In den iOS-Einstellungen abgelehnt oder ausgeschaltet. Noch nie gefragt zählt nicht dazu.
+    static func isDenied() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+    }
+
+    /// Ohne ausgewertete Nacht gibt es noch keine Uhrzeit, zu der erinnert werden könnte.
+    static func knowsTimes(today: DayReport?) -> Bool { today?.sleep != nil || defaults.object(forKey: Key.bed) != nil }
+
     /// Plant alles neu. Beliebig oft aufrufbar: Jede Erinnerung hat je Tag eine feste Kennung.
     static func reschedule(settings: AppSettings, today: DayReport?) async {
         guard !settings.demoMode else { removePending(Kind.allCases); return }

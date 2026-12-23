@@ -109,7 +109,7 @@ enum HealthTypes {
             .respiratoryRate, .oxygenSaturation, .appleSleepingWristTemperature,
             .stepCount, .distanceWalkingRunning, .distanceCycling, .distanceSwimming, .distanceRowing, .walkingSpeed,
             .activeEnergyBurned, .basalEnergyBurned, .appleExerciseTime, .timeInDaylight,
-            .bodyMass, .bodyFatPercentage, .leanBodyMass, .bloodPressureSystolic, .bloodPressureDiastolic,
+            .bodyMass, .bodyFatPercentage, .leanBodyMass, .bloodPressureSystolic, .bloodPressureDiastolic, .bloodGlucose,
             .dietaryWater, .dietaryCaffeine, .workoutEffortScore, .estimatedWorkoutEffortScore,
         ]
         var types: Set<HKObjectType> = [HKCategoryType(.sleepAnalysis), HKCategoryType(.appleStandHour), HKObjectType.workoutType()]

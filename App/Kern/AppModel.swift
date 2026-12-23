@@ -16,7 +16,9 @@ final class AppModel {
     /// Letzter Fehler beim Speichern oder Schreiben nach Apple Health; die Oberfläche zeigt ihn als Hinweis.
     var notice: String?
 
-    private(set) var data = UserCollections()
+    /// Eigene Daten und Beispieldaten, streng getrennt. Gespeichert werden nur die eigenen.
+    private(set) var userData = UserData()
+    var data: UserCollections { userData.shown }
     private(set) var records: [DayKey: DayRecord] = [:]
     private(set) var output = EngineOutput()
     var selectedDay = DayKey.today
@@ -24,10 +26,12 @@ final class AppModel {
     @ObservationIgnored let health: HealthGateway
     @ObservationIgnored private let store: LocalStore
     @ObservationIgnored private var computeTask: Task<Void, Never>?
-    @ObservationIgnored private var healthRecords: [DayKey: DayRecord] = [:]
-    /// Stand auf der Festplatte. Im Demo-Modus wird `data` aus Beispieldaten gefüllt und nur `settings` gesichert.
-    @ObservationIgnored private var disk = UserCollections()
-    @ObservationIgnored private var demoLoadedFor: DayKey?
+    /// Messwerte aus Apple Health oder, im Demo-Modus, aus dem Beispiel; ohne die eigenen Einträge.
+    @ObservationIgnored private var cache = RecordCache()
+    @ObservationIgnored private var isLoaded = false
+    @ObservationIgnored private var isStarting = false
+    /// Nummer der letzten Speicherung, damit eine ältere keine neuere überholt.
+    @ObservationIgnored private var saveNumber = 0
     @ObservationIgnored private var observer: Task<Void, Never>?
     @ObservationIgnored private var refreshAgain = false
     /// Verweigerte Schreibrechte einmal je App-Start melden, nicht bei jedem Glas Wasser.
@@ -56,16 +60,24 @@ final class AppModel {
 
     // MARK: Laden
 
+    /// Beliebig oft aufrufbar: Im Hintergrund geweckt und später geöffnet startet die App im selben Prozess zweimal.
     func start() async {
+        guard !isStarting else { return }
+        guard !isLoaded else { await refresh(); return }
+        isStarting = true; defer { isStarting = false }
         #if DEBUG
-        if Pruefansicht.isFresh { try? await store.erase() }
+        if Pruefansicht.isFresh { saveNumber += 1; try? await store.erase(number: saveNumber) }
         #endif
-        do { disk = try await store.load(); data = disk }
-        catch let problem as LocalStore.LoadProblem { disk = problem.collections; data = disk; notice = problem.localizedDescription }
+        do { userData = UserData(own: try await store.load()); isLoaded = true }
+        catch let problem as LocalStore.LoadProblem {
+            // Gesperrte Dateien liest der nächste Start noch einmal.
+            userData = UserData(own: problem.collections); isLoaded = problem.locked.isEmpty; notice = problem.localizedDescription
+        }
         catch { notice = "Gespeicherte Einträge konnten nicht gelesen werden: \(error.localizedDescription)" }
         #if DEBUG
-        if Pruefansicht.current != nil { data.settings.onboardingDone = true; data.settings.demoMode = true; disk.settings = data.settings }
+        if Pruefansicht.current != nil { userData.change(\.settings) { $0.onboardingDone = true; $0.demoMode = true } }
         #endif
+        forgetValues()
         connectWatch()
         await refresh()
         observeHealth()
@@ -96,46 +108,63 @@ final class AppModel {
     }
 
     private func load() async {
-        if data.settings.demoMode {
+        var ticket = cache.ticket
+        if userData.isDemo {
             needsHealthAccess = false
-            if demoLoadedFor != .today { await loadDemo() }
+            if userData.needsSample(for: .today) {
+                let day = DayKey.today
+                let demo = await Task.detached(priority: .userInitiated) { DemoData.make() }.value
+                guard accept(demo.input.records, for: ticket) else { return }
+                userData.show(sample: UserCollections(demo: demo), for: day)
+            }
             await compute()
         } else if data.settings.onboardingDone {
-            needsHealthAccess = await health.needsAuthorization()
+            let needsAccess = await health.needsAuthorization()
+            guard cache.isCurrent(ticket) else { return }
+            needsHealthAccess = needsAccess
             await handOverLocalValues()
+            guard cache.isCurrent(ticket) else { return }
+            ticket = cache.ticket
             do {
                 // Ohne Zugriff kommt ein leeres Ergebnis: Dann zählen nur die eigenen Einträge.
-                healthRecords = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile)
+                let loaded = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile)
+                guard accept(loaded, for: ticket) else { return }
                 await compute()
-            } catch { phase = .failed(error.localizedDescription); return }
+            } catch {
+                if cache.isCurrent(ticket) { phase = .failed(error.localizedDescription) }
+                return
+            }
         }
+        guard cache.isCurrent(ticket) else { return }
         lastRefresh = Date(); phase = .ready
         await Reminders.reschedule(settings: data.settings, today: today)
     }
 
-    private func loadDemo() async {
-        let demo = await Task.detached(priority: .userInitiated) { DemoData.make() }.value
-        healthRecords = demo.input.records
-        var sample = UserCollections()
-        sample.settings = disk.settings; sample.profile = demo.input.profile; sample.tags = demo.input.tags
-        sample.journal = demo.input.journal; sample.meals = demo.input.meals; sample.sessions = demo.input.strength
-        sample.routines = demo.routines; sample.plans = [demo.plan]
-        data = sample; demoLoadedFor = .today
+    /// Übernimmt ein Ladeergebnis. Kam währenddessen ein Eintrag dazu, bleibt die Anzeige, wie sie ist, und es wird neu geladen.
+    private func accept(_ loaded: [DayKey: DayRecord], for ticket: RecordCache.Ticket) -> Bool {
+        switch cache.take(loaded, for: ticket) {
+        case .taken: return true
+        case .outdated: refreshAgain = true; return false
+        case .foreign: return false
+        }
+    }
+
+    /// Andere Herkunft der Daten: verwirft alle Werte und alles, was gerade noch lädt oder rechnet.
+    private func forgetValues() {
+        computeTask?.cancel(); computeRun += 1
+        cache.reset(); demoDrinks = []
+        records = [:]; output = EngineOutput()
     }
 
     private func compute() async {
         computeRun += 1
         let run = computeRun
-        var merged = healthRecords
+        var merged = cache.records
         for workout in data.manualWorkouts {
             let day = DayKey(workout.start)
             merged[day, default: DayRecord(day: day)].workouts.append(workout)
         }
-        for value in data.localValues {
-            let day = DayKey(value.date)
-            if let drink = value.drink { merged[day, default: DayRecord(day: day)].add(drink, value.amount, at: value.date) }
-            else { merged[day, default: DayRecord(day: day)].weightKg = value.amount }
-        }
+        for value in data.localValues { merged.add(value) }
         for (day, var record) in merged {
             for i in record.workouts.indices { if let effort = data.efforts[record.workouts[i].id] { record.workouts[i].effort = effort } }
             record.workouts.sort { $0.start < $1.start }
@@ -144,11 +173,11 @@ final class AppModel {
         let input = EngineInput(
             records: merged, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
             journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises)
-        let now = data.settings.demoMode ? DemoData.clock() : Date()
+        let isDemo = userData.isDemo, now = isDemo ? DemoData.clock() : Date()
         let result = await Task.detached(priority: .userInitiated) { Engine.run(input, now: now) }.value
         guard run == computeRun else { return }
         records = merged; output = result
-        let snapshot = Snapshot(output: result, day: .today, record: merged[.today], profile: input.profile, now: now)
+        let snapshot = Snapshot(output: result, day: .today, record: merged[.today], profile: input.profile, now: now, isDemo: isDemo)
         SnapshotPublisher.publish(snapshot, routines: data.routines, exercises: exercises,
                                   maxHeartRate: HeartZones.maxHeartRate(profile: input.profile, workouts: allWorkouts, on: now))
     }
@@ -165,13 +194,17 @@ final class AppModel {
 
     /// Einziger Weg, eigene Daten zu ändern: ändern, sichern, neu rechnen.
     func update<Value>(_ path: WritableKeyPath<UserCollections, Value>, recompute: Bool = true, _ change: (inout Value) -> Void) {
-        change(&data[keyPath: path])
-        if data.settings.demoMode { disk.settings = data.settings } else { disk = data }
-        let copy = disk
-        Task {
-            do { try await store.save(copy) } catch { notice = "Speichern fehlgeschlagen: \(error.localizedDescription)" }
-        }
+        userData.change(path, change)
+        save()
         if recompute { scheduleCompute() }
+    }
+
+    private func save() {
+        saveNumber += 1
+        let copy = userData, number = saveNumber
+        Task {
+            do { try await store.save(copy, number: number) } catch { notice = "Speichern fehlgeschlagen: \(error.localizedDescription)" }
+        }
     }
 
     // MARK: Eintragen
@@ -183,33 +216,40 @@ final class AppModel {
         }
     }
 
-    func addWater(_ ml: Double, at date: Date = Date()) async { await add(.water, ml, at: date) }
-    func addCaffeine(_ mg: Double, at date: Date = Date()) async { await add(.caffeine, mg, at: date) }
-    func addWeight(_ kg: Double, at date: Date = Date()) async {
-        if await wroteToHealth({ try await $0.saveWeight(kg, at: date) }) { healthRecords[DayKey(date), default: DayRecord(day: DayKey(date))].weightKg = kg }
-        else { keep(.weight, kg, at: date) }
+    func addWater(_ ml: Double, at date: Date = Date()) async { await enter(LocalValue(kind: .water, amount: ml, date: date)) }
+    func addCaffeine(_ mg: Double, at date: Date = Date()) async { await enter(LocalValue(kind: .caffeine, amount: mg, date: date)) }
+    func addWeight(_ kg: Double, at date: Date = Date()) async { await enter(LocalValue(kind: .weight, amount: kg, date: date)) }
+
+    /// Schreibt nach Apple Health, im Demo-Modus nur ins Beispiel. Nimmt Health den Wert nicht an, bleibt er in der App.
+    /// Einen Hinweis gibt es nur, wenn etwas schiefging, nicht wenn nie nach Zugriff gefragt wurde.
+    private func enter(_ value: LocalValue) async {
+        var isWritten = true, problem: Error?
+        let ticket = cache.beginWrite()
+        if userData.isDemo {
+            if let drink = value.drink { demoDrinks.append((drink, value.amount, value.date)) }
+        } else {
+            do { try await write(value) }
+            catch HealthProblem.notAsked { isWritten = false }
+            catch { isWritten = false; problem = error }
+        }
+        if isWritten { cache.endWrite(ticket) { $0.add(value) } } else { cache.endWrite(ticket, nil); userData.keep(value); save() }
         await compute()
+        if let problem { reportUnsynced("Der Eintrag", problem) }      // zuletzt, damit das offene Blatt ihn gleich abholt
     }
 
-    private func add(_ drink: Drink, _ amount: Double, at date: Date) async {
-        if data.settings.demoMode { demoDrinks.append((drink, amount, date)) }
-        if await wroteToHealth({ try await $0.save(drink, amount, at: date) }) { healthRecords[DayKey(date), default: DayRecord(day: DayKey(date))].add(drink, amount, at: date) }
-        else { keep(drink == .water ? .water : .caffeine, amount, at: date) }
-        await compute()
-    }
-
-    private func keep(_ kind: LocalValue.Kind, _ amount: Double, at date: Date) {
-        update(\.localValues, recompute: false) { $0.append(LocalValue(kind: kind, amount: amount, date: date)) }
+    private func write(_ value: LocalValue) async throws {
+        if let drink = value.drink { try await health.save(drink, value.amount, at: value.date) }
+        else { try await health.saveWeight(value.amount, at: value.date) }
     }
 
     /// Reicht Werte nach, die bisher nur in der App liegen. Was Apple Health nicht annimmt, bleibt hier.
     private func handOverLocalValues() async {
         for value in data.localValues {
-            do {
-                if let drink = value.drink { try await health.save(drink, value.amount, at: value.date) }
-                else { try await health.saveWeight(value.amount, at: value.date) }
-            } catch { continue }
-            update(\.localValues, recompute: false) { $0.removeAll { $0.id == value.id } }
+            let ticket = cache.beginWrite()
+            do { try await write(value) } catch { cache.endWrite(ticket, nil); continue }
+            cache.endWrite(ticket) { $0.add(value) }
+            userData.handedOver(value.id); save()
+            guard cache.isCurrent(ticket) else { return }
         }
     }
 
@@ -217,30 +257,27 @@ final class AppModel {
     @discardableResult
     func removeLast(_ drink: Drink, on day: DayKey) async -> Double? {
         let removed: Sample?
-        if data.settings.demoMode {
+        let ticket = cache.beginWrite()
+        if userData.isDemo {
             let index = demoDrinks.lastIndex { $0.drink == drink && DayKey($0.date) == day }
             removed = index.map { let entry = demoDrinks.remove(at: $0); return Sample(entry.date, entry.amount) }
         } else if let local = data.localValues.filter({ $0.drink == drink && DayKey($0.date) == day }).max(by: { $0.date < $1.date }) {
+            cache.endWrite(ticket, nil)
             update(\.localValues, recompute: false) { $0.removeAll { $0.id == local.id } }
             await compute()
             return local.amount
         } else {
             do { removed = try await health.deleteLast(drink, from: day.start(), to: day.adding(1).start()) }
-            catch { notice = "Der Eintrag ließ sich nicht löschen: \(error.localizedDescription)"; return nil }
+            catch { cache.endWrite(ticket, nil); notice = "Der Eintrag ließ sich nicht löschen: \(error.localizedDescription)"; return nil }
         }
-        guard let removed else { notice = "An diesem Tag gibt es keinen \(drink.title)-Eintrag aus Lichtstand. Einträge anderer Apps löschst du in Apple Health."; return nil }
-        healthRecords[day]?.remove(drink, removed)
+        guard let removed else {
+            cache.endWrite(ticket, nil)
+            notice = "An diesem Tag gibt es keinen \(drink.title)-Eintrag aus Lichtstand. Einträge anderer Apps löschst du in Apple Health."
+            return nil
+        }
+        cache.endWrite(ticket) { $0[day]?.remove(drink, removed) }
         await compute()
         return removed.value
-    }
-
-    /// Schreibt nach Apple Health; im Demo-Modus nicht. `false`: Der Wert muss in der App bleiben.
-    /// Einen Hinweis gibt es nur, wenn etwas schiefging, nicht wenn nie nach Zugriff gefragt wurde.
-    private func wroteToHealth(_ write: (HealthGateway) async throws -> Void) async -> Bool {
-        guard !data.settings.demoMode else { return true }
-        do { try await write(health); return true }
-        catch HealthProblem.notAsked { return false }
-        catch { reportUnsynced("Der Eintrag", error); return false }
     }
 
     private func reportUnsynced(_ what: String, _ error: Error) {
@@ -253,13 +290,13 @@ final class AppModel {
 
     func addMeal(_ meal: MealEntry) {
         update(\.meals) { $0.append(meal) }
-        update(\.foods, recompute: false) { $0.removeAll { $0.id == meal.food.id }; $0.insert(meal.food, at: 0); $0 = Array($0.prefix(200)) }
-        guard !data.settings.demoMode else { return }
+        update(\.foods, recompute: false) { $0.use(meal.food) }
+        guard !userData.isDemo else { return }
         Task { do { try await health.saveMeal(meal) } catch { reportUnsynced("Die Mahlzeit", error) } }
     }
     func deleteMeal(_ meal: MealEntry) {
         update(\.meals) { $0.removeAll { $0.id == meal.id } }
-        guard !data.settings.demoMode else { return }
+        guard !userData.isDemo else { return }
         Task { try? await health.deleteMeal(meal.id) }
     }
 
@@ -273,27 +310,34 @@ final class AppModel {
     func finishSession(_ session: StrengthSession) async {
         var done = session; if done.end == nil { done.end = Date() }
         update(\.sessions) { list in list.removeAll { $0.id == done.id }; list.append(done) }
-        guard !data.settings.demoMode else { return }
+        guard !userData.isDemo else { return }
         do { try await health.saveStrengthSession(done, bodyWeightKg: records.values.sorted { $0.day > $1.day }.lazy.compactMap(\.weightKg).first) }
         catch { reportUnsynced("Das Training", error) }
         await refresh()
     }
 
+    /// Sichert zuerst das eigene Profil, damit es nach den Beispieldaten schon da ist.
     func finishOnboarding(profile: UserProfile, demo: Bool) async {
-        if !demo { update(\.profile, recompute: false) { $0 = profile } }
+        update(\.profile, recompute: false) { $0 = profile }
         update(\.settings, recompute: false) { $0.onboardingDone = true; $0.demoMode = demo }
+        if demo { phase = .loading }
         await refresh()
     }
     func setDemoMode(_ on: Bool) async {
         update(\.settings, recompute: false) { $0.demoMode = on }
-        if !on { data = disk }
-        demoLoadedFor = nil; demoDrinks = []
-        healthRecords = [:]; records = [:]; output = EngineOutput(); phase = .loading
+        forgetValues(); phase = .loading
         await refresh()
         if !on { connectWatch() }      // liefert nach, was die Uhr im Demo-Modus geschickt hat
     }
     func eraseAll() async {
-        do { try await store.erase(); data = UserCollections(); disk = data; demoLoadedFor = nil; healthRecords = [:]; records = [:]; output = EngineOutput(); needsHealthAccess = false; phase = .ready }
-        catch { notice = "Löschen fehlgeschlagen: \(error.localizedDescription)" }
+        let before = userData
+        userData = UserData(); forgetValues(); needsHealthAccess = false; phase = .ready
+        saveNumber += 1
+        do { try await store.erase(number: saveNumber) }
+        catch {
+            userData = before; save()
+            await refresh()
+            notice = "Löschen fehlgeschlagen: \(error.localizedDescription)"
+        }
     }
 }

@@ -34,7 +34,7 @@
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Lichtstand liest Schlaf, Puls, HRV, Atmung, Trainings und Aktivität, um deine Tageswerte auf dem Gerät zu berechnen.</string>
+	<string>Lichtstand liest Schlaf, Puls, Herzfrequenzvariabilität, Atmung, Blutsauerstoff, Temperatur am Handgelenk, Blutdruck, Blutzucker, Gewicht, Körperfett, Magermasse, Ausdauer (VO₂max), Trainings samt Anstrengung, Bewegung, Energieverbrauch, Stehstunden, Tageslicht, Wasser und Koffein. Daraus berechnet die App deine Tageswerte auf dem Gerät.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Lichtstand speichert Trainings, Wasser, Koffein, Ernährung und Gewicht, die du hier einträgst, in Apple Health.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
@@ -47,6 +47,8 @@
 	<array>
 		<string>fetch</string>
 	</array>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UIApplicationSceneManifest</key>
@@ -55,6 +57,6 @@
 		<false/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Mit der Kamera liest Lichtstand Strichcodes von Lebensmitteln. Es werden keine Bilder gespeichert.</string>
+	<string>Mit der Kamera liest Lichtstand Strichcodes von Lebensmitteln und fotografiert dein Essen, wenn du das willst. Es werden keine Bilder gespeichert. Ein Foto geht nur mit deiner Zustimmung zum Schätzen an Anthropic.</string>
 </dict>
 </plist>

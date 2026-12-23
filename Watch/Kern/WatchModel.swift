@@ -28,6 +28,8 @@ final class WatchModel {
     @ObservationIgnored private let health = HealthGateway()
 
     var snapshot: Snapshot? { state?.snapshot }
+    /// Das iPhone zeigt Beispieldaten. Wasser zählt dann nur auf der Uhr mit, Trainings bleiben echt.
+    var isDemo: Bool { snapshot?.isDemo ?? false }
     var isStale: Bool { snapshot.map { $0.day != today } ?? false }
     var waterGoalMl: Double { snapshot?.waterGoalMl ?? 2500 }
     /// Heutiges Wasser; `nil`, solange für heute nichts bekannt ist.
@@ -67,6 +69,7 @@ final class WatchModel {
 
     private func receive(_ new: PhoneState) {
         if let state, state.sent > new.sent { return }
+        if new.snapshot.isDemo != isDemo { waterMemo = nil }      // Beispiel und eigenes Wasser nicht mischen
         state = new
         refreshDay()
         if let memo = waterMemo, new.snapshot.day > memo.day || new.snapshot.waterMl >= memo.totalMl || new.sent > memo.written.addingTimeInterval(600) { waterMemo = nil }
@@ -97,17 +100,19 @@ final class WatchModel {
 
     // MARK: Wasser
 
-    /// Schreibt direkt nach Apple Health. `true`, wenn der Eintrag angenommen wurde.
+    /// Schreibt direkt nach Apple Health, im Demo-Modus nicht. `true`, wenn der Eintrag angenommen wurde.
     func addWater(_ ml: Double) async -> Bool {
         guard !isSavingWater else { return false }
         isSavingWater = true; defer { isSavingWater = false }
         let now = Date()
-        do {
-            try await health.requestAuthorization()
-            try await health.save(.water, ml, at: now)
-        } catch {
-            notice = "Das Wasser ist nicht eingetragen. \(error.localizedDescription)"
-            return false
+        if !isDemo {
+            do {
+                try await health.requestAuthorization()
+                try await health.save(.water, ml, at: now)
+            } catch {
+                notice = "Das Wasser ist nicht eingetragen. \(error.localizedDescription)"
+                return false
+            }
         }
         refreshDay()
         waterMemo = WaterMemo(day: today, totalMl: (waterMl ?? 0) + ml, written: now)

@@ -8,7 +8,11 @@ struct Bediener {
     /// `screen`: Ansicht aus `Pruefansicht` mit Beispieldaten. `nil`: ganz neu, wie nach der Installation.
     init(_ screen: String? = nil, options: [String] = []) {
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + (screen.map { ["-pruefansicht", $0] } ?? ["-frisch"]) + options
+        #if targetEnvironment(simulator)
         app.launch()
+        #else
+        fatalError("Diese Tests legen Daten an und löschen sie. Starte sie nur im Simulator.")
+        #endif
     }
 
     /// Wartet, bis geladen ist und Balken und Bögen eingelaufen sind.
@@ -29,6 +33,15 @@ struct Bediener {
         if !target.isHittable { _ = scroll(to: target) }
         guard target.isHittable else { XCTFail("„\(text)“ ist verdeckt", file: file, line: line); return }
         target.tap()
+    }
+
+    /// Legt einen Schalter in einer Liste um. Getippt wird rechts auf den Schalter, die Beschriftung daneben reagiert nicht.
+    func toggle(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let target = element(text, in: .switch)
+        guard target.waitForExistence(timeout: 8) || scroll(to: target), target.isHittable || scroll(to: target) else {
+            XCTFail("Schalter „\(text)“ fehlt", file: file, line: line); return
+        }
+        target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
     }
 
     /// Tippt das erste Element, das genau eine der Beschriftungen trägt.

@@ -18,11 +18,11 @@ struct WertEntry: TimelineEntry {
     var date: Date { stand.date }
 }
 
-/// Uhrzeit des Stands oder der nächste Schritt, wenn für heute noch nichts da ist.
+/// Uhrzeit des Stands, „Beispiel“ im Demo-Modus oder der nächste Schritt, wenn für heute noch nichts da ist.
 private struct StandLine: View {
     let entry: StandEntry
     var body: some View {
-        Text(entry.today.map { "Stand \(Format.time($0.updated))" } ?? "App öffnen")
+        Text(entry.today.map { $0.isDemo ? "Beispiel" : "Stand \(Format.time($0.updated))" } ?? "App öffnen")
             .font(.caption2).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.8)
     }
 }
@@ -45,7 +45,7 @@ struct EinWertView: View {
                 Spacer(minLength: 0)
                 Text(entry.metric.name).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
                 if let target = entry.metric.target(entry.stand.today) {
-                    Text("Ziel \(Int(target.lowerBound.rounded()))–\(Int(target.upperBound.rounded()))").font(.caption2).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(target.text).font(.caption2).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 StandLine(entry: entry.stand)
             }.frame(maxWidth: .infinity, alignment: .leading)
@@ -86,7 +86,7 @@ struct EnergieView: View {
             }
             HStack(alignment: .bottom, spacing: Theme.Space.l) {
                 Text(Metric.energy.text(entry.today)).font(.figure(46)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
-                    .accessibilityLabel(Metric.energy.name).accessibilityValue(Metric.energy.spoken(entry.today))
+                    .accessibilityLabel(Metric.energy.label(entry.today)).accessibilityValue(Metric.energy.spoken(entry.today))
                 curve.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -114,7 +114,7 @@ struct NachtView: View {
             Label("Heute Nacht", systemImage: "moon.zzz.fill").font(.footnote.weight(.semibold)).foregroundStyle(Theme.sleep).lineLimit(1).minimumScaleFactor(0.7).widgetAccentable()
             Spacer(minLength: 0)
             if let bedtime = entry.bedtime {
-                Text("Ins Bett um").font(.caption).foregroundStyle(Theme.textSoft)
+                Text(entry.snapshot?.isDemo == true ? "Beispiel: ins Bett um" : "Ins Bett um").font(.caption).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
                 Text(Format.time(bedtime)).font(.figure(40)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
                 if let need = entry.snapshot?.tonightNeedMinutes {
                     Text("Bedarf \(Format.duration(need))").font(.caption2).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
@@ -140,12 +140,13 @@ struct WasserView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Image(systemName: "drop.fill").foregroundStyle(Theme.sleep).widgetAccentable()
                 Spacer(minLength: 0)
+                if entry.today?.isDemo == true { Text("Beispiel").font(.caption2).foregroundStyle(Theme.textSoft) }
                 Text(entry.today.map { liters($0.waterMl) } ?? "–").font(.figure(24)).foregroundStyle(Theme.text)
                 Text(entry.today.map { "von \(liters($0.waterGoalMl)) l" } ?? "App öffnen").font(.caption2).foregroundStyle(Theme.textSoft)
             }.lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Wasser")
+        .accessibilityLabel(entry.today?.isDemo == true ? "Wasser (Beispiel)" : "Wasser")
         .accessibilityValue(entry.today.map { "\(liters($0.waterMl)) von \(liters($0.waterGoalMl)) Litern" } ?? "keine Daten")
     }
 
@@ -158,7 +159,7 @@ struct SperrbildschirmView: View {
 
     var body: some View {
         switch family {
-        case .accessoryInline: Label("\(entry.metric.name) \(entry.metric.text(entry.stand.today))", systemImage: entry.metric.symbol)
+        case .accessoryInline: Label("\(entry.metric.label(entry.stand.today)) \(entry.metric.text(entry.stand.today))", systemImage: entry.metric.symbol)
         case .accessoryRectangular: SperrRechteckView(stand: entry.stand)
         default: SperrRundView(entry: entry)
         }
@@ -180,13 +181,16 @@ struct SperrRechteckView: View {
     private let three: [Metric] = [.load, .recovery, .sleep]
 
     var body: some View {
-        HStack(spacing: 6) {
-            ForEach(three, id: \.self) { metric in
-                VStack(spacing: 1) {
-                    MetricWindow(metric: metric, snapshot: stand.today, size: 19)
-                    Text(metric.name).font(.system(size: 10)).lineLimit(1).minimumScaleFactor(0.7)
-                }.frame(maxWidth: .infinity)
+        VStack(spacing: 1) {
+            HStack(spacing: 6) {
+                ForEach(three, id: \.self) { metric in
+                    VStack(spacing: 1) {
+                        MetricWindow(metric: metric, snapshot: stand.today, size: 19)
+                        Text(metric.name).font(.system(size: 10)).lineLimit(1).minimumScaleFactor(0.7)
+                    }.frame(maxWidth: .infinity)
+                }
             }
+            DemoLine(snapshot: stand.today)
         }
     }
 }

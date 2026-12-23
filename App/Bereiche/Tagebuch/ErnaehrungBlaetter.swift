@@ -29,7 +29,7 @@ struct ErnaehrungMengeAendern: View {
     let meal: MealEntry
     @State private var text = ""
 
-    private var grams: Double? { TagebuchZahl.parse(text).flatMap { $0 > 0 && $0 <= 5000 ? $0 : nil } }
+    private var grams: Double? { TagebuchZahl.grams(text) }
 
     var body: some View {
         NavigationStack {
@@ -39,7 +39,7 @@ struct ErnaehrungMengeAendern: View {
                     if let grams {
                         Text("\(Format.number((meal.food.per100g * (grams / 100)).kcal)) kcal").foregroundStyle(Theme.textSoft)
                     } else {
-                        Text("Gib eine Menge zwischen 1 und 5.000 g ein.").foregroundStyle(Theme.textSoft)
+                        Text("Gib eine Menge bis höchstens 5.000 g ein.").foregroundStyle(Theme.textSoft)
                     }
                 }
                 .listRowBackground(Theme.card)
@@ -77,6 +77,12 @@ struct ErnaehrungZieleSheet: View {
     @State private var automatic = true
     @State private var kcal = 2200.0
     @State private var water = 2500.0
+    @State private var hasWeightGoal = false
+    @State private var weight = ""
+
+    private var weightGoal: Double? { TagebuchZahl.parse(weight).flatMap { $0 >= 20 && $0 <= 350 ? $0 : nil } }
+    /// Letztes bekanntes Gewicht bis heute.
+    private var current: Double? { model.records.values.filter { $0.weightKg != nil }.max { $0.day < $1.day }?.weightKg }
 
     var body: some View {
         NavigationStack {
@@ -94,6 +100,7 @@ struct ErnaehrungZieleSheet: View {
                     Text("Kalorien")
                 }
                 .listRowBackground(Theme.card)
+                weightSection
                 Section("Wasser") {
                     Stepper("\(Format.number(water)) ml am Tag", value: $water, in: 1000...6000, step: 250)
                 }
@@ -104,10 +111,33 @@ struct ErnaehrungZieleSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Speichern") { save() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Speichern") { save() }.disabled(hasWeightGoal && weightGoal == nil) }
             }
         }
         .onAppear { load() }
+    }
+
+    private var weightSection: some View {
+        Section {
+            Toggle("Gewichtsziel", isOn: $hasWeightGoal)
+            if hasWeightGoal { TagebuchZahlFeld(title: "Zielgewicht", unit: "kg", text: $weight) }
+        } header: {
+            Text("Gewicht")
+        } footer: {
+            Text(weightNote)
+        }
+        .listRowBackground(Theme.card)
+    }
+
+    private var weightNote: String {
+        guard hasWeightGoal else {
+            if model.data.profile.weightGoalKg != nil { return "Beim Speichern wird dein Gewichtsziel gelöscht." }
+            return "Mit einem Ziel passt Lichtstand das automatische Kalorienziel an."
+        }
+        guard weightGoal != nil else { return "Gib ein Ziel zwischen 20 und 350 kg ein." }
+        let now = current.map { "Zuletzt gewogen: \(Format.number($0, digits: 1)) kg. " } ?? "Es wirkt erst, wenn dein Gewicht bekannt ist. "
+        guard automatic else { return now + "Du hast ein festes Kalorienziel. Das Gewichtsziel ändert es nicht." }
+        return now + "Liegt das Ziel mehr als 1 kg unter deinem Gewicht, zieht Lichtstand 300 kcal vom automatischen Kalorienziel ab, aber nie unter 1.400 kcal. Liegt es mehr als 1 kg darüber, kommen 250 kcal dazu."
     }
 
     private func load() {
@@ -120,6 +150,8 @@ struct ErnaehrungZieleSheet: View {
             kcal = (current / 50).rounded() * 50
         }
         water = profile.waterGoalMl
+        hasWeightGoal = profile.weightGoalKg != nil
+        if let start = profile.weightGoalKg ?? current { weight = TagebuchZahl.input(start) }
     }
 
     private func save() {
@@ -127,6 +159,7 @@ struct ErnaehrungZieleSheet: View {
             profile.proteinPerKg = protein
             profile.kcalGoal = automatic ? nil : kcal
             profile.waterGoalMl = water
+            profile.weightGoalKg = hasWeightGoal ? weightGoal : nil
         }
         dismiss()
     }
@@ -158,9 +191,14 @@ struct ErnaehrungKoffein: View {
             .glassCard()
         } else {
             EmptyNote(symbol: "cup.and.saucer", title: "Kein Koffein erfasst",
-                      text: "Trag Kaffee oder Tee ein, dann siehst du, wie viel noch wirkt.")
+                      text: "Trag Kaffee, Tee oder eine eigene Menge ein, dann siehst du, wie viel noch wirkt.")
         }
     }
+
+    /// Mitternacht oder eine halbe Stunde nach einer späteren Bettzeit, damit ihre Linie im Bild bleibt.
+    private var end: Date { max(day.adding(1).start(), bedtime?.addingTimeInterval(1800) ?? .distantPast) }
+    /// Obere Beschriftung der Achse in Schritten von 50 mg.
+    private var top: Double { max(50, ((curve.map(\.value).max() ?? 0) / 50).rounded(.up) * 50) }
 
     private var caption: String {
         var parts = ["Schätzung mit 5 Stunden Halbwertszeit."]
@@ -185,7 +223,7 @@ struct ErnaehrungKoffein: View {
                     .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
                         HStack(spacing: Theme.Space.xs) {
                             Image(systemName: "bed.double.fill")
-                            Text("Bett \(Format.time(bedtime))")
+                            Text("Bett \(Format.time(bedtime)) Uhr")
                         }
                         .font(.caption)
                         .foregroundStyle(Theme.sleep)
@@ -193,6 +231,9 @@ struct ErnaehrungKoffein: View {
                     }
             }
         }
+        .chartYScale(domain: 0...top)
+        .hourAxis(day.start()...end)
+        .valueAxis(Array(stride(from: 0.0, through: top, by: top / 2))) { "\(Format.number($0)) mg" }
         .accessibilityLabel("Verlauf des Koffeins im Körper. \(caption)")
     }
 }

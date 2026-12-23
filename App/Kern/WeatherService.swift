@@ -3,7 +3,8 @@ import Foundation
 import MapKit
 import Observation
 
-/// Aktuelles Wetter von Open-Meteo. Es verlassen nur auf zwei Nachkommastellen gerundete Koordinaten das Gerät (rund 1 km).
+/// Aktuelles Wetter von Open-Meteo, der Ortsname dazu von Apple. Beide bekommen nur auf zwei Nachkommastellen gerundete
+/// Koordinaten (rund 1 km).
 @MainActor @Observable
 final class WeatherService {
     static let shared = WeatherService()

@@ -5,6 +5,7 @@ import SwiftUI
 /// Monat und wischbare Woche. Tage mit Einträgen tragen einen Punkt, die Zukunft ist gesperrt.
 struct TagebuchWochenleiste: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var visibleWeek: DayKey?
 
     var body: some View {
@@ -14,8 +15,12 @@ struct TagebuchWochenleiste: View {
         }
         .onAppear { visibleWeek = TagebuchDatum.weekStart(model.selectedDay) }
         .onChange(of: model.selectedDay) { _, day in
-            withAnimation(.smooth) { visibleWeek = TagebuchDatum.weekStart(day) }
+            show(TagebuchDatum.weekStart(day))
         }
+    }
+
+    private func show(_ week: DayKey) {
+        withAnimation(reduceMotion ? nil : .smooth) { visibleWeek = week }
     }
 
     private var header: some View {
@@ -27,7 +32,7 @@ struct TagebuchWochenleiste: View {
             if model.selectedDay != .today || visibleWeek != TagebuchDatum.weekStart(.today) {
                 Button("Heute") {
                     model.selectedDay = .today
-                    withAnimation(.smooth) { visibleWeek = TagebuchDatum.weekStart(.today) }
+                    show(TagebuchDatum.weekStart(.today))
                 }
                 .buttonStyle(.glass)
             }

@@ -12,6 +12,7 @@ struct LichtstandWidgets: WidgetBundle {
         NachtWidget()
         WasserWidget()
         SperrbildschirmWidget()
+        KraftAktivitaetWidget()
     }
 }
 

@@ -1,20 +1,24 @@
 import Foundation
-import LichtstandKit
 
 /// Ein einzelner Schlafeintrag aus Apple Health, noch ungeordnet und mit Überlappungen.
-struct RawSleep: Sendable {
-    var start: Date, end: Date, stage: SleepStage
-    var source: String, isWatch: Bool
+public struct RawSleep: Sendable {
+    public var start: Date, end: Date, stage: SleepStage
+    public var source: String, isWatch: Bool, timeZoneID: String?
+    public init(start: Date, end: Date, stage: SleepStage, source: String, isWatch: Bool, timeZoneID: String? = nil) {
+        self.start = start; self.end = end; self.stage = stage; self.source = source; self.isWatch = isWatch; self.timeZoneID = timeZoneID
+    }
 }
 
 /// Macht aus Einträgen verschiedener Quellen überlappungsfreie Schlafsitzungen. Reine Rechnung ohne HealthKit.
-enum SleepMerge {
+public enum SleepMerge {
     static let maxGap: TimeInterval = 3600
+    /// So lange darf man mitten in der Nacht wach sein, ohne dass der zweite Schlaf als Nickerchen gilt.
+    static let maxNightBreak: TimeInterval = 3 * 3600
     /// Ab dieser Dauer ist Schlaf zu jeder Tageszeit Hauptschlaf, darunter ein Nickerchen.
     static let napLimitMinutes = 180.0
     private static let shortestSessionMinutes = 10.0
 
-    static func sessions(from raw: [RawSleep]) -> [SleepSession] {
+    public static func sessions(from raw: [RawSleep], calendar: Calendar = .current) -> [SleepSession] {
         var result: [SleepSession] = []
         var open = clusters(raw.filter { $0.end > $0.start })
         while let cluster = open.popLast() {
@@ -27,11 +31,28 @@ enum SleepMerge {
             }
             open += clusters(rest)
         }
-        return result.sorted { $0.start < $1.start }
+        return joinNights(result.sorted { $0.start < $1.start }, calendar: calendar)
+    }
+
+    /// Verbindet Schlafblöcke zu einer Nacht, wenn die Pause ganz zwischen 22 und 8 Uhr liegt und höchstens drei Stunden dauert.
+    /// Ein Nickerchen am Abend oder am Vormittag bleibt für sich.
+    private static func joinNights(_ sessions: [SleepSession], calendar: Calendar) -> [SleepSession] {
+        var result: [SleepSession] = []
+        for session in sessions {
+            guard let last = result.last, session.start >= last.end, session.start.timeIntervalSince(last.end) <= maxNightBreak,
+                  isNight(last.end, last.local(calendar)), isNight(session.start, session.local(calendar)) else { result.append(session); continue }
+            result[result.count - 1] = SleepSession(id: last.id, segments: last.segments + session.segments, timeZoneID: session.timeZoneID ?? last.timeZoneID)
+        }
+        return result
+    }
+
+    private static func isNight(_ date: Date, _ calendar: Calendar) -> Bool {
+        let hour = calendar.component(.hour, from: date)
+        return hour >= 22 || hour < 8
     }
 
     /// Ordnet Sitzungen dem Tag zu, an dem sie enden: die längste ist der Hauptschlaf, der Rest zählt daneben.
-    static func byDay(_ sessions: [SleepSession], calendar: Calendar = .current) -> [DayKey: (main: SleepSession?, others: [SleepSession])] {
+    public static func byDay(_ sessions: [SleepSession], calendar: Calendar = .current) -> [DayKey: (main: SleepSession?, others: [SleepSession])] {
         var days: [DayKey: (main: SleepSession?, others: [SleepSession])] = [:]
         for (day, list) in Dictionary(grouping: sessions, by: { DayKey($0.end, calendar: calendar) }) {
             var main = list.max { $0.asleepMinutes < $1.asleepMinutes }
@@ -48,8 +69,7 @@ enum SleepMerge {
     private static func isMainSleep(_ session: SleepSession, calendar: Calendar) -> Bool {
         if session.asleepMinutes >= napLimitMinutes { return true }
         let middle = session.start.addingTimeInterval(session.end.timeIntervalSince(session.start) / 2)
-        let hour = calendar.component(.hour, from: middle)
-        return session.asleepMinutes >= 90 && (hour >= 22 || hour < 8)
+        return session.asleepMinutes >= 90 && isNight(middle, session.local(calendar))
     }
 
     private static func clusters(_ raw: [RawSleep]) -> [[RawSleep]] {
@@ -83,7 +103,8 @@ enum SleepMerge {
         // Nach dem letzten Schlaf oder Wachwerden nur noch „im Bett“: gehört nicht mehr zur Nacht.
         while segments.last?.stage == .inBed { segments.removeLast() }
         guard let first = segments.first else { return nil }
-        let session = SleepSession(id: stableID(first.start), segments: segments)
+        let zone = items.filter { $0.timeZoneID != nil }.max { $0.end < $1.end }?.timeZoneID
+        let session = SleepSession(id: stableID(first.start), segments: segments, timeZoneID: zone)
         return session.asleepMinutes >= shortestSessionMinutes ? session : nil
     }
 

@@ -11,26 +11,52 @@ private struct EssenAnfrage: Equatable {
     var id = UUID()
 }
 
-/// Essen suchen, scannen oder anlegen. Wird als Sheet gezeigt.
+private enum EssenBlatt: Identifiable {
+    case scanner, newFood, editFood(Food), newRecipe, editRecipe(Recipe), estimate
+
+    var id: String {
+        switch self {
+        case .scanner: "scanner"
+        case .newFood: "newFood"
+        case .editFood(let food): food.id
+        case .newRecipe: "newRecipe"
+        case .editRecipe(let recipe): recipe.foodID
+        case .estimate: "estimate"
+        }
+    }
+}
+
+/// Essen suchen, scannen, schätzen oder anlegen. Wird als Sheet gezeigt.
 struct EssenEintragenView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let day: DayKey
+    /// Gesetzt, wenn eine Zutat für ein Gericht oder eine Schätzung gesucht wird statt einer Mahlzeit.
+    private let ingredient: ((Food, Double) -> Void)?
     @State private var slot: MealSlot
     @State private var query = ""
     @State private var request: EssenAnfrage?
     @State private var online = EssenSuchStand.idle
     @State private var picked: Food?
-    @State private var scanned: Food?
-    @State private var showScanner = false
-    @State private var showOwn = false
+    /// Im Blatt gewähltes Lebensmittel. Erst wenn das Blatt zu ist, öffnet sich die Mengenseite.
+    @State private var chosen: Food?
+    @State private var sheet: EssenBlatt?
+    @State private var pendingDelete: Food?
     @State private var hint: TagebuchHinweis?
 
     init(slot: MealSlot, day: DayKey) {
         self.day = day
+        ingredient = nil
         _slot = State(initialValue: slot)
     }
 
+    init(ingredient: @escaping (Food, Double) -> Void) {
+        day = .today
+        self.ingredient = ingredient
+        _slot = State(initialValue: .snack)
+    }
+
+    private var isIngredient: Bool { ingredient != nil }
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
@@ -49,7 +75,7 @@ struct EssenEintragenView: View {
                 .listRowBackground(Theme.card)
             }
             .lichtForm()
-            .navigationTitle("Essen eintragen")
+            .navigationTitle(isIngredient ? "Zutat hinzufügen" : "Essen eintragen")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Lebensmittel suchen")
             .onSubmit(of: .search) { searchOnline() }
@@ -58,46 +84,91 @@ struct EssenEintragenView: View {
                 online = .idle
             }
             .task(id: request) { await runSearch() }
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+            .toolbar { closeButton }
             .navigationDestination(item: $picked) { food in
-                EssenMengeView(food: food, slot: $slot) { grams in add(food, grams: grams) }
+                EssenMengeView(food: food, slot: isIngredient ? nil : $slot) { grams in add(food, grams: grams) }
             }
-            .sheet(isPresented: $showScanner, onDismiss: {
-                picked = scanned
-                scanned = nil
-            }) {
-                EssenBarcodeView { food in
-                    scanned = food
-                    showScanner = false
-                }
-            }
-            .sheet(isPresented: $showOwn, onDismiss: {
-                picked = scanned
-                scanned = nil
-            }) {
-                EssenEigenesView(name: trimmed) { food in
-                    scanned = food
-                    showOwn = false
-                }
+            .sheet(item: $sheet, onDismiss: openChosen) { item in destination(item) }
+            .confirmationDialog(deleteTitle, isPresented: deleteShown, titleVisibility: .visible, presenting: pendingDelete) { food in
+                Button("„\(food.name)“ löschen", role: .destructive) { delete(food) }
+            } message: { food in
+                Text(food.origin == .recipe ? "Schon eingetragene Mahlzeiten bleiben erhalten." : "Schon eingetragene Mahlzeiten und deine Gerichte bleiben erhalten.")
             }
         }
         .tagebuchHinweis($hint)
     }
 
-    private var actions: some View {
-        Section {
-            MenueFeld(title: "Mahlzeit", selection: $slot, options: MealSlot.allCases.map { ($0, $0.name) })
-            Button("Barcode scannen", systemImage: "barcode.viewfinder") { showScanner = true }
-            Button("Eigenes Lebensmittel anlegen", systemImage: "square.and.pencil") { showOwn = true }
-        } footer: {
-            Text("Eintrag für \(TagebuchDatum.inSentence(day))")
+    @ToolbarContentBuilder private var closeButton: some ToolbarContent {
+        if isIngredient {
+            ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+        } else {
+            ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
         }
     }
 
-    /// Eigene und zuletzt benutzte zuerst, dann die Grundliste, ohne Doppelte.
+    @ViewBuilder private func destination(_ item: EssenBlatt) -> some View {
+        switch item {
+        case .scanner:
+            EssenBarcodeView { food in
+                chosen = food
+                sheet = nil
+            }
+        case .newFood:
+            EssenEigenesView(name: trimmed) { food in
+                model.saveFood(food)
+                chosen = food
+            }
+        case .editFood(let food):
+            EssenEigenesView(food: food) { changed in
+                model.saveFood(changed)
+                hint = TagebuchHinweis(text: "\(changed.name) geändert")
+            }
+        case .newRecipe:
+            EssenGerichtView(name: trimmed) { recipe in chosen = recipe.food }
+        case .editRecipe(let recipe):
+            EssenGerichtView(recipe: recipe) { changed in hint = TagebuchHinweis(text: "\(changed.name) geändert") }
+        case .estimate:
+            EssenSchaetzungView(slot: slot, day: day) { count in
+                hint = TagebuchHinweis(text: count == 1 ? "1 Zutat eingetragen" : "\(count) Zutaten eingetragen")
+            }
+        }
+    }
+
+    private func openChosen() {
+        picked = chosen
+        chosen = nil
+    }
+
+    @ViewBuilder private var actions: some View {
+        if isIngredient {
+            Section {
+                Button("Barcode scannen", systemImage: "barcode.viewfinder") { sheet = .scanner }.formularZeile()
+                Button("Eigenes Lebensmittel anlegen", systemImage: "square.and.pencil") { sheet = .newFood }.formularZeile()
+            }
+        } else {
+            Section {
+                MenueFeld(title: "Mahlzeit", selection: $slot, options: MealSlot.allCases.map { ($0, $0.name) })
+                Button("Beschreiben oder fotografieren", systemImage: "sparkles") { sheet = .estimate }.formularZeile()
+                Button("Barcode scannen", systemImage: "barcode.viewfinder") { sheet = .scanner }.formularZeile()
+                Button("Eigenes Lebensmittel anlegen", systemImage: "square.and.pencil") { sheet = .newFood }.formularZeile()
+                Button("Eigenes Gericht anlegen", systemImage: "frying.pan") { sheet = .newRecipe }.formularZeile()
+            } footer: {
+                Text("Eintrag für \(TagebuchDatum.inSentence(day))")
+            }
+        }
+    }
+
+    // MARK: Auf dem Gerät
+
+    private var recipes: [Food] { isIngredient ? [] : model.data.recipes.compactMap(\.food) }
+    private var own: [Food] { model.data.foods.filter { $0.origin == .own } }
+    /// Gerichte stehen schon in ihrer eigenen Liste.
+    private var recent: [Food] { model.data.foods.filter { $0.origin != .own && $0.origin != .recipe } }
+
+    /// Die Grundliste ohne das, was schon unter „Zuletzt benutzt“ steht.
     private var basics: [Food] {
-        let own = Set(model.data.foods.map(\.id))
-        return BasicFoods.all.filter { !own.contains($0.id) }
+        let used = Set(model.data.foods.map(\.id))
+        return BasicFoods.all.filter { !used.contains($0.id) }
     }
 
     private func matches(_ food: Food) -> Bool {
@@ -106,12 +177,12 @@ struct EssenEintragenView: View {
 
     @ViewBuilder private var localSections: some View {
         if trimmed.isEmpty {
-            if !model.data.foods.isEmpty {
-                Section("Zuletzt benutzt") { rows(Array(model.data.foods.prefix(15))) }
-            }
+            if !recipes.isEmpty { Section("Deine Gerichte") { rows(recipes) } }
+            if !own.isEmpty { Section("Deine Lebensmittel") { rows(own) } }
+            if !recent.isEmpty { Section("Zuletzt benutzt") { rows(Array(recent.prefix(15))) } }
             Section("Grundlebensmittel") { rows(basics) }
         } else {
-            let found = Array((model.data.foods.filter(matches) + basics.filter(matches)).prefix(30))
+            let found = Array((recipes + own + recent + basics).filter(matches).prefix(30))
             Section("Auf dem Gerät") {
                 if found.isEmpty {
                     Text("Nichts Passendes gespeichert.").foregroundStyle(Theme.textSoft)
@@ -120,6 +191,19 @@ struct EssenEintragenView: View {
                 }
             }
         }
+    }
+
+    private var deleteTitle: String { pendingDelete?.origin == .recipe ? "Gericht löschen?" : "Lebensmittel löschen?" }
+    private var deleteShown: Binding<Bool> { Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }) }
+
+    private func edit(_ food: Food) {
+        if food.origin == .own { sheet = .editFood(food) }
+        else if let recipe = model.data.recipes.first(where: { $0.foodID == food.id }) { sheet = .editRecipe(recipe) }
+    }
+
+    private func delete(_ food: Food) {
+        if let recipe = model.data.recipes.first(where: { $0.foodID == food.id }) { model.deleteRecipe(recipe) } else { model.deleteFood(food) }
+        hint = TagebuchHinweis(text: "\(food.name) gelöscht")
     }
 
     private var onlineSection: some View {
@@ -147,22 +231,38 @@ struct EssenEintragenView: View {
 
     private func rows(_ foods: [Food]) -> some View {
         ForEach(foods) { food in
-            Button {
-                picked = food
-            } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(food.name).foregroundStyle(Theme.text)
-                    Text(subtitle(food)).font(.footnote).foregroundStyle(Theme.textSoft)
+            HStack(spacing: Theme.Space.s) {
+                Button {
+                    picked = food
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(food.name).foregroundStyle(Theme.text)
+                        Text(subtitle(food)).font(.footnote).foregroundStyle(Theme.textSoft)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(.rect)
                 }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(.rect)
+                .buttonStyle(.plain)
+                if food.origin == .own || food.origin == .recipe { menu(food) }
             }
-            .buttonStyle(.plain)
             .formularZeile()
         }
     }
 
+    private func menu(_ food: Food) -> some View {
+        Menu {
+            Button("Bearbeiten", systemImage: "pencil") { edit(food) }
+            Button("Löschen", systemImage: "trash", role: .destructive) { pendingDelete = food }
+        } label: {
+            Image(systemName: "ellipsis").foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).contentShape(.rect)
+        }
+        .accessibilityLabel("\(food.name): Aktionen")
+    }
+
     private func subtitle(_ food: Food) -> String {
+        if food.origin == .recipe, let portion = food.servingGrams {
+            return "\(Format.number((food.per100g * (portion / 100)).kcal)) kcal je Portion"
+        }
         let energy = "\(Format.number(food.per100g.kcal)) kcal je 100 g"
         guard let brand = food.brand, !brand.isEmpty else { return energy }
         return "\(brand) · \(energy)"
@@ -189,6 +289,11 @@ struct EssenEintragenView: View {
     }
 
     private func add(_ food: Food, grams: Double) {
+        if let ingredient {
+            ingredient(food, grams)
+            dismiss()
+            return
+        }
         let date = TagebuchDatum.moment(on: day, hour: TagebuchDatum.hour(for: slot))
         model.addMeal(MealEntry(date: date, slot: slot, food: food, grams: grams))
         picked = nil

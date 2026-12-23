@@ -105,8 +105,8 @@ private struct TrainingKennzahlen: View {
             if let pace { StatTile(pace.label, value: pace.value, unit: pace.unit) }
             if let volume, volume > 0 { StatTile("Volumen", value: Format.number(volume), unit: "kg") }
             if let kcal = workout.energyKcal { StatTile("Aktive Energie", value: Format.number(kcal), unit: "kcal") }
-            if let average = workout.averageHeartRate { StatTile("Puls im Mittel", value: Format.number(average), unit: "/min") }
-            if let highest = workout.maxHeartRate { StatTile("Höchster Puls", value: Format.number(highest), unit: "/min") }
+            if let average = workout.averageHeartRate { StatTile("Puls im Mittel", value: Format.number(average), unit: "S/min") }
+            if let highest = workout.maxHeartRate { StatTile("Höchster Puls", value: Format.number(highest), unit: "S/min") }
             if let drop = workout.heartRateRecovery { StatTile("Pulserholung", value: "−\(Format.number(drop))", unit: "in 1 Min.") }
         }
         .glassCard()
@@ -136,7 +136,9 @@ private struct TrainingPuls: View {
     var body: some View {
         SectionHeader("Puls")
         if workout.heartRate.count > 1 { chart.glassCard(); zones.glassCard() } else {
-            EmptyNote(symbol: "heart.slash", title: "Kein Pulsverlauf", text: "Für dieses Training gibt es keine Pulsmessung. Deine Anstrengung unten ersetzt sie in der Belastung.")
+            EmptyNote(symbol: "heart.slash", title: "Kein Pulsverlauf", text: workout.recordedAverageHeartRate == nil
+                ? "Für dieses Training gibt es keine Pulsmessung. Deine Anstrengung unten ersetzt sie in der Belastung."
+                : "Der genaue Verlauf wird nur für die letzten 60 Tage geladen. Bei älteren Trainings rechnet Lichtstand mit dem Durchschnittspuls.")
         }
     }
 
@@ -186,9 +188,11 @@ private struct TrainingPuls: View {
         return VStack(alignment: .leading, spacing: Theme.Space.m) {
             ForEach((0..<5).reversed(), id: \.self) { zone in
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    HStack {
-                        Text("Zone \(zone + 1)").foregroundStyle(Theme.text)
-                        Text(range(zone + 1)).font(.footnote).foregroundStyle(Theme.textFaint)
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(TrainingText.zone(zone + 1)).foregroundStyle(Theme.text)
+                            Text("\(range(zone + 1)) S/min").font(.footnote).foregroundStyle(Theme.textFaint)
+                        }
                         Spacer()
                         Text(Format.duration(minutes[zone])).monospacedDigit().foregroundStyle(Theme.text)
                     }

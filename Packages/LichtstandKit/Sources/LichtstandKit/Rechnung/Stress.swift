@@ -2,22 +2,24 @@ import Foundation
 
 /// Stress im Wachzustand: wie weit Puls und HRV vom persönlichen Ruhewert abweichen.
 struct StressModel {
-    private var quietHeartRate = Baseline(), quietSpread = Baseline(), dayHRV = Baseline()
+    private var quietHeartRate = Baseline(), quietSpread = Baseline()
+    /// Alle einzelnen ruhigen HRV-Messungen als ln(ms) und die Tage, an denen es welche gab.
+    private var singleHRV = Baseline(), hrvDays = Baseline()
     private var nights = Baseline()
     static let medium = StressReport.mediumStart, high = StressReport.highStart
 
     /// Ruhige Messungen eines Tages, vorbereitet für Basis und Auswertung.
     struct Quiet { var pulse: [(date: Date, value: Double, damping: Double)], hrv: [Sample] }
 
-    static func quiet(_ day: DayContext, nextSleep: SleepSession?, resting: Double, maximum: Double) -> Quiet {
-        let blocked = day.trainingSpans(tail: 1800) + day.sleepSpans + [nextSleep].compactMap { $0 }.map(Span.init)
+    static func quiet(_ day: DayContext, previous: DayContext?, nextSleep: SleepSession?, resting: Double, maximum: Double) -> Quiet {
+        let blocked = day.occupied(tail: 1800, previous: previous, nextSleep: nextSleep)
         func free(_ d: Date) -> Bool { !blocked.contains { $0.contains(d) } }
         var steps: [Int: Double]?
         if let samples = day.record.stepSamples {
             steps = [:]
             for s in samples { steps?[day.bin(s.date), default: 0] += s.value }
         }
-        let reserve = max(40, maximum - resting)
+        let reserve = HeartZones.reserve(resting: resting, maximum: maximum)
         var pulse: [(date: Date, value: Double, damping: Double)] = []
         for s in day.record.heartRate where free(s.date) {
             // Bewegung ist kein Stress: ab 600 Schritten je Viertelstunde oder 40 % der Pulsreserve fällt der Wert weg,
@@ -46,7 +48,8 @@ struct StressModel {
             quietHeartRate.add(day.number, Maths.mean(values))
             quietSpread.add(day.number, Maths.deviation(values))
         }
-        if !quiet.hrv.isEmpty { dayHRV.add(day.number, Maths.mean(quiet.hrv.map { log($0.value) })) }
+        for s in quiet.hrv { singleHRV.add(day.number, log(s.value)) }
+        if !quiet.hrv.isEmpty { hrvDays.add(day.number, 1) }
     }
 
     /// Stresswert aus der Abweichung vom Ruhewert in Standardabweichungen. 0 ergibt 32, +1 ergibt 58, +2 ergibt 81.
@@ -57,7 +60,8 @@ struct StressModel {
         guard nights.stats(before: day.number + 1, minimum: 2) != nil, let base = quietHeartRate.stats(before: day.number, minimum: 2),
               let spread = quietSpread.stats(before: day.number) else { return nil }
         let deviation = max(4, (spread.mean * Double(spread.count) + 7 * 3) / Double(spread.count + 3))
-        let variability = dayHRV.stats(before: day.number, minimum: 2)
+        // Einzelne Messungen schwanken viel stärker als Tagesmittel, deshalb zählt hier ihre eigene Streuung.
+        let variability = hrvDays.stats(before: day.number, minimum: 2).flatMap { _ in singleHRV.stats(before: day.number) }
         var sums = [Double](repeating: 0, count: day.binCount), counts = sums
         for s in quiet.pulse {
             let b = day.bin(s.date)

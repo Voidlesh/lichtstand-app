@@ -71,7 +71,7 @@ public struct LightWindow: View {
                     let low = h * target.lowerBound / 100, high = h * target.upperBound / 100
                     Rectangle().fill(Color.white.opacity(0.10))
                         .overlay(alignment: .top) { mark }
-                        .overlay(alignment: .bottom) { mark }
+                        .overlay(alignment: .bottom) { if target.lowerBound > 0 { mark } }
                         .frame(height: max(3, high - low)).offset(y: -low)
                 }
                 if showsNumber { TwoTone(level: shown / 100) { number($0, width: w) } }

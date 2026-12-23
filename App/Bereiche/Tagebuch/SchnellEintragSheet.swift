@@ -57,9 +57,9 @@ struct SchnellEintragSheet: View {
             Text("Heute \(Format.number(model.record(.today)?.caffeineMg ?? 0)) mg")
         }
         LazyVGrid(columns: columns, spacing: Theme.Space.m) {
-            tile("Espresso", "60 mg", "cup.and.saucer", Theme.load) { addCaffeine(60) }
-            tile("Filterkaffee", "90 mg", "mug", Theme.load) { addCaffeine(90) }
-            tile("Energydrink", "80 mg", "bolt", Theme.load) { addCaffeine(80) }
+            ForEach(TagebuchKoffein.all) { drink in
+                tile(drink.name, "\(Format.number(drink.mg)) mg", drink.symbol, Theme.load) { addCaffeine(drink.mg) }
+            }
             tile("Andere", "Menge in mg", "plus", Theme.load) { sheet = .caffeine }
         }
         undo(.caffeine, shown: (model.record(.today)?.caffeineMg ?? 0) > 0)
@@ -115,9 +115,9 @@ struct SchnellEintragSheet: View {
                 hint = TagebuchHinweis(text: "Stimmung eingetragen")
             }
         case .water:
-            SchnellMengeView(title: "Wasser", unit: "ml", start: 330, range: 10...3000, step: 10) { addWater($0) }
+            SchnellMengeView.water { addWater($0) }
         case .caffeine:
-            SchnellMengeView(title: "Koffein", unit: "mg", start: 100, range: 5...600, step: 5) { addCaffeine($0) }
+            SchnellMengeView.caffeine { addCaffeine($0) }
         }
     }
 
@@ -149,7 +149,7 @@ struct SchnellEintragSheet: View {
 }
 
 /// Eigene Menge für Wasser oder Koffein.
-private struct SchnellMengeView: View {
+struct SchnellMengeView: View {
     @Environment(\.dismiss) private var dismiss
     let title: String
     let unit: String
@@ -157,6 +157,13 @@ private struct SchnellMengeView: View {
     let step: Double
     let save: (Double) -> Void
     @State private var value: Double
+
+    static func water(save: @escaping (Double) -> Void) -> Self {
+        Self(title: "Wasser", unit: "ml", start: 330, range: 10...3000, step: 10, save: save)
+    }
+    static func caffeine(save: @escaping (Double) -> Void) -> Self {
+        Self(title: "Koffein", unit: "mg", start: 100, range: 5...600, step: 5, save: save)
+    }
 
     init(title: String, unit: String, start: Double, range: ClosedRange<Double>, step: Double, save: @escaping (Double) -> Void) {
         self.title = title
@@ -195,9 +202,11 @@ private struct SchnellMengeView: View {
     }
 }
 
-private struct SchnellGewichtView: View {
+/// Gewicht eines Tages. Schlägt den letzten bis dahin bekannten Wert vor.
+struct SchnellGewichtView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    var day = DayKey.today
     let save: (Double) -> Void
     @State private var text = ""
 
@@ -229,7 +238,7 @@ private struct SchnellGewichtView: View {
         }
         .presentationDetents([.medium])
         .onAppear {
-            let last = model.records.values.filter { $0.weightKg != nil }.max { $0.day < $1.day }?.weightKg
+            let last = model.records.values.filter { $0.weightKg != nil && $0.day <= day }.max { $0.day < $1.day }?.weightKg
             if let last { text = TagebuchZahl.input((last * 10).rounded() / 10) }
         }
     }

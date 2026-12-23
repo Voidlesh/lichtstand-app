@@ -1,6 +1,6 @@
 # Lichtstand
 
-Eine iPhone- und Apple-Watch-App, die aus deinen Apple-Health-Daten jeden Tag Schlaf, Erholung, Belastung, Stress und Energie berechnet. Alles passiert auf dem Gerät: kein Konto, kein eigener Server, keine Werbung.
+Eine iPhone- und Apple-Watch-App, die aus deinen Apple-Health-Daten jeden Tag Schlaf, Erholung, Belastung, Stress und Energie berechnet. Gerechnet wird auf dem Gerät: kein Konto, kein eigener Server, keine Werbung.
 
 **Stand:** Version 1.0, iOS 26 und watchOS 26, Oberfläche auf Deutsch. Lichtstand ist kein Medizinprodukt.
 
@@ -8,9 +8,9 @@ Eine iPhone- und Apple-Watch-App, die aus deinen Apple-Health-Daten jeden Tag Sc
 
 | Bereich | Inhalt |
 |---|---|
-| Heute | Schlafwert, Erholung und Belastung mit Zielbereich, dazu Stress, Energie, Vitalwerte und Tagesablauf |
-| Tagebuch | Einträge wie Alkohol, Koffein oder Stimmung, Ernährung mit Suche und Barcode, Wasser, Einblicke in Zusammenhänge |
-| Training | Trainingsstand, Krafttraining mit Pausentimer, Routinen, Pläne, Übungen, Muskelverteilung |
+| Heute | Schlafwert, Erholung und Belastung mit Zielbereich, dazu Stress, Energie, Vitalwerte |
+| Tagebuch | Einträge wie Alkohol, Koffein oder Stimmung, Essen mit Suche, Barcode, eigenen Gerichten und Schätzung aus Text oder Foto, Wasser und Koffein, Einblicke in Zusammenhänge |
+| Training | Trainingsstand, Krafttraining mit Pausentimer und Live-Aktivität auf dem Sperrbildschirm, Routinen, Pläne, Übungen, Muskelverteilung |
 | Körper | biologisches Alter, alle Werte im Verlauf |
 | Falter | Begleiter, der Fragen zu deinen Werten beantwortet (Regeln auf dem Gerät, Apple Intelligence oder dein eigener Claude-Schlüssel) |
 | Apple Watch | Stand, Energie, Nacht, Training mit Puls und Sätzen, Wasser, Komplikationen |
@@ -18,24 +18,47 @@ Eine iPhone- und Apple-Watch-App, die aus deinen Apple-Health-Daten jeden Tag Sc
 
 Wie jeder Wert entsteht, steht in [docs/BERECHNUNG.md](docs/BERECHNUNG.md), der Aufbau in [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
 
-## Auf dem Mac starten
+## Auf dein iPhone bringen
 
-Du brauchst Xcode 26, ein iPhone mit iOS 26 und eine Apple-ID. Ein bezahltes Entwicklerkonto ist nicht nötig.
+Du brauchst einen Mac mit Xcode 26 aus dem App Store, ein iPhone mit iOS 26 samt Kabel und eine Apple-ID. Eine Apple Watch mit watchOS 26 ist optional, ein bezahltes Entwicklerkonto nicht nötig.
 
-1. Repo klonen und `Lichtstand.xcodeproj` öffnen.
-2. Datei `Config/Local.xcconfig` anlegen (sie wird nicht hochgeladen):
-   ```
-   BUNDLE_PREFIX = de.deinname
-   DEVELOPMENT_TEAM = DEINETEAMID
-   ```
-   Die Team-ID steht in Xcode unter „Settings › Accounts“. Der Prefix muss dir gehören, sonst lehnt Apple die Signatur ab.
-3. iPhone anschließen, Schema „Lichtstand“ und dein iPhone wählen, auf „Run“ drücken.
-4. Beim ersten Mal auf dem iPhone: Entwicklermodus einschalten („Datenschutz & Sicherheit“) und dem Zertifikat vertrauen („Allgemein › VPN & Geräteverwaltung“).
-5. Die Watch-App installiert Xcode mit. Fehlt sie, das Schema „LichtstandWatch“ mit deiner Uhr starten.
+**1. Xcode vorbereiten**
 
-Mit einer kostenlosen Apple-ID läuft die Installation nach 7 Tagen ab. Dann noch einmal auf „Run“ drücken, die Daten bleiben erhalten.
+- Xcode einmal öffnen und unter „Xcode › Settings › Components“ die Plattformen iOS und watchOS laden. watchOS muss auch ohne Uhr da sein, sonst baut die App nicht.
+- In denselben Einstellungen unter „Accounts“ mit „+“ deine Apple-ID hinzufügen.
 
-Ohne eigene Daten: beim ersten Start „Mit Beispieldaten ansehen“ wählen oder später in den Einstellungen den Demo-Modus einschalten.
+**2. Projekt holen**
+
+Im Programm „Terminal“ eingeben. Ersetze `deinname` durch einen eigenen Namen aus Kleinbuchstaben; er macht die App bei Apple eindeutig.
+
+```
+git clone https://github.com/Voidlesh/lichtstand-app.git
+cd lichtstand-app
+echo "BUNDLE_PREFIX = de.deinname" > Config/Local.xcconfig
+open Lichtstand.xcodeproj
+```
+
+Fragt der Mac nach den Entwicklerwerkzeugen, stimm zu und gib danach den ersten Befehl noch einmal ein.
+
+**3. Team wählen**
+
+Links oben das blaue Projektsymbol „Lichtstand“ anklicken, dann den Reiter „Signing & Capabilities“. Bei jedem der vier Targets `Lichtstand`, `LichtstandWidgets`, `LichtstandWatch` und `LichtstandWatchWidgets` unter „Team“ deinen Namen wählen. Kennst du deine Team-ID, reicht stattdessen eine zweite Zeile `DEVELOPMENT_TEAM = …` in `Config/Local.xcconfig`.
+
+**4. Geräte freigeben**
+
+- iPhone anschließen, entsperren und „Vertrauen“ antippen.
+- Auf dem iPhone unter „Einstellungen › Datenschutz & Sicherheit › Entwicklermodus“ den Entwicklermodus einschalten und neu starten. Der Eintrag erscheint erst, wenn das iPhone einmal mit Xcode verbunden war.
+- Mit Apple Watch: dasselbe auf der Uhr unter „Einstellungen › Datenschutz & Sicherheit › Entwicklermodus“.
+
+**5. Starten**
+
+- Oben in Xcode das Schema „Lichtstand“ und dein iPhone wählen, dann ▶ drücken.
+- Meldet das iPhone einen nicht vertrauenswürdigen Entwickler: „Einstellungen › Allgemein › VPN & Geräteverwaltung“ öffnen, deine Apple-ID antippen und vertrauen. Danach noch einmal ▶.
+- Die Watch-App kommt mit. Fehlt sie, das Schema „LichtstandWatch“ und deine Uhr wählen und ▶ drücken.
+
+Mit einer kostenlosen Apple-ID läuft die App nach 7 Tagen ab. Dann iPhone anschließen und wieder ▶ drücken, die Daten bleiben erhalten. Lösche die App vorher nicht.
+
+Ohne eigene Daten: beim ersten Start „Mit Beispieldaten ansehen“ wählen oder später in den Einstellungen den Demo-Modus einschalten. Beispielwerte sind auch in Widgets und auf der Uhr als „Beispiel“ gekennzeichnet, deine eigenen Einträge bleiben unberührt.
 
 ## Befehle
 
@@ -44,13 +67,16 @@ Ohne eigene Daten: beim ersten Start „Mit Beispieldaten ansehen“ wählen ode
 | Regeln und Syntax prüfen | `Scripts/pruefe.sh` |
 | Rechenkern testen (Mac oder Linux) | `Scripts/kern.sh` |
 | App bauen | `xcodebuild build -project Lichtstand.xcodeproj -scheme Lichtstand -destination 'generic/platform=iOS Simulator'` |
-| Oberfläche testen | in Xcode ⌘U mit dem Schema „Lichtstand“ |
+| Oberfläche testen, nur im Simulator | in Xcode ⌘U mit dem Schema „Lichtstand“ |
 | Projektdatei neu erzeugen (nur nach Änderungen an `project.yml`) | `xcodegen generate` |
+
+Die Oberflächentests legen in der App Daten an und löschen sie. Die Startargumente dafür wirken deshalb nur im Simulator, auf einem echten iPhone bricht der Testlauf ab, ohne deine Daten anzufassen.
 
 Die CI prüft bei jedem Pull Request Regeln, Rechenkern, Bau und Bedienung und legt Bilder jeder Ansicht als Artefakte „bilder-…“ ab.
 
 ## Fremde Dienste
 
-- Wetter (abschaltbar): [Open-Meteo](https://open-meteo.com/), CC BY 4.0. Übertragen wird nur ein auf etwa einen Kilometer gerundeter Standort.
+- Wetter (abschaltbar): [Open-Meteo](https://open-meteo.com/), CC BY 4.0. Übertragen wird nur ein auf etwa einen Kilometer gerundeter Standort. Denselben gerundeten Standort bekommt Apple, um den Ortsnamen zu liefern.
 - Lebensmittelsuche: [Open Food Facts](https://world.openfoodfacts.org/), ODbL. Übertragen wird nur der Suchbegriff oder Barcode.
-- Claude als Begleiter (nur mit eigenem Schlüssel und Zustimmung): Anthropic.
+- Claude als Begleiter (nur mit eigenem Schlüssel und Zustimmung): Anthropic. Übertragen werden deine Fragen und die Werte, die die App vor der Zustimmung auflistet.
+- Essen schätzen mit Claude (eigener Schlüssel, eigene Zustimmung): Anthropic. Übertragen wird deine Beschreibung oder dein Foto, verkleinert und ohne Ort und Aufnahmedaten. Beschreibungen schätzt auf Wunsch stattdessen das Modell von Apple auf dem iPhone, dann verlässt nichts das Gerät.

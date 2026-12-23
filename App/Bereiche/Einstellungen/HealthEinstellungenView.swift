@@ -33,7 +33,7 @@ struct HealthZugriffHinweis: View {
         isAsking = true
         Task {
             await model.requestHealthAccess()
-            message = model.takeNotice()      // hier zeigen, der Hinweis der App läge hinter dem Blatt
+            message = model.takeNotice()      // hier zeigen statt als Fenster darüber
             isAsking = false
         }
     }
@@ -93,7 +93,7 @@ struct HealthEinstellungenView: View {
         isAsking = true
         Task {
             await model.requestHealthAccess()
-            message = model.takeNotice()      // hier zeigen, der Hinweis der App läge hinter dem Blatt
+            message = model.takeNotice()      // hier zeigen statt als Fenster darüber
             isAsking = false
         }
     }

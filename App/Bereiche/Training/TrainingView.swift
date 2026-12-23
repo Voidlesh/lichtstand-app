@@ -5,10 +5,8 @@ import SwiftUI
 /// Hauptseite Training.
 struct TrainingView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.scenePhase) private var scenePhase
     @State private var flow = TrainingAblauf()
     @State private var day = DayKey.today
-    @State private var knownToday = DayKey.today
 
     var body: some View {
         @Bindable var flow = flow
@@ -21,16 +19,18 @@ struct TrainingView: View {
         .environment(flow)
         .fullScreenCover(item: $flow.running) { session in KraftView(session: session) }
         .sheet(item: $flow.entry) { preset in TrainingEintragenView(vorgabe: preset) }
-        .onChange(of: scenePhase) { _, phase in if phase == .active { rollOver() } }
+        // Hängt an der ganzen Navigation, damit die Frage auch beim Start aus einer Unterseite erscheint.
+        .alert("Es läuft noch ein Training", isPresented: conflictShown, presenting: flow.conflict) { start in
+            Button("Weitermachen") { flow.resume(model) }
+            Button("Verwerfen und neu beginnen", role: .destructive) { flow.begin(start, model: model) }
+            Button("Abbrechen", role: .cancel) { flow.conflict = nil }
+        } message: { _ in Text("„\(model.openSession?.title ?? "")“ ist noch nicht beendet.") }
+        .onNewDay { previous in if day == previous { day = .today } }
     }
 
     private var content: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             Text("Training").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                .confirmationDialog("Es läuft noch ein Training", isPresented: conflictShown, titleVisibility: .visible) {
-                    Button("Weitermachen") { flow.resume(model) }
-                    Button("Verwerfen und neu beginnen", role: .destructive) { if let start = flow.conflict { flow.begin(start, model: model) } }
-                } message: { Text("„\(model.openSession?.title ?? "")“ ist noch nicht beendet.") }
             if case .failed(let reason) = model.phase {
                 EmptyNote(symbol: "exclamationmark.triangle", title: "Apple Health antwortet nicht", text: reason, actionTitle: "Erneut versuchen") { Task { await model.refresh() } }
             }
@@ -50,13 +50,6 @@ struct TrainingView: View {
     }
 
     private var conflictShown: Binding<Bool> { Binding(get: { flow.conflict != nil }, set: { if !$0 { flow.conflict = nil } }) }
-
-    /// Nach Mitternacht nicht auf dem gestrigen „Heute“ stehen bleiben.
-    private func rollOver() {
-        guard knownToday != .today else { return }
-        if day == knownToday { day = .today }
-        knownToday = .today
-    }
 }
 
 /// Dezenter Hinweis: Eigene Trainings gehen auch ohne Apple Health.
@@ -96,6 +89,7 @@ private struct TrainingWeitermachen: View {
 /// Überschrift, Pfeile und Streifen hängen alle an `week`. Es startet leer, weil `scrollPosition(id:)` einen Startwert nicht übernimmt.
 private struct TrainingWochenleiste: View {
     @Binding var day: DayKey
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var week: DayKey?
 
     private static let weeksBefore = 52, weeksAfter = 26
@@ -135,7 +129,7 @@ private struct TrainingWochenleiste: View {
         default: return "\(TrainingText.shortDate(week.start())) bis \(TrainingText.shortDate(week.adding(6).start()))"
         }
     }
-    private func show(_ monday: DayKey) { withAnimation(.smooth) { week = monday } }
+    private func show(_ monday: DayKey) { withAnimation(reduceMotion ? nil : .smooth) { week = monday } }
     private func step(_ symbol: String, label: String, by days: Int) -> some View {
         let target = (week ?? day.trainingMonday).adding(days)
         return Button { show(target) } label: { Image(systemName: symbol).frame(width: 44, height: 44).contentShape(.rect) }

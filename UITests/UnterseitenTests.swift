@@ -14,7 +14,7 @@ final class UnterseitenTests: XCTestCase {
         showScreens(["planBearbeiten", "routineBearbeiten", "uebungen", "scheiben"], pages: 2)
     }
 
-    func testWeitereBlaetter() { showScreens(["verwalten", "menge", "lebensmittel", "ziele", "mahlzeit", "barcode", "marker"], pages: 2) }
+    func testWeitereBlaetter() { showScreens(["verwalten", "menge", "lebensmittel", "ziele", "mahlzeit", "gericht", "schaetzung", "barcode", "marker"], pages: 2) }
 
     /// Blätter, die sich nur über einen Knopf öffnen.
     func testBlaetterHinterKnoepfen() {
@@ -35,7 +35,10 @@ final class UnterseitenTests: XCTestCase {
     /// Zeichnet die Widgets in echter Größe, ohne sie auf einen Home-Bildschirm zu legen.
     func testWidgets() throws {
         let full = StandEntry.sample(Date()), empty = StandEntry(date: Date(), snapshot: nil)
-        for (name, stand) in [("voll", full), ("leer", empty)] {
+        var sample = full.snapshot
+        sample?.isDemo = true
+        let demo = StandEntry(date: full.date, snapshot: sample)
+        for (name, stand) in [("voll", full), ("leer", empty), ("beispiel", demo)] {
             try draw("widgets-\(name)") {
                 HStack {
                     self.home(170, .recovery) { EinWertView(entry: WertEntry(stand: stand, metric: .recovery)) }
@@ -58,6 +61,21 @@ final class UnterseitenTests: XCTestCase {
                     ForEach([Metric.recovery, .energy, .stress], id: \.self) { KomplikationRund(metric: $0, snapshot: stand.today).frame(width: 47, height: 47).clipShape(.circle) }
                 }
                 ForEach([Metric.recovery, .energy, .stress], id: \.self) { KomplikationRechteck(metric: $0, snapshot: stand.today).frame(width: 162, height: 69) }
+            }
+        }
+    }
+
+    /// Zeichnet die Live-Aktivität des Krafttrainings: in der Pause, beim Satz und am Ende.
+    func testLiveAktivitaet() throws {
+        let now = Date(), start = now.addingTimeInterval(-1500)
+        let pause = KraftStand(exercise: "Schrägbankdrücken mit Kurzhanteln", set: 3, sets: 4, doneSets: 6, totalSets: 18, restStart: now, restEnd: now.addingTimeInterval(90))
+        let lifting = KraftStand(exercise: "Kniebeuge", set: 1, sets: 3, doneSets: 7, totalSets: 18)
+        let done = KraftStand(doneSets: 18, totalSets: 18)
+        try draw("live-aktivitaet") {
+            ForEach([pause, lifting, done], id: \.self) { stand in
+                KraftAktivitaetAnsicht(title: "Ganzkörper A", start: start, stand: stand)
+                    .frame(width: 364).background(Theme.night).clipShape(.rect(cornerRadius: 26))
+                KraftKurz(stand: stand, isOver: false)
             }
         }
     }

@@ -37,6 +37,8 @@ public enum WatchEvent: Codable, Sendable {
     /// Auf der Uhr beendetes Krafttraining. Das HealthKit-Training hat die Uhr schon gesichert.
     case finishedStrength(StrengthSession)
     case effort(workoutID: UUID, value: Double)
+    /// Anstrengung, die erst nach dem Senden der Krafteinheit angegeben wurde. Nur der Wert, damit Änderungen am iPhone erhalten bleiben.
+    case strengthEffort(sessionID: UUID, value: Double)
 }
 
 public enum WireFormat {

@@ -12,12 +12,17 @@ struct EnergieView: View {
                 DetailHero(label: "Energie", value: energy.current, color: Theme.recovery, headline: energy.headline)
                 EnergyCurve(energy: energy, day: model.selectedDay)
                 CardSection(title: "So setzt sich der Wert zusammen") {
+                    // Ganze Punkte, die sich nachrechnen lassen: Start + geladen − verbraucht = Stand.
+                    let balance = energy.balance
                     TileGrid {
-                        StatTile("Beim Aufwachen", value: Format.number(energy.atWake))
-                        StatTile("Geladen", value: Format.signed(abs(energy.charged), digits: 0))
-                        StatTile("Verbraucht", value: Format.signed(-abs(energy.drained), digits: 0))
-                        StatTile(model.selectedDay == .today ? "Jetzt" : "Am Tagesende", value: Format.number(energy.current))
+                        StatTile("Um Mitternacht", value: "\(balance.start)")
+                        StatTile("Geladen", value: Self.change(balance.charged, sign: "+"))
+                        StatTile("Verbraucht", value: Self.change(balance.drained, sign: "−"))
+                        StatTile(model.selectedDay == .today ? "Jetzt" : "Am Tagesende", value: "\(balance.current)")
                     }
+                    Text(model.selected?.sleep == nil ? "Geladen und verbraucht zählen ab Mitternacht."
+                        : "Geladen und verbraucht zählen ab Mitternacht. Beim Aufwachen lag der Wert bei \(Format.number(energy.atWake)).")
+                        .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
             } else {
                 EmptyNote(symbol: "bolt", title: "Keine Energiekurve", text: "Sie beginnt mit einer aufgezeichneten Nacht. Trage deine Apple Watch im Schlaf und am Tag.")
@@ -29,6 +34,8 @@ struct EnergieView: View {
                 "Es ist eine Rechengröße für deine Tagesplanung, keine gemessene Energie in Kalorien.")
         }
     }
+
+    private static func change(_ points: Int, sign: String) -> String { points == 0 ? "0" : "\(sign)\(points)" }
 }
 
 private struct EnergyCurve: View {

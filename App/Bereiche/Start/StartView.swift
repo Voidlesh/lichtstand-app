@@ -91,7 +91,7 @@ struct StartView: View {
             Image(systemName: "heart.text.square").font(.system(size: 72)).foregroundStyle(Theme.load).frame(maxWidth: .infinity).accessibilityHidden(true)
         } content: {
             if HealthGateway.isAvailable {
-                StartPunkt(symbol: "arrow.down.circle", color: Theme.sleep, title: "Lesen", text: "Schlaf, Puls, Herzfrequenzvariabilität, Atmung, Trainings, Aktivität und Körperwerte.")
+                StartPunkt(symbol: "arrow.down.circle", color: Theme.sleep, title: "Lesen", text: "Schlaf, Puls, Herzfrequenzvariabilität, Atmung, Trainings, Aktivität, Körperwerte, Blutdruck, Blutzucker, Wasser und Koffein.")
                 StartPunkt(symbol: "arrow.up.circle", color: Theme.recovery, title: "Schreiben", text: "Trainings, Wasser, Koffein, Ernährung und Gewicht aus deinen Einträgen.")
                 Text("Erlaube am besten alles. Verweigerst du das Lesen einer Datenart, sagt iOS uns das nicht. Der Wert fehlt dann einfach.")
                     .font(.footnote).foregroundStyle(Theme.textSoft)
@@ -170,11 +170,8 @@ struct StartView: View {
 
     private func finish(demo: Bool) {
         isBusy = true
-        // Auch vor den Beispieldaten sichern, damit das Profil beim späteren Umschalten schon da ist.
-        let entered = profile
-        if demo { model.update(\.profile, recompute: false) { $0 = entered } }
         Task {
-            await model.finishOnboarding(profile: entered, demo: demo)
+            await model.finishOnboarding(profile: profile, demo: demo)
             isBusy = false
         }
     }

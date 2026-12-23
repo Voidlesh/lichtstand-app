@@ -2,10 +2,11 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Wer im Falter antwortet, dazu Schlüssel, Modell und Zustimmung für Claude.
+/// Wer im Falter antwortet und Essen schätzt, dazu Schlüssel, Modell und Zustimmungen für Claude.
 struct CoachEinstellungenView: View {
     @Environment(AppModel.self) private var model
     @AppStorage(ClaudeCoach.consentKey) private var hasConsent = false
+    @AppStorage(ClaudeCoach.mealConsentKey) private var hasMealConsent = false
     @State private var key = ""
     @State private var hasKey = false
     @State private var isChecking = false
@@ -66,11 +67,17 @@ struct CoachEinstellungenView: View {
 
     private var consentSection: some View {
         Section {
-            Toggle("Übertragung an Anthropic erlaubt", isOn: Binding(get: { hasConsent }, set: { if !$0 { hasConsent = false } })).disabled(!hasConsent)
-        } footer: {
-            Text(hasConsent ? "Schaltest du das aus, sendet Lichtstand nichts mehr an Claude." : "Der Falter fragt dich vor der ersten Übertragung und zeigt, welche Werte gesendet werden.")
+            Toggle("Gespräche mit dem Falter", isOn: withdrawal($hasConsent)).disabled(!hasConsent)
+            Toggle("Essen beschreiben oder fotografieren", isOn: withdrawal($hasMealConsent)).disabled(!hasMealConsent)
+        } header: { Text("Übertragung an Anthropic erlaubt") } footer: {
+            Text("Hier kannst du nur widerrufen. Zustimmen kannst du dort, wo Claude zum ersten Mal gebraucht wird. Lichtstand zeigt dir vorher, was gesendet wird.")
         }
         .listRowBackground(Theme.card)
+    }
+
+    /// Ausschalten geht hier, einschalten nur dort, wo steht, was übertragen wird.
+    private func withdrawal(_ consent: Binding<Bool>) -> Binding<Bool> {
+        Binding(get: { consent.wrappedValue }, set: { if !$0 { consent.wrappedValue = false } })
     }
 
     private var selectedModel: Binding<String> {

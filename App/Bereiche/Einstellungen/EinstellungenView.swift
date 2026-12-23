@@ -74,6 +74,7 @@ struct EinstellungenView: View {
 private struct NachrichtenAbschnitt: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isDenied = false
 
     var body: some View {
@@ -81,13 +82,29 @@ private struct NachrichtenAbschnitt: View {
             Toggle("Morgenbericht", isOn: binding(\.notifyMorning))
             Toggle("Zeit fürs Bett", isOn: binding(\.notifyBedtime))
             if isDenied {
-                Text("Mitteilungen sind für Lichtstand ausgeschaltet.").font(.footnote).foregroundStyle(Theme.attention)
+                Text("iOS zeigt keine Mitteilungen von Lichtstand. Schalte sie in den iPhone-Einstellungen ein.").font(.footnote).foregroundStyle(Theme.attention)
                 Button("iPhone-Einstellungen öffnen") {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                 }
             }
-        } header: { Text("Mitteilungen") }
+        } header: { Text("Mitteilungen") } footer: { if let note { Text(note) } }
         .listRowBackground(Theme.card)
+        .task { isDenied = await Reminders.isDenied() }
+        // Zurück aus den iPhone-Einstellungen kann es sich geändert haben.
+        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await checkAgain() } } }
+    }
+
+    private var note: String? {
+        let settings = model.data.settings
+        if settings.demoMode { return "Im Demo-Modus kommen keine Mitteilungen." }
+        guard settings.notifyMorning || settings.notifyBedtime, !Reminders.knowsTimes(today: model.today) else { return nil }
+        return "Die Uhrzeiten entstehen aus deinem Schlaf. Sobald die erste Nacht ausgewertet ist, geht es los."
+    }
+
+    private func checkAgain() async {
+        let wasDenied = isDenied
+        isDenied = await Reminders.isDenied()
+        if wasDenied && !isDenied { await Reminders.reschedule(settings: model.data.settings, today: model.today) }
     }
 
     private func binding(_ path: WritableKeyPath<AppSettings, Bool>) -> Binding<Bool> {
@@ -116,7 +133,7 @@ private struct WetterAbschnitt: View {
                 if isOn { Task { await WeatherService.shared.refresh() } }
             }))
         } header: { Text("Wetter") } footer: {
-            Text("Dafür schickt Lichtstand deinen ungefähren Standort an Open-Meteo. Gesundheitswerte sind nicht dabei.")
+            Text("Dafür schickt Lichtstand deinen auf etwa einen Kilometer gerundeten Standort an Open-Meteo und für den Ortsnamen an Apple. Gesundheitswerte sind nicht dabei.")
         }
         .listRowBackground(Theme.card)
     }
@@ -127,7 +144,6 @@ private struct WetterAbschnitt: View {
 private struct DatenAbschnitt: View {
     @Environment(AppModel.self) private var model
     @Environment(AppRouter.self) private var router
-    @AppStorage(ClaudeCoach.consentKey) private var hasConsent = false
     @State private var includesHealth = false
     @State private var isPreparing = false
     @State private var document: JSONDokument?
@@ -156,7 +172,7 @@ private struct DatenAbschnitt: View {
                 }
             if let message { Text(message).font(.footnote).foregroundStyle(Theme.textSoft) }
         } header: { Text("Export") } footer: {
-            Text(model.data.settings.demoMode ? "Im Demo-Modus gibt es nichts Eigenes zu sichern." : "Enthält Profil, Tagebuch, Mahlzeiten, Trainings und Pläne. Die Datei ist nicht verschlüsselt. Dein Claude-Schlüssel ist nie dabei.")
+            Text(model.data.settings.demoMode ? "Im Demo-Modus gesperrt. Schalte ihn aus, um deine eigenen Daten zu sichern." : "Enthält alles, was du in Lichtstand eingetragen hast, und deine Einstellungen. Die Datei ist nicht verschlüsselt. Dein Claude-Schlüssel ist nie dabei.")
         }
         .listRowBackground(Theme.card)
 
@@ -165,7 +181,7 @@ private struct DatenAbschnitt: View {
                 .alert("Alle eigenen Daten löschen?", isPresented: $asksToErase) {
                     Button("Löschen", role: .destructive, action: erase)
                     Button("Abbrechen", role: .cancel) { asksToErase = false }
-                } message: { Text("Profil, Tagebuch, Mahlzeiten, Trainings, Pläne und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
+                } message: { Text("Profil, Tagebuch, Mahlzeiten, Gerichte, Trainings, Pläne und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
         } footer: {
             Text("Löscht alles, was Lichtstand gespeichert hat, auch den Claude-Schlüssel. Was in Apple Health steht, bleibt dort.")
         }
@@ -183,7 +199,7 @@ private struct DatenAbschnitt: View {
 
     private func export() {
         isPreparing = true; message = nil
-        let package = ExportPaket(model.data, records: includesHealth ? model.records : nil)
+        let package = UserExport(model.userData, records: includesHealth ? model.records : nil)
         Task {
             defer { isPreparing = false }
             do {
@@ -196,7 +212,6 @@ private struct DatenAbschnitt: View {
     private func erase() {
         let app = model
         do { try SchluesselTresor.delete() } catch { message = error.localizedDescription; return }
-        hasConsent = false
         CoachGespraech.shared.reset()
         router.sheet = nil; router.section = .heute
         Reminders.cancelAll()

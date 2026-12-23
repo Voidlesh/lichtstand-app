@@ -27,7 +27,7 @@ struct KomplikationRechteck: View {
     private func curve(_ samples: [Sample]) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(alignment: .firstTextBaseline) {
-                Label(metric.name, systemImage: metric.symbol).font(.caption2).foregroundStyle(metric.color).widgetAccentable()
+                Label(metric.label(snapshot), systemImage: metric.symbol).font(.caption2).foregroundStyle(metric.color).widgetAccentable()
                 Spacer(minLength: 2)
                 Text(metric.text(snapshot)).font(.figure(20)).foregroundStyle(Theme.text)
             }.lineLimit(1).minimumScaleFactor(0.7)
@@ -44,13 +44,16 @@ struct KomplikationRechteck: View {
     private var threeValues: some View {
         let base: [Metric] = [.load, .recovery, .sleep]
         let all: [Metric] = [metric] + base.filter { $0 != metric }
-        return HStack(spacing: 6) {
-            ForEach(all, id: \.self) { item in
-                VStack(spacing: 1) {
-                    MetricWindow(metric: item, snapshot: snapshot, size: 18)
-                    Text(item.name).font(.system(size: 10)).foregroundStyle(item == metric ? Theme.text : Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
-                }.frame(maxWidth: .infinity)
+        return VStack(spacing: 1) {
+            HStack(spacing: 6) {
+                ForEach(all, id: \.self) { item in
+                    VStack(spacing: 1) {
+                        MetricWindow(metric: item, snapshot: snapshot, size: 18)
+                        Text(item.name).font(.system(size: 10)).foregroundStyle(item == metric ? Theme.text : Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
+                    }.frame(maxWidth: .infinity)
+                }
             }
+            DemoLine(snapshot: snapshot)
         }
     }
 }

@@ -11,8 +11,8 @@ struct BelastungView: View {
         DetailPage(title: "Belastung", glow: Theme.load) {
             if let load = model.selected?.load {
                 DetailHero(label: "Belastung", value: load.score, color: Theme.load, headline: load.headline, standing: load.standing,
-                           target: min(load.targetLow, load.targetHigh)...max(load.targetLow, load.targetHigh))
-                Text("Zielbereich: \(Format.number(load.targetLow)) bis \(Format.number(load.targetHigh))")
+                           target: load.target.range)
+                Text(load.isLimitOnly ? "Obergrenze: \(Format.number(load.targetHigh))" : "Zielbereich: \(Format.number(load.targetLow)) bis \(Format.number(load.targetHigh))")
                     .font(.subheadline).foregroundStyle(Theme.textSoft)
                 LoadCurve(load: load, day: model.selectedDay)
                 ShareSection(load: load)
@@ -25,7 +25,7 @@ struct BelastungView: View {
             MeaningSection(
                 "Der Wert wächst über den Tag. Er zählt, was dein Herz, deine Muskeln und dein Alltag dir abverlangen.",
                 "Je höher er steht, desto mehr Anstrengung braucht jeder weitere Punkt. 100 erreichst du nur an außergewöhnlichen Tagen.",
-                "Der Zielbereich richtet sich nach deiner Erholung und nach dem, was du zuletzt gewohnt warst.")
+                "Der Zielbereich richtet sich nach deiner Erholung und nach dem, was du zuletzt gewohnt warst. Bei niedriger Erholung oder mehreren auffälligen Nachtwerten gibt es nur eine Obergrenze.")
         }
     }
 
@@ -81,7 +81,7 @@ private struct LoadCurve: View {
                 ChartReadout(caption: pick.map { "Um \(Format.time($0.date)) Uhr" } ?? (day == .today ? "Stand \(Format.time(load.curve.last?.date ?? day.start())) Uhr" : "Am Tagesende"),
                              value: Format.number(pick?.value ?? load.score))
                 chart(pick)
-                Text("Das helle Band ist dein Zielbereich.").font(.footnote).foregroundStyle(Theme.textFaint)
+                Text(load.isLimitOnly ? "Das helle Band endet an deiner Obergrenze." : "Das helle Band ist dein Zielbereich.").font(.footnote).foregroundStyle(Theme.textFaint)
             }
         }
     }
@@ -107,7 +107,7 @@ private struct LoadCurve: View {
         .hourAxis(day.interval).valueAxis([0, 50, 100])
         .frame(height: 200)
         .sensoryFeedback(.selection, trigger: pick?.date)
-        .chartSummary("Belastung im Tagesverlauf, zuletzt \(Format.number(load.score)), Ziel \(Format.number(load.targetLow)) bis \(Format.number(load.targetHigh))")
+        .chartSummary("Belastung im Tagesverlauf, zuletzt \(Format.number(load.score)), \(load.target.text)")
     }
 }
 
@@ -164,7 +164,6 @@ private struct ShareSection: View {
 
 private struct ZoneSection: View {
     let minutes: [Double], workouts: [Workout]
-    private let names = ["sehr locker", "locker", "zügig", "hart", "maximal"]
 
     /// Nennt den Grund, wenn es ein Training gab, aber keine Zonen.
     private var emptyText: String {
@@ -173,6 +172,7 @@ private struct ZoneSection: View {
         if workouts.allSatisfy(\.isManual) {
             return "\(single ? "Dein Training wurde" : "Deine Trainings wurden") ohne Uhr eingetragen. Ohne Pulsmessung gibt es keine Zonen, für die Belastung zählen Dauer und Anstrengung."
         }
+        if workouts.contains(where: { $0.recordedAverageHeartRate != nil }) { return "Dein Puls lag im Training unter Zone 1." }
         return "Zu \(single ? "deinem Training" : "deinen Trainings") gibt es keine Pulsmessung, deshalb fehlen die Zonen."
     }
 
@@ -185,7 +185,7 @@ private struct ZoneSection: View {
                 ForEach(Array(minutes.prefix(5).enumerated()), id: \.offset) { (index: Int, value: Double) in
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text("Zone \(index + 1), \(names[index])").foregroundStyle(Theme.text)
+                            Text(TrainingText.zone(index + 1)).foregroundStyle(Theme.text)
                             Spacer()
                             Text(Format.duration(value)).foregroundStyle(Theme.textSoft)
                         }

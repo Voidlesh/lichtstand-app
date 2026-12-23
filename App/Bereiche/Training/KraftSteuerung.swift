@@ -14,7 +14,7 @@ struct KraftMerker: Codable {
     var sessionID: UUID
     var planID: UUID?, unitID: UUID?
     var rest: KraftPause?
-    var lastSetAt: Date?
+    var lastSetAt: Date?, lastSetID: UUID?
 
     private static let key = "training.laufendeEinheit"
     static func load(for id: UUID) -> KraftMerker {
@@ -65,6 +65,7 @@ final class KraftSteuerung {
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var restTask: Task<Void, Never>?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
+    @ObservationIgnored private var displayTask: Task<Void, Never>?
     @ObservationIgnored private var isClosed = false
 
     init(session: StrengthSession) { self.session = session; memo = KraftMerker(sessionID: session.id) }
@@ -78,6 +79,7 @@ final class KraftSteuerung {
         for block in session.blocks { loadLast(block.exerciseID) }
         if let stored = memo.rest, stored.remaining() > 0 { rest = stored; waitForRest(stored) } else { memo.rest = nil }
         saveNow()
+        KraftAnzeige.start(session, stand: stand)
     }
 
     // MARK: Lesen
@@ -97,6 +99,7 @@ final class KraftSteuerung {
     func edit(_ change: (inout StrengthSession) -> Void) {
         change(&session)
         scheduleSave()
+        refreshDisplay()
     }
     func replace(_ block: ExerciseBlock) {
         edit { if let i = $0.blocks.firstIndex(where: { $0.id == block.id }) { $0.blocks[i] = block } }
@@ -143,7 +146,7 @@ final class KraftSteuerung {
         }
         edit { $0.blocks[b].sets[s].done = true }
         checkedCount += 1
-        memo.lastSetAt = Date(); memo.save()
+        memo.lastSetAt = Date(); memo.lastSetID = setID; memo.save()
         continueAfter(block: b, set: s)
         return .done
     }
@@ -171,9 +174,8 @@ final class KraftSteuerung {
     // MARK: Pause
 
     private var nextText: String {
-        guard let block = session.blocks.first(where: { $0.sets.contains { !$0.done } }) else { return "Weiter geht's." }
-        let number = (block.sets.firstIndex { !$0.done } ?? 0) + 1
-        return "Weiter mit \(model?.exerciseName(block.exerciseID) ?? "der nächsten Übung"), Satz \(number)."
+        guard let next = session.nextSet(after: memo.lastSetID) else { return "Weiter geht's." }
+        return "Weiter mit \(model?.exerciseName(session.blocks[next.block].exerciseID) ?? "der nächsten Übung"), Satz \(next.set + 1)."
     }
 
     func startRest(_ seconds: Int) {
@@ -190,12 +192,13 @@ final class KraftSteuerung {
         restTask?.cancel(); noticeTask?.cancel()
         KraftMitteilung.cancel()
         rest = nil; memo.rest = nil
-        if !isClosed { memo.save() }
+        if !isClosed { memo.save(); refreshDisplay() }
     }
 
     private func setRest(_ pause: KraftPause) {
         KraftMitteilung.cancel()
         rest = pause; memo.rest = pause; memo.save()
+        refreshDisplay()
         waitForRest(pause)
         let text = nextText, previous = noticeTask
         previous?.cancel()
@@ -215,6 +218,29 @@ final class KraftSteuerung {
             guard !Task.isCancelled, let self, self.rest == pause else { return }
             self.rest = nil; self.memo.rest = nil; self.memo.save()
             self.restEndedCount += 1
+            self.refreshDisplay()
+        }
+    }
+
+    // MARK: Live-Aktivität
+
+    private var stand: KraftStand {
+        var stand = KraftStand(doneSets: doneSets, totalSets: doneSets + openSets)
+        if let next = session.nextSet(after: memo.lastSetID) {
+            let block = session.blocks[next.block]
+            stand.exercise = model?.exerciseName(block.exerciseID)
+            stand.set = next.set + 1; stand.sets = block.sets.count
+        }
+        if let rest { stand.restStart = rest.end.addingTimeInterval(-rest.total); stand.restEnd = rest.end }
+        return stand
+    }
+
+    /// Fasst zusammen, was in einem Zug passiert: Abhaken und Pausenbeginn ergeben eine Aktualisierung.
+    private func refreshDisplay() {
+        displayTask?.cancel()
+        displayTask = Task { [weak self] in
+            guard !Task.isCancelled, let self, !self.isClosed, self.model != nil else { return }
+            KraftAnzeige.update(self.session.id, stand: self.stand)
         }
     }
 
@@ -271,8 +297,9 @@ final class KraftSteuerung {
 
     private func close() {
         isClosed = true
-        saveTask?.cancel()
+        saveTask?.cancel(); displayTask?.cancel()
         stopRest()
         KraftMerker.clear()
+        KraftAnzeige.end(except: nil)
     }
 }

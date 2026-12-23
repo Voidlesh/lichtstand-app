@@ -62,6 +62,19 @@ import Testing
         #expect(abs(n.goal.protein * 4 + n.goal.carbs * 4 + n.goal.fat * 9 - 2500) < 10)
     }
 
+    @Test func gewichtszielAendertDasBerechneteZiel() throws {
+        func kcal(goal: Double?, own: Double? = nil) -> Double {
+            var p = adult; p.weightGoalKg = goal; p.kcalGoal = own
+            return run(history(20) { $1.weightKg = 80 }, profile: p).days[lastDay]!.nutrition!.goal.kcal
+        }
+        #expect(kcal(goal: 75) == 2200 && kcal(goal: 60) == 2200); #expect(kcal(goal: 85) == 2750); #expect(kcal(goal: 80.8) == 2500 && kcal(goal: nil) == 2500)
+        #expect(kcal(goal: 75, own: 1200) == 1200)
+        // Profile von früher kennen das Feld nicht.
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(adult)) as? [String: Any])
+        json["weightGoalKg"] = nil
+        #expect(try JSONDecoder().decode(UserProfile.self, from: JSONSerialization.data(withJSONObject: json)) == adult)
+    }
+
     @Test func koffeinHalbiertSichInFuenfStunden() {
         #expect(abs(NutritionModel.remaining([Sample(at(lastDay, 8), 200)], at: at(lastDay, 13)) - 100) < 1e-9)
         let n = run(history(5) { if $0 == 0 { $1.caffeineSamples = [Sample(at(lastDay, 8), 200)]; $1.caffeineMg = 200; $1.waterMl = 750 } }).days[lastDay]!.nutrition!

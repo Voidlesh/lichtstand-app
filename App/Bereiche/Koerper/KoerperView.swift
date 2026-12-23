@@ -219,30 +219,51 @@ private struct BioAlterFehlt: View {
 
 private struct VerlaufListe: View {
     @Environment(AppModel.self) private var model
-    /// Zeigt nur Werte mit Einträgen, solange Apple Health nicht verbunden ist.
+    /// Lässt Werte ohne Einträge ganz weg, solange Apple Health nicht verbunden ist.
     var hidesEmpty = false
+    @State private var showsEmpty = false
 
     private struct Entry: Identifiable {
         let metric: TrendMetric, series: TrendSeries
         var id: String { metric.id }
     }
-    private var entries: [Entry] {
-        let all = TrendMetric.allCases.map { Entry(metric: $0, series: TrendSeries($0, days: 30, model: model)) }
-        return hidesEmpty ? all.filter { !$0.series.points.isEmpty } : all
-    }
 
     var body: some View {
-        let entries = self.entries
-        if !entries.isEmpty {
+        let all = TrendMetric.allCases.map { Entry(metric: $0, series: TrendSeries($0, days: 30, model: model)) }
+        let filled = all.filter { !$0.series.points.isEmpty }, empty = all.filter { $0.series.points.isEmpty }
+        if !filled.isEmpty || !hidesEmpty {
             SectionHeader("Verläufe") { Text("30 Tage") }
-            VStack(spacing: 0) {
-                ForEach(entries) { entry in
-                    NavigationLink { VerlaufView(metric: entry.metric) } label: { VerlaufZeile(metric: entry.metric, series: entry.series) }
-                        .buttonStyle(.plain)
-                    if entry.id != entries.last?.id { Divider().overlay(Theme.line) }
-                }
+            ForEach(TrendMetric.Group.allCases) { group in card(group, filled.filter { $0.metric.group == group }) }
+            if !hidesEmpty, !empty.isEmpty { emptyCard(empty) }
+        }
+    }
+
+    @ViewBuilder private func card(_ group: TrendMetric.Group, _ entries: [Entry]) -> some View {
+        if !entries.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(group.rawValue).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+                    .padding(.bottom, Theme.Space.xs).accessibilityAddTraits(.isHeader)
+                rows(entries)
             }
             .glassCard()
+        }
+    }
+
+    /// Eine Zeile für alles ohne Werte. Aufgeklappt bleibt jeder Wert erreichbar, auch wenn die letzte Messung länger her ist.
+    private func emptyCard(_ entries: [Entry]) -> some View {
+        DisclosureGroup(isExpanded: $showsEmpty) { VStack(spacing: 0) { rows(entries) } } label: {
+            Text("Ohne Werte in den letzten 30 Tagen (\(entries.count))").font(.subheadline).foregroundStyle(Theme.textSoft)
+                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
+        }
+        .tint(Theme.textFaint)
+        .glassCard()
+    }
+
+    private func rows(_ entries: [Entry]) -> some View {
+        ForEach(entries) { entry in
+            NavigationLink { VerlaufView(metric: entry.metric) } label: { VerlaufZeile(metric: entry.metric, series: entry.series) }
+                .buttonStyle(.plain)
+            if entry.id != entries.last?.id { Divider().overlay(Theme.line) }
         }
     }
 }
@@ -256,7 +277,7 @@ private struct VerlaufZeile: View {
             Image(systemName: metric.symbol).foregroundStyle(metric.color).frame(width: 26).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(metric.shortName).foregroundStyle(Theme.text).accessibilityLabel(metric.name)
-                Text(series.points.last.map { metric.text($0.value) } ?? "Keine Werte").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
+                Text(series.points.last.map { metric.text($0.value, lower: $0.lower) } ?? "Keine Werte").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if series.points.count > 1, !typeSize.isAccessibilitySize { MiniVerlauf(values: series.points.map(\.average), color: metric.color).frame(width: 60, height: 26) }

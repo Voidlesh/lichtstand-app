@@ -43,6 +43,9 @@ public enum Engine {
         var resting = Baseline(), scores = Baseline(), burned = Baseline()
         var bestLifts: [String: Double] = [:], observedMaximum: Double?, weight: Double?
 
+        // Ältere Trainings haben nur einen Durchschnittspuls. Ihre Zonen sollen dieselben sein wie bei den neueren.
+        let highestPeak = days.flatMap(\.workouts).compactMap(HeartZones.observedPeak).max()
+
         for i in days.indices {
             let previous = i > 0 && days[i - 1].number == days[i].number - 1 ? days[i - 1] : nil
             let nextSleep = i + 1 < days.count && days[i + 1].number == days[i].number + 1 ? days[i + 1].record.sleep : nil
@@ -59,14 +62,22 @@ public enum Engine {
             if let score { days[i].report.recovery = recovery.report(days[i], sleepScore: score) }
             recovery.add(days[i])
 
+            days[i].report.vitals = vitals.report(days[i])
+            let hasUnusualVitals = days[i].report.unusualVitals.count > 1, isTired = days[i].report.recovery?.standing == .attention
+            if hasUnusualVitals, days[i].report.recovery?.standing == .good { days[i].report.recovery?.headline = "Gut erholt, aber auffällige Werte" }
+            resting.add(days[i].number, days[i].record.restingHeartRate ?? days[i].night?.heartRate)
+            let rest = resting.stats(before: days[i].number + 1)?.mean ?? 60
+
             // Belastung: Maximalpuls aus dem Alter, ein sicher gemessener höherer Wert gewinnt.
             observedMaximum = ([observedMaximum].compactMap { $0 } + days[i].workouts.compactMap(HeartZones.observedPeak)).max()
-            let maximum = HeartZones.maximum(profile: profile, age: age, observed: observedMaximum)
-            let load = DayLoad(day: days[i], nextSleep: nextSleep, maximum: maximum, library: library, bestLifts: bestLifts)
+            let isEstimated = days[i].workouts.contains(where: \.hasOnlyAverageHeartRate)
+            let maximum = HeartZones.maximum(profile: profile, age: age, observed: isEstimated ? highestPeak : observedMaximum)
+            let load = DayLoad(day: days[i], previous: previous, nextSleep: nextSleep, maximum: maximum, resting: rest, library: library, bestLifts: bestLifts)
             days[i].load = load
             for s in days[i].sessions { for b in s.blocks { if let best = StrengthMath.best(b.sets) { bestLifts[b.exerciseID] = max(best, bestLifts[b.exerciseID] ?? 0) } } }
             if load.hasData {
-                let target = LoadScore.target(recentScores: scores.values(before: days[i].number, window: 14), recovery: days[i].report.recovery?.score)
+                let target = LoadScore.target(recentScores: scores.values(before: days[i].number, window: 14), recovery: days[i].report.recovery?.score,
+                                              isCautious: isTired || hasUnusualVitals)
                 days[i].report.load = LoadScore.report(load, day: days[i], target: target, isToday: isToday)
                 scores.add(days[i].number, load.score)
             }
@@ -80,9 +91,7 @@ public enum Engine {
             }
 
             // Stress: Ruhewert nur aus der Vergangenheit.
-            resting.add(days[i].number, days[i].record.restingHeartRate ?? days[i].night?.heartRate)
-            let rest = resting.stats(before: days[i].number + 1)?.mean ?? 60
-            let quiet = StressModel.quiet(days[i], nextSleep: nextSleep, resting: rest, maximum: maximum)
+            let quiet = StressModel.quiet(days[i], previous: previous, nextSleep: nextSleep, resting: rest, maximum: maximum)
             stress.add(night: days[i])
             if let bins = stress.bins(days[i], quiet: quiet) {
                 days[i].stressBins = bins
@@ -90,7 +99,6 @@ public enum Engine {
             }
             stress.add(days[i], quiet: quiet)
 
-            days[i].report.vitals = vitals.report(days[i])
             let context = NutritionModel.Context(weight: weight, burned: burned.values(before: days[i].number, window: 14), age: age, previousCaffeine: previous?.intakes ?? [])
             days[i].report.nutrition = NutritionModel.report(days[i], profile: profile, context: context)
             if let a = days[i].record.activeKcal, let b = days[i].record.basalKcal, a + b >= 1000 { burned.add(days[i].number, a + b) }

@@ -13,7 +13,7 @@ enum CoachKontext {
     Regeln:
     - Antworte auf Deutsch, in der du-Form, in höchstens 120 Wörtern. Bei Bedarf kurze Aufzählung mit Bindestrichen. Keine Überschriften, keine Tabellen, keine Emojis.
     - Argumentiere nur mit den Zahlen unten. Nenne die Zahl, auf die du dich stützt. Fehlt ein Wert, sag das offen und schätze ihn nicht.
-    - Ein Zusammenhang in den Einsichten ist kein Beweis für eine Ursache.
+    - Ein Zusammenhang in den Einblicken ist kein Beweis für eine Ursache.
     - Stelle keine Diagnosen und empfiehl keine Medikamente. Bei Beschwerden, Schmerzen oder auffälligen Werten rate zu ärztlicher Hilfe, bei Brustschmerz, Atemnot oder Ohnmacht zum Notruf 112.
     - Bleib bei Schlaf, Erholung, Training, Ernährung und Alltag. Andere Themen lehnst du freundlich in einem Satz ab.
     """
@@ -50,7 +50,7 @@ enum CoachKontext {
             let tonight = sleep.tonight
             lines.append("""
             Schlaf letzte Nacht: \(whole(sleep.score)) von 100. \(KoerperText.sentence(sleep.headline))
-            Geschlafen \(Format.duration(sleep.asleepMinutes)), Bedarf \(Format.duration(sleep.needMinutes)), Schlafschuld \(Format.duration(sleep.debtMinutes)), von \(Format.time(sleep.bedtime)) bis \(Format.time(sleep.wakeTime)) Uhr.
+            Geschlafen \(Format.duration(sleep.asleepMinutes)), Bedarf \(Format.duration(sleep.needMinutes)), Schlafdefizit \(Format.duration(sleep.debtMinutes)), von \(Format.time(sleep.bedtime)) bis \(Format.time(sleep.wakeTime)) Uhr.
             \(list(sleep.parts))
             Kommende Nacht: Bedarf \(Format.duration(tonight.needMinutes)), ins Bett um \(Format.time(tonight.bedtime)), aufstehen um \(Format.time(tonight.wakeTime)) Uhr.
             """)
@@ -59,7 +59,10 @@ enum CoachKontext {
             lines.append("Erholung heute: \(whole(recovery.score)) von 100. \(KoerperText.sentence(recovery.headline))\n" + list(recovery.parts))
         } else { lines.append("Erholung heute: nicht berechnet.") }
         if let load = report.load {
-            lines.append("Belastung heute bisher: \(whole(load.score)) von 100, Zielbereich \(whole(load.targetLow)) bis \(whole(load.targetHigh)). \(KoerperText.sentence(load.headline))")
+            let range: String = load.isLimitOnly
+                ? "höchstens \(whole(load.targetHigh)), weil Erholung oder Vitalwerte zur Schonung raten. Fordere nicht zum Training auf."
+                : "Zielbereich \(whole(load.targetLow)) bis \(whole(load.targetHigh))."
+            lines.append("Belastung heute bisher: \(whole(load.score)) von 100, \(range) \(KoerperText.sentence(load.headline))")
         }
         if let stress = report.stress {
             let current: String = stress.current.map { ", aktuell \(whole($0))" } ?? ""

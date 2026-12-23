@@ -7,6 +7,7 @@ import SwiftUI
 
 struct BriefingPager: View {
     let briefings: [Briefing]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var current: String?
 
     var body: some View {
@@ -36,7 +37,7 @@ struct BriefingPager: View {
                 Capsule().fill(i == index ? Theme.text : Theme.cardStrong).frame(width: i == index ? 16 : 6, height: 6)
             }
         }
-        .animation(.smooth(duration: 0.25), value: index)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: index)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Hinweis \(index + 1) von \(briefings.count)")
     }

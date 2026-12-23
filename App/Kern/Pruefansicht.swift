@@ -8,16 +8,25 @@ enum Pruefansicht: String, CaseIterable {
     case heute, tagebuch, training, koerper, start, eintrag, falter, einstellungen
     case schlaf, erholung, belastung, stress, energie, vitalwerte, ernaehrung, einblicke, verlauf, trainingsdetail, essen, nachtragen
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker
-    case verwalten, menge, lebensmittel, ziele, mahlzeit, scheiben, barcode
+    case verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
+
+    /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch den Demo-Modus einschalten.
+    private static let arguments: [String] = {
+        #if targetEnvironment(simulator)
+        return ProcessInfo.processInfo.arguments
+        #else
+        return []
+        #endif
+    }()
 
     static let current: Pruefansicht? = {
-        let args = ProcessInfo.processInfo.arguments
+        let args = arguments
         guard let i = args.firstIndex(of: "-pruefansicht"), args.indices.contains(i + 1) else { return nil }
         return Pruefansicht(rawValue: args[i + 1])
     }()
 
     /// `-frisch`: eigene Daten vor dem Start löschen, wie nach einer Neuinstallation.
-    static let isFresh = ProcessInfo.processInfo.arguments.contains("-frisch")
+    static let isFresh = arguments.contains("-frisch")
 
     var section: AppRouter.Section? {
         switch self { case .heute: .heute; case .tagebuch: .tagebuch; case .training: .training; case .koerper: .koerper; default: nil }
@@ -39,6 +48,8 @@ enum Pruefansicht: String, CaseIterable {
         case .lebensmittel: EssenEigenesView(name: "Linsensuppe") { _ in }
         case .ziele: ErnaehrungZieleSheet()
         case .mahlzeit: if let meal = model.data.meals.last { ErnaehrungMengeAendern(meal: meal) }
+        case .gericht: if let recipe = model.data.recipes.first { EssenGerichtView(recipe: recipe) { _ in } }
+        case .schaetzung: EssenSchaetzungView(slot: .lunch, day: .today) { _ in }
         case .scheiben: ScheibenRechner(weight: 92.5)
         case .barcode: EssenBarcodeView { _ in }
         default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }

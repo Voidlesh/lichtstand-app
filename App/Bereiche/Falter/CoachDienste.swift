@@ -66,7 +66,7 @@ enum GeraeteCoach {
         let name = caseName(error); return name.contains("exceededcontextwindowsize") || name.contains("contextsizeexceeded")
     }
 
-    private static func readable(_ error: Error) -> Error {
+    static func readable(_ error: Error) -> Error {
         if error is CancellationError || error is CoachFehler { return error }
         let name = caseName(error)
         if isContextOverflow(error) { return CoachFehler(message: "Die Frage ist zu lang für das Modell auf dem Gerät. Kürze sie.", remedy: .none) }
@@ -137,14 +137,19 @@ enum ClaudeCoach {
             messages.append(["role": "assistant", "content": round.answer])
         }
         messages.append(["role": "user", "content": question])
-        var payload: [String: Any] = [
+        let payload: [String: Any] = [
             "model": model.id, "max_tokens": 16_000, "stream": true,
             "thinking": ["type": "adaptive"], "output_config": ["effort": "medium"],
             "cache_control": ["type": "ephemeral"],
             "system": "\(CoachKontext.rules)\n\nWerte:\n\(context)",
             "messages": messages
         ]
-        var request = makeRequest("messages", key: key)
+        return try post(payload, model: model, key: key)
+    }
+
+    /// Fertige Anfrage. Lehnt das Modell ab, darf die Schnittstelle selbst auf ein anderes ausweichen, wenn es das unterstützt.
+    static func post(_ payload: [String: Any], model: ClaudeModell, key: String) throws -> URLRequest {
+        var payload = payload, request = makeRequest("messages", key: key)
         if model.hasFallback {
             payload["fallbacks"] = "default"
             request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
@@ -153,6 +158,13 @@ enum ClaudeCoach {
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         request.httpBody = try JSONSerialization.data(withJSONObject: payload)
         return request
+    }
+
+    /// Ganze Antwort auf einmal, mit denselben Fehlertexten wie im Gespräch.
+    static func send(_ request: URLRequest) async throws -> Data {
+        let (data, response) = try await session.data(for: request)
+        try validate(response, body: data)
+        return data
     }
 
     private struct Event: Decodable {
@@ -208,7 +220,7 @@ enum ClaudeCoach {
         }
     }
 
-    private static func readable(_ error: Error) -> Error {
+    static func readable(_ error: Error) -> Error {
         if error is CancellationError || error is CoachFehler { return error }
         guard let network = error as? URLError else { return CoachFehler(message: "Unerwarteter Fehler: \(error.localizedDescription)", remedy: .retry) }
         switch network.code {
