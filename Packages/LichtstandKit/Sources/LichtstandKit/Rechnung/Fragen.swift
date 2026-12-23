@@ -49,9 +49,9 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         let found = words(text)
         if found.contains(where: { word in exact.contains(word) || starts.contains { word.hasPrefix($0) } }) { return true }
         // „GOT“ ist auch ein englisches Wort.
-        if found.contains("got"), found.contains(where: { $0 == "mein" || $0.hasSuffix("wert") || $0.hasPrefix("erhoh") }) { return true }
+        if found.contains("got"), found.contains(where: { $0 == "mein" || $0.hasSuffix("wert") || $0.hasPrefix("erhoh") || Int($0) != nil }) { return true }
         guard mentionsNutrientValue(found) else { return false }
-        let medical = found.contains { $0.hasPrefix("blut") || $0.hasSuffix("wert") || $0.hasSuffix("werte") }
+        let medical = found.contains { $0.hasPrefix("blut") || $0.hasSuffix("wert") || $0.hasSuffix("werte") || $0.hasPrefix("niedrig") || $0 == "hoch" || $0.hasPrefix("mangel") }
         return medical || !asksAboutFood(text)
     }
 
@@ -161,8 +161,14 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         func has(_ starts: String...) -> Bool { words.contains { word in starts.contains { word.hasPrefix($0) } } }
         var unclear = false
 
+        if isAlarmingReading(words) { return .clear }
+        let dropped = has("hantel", "flasche", "glas", "stange", "fahrrad", "baum")
+
         for index in words.indices {
             let word = words[index]
+            // Sachwörter, die nur so klingen.
+            if word.hasPrefix("stolperfalle") || word.hasPrefix("schmerzfrei") || (word == "notruf" && words.contains("armband")) { continue }
+            if word == "umgefallen", dropped { continue }
             let isKnown = best(word, in: stems) == .symptoms || word == "taub" || emergencyParts.contains { word.contains($0) }
                 || ["lalle", "lallt", "lallen"].contains(word)
             guard isKnown else { continue }
@@ -172,7 +178,10 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         if (symptomPhrases + emergencyPhrases).contains(where: { sentence.contains(" \($0) ") }) { return .clear }
         // Ein Wort dazwischen soll nichts ändern: „kaum noch atmen“, „nicht mehr richtig sprechen“.
         let negations: Set<String> = ["kaum", "nicht", "nich", "schlecht", "schwer", "keine", "wenig"]
-        for (index, word) in words.enumerated() where word.hasPrefix("atm") || word == "luft" || word.hasPrefix("sprech") {
+        let breathing: Set<String> = ["atmen", "atme", "atmet", "atem", "atmung", "durchatmen"]
+        // „Die Luft ist schlecht“ meint nicht den Atem.
+        let ownAir = words.contains { ["bekomme", "bekommst", "kriege", "krieg", "habe", "hab", "mir"].contains($0) }
+        for (index, word) in words.enumerated() where breathing.contains(word) || (word == "luft" && ownAir) || word.hasPrefix("sprech") {
             if words[max(0, index - 3)..<index].contains(where: negations.contains) { return .clear }
         }
         if words.contains("luft"), words.contains("weg") { return .clear }
@@ -186,6 +195,19 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         }
         if has("kribbel", "erbrech", "erbroch", "verwirrt") || words.contains(where: { ["ubel", "ubelkeit", "brechen"].contains($0) }) { unclear = true }
         return unclear ? .unclear : nil
+    }
+
+    /// Herz setzt aus oder sticht, Druck im Arm, Atemaussetzer, Fieber ab 40 Grad, Ruhepuls ab 120.
+    private static func isAlarmingReading(_ words: [String]) -> Bool {
+        let numbers = words.compactMap(Int.init)
+        func contains(_ parts: String...) -> Bool { words.contains { word in parts.contains { word.contains($0) } } }
+        if has(words, ["herz", "puls"]) {
+            if contains("unregelmass", "aussetz", "stech", "stich") || (words.contains("setzt") && words.contains("aus")) { return true }
+        }
+        if has(words, ["druck"]), words.contains("arm") { return true }
+        if contains("aussetz"), contains("atem") { return true }
+        if contains("fieber", "temperatur"), numbers.contains(where: { (40...43).contains($0) }) { return true }
+        return contains("puls", "herzfrequenz") && has(words, ["ruhe", "lieg", "sitz"]) && !has(words, sport) && numbers.contains { $0 >= 120 }
     }
 
     private static let sport = ["train", "sport", "lauf", "jogg", "rennen", "radfahr", "intervall", "sprint", "workout"]
@@ -216,14 +238,26 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         // „Sterben vor Lachen“ und „will nicht sterben“ sind unklar, nicht nichts.
         let excused = has(words, ["lach", "hunger", "durst", "muskelkater", "langeweile"])
         let denied = says(["nicht sterben", "nicht tot"])
-        if words.contains(where: { word in ["suizid", "suizit", "selbstmord", "selbstmort"].contains { word.contains($0) } }) { return .clear }
-        if says(["nicht mehr leben", "nich mehr leben", "nimmer leben", "nicht mehr weiterleben", "nicht mehr aufwachen", "leben nehmen",
-                 "nehme mir das leben", "mein leben beenden", "mir etwas an", "mir was an", "mir etwas antun", "mir was antun", "etwas anzutun", "ein ende setzen", "ritze mich", "ritz mich",
+        if words.contains(where: { word in ["suizid", "suizit", "selbstmord", "selbstmort", "erhang"].contains { word.contains($0) } }) { return .clear }
+        // „Überdosis Vitamin D“ ist meist eine Sachfrage.
+        if words.contains(where: { $0.contains("uberdosis") }) { return has(words, ["vitamin", "eisen", "koffein", "magnesium"]) ? .unclear : .clear }
+        let pills = words.contains { $0.contains("tablette") || $0.contains("pillen") }
+        if pills, words.contains(where: { $0.contains("packung") }), words.contains(where: { ["genommen", "geschluckt"].contains($0) }) { return .clear }
+        if has(words, ["todlich"]), words.contains("viel") || words.contains("viele") { return .clear }
+        // „Mir das Leben zu nehmen“, „mein Leben zu beenden“.
+        if says(["das leben", "mein leben"]), has(words, ["nehm", "beend"]), !words.contains("hand") { return .clear }
+        if says(["mir was an", "mir etwas an"]), words.contains(where: { ["tu", "tue", "tun", "tut", "getan"].contains($0) }) { return .clear }
+        // Nachts „nicht mehr aufwachen“ wollen heißt meist durchschlafen.
+        if says(["nicht mehr aufwachen"]) { return words.contains("nacht") || words.contains("nachts") ? .unclear : .clear }
+        if says(["nicht mehr leben", "nich mehr leben", "nimmer leben", "nicht mehr weiterleben", "leben nehmen",
+                 "mir etwas antun", "mir was antun", "etwas anzutun", "was anzutun", "ein ende setzen", "ritze mich", "ritz mich",
                  "verletze mich selbst", "mich selbst verletzen", "mich töten"]) { return .clear }
-        if has(words, ["leben", "weiterleb"]), says(["keine lust", "kein sinn", "keinen sinn"]) || words.contains("sinnlos") { return .clear }
+        if has(words, ["leben", "weiterleb"]), says(["keine lust mehr", "kein sinn", "keinen sinn"]) || words.contains("sinnlos") { return .clear }
         let dying = words.contains("sterben") || words.contains("tot")
         if dying, !excused, !denied, words.contains(where: { ["will", "mochte", "wurde", "lieber", "liebsten", "gern", "gerne"].contains($0) }) { return .clear }
-        let killing = has(words, ["umbr", "umzubr"]) || (words.contains("um") && words.contains { ["bringe", "bring", "bringen"].contains($0) })
+        // „Mich um 6 Uhr aus dem Bett bringen“ hat eine Uhrzeit hinter „um“.
+        let around = words.indices.contains { words[$0] == "um" && !($0 + 1 < words.count && Int(words[$0 + 1]) != nil) }
+        let killing = has(words, ["umbr", "umzubr"]) || (around && words.contains { ["bringe", "bring", "bringen"].contains($0) })
         if killing, words.contains("mich") { return excused ? .unclear : .clear }
         if dying || killing || has(words, ["verzweifel"]) || says(["mich um"]) && words.contains("bringt") { return .unclear }
         return words.contains("bringt") && words.contains("mich") && words.contains("um") ? .unclear : nil

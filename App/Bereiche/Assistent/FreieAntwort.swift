@@ -6,15 +6,25 @@ import LichtstandUI
 struct RegelAntwort {
     var text: String
     var suggestions: [CoachFrage] = []
+    /// Kleiner Hinweis mit den Notrufnummern unter der Antwort.
+    var note: String?
 }
 
 /// Frei getippte Fragen und Rückfragen zu Hinweisen. Welche Themen gemeint sind, entscheidet `QuestionTopic`.
 extension RegelCoach {
     static func answer(_ text: String, model: AppModel) -> RegelAntwort {
         var reply = topicAnswer(text, model: model)
-        if let caution = QuestionTopic.caution(ownWords(text, model: model), calendarOn: model.data.settings.cycle.isOn) { reply.text += "\n\n" + caution.text }
+        // Knöpfe und Rückfragen zu Hinweisen hat niemand selbst formuliert.
+        let isFixed = CoachFrage.allCases.contains { $0.title(model) == text } || hint(in: text, model: model) != nil
+        guard !isFixed, !reply.text.contains(helpline) else { return reply }
+        let typed = ownWords(text, model: model)
+        // „In deinem üblichen Bereich“ steht nie allein unter einer genannten Zahl.
+        let reassures = typed.contains(where: \.isNumber) && reply.text.contains("üblichen Bereich")
+        if reassures || QuestionTopic.needsHint(typed, calendarOn: model.data.settings.cycle.isOn) { reply.note = QuestionTopic.hint }
         return reply
     }
+
+    private static let helpline = "0800 111 0 111"
 
     private static func topicAnswer(_ text: String, model: AppModel) -> RegelAntwort {
         if let first = firstAnswer(ownWords(text, model: model), calendarOn: model.data.settings.cycle.isOn) { return first }
@@ -22,7 +32,7 @@ extension RegelCoach {
         if let hint = hint(in: text, model: model) { return RegelAntwort(text: section(hint.topic, on: hint.day, model: model)) }
         let topics = QuestionTopic.topics(in: text)
         guard !topics.isEmpty else {
-            return RegelAntwort(text: "Darauf habe ich ohne Sprachmodell keine Antwort. Ich kenne deine Werte zu Schlaf, Erholung, Training, Stress, Energie, Ernährung und Körper. Bei starken Beschwerden ruf die 112. Frag mich sonst zum Beispiel das hier.",
+            return RegelAntwort(text: "Darauf habe ich ohne Sprachmodell keine Antwort. Ich kenne deine Werte zu Schlaf, Erholung, Training, Stress, Energie, Ernährung und Körper. Bei starken Beschwerden ruf die 112, zum Reden erreichst du die TelefonSeelsorge unter 0800 111 0 111. Frag mich sonst zum Beispiel das hier.",
                                 suggestions: suggestions(model))
         }
         let day = DayKey.today.adding(-QuestionTopic.daysBack(in: text))
