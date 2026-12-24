@@ -14,7 +14,7 @@ final class ClaudeLeitung: ChatHost {
     init(_ model: AppModel, _ server: any ChatServer) { self.model = model; self.server = server }
 
     var chatFacts: ChatFacts { model.chatFacts }
-    func readContext() async -> ReadContext { await model.readContext() }
+    func readContext() async throws -> ReadContext { try await model.readContext() }
 
     /// Lässt eine laufende Antwort noch fertig werden, wenn die App in den Hintergrund geht. Reicht die Zeit nicht, reißt die
     /// Verbindung ab, und das Gespräch bietet „Nochmal versuchen“ an.

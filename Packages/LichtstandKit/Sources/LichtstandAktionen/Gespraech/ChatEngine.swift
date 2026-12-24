@@ -8,7 +8,7 @@ public protocol ChatHost: AnyObject {
     var chatID: UUID { get }
     var chatFacts: ChatFacts { get }
     /// Die Werte von jetzt. Wartet, bis eine laufende Berechnung fertig ist.
-    func readContext() async -> ReadContext
+    func readContext() async throws -> ReadContext
 }
 
 /// Nimmt eine Anfrage an und liefert den Strom der Antwort.
@@ -73,8 +73,7 @@ public final class ChatEngine {
 
     /// `nil`: abgebrochen, während noch gerechnet wurde.
     private func context() async -> ReadContext? {
-        let host = host
-        return try? await abandonable { await host.readContext() }
+        try? await host.readContext()
     }
     private func stopped(_ onChange: (ChatReply) -> Void) -> ChatReply { let reply = ChatReply(parts: settled, state: .stopped); onChange(reply); return reply }
 

@@ -18,8 +18,8 @@ extension AppModel: ActionHost {
     var chatFacts: ChatFacts { ChatFacts(data, page: lastPage, valuesFrom: data.settings.demoMode ? clock : lastRefresh) }
 
     /// Die Werte von jetzt, samt allem, was eben erst eingetragen wurde.
-    func readContext() async -> ReadContext {
-        let settled = await settled()
+    func readContext() async throws -> ReadContext {
+        let settled = try await settled()
         return ReadContext(data, settled, records: records, output: output, workouts: allWorkouts, completed: allCompletedUnits, now: clock, isDemo: data.settings.demoMode)
     }
 

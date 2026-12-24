@@ -40,7 +40,7 @@ struct ChatTools {
             if reads.isEmpty { results.append(await change(calls[index])); index += 1; continue }
             // Erst nach den Änderungen davor lesen, sonst fehlten sie in den Werten.
             let host = host
-            guard let context = try? await abandonable({ await host.readContext() }) else {
+            guard let context = try? await host.readContext() else {
                 results += reads.map(Self.aborted); index += reads.count; continue
             }
             results += await withTaskGroup(of: (Int, Result).self) { group in

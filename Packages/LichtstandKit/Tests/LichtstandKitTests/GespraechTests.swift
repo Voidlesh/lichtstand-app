@@ -260,7 +260,7 @@ enum Script {
             private(set) lazy var engine = ChatEngine(server: server, host: self, runner: app.actions)
             init(_ app: FakeApp, _ server: ScriptedServer) { self.app = app; self.server = server }
             var chatFacts: ChatFacts { app.chatFacts }
-            func readContext() async -> ReadContext { await app.readContext() }
+            func readContext() async throws -> ReadContext { try await app.readContext() }
         }
         weak var left: Host?
         let app = FakeApp(World.shared), asked = try question("Schlaf?")

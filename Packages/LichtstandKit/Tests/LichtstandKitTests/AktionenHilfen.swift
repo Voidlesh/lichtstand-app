@@ -101,8 +101,11 @@ final class FakeApp: ActionHost, ChatHost {
         take: { [weak self] in self?.shown = $0; self?.calculations += 1 })
     lazy var actions = ActionRunner(host: self)
 
-    /// `isSlow`: Gerechnet wird erst, wenn der Test `gate` öffnet.
-    init(_ world: World = planWorld(), isSlow: Bool = false) { self.world = world; gate = Gate(isOpen: !isSlow) }
+    /// `isSlow`: Gerechnet wird erst, wenn der Test `gate` öffnet. `isLoading`: Das erste Laden läuft noch.
+    init(_ world: World = planWorld(), isSlow: Bool = false, isLoading: Bool = false) {
+        self.world = world; gate = Gate(isOpen: !isSlow)
+        if !isLoading { recalculation.finishLoading() }
+    }
 
     var changes: [ChangeRecord] { world.own.changes }
     var editable: EditableData { world.own.editable }
@@ -147,8 +150,8 @@ final class FakeApp: ActionHost, ChatHost {
     let chatID = UUID(uuidString: "10000000-0000-4000-8000-000000000001")!
     var chatFacts: ChatFacts { ChatFacts(world.own, page: .sleep, valuesFrom: world.now.addingTimeInterval(-1080)) }
     /// Wie in der App: erst einrechnen lassen, dann lesen.
-    func readContext() async -> ReadContext {
-        _ = await recalculation.settled()
+    func readContext() async throws -> ReadContext {
+        _ = try await recalculation.settled()
         guard !drinks.isEmpty else { return world.read }
         var fresh = world
         fresh.records = shown

@@ -163,20 +163,20 @@ import Testing
     @Test func frageGleichNachDemEintrag() async throws {
         let app = FakeApp()
         app.recalculate()
-        #expect(app.water(await app.recalculation.settled()) == 0)
+        #expect(app.water(try await app.recalculation.settled()) == 0)
         for (amount, total) in [(300.0, 300.0), (250, 550)] {
             _ = try await finished("log_drink", ["kind": "water", "amount": .number(amount)], app)
             #expect(app.recalculation.settledNow == nil, "Vor dem Rechnen gibt es keinen Beleg")
-            #expect(app.water(await app.recalculation.settled()) == total)
+            #expect(app.water(try await app.recalculation.settled()) == total)
         }
         let journal = app.calculations
-        _ = await app.recalculation.settled()
+        _ = try await app.recalculation.settled()
         #expect(app.calculations == journal && app.recalculation.settledNow != nil, "Ohne Änderung wird nicht gerechnet")
         // Auch eine Eingabe, die nach kurzer Pause gesammelt gerechnet wird, ist danach drin.
         app.world.records[lastDay, default: DayRecord(day: lastDay)].steps = 4321
         app.recalculation.request(after: .seconds(3600))
         #expect(app.recalculation.settledNow == nil)
-        _ = await app.recalculation.settled()
+        _ = try await app.recalculation.settled()
         #expect(app.shown[lastDay]?.steps == 4321)
     }
 
@@ -185,7 +185,7 @@ import Testing
         let app = FakeApp()
         for (amount, total) in [(300.0, 300.0), (250, 550)] {
             _ = try await finished("log_drink", ["kind": "water", "amount": .number(amount)], app)
-            #expect(app.coachValues(await app.recalculation.settled()).days[lastDay]?.nutrition?.waterMl == total)
+            #expect(app.coachValues(try await app.recalculation.settled()).days[lastDay]?.nutrition?.waterMl == total)
         }
     }
 
@@ -200,7 +200,7 @@ import Testing
         while app.calculations == 0 { await Task.yield() }
         #expect(app.shown[lastDay]?.waterMl == 300 && app.recalculation.settledNow == nil)
         await app.gate.open()
-        #expect(app.water(await app.recalculation.settled()) == 500 && app.calculations == 2)
+        #expect(app.water(try await app.recalculation.settled()) == 500 && app.calculations == 2)
     }
 
     /// Andere Herkunft der Daten: Was davor noch rechnete, kommt nicht mehr an und hält auch niemanden auf.
@@ -209,21 +209,69 @@ import Testing
         _ = try await finished("log_drink", ["kind": "water", "amount": 300], app)
         while await app.gate.count == 0 { await Task.yield() }
         app.recalculation.discard()
+        #expect(app.recalculation.settledNow == nil, "Nach dem Wechsel wird erst neu geladen")
+        app.recalculation.finishLoading()
         #expect(app.recalculation.settledNow != nil)
         app.drinks = [:]; app.world.records[lastDay, default: DayRecord(day: lastDay)].steps = 1
         app.recalculate()
         while await app.gate.count < 2 { await Task.yield() }
         await app.gate.open()
-        _ = await app.recalculation.settled()
+        _ = try await app.recalculation.settled()
         for _ in 0..<50 { await Task.yield() }
         #expect(app.calculations == 1 && app.shown[lastDay]?.steps == 1 && (app.shown[lastDay]?.waterMl ?? 0) == 0)
+    }
+
+    /// Vor dem Ende des ersten Ladens gibt es keinen Beleg, auch wenn schon gerechnet ist. Danach ist auch da, was währenddessen dazukam.
+    @Test func belegErstNachDemLaden() async throws {
+        let app = FakeApp(isLoading: true)
+        await app.gate.open()
+        var water: Double?
+        let question = Task { water = app.water(try await app.recalculation.settled()) }
+        _ = try await finished("log_drink", ["kind": "water", "amount": 300], app)
+        for _ in 0..<50 { await Task.yield() }
+        #expect(app.calculations == 0 && app.recalculation.settledNow == nil && water == nil, "Vor dem Laden wird nur vorgemerkt")
+        await app.recalculation.calculateNow()
+        #expect(app.calculations == 1 && app.recalculation.isUpToDate && app.recalculation.settledNow == nil)
+        _ = try await finished("log_drink", ["kind": "water", "amount": 200], app)      // während der ersten Rechnung
+        for _ in 0..<50 { await Task.yield() }
+        #expect(water == nil && !app.recalculation.isUpToDate, "Die Frage wartet auf das Ende des Ladens")
+        app.recalculation.finishLoading()
+        #expect(app.recalculation.settledNow == nil)
+        #expect(app.water(try await app.recalculation.settled()) == 500)
+        try await question.value
+        #expect((water ?? 0) >= 300)
+    }
+
+    /// Scheitert das erste Laden, endet das Warten trotzdem, mit den eigenen Einträgen.
+    @Test func ladefehlerBeendetDasWarten() async throws {
+        let app = FakeApp(isLoading: true)
+        await app.gate.open()
+        _ = try await finished("log_drink", ["kind": "water", "amount": 300], app)
+        let question = Task { app.water(try await app.recalculation.settled()) }
+        await Task.yield()
+        app.recalculation.finishLoading()
+        #expect(await inTime { try? await question.value } == .some(300))
+    }
+
+    /// Wer abbricht, wartet nicht weiter, weder auf das Laden noch auf eine Rechnung, die nie fertig wird.
+    @Test func wartenLaesstSichAbbrechen() async throws {
+        for isLoading in [true, false] {
+            let app = FakeApp(isSlow: true, isLoading: isLoading)
+            app.recalculate()
+            let question = Task { try await app.recalculation.settled() }
+            for _ in 0..<20 { await Task.yield() }
+            question.cancel()
+            let result = try #require(await inTime { await question.result }, "Das Warten geht weiter")
+            #expect(throws: CancellationError.self) { try result.get() }
+            await app.gate.open()
+        }
     }
 
     /// Apple Health löscht das Getränk nicht: Dann steht auch nirgends „Zurückgenommen“, und es wird nicht neu gerechnet.
     @Test func getraenkLaesstSichNichtLoeschen() async throws {
         let app = FakeApp()
         let record = try await finished("log_drink", ["kind": "water", "amount": 300], app)
-        _ = await app.recalculation.settled()
+        _ = try await app.recalculation.settled()
         app.failsToRemove = true
         let answer = await app.actions.undo(record.id)
         #expect(text(answer)?.contains("Apple Health") == true)

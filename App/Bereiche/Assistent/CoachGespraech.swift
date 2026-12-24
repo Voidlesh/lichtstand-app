@@ -164,7 +164,7 @@ final class CoachGespraech {
         messages.append(reply)
         let id = reply.id
         task = Task { [weak self] in
-            let settled = try? await abandonable { await model.settled() }
+            let settled = try? await model.settled()      // „Stopp“ bricht auch das Warten ab
             guard let self else { return }
             guard let settled else { finish(id, state: .stopped, failure: nil); return }
             if let index = messages.firstIndex(where: { $0.id == id }) { fill(&messages[index], settled) }
@@ -261,7 +261,7 @@ final class CoachGespraech {
         messages.append(reply)
         task = Task { [weak self] in
             do {
-                let settled = try await abandonable { await model.settled() }
+                let settled = try await model.settled()
                 // Bei jeder Frage neu: Seit der letzten kann etwas eingetragen worden sein.
                 try await GeraeteCoach.answer(question, context: CoachKontext.text(model.coachValues(settled)), history: history) { text in self?.show(text, in: reply.id) }
                 self?.finish(reply.id, state: .done, failure: nil)

@@ -34,7 +34,7 @@ import SwiftUI
     private let model: AppModel
     init(_ model: AppModel) { self.model = model }
     var chatFacts: ChatFacts { model.chatFacts }
-    func readContext() async -> ReadContext { await model.readContext() }
+    func readContext() async throws -> ReadContext { try await model.readContext() }
 }
 
 private extension Kanarienprobe {
@@ -51,10 +51,10 @@ private extension Kanarienprobe {
 
 private extension AppModel {
     /// Auch Berechnetes muss neue Werte gesehen haben, sonst bliebe ein Weg über `output` unbemerkt.
-    @discardableResult func recomputeForProbe() async -> Settled {
+    func recomputeForProbe() async throws -> Settled {
         while isRefreshing { try? await Task.sleep(for: .milliseconds(50)) }
         await refresh()
-        return await settled()
+        return try await settled()
     }
 }
 
@@ -70,10 +70,10 @@ struct KanarienSchaetzung: View {
             Text(hasData ? "Kanarie: läuft" : "Kanarie: ohne Daten").padding().task(id: model.phase == .ready) {
                 guard model.phase == .ready else { return }
                 for probe in Kanarienprobe.all { probe.clear(model) }
-                await model.recomputeForProbe()
+                guard (try? await model.recomputeForProbe()) != nil else { return }
                 guard isMarked else { isReady = true; return }
                 for probe in Kanarienprobe.all where !probe.fill(model) { hasData = false; return }
-                await model.recomputeForProbe()
+                guard (try? await model.recomputeForProbe()) != nil else { return }
                 hasData = Kanarienprobe.all.allSatisfy { $0.arrived(model) }
                 isReady = hasData
             }
@@ -87,17 +87,17 @@ struct KanarienView: View {
     @State private var result = "läuft"
 
     var body: some View {
-        Text("Kanarie: \(result)").padding().task(id: model.phase == .ready) { await check() }
+        Text("Kanarie: \(result)").padding().task(id: model.phase == .ready) { try? await check() }
     }
 
-    private func check() async {
+    private func check() async throws {
         guard model.phase == .ready, model.today != nil else { return }
         // Zwei Anläufe: Springt zwischen den Texten die Minute, ändert sich ein Wert auch ohne Leck.
         for _ in 0..<2 {
             for probe in Kanarienprobe.all { probe.clear(model) }
-            let clean = await texts(await model.recomputeForProbe())
+            let clean = await texts(try await model.recomputeForProbe())
             for probe in Kanarienprobe.all where !probe.fill(model) { result = "ohne Daten"; return }
-            let settled = await model.recomputeForProbe()
+            let settled = try await model.recomputeForProbe()
             guard Kanarienprobe.all.allSatisfy({ $0.arrived(model) }) else { result = "ohne Daten"; return }
             let marked = await texts(settled)
             let found = Kanarienprobe.all.flatMap { $0.words }.filter { word in marked.contains { $0.localizedCaseInsensitiveContains(word) } }
