@@ -53,7 +53,8 @@ final class EigeneKITests: XCTestCase {
         XCTAssertEqual(requests(user), 0, "Vor der Zustimmung ging etwas hinaus")
         user.tap("Zustimmen")
         user.expect("K7QM-4XRT".map { $0 == "-" ? "Strich" : String($0) }.joined(separator: ", "), timeout: 20)
-        user.photograph("eigene-ki-code", pages: 3, in: self)
+        // Zwei Bilder: Beim dritten Wischen meldet sich schon die KI, und gewischt würde deren Seite.
+        user.photograph("eigene-ki-code", pages: 2, in: self)
         user.expect("Claude möchte zugreifen", timeout: 30); user.settle()
         // Die Anleitung war gerollt, die Frage beginnt trotzdem oben.
         XCTAssertGreaterThan(user.element("Claude möchte zugreifen").frame.minY, user.app.navigationBars.firstMatch.frame.maxY - 1, "Die Überschrift liegt unter der Kopfleiste")
@@ -157,7 +158,7 @@ final class EigeneKITests: XCTestCase {
         user.expect("Macht gerade Pause", timeout: 30); show("eigene-ki-pause", user)
         user.tap("KI verbinden"); user.expect("Gerade kein Code"); show("eigene-ki-pause-verbinden", user)
         user = open("kiAbgelaufen")
-        user.expect("Deine Anmeldung ist abgelaufen", timeout: 30); user.expect("Neuen Code eingeben"); show("eigene-ki-abgelaufen", user)
+        user.expect("Deine Anmeldung ist abgelaufen", timeout: 30); user.expect("Neuen Code eingeben"); XCTAssertFalse(user.element("Übertragung beenden").exists || user.element("Verbunden").exists, "Ohne Anmeldung steht ein Knopf oder Abschnitt ohne Wirkung da"); show("eigene-ki-abgelaufen", user)
         user.tap("Neuen Code eingeben"); user.expect("Einladungscode")
         user = open("kiBeendet")
         user.expect("Schalte sie bitte neu ein", timeout: 20); user.tap("Freigaben"); user.expect("Freigabe beendet, bitte neu einschalten")

@@ -96,10 +96,11 @@ private struct EigeneKIInhalt: View {
         Form {
             if state.isStopping { stopping } else {
                 if server.access == .expired { expired } else { transfer }
-                connections
+                // Ohne Anmeldung lässt sich nichts laden und nichts auf dem Server löschen.
+                if server.access != .expired || state.connections?.isEmpty == false { connections }
                 sharing
+                if server.access != .expired { stop }
             }
-            if !state.isStopping { stop }
         }
         .lichtForm(Theme.sleep).umbruchwache()
     }
@@ -191,7 +192,6 @@ private struct EigeneKIInhalt: View {
                 .confirmationDialog("Übertragung beenden?", isPresented: $asksToStop, titleVisibility: .visible) { Button("Beenden und löschen", role: .destructive) { flow.reset(); engine.stopEverything() } } message: {
                     Text("Lichtstand löscht die Kopie deiner Werte auf dem Server und trennt jede verbundene KI. Was deine KI schon gelesen hat, kann Lichtstand nicht zurückholen.")
                 }
-                .disabled(server.access == .expired)
         }
         .listRowBackground(Theme.card)
     }
