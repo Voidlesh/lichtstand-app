@@ -178,7 +178,7 @@ extension HealthGateway {
 
     // MARK: Schlaf und Stehen
 
-    private func categories(_ id: HKCategoryTypeIdentifier, from: Date, to: Date) async throws -> [HKCategorySample] {
+    func categories(_ id: HKCategoryTypeIdentifier, from: Date, to: Date) async throws -> [HKCategorySample] {
         try await orEmpty([]) {
             let predicate = HKQuery.predicateForSamples(withStart: from, end: to, options: [])
             let query = HKSampleQueryDescriptor(predicates: [.categorySample(type: HKCategoryType(id), predicate: predicate)],

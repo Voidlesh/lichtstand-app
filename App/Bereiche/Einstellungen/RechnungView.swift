@@ -52,8 +52,16 @@ struct RechnungView: View {
               own: "Die Grenze von 12 Wiederholungen."),
         Topic(id: "Pulszonen und übliche Bereiche", symbol: "heart.fill", color: Theme.alert, short: "Woran deine Werte gemessen werden",
               text: "Deine fünf Pulszonen beginnen bei 50, 60, 70, 80 und 90 Prozent des Maximalpulses. Ohne eigene Angabe gilt die Formel 208 minus 0,7 mal Alter nach Tanaka oder der höhere Puls, den du in einem Training sicher erreicht hast. Dein üblicher Bereich bei Vitalwerten entsteht ab fünf Nächten aus deinen letzten 60 Tagen.\n\nIn den Verläufen zeigt der übliche Bereich, wo auch andere Werte wie Schritte oder Belastung in den 60 Tagen davor meistens lagen.",
-              own: "Die Breite der üblichen Bereiche.")
+              own: "Die Breite der üblichen Bereiche."),
+        periodTopic
     ]
+
+    private static let periodTopic = Topic(id: "Zyklus", symbol: "calendar", color: Theme.food, short: "Spanne aus deinen letzten Zyklen",
+        text: "Blutungstage mit höchstens zwei leeren Tagen dazwischen gehören zu einer Periode, und ihr erster Tag beginnt einen neuen Zyklus, wenn der letzte Beginn mindestens 15 Tage zurückliegt. Gezählt werden die letzten sechs abgeschlossenen Zyklen, ohne die über 60 Tage, die aus oder vor einer Pause, die älter als ein Jahr und die so viel länger als die übrigen, dass wohl ein Eintrag fehlt. Ab drei gezählten Zyklen reicht die Spanne für die nächste Periode vom kürzesten bis zum längsten und hat rund um die Mitte (Median) mindestens ein paar Tage Breite. Schwanken die Zyklen um mehr als neun Tage, ist die letzte Periode sehr lange her oder steht in Apple Health eine Pause, gibt es keine Schätzung.",
+        own: "Die Mindestbreite der Spanne, die Grenzen 15 und 60 Tage und die Einteilung in Hälften.")
+
+    /// Direkt aus dem Zykluskalender erreichbar.
+    static func zyklus() -> some View { RechnungThema(topic: periodTopic) }
 
     var body: some View {
         ScrollView {

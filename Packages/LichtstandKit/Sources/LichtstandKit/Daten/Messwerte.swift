@@ -19,6 +19,8 @@ public struct RecordCache: Sendable {
 
     public var ticket: Ticket { Ticket(source: source, writes: writes) }
     public func isCurrent(_ ticket: Ticket) -> Bool { ticket.source == source }
+    /// Seit dem Ticket weder andere Herkunft noch ein Schreiben.
+    public func isUnchanged(_ ticket: Ticket) -> Bool { isCurrent(ticket) && ticket.writes == writes && openWrites == 0 }
 
     public mutating func take(_ loaded: [DayKey: DayRecord], for ticket: Ticket) -> Outcome {
         guard isCurrent(ticket) else { return .foreign }

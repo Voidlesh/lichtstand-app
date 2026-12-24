@@ -28,6 +28,12 @@ Zugriff auf Apple Health: `AppModel.needsHealthAccess` ist wahr, solange iOS noc
 
 Fehler und Hinweise gehen an `AppModel.notice`. Offene Journal-Blätter zeigen sie selbst, sonst erscheint `HinweisFenster` über allem, auch über Blättern und dem laufenden Training.
 
+## Zyklus
+
+Der Zykluskalender ist freiwillig und fragt seine Apple-Health-Rechte selbst ab, sie stehen nicht in `HealthTypes`. Die Daten laufen getrennt von `DayRecord`: `HealthCycle` → `CycleData` → `CycleModel` → `ZyklusStand`. `UserCollections.cycle` hält nur, was Apple Health noch fehlt; eingetragen wird zuerst lokal, dann in Health. Widgets, Uhr, Mitteilungen, Coach und `Snapshot` kennen nichts davon: `Scripts/pruefe.sh` verbietet die Namen überall außer in einer festen Dateiliste (`guarded`, für eine weitere Datenart genügt ein weiterer Aufruf). Auch die Sammeltypen (`UserCollections`, `userData`, `model.data` als Ganzes) sind nur dort erlaubt. Zusätzlich trägt der UI-Test `testKanarie` auffällige Werte ein und verlangt, dass der Text für ein Sprachmodell gleich bleibt (`Kanarienprobe`, je Datenart eine Zeile). Die Regeln für das Sprachmodell verbieten allen gleich Aussagen zu fruchtbaren oder sicheren Tagen, Verhütung und Schwangerschaft, so verrät der Satz nicht, ob der Zyklus an ist.
+
+Nach Apple Health reicht `CycleHandover` (`Rechnung/ZyklusSchreiben.swift`) die Einträge weiter, unter Linux gegen einen Ersatz getestet: vor jedem Eintrag frisch laden, bei einem Ladefehler nichts schreiben, für heute höchstens die aktuelle Uhrzeit schreiben (`min(12 Uhr, jetzt)`), bis zum Ende von morgen lesen und auf Tage bis heute begrenzen. Weicht das gespeicherte Merkmal „Periodenanfang“ eines eigenen Eintrags ab, wird er neu geschrieben, gelungen höchstens einmal je App-Lauf. In den ersten 60 Tagen des Ladefensters ändert sich kein Merkmal, weil fehlt, was davor lag. Jede neue Anbindung (Server, MCP, Export) braucht eine eigene Zustimmung.
+
 ## Übungskatalog
 
 `ExerciseLibrary` liegt im Paket: die Grundübungen in `Daten/Uebungen.swift`, der Rest als Swift-Listen in `Daten/Uebungskatalog/`. IDs sind englisch und ändern sich nie. `ExerciseSearch` bereitet den Suchtext je Übung einmal vor und sucht in Name, Muskel, Gerät und ID, auch über Trennzeichen hinweg, in der Einzahl und über wenige Zweitnamen. Treffer am Wortanfang gehen vor Treffern mitten im Wort. Zur Uhr gehen nur die Übungen aus Routinen.

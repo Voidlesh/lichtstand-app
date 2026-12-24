@@ -40,8 +40,8 @@ extension HealthGateway {
         try await finish { self.store.save(sample, withCompletion: $0) }
     }
 
-    private func mayWrite(_ type: HKObjectType) -> Bool { store.authorizationStatus(for: type) == .sharingAuthorized }
-    private func wasAsked(_ type: HKObjectType) -> Bool { store.authorizationStatus(for: type) != .notDetermined }
+    func mayWrite(_ type: HKObjectType) -> Bool { store.authorizationStatus(for: type) == .sharingAuthorized }
+    func wasAsked(_ type: HKObjectType) -> Bool { store.authorizationStatus(for: type) != .notDetermined }
 
     // MARK: Mahlzeiten
 
@@ -136,7 +136,7 @@ extension HealthGateway {
     }
 
     /// Macht aus den Rückruf-Methoden von HealthKit eine wartende Funktion mit deutscher Fehlermeldung.
-    private func finish(_ start: (@escaping @Sendable (Bool, (any Error)?) -> Void) -> Void) async throws {
+    func finish(_ start: (@escaping @Sendable (Bool, (any Error)?) -> Void) -> Void) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             start { success, error in
                 // „Nichts da“ beim Löschen ist kein Fehler.

@@ -22,12 +22,13 @@ final class AppModel {
     private(set) var records: [DayKey: DayRecord] = [:]
     private(set) var output = EngineOutput()
     var selectedDay = DayKey.today
+    let cycle = ZyklusStand()
 
     @ObservationIgnored let health: HealthGateway
     @ObservationIgnored private let store: LocalStore
     @ObservationIgnored private var computeTask: Task<Void, Never>?
     /// Messwerte aus Apple Health oder, im Demo-Modus, aus dem Beispiel; ohne die eigenen Einträge.
-    @ObservationIgnored private var cache = RecordCache()
+    @ObservationIgnored var cache = RecordCache()
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var isStarting = false
     /// Nummer der letzten Speicherung, damit eine ältere keine neuere überholt.
@@ -78,7 +79,7 @@ final class AppModel {
         catch { notice = "Gespeicherte Einträge konnten nicht gelesen werden: \(error.localizedDescription)" }
         #if DEBUG
         if Pruefansicht.current != nil {
-            userData.change(\.settings) { $0.onboardingDone = true; $0.demoMode = true; $0.weatherEnabled = Pruefansicht.hasWeather }
+            userData.change(\.settings) { $0.onboardingDone = true; $0.demoMode = true; $0.weatherEnabled = Pruefansicht.hasWeather; $0.cycle.isOn = Pruefansicht.hasCycle }
             if Pruefansicht.hasWeather { WeatherService.shared.show(.init(temperature: 4, symbol: "cloud.fill", text: "Bedeckt", place: "Hamburg")) }
         }
         #endif
@@ -88,10 +89,11 @@ final class AppModel {
         observeHealth()
     }
 
-    private func observeHealth() {
+    func observeHealth() {
         observer?.cancel()
+        let includesCycle = data.settings.cycle.isOn
         observer = Task { [weak self, health] in
-            for await _ in health.changes() { await self?.refresh() }
+            for await _ in health.changes(includingCycle: includesCycle) { await self?.refresh() }
         }
     }
 
@@ -128,15 +130,19 @@ final class AppModel {
             guard cache.isCurrent(ticket) else { return }
             needsHealthAccess = needsAccess
             await handOverLocalValues()
+            await handOverCycle(reports: false)
             guard cache.isCurrent(ticket) else { return }
             ticket = cache.ticket
+            let cycleValues = await loadCycle()
+            let cycleTicket = ticket
             do {
                 // Ohne Zugriff kommt ein leeres Ergebnis: Dann zählen nur die eigenen Einträge.
                 let loaded = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile)
                 guard accept(loaded, for: ticket) else { return }
+                takeCycle(cycleValues, for: cycleTicket)
                 await compute()
             } catch {
-                if cache.isCurrent(ticket) { phase = .failed(error.localizedDescription) }
+                if cache.isCurrent(ticket) { phase = .failed(error.localizedDescription); takeCycle(cycleValues, for: cycleTicket) }
                 return
             }
         }
@@ -157,7 +163,7 @@ final class AppModel {
     /// Andere Herkunft der Daten: verwirft alle Werte und alles, was gerade noch lädt oder rechnet.
     private func forgetValues() {
         computeTask?.cancel(); computeRun += 1
-        cache.reset(); demoDrinks = []
+        cache.reset(); demoDrinks = []; cycle.forget()
         records = [:]; output = EngineOutput()
     }
 
@@ -182,6 +188,7 @@ final class AppModel {
         let result = await Task.detached(priority: .userInitiated) { Engine.run(input, now: now) }.value
         guard run == computeRun else { return }
         records = merged; output = result
+        refreshCycle()
         let snapshot = Snapshot(output: result, day: .today, record: merged[.today], profile: input.profile, now: now, isDemo: isDemo)
         // Mit den Gewichten vom letzten Mal, sonst müsste man sie auf der Uhr jedes Mal neu eindrehen.
         let routines = data.routines.map { StrengthMath.filled($0, from: input.strength) }
@@ -206,7 +213,10 @@ final class AppModel {
         if recompute { scheduleCompute() }
     }
 
-    private func save() {
+    /// Wie `update`, aber immer für die eigenen Daten, auch wenn ein Eintrag erst im Demo-Modus ankommt.
+    func changeUserData(_ change: (inout UserData) -> Void) { change(&userData); save() }
+
+    func save() {
         saveNumber += 1
         let copy = userData, number = saveNumber
         Task {
@@ -287,7 +297,7 @@ final class AppModel {
         return removed.value
     }
 
-    private func reportUnsynced(_ what: String, _ error: Error) {
+    func reportUnsynced(_ what: String, _ error: Error) {
         if case HealthProblem.writeDenied = error {
             guard !toldAboutDenial else { return }
             toldAboutDenial = true
@@ -339,6 +349,7 @@ final class AppModel {
     func eraseAll() async {
         let before = userData
         userData = UserData(); forgetValues(); needsHealthAccess = false; phase = .ready
+        observeHealth()      // ohne die Zyklusdaten weiter beobachten
         saveNumber += 1
         do { try await store.erase(number: saveNumber); WeatherService.shared.stop() }
         catch {
