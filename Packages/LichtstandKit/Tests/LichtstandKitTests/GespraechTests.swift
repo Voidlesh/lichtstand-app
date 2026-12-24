@@ -550,6 +550,30 @@ enum Script {
         check(server)
     }
 
+    /// Laborwerte, Zyklus, Blutdruck und Blutzucker, mitten im Gespräch eingetragen: Claude erfährt nicht einmal, dass sich etwas geändert hat.
+    @Test func geschuetztesLoestKeinenStandAus() async throws {
+        let marker = LabMarker.own(name: "Kanarienwert", unit: "mg/dl"), yesterday = lastDay.adding(-1)
+        let changes: [(String, (inout World) -> Void)] = [
+            ("Zyklus eingeschaltet", { $0.own.settings.cycle.isOn = true }),
+            ("Periode", { $0.own.cycle += [CycleEntry(day: lastDay, mark: .heavy), CycleEntry(day: yesterday, mark: .heavy)] }),
+            ("Eigener Laborwert", { $0.own.labMarkers.append(marker) }),
+            ("Befund", { $0.own.labResults += [LabResult(markerID: "ldl", day: lastDay, value: 7774, unit: "mg/dl"), LabResult(markerID: marker.id, day: yesterday, value: 7775, unit: "mg/dl")] }),
+            ("Blutdruck und Blutzucker", { world in
+                for day in [lastDay, yesterday] { world.records[day]?.systolic = 7771; world.records[day]?.diastolic = 7772; world.records[day]?.bloodGlucose = 7773 }
+            }),
+        ]
+        let (engine, server, app) = engine(Array(repeating: Script.says("Ja."), count: changes.count + 1))
+        _ = await engine.ask(try question("Eins"), model: .standard) { _ in }
+        for (name, change) in changes {
+            change(&app.world); app.world.compute()
+            _ = await engine.ask(try question("Und jetzt?"), model: .standard) { _ in }
+            #expect(texts(server) == ["Und jetzt?"], "\(name): \(texts(server))")
+        }
+        let sent = server.bodies.map(\.string).joined()
+        for word in ["Kanarienwert", marker.id] + (7771...7775).map(String.init) { #expect(!sent.contains(word), "\(word)") }
+        check(server)
+    }
+
     /// Fehlende Messwerte haben einen Grund, und Claude kennt ihn. Ist er behoben, erfährt Claude auch das.
     @Test func grundFehlenderWerte() async throws {
         let (engine, server, app) = engine(Array(repeating: Script.says("Ja."), count: 5))

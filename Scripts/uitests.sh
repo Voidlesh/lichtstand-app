@@ -22,17 +22,32 @@ for test in json.load(open('roh/manifest.json')):
         shutil.copy('roh/' + item['exportedFileName'], f"{sys.argv[1]}/{sys.argv[2]}{name}")
 PY
 }
-result=0; : > uitests.log; start=$(mktemp)
+crash_reports() { find "$HOME/Library/Logs/DiagnosticReports" -name 'Lichtstand*' -newer "$start" 2>/dev/null; }
 # Jedes Ergebnis steht sofort im Protokoll: Bricht die Zeitgrenze den Lauf ab, sind die fertigen trotzdem zu sehen.
 live() { tee -a uitests.log | { grep --line-buffered -oE "Test Case .*(passed|failed) \(.*" || true; }; }
+run_once() {  # Aufruf: run_once <Vorsilbe> <Testauswahl …>, das Protokoll nur dieses Durchgangs steht in durchgang.log
+  local prefix=$1 code; shift
+  rm -rf ergebnis.xcresult roh
+  xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctestrun | head -1)" -destination "id=$phone" \
+    "$@" -resultBundlePath ergebnis.xcresult 2>&1 | tee durchgang.log | live; code=${PIPESTATUS[0]}
+  export_pictures "$prefix"
+  return $code
+}
+# Konnte der Simulator die App nicht starten, laufen genau diese Tests einmal neu. Ein Fehler oder Absturz der App bleibt sofort rot.
+run_tests() {
+  local prefix=$1 tests; shift
+  run_once "$prefix" "$@" && return
+  tests=$("$(dirname "$0")/startfehler.sh" durchgang.log)
+  if [ -z "$tests" ] || [ -n "$(crash_reports)" ]; then result=1; return; fi
+  for t in $tests; do echo "::warning title=Simulator konnte die App nicht starten::$t läuft einmal neu. Häuft sich das, ist der Mac überlastet oder die App startet zu langsam."; done
+  run_once "$prefix" $(printf -- '-only-testing:%s\n' $tests) || result=1
+}
+result=0; : > uitests.log; start=$(mktemp)
 for n in "${!runs[@]}"; do
   [ "$n" -gt 0 ] && xcrun simctl shutdown "$phone" && xcrun simctl erase "$phone"
   xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
   xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
-  rm -rf ergebnis.xcresult roh
-  xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctestrun | head -1)" -destination "id=$phone" \
-    ${runs[$n]} -resultBundlePath ergebnis.xcresult 2>&1 | live || result=1
-  export_pictures
+  run_tests "" ${runs[$n]}
 done
 # Zyklus-, Labor-, Änderungs- und Gesprächsseiten und der Notrufhinweis zusätzlich auf dem kleinsten vorhandenen iPhone.
 pages=()
@@ -57,11 +72,7 @@ print(next((d[n] for n in ('iPhone SE (3rd generation)','iPhone 16e','iPhone 17e
     xcrun simctl shutdown "$phone"; phone=$small
     xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
     xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
-    rm -rf ergebnis.xcresult roh
-    xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctestrun | head -1)" -destination "id=$phone" \
-      "${pages[@]}" \
-      -resultBundlePath ergebnis.xcresult 2>&1 | live || result=1
-    export_pictures klein-
+    run_tests klein- "${pages[@]}"
   else echo "Kein kleines iPhone im Simulator, Bilder dafür fehlen"; fi
 fi
 grep -E "Test Case .*failed|: error:" uitests.log | sed -E 's/^.*(UITests\/)/\1/' | sort -u
@@ -74,7 +85,7 @@ if [ $result -ne 0 ]; then
     pid=$(pgrep -x Lichtstand | head -1)
     if [ -n "$pid" ]; then echo "--- Die App läuft noch, Stichprobe ihrer Aufrufe"; sample "$pid" 3 2>/dev/null | sed -n '/^Call graph:/,/^Total number/p' | head -150; fi
     echo "--- Absturzberichte seit Testbeginn"
-    find "$HOME/Library/Logs/DiagnosticReports" -name 'Lichtstand*' -newer "$start" 2>/dev/null | head -2 | while read -r report; do head -c 12000 "$report"; echo; done
+    crash_reports | head -2 | while read -r report; do head -c 12000 "$report"; echo; done
   } | sed -E -e "s#$HOME#~#g" -e 's#/Users/[^/ "]+#/Users/x#g' -e "s#$(hostname)#rechner#g" -e "s#$(hostname -s)#rechner#g"
 fi
 exit $result
