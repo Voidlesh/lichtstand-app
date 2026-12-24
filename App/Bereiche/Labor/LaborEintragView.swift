@@ -204,10 +204,13 @@ private let firstDraw = DayKey(year: 1950, month: 1, day: 1).start()
 /// Blutabnahme wählen, nur bis heute.
 private struct LaborDatum: View {
     @Binding var date: Date
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         DatePicker("Blutabnahme", selection: $date, in: firstDraw...Date(), displayedComponents: .date)
-            .environment(\.locale, KoerperText.german).formularZeile()
+            .environment(\.locale, KoerperText.german)
+            // In großer Schrift steht die Pille unter dem Wort und braucht darunter dieselbe Luft wie oben.
+            .padding(.vertical, typeSize.isAccessibilitySize ? Theme.Space.s : 0).formularZeile()
     }
 }
 
@@ -397,8 +400,15 @@ struct LaborEintragView: View {
             }
             Section {
                 if !hasExactMatch {
-                    Button(search.isEmpty ? "Eigenen Wert anlegen" : "„\(search)“ als eigenen Wert anlegen", systemImage: "plus") { focus = nil; creates = true }
-                        .formularZeile()
+                    Button { focus = nil; creates = true } label: {
+                        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                            Image(systemName: "plus").accessibilityHidden(true)
+                            Text(search.isEmpty ? "Eigenen Wert anlegen" : "„\(search)“ als eigenen Wert anlegen")
+                                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.vertical, Theme.Space.s)
+                    }
+                    .formularZeile()
                 }
             } footer: {
                 Text("Schreib die Zahlen und den Bereich so ab, wie sie im Befund stehen. Bereiche sind von Labor zu Labor verschieden.")
