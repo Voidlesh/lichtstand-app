@@ -48,13 +48,14 @@ for n in "${!runs[@]}"; do
   xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
   run_tests "" ${runs[$n]}
 done
-# Zyklus-, Labor- und Änderungsseiten und der Notrufhinweis zusätzlich auf dem kleinsten vorhandenen iPhone.
+# Zyklus-, Labor-, Änderungs- und Weckerseiten und der Notrufhinweis zusätzlich auf dem kleinsten vorhandenen iPhone.
 pages=()
 case "${3:-}" in
   LichtstandUITests/ZyklusTests) pages=(-only-testing:LichtstandUITests/ZyklusTests/testBilder -only-testing:LichtstandUITests/ZyklusTests/testEinstiege) ;;
   LichtstandUITests/LaborTests) pages=(-only-testing:LichtstandUITests/LaborTests/testSeiten) ;;
   LichtstandUITests/AblaufTests) pages=(-only-testing:LichtstandUITests/AblaufTests/testHinweisSichtbar) ;;
   LichtstandUITests/AktionenTests) for t in testSeiten testCoachTraegtEin testRueckfrageUndFehler testHinweisUeberAktionszeile testHinweisBeiAblehnung; do pages+=("-only-testing:LichtstandUITests/AktionenTests/$t"); done ;;
+  LichtstandUITests/WeckerTests) pages=(-only-testing:LichtstandUITests/WeckerTests/testHauptseiten -only-testing:LichtstandUITests/WeckerTests/testAbgelehnt -only-testing:LichtstandUITests/WeckerTests/testFehler) ;;
   *) pages=() ;;
 esac
 if [ ${#pages[@]} -gt 0 ]; then

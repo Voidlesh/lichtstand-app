@@ -15,6 +15,7 @@ enum CoachKontext {
     Regeln:
     - Antworte auf Deutsch, in der du-Form, in höchstens 120 Wörtern. Bei Bedarf kurze Aufzählung mit Bindestrichen. Keine Überschriften, keine Tabellen, keine Emojis.
     - Argumentiere nur mit den Zahlen unten. Nenne die Zahl, auf die du dich stützt. Fehlt ein Wert, sag das offen und schätze ihn nicht.
+    - Stehen unten keine Uhrzeiten für die kommende Nacht, dann rechne keine aus, sondern verweise auf die Seite Schlaf, nur dort stehen sie.
     - Ein Zusammenhang in den Einblicken ist kein Beweis für eine Ursache.
     - Stelle keine Diagnosen und empfiehl keine Medikamente. Bei Beschwerden, Schmerzen oder auffälligen Werten rate zu ärztlicher Hilfe, bei Brustschmerz, Atemnot oder Ohnmacht zum Notruf 112.
     - Nennt die Frage Beschwerden, eine Krise oder einen eigenen Messwert, dann sag nirgends, etwas sei unauffällig, im üblichen Bereich oder nicht auffällig.
@@ -53,11 +54,12 @@ enum CoachKontext {
         var lines: [String] = []
         if let sleep = report.sleep {
             let tonight = sleep.tonight
+            let times = tonight.followsAlarm ? "" : ", ins Bett um \(Format.time(tonight.bedtime)), aufstehen um \(Format.time(tonight.wakeTime)) Uhr"
             lines.append("""
             Schlaf letzte Nacht: \(whole(sleep.score)) von 100. \(KoerperText.sentence(sleep.headline))
             Geschlafen \(Format.duration(sleep.asleepMinutes)), Bedarf \(Format.duration(sleep.needMinutes)), Schlafdefizit \(Format.duration(sleep.debtMinutes)), von \(Format.time(sleep.bedtime)) bis \(Format.time(sleep.wakeTime)) Uhr.
             \(list(sleep.parts))
-            Kommende Nacht: Bedarf \(Format.duration(tonight.needMinutes)), ins Bett um \(Format.time(tonight.bedtime)), aufstehen um \(Format.time(tonight.wakeTime)) Uhr.
+            Kommende Nacht: Bedarf \(Format.duration(tonight.needMinutes))\(times).
             """)
         } else { lines.append("Schlaf letzte Nacht: nicht gemessen.") }
         if let recovery = report.recovery {

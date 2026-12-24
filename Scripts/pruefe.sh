@@ -29,6 +29,13 @@ for name in $(sed -n '/struct DayRecord/,/init(/p' "$kit/Modelle/Koerperdaten.sw
 done
 [ -n "$hits" ] && report "Messgröße in DayRecord, die niemand benutzt. Lösung: in App/Bereiche zeigen (z. B. TrendMetric) oder in $kit/Rechnung verrechnen, sonst aus DayRecord und HealthRead entfernen." "${hits%$'\n'}"
 
+# Zwei gleichnamige Dateien in einem Modul brechen den Bau mit „multiple producers“, das zeigt sonst erst Xcode.
+hits=""
+for modul in App Watch "Widgets WidgetsGemeinsam WidgetsAnsichten" "WatchWidgets WidgetsGemeinsam KomplikationAnsichten" Packages/LichtstandKit/Sources/*; do
+  for name in $(find $modul -name '*.swift' | sed 's|.*/||' | sort | uniq -d); do hits+="$name in $modul"$'\n'; done
+done
+[ -n "$hits" ] && report "Zwei Dateien mit gleichem Namen im selben Modul. Lösung: eine umbenennen." "${hits%$'\n'}"
+
 # Geschützte Daten: Ihre Namen sind überall verboten, außer in einer festen Liste von Dateien. Eine weitere Datenart ist ein
 # weiterer Aufruf. Durchsucht werden alle Swift-Dateien außer Tests, auch in neuen Ordnern. Eine Datei aus der Liste oder ein
 # Ordner aus `src`, den es nicht mehr gibt, ist ein Fehler, damit nichts still veraltet.
@@ -65,6 +72,35 @@ guarded "Zyklusdaten" \
   "$kit"/Modelle/ZyklusDaten.swift "$kit"/Rechnung/{Zyklus,ZyklusSchreiben,ZyklusFragen}.swift "$kit"/Daten/DemoZyklus.swift \
   App/Kern/{AppModel,Pruefansicht}.swift "$health"/HealthChanges.swift "$kit"/Daten/{Ablage,EigeneDaten,PrivateWords}.swift
 
+# Der Wecker und seine Zeit gehen an kein Sprachmodell. Der Umweg über die Schlafenszeit ist mit `followsAlarm` gesperrt und in `-pruefansicht kanarie` getestet.
+alarm='[Ww]akeAlarm|Wake[A-Z]|PhoneAlarm|(Phone|Watch)Wake|Wecker(Lage|Datei|Probe)|Wecker\.shared|\.wecker([^A-Za-z]|$)'
+hits=$(grep -rnE "$alarm" App/Bereiche/Assistent)
+[ -n "$hits" ] && report "Wecker im Assistenten. Lösung: weglassen, er bleibt auf der Wecker- und der Schlafseite." "$hits"
+
+# Der Plan kennt nur die Weckzeit, nicht ob der Wecker klingelt. Das weiß allein `WakeDisplay`.
+hits=$(grep -rnE 'followsAlarm|(Wecker|[Kk]lingel|[Ww]eckt).*\.wakeTime|\.wakeTime.*(Wecker|[Kk]lingel|[Ww]eckt)' App Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten KomplikationAnsichten Packages/LichtstandKit/Sources/LichtstandUI --include='*.swift' \
+  | grep -vE '^App/Bereiche/(Assistent/|Wecker/WeckerKanarie\.swift)')
+[ -n "$hits" ] && report "Aussage über den Wecker aus dem Schlafplan. Lösung: WakeDisplay.tonight zeigen, das kennt Demo-Modus, Erlaubnis und Ablauf." "$hits"
+
+# „Um 07:00“ ist nach „Ich bin wach“ und vor freien Tagen falsch, der Tag muss dabeistehen. Die bloßen Ziffern sind deshalb überall verboten,
+# außer in diesen ganzen Zeilen: große Anzeige in App und Uhr, Titel der Schlafkarte und die Karte „Heute Nacht“, deren Überschrift den Tag nennt.
+erlaubt='^(App/Bereiche/Wecker/WeckerView|Watch/Seiten/WeckerPage)\.swift:[0-9]+: *Text\(WakeText\.bareTime\((display\.)?alarm\)\)\.[^"]*$|/Weckanzeige\.swift:[0-9]+: *guard [^"]* else \{ return WakeText\.bareTime\(alarm\) \}$|/Weckanzeige\.swift:[0-9]+: *let time = WakeText\.bareTime\(plan, calendar: calendar\), planned = "Geplant für \\\(time\)\."$'
+hits=$(grep -rnE 'bareTime' "${src[@]}" --include='*.swift' | grep -vE "$erlaubt|/Rechnung/Wecker\.swift:|^[^:]*:[0-9]+: *///")
+# Kein Umweg über eine andere Uhrzeit: in den Dateien des Weckers gar nicht, sonst nicht zusammen mit „klingelt“ oder „weckt“.
+# Ausnahmen: WakeText selbst (Wecker.swift) und die jetzige Uhrzeit, während die Uhr klingelt.
+umweg='(Text|Format)\.time\(|String\(format:|\.formatted\(|DateFormatter|style: *\.time\b|\.dateTime\b|\\\([^)]*\.(hour|minute)\b'
+hits+=$'\n'$(find "${src[@]}" -name '*Weck*.swift' -print0 | xargs -0 grep -HnE "$umweg" | grep -vE '/WeckerKlingelt\.swift:[0-9]+: *Text\(Format\.time\(now\)\)|/Rechnung/Wecker\.swift:')
+hits+=$'\n'$(grep -rnE "([Kk]lingel|[Ww]eckt).*($umweg)|($umweg).*([Kk]lingel|[Ww]eckt )" "${src[@]}" --include='*.swift' | grep -vE '^[^:]*:[0-9]+: *///')
+hits=$(sort -u <<<"$hits" | sed '/^$/d')
+[ -n "$hits" ] && report "Uhrzeit des Weckers ohne Tag. Lösung: WakeText.inline, moment oder lasting benutzen." "$hits"
+
+# „Heute“ und „morgen“ veralten um Mitternacht. Der Ablauf und der App-Kern erzeugen Texte, die stehen bleiben: dort nur der Wochentag.
+# Ansichten rechnen mit der Zeit aus `TimelineView`. Nur `alert` darf mit `Date()` rechnen, sein Text nennt nie „heute“ oder „morgen“ (Test).
+hits=$(find App/Kern Watch/Kern "$kit"/Ablauf -name '*Weck*.swift' -print0 | xargs -0 grep -HnE 'WakeText\.(inline|moment|evening|ready|day)\(')
+hits+=$'\n'$(find App/Bereiche Watch/Seiten -name '*Weck*.swift' -print0 | xargs -0 grep -HnE '\bnow( = |: *|\()(Date\(\)|(Date)?\.now\b)' | grep -vE '\.alert\(now: (lage\.now\()?Date\(\)\)')
+hits=$(sed '/^$/d' <<<"$hits")
+[ -n "$hits" ] && report "Text über den Wecker, der nach Mitternacht falsch wird. Lösung: WakeText.lasting oder TimelineView(.everyMinute) benutzen." "$hits"
+
 # Die Sammeltypen und ihre Dateien enthalten jede Datenart, auch ohne dass ihr Name fällt.
 guarded "Sammlung aller eigenen Daten" \
   'UserCollections|CollectionFile|userData|zyklus\.json|(^|[^A-Za-z0-9_])(model|m|appModel)\.data([^A-Za-z0-9_.?!]|$)' \
@@ -83,6 +119,14 @@ outside=()
 for path in "$actions" App/Kern/{ActionHost.swift,Server} App/Bereiche/Verbinden App/Bereiche/Assistent/CoachKontext.swift "$kit"/Daten/Conversation.swift Vertrag; do [ -e "$path" ] && outside+=("$path"); done
 hits=$(grep -rnE 'bloodGlucose|systolic|diastolic|bloodPressure' "${outside[@]}")
 [ -n "$hits" ] && report "Blutzucker oder Blutdruck an einer Stelle, die nach außen geht. Lösung: weglassen, diese Werte verlassen die App nie." "$hits"
+# Dort ist auch jeder Name mit Wecker oder Weckzeit verboten, und der Plan für die Nacht samt Energie danach: Beides folgt dem Wecker.
+# Erlaubt ist der Plan nur in Fuellung.swift, das die Uhrzeiten entfernt, und in CoachKontext.swift für den Schlafbedarf.
+hits=$(grep -rnE "$alarm" "${outside[@]}"; grep -rniE 'alarm|wecker|weckzeit' "${outside[@]}" --include='*.swift' | grep -vE '/(Fuellung|CoachKontext)\.swift:'
+  grep -rnE '(^|[^A-Za-z])(tonight|TonightPlan|forecast)([^A-Za-z]|$)' "${outside[@]}" --include='*.swift' | grep -vE '/(Fuellung|CoachKontext)\.swift:')
+hits=$(sed '/^$/d' <<<"$hits" | sort -u)
+[ -n "$hits" ] && report "Wecker an einer Stelle, die nach außen geht. Lösung: weglassen, die Weckzeit bleibt auf iPhone und Uhr." "$hits"
+hits=$(grep -rniE 'weck(er|zeit|ruf|t\b)|\balarm|alarm_|_alarm|klingel|schlummer|snooze|tonight|(heute|kommende|nächste) nacht|wake_?up|forecast' Vertrag)
+[ -n "$hits" ] && report "Wecker im Vertrag. Lösung: aus Katalog oder Beispiel entfernen und Scripts/vertrag.sh neu ausführen." "$hits"
 hits=$(grep -rnE '(^|[^A-Za-z])(DayRecord|UserProfile|EngineOutput|UserCollections|UserData|UserExport)([^A-Za-z]|$)' "$actions" --include='*.swift' | grep -v '^[^:]*/Fuellung\.swift:')
 [ -n "$hits" ] && report "Sammeltyp in den Aktionen. Lösung: das einzelne Feld in ActionContext.swift ergänzen und nur in Fuellung.swift füllen." "$hits"
 hits=$(grep -rniE 'zyklus|menstru|periode\b|eisprung|schwanger|verhütung|\b(cycle|ovulation|pregnan)|laborwert|phenoage|blutdruck|blutzucker|glucose|ferritin|cholesterin' Vertrag)

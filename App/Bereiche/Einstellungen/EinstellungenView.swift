@@ -56,6 +56,7 @@ struct EinstellungenView: View {
         Section {
             NavigationLink { HealthEinstellungenView() } label: { FarbLabel("Apple Health", "heart.fill", Theme.food, detail: healthText) }
             NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Assistent", "bubble.left.and.text.bubble.right.fill", Theme.sleep, detail: model.data.settings.coach.coachName) }
+            NavigationLink { WeckerView() } label: { FarbLabel("Wecker", "alarm.fill", Theme.load, detail: model.wecker.display.settings(now: model.wecker.now(Date()))) }
             NavigationLink { ZyklusEinstellungenView() } label: { FarbLabel("Zyklus", "calendar", Theme.food, detail: model.data.settings.cycle.isOn ? "An" : "Aus") }
         }
         .listRowBackground(Theme.card)
@@ -281,7 +282,7 @@ private struct DatenAbschnitt: View {
 
     private var eraseList: String {
         let periods = hasPeriodData ? "Zyklus-Einträge, " : ""
-        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Laborwerte, Änderungen, \(periods)"
+        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Wecker, Laborwerte, Änderungen, \(periods)"
     }
 
     private func switchDemo(_ isOn: Bool) {

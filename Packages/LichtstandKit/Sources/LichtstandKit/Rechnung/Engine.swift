@@ -10,8 +10,10 @@ public struct EngineInput: Sendable {
     public var meals: [MealEntry]
     /// Eigene Übungen zusätzlich zur `ExerciseLibrary`, damit auch ihre Muskeln zählen.
     public var customExercises: [Exercise]
-    public init(records: [DayKey: DayRecord], profile: UserProfile, strength: [StrengthSession] = [], journal: [JournalEntry] = [], tags: [JournalTag] = [], meals: [MealEntry] = [], customExercises: [Exercise] = []) {
-        self.records = records; self.profile = profile; self.strength = strength; self.journal = journal; self.tags = tags; self.meals = meals; self.customExercises = customExercises
+    /// Gestellter Wecker, er zählt für die Bettzeit der kommenden Nacht.
+    public var wakeAlarm: WakeAlarm?
+    public init(records: [DayKey: DayRecord], profile: UserProfile, strength: [StrengthSession] = [], journal: [JournalEntry] = [], tags: [JournalTag] = [], meals: [MealEntry] = [], customExercises: [Exercise] = [], wakeAlarm: WakeAlarm? = nil) {
+        self.records = records; self.profile = profile; self.strength = strength; self.journal = journal; self.tags = tags; self.meals = meals; self.customExercises = customExercises; self.wakeAlarm = wakeAlarm
     }
 }
 
@@ -87,7 +89,7 @@ public enum Engine {
                 let after = days[i].number + 1
                 let coming = sleep.need(for: after, age: age, loadBefore: load.score, napBefore: days[i].napMinutes)
                 days[i].report.sleep = SleepScore.report(night, day: days[i], need: need, debt: sleep.debt(before: after),
-                                                         tonight: sleep.tonight(after: days[i], need: coming, calendar: calendar), age: age, sex: profile.sex)
+                                                         tonight: sleep.tonight(after: days[i], need: coming, alarm: isToday ? input.wakeAlarm : nil, calendar: calendar), age: age, sex: profile.sex)
             }
 
             // Stress: Ruhewert nur aus der Vergangenheit.

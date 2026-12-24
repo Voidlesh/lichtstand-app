@@ -22,10 +22,16 @@ enum BackgroundRefresh {
 
     static func run(_ model: AppModel) async {
         schedule()
+        // Hängt der Abgleich mit iOS, bekommen Widgets und Uhr trotzdem neue Werte.
+        let (wake, end) = AsyncStream<Void>.makeStream()
+        Task { await Wecker.shared.refresh(); end.finish() }
         // Bei gesperrtem Gerät ist Apple Health verschlüsselt; der nächste Lauf versucht es wieder.
-        guard UIApplication.shared.isProtectedDataAvailable else { return }
-        await model.start()
-        await Reminders.reschedule(settings: model.data.settings, today: model.today)
+        if UIApplication.shared.isProtectedDataAvailable {
+            await model.start()
+            await Reminders.reschedule(settings: model.data.settings, today: model.today)
+        }
+        // Endet auch, wenn iOS die Laufzeit zurücknimmt. Auf den `Task` selbst zu warten, ließe sich nicht abbrechen.
+        for await _ in wake {}
     }
 
     private static func schedule() {

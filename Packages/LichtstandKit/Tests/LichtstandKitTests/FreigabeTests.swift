@@ -79,6 +79,52 @@ import Testing
         for word in (7771...7775).map({ "\($0).0" }) + ["Kanarie", "kanarie"] + hiddenNames { #expect(!text.contains(word), "\(word)") }
     }
 
+    /// Die Weckzeit, auch auf dem Umweg über Bettzeit, Energieverlauf und Hinweise. Beide Male ist ein Wecker gestellt, nur zu verschiedenen Zeiten.
+    @Test func kanarieWeckzeit() throws {
+        func alarmed(_ hour: Int, _ minute: Int) throws -> World {
+            var world = world
+            world.own.wakeAlarm.hour = hour; world.own.wakeAlarm.minute = minute; world.own.wakeAlarm.weekdays = Array(1...7)
+            world.own.wakeAlarm = world.own.wakeAlarm.armed(at: world.now, calendar: berlin)
+            world.compute()
+            // Sonst hätte der Wecker den Plan nicht erreicht, und die Probe wäre wertlos.
+            let plan = try #require(world.output.days[lastDay]?.sleep?.tonight), ring = Double(hour) + Double(minute) / 60
+            #expect(plan.followsAlarm && abs(plan.wakeTime.timeIntervalSince(at(lastDay.adding(1), ring))) < 1)
+            return world
+        }
+        let early = try alarmed(6, 7), late = try alarmed(7, 53)
+        #expect(early.output.days[lastDay]?.energy?.forecast.map(\.value) != late.output.days[lastDay]?.energy?.forecast.map(\.value))
+
+        let before = outputs(early), after = outputs(late)
+        #expect(before.count > 60 && before.keys.sorted() == after.keys.sorted())
+        for (name, text) in after where text != before[name] { Issue.record("\(name) ändert sich durch die Weckzeit") }
+
+        // Auch was noch in keinem Text steht: Kein Feld der Tage, aus denen Aktionen und Assistent lesen, hängt an der Weckzeit.
+        func fields(_ world: World) -> (actions: String, coach: String) {
+            let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
+            return (rendered(world.read.days), rendered(coach.days))
+        }
+        let first = fields(early), second = fields(late)
+        #expect(first.actions.count > 10_000 && first.coach.count > 10_000)
+        // Nur die erste Abweichung: Am ganzen Text scheitert die Ausgabe des Testlaufs.
+        for (name, one, other) in [("Aktionen und Export", first.actions, second.actions), ("Der Assistent", first.coach, second.coach)] {
+            let same = one == other
+            #expect(same, "\(name): Weckzeit in „\(String(other.dropFirst(max(0, zip(one, other).prefix { $0 == $1 }.count - 60)).prefix(120)))“")
+        }
+
+        func questions(_ world: World) -> [String] {
+            (world.output.days[lastDay]?.briefings ?? []).compactMap { CoachQuestion(about: $0, tags: world.own.tags).outgoing?.text }
+        }
+        #expect(!questions(early).isEmpty && questions(early) == questions(late))
+    }
+
+    /// Alle Felder als Text. Wörterbücher sortiert, ihre Reihenfolge ist sonst zufällig.
+    private func rendered(_ value: Any) -> String {
+        let mirror = Mirror(reflecting: value)
+        if mirror.children.isEmpty { return "\(value)" }
+        let parts = mirror.children.map { ($0.label ?? "") + ":" + rendered($0.value) }
+        return "(" + (mirror.displayStyle == .dictionary || mirror.displayStyle == .set ? parts.sorted() : parts).joined(separator: ",") + ")"
+    }
+
     /// Namen, die keine Wortliste kennt: Ein eigener Eintrag geht nur freigegeben an ein Sprachmodell.
     @Test func nichtFreigegebeneEinblickeBleibenHier() {
         var world = world

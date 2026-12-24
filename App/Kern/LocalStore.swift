@@ -94,9 +94,13 @@ actor LocalStore {
         if FileManager.default.fileExists(atPath: Self.folder.path) { try FileManager.default.removeItem(at: Self.folder) }
         written = [:]; unread = []
         if let app = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: app) }
-        await SnapshotPublisher.clear()
-        await PhoneLink.shared.forgetPending()
-        await Reminders.cancelAll()
+        // Der Wecker zuletzt: Er hängt als Einziges an einem Dienst von iOS, der vielleicht nicht antwortet.
+        await Wecker.shared.eraseAll {
+            PhoneLink.shared.forget()
+            SnapshotPublisher.clear()
+            PhoneLink.shared.forgetPending()
+            Reminders.cancelAll()
+        }
     }
 
     /// Eigene und zuletzt benutzte Lebensmittel für die Suche.
