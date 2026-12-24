@@ -12,8 +12,13 @@ awk '
     next
   }
   /error: / { other = 1 }
+  /^Test Case .* started\.?/ { open++ }
+  /^Test Case .* (passed|failed|skipped) \(/ { open-- }
+  /Executed [0-9]+ tests?,/ { complete = 1 }
   /^Test Case .* failed \(/ { test = $0; sub(/^.*-\[/, "", test); sub(/\].*$/, "", test); failed[++n] = test }
   END {
+    # Abgebrochen: Tests ohne Ergebnis liefen nie, eine Wiederholung nur der gescheiterten machte den Teil fälschlich grün.
+    if (open != 0 || !complete) other = 1
     for (i = 1; i <= n; i++) if (!(failed[i] in start)) other = 1
     if (!other) for (i = 1; i <= n; i++) { gsub(/[. ]/, "/", failed[i]); print failed[i] }
   }' "${1:?Protokoll fehlt}"

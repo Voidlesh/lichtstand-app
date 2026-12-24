@@ -153,7 +153,8 @@ final class AppModel {
                 await recalculation.calculateNow()
             } catch {
                 // Die eigenen Einträge sind trotzdem da. Ohne sie stünde „Heute noch nichts“, und man trüge alles doppelt ein.
-                if phase == .loading {
+                // Nicht nach der Phase fragen: Auch nach gescheitertem Löschen oder der Einrichtung sind die Berichte noch leer.
+                if cache.loaded == nil {
                     var counted: [LocalValue]
                     repeat { counted = data.localValues; await recalculation.calculateNow() } while counted != data.localValues      // kam beim Rechnen etwas dazu?
                 }
