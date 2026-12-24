@@ -579,7 +579,7 @@ private struct Refused: Error {}
         watch.answer = .reply(WakeReply(isOff: false, next: at(lastDay, 7.5)))
         waker.confirm()
         await watch.advance(1)
-        #expect(note() == "Der iPhone-Wecker ist noch an Heute um 07:30. Stell den Wecker dort aus.")
+        #expect(note() == "iPhone-Wecker noch an Heute um 07:30. Stell den Wecker dort aus.")
         await watch.finish()
     }
 

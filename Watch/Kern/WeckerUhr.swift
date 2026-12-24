@@ -145,6 +145,8 @@ extension WeckerUhr {
         default: break
         }
         alarm = alarm.armed(at: state == .weckereinmal ? Date() : set)
+        // Der einmalige Tag kommt von heute, gestellt gilt er vor der Bestätigung.
+        alarm.changed = set
         guard let state, state != .weckerleer, let first = alarm.next(after: Date()) else { return }
         record.wake = PhoneWake(alarm: alarm, isArmed: state != .weckerstumm, at: set)
         func step(_ event: WakeMachine.Event, _ minutes: Double) {

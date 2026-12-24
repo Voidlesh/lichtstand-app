@@ -345,8 +345,8 @@ public struct WatchWakeDisplay: Equatable, Sendable {
         switch outcome.result {
         case .sending: return Note(title: "iPhone wird benachrichtigt", text: nil, tone: .soft)
         case .off: return Note(title: "Guten Morgen", text: "Der iPhone-Wecker ist für heute aus.", tone: .good)
-        case .stays(let next?) where next <= now: return Note(title: "Der iPhone-Wecker ist noch an", text: Self.stillRinging, tone: .hint)
-        case .stays(let next?): return Note(title: "Der iPhone-Wecker ist noch an", text: "\(WakeText.moment(next, now: now, calendar: calendar)). Stell den Wecker dort aus.", tone: .hint)
+        case .stays(let next?) where next <= now: return Note(title: "iPhone-Wecker noch an", text: Self.stillRinging, tone: .hint)
+        case .stays(let next?): return Note(title: "iPhone-Wecker noch an", text: "\(WakeText.moment(next, now: now, calendar: calendar)). Stell den Wecker dort aus.", tone: .hint)
         case .stays(nil): return Note(title: "Nicht abgesagt", text: "Sieh am iPhone nach, ob ein Wecker gestellt ist.", tone: .hint)
         case .notSent where outcome.occurrence <= now: return Note(title: "iPhone nicht erreicht", text: Self.stillRinging, tone: .hint)
         case .notSent where wake?.isArmed == true: return Note(title: "iPhone nicht erreicht", text: "Es klingelt \(time). Stell den Wecker dort aus.", tone: .hint)

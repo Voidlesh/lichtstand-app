@@ -16,7 +16,7 @@ struct WeckerKlingelt: View {
                         ViewThatFits(in: .vertical) {
                             inset(after(note))
                             inset(after(note, showsSymbol: false))
-                            ScrollView { inset(after(note)) }
+                            ScrollView { inset(after(note, showsSymbol: false)) }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     }
@@ -62,7 +62,7 @@ struct WeckerKlingelt: View {
                 ProgressView().tint(Theme.accent).frame(height: 40)
                 Text(note.title).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
             }
-            Button { wake.closeOutcome() } label: { Text("Fertig").frame(maxWidth: .infinity) }.softButton()
+            Button { wake.closeOutcome() } label: { Text("Fertig").frame(maxWidth: .infinity) }.softButton().staysVisible("Fertig", atLargeType: false)
         }
     }
     private func symbol(_ tone: WakeTone) -> String { tone == .good ? "checkmark.circle.fill" : "iphone.radiowaves.left.and.right" }
