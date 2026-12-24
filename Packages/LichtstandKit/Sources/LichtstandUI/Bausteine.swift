@@ -159,7 +159,7 @@ public struct PillPicker<Item: Hashable>: View {
                     let isSelected = item == selection
                     Button { withAnimation(.smooth(duration: 0.25)) { selection = item } } label: {
                         Text(name(item)).font(.footnote.weight(.semibold)).foregroundStyle(isSelected ? Theme.onAccent : Theme.textSoft)
-                            .padding(.horizontal, 14).frame(minHeight: 33).background(isSelected ? Theme.selected : Theme.card, in: .capsule)
+                            .padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 33).background(isSelected ? Theme.selected : Theme.card, in: .capsule)
                             .frame(minHeight: 44).contentShape(.rect)
                     }
                     .buttonStyle(.plain).accessibilityAddTraits(isSelected ? [.isSelected] : [])

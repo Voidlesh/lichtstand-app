@@ -53,9 +53,7 @@ enum LaborFormat {
     }
     /// „3. Dezember“ wird nicht nach dem Punkt getrennt.
     private static func joined(_ date: String) -> String { date.replacingOccurrences(of: ". ", with: ".\u{a0}") }
-    /// Kürzel, wie es auf dem Befund steht, wenn es nicht schon im Namen steckt.
-    static func code(_ marker: LabMarker) -> String? { marker.isOwn || marker.name.localizedCaseInsensitiveContains(marker.short) ? nil : marker.short }
-    static func count(_ values: Int) -> String { values == 1 ? "1 Wert" : "\(values) Werte" }
+    static func count(_ values: Int) -> String { values == 1 ? "1\u{a0}Wert" : "\(values)\u{a0}Werte" }
 }
 
 /// Lage eines Werts zum Bereich aus dem Befund, an allen Stellen gleich. Nie Rot, nie Warndreieck.
@@ -93,7 +91,7 @@ struct LaborZeile: View {
     var body: some View {
         HStack(spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 1) {
-                Text([name, code].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                Text([name, code].compactMap { $0 }.joined(separator: "\u{a0}· ")).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 figure.font(.headline.monospacedDigit()).foregroundStyle(Theme.text).lineLimit(typeSize.isAccessibilitySize ? 3 : 1).minimumScaleFactor(0.7)
                 LaborLage(result)
             }
@@ -107,7 +105,7 @@ struct LaborZeile: View {
     }
 
     private var figure: Text {
-        Text("\(LabText.value(result)) \(result.unit) \(Text(LaborFormat.shortDay(result.day)).font(.footnote).foregroundStyle(Theme.textSoft))")
+        Text("\(LabText.value(result))\(typeSize.isAccessibilitySize ? "\u{a0}" : " ")\(result.unit) \(Text(LaborFormat.shortDay(result.day)).font(.footnote).foregroundStyle(Theme.textSoft))")
     }
 }
 
@@ -146,7 +144,7 @@ struct LaborAbschnitt: View {
     /// Ohne Farbe erkennbar, ob etwas außerhalb liegt.
     private func title(_ entries: [LabEntry]) -> String {
         let outside = LabHistory.summary(entries).outside
-        return LaborFormat.count(entries.count) + (outside > 0 ? ", \(outside) außerhalb" : "")
+        return LaborFormat.count(entries.count) + (outside > 0 ? ", \(outside)\u{a0}außerhalb" : "")
     }
 
     /// Ringstücke nach dem letzten Stand jedes Werts.
