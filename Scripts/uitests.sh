@@ -49,7 +49,7 @@ for n in "${!runs[@]}"; do
   xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
   run_tests "" ${runs[$n]}
 done
-# Zyklus-, Labor-, Änderungs- und Gesprächsseiten und der Notrufhinweis zusätzlich auf dem kleinsten vorhandenen iPhone.
+# Zyklus-, Labor-, Änderungs-, Wecker- und Gesprächsseiten und der Notrufhinweis zusätzlich auf dem kleinsten vorhandenen iPhone.
 pages=()
 case "${3:-}" in
   LichtstandUITests/ZyklusTests) pages=(-only-testing:LichtstandUITests/ZyklusTests/testBilder -only-testing:LichtstandUITests/ZyklusTests/testEinstiege) ;;
@@ -57,6 +57,7 @@ case "${3:-}" in
   LichtstandUITests/AblaufTests) pages=(-only-testing:LichtstandUITests/AblaufTests/testHinweisSichtbar) ;;
   LichtstandUITests/AktionenTests) for t in testSeiten testCoachTraegtEin testRueckfrageUndFehler testHinweisUeberAktionszeile testHinweisBeiAblehnung; do pages+=("-only-testing:LichtstandUITests/AktionenTests/$t"); done ;;
   LichtstandUITests/KIServerTests) pages=(-only-testing:LichtstandUITests/KIServerTests/testLangerVerlauf -only-testing:LichtstandUITests/KIServerTests/testGroessteSchrift -only-testing:LichtstandUITests/KIServerTests/testGrosseSchriftMitTastatur -only-testing:LichtstandUITests/KIServerTests/testOhneServerGespraech -only-testing:LichtstandUITests/KIServerTests/testEinrichtung -only-testing:LichtstandUITests/KIServerTests/testKarten -only-testing:LichtstandUITests/KIServerTests/testHinweisMitClaude -only-testing:LichtstandUITests/KIServerTests/testKleineSeiten -only-testing:LichtstandUITests/KIServerTests/testEssenNotfall -only-testing:LichtstandUITests/KIServerTests/testNotrufSteht) ;;
+  LichtstandUITests/WeckerTests) pages=(-only-testing:LichtstandUITests/WeckerTests/testHauptseiten -only-testing:LichtstandUITests/WeckerTests/testAbgelehnt -only-testing:LichtstandUITests/WeckerTests/testFehler) ;;
   *) pages=() ;;
 esac
 if [ ${#pages[@]} -gt 0 ]; then

@@ -51,6 +51,8 @@
 	<array>
 		<string>fetch</string>
 	</array>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Lichtstand weckt dich zur eingestellten Zeit, auch wenn das iPhone stumm ist.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>

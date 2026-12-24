@@ -10,12 +10,15 @@
 | Farben nur aus `Theme` | `Scripts/pruefe.sh` |
 | Keine TODO, Platzhalter oder leeren Knöpfe | `Scripts/pruefe.sh` |
 | Jede Datei ist gültiges Swift | `Scripts/pruefe.sh` (`swiftc -parse`) und CI-Job „App“ |
+| Wer Typen aus Foundation benutzt, importiert es in derselben Datei | `Scripts/pruefe.sh` |
 | Formeln haben Tests | `Scripts/kern.sh` |
+| Kein Dateiname doppelt im selben Modul | `Scripts/pruefe.sh` |
 | Jede gelesene Messgröße (`DayRecord`) wird angezeigt oder verrechnet | `Scripts/pruefe.sh` |
 | Jede eigene Sammlung wird gespeichert, geladen und exportiert | Test zu `UserCollections.files` |
 | Beispieldaten überschreiben nie eigene Daten | Typ `UserData`, Test und UI-Test |
 | Laborwerte, Export und alle eigenen Daten nur in den Dateien der Liste | `Scripts/pruefe.sh` (`guarded`) |
 | Zyklusdaten gehen nie an Coach, Widgets, Uhr, Mitteilungen oder Austausch | `Scripts/pruefe.sh` (`guarded`: Namen und Sammeltypen nur in festen Dateien, in Einstiegsdateien nur feste Ausdrücke) und UI-Test `testKanarie` (Werte ändern nichts am Text für ein Sprachmodell). Ein harmlos benannter Hilfswert in einer erlaubten Datei bleibt möglich, dort beim Ändern darauf achten |
+| Die Weckzeit geht nie an Assistent, Aktionen, Export für die KI, den Server oder `Vertrag/`, auch nicht über Bettzeit oder Energieverlauf | `Fuellung.swift` entfernt sie aus den Berichten, im Typ `ShareableSleep` dürfen die Zeiten der kommenden Nacht fehlen, `Scripts/pruefe.sh`, Tests `kanarieWeckzeit`, `kanarieWeckzeitImGespraech`, `geschuetztesLoestKeinenStandAus` und `testKanarie` |
 | Aktionen, Export und `Vertrag/` kennen keine geschützten Daten | Modul `LichtstandAktionen` hat dafür keinen Datentyp, `Scripts/pruefe.sh`, Tests `kanarie` und `kanarieImCoach` |
 | Vorbereitete Fragen mit nicht freigegebenen Einträgen gehen an kein Sprachmodell | Typen `CoachQuestion` und `OutgoingText`, `Scripts/pruefe.sh`, Tests `rueckfragenZuHinweisenBleibenHier` und `testKanarie` |
 | An Claude geht nur, was `ServerCall` kennt, und nur mit Zustimmung | Typen `ServerCall`, `OutgoingText`, `OutgoingReply`, `OutgoingPhoto`, Prüfung in `ServerSession`, `Scripts/pruefe.sh` (kein direkter Weg, keine Adresse im Repo), Tests `jederAusgangZumServer` und `testKanarie` |

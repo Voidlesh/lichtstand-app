@@ -93,6 +93,10 @@ final class UnterseitenTests: XCTestCase {
                     .frame(width: 364).background(Theme.page).clipShape(.rect(cornerRadius: 26))
                 KraftKurz(stand: stand, isOver: false)
             }
+            // Schlummernder und klingelnder Wecker
+            ForEach([Date().addingTimeInterval(9 * 60), nil], id: \.self) { fires in
+                WeckerAktivitaetAnsicht(fires: fires).frame(width: 364).background(Theme.page).clipShape(.rect(cornerRadius: 26))
+            }
         }
     }
 

@@ -27,8 +27,10 @@ public enum SharedContainer {
 /// iPhone → Watch (als `applicationContext`, nur der neueste Stand zählt).
 public struct PhoneState: Codable, Sendable {
     public var snapshot: Snapshot, routines: [Routine], exercises: [Exercise], maxHeartRate: Double, sent: Date
-    public init(snapshot: Snapshot, routines: [Routine], exercises: [Exercise], maxHeartRate: Double, sent: Date = Date()) {
-        self.snapshot = snapshot; self.routines = routines; self.exercises = exercises; self.maxHeartRate = maxHeartRate; self.sent = sent
+    /// Immer der echte Wecker, auch im Demo-Modus.
+    public var wake: PhoneWake?
+    public init(snapshot: Snapshot, routines: [Routine], exercises: [Exercise], maxHeartRate: Double, sent: Date = Date(), wake: PhoneWake? = nil) {
+        self.snapshot = snapshot; self.routines = routines; self.exercises = exercises; self.maxHeartRate = maxHeartRate; self.sent = sent; self.wake = wake
     }
 }
 
@@ -39,6 +41,8 @@ public enum WatchEvent: Codable, Sendable {
     case effort(workoutID: UUID, value: Double)
     /// Anstrengung, die erst nach dem Senden der Krafteinheit angegeben wurde. Nur der Wert, damit Änderungen am iPhone erhalten bleiben.
     case strengthEffort(sessionID: UUID, value: Double)
+    case wakeReadiness(WatchReadiness)
+    case wakeConfirmed(WakeConfirmation)
 }
 
 public enum WireFormat {

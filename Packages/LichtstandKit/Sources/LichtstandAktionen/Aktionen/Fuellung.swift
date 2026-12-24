@@ -3,6 +3,7 @@ import LichtstandKit
 
 // Die einzige Stelle, an der aus den eigenen Daten und den Berichten die Sicht der Aktionen wird.
 // Jede Zeile ist eine bewusste Freigabe. Laborwerte, Zyklus, Blutzucker, Blutdruck, Name und Geburtsdatum werden hier nie gelesen.
+// Die Weckzeit steckt auch in Berichten (Plan für die Nacht, Energie danach). Hier fällt sie heraus.
 
 public extension ReadContext {
     /// `workouts`: alle Trainings samt der Krafteinheiten, die nur in der App liegen. `completed`: erledigte Einheiten aller Pläne.
@@ -27,7 +28,7 @@ public extension ReadContext {
 
     private static func day(_ key: DayKey, _ report: DayReport, _ record: DayRecord?) -> ShareableDay {
         var day = ShareableDay(day: key)
-        day.sleep = report.sleep; day.recovery = report.recovery; day.load = report.load; day.stress = report.stress; day.energy = report.energy
+        day.sleep = report.sleep.map { ShareableSleep($0) }; day.recovery = report.recovery; day.load = report.load; day.stress = report.stress; day.energy = report.energy?.withoutAlarm
         day.vitals = report.vitals
         day.sleepZone = record?.sleep?.timeZoneID
         day.steps = record?.steps; day.activeKcal = record?.activeKcal; day.exerciseMinutes = record?.exerciseMinutes
@@ -58,7 +59,7 @@ public extension CoachValues {
         self.init(isDemo: own.settings.demoMode, needsHealthAccess: needsHealthAccess, age: own.profile.age(), sex: own.profile.sex)
         for (key, report) in output.days {
             func vital(_ kind: VitalReport.Kind) -> Double? { report.vitals.first { $0.kind == kind }?.value }
-            days[key] = Day(day: key, sleep: report.sleep, recovery: report.recovery, load: report.load, stress: report.stress, energy: report.energy,
+            days[key] = Day(day: key, sleep: report.sleep.map { ShareableSleep($0) }, recovery: report.recovery, load: report.load, stress: report.stress, energy: report.energy?.withoutAlarm,
                             vitals: report.vitals, nutrition: report.nutrition, hrv: vital(.hrv) ?? records[key]?.overnightHRV,
                             restingHeartRate: vital(.restingHeartRate) ?? records[key]?.restingHeartRate)
         }
@@ -83,4 +84,20 @@ public extension EditContext {
         changes = own.changes
         recorded = (workouts + own.manualWorkouts).filter { $0.start <= $0.end }.map { DateInterval(start: $0.start, end: $0.end) }
     }
+}
+
+private extension ShareableSleep {
+    init(_ report: SleepReport) {
+        let plan = report.tonight
+        self.init(score: report.score, headline: report.headline, parts: report.parts,
+                  asleepMinutes: report.asleepMinutes, inBedMinutes: report.inBedMinutes, needMinutes: report.needMinutes, debtMinutes: report.debtMinutes, napMinutes: report.napMinutes,
+                  efficiency: report.efficiency, awakenings: report.awakenings, stageMinutes: report.stageMinutes, bedtime: report.bedtime, wakeTime: report.wakeTime,
+                  // Folgt der Plan dem Wecker, verrieten beide Uhrzeiten seine Zeit.
+                  tonight: Tonight(needMinutes: plan.needMinutes, times: plan.followsAlarm ? nil : (bedtime: plan.bedtime, wakeTime: plan.wakeTime)))
+    }
+}
+
+private extension EnergyReport {
+    /// Die Schätzung für den Rest des Tages knickt an der Bettzeit ab und verriete sie.
+    var withoutAlarm: EnergyReport { var copy = self; copy.forecast = []; return copy }
 }

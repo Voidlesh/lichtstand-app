@@ -39,7 +39,7 @@ import SwiftUI
 
 private extension Kanarienprobe {
     /// Eine weitere geschützte Datenart ist eine weitere Zeile.
-    static let all: [Kanarienprobe] = [.befund, .periode, .journal, .blut]
+    static let all: [Kanarienprobe] = [.befund, .periode, .journal, .blut, .weckzeit]
 
     /// Blutdruck und Blutzucker an jedem Tag.
     static let blut = Kanarienprobe(

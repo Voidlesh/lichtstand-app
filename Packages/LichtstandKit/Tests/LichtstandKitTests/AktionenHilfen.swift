@@ -16,8 +16,14 @@ struct World: Sendable {
 
     /// Rechnet alles neu, damit ein Wert auch auf dem Umweg über die Berichte auffiele.
     mutating func compute() {
-        let input = EngineInput(records: records, profile: own.profile, strength: own.sessions, journal: own.journal, tags: own.tags, meals: own.meals, customExercises: own.customExercises)
+        let input = EngineInput(records: records, profile: own.profile, strength: own.sessions, journal: own.journal, tags: own.tags, meals: own.meals, customExercises: own.customExercises, wakeAlarm: own.wakeAlarm)
         output = Engine.run(input, now: now, calendar: berlin)
+    }
+
+    /// Ein Wecker für jeden Tag. Danach `compute()`, damit Schlafplan und Energieverlauf ihm folgen.
+    mutating func setAlarm(_ hour: Int, _ minute: Int) {
+        own.wakeAlarm.hour = hour; own.wakeAlarm.minute = minute; own.wakeAlarm.weekdays = Array(1...7)
+        own.wakeAlarm = own.wakeAlarm.armed(at: now, calendar: berlin)
     }
 
     var read: ReadContext {

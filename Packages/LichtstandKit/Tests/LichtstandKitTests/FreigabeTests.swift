@@ -79,6 +79,82 @@ import Testing
         for word in (7771...7775).map({ "\($0).0" }) + ["Kanarie", "kanarie"] + hiddenNames { #expect(!text.contains(word), "\(word)") }
     }
 
+    /// Die Weckzeit, auch auf dem Umweg über Bettzeit, Energieverlauf und Hinweise. Beide Male ist ein Wecker gestellt, nur zu verschiedenen Zeiten.
+    @Test func kanarieWeckzeit() throws {
+        let early = try alarmed(6, 7), late = try alarmed(7, 53)
+        #expect(early.output.days[lastDay]?.energy?.forecast.map(\.value) != late.output.days[lastDay]?.energy?.forecast.map(\.value))
+
+        let before = outputs(early), after = outputs(late)
+        #expect(before.count > 60 && before.keys.sorted() == after.keys.sorted())
+        for (name, text) in after where text != before[name] { Issue.record("\(name) ändert sich durch die Weckzeit") }
+
+        // Mit Wecker fehlen die Zeiten der kommenden Nacht, ohne ihn sind es die des Berichts.
+        func coming(_ world: World) -> [ShareableSleep.Tonight?] {
+            let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
+            return [world.read.days[lastDay]?.sleep?.tonight, coach.days[lastDay]?.sleep?.tonight]
+        }
+        for plan in coming(early) { #expect(plan != nil && plan?.times == nil) }
+        var off = world
+        off.own.wakeAlarm.isOn = false
+        off.compute()
+        let usual = try #require(off.output.days[lastDay]?.sleep?.tonight)
+        for plan in coming(off) { #expect(plan?.times?.bedtime == usual.bedtime && plan?.times?.wakeTime == usual.wakeTime && plan?.needMinutes == usual.needMinutes) }
+
+        // Auch was noch in keinem Text steht: Kein Feld der Tage, aus denen Aktionen und Assistent lesen, hängt an der Weckzeit.
+        func fields(_ world: World) -> (actions: String, coach: String) {
+            let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
+            return (rendered(world.read.days), rendered(coach.days))
+        }
+        let first = fields(early), second = fields(late)
+        #expect(first.actions.count > 10_000 && first.coach.count > 10_000)
+        // Nur die erste Abweichung: Am ganzen Text scheitert die Ausgabe des Testlaufs.
+        for (name, one, other) in [("Aktionen und Export", first.actions, second.actions), ("Der Assistent", first.coach, second.coach)] {
+            let same = one == other
+            #expect(same, "\(name): Weckzeit in „\(String(other.dropFirst(max(0, zip(one, other).prefix { $0 == $1 }.count - 60)).prefix(120)))“")
+        }
+
+        func questions(_ world: World) -> [String] {
+            (world.output.days[lastDay]?.briefings ?? []).compactMap { CoachQuestion(about: $0, tags: world.own.tags).outgoing?.text }
+        }
+        #expect(!questions(early).isEmpty && questions(early) == questions(late))
+    }
+
+    /// Das ganze Gespräch mit Claude bei zwei Weckzeiten: Übersicht, Ergebnisse aller Aktionen, Verlauf und die Zeilen „gelesen“ sind gleich.
+    @MainActor @Test func kanarieWeckzeitImGespraech() async throws {
+        var shown: [[String]] = [], sent: [[String]] = []
+        for (hour, minute) in [(6, 7), (7, 53)] {
+            let world = try alarmed(hour, minute)
+            sent.append(try await conversation(world) { shown.append($0) })
+        }
+        #expect(sent[0].count == 6 && (sent[0].last?.count ?? 0) > 100_000 && shown.count == 2 && shown[0].count > 10)
+        for (name, all) in [("Anfrage", sent), ("Gelesen-Zeile", shown)] {
+            #expect(all[0].count == all[1].count)
+            for (old, new) in zip(all[0], all[1]) where old != new {
+                let at = max(0, zip(new, old).prefix { $0 == $1 }.count - 80)
+                Issue.record("\(name) ändert sich durch die Weckzeit: „\(old.dropFirst(at).prefix(160))“ wird „\(new.dropFirst(at).prefix(160))“")
+            }
+        }
+    }
+
+    /// Ein Stand, dessen Schlafplan und Energieverlauf einem Wecker zu dieser Zeit folgen.
+    private func alarmed(_ hour: Int, _ minute: Int) throws -> World {
+        var world = world
+        world.setAlarm(hour, minute)
+        world.compute()
+        // Sonst hätte der Wecker den Plan nicht erreicht, und die Probe wäre wertlos.
+        let plan = try #require(world.output.days[lastDay]?.sleep?.tonight), ring = Double(hour) + Double(minute) / 60
+        #expect(plan.followsAlarm && abs(plan.wakeTime.timeIntervalSince(at(lastDay.adding(1), ring))) < 1)
+        return world
+    }
+
+    /// Alle Felder als Text. Wörterbücher sortiert, ihre Reihenfolge ist sonst zufällig.
+    private func rendered(_ value: Any) -> String {
+        let mirror = Mirror(reflecting: value)
+        if mirror.children.isEmpty { return "\(value)" }
+        let parts = mirror.children.map { ($0.label ?? "") + ":" + rendered($0.value) }
+        return "(" + (mirror.displayStyle == .dictionary || mirror.displayStyle == .set ? parts.sorted() : parts).joined(separator: ",") + ")"
+    }
+
     /// Namen, die keine Wortliste kennt: Ein eigener Eintrag geht nur freigegeben an ein Sprachmodell.
     @Test func nichtFreigegebeneEinblickeBleibenHier() {
         var world = world
@@ -150,8 +226,8 @@ import Testing
     // MARK: Jeder Ausgang zum Server
 
     /// Ein ganzes Gespräch mit jeder Aktion des Assistenten, gültig und ungültig, samt Übernehmen, Verwerfen, Zurücknehmen, Abriss,
-    /// neuer Fassung und neuem Tag. Liefert jede Anfrage im Wortlaut.
-    @MainActor private func conversation(_ world: World) async throws -> [String] {
+    /// neuer Fassung und neuem Tag. Liefert jede Anfrage im Wortlaut. `reading`: was das Gespräch als „gelesen“ zeigt.
+    @MainActor private func conversation(_ world: World, reading: ([String]) -> Void = { _ in }) async throws -> [String] {
         let app = FakeApp(world), file = Self.folder.appendingPathComponent("beispiele/aufrufe.json")
         var calls: [(String, String)] = (try JSONValue(data: Data(contentsOf: file))["calls"]?.items ?? []).map { ($0["name"]?.text ?? "", ($0["input"] ?? [:]).string) }
         for spec in ActionCatalog.all where spec.kind == .read && spec.channels.contains(.assistant) && spec.schema.fields.contains(where: { $0.name == "from" }) {
@@ -164,7 +240,12 @@ import Testing
         ])
         let engine = ChatEngine(server: server, host: app, runner: app.actions)
         _ = await engine.ask(try #require(CoachQuestion(typed: "Alles bitte").outgoing), model: .thorough) { _ in }
-        #expect(await engine.retry(model: .thorough) { _ in }.state == .done)
+        let reply = await engine.retry(model: .thorough) { _ in }
+        #expect(reply.state == .done)
+        reading(reply.parts.compactMap { part in
+            guard case .read(let read) = part else { return nil }
+            return read.title + read.lines.map { "\n\($0.title ?? ""): \($0.text)" }.joined()
+        })
         for (index, record) in app.changes.filter({ $0.state == .waiting }).enumerated() {
             if index % 2 == 0, case .done(let done) = await app.actions.accept(record.id) { engine.note(AppHint(.accepted, done)) }
             else { await app.actions.decline(record.id); engine.note(AppHint(.declined, record)) }

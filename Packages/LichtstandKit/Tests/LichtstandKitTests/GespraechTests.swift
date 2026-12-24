@@ -322,7 +322,7 @@ enum Script {
         for text in ["[Ort: Berlin]", "[Person: 40 Jahre. Ort: Berlin]", "Noch etwas", #"{"areas":{"lab":{}},"as_of":"","is_demo":false,"today":""}"#] {
             #expect(consent(["type": "text", "text": .string(text)], "user", questions: asked) == nil, "\(text)")
         }
-        #expect(ShownPage.allCases.map(\.rawValue) == ["Heute", "Schlaf", "Erholung", "Belastung", "Stress", "Energie", "Vitalwerte", "Ernährung", "Tagebuch", "Training", "Körper"], "Seiten mit geschützten Werten bekommen keinen Fall")
+        #expect(ShownPage.allCases.map(\.rawValue) == ["Heute", "Schlaf", "Erholung", "Belastung", "Stress", "Energie", "Vitalwerte", "Ernährung", "Tagebuch", "Training", "Körper"], "Seiten mit geschützten Werten und der Wecker bekommen keinen Fall")
     }
 
     /// Kein Netz, Abriss, Zeitgrenze: nichts im Verlauf, nichts ausgeführt, und der neue Versuch schickt dasselbe.
@@ -550,7 +550,7 @@ enum Script {
         check(server)
     }
 
-    /// Laborwerte, Zyklus, Blutdruck und Blutzucker, mitten im Gespräch eingetragen: Claude erfährt nicht einmal, dass sich etwas geändert hat.
+    /// Laborwerte, Zyklus, Blutdruck und Blutzucker, mitten im Gespräch eingetragen, oder ein Wecker gestellt: Claude erfährt nicht einmal, dass sich etwas geändert hat.
     @Test func geschuetztesLoestKeinenStandAus() async throws {
         let marker = LabMarker.own(name: "Kanarienwert", unit: "mg/dl"), yesterday = lastDay.adding(-1)
         let changes: [(String, (inout World) -> Void)] = [
@@ -561,11 +561,15 @@ enum Script {
             ("Blutdruck und Blutzucker", { world in
                 for day in [lastDay, yesterday] { world.records[day]?.systolic = 7771; world.records[day]?.diastolic = 7772; world.records[day]?.bloodGlucose = 7773 }
             }),
+            ("Wecker gestellt", { $0.setAlarm(6, 7) }),
+            ("Wecker verstellt", { $0.setAlarm(7, 53) }),
+            ("Wecker ausgeschaltet", { $0.own.wakeAlarm.isOn = false }),
         ]
         let (engine, server, app) = engine(Array(repeating: Script.says("Ja."), count: changes.count + 1))
         _ = await engine.ask(try question("Eins"), model: .standard) { _ in }
         for (name, change) in changes {
             change(&app.world); app.world.compute()
+            if name == "Wecker verstellt" { #expect(app.world.output.days[lastDay]?.sleep?.tonight.followsAlarm == true) }
             _ = await engine.ask(try question("Und jetzt?"), model: .standard) { _ in }
             #expect(texts(server) == ["Und jetzt?"], "\(name): \(texts(server))")
         }

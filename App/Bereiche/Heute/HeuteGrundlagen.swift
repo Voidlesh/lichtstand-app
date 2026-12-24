@@ -254,13 +254,15 @@ struct DetailPage<Content: View>: View {
     let title: String, look: PageLook
     /// Absätze für das Blatt hinter dem „i“.
     var about: [String] = []
+    /// Seiten ohne Tagesbezug lassen die Tageswahl weg.
+    var showsDay = true
     @ViewBuilder let content: () -> Content
     @State private var showsAbout = false
 
     var body: some View {
         ScrollView {
             VStack(spacing: Abstand.section) {
-                DaySwitcher().padding(.bottom, -Theme.Space.m)
+                if showsDay { DaySwitcher().padding(.bottom, -Theme.Space.m) }
                 LoadFailureNote()
                 content()
             }

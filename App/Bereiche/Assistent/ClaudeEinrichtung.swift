@@ -55,7 +55,7 @@ struct ClaudeEinrichtung: View {
     // MARK: Zustimmung
 
     private static let kept = [
-        "Name und Geburtsdatum", "Laborwerte und Zyklus", "Blutzucker und Blutdruck", "„Krank gefühlt“ und „Schmerzen“ aus dem Journal", "eigene Journal-Einträge, die du nicht einzeln freigibst",
+        "Name und Geburtsdatum", "Laborwerte und Zyklus", "Blutzucker und Blutdruck", "deine gestellten Weckzeiten", "„Krank gefühlt“ und „Schmerzen“ aus dem Journal", "eigene Journal-Einträge, die du nicht einzeln freigibst",
     ]
 
     @ViewBuilder private var consent: some View {

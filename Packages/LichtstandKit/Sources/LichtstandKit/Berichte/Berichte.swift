@@ -38,6 +38,8 @@ public struct SleepReport: Codable, Sendable {
 public struct TonightPlan: Codable, Sendable {
     public var needMinutes: Double, bedtime: Date, wakeTime: Date
     public var reasons: [String]         // z. B. "+25 Min. wegen Belastung"
+    /// Beide Uhrzeiten kommen vom Wecker. Dann bleiben sie in der App und stehen in keinem Text, der an ein Sprachmodell gehen kann.
+    public var followsAlarm: Bool
 }
 
 public struct RecoveryReport: Codable, Sendable {

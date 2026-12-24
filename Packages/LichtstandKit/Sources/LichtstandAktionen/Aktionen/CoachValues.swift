@@ -5,7 +5,7 @@ import LichtstandKit
 public struct CoachValues: Sendable {
     public struct Day: Sendable {
         public let day: DayKey
-        public var sleep: SleepReport?, recovery: RecoveryReport?, load: LoadReport?, stress: StressReport?, energy: EnergyReport?
+        public var sleep: ShareableSleep?, recovery: RecoveryReport?, load: LoadReport?, stress: StressReport?, energy: EnergyReport?
         public var vitals: [VitalReport] = [], nutrition: NutritionReport?
         public var hrv: Double?, restingHeartRate: Double?
     }

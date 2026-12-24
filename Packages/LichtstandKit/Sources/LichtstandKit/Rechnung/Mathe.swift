@@ -164,7 +164,7 @@ extension DayKey {
     }
 
     /// 1 = Montag … 7 = Sonntag.
-    package var weekday: Int { let r = (number + 3) % 7; return (r < 0 ? r + 7 : r) + 1 }
+    public var weekday: Int { let r = (number + 3) % 7; return (r < 0 ? r + 7 : r) + 1 }
     /// Montag derselben Woche.
     package var monday: DayKey { DayKey(number: number - weekday + 1) }
 }

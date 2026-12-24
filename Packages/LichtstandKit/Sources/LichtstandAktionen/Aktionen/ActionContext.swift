@@ -7,7 +7,7 @@ import LichtstandKit
 /// Ein Tag. Jeder Wert ist einzeln übernommen, ein später ergänzter Messwert bleibt draußen, bis ihn jemand hier einträgt.
 struct ShareableDay: Sendable {
     let day: DayKey
-    var sleep: SleepReport?, recovery: RecoveryReport?, load: LoadReport?, stress: StressReport?, energy: EnergyReport?
+    var sleep: ShareableSleep?, recovery: RecoveryReport?, load: LoadReport?, stress: StressReport?, energy: EnergyReport?
     var vitals: [VitalReport] = []
     /// Zeitzone, in der geschlafen wurde.
     var sleepZone: String?
@@ -16,6 +16,20 @@ struct ShareableDay: Sendable {
     var waterMl: Double?, caffeineMg: Double?
     var goal: Nutrients?, waterGoalMl: Double?
     var fitness: Double?, fatigue: Double?
+}
+
+/// Eine Nacht aus `SleepReport`, dazu die kommende.
+public struct ShareableSleep: Sendable {
+    public struct Tonight: Sendable {
+        public let needMinutes: Double
+        /// `nil`: Diese Zeiten bleiben in der App. Wer sie liest, muss auch ohne sie auskommen.
+        public let times: (bedtime: Date, wakeTime: Date)?
+    }
+    public let score: Double, headline: String, parts: [ScorePart]
+    public let asleepMinutes: Double, inBedMinutes: Double, needMinutes: Double, debtMinutes: Double, napMinutes: Double
+    public let efficiency: Double, awakenings: Int, stageMinutes: [SleepStage: Double]
+    public let bedtime: Date, wakeTime: Date
+    public let tonight: Tonight
 }
 
 struct ShareableBodyAge: Sendable {

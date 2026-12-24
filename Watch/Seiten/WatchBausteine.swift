@@ -2,6 +2,7 @@ import Charts
 import LichtstandKit
 import LichtstandUI
 import SwiftUI
+import WatchKit
 
 /// Schwarzer Grund mit einem Hauch Licht in der Farbe der Seite; im Always-On-Zustand ganz schwarz.
 struct NightGlow: View {
@@ -76,18 +77,48 @@ struct DayCurve: View {
 
 /// Hinweis mit Grund und nächstem Schritt.
 struct WatchNote: View {
-    let symbol: String, title: String, text: String
+    let symbol: String?, title: String, text: String
     var color = Theme.textSoft
     var body: some View {
         VStack(spacing: 6) {
-            Image(systemName: symbol).font(.title2).foregroundStyle(color).accessibilityHidden(true)
+            if let symbol { Image(systemName: symbol).font(.title2).foregroundStyle(color).accessibilityHidden(true) }
             Text(title).font(.system(.headline)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
-            Text(text).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
+            WeckerText(text).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
+}
+
+/// In Prüfansichten beendet sich die App mit einer Meldung, wenn die Ansicht nicht ganz auf dem Bildschirm liegt.
+/// `Scripts/bilder.sh` meldet das als Absturz der Seite.
+private struct StaysVisible: ViewModifier {
+    let name: String, atLargeType: Bool
+    #if DEBUG
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var frame: CGRect?
+    #endif
+    func body(content: Content) -> some View {
+        #if DEBUG
+        content.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+            .task {
+                guard Pruefansicht.wecker != nil, !Pruefansicht.startsAtBottom, atLargeType || !typeSize.isAccessibilitySize else { return }
+                // Erst wenn die Seite steht, aber noch vor dem Bild.
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled else { return }
+                let screen = WKInterfaceDevice.current().screenBounds
+                guard let frame, screen.contains(frame) else { fatalError("\(name) ist ohne Scrollen nicht ganz zu sehen: \(String(describing: frame)) in \(screen)") }
+            }
+        #else
+        content
+        #endif
+    }
+}
+
+extension View {
+    /// Muss ohne Scrollen ganz zu sehen sein, mit `atLargeType: false` nur bis zur größten normalen Schrift.
+    func staysVisible(_ name: String, atLargeType: Bool = true) -> some View { modifier(StaysVisible(name: name, atLargeType: atLargeType)) }
 }
 
 /// Titel einer Seite, rechts daneben eine kurze Angabe.

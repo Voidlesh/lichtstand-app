@@ -279,8 +279,8 @@ extension RegelCoach {
         if day == .today, let now = report.caffeineCurve.last(where: { $0.date <= Date() }) {
             lines.append("Gerade sind schätzungsweise noch \(n(now.value)) mg in deinem Körper. Nach etwa fünf Stunden ist jeweils die Hälfte abgebaut.")
         }
-        if day == .today, let bedtime = model.today?.sleep?.tonight.bedtime {
-            lines.append("Deine empfohlene Schlafenszeit ist \(Format.time(bedtime)) Uhr. Je später der letzte Kaffee, desto mehr ist dann noch übrig.")
+        if day == .today, let plan = model.today?.sleep?.tonight, !plan.followsAlarm {
+            lines.append("Deine empfohlene Schlafenszeit ist \(Format.time(plan.bedtime)) Uhr. Je später der letzte Kaffee, desto mehr ist dann noch übrig.")
         }
         return lines.joined(separator: "\n\n")
     }

@@ -8,9 +8,9 @@ public enum SharedWithClaude: Sendable, CaseIterable {
     public var text: String {
         switch self {
         case .talk: "deine Frage und das laufende Gespräch, auch ob du einen Vorschlag übernimmst"
-        case .day: "eine Übersicht deines heutigen Tages mit Uhrzeit, z. B. Schlaf, Erholung, Training und Journal"
+        case .day: "eine Übersicht deines heutigen Tages mit Uhrzeit, z. B. Schlaf mit gemessener Einschlaf- und Aufwachzeit, Erholung, Training und Journal"
         case .page: "welche Seite du zuletzt offen hattest"
-        case .reads: "weitere Werte, die der Assistent für deine Frage nachliest"
+        case .reads: "weitere Werte, auch von früheren Tagen, die der Assistent für deine Frage nachliest"
         case .person: "dein Alter und Geschlecht"
         case .food: "Beschreibungen und Fotos von Essen, die du schätzen lässt"
         }
