@@ -174,7 +174,7 @@ final class EigeneKITests: XCTestCase {
         user.expect("Wecker"); user.settle()
         XCTAssertFalse(user.element("Deine eigene KI").exists, "Ohne Server steht die Zeile da")
         user = open("kiVerbunden", screen: "einstellungen")
-        user.expect("Deine eigene KI"); show("eigene-ki-einstellungen", user)
+        user.expect("Deine eigene KI"); user.expect("3\u{A0}Bereiche freigegeben"); show("eigene-ki-einstellungen", user)
         user.tap("Deine eigene KI"); user.expect("Zuletzt übertragen")
     }
 

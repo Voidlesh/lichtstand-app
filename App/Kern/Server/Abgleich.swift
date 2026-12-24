@@ -70,7 +70,11 @@ final class Abgleich {
         guard let engine else { return "" }
         if isBlocked { return "Pausiert, Demo-Modus ist an" }
         if engine.state.isStopping { return "Kopie wird gelöscht" }
-        guard engine.state.hasConsent, let list = engine.state.connections?.filter({ !engine.state.leaving.contains($0.id) }), !list.isEmpty else { return "Nicht verbunden" }
+        guard engine.state.hasConsent else { return "Nicht verbunden" }
+        // Noch nie geladen: Dann steht hier nur, was das iPhone selbst weiß.
+        guard let known = engine.state.connections else { let count = engine.state.shared.count; return count == 1 ? "1\u{A0}Bereich freigegeben" : count == 0 ? "Kein Bereich freigegeben" : "\(count)\u{A0}Bereiche freigegeben" }
+        let list = known.filter { !engine.state.leaving.contains($0.id) }
+        if list.isEmpty { return "Nicht verbunden" }
         let names = Set(list.map(\.who.title))
         return names.count == 1 && list.count == 1 && list[0].who.kind != .computer ? "\(list[0].who.title) verbunden" : list.count == 1 ? "1\u{A0}Programm verbunden" : "\(list.count)\u{A0}Verbindungen"
     }
