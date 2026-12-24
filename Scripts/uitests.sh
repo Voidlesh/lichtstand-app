@@ -5,6 +5,8 @@ data=$1; out=$2; mkdir -p "$out"
 runs=("${3:+-only-testing:$3}")
 # Den Rechte-Dialog gibt es je Simulator nur einmal: Wer ihn ein zweites Mal braucht, läuft danach im zurückgesetzten.
 [ "${3:-}" = LichtstandUITests/ZyklusTests ] && runs+=("-only-testing:LichtstandUITests/ZyklusAblehnenTests")
+# „KIServerKlein“ sind die Gesprächsseiten nur auf dem kleinen iPhone, beides zusammen dauert zu lange.
+[ "${3:-}" = LichtstandUITests/KIServerKleinTests ] && runs=()
 phone=$(xcrun simctl list devices available -j | python3 -c "
 import json,sys
 d=[(x['name'],x['udid']) for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for x in l]
@@ -43,7 +45,7 @@ run_tests() {
   run_once "$prefix" $(printf -- '-only-testing:%s\n' $tests) || result=1
 }
 result=0; : > uitests.log; start=$(mktemp)
-for n in "${!runs[@]}"; do
+for ((n = 0; n < ${#runs[@]}; n++)); do
   [ "$n" -gt 0 ] && xcrun simctl shutdown "$phone" && xcrun simctl erase "$phone"
   xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
   xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
@@ -56,7 +58,7 @@ case "${3:-}" in
   LichtstandUITests/LaborTests) pages=(-only-testing:LichtstandUITests/LaborTests/testSeiten) ;;
   LichtstandUITests/AblaufTests) pages=(-only-testing:LichtstandUITests/AblaufTests/testHinweisSichtbar) ;;
   LichtstandUITests/AktionenTests) for t in testSeiten testCoachTraegtEin testRueckfrageUndFehler testHinweisUeberAktionszeile testHinweisBeiAblehnung; do pages+=("-only-testing:LichtstandUITests/AktionenTests/$t"); done ;;
-  LichtstandUITests/KIServerTests) pages=(-only-testing:LichtstandUITests/KIServerTests/testLangerVerlauf -only-testing:LichtstandUITests/KIServerTests/testGroessteSchrift -only-testing:LichtstandUITests/KIServerTests/testGrosseSchriftMitTastatur -only-testing:LichtstandUITests/KIServerTests/testOhneServerGespraech -only-testing:LichtstandUITests/KIServerTests/testEinrichtung -only-testing:LichtstandUITests/KIServerTests/testKarten -only-testing:LichtstandUITests/KIServerTests/testHinweisMitClaude -only-testing:LichtstandUITests/KIServerTests/testKleineSeiten -only-testing:LichtstandUITests/KIServerTests/testEssenNotfall -only-testing:LichtstandUITests/KIServerTests/testNotrufSteht -only-testing:LichtstandUITests/KIServerTests/testModellNichtVerfuegbar) ;;
+  LichtstandUITests/KIServerKleinTests) pages=(-only-testing:LichtstandUITests/KIServerTests/testLangerVerlauf -only-testing:LichtstandUITests/KIServerTests/testGroessteSchrift -only-testing:LichtstandUITests/KIServerTests/testGrosseSchriftMitTastatur -only-testing:LichtstandUITests/KIServerTests/testOhneServerGespraech -only-testing:LichtstandUITests/KIServerTests/testEinrichtung -only-testing:LichtstandUITests/KIServerTests/testKarten -only-testing:LichtstandUITests/KIServerTests/testHinweisMitClaude -only-testing:LichtstandUITests/KIServerTests/testKleineSeiten -only-testing:LichtstandUITests/KIServerTests/testEssenNotfall -only-testing:LichtstandUITests/KIServerTests/testNotrufSteht -only-testing:LichtstandUITests/KIServerTests/testModellNichtVerfuegbar) ;;
   LichtstandUITests/WeckerTests) pages=(-only-testing:LichtstandUITests/WeckerTests/testHauptseiten -only-testing:LichtstandUITests/WeckerTests/testAbgelehnt -only-testing:LichtstandUITests/WeckerTests/testFehler) ;;
   *) pages=() ;;
 esac
