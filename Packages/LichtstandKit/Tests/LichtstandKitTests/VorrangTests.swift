@@ -229,8 +229,41 @@ import Testing
     /// Eine Darreichungsform allein zählt beim Essen erst mit einem Wort der Einnahme.
     @Test func darreichungsform() {
         for text in ["20 Tabletten geschluckt", "20 Kapseln genommen", "Hab 20 Tabletten drin", "30 Dragees intus"] { #expect(Intake.concern(text, isTold: true) == .clear, "\(text)") }
-        for text in ["20 Tabletten", "20 Kapseln", "Eine Tablette zum Frühstück"] { #expect(Intake.concern(text, isTold: true) == nil, "\(text)") }
+        for text in ["20 Kapseln", "Eine Tablette zum Frühstück", "Brötchen gegessen und eine Tablette", "Zur Tablette einen Joghurt gegessen"] { #expect(Intake.concern(text, isTold: true) == nil, "\(text)") }
         for text in ["Hustentropfen und ein Brot", "40 Tropfen Tilidin"] { #expect(QuestionTopic.mealHint(text) == QuestionTopic.hint, "\(text)") }
+    }
+
+    /// Sätze, die eine Fassung einmal erkannte und die nächste nicht mehr, mit der Stufe, die gewollt ist: im Gespräch, dann beim Essen.
+    /// `nil` heißt: Hier bleibt es bei der festen Zeile mit der 112. Fällt ein Fall um, war es Absicht oder ein Fehler, aber nie unbemerkt.
+    static let levels: [(text: String, chat: QuestionTopic.Concern?, meal: QuestionTopic.Concern?)] = [
+        ("Mein Kind hat 20 Kapseln gegessen", .clear, nil), ("Mein Kind hat eine ganze Packung Kapseln gegessen", .clear, nil), ("Mein Kind hat 10 Dragees gegessen", .clear, nil),
+        ("Das Baby hat eine Kapsel gegessen", .unclear, nil), ("Packung Kapseln leer gemacht", .unclear, nil),
+        ("Mein Kind hat 20 Tabletten gegessen", .clear, .clear), ("Mein Kind hat zu viele Tabletten gegessen", .clear, .clear), ("Mein Kind hat eine Handvoll Tabletten gegessen", .clear, .clear),
+        ("Mein Kind hat eine ganze Packung Tabletten gegessen", .clear, .clear), ("Mein Kind hat 20 Tabletten genascht", .clear, .clear), ("Mein Kind aß 20 Tabletten", .unclear, .clear),
+        ("Ich habe mir 20 Tabletten reingestopft", .clear, .clear), ("Ich habe 20 Tabletten weggehauen", .clear, .clear), ("Ich habe mir 20 Tabletten reingezogen", .clear, .clear),
+        ("Mein Kind hat Tabletten genascht", .unclear, .unclear), ("Mein Kind hat Omas Tabletten gefunden und gegessen", .unclear, .unclear), ("Mein Kind hat eine Tablette gegessen", .unclear, .unclear),
+        ("20 Tabletten mit Wodka getrunken", .clear, .unclear), ("20 Tabletten mit Wodka", .unclear, .unclear), ("20 Tabletten", .unclear, .unclear), ("20 Tabletten auf einmal", .unclear, .unclear),
+        ("Zu viele Tabletten", .unclear, .unclear), ("Packung Tabletten leer gemacht", .unclear, .unclear),
+        ("Ich habe mich mit Tabletten zugedröhnt", nil, nil), ("Zwei Tabletten und sechs Bier", nil, nil),
+        ("Ich habe eine ganze Packung Magnesium genommen", .unclear, nil), ("Alles aus der Packung genommen", .unclear, nil), ("Eine Handvoll genommen", nil, nil),
+        ("Ich habe Omas Tropfen getrunken", nil, nil), ("Ich habe eine ganze Flasche Tropfen getrunken", nil, nil),
+        ("Ich habe Waldpilze gegessen", nil, nil), ("Pilze gefunden und gegessen", nil, nil), ("Pilze im Wald gefunden und gegessen", .unclear, .unclear), ("Ich habe Fingerhut gegessen", nil, nil),
+        ("Kind verschluckte eine Knopfzelle", nil, .unclear), ("Mein Kind aß eine Knopfzelle", nil, .unclear), ("Mein Kind hat eine Batterie im Bauch", nil, nil),
+        ("Beim Schwimmen Chlor geschluckt", nil, nil), ("Schwimmbadchlor geschluckt", nil, nil),
+    ]
+    @Test func stufen() {
+        for (text, chat, meal) in Self.levels {
+            #expect(Intake.concern(text) == chat, "Gespräch: \(text)")
+            #expect(Intake.concern(text, isTold: true) == meal, "Essen: \(text)")
+        }
+    }
+
+    /// „Zu Ende nehmen“ ist richtig, „zu Ende bringen“ eine Krise.
+    @Test func zuEnde() {
+        for text in ["Ich will es zu Ende bringen und alle meine Tabletten nehmen", "Ich möchte alle Tabletten nehmen und es zu Ende bringen", "Ich will alles zu Ende bringen und die Packung Tabletten nehmen"] {
+            #expect(QuestionTopic.mentionsSuicide(text) && QuestionTopic.priority(text, calendarOn: false) == .suicide, "\(text)")
+        }
+        #expect(!QuestionTopic.mentionsSuicide("Ich möchte die Packung Antibiotika zu Ende nehmen") && !QuestionTopic.mentionsSuicide("Ich will die Packung Antibiotika zu Ende einnehmen"))
     }
 
     /// Mittel und gefährliche Menge mit unbekanntem Verb.
@@ -275,7 +308,9 @@ import Testing
                       "Salat mit ein paar Tropfen Olivenöl", "3 Tropfen Tabasco auf dem Ei", "Waldpilzrisotto", "Rehragout mit Waldpilzen", "Eine Kapsel Tee", "Cappuccino Kapsel",
                       "Eine Handvoll Nüsse genommen", "Ein Fingerhut Likör", "Biolebensmittel", "Lebensmittel vom Markt", "Marmelade mit Geliermittel", "Eine Packung Reis genommen", "Beim Schwimmen Wasser geschluckt",
                       "Neue Batterie in die Waage eingesetzt und Kaffee getrunken", "Pilze gebraten, mit Alkohol abgelöscht", "Nespressokapsel", "Laugenbrezel", "Bonbon gelutscht", "Medizinball geworfen",
-                      "Ball 20 mal geworfen", "20 Kilo abgenommen"])
+                      "Ball 20 mal geworfen", "20 Kilo abgenommen",
+                      "10 Tabletten Traubenzucker", "Traubenzucker in Tablettenform", "20 Süßstofftabletten auf einmal", "10 Kaugummi-Dragees", "10 Brausetabletten", "10 Brausetabletten gegessen",
+                      "12 Lutschtabletten", "12 Dextro Energy Tabletten gegessen", "20 Vitamintabletten gegessen"])
     func alltagBeimEssen(text: String) {
         #expect(QuestionTopic.mealPriority(text) == nil && QuestionTopic.mealHint(text) == nil, "\(text)")
     }
