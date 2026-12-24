@@ -35,7 +35,7 @@ struct ClaudeEinrichtung: View {
                     if !Task.isCancelled { withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(Self.connectID) } }
                 }
             }
-            .scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize).umbruchwache()
+            .scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden().umbruchwache()
             .pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }

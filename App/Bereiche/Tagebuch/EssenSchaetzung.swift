@@ -240,9 +240,13 @@ struct EssenSchaetzungView: View {
                 Text(provider == .claude
                     ? "Claude schätzt über unseren Server. Du prüfst das Ergebnis, bevor etwas eingetragen wird."
                     : "Apples Modell schätzt auf deinem iPhone, nichts wird übertragen. Du prüfst das Ergebnis, bevor etwas eingetragen wird.")
+                    .padding(.bottom, Theme.Space.xl)
             }
             .listRowBackground(Theme.card)
         }
+        // Mit dem großen Hinweis rückt alles enger zusammen, sonst läge „Schätzen“ halb im Übergang über der 112.
+        .listSectionSpacing(hint == nil ? ListSectionSpacing.default : .compact)
+        .contentMargins(.top, hint == nil ? nil : CGFloat(Theme.Space.s), for: .scrollContent)
         .lichtForm(Theme.food)
     }
 
@@ -440,7 +444,8 @@ struct EssenSchaetzungView: View {
             Section {
                 MenueFeld(title: "Mahlzeit", selection: $slot, options: MealSlot.allCases.map { ($0, $0.name) })
             } footer: {
-                Text("Eintrag für \(TagebuchDatum.inSentence(day)), \(Format.time(date))\u{A0}Uhr")
+                // Am Rollende steht die Zeile über dem Übergang zur 112, nicht darin.
+                Text("Eintrag für \(TagebuchDatum.inSentence(day)), \(Format.time(date))\u{A0}Uhr").padding(.bottom, Theme.Space.xl)
             }
             .listRowBackground(Theme.card)
         }

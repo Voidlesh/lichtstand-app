@@ -19,6 +19,9 @@ final class KIServerTests: XCTestCase {
         user.photograph("coach-neu", in: self)
         user.tap("Lichtstand mit Claude"); user.expect("Darf Claude mitlesen?"); user.settle()
         user.photograph("einrichtung-zustimmung", pages: 3, in: self)
+        // Im Blatt zählt der Bereich um das X: Die Seite darunter hat ihre eigene Kopfleiste.
+        let close = user.app.buttons.matching(identifier: "Schließen").allElementsBoundByIndex.first { $0.isHittable }?.frame ?? .zero
+        seeCleanHead(user, "Zustimmung, gerollt", bar: CGRect(x: close.minX, y: close.minY, width: close.width, height: close.height + 10))
         user.tap("Nicht jetzt"); user.settle()
         XCTAssertEqual(requests(user), 0, "Vor der Zustimmung ging etwas hinaus")
         user.tap("Lichtstand mit Claude"); user.tap("Zustimmen")
@@ -36,6 +39,21 @@ final class KIServerTests: XCTestCase {
         user.tap("Verbinden"); user.expect("Dieser Code gilt nicht"); user.settle()
         user.photograph("einrichtung-falscher-code", in: self)
         seeConnect(user)
+    }
+
+    /// Claude ist gewählt, aber der Zugang fehlt. Nach einem Umzug nennt der Hinweis den Einladungscode, nur mit altem Schlüssel den Schlüssel.
+    func testZugangFehlt() {
+        for (name, options, word, other) in [("umzug", ["-server-umzug"], "neuen Einladungscode", "API-Schlüssel"), ("alter-schluessel", ["-server-umzug", "-alter-schluessel"], "eigener API-Schlüssel", "Einladungscode")] {
+            let user = open("assistent", "text", more: options), alert = user.app.alerts.firstMatch
+            guard alert.waitForExistence(timeout: 30) else { XCTFail("\(name): Der Hinweis fehlt"); continue }
+            user.settle(); user.photograph("zugang-fehlt-\(name)", in: self)
+            func says(_ text: String) -> Bool { alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.exists }
+            XCTAssertTrue(says(word), "\(name): Der Hinweis nennt „\(word)“ nicht")
+            XCTAssertFalse(says(other), "\(name): Der Hinweis nennt „\(other)“")
+            alert.buttons["Verstanden"].tap(); user.settle()
+            ask("Wie war mein Schlaf?", user); user.expect("Schlafwert", timeout: 15)
+            XCTAssertEqual(requests(user), 0, "\(name): Ohne Zugang ging etwas hinaus")
+        }
     }
 
     /// Nach dem Zurückziehen geht nichts mehr hinaus, und das iPhone antwortet selbst.
@@ -421,6 +439,12 @@ final class KIServerTests: XCTestCase {
             seeFixedCall(user, "Essen, \(fall)")
             // Was Claude nicht für Essen hält oder ablehnt, zeigt immer den großen Hinweis, die übrigen Fälle bei diesem Satz nicht.
             XCTAssertEqual(user.element("Notruf 112 anrufen").exists, ["keinEssen", "ablehnung"].contains(fall), "Essen, \(fall): großer Hinweis")
+            // Auf 375 Punkt Breite passt beides nicht zugleich ins Bild.
+            if fall == "ablehnung", user.app.frame.height > 800 {
+                let button = user.app.buttons["Schätzen"].firstMatch.frame, line = user.app.descendants(matching: .any).matching(identifier: "notruf-fest").firstMatch.frame
+                XCTAssertTrue(user.element("Notruf 112 anrufen").isHittable, "Essen, Ablehnung: Der große Hinweis ist aus dem Bild")
+                XCTAssertTrue(button.height > 40 && button.maxY <= line.minY - 24, "Essen, Ablehnung: „Schätzen“ liegt im Übergang, Knopf \(button), 112 \(line)")
+            }
         }
         for (fall, sentence) in [("haengt", "Antwort abbrechen"), ("text", "geh früher ins Bett"), ("offline", "Keine Internetverbindung"), ("kontingent", "aufgebraucht"), ("ueberlastet", "überlastet"),
                                  ("pause", "macht gerade Pause"), ("ablehnung", "beantwortet diese Frage nicht")] {
@@ -434,7 +458,8 @@ final class KIServerTests: XCTestCase {
                 user.expect("Notruf 112 anrufen")
                 ask("Und jetzt?", user); user.settle(); user.expect(sentence, timeout: 20)
                 let calls = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Notruf 112 anrufen")).allElementsBoundByIndex
-                XCTAssertTrue(calls.contains { $0.isHittable }, "Nach der zweiten Ablehnung fehlt der große Hinweis")
+                let second = user.element("Und jetzt?").frame
+                XCTAssertTrue(second.height > 0 && calls.contains { $0.isHittable && $0.frame.minY >= second.maxY }, "Unter der zweiten Frage fehlt der große Hinweis")
                 user.photograph("notruf-gespraech-ablehnung-zweite", in: self)
             }
             // Hinter dem Eingabefeld darf vom Verlauf nichts durchscheinen.
@@ -586,8 +611,8 @@ final class KIServerTests: XCTestCase {
     }
 
     /// Zwischen den Knöpfen der Kopfleiste liegt nur der dunkle Seitengrund. Text oder eine weiße Frage dahinter wäre viel heller.
-    private func seeCleanHead(_ user: Bediener, _ place: String, file: StaticString = #filePath, line: UInt = #line) {
-        let bar = user.app.navigationBars.firstMatch.frame, screen = user.app.frame
+    private func seeCleanHead(_ user: Bediener, _ place: String, bar given: CGRect? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        let bar = given ?? user.app.navigationBars.firstMatch.frame, screen = user.app.frame
         guard let picture = user.app.screenshot().image.cgImage, bar.height > 20 else { XCTFail("\(place): Kein Bild der Kopfleiste", file: file, line: line); return }
         let scale = CGFloat(picture.width) / screen.width
         // Rechts und links davon liegen die Knöpfe, ganz unten beginnt der Übergang.

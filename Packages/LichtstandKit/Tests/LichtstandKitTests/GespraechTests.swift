@@ -913,6 +913,31 @@ private let accountText = #"{"features":{"ai":true},"models":["standard"],"quota
         #expect(try await session.account().hasAI)
     }
 
+    /// Vom eigenen Schlüssel spricht die App nur, wenn es einen gab. Gesperrt heißt nicht verloren.
+    @Test func zugangBeimOeffnen() async {
+        typealias Access = ServerSession.Access
+        func lost(_ access: Access?, key: Bool?, chosen: Bool = true, server: Bool = true) -> LostAccess {
+            LostAccess(isClaudeChosen: chosen, hasServer: server, access: access, hasOldKey: key)
+        }
+        #expect(lost(Access.none, key: true) == .oldKey && lost(Access.none, key: true, server: false) == .oldKey)
+        #expect(lost(Access.none, key: false) == .missing)
+        #expect(lost(Access.none, key: false, server: false) == .nothing, "Ohne Server nennt die App Claude nicht")
+        for access in [Access.ready, .expired] { for key in [true, false] { #expect(lost(access, key: key) == .nothing) } }
+        #expect(lost(nil, key: false) == .later && lost(nil, key: true) == .later && lost(Access.none, key: nil) == .later)
+        for key in [true, false, nil] { #expect(lost(Access.none, key: key, chosen: false) == .nothing) }
+
+        #expect(!LostAccess.later.mayForgetOldKey && LostAccess.nothing.mayForgetOldKey && LostAccess.oldKey.mayForgetOldKey)
+        #expect(LostAccess.nothing.note == nil && LostAccess.later.note == nil)
+        #expect(LostAccess.oldKey.note?.contains("API-Schlüssel") == true && LostAccess.missing.note?.contains("Schlüssel") == false)
+        #expect(LostAccess.missing.note?.contains("neuen Einladungscode") == true && LostAccess.missing.note?.contains("„Assistent“") == true)
+
+        let store = FakeStore(); store.isLocked = true
+        let session = ServerSession(transport: FakeTransport { _ in (500, "") }, store: store, isAllowed: { true })
+        #expect(await session.knownAccess() == nil)
+        store.isLocked = false
+        #expect(await session.knownAccess() == Optional(Access.none))
+    }
+
     @Test func falscherCode() async throws {
         for (status, code) in [(403, ServerProblem.Code.inviteInvalid), (500, .inviteInvalid), (429, .tooManyTries), (502, .unavailable), (200, .unavailable)] {
             let session = ServerSession(transport: FakeTransport { _ in (status, #"{"message":"invite_invalid"}"#) }, store: FakeStore(), isAllowed: { true })

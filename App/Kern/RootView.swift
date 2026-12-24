@@ -24,6 +24,7 @@ struct RootView: View {
                 if phase == .active {
                     showNotice()
                     Task { await model.checkWecker() }
+                    Task { await model.settleAccess() }
                     // Vielleicht wurde der Standort gerade in den iOS-Einstellungen erlaubt.
                     if model.data.settings.weatherEnabled { Task { await WeatherService.shared.refresh() } }
                 }
