@@ -48,7 +48,11 @@ extension RegelCoach {
         if CoachFrage.allCases.contains(where: { $0.title(model) == text }) { return nil }
         // Längste Titel zuerst, sonst zerlegt „Gut erholt“ den Titel „Gut erholt, aber …“.
         let hints = (model.output.days.values.flatMap(\.briefings) + [model.todayTrainingHint].compactMap { $0 }).sorted { $0.title.count > $1.title.count }
-        var rest = hints.reduce(text) { $0.replacingOccurrences(of: $1.title, with: "").replacingOccurrences(of: $1.text, with: "") }
+        // Nur ein ganzer Hinweis zählt als nicht selbst geschrieben, der Titel allein kann getippt sein.
+        var rest = hints.reduce(text) { rest, hint in
+            guard rest.contains(hint.title), rest.contains(hint.text) else { return rest }
+            return rest.replacingOccurrences(of: hint.title, with: "").replacingOccurrences(of: hint.text, with: "")
+        }
         if rest != text {
             rest = rest.replacingOccurrences(of: "Was bedeutet der Hinweis „“( vom [\\p{L}\\p{N}., ]{1,20})? für mich\\?", with: "", options: .regularExpression)
         }
