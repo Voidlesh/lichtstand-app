@@ -72,7 +72,7 @@ import Testing
 
     /// Was der Coach an ein Sprachmodell gibt, auf dem Gerät oder bei Claude.
     @Test func kanarieImCoach() {
-        let marked = marked()
+        let other = marked()
         let values = CoachValues(marked.own, Settled(), records: marked.records, output: marked.output, completed: [], needsHealthAccess: false)
         #expect(values.days.count > 100 && !values.insights.isEmpty && values.training != nil && values.biologicalAge != nil)
         let text = String(reflecting: values.days.values.sorted { $0.day < $1.day }.suffix(3)) + String(reflecting: values.insights) + String(reflecting: values.training)
@@ -277,6 +277,31 @@ import Testing
             case .deleteAccount: #expect(ServerCall.deleteAccount.content == nil && ServerCall.deleteAccount.method == "DELETE")
             case .signUp: #expect(ServerCall.signUp(try #require(InviteCode("ABCDEFGH23"))).content == ["data": ["invite": "ABCDEFGH23"]])
             case .refresh: #expect(ServerCall.refresh("r").content == ["refresh_token": "r"])
+            case .putArea: // Alle Bereiche im Wortlaut, samt dem Kennzeichen für den Vergleich.
+                let other = marked()
+                for area in ShareArea.allCases {
+                    let old = AreaExport.data(area, in: clean.read), new = AreaExport.data(area, in: other.read)
+                    #expect(ServerCall.putArea(area, old, sharing: 3) == ServerCall.putArea(area, new, sharing: 3) && SyncState.mark(old) == SyncState.mark(new), "\(area)")
+                    let call = try #require(ServerCall.putArea(area, new, sharing: 3))
+                    #expect(Set(call.content?.fields?.keys.map { $0 } ?? []) == ["schema", "as_of", "sharing", "data"] && call.path == "/functions/v1/sync/areas/\(area.rawValue)")
+                }
+            // Alles Weitere kennt nur Kennungen des Servers, Namen von Bereichen und die Zahl von der Seite.
+            case .deleteArea: #expect(ServerCall.deleteArea(.sleep).content == nil && ServerCall.deleteArea(.sleep).path == "/functions/v1/sync/areas/sleep")
+            case .deleteCopy: #expect(ServerCall.deleteCopy.content == nil && ServerCall.deleteCopy.path == "/functions/v1/sync")
+            case .newPairing: #expect(ServerCall.newPairing.content == nil)
+            case .pairing: #expect(ServerCall.pairing.content == nil)
+            case .confirmPairing: #expect(ServerCall.confirmPairing(42).content == ["number": 42])
+            case .authorization: #expect(ServerCall.authorization("a-1")?.content == nil && ServerCall.authorization("a/../b") == nil && ServerCall.authorization("") == nil)
+            case .consentToClient: #expect(ServerCall.consentToClient("a-1")?.content == ["action": "approve"])
+            case .approvePairing: #expect(ServerCall.approvePairing([.sleep, .body], redirect: "r").content == ["areas": ["sleep", "body"], "write_areas": [], "redirect_url": "r"])
+            case .denyPairing: #expect(ServerCall.denyPairing.content == nil)
+            case .connections: #expect(ServerCall.connections.content == nil)
+            case .changeConnection:
+                let raw: JSONValue = ["id": "3F2504E0-4F89-11D3-9A0C-0305E82C3301", "client_id": "3f2504e0-4f89-11d3-9a0c-0305e82c3302", "created_at": "2026-06-17T10:00:00Z"]
+                let call = ServerCall.changeConnection(try #require(AIConnection(raw)), [.load])
+                #expect(call.content == ["areas": ["load"], "write_areas": []] && call.path == "/functions/v1/connect/connections/3f2504e0-4f89-11d3-9a0c-0305e82c3301")
+            case .deleteConnection: #expect(ServerCall.deleteConnection("a")?.content == nil)
+            case .revokeClient: #expect(ServerCall.revokeClient("a")?.path == "/auth/v1/user/oauth/grants?client_id=a" && ServerCall.revokeClient("a&b=c") == nil)
             }
         }
     }
@@ -378,6 +403,17 @@ import Testing
             let plan = try #require(AreaExport.data(.training, in: world.read)["plans"]?.items?.first { $0["name"] == "Laufplan" })
             #expect((plan["goal"]?.text == goal) == stays, "\(goal)")
         }
+    }
+
+    /// Auch Namen, die man selbst vergibt: Plan, Einheit, Routine, Mahlzeit.
+    @Test func eigeneNamenOhneGeschuetztes() throws {
+        var world = planWorld()
+        world.own.plans[0].name = "Plan nach Zyklus"
+        world.own.plans[0].weeks[1][0].title = "Lauf trotz Blutdruck 140"
+        world.own.routines = [Routine(name: "Kraft bei Menstruation", blocks: [])]
+        let sent = AreaExport.data(.training, in: world.read).string
+        for word in ["Zyklus", "Blutdruck", "Menstruation"] { #expect(!sent.contains(word), "\(word)") }
+        #expect(sent.contains("Lauf 2b") && sent.contains("Kraftplan"))
     }
 
     // MARK: Werte

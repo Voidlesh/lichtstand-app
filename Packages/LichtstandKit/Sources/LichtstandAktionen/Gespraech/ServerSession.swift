@@ -39,6 +39,8 @@ public actor ServerSession: ChatServer {
     private let transport: any ServerTransport, store: any TokenStore
     /// Zustimmung liegt vor und es sind keine Beispieldaten. Wird direkt vor jedem Senden gefragt.
     private let isAllowed: @Sendable () async -> Bool
+    /// Dasselbe für die eigene KI: Zustimmung, keine Beispieldaten und der Bereich ist noch freigegeben.
+    private let mayCopy: @Sendable (ServerCall) async -> Bool
     private let now: @Sendable () -> Date
     private var token: ServerToken?, isRead = false
     /// Neues Token, das der Schlüsselbund noch nicht angenommen hat. Das alte gilt auf dem Server schon nicht mehr.
@@ -47,8 +49,9 @@ public actor ServerSession: ChatServer {
     /// Zählt Anmelden und Löschen. Ein Ergebnis aus der Zeit davor gilt nicht mehr.
     private var round = 0
 
-    public init(transport: any ServerTransport, store: any TokenStore, isAllowed: @escaping @Sendable () async -> Bool, now: @escaping @Sendable () -> Date = { Date() }) {
-        self.transport = transport; self.store = store; self.isAllowed = isAllowed; self.now = now
+    public init(transport: any ServerTransport, store: any TokenStore, isAllowed: @escaping @Sendable () async -> Bool,
+                mayCopy: @escaping @Sendable (ServerCall) async -> Bool = { _ in false }, now: @escaping @Sendable () -> Date = { Date() }) {
+        self.transport = transport; self.store = store; self.isAllowed = isAllowed; self.mayCopy = mayCopy; self.now = now
     }
 
     // MARK: Zugang
@@ -112,9 +115,18 @@ public actor ServerSession: ChatServer {
         return response.body
     }
 
+    // MARK: Deine eigene KI
+
+    /// Antwort einer gelungenen Anfrage, sonst der Grund.
+    @discardableResult func perform(_ call: ServerCall) async throws -> JSONValue? {
+        let (status, body) = try await authorized(call)
+        guard (200...299).contains(status) else { throw ServerProblem(body, status: status) }
+        return body
+    }
+
     // MARK: Senden
 
-    private func authorized(_ call: ServerCall) async throws -> (Int, JSONValue?) {
+    func authorized(_ call: ServerCall) async throws -> (Int, JSONValue?) {
         let response = try await sendAuthorized(call)
         return (response.status, try await Self.json(response.body))
     }
@@ -135,8 +147,13 @@ public actor ServerSession: ChatServer {
     }
 
     private func check(_ call: ServerCall) async throws {
-        guard call.needsConsent else { return }
-        guard await isAllowed() else { throw ServerProblem(.noConsent) }
+        let isFine = switch call.consent {
+        case .none: true
+        case .claude: await isAllowed()
+        case .copy: await mayCopy(call)
+        case .any: await isAllowed() ? true : await mayCopy(call)
+        }
+        guard isFine else { throw ServerProblem(.noConsent) }
     }
 
     private func send(_ request: ServerRequest) async throws -> ServerResponse {

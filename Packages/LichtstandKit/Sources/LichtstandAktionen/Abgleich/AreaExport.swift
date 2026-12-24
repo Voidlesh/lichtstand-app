@@ -29,10 +29,22 @@ public enum AreaExport {
             fields = read("get_workouts", period).merging(read("get_plans")) { first, _ in first }
             fields["strength"] = .object(read("get_strength"))
         }
+        // Selbst vergebene Namen können etwas Geschütztes nennen, etwa „Plan nach Zyklus“. Dann fehlt der Name.
+        if area == .training || area == .nutrition { fields = fields.mapValues(withoutPrivateNames) }
         fields["schema"] = .number(Double(schema)); fields["as_of"] = .string(context.now.stamp(context.calendar)); fields["is_demo"] = .bool(context.isDemo)
         fields["today"] = .string(today.description)
-        fields["overview"] = ActionReader.overview(area, .mcp, context)
+        fields["overview"] = withoutPrivateNames(ActionReader.overview(area, .mcp, context))
         return fitted(fields, today: today)
+    }
+
+    private static let ownNames: Set<String> = ["name", "title", "active_plan"]
+    private static func withoutPrivateNames(_ value: JSONValue) -> JSONValue {
+        switch value {
+        case .array(let items): return .array(items.map(withoutPrivateNames))
+        case .object(let fields):
+            return .object(fields.filter { key, value in !(ownNames.contains(key) && value.text.map(PrivateWords.hide(text:)) == true) }.mapValues(withoutPrivateNames))
+        default: return value
+        }
     }
 
     /// Kürzt, was über `limit` liegt, das Älteste zuerst. Der laufende Plan bleibt immer ganz.
