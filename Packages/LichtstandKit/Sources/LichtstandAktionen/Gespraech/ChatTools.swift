@@ -31,7 +31,7 @@ struct ChatTools {
 
     /// Der Wirt besitzt das Gespräch. Eine feste Referenz zurück hielte es bis zum Ende der App im Speicher.
     unowned let host: any ChatHost
-    let runner: ActionRunner
+    let runner: ActionRunner, patience: Duration
 
     func run(_ calls: [ToolCall]) async -> [Result] {
         var results: [Result] = [], index = 0
@@ -39,9 +39,11 @@ struct ChatTools {
             let reads = calls[index...].prefix { ActionCatalog.find($0.name)?.kind != .write }
             if reads.isEmpty { results.append(await change(calls[index])); index += 1; continue }
             // Erst nach den Änderungen davor lesen, sonst fehlten sie in den Werten.
-            let host = host
-            guard let context = try? await host.readContext() else {
-                results += reads.map(Self.aborted); index += reads.count; continue
+            let context: ReadContext
+            switch await host.freshValues(within: patience) {
+            case .ready(let fresh): context = fresh
+            case .notLoaded: results += reads.map(Self.notLoaded); index += reads.count; continue
+            case .stopped: results += reads.map(Self.aborted); index += reads.count; continue
             }
             results += await withTaskGroup(of: (Int, Result).self) { group in
                 for (place, call) in reads.enumerated() { group.addTask { (place, Self.read(call, in: context)) } }
@@ -60,6 +62,12 @@ struct ChatTools {
         case .failure(let failure): OutgoingReply(failure.reply, isError: true)
         }
         return Result(reply: reply.block(for: call), shown: ActionCatalog.find(call.name) == nil ? nil : .read(ReadActivity(call, reply, in: context)))
+    }
+
+    /// Claude soll sagen, dass die Werte fehlen, und nicht, dass nichts eingetragen ist.
+    nonisolated private static func notLoaded(_ call: ToolCall) -> Result {
+        let failure = ActionFailure.conflict(Reason("Die Werte sind auf dem iPhone gerade nicht geladen. Das heißt nicht, dass nichts eingetragen ist. Sag, dass die Werte gerade nicht geladen sind, und lies in dieser Antwort nicht noch einmal.", user: "Die Werte sind gerade nicht geladen."))
+        return Result(reply: OutgoingReply(failure.reply, isError: true).block(for: call), shown: ActionCatalog.find(call.name) == nil ? nil : .read(ReadActivity(call, notRead: failure)))
     }
 
     nonisolated private static func aborted(_ call: ToolCall) -> Result {
@@ -85,6 +93,12 @@ extension ReadActivity {
         let subject = Self.subject(call), when = Self.period(call.input, context.today)
         title = [subject, when, reply.isError ? "nicht gelesen" : call.name == "search_exercises" ? "gesucht" : "gelesen"].compactMap { $0 }.joined(separator: " ")
         lines = reply.isError ? [Line(title: nil, text: reply.content["message"]?.text ?? "")] : ReadLabels.lines(reply.content, area: call.name.replacingOccurrences(of: "get_", with: ""), today: context.today)
+    }
+
+    init(_ call: ToolCall, notRead failure: ActionFailure) {
+        id = UUID(); actionID = call.name; isFailed = true
+        title = [Self.subject(call), Self.period(call.input, .today), "nicht gelesen"].compactMap { $0 }.joined(separator: " ")
+        lines = [Line(title: nil, text: failure.userText)]
     }
 
     private static func subject(_ call: ToolCall) -> String {

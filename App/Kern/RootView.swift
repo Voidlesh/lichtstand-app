@@ -15,6 +15,7 @@ struct RootView: View {
         content
             .tint(Theme.text)
             .preferredColorScheme(.dark)
+            .ohneSilbentrennung()
             #if DEBUG
             .overlay(alignment: .topLeading) { AnfragenZaehler() }
             #endif

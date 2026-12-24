@@ -43,8 +43,11 @@ enum Pruefansicht: String, CaseIterable {
     /// `-rollzaehler`: zählt mit, wie oft das Gespräch neu entscheidet, wohin es rollt.
     static let countsScrolling = arguments.contains("-rollzaehler")
 
-    /// `-umbruch`: meldet Texte, die mit „…“ enden.
+    /// `-umbruch`: meldet Seiten, auf denen Texte mit „…“ enden könnten.
     static let watchesText = arguments.contains("-umbruch")
+
+    /// `-silbentrennung`: lässt den Schutz dagegen weg, als Gegenprobe.
+    static let keepsHyphens = arguments.contains("-silbentrennung")
 
     /// `-langsam`: Nach dem ersten Laden dauert jedes Rechnen 15 Sekunden länger, jedes Zurücknehmen drei.
     static let isSlow = arguments.contains("-langsam")

@@ -129,10 +129,10 @@ enum Script {
 @MainActor @Suite struct GespraechTests {
     private let kept = Kept()
     private func question(_ text: String) throws -> OutgoingText { try #require(CoachQuestion(typed: text).outgoing) }
-    private func engine(_ steps: [ScriptedServer.Step], _ given: FakeApp? = nil) -> (ChatEngine, ScriptedServer, FakeApp) {
+    private func engine(_ steps: [ScriptedServer.Step], _ given: FakeApp? = nil, patience: Duration = .seconds(60)) -> (ChatEngine, ScriptedServer, FakeApp) {
         let server = ScriptedServer(steps), app = given ?? FakeApp(World.shared)
         kept.hosts.append(app)
-        return (ChatEngine(server: server, host: app, runner: app.actions), server, app)
+        return (ChatEngine(server: server, host: app, runner: app.actions, patience: patience), server, app)
     }
 
     /// Dieselben Regeln wie `checkQuestion` im Server.
@@ -548,6 +548,27 @@ enum Script {
         #expect(await inTime { await second.value }?.state == .stopped && server.calls.count == 1, "Vor der Frage lässt sich nicht anhalten")
         await app.gate.open()
         #expect(await engine.ask(try question("Und jetzt?"), model: .standard) { _ in }.state == .done)
+        check(server)
+    }
+
+    /// Apple Health antwortet nicht: Lesen endet nach der Frist, und Claude erfährt, dass die Werte fehlen, nicht „nichts eingetragen“.
+    @Test func werteLadenNicht() async throws {
+        let app = FakeApp(planWorld(), isSlow: true)
+        let (engine, server, _) = engine([Script.calls([("t1", "log_drink", #"{"kind":"water","amount":300}"#), ("t2", "get_overview", "{}")]), Script.says("Die Werte sind gerade nicht geladen."), Script.says("Ja.")], app, patience: .milliseconds(200))
+        let asked = try question("Trag Wasser ein. Wie viel ist es heute?")
+        let reply = try #require(await inTime { await engine.ask(asked, model: .standard) { _ in } }, "Das Lesen wartet ohne Ende")
+        #expect(reply.state == .done && app.drinks.count == 1)
+        let results = server.bodies[1]["messages"]?.items?.last?["content"]?.items ?? []
+        #expect(results.count == 2 && results.map { $0["is_error"]?.flag ?? false } == [false, true])
+        #expect(results.last?.string.contains("gerade nicht geladen") == true)
+        let read = reply.parts.compactMap { if case .read(let activity) = $0 { activity } else { nil } }
+        #expect(read.map(\.title) == ["Übersicht von heute nicht gelesen"] && read.first?.lines.map(\.text) == ["Die Werte sind gerade nicht geladen."])
+        // Schon vor der Frage: Nichts geht hinaus, und ein neuer Versuch klappt, sobald die Werte da sind.
+        let second = try #require(await inTime { await engine.ask(asked, model: .standard) { _ in } }, "Die Frage wartet ohne Ende")
+        #expect(second.state == .failed(ServerProblem(.notLoaded), isTorn: false) && server.calls.count == 2)
+        await app.gate.open()
+        _ = try await app.recalculation.settled()
+        #expect(await engine.ask(asked, model: .standard) { _ in }.state == .done && server.calls.count == 3)
         check(server)
     }
 

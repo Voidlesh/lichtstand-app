@@ -11,6 +11,21 @@ public protocol ChatHost: AnyObject {
     func readContext() async throws -> ReadContext
 }
 
+/// Werte für eine Antwort, oder warum es keine gibt.
+enum FreshValues { case ready(ReadContext), notLoaded, stopped }
+
+extension ChatHost {
+    /// Wartet höchstens `patience`: Antwortet Apple Health gar nicht, endet das Laden nie.
+    func freshValues(within patience: Duration) async -> FreshValues {
+        let reading = Task { try await self.readContext() }
+        let limit = Task { try await Task.sleep(for: patience); reading.cancel() }
+        defer { limit.cancel() }
+        let context = await withTaskCancellationHandler { try? await reading.value } onCancel: { reading.cancel() }
+        guard !Task.isCancelled else { return .stopped }
+        return context.map { .ready($0) } ?? .notLoaded
+    }
+}
+
 /// Nimmt eine Anfrage an und liefert den Strom der Antwort.
 public protocol ChatServer: Sendable {
     func open(_ call: ServerCall) async throws -> AsyncThrowingStream<Data, any Error>
@@ -43,15 +58,15 @@ public final class ChatEngine {
     /// So oft darf das Modell für eine Frage nachlesen.
     static let mostRounds = 8
 
-    private let server: any ChatServer, tools: ChatTools
+    private let server: any ChatServer, tools: ChatTools, patience: Duration
     private unowned let host: any ChatHost
     private(set) var log = ChatLog()
     /// Teile der letzten Antwort, die schon im Verlauf stehen. Ein neuer Versuch setzt dahinter an.
     private var settled: [ChatReply.Part] = [], rounds = 0
     public private(set) var quota: Quota?
 
-    public init(server: any ChatServer, host: any ChatHost, runner: ActionRunner) {
-        self.server = server; self.host = host; tools = ChatTools(host: host, runner: runner)
+    public init(server: any ChatServer, host: any ChatHost, runner: ActionRunner, patience: Duration = .seconds(10)) {
+        self.server = server; self.host = host; self.patience = patience; tools = ChatTools(host: host, runner: runner, patience: patience)
     }
 
     /// Die Person hat einen Vorschlag übernommen, verworfen oder zurückgenommen. Das Modell erfährt es mit der nächsten Frage.
@@ -59,23 +74,26 @@ public final class ChatEngine {
 
     public func ask(_ question: OutgoingText, model: AssistantModel, onChange: (ChatReply) -> Void) async -> ChatReply {
         settled = []; rounds = 0
-        guard let context = await context() else { return stopped(onChange) }
-        log.ask(question, facts: host.chatFacts, in: context)
-        return await run(model, onChange)
+        return await answer(model, onChange) { log.ask(question, facts: host.chatFacts, in: $0) }
     }
 
     /// Setzt die offene Frage dort fort, wo es nicht weiterging. Schon Eingetragenes läuft kein zweites Mal.
     public func retry(model: AssistantModel, onChange: (ChatReply) -> Void) async -> ChatReply {
-        guard let context = await context() else { return stopped(onChange) }
-        log.renew(facts: host.chatFacts, in: context)
-        return await run(model, onChange)
+        await answer(model, onChange) { log.renew(facts: host.chatFacts, in: $0) }
     }
 
-    /// `nil`: abgebrochen, während noch gerechnet wurde.
-    private func context() async -> ReadContext? {
-        try? await host.readContext()
+    /// Erst die Werte von jetzt, dann die Anfrage. Ohne Werte geht nichts hinaus: Claude hielte alles für nicht eingetragen.
+    private func answer(_ model: AssistantModel, _ onChange: (ChatReply) -> Void, prepare: (ReadContext) -> Void) async -> ChatReply {
+        let state: ChatReply.State
+        switch await host.freshValues(within: patience) {
+        case .ready(let context): prepare(context); return await run(model, onChange)
+        case .notLoaded: state = .failed(ServerProblem(.notLoaded), isTorn: false)
+        case .stopped: state = .stopped
+        }
+        let reply = ChatReply(parts: settled, state: state)
+        onChange(reply)
+        return reply
     }
-    private func stopped(_ onChange: (ChatReply) -> Void) -> ChatReply { let reply = ChatReply(parts: settled, state: .stopped); onChange(reply); return reply }
 
     private func run(_ model: AssistantModel, _ onChange: (ChatReply) -> Void) async -> ChatReply {
         var reply = ChatReply(parts: settled), mayRevise = true, mayRepeat = true

@@ -211,8 +211,8 @@ final class CoachGespraech {
         messages[index].state = .done
         failure = CoachFehler(problem, effects: effects)
         if problem.code == .unauthorized { Task { await ServerZugang.shared.refreshAccess() } }
-        // Ohne Netz ging nichts hinaus. Dann steht die Frage wieder im Feld statt unbeantwortet im Gespräch.
-        if problem.code == .offline, reply.parts.isEmpty, index > 0, let question = messages[index - 1].question {
+        // Ohne Netz oder ohne Werte ging nichts hinaus. Dann steht die Frage wieder im Feld statt unbeantwortet im Gespräch.
+        if [.offline, .notLoaded].contains(problem.code), reply.parts.isEmpty, index > 0, let question = messages[index - 1].question {
             if let note = messages[index].note { failureNote = note; hints.clearCase() }
             messages.removeSubrange((index - 1)...index)
             returned = question

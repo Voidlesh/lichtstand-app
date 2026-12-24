@@ -71,6 +71,17 @@ final class KIServerTests: XCTestCase {
         XCTAssertTrue(user.element("besteht dein Zugang auf dem Server noch").exists, "Nach dem Löschen fehlt der Hinweis auf den Zugang")
     }
 
+    /// Gegenprobe zu `umbruchwache()`: Ohne den Schutz an der Wurzel meldet sie sich auf jeder der drei Seiten, mit ihm nicht.
+    func testUmbruchwache() {
+        for screen in ["assistent", "einrichtung", "schaetzung"] {
+            for isOff in [true, false] {
+                let user = open(screen, "text", more: isOff ? ["-silbentrennung"] : []), mark = user.app.descendants(matching: .any)["umbruch"]
+                user.settle()
+                XCTAssertEqual(mark.waitForExistence(timeout: isOff ? 5 : 1), isOff, "\(screen), Schutz \(isOff ? "aus" : "an")")
+            }
+        }
+    }
+
     // MARK: Karten
 
     func testKarten() {

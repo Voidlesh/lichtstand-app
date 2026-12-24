@@ -9,7 +9,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case appOutdated = "app_outdated", conversationTooLong = "conversation_too_long", busy, photoLimit = "photo_limit", quotaUsed = "quota_used"
         case unavailable, aiOff = "ai_off", budgetUsed = "budget_used", overloaded, timeout, `internal`
         // Auf dem iPhone festgestellt.
-        case offline, interrupted, noConsent, inviteInvalid, tooManyTries, notSaved, refused, schemaFailed, cut, empty, tooManySteps, unusable
+        case offline, notLoaded, interrupted, noConsent, inviteInvalid, tooManyTries, notSaved, refused, schemaFailed, cut, empty, tooManySteps, unusable
     }
     /// Was die App als Knopf anbietet, das Wichtigste zuerst.
     public enum Remedy: Sendable, Equatable { case retry, newChat, withoutClaude, signIn, settings }
@@ -39,7 +39,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .modelNotAllowed: [.settings]
         case .appOutdated, .quotaUsed, .budgetUsed, .aiOff, .blocked, .refused, .schemaFailed, .cut: [.withoutClaude]
         case .overloaded, .unavailable, .internal, .timeout, .empty, .offline, .interrupted: [.retry, .withoutClaude]
-        case .busy, .notSaved, .unusable, .revisionChanged: [.retry]
+        case .busy, .notLoaded, .notSaved, .unusable, .revisionChanged: [.retry]
         case .photoLimit, .tooManySteps, .tooManyTries: []
         }
     }
@@ -61,6 +61,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .unavailable, .internal, .revisionChanged: "Claude ist gerade nicht erreichbar. Versuche es gleich noch einmal."
         case .timeout: "Die Antwort hat zu lange gedauert."
         case .offline: "Keine Internetverbindung. Prüfe dein Netz und versuche es noch einmal."
+        case .notLoaded: "Deine Werte sind gerade nicht geladen. Versuche es gleich noch einmal."
         case .interrupted: "Die Verbindung ist mitten in der Antwort abgebrochen."
         case .noConsent: "Ohne deine Zustimmung geht nichts an Claude."
         case .inviteInvalid: "Dieser Code gilt nicht. Er ist falsch, abgelaufen oder schon benutzt."
