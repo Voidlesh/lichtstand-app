@@ -129,9 +129,10 @@ public final class PhoneWaker {
     }
 
     /// Was nach einem gescheiterten Auftrag wirklich gilt.
+    /// Der Satz bleibt stehen, bis man ihn schließt, deshalb mit Wochentag.
     private func consequence(isRestored: Bool) -> String {
         let now = clock(), calendar = calendar()
-        func time(_ next: Date) -> String { WakeText.inline(next, now: now, calendar: calendar) }
+        func time(_ next: Date) -> String { WakeText.lasting(next, now: now, calendar: calendar) }
         switch status {
         case .armed(let next), .confirmed(_, let next?): return "Dein bisheriger Wecker gilt weiter, als Nächstes \(time(next))."
         case .confirmed: return "Dein bisheriger Wecker gilt weiter."

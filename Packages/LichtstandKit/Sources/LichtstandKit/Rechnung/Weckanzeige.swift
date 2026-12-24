@@ -198,10 +198,10 @@ public struct WakeDisplay: Equatable, Sendable {
     }
 
     /// Karte auf der Übersicht, Hinweis beim Start und Mitteilung aus dem Hintergrund. Gilt immer dem echten Wecker, auch im Demo-Modus.
-    /// `isLasting`: Der Text wird erst später gelesen und nennt statt „morgen“ den Wochentag.
-    public func alert(now: Date, isLasting: Bool = false, calendar: Calendar = .current) -> WakeAlert? {
-        if let own { return WakeDisplay(alarm: own.alarm, status: own.status, watch: watch, expiry: expiry).alert(now: now, isLasting: isLasting, calendar: calendar) }
-        let time = target(now, calendar).map { isLasting ? WakeText.lasting($0, now: now, calendar: calendar) : WakeText.inline($0, now: now, calendar: calendar) } ?? "zur Weckzeit"
+    /// Der Text bleibt oft über Mitternacht stehen und nennt deshalb immer den Wochentag, nie „heute“ oder „morgen“.
+    public func alert(now: Date, calendar: Calendar = .current) -> WakeAlert? {
+        if let own { return WakeDisplay(alarm: own.alarm, status: own.status, watch: watch, expiry: expiry).alert(now: now, calendar: calendar) }
+        let time = target(now, calendar).map { WakeText.lasting($0, now: now, calendar: calendar) } ?? "zur Weckzeit"
         switch state(now: now, calendar: calendar) {
         case .denied: return WakeAlert(title: "Dein Wecker klingelt nicht", text: "Lichtstand darf keinen Wecker stellen. Erlaube es in den iPhone-Einstellungen, sonst bleibt es \(time) still.", fix: .settings)
         case .notArmed: return WakeAlert(title: "Dein Wecker ist nicht gestellt", text: "Verlass dich \(time) nicht auf ihn. \(Self.backup)", fix: .retry)

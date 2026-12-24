@@ -313,7 +313,7 @@ struct TonightSection: View {
             }
             // Ob der Wecker zur geplanten Zeit klingelt, weiß nur `WakeDisplay`.
             let lage = model.wecker
-            let reasons = plan.reasons.map { WakeLine($0, .soft) } + [lage.display.tonight(plan, now: lage.now())].compactMap { $0 }
+            let reasons = plan.reasons.map { WakeLine($0, .soft) } + [lage.display.tonight(plan, now: lage.now(Date()))].compactMap { $0 }
             if !reasons.isEmpty {
                 Rectangle().fill(Theme.textFaint.opacity(0.25)).frame(height: 1)
                 VStack(alignment: .leading, spacing: 6) {

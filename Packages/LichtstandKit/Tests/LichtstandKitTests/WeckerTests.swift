@@ -432,5 +432,6 @@ import Testing
         #expect(WakeText.distance(to: now.addingTimeInterval(86_400), now: now) == "in 1 Tag")
         #expect(WakeText.distance(to: now.addingTimeInterval(2 * 86_400 + 3 * 3600), now: now) == "in 2 Tagen 3 Std.")
         #expect(WakeText.bareTime(alarm(6, 5)) == "06:05")
+        #expect([(7, 0), (0, 20), (0, 5)].map { WakeText.window(alarm($0.0, $0.1)) } == ["Die Uhr darf dich ab 06:40 wecken.", "Die Uhr darf dich ab 00:00 wecken.", "Die Uhr darf dich ab 23:45 am Vorabend wecken."])
     }
 }

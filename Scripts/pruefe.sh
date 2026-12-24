@@ -87,11 +87,18 @@ erlaubt='^(App/Bereiche/Wecker/WeckerView|Watch/Seiten/WeckerPage)\.swift:[0-9]+
 hits=$(grep -rnE 'bareTime' "${src[@]}" --include='*.swift' | grep -vE "$erlaubt|/Rechnung/Wecker\.swift:|^[^:]*:[0-9]+: *///")
 # Kein Umweg über eine andere Uhrzeit: in den Dateien des Weckers gar nicht, sonst nicht zusammen mit „klingelt“ oder „weckt“.
 # Ausnahmen: WakeText selbst (Wecker.swift) und die jetzige Uhrzeit, während die Uhr klingelt.
-umweg='(Text|Format)\.time\(|String\(format:|\.formatted\(|DateFormatter|\\\([^)]*\.(hour|minute)\b'
+umweg='(Text|Format)\.time\(|String\(format:|\.formatted\(|DateFormatter|style: *\.time\b|\.dateTime\b|\\\([^)]*\.(hour|minute)\b'
 hits+=$'\n'$(find "${src[@]}" -name '*Weck*.swift' -print0 | xargs -0 grep -HnE "$umweg" | grep -vE '/WeckerKlingelt\.swift:[0-9]+: *Text\(Format\.time\(now\)\)|/Rechnung/Wecker\.swift:')
 hits+=$'\n'$(grep -rnE "([Kk]lingel|[Ww]eckt).*($umweg)|($umweg).*([Kk]lingel|[Ww]eckt )" "${src[@]}" --include='*.swift' | grep -vE '^[^:]*:[0-9]+: *///')
 hits=$(sort -u <<<"$hits" | sed '/^$/d')
 [ -n "$hits" ] && report "Uhrzeit des Weckers ohne Tag. Lösung: WakeText.inline, moment oder lasting benutzen." "$hits"
+
+# „Heute“ und „morgen“ veralten um Mitternacht. Der Ablauf und der App-Kern erzeugen Texte, die stehen bleiben: dort nur der Wochentag.
+# Ansichten rechnen mit der Zeit aus `TimelineView`. Nur `alert` darf mit `Date()` rechnen, sein Text nennt nie „heute“ oder „morgen“ (Test).
+hits=$(find App/Kern Watch/Kern "$kit"/Ablauf -name '*Weck*.swift' -print0 | xargs -0 grep -HnE 'WakeText\.(inline|moment|evening|ready|day)\(')
+hits+=$'\n'$(find App/Bereiche Watch/Seiten -name '*Weck*.swift' -print0 | xargs -0 grep -HnE '\bnow( = |: *|\()(Date\(\)|(Date)?\.now\b)' | grep -vE '\.alert\(now: (lage\.now\()?Date\(\)\)')
+hits=$(sed '/^$/d' <<<"$hits")
+[ -n "$hits" ] && report "Text über den Wecker, der nach Mitternacht falsch wird. Lösung: WakeText.lasting oder TimelineView(.everyMinute) benutzen." "$hits"
 
 # Die Sammeltypen und ihre Dateien enthalten jede Datenart, auch ohne dass ihr Name fällt.
 guarded "Sammlung aller eigenen Daten" \

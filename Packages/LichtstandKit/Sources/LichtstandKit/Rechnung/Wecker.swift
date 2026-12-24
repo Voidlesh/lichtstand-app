@@ -358,9 +358,10 @@ public enum WakeText {
     /// Der Wecker als Einstellung: „07:00, Mo bis Fr“.
     static func name(_ alarm: WakeAlarm) -> String { bareTime(alarm) + ", " + daysInSentence(alarm.weekdays) }
     /// Unter dem Weckfenster. Gilt für jeden der Tage, die darüber gewählt sind.
+    /// Bei einem Wecker kurz nach Mitternacht beginnt das Fenster schon am Abend davor.
     public static func window(_ alarm: WakeAlarm) -> String {
-        let minutes = (alarm.hour * 60 + alarm.minute - alarm.windowMinutes + 1440) % 1440
-        return "Die Uhr darf dich ab " + String(format: "%02d:%02d", minutes / 60, minutes % 60) + " wecken."
+        let start = alarm.hour * 60 + alarm.minute - alarm.windowMinutes, minutes = (start + 1440) % 1440
+        return "Die Uhr darf dich ab " + String(format: "%02d:%02d", minutes / 60, minutes % 60) + (start < 0 ? " am Vorabend wecken." : " wecken.")
     }
     public static func shortDay(_ weekday: Int) -> String { short[min(max(weekday, 1), 7) - 1] }
 
@@ -392,7 +393,7 @@ public enum WakeText {
         return text.hasPrefix("Heute") || text.hasPrefix("Morgen") ? text.prefix(1).lowercased() + text.dropFirst() : text
     }
 
-    /// Für Texte, die liegen bleiben, etwa Mitteilungen: „Freitag um 07:00“ stimmt auch am nächsten Morgen noch, „morgen“ nicht.
+    /// Für Texte, die stehen bleiben (Mitteilung, Warnkarte, Hinweis, Fehler): „Freitag um 07:00“ stimmt auch am nächsten Morgen noch, „morgen“ nicht.
     static func lasting(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
         let day = DayKey(date, calendar: calendar)
         guard (0...6).contains(day.days(since: DayKey(now, calendar: calendar), calendar: calendar)) else { return moment(date, now: now, calendar: calendar) }

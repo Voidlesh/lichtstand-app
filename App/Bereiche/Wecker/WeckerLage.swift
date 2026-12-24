@@ -10,7 +10,7 @@ struct WeckerLage {
     /// Feste Uhrzeit für Bilder.
     var clock: Date?
     var alarm: WakeAlarm { display.alarm }
-    func now(_ date: Date = Date()) -> Date { clock ?? date }
+    func now(_ date: Date) -> Date { clock ?? date }
 }
 
 extension AppModel {
@@ -80,20 +80,27 @@ struct WeckerWarnung: View {
 
     var body: some View {
         let lage = model.wecker
-        if let alert = lage.display.alert(now: lage.now()) {
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
-                HStack(alignment: .top, spacing: Theme.Space.m) {
-                    IconRing("alarm.fill", color: Theme.attention).frame(width: 44, height: 44)
-                    VStack(alignment: .leading, spacing: 3) {
-                        WeckerText(alert.title).font(.headline).foregroundStyle(Theme.attention)
-                        WeckerText(alert.text).font(.subheadline).foregroundStyle(Theme.textSoft)
-                    }
-                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .accessibilityElement(children: .combine)
-                if let fix = alert.fix { WeckerLoesung(fix: fix) }
+        // Ohne Ausfall gar keine Ansicht, sonst bliebe oben eine Lücke.
+        if lage.display.alert(now: lage.now(Date())) != nil {
+            TimelineView(.everyMinute) { time in
+                if let alert = lage.display.alert(now: lage.now(time.date)) { card(alert) }
             }
-            .glassCard()
         }
+    }
+
+    private func card(_ alert: WakeAlert) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            HStack(alignment: .top, spacing: Theme.Space.m) {
+                IconRing("alarm.fill", color: Theme.attention).frame(width: 44, height: 44)
+                VStack(alignment: .leading, spacing: 3) {
+                    WeckerText(alert.title).font(.headline).foregroundStyle(Theme.attention)
+                    WeckerText(alert.text).font(.subheadline).foregroundStyle(Theme.textSoft)
+                }
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityElement(children: .combine)
+            if let fix = alert.fix { WeckerLoesung(fix: fix) }
+        }
+        .glassCard()
     }
 }

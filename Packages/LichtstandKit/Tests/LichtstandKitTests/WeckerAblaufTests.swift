@@ -114,7 +114,7 @@ private struct Refused: Error {}
         alarms.failingSchedules = [alarms.schedules + 3]
         #expect(await !waker.set(alarm(6)))
         #expect(alarms.rings(until: at(lastDay, 12)) == [ring] && alarms.entries.count == 5 && waker.status == .armed(next: ring))
-        #expect(waker.problem == "iOS hat den Wecker nicht angenommen. Dein bisheriger Wecker gilt weiter, als Nächstes morgen um 07:00.")
+        #expect(waker.problem == "iOS hat den Wecker nicht angenommen. Dein bisheriger Wecker gilt weiter, als Nächstes Mittwoch um 07:00.")
     }
 
     @Test func alterWeckerWarAusOderKaputt() async {
@@ -128,7 +128,7 @@ private struct Refused: Error {}
         alarms.entries = [:]      // iOS hat sie verloren und nimmt keinen mehr an
         alarms.failingSchedules = Set(1...100)
         #expect(await !waker.set(alarm(6)))
-        #expect(waker.status == .notArmed && waker.problem?.hasSuffix("Auch dein bisheriger Wecker für morgen um 07:00 ist nicht sicher gestellt.") == true)
+        #expect(waker.status == .notArmed && waker.problem?.hasSuffix("Auch dein bisheriger Wecker für Mittwoch um 07:00 ist nicht sicher gestellt.") == true)
     }
 
     @Test func loeschenScheitert() async {
@@ -812,15 +812,31 @@ private struct Refused: Error {}
         #expect(display.sleepTitle(now: evening, calendar: berlin) == "07:00")
     }
 
-    /// Karte und Hinweis nennen den Tag. Die Mitteilung liest man vielleicht erst am nächsten Morgen, dort steht der Wochentag.
+    /// Karte, Hinweis und Mitteilung nennen den Wochentag.
     @Test func ausfallNenntDenTag() {
         let friday = at(lastDay.adding(2, calendar: berlin), 21)
         func text(_ status: WakeStatus, _ now: Date) -> String? { WakeDisplay(alarm: alarm, status: status, watch: .ready).alert(now: now, calendar: berlin)?.text }
-        #expect(text(.denied, evening)?.hasSuffix("sonst bleibt es morgen um 07:00 still.") == true && text(.denied, friday)?.hasSuffix("sonst bleibt es Montag um 07:00 still.") == true)
-        #expect(text(.notArmed, evening)?.hasPrefix("Verlass dich morgen um 07:00 nicht auf ihn.") == true && text(.notArmed, friday)?.hasPrefix("Verlass dich Montag um 07:00 nicht auf ihn.") == true)
+        #expect(text(.denied, evening)?.hasSuffix("sonst bleibt es Mittwoch um 07:00 still.") == true && text(.denied, friday)?.hasSuffix("sonst bleibt es Montag um 07:00 still.") == true)
+        #expect(text(.notArmed, evening)?.hasPrefix("Verlass dich Mittwoch um 07:00 nicht auf ihn.") == true && text(.notArmed, friday)?.hasPrefix("Verlass dich Montag um 07:00 nicht auf ihn.") == true)
         let notice = WakeReport.notice(WakeDisplay(alarm: alarm, status: .notArmed, watch: .ready), isChecked: true, isBackground: true, told: nil, now: evening, calendar: berlin)
         guard case .send(let alert) = notice else { Issue.record("keine Mitteilung"); return }
         #expect(alert.text.hasPrefix("Verlass dich Mittwoch um 07:00 nicht auf ihn."))
+    }
+
+    /// Dienstag 22:00 gebaut, Mittwoch 00:30 gelesen: Was stehen bleibt, sagt auch dann noch das Richtige.
+    @Test func stehenderTextStimmtNachMitternacht() {
+        let built = at(lastDay.adding(-1, calendar: berlin), 22), read = at(lastDay, 0.5)
+        for status in [WakeStatus.denied, .notArmed] {
+            let display = WakeDisplay(alarm: alarm, status: status, watch: .ready)
+            let text = display.alert(now: built, calendar: berlin)?.text
+            #expect(text?.contains("Mittwoch um 07:00") == true && text == display.alert(now: read, calendar: berlin)?.text)
+            // Über eine ganze Woche nie ein Wort, das um Mitternacht veraltet.
+            for hour in 0..<(7 * 24) {
+                let text = display.alert(now: built.addingTimeInterval(Double(hour) * 3600), calendar: berlin)?.text.lowercased() ?? "heute"
+                #expect(!text.contains("heute") && !text.contains("morgen"))
+            }
+        }
+        #expect(WakeText.lasting(ring, now: built, calendar: berlin) == WakeText.lasting(ring, now: read, calendar: berlin))
     }
 
     @Test func demoNenntDenEchtenWecker() {

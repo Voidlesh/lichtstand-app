@@ -19,13 +19,17 @@ struct WeckerStellenSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    if let demo = model.wecker.display.demo(now: Date()) { WeckerText(demo.text).font(.subheadline).foregroundStyle(demo.tone.color).fixedSize(horizontal: false, vertical: true) }
+                    if model.wecker.display.isDemo {
+                        TimelineView(.everyMinute) { time in
+                            if let demo = model.wecker.display.demo(now: time.date) { WeckerText(demo.text).font(.subheadline).foregroundStyle(demo.tone.color).fixedSize(horizontal: false, vertical: true) }
+                        }
+                    }
                     DatePicker("Weckzeit", selection: time, displayedComponents: .hourAndMinute)
                         .datePickerStyle(.wheel).labelsHidden().environment(\.locale, HeuteText.locale)
                         .frame(maxWidth: .infinity).frame(height: 150).mask { wheelFade }.glassCard(padding: Theme.Space.s)
                     CardSection(title: "Tage") {
                         WeckerTage(selection: bind(\.weekdays))
-                        Text(daysText).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                        TimelineView(.everyMinute) { time in Text(daysText(now: time.date)).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
                     }
                     if model.wecker.display.hasWatch {
                         CardSection(title: "Weckfenster") {
@@ -83,9 +87,8 @@ struct WeckerStellenSheet: View {
         Button(action: save) { if isBusy { ProgressView().tint(Theme.onAccent) } else { Text("Wecker stellen") } }.disabled(isBusy)
     }
 
-    private var daysText: String {
+    private func daysText(now: Date) -> String {
         guard alarm.weekdays.isEmpty else { return WakeText.days(alarm.weekdays) }
-        let now = Date()
         guard let next = alarm.armed(at: now).next(after: now) else { return "Einmalig" }
         return "Einmalig, \(WakeText.inline(next, now: now))"
     }
