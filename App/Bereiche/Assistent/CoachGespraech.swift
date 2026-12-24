@@ -89,7 +89,7 @@ final class CoachGespraech {
             let answer = RegelCoach.answer(question, model: model)
             // Die Ausweichantwort nennt beide Nummern schon selbst.
             let shown = answer.text.contains("0800 111 0 111") ? nil : note
-            messages.append(Message(role: .coach, text: note == nil ? answer.text : QuestionTopic.withoutReassurance(answer.text), suggestions: answer.suggestions, note: shown))
+            messages.append(Message(role: .coach, text: QuestionTopic.shown(answer.text, note: note, fromModel: false), suggestions: answer.suggestions, note: shown))
         }
     }
 
@@ -121,7 +121,7 @@ final class CoachGespraech {
 
     private func show(_ text: String, in id: UUID) {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
-        messages[index].text = messages[index].note == nil ? text : QuestionTopic.withoutReassurance(text)
+        messages[index].text = QuestionTopic.shown(text, note: messages[index].note, fromModel: true)
     }
 
     /// Schließt eine Antwort ab. Nach einem Fehler verschwindet das Bruchstück, damit „Erneut versuchen“ sauber neu fragt.
