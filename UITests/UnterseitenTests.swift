@@ -18,9 +18,12 @@ final class UnterseitenTests: XCTestCase {
     func testUebungslisteOhneLuecken() {
         let user = Bediener("katalog")
         user.expect("Zuletzt benutzt"); user.settle()
-        XCTAssertTrue(user.scroll(to: user.element("Bankdrücken mit Kurzhanteln", in: .button)), "Liste endet zu früh")
+        // „Bankdrücken“ steht auch unter „Zuletzt benutzt“ und liegt in der langen Liste weit unten.
+        let next = user.element("Bankdrücken an der Multipresse", in: .button)
+        for _ in 0..<25 where !(next.exists && next.isHittable) { user.app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(next.exists && next.isHittable, "Liste endet zu früh")
         let rows = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bankdrücken,")).allElementsBoundByIndex
-        XCTAssertTrue(rows.contains { $0.isHittable }, "„Bankdrücken“ fehlt über „Bankdrücken mit Kurzhanteln“")
+        XCTAssertTrue(rows.contains { $0.isHittable }, "„Bankdrücken“ fehlt über „Bankdrücken an der Multipresse“")
     }
 
     func testWeitereBlaetter() { showScreens(["verwalten", "menge", "lebensmittel", "ziele", "mahlzeit", "gericht", "schaetzung", "barcode", "marker", "gemischt", "altersverlauf", "startEnde"], pages: 2) }
