@@ -14,8 +14,8 @@ public enum ChatScroll: Equatable, Sendable {
     /// Wie das Gespräch dorthin kommt.
     public enum Move: Equatable, Sendable { case stay, jump, glide }
 
-    /// Bei der ersten Frage füllt das Gespräch genau die Höhe, es gibt nichts zu rollen. Eine Animation ohne Weg endet womöglich nie,
-    /// und solange nimmt das Gespräch keine Tipps an. Deshalb dort nie mit Animation, und gar nicht, wenn die Frage schon oben steht.
+    /// Bei der ersten Frage füllt das Gespräch genau die Höhe, es gibt nichts zu rollen. Eine Animation ohne Weg endet dort nicht,
+    /// die Rollphase bleibt auf `animating` stehen. Deshalb nie mit Animation, und gar nicht, wenn die Frage schon oben steht.
     public func move(isFirstQuestion: Bool, isAtTop: Bool) -> Move {
         guard isFirstQuestion else { return .glide }
         return self == .question && isAtTop ? .stay : .jump
