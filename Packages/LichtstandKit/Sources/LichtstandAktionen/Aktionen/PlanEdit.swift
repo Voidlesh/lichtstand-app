@@ -166,7 +166,7 @@ enum PlanBuilder {
         guard let start = arguments["start"]?.text.flatMap(DayKey.init(isoText:)), let name = arguments["name"]?.text else { throw ActionFailure.invalid("name und start fehlen.") }
         guard start.weekday == 1 else { throw ActionFailure.invalid("Feld start: \(start) ist kein Montag, der Montag davor ist \(start.monday).") }
         guard start >= context.today.monday else { throw ActionFailure.invalid("Feld start liegt in einer vergangenen Woche. Frühestens \(context.today.monday).") }
-        guard start.number - context.today.number <= 366 else { throw ActionFailure.invalid("Feld start liegt mehr als ein Jahr voraus.") }
+        guard start.number - context.today.number <= PlanLimits.daysAhead else { throw ActionFailure.invalid("Feld start liegt mehr als \(PlanLimits.daysAhead) Tage voraus.") }
         let size = arguments.encoded().count
         guard size <= PlanLimits.characters else { throw ActionFailure.invalid("Der Plan ist zu lang (\(size) Zeichen, höchstens \(PlanLimits.characters)). Fasse gleiche Wochen mit repeat zusammen.") }
 

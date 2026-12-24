@@ -267,7 +267,7 @@ enum Tables {
     static let tag = Table<JournalTag>([
         .id("id", .tag) { $0.id },
         .text("name", required: true) { Format.outgoing($0.name) ?? "Ohne Namen" },
-        .choice("kind", ["yes_no", "amount", "scale"], note: "yes_no: 1 oder 0, scale: 1 bis 5, amount: Menge") { $0.kindName },
+        .choice("kind", ["yes_no", "amount", "scale"], note: ActionLimits.valueNote) { $0.kindName },
         .text("unit") { tag in if case .amount(let unit, _) = tag.input { return unit } else { return nil } },
     ])
     static let entry = Table<JournalEntry>([

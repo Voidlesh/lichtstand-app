@@ -18,8 +18,6 @@ public struct ActionOutcome: Sendable {
 
 /// Rechnet aus einem Aufruf aus, was sich ändern würde. Reine Funktion.
 public enum ActionEngine {
-    public static let oldestDays = 30
-
     /// `skipping`: in der Vorschau abgewählte Zeilen von `change_plan`.
     public static func plan(_ id: String, _ arguments: JSONValue, channel: ActionSpec.Channel, skipping: Set<Int> = [], in context: EditContext) -> Result<ActionOutcome, ActionFailure> {
         do {
@@ -68,7 +66,7 @@ public enum ActionEngine {
         guard let text = arguments["date"]?.text else { return context.today }
         guard let day = DayKey(isoText: text) else { throw ActionFailure.invalid("Feld date: erwartet ein Datum als JJJJ-MM-TT.") }
         guard day <= context.today else { throw ActionFailure.invalid("Feld date liegt in der Zukunft, heute ist \(context.today).") }
-        guard context.today.number - day.number <= oldestDays else { throw ActionFailure.invalid("Feld date liegt mehr als \(oldestDays) Tage zurück.") }
+        guard context.today.number - day.number <= ActionLimits.oldestDays else { throw ActionFailure.invalid("Feld date liegt mehr als \(ActionLimits.oldestDays) Tage zurück.") }
         return day
     }
     /// Ohne Uhrzeit jetzt, an einem früheren Tag mittags.
@@ -90,9 +88,9 @@ public enum ActionEngine {
 
     private static func drink(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {
         let isWater = arguments["kind"]?.text == "water", amount = arguments["amount"]?.double ?? 0
-        let range: ClosedRange<Double> = isWater ? 10...3000 : 1...600, unit = isWater ? "ml" : "mg"
+        let range = isWater ? ActionLimits.water : ActionLimits.caffeine, unit = isWater ? "ml" : "mg"
         guard range.contains(amount) else {
-            throw ActionFailure.invalid("\(isWater ? "Wasser" : "Koffein"): \(Format.number(range.lowerBound)) bis \(Format.number(range.upperBound)) \(unit) auf einmal.")
+            throw ActionFailure.invalid("\(isWater ? "Wasser" : "Koffein"): \(Format.range(range)) \(unit) auf einmal.")
         }
         let value = LocalValue(id: context.changeID, kind: isWater ? .water : .caffeine, amount: amount, date: try moment(arguments, context))
         return result("\(Format.number(amount)) \(unit) \(isWater ? "Wasser" : "Koffein")\(when(value.date, context)) eingetragen", [.drink(value, isAdded: true)], in: context)
@@ -130,8 +128,8 @@ public enum ActionEngine {
             guard value == 0 || value == 1 else { throw ActionFailure.invalid("Feld value: „\(tag.name)“ erwartet 1 für ja oder 0 für nein.") }
             text = value == 1 ? "ja" : "nein"
         case .scale:
-            guard (1...5).contains(value), value.rounded() == value else { throw ActionFailure.invalid("Feld value: „\(tag.name)“ erwartet eine ganze Zahl von 1 bis 5.") }
-            text = "\(Format.number(value)) von 5"
+            guard ActionLimits.scale.contains(value), value.rounded() == value else { throw ActionFailure.invalid("Feld value: „\(tag.name)“ erwartet eine ganze Zahl von \(Format.range(ActionLimits.scale)).") }
+            text = "\(Format.number(value)) von \(Format.number(ActionLimits.scale.upperBound))"
         case .amount(let unit, _): text = "\(Format.number(value)) \(unit)"
         }
         let after = JournalEntry(day: day, tagID: id, value: value, updated: context.now)

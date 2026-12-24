@@ -40,7 +40,7 @@ public enum ActionReader {
         var days: [DayKey] { (from.number...to.number).map(DayKey.init(number:)) }
         func contains(_ day: DayKey) -> Bool { from <= day && day <= to }
     }
-    static let longestPeriod = 92, longestDaily = 31
+    static let longestPeriod = ActionLimits.longestPeriod, longestDaily = 31
 
     private static func period(_ arguments: JSONValue, _ context: ReadContext) throws -> Period {
         guard let from = arguments["from"]?.text.flatMap(DayKey.init(isoText:)), let to = arguments["to"]?.text.flatMap(DayKey.init(isoText:)) else {

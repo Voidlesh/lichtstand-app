@@ -67,9 +67,9 @@ public indirect enum ActionSchema: Sendable, Equatable {
         switch self {
         case .text(let limit):
             guard let text = value.text else { throw fail("Text") }
-            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw fail("Text, nicht leer") }
+            guard HiddenText.hasVisible(text) else { throw fail("Text mit mindestens einem sichtbaren Zeichen") }
             guard limit.map({ text.unicodeScalars.count <= $0 }) ?? true else { throw fail("höchstens \(limit ?? 0) Zeichen, sind \(text.unicodeScalars.count)") }
-            guard !text.unicodeScalars.contains(where: Self.isControl) else { throw fail("Text ohne Steuerzeichen und Zeilenumbrüche") }
+            guard !HiddenText.isIn(text) else { throw fail("Text ohne Zeilenumbrüche, Steuerzeichen und versteckte Zeichen") }
         case .id(let form): guard let text = value.text, form.fits(text) else { throw fail(form.expected) }
         case .choice(let allowed):
             guard let text = value.text, allowed.contains(text) else { throw fail("eines von \(allowed.joined(separator: ", "))") }
@@ -112,14 +112,6 @@ public indirect enum ActionSchema: Sendable, Equatable {
     }
 
     private static func join(_ path: String, _ name: String) -> String { path.isEmpty ? name : path + "." + name }
-    static func isControl(_ scalar: Unicode.Scalar) -> Bool {
-        // Auch unsichtbare Zeichen, die Text umdrehen oder verstecken können.
-        switch scalar.properties.generalCategory {
-        case .control, .lineSeparator, .paragraphSeparator: true
-        case .format: scalar != "\u{200D}"      // verbindet Bildzeichen
-        default: false
-        }
-    }
     private static func range(_ low: Double?, _ high: Double?) -> String {
         switch (low, high) {
         case (let low?, let high?): "\(Format.number(low)) bis \(Format.number(high))"
