@@ -30,7 +30,7 @@ struct GespraecheView: View {
                 }
             }
         }
-        .lichtForm()
+        .lichtForm().contentMargins(.top, Theme.Space.s, for: .scrollContent)
         .searchable(text: $typed, placement: .navigationBarDrawer(displayMode: .always), prompt: "Gespräche durchsuchen")
         .navigationTitle("Gespräche").navigationBarTitleDisplayMode(.inline)
         .onAppear { Gespraeche.shared.prune(model) }

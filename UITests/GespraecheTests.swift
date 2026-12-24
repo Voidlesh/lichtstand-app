@@ -32,21 +32,21 @@ final class GespraecheTests: XCTestCase {
         user.app.buttons["Umbenennen"].firstMatch.tap()
         let name = user.app.alerts.textFields.firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 8), "Das Feld für den Namen fehlt")
-        name.tap(); name.typeText(" oft"); user.app.alerts.buttons["Sichern"].tap()
-        user.expect("nachmittags müde? oft"); user.settle()
+        name.tap(); name.typeText(" Kakao"); user.app.alerts.buttons["Sichern"].tap()
+        user.expect("Kakao"); user.settle()
 
-        user.element("nachmittags müde? oft").press(forDuration: 1.2)
+        user.element("Kakao").press(forDuration: 1.2)
         user.app.buttons["Anheften"].firstMatch.tap(); user.settle()
-        let own = user.element("nachmittags müde? oft").frame.minY, today = user.element("Heute", in: .staticText).frame.minY
+        let own = user.element("Kakao").frame.minY, today = user.element("Heute", in: .staticText).frame.minY
         XCTAssertLessThan(own, today, "Das angeheftete Gespräch steht nicht oben")
 
-        user.element("nachmittags müde? oft").press(forDuration: 1.2)
+        user.element("Kakao").press(forDuration: 1.2)
         user.app.buttons["Löschen"].firstMatch.tap(); user.expect("Gespräch löschen?"); user.settle(); user.photograph("liste-loeschen", in: self)
         user.app.alerts.buttons["Abbrechen"].tap(); user.settle()
-        XCTAssertTrue(user.element("nachmittags müde? oft").exists, "Trotz „Abbrechen“ gelöscht")
-        user.element("nachmittags müde? oft").press(forDuration: 1.2)
+        XCTAssertTrue(user.element("Kakao").exists, "Trotz „Abbrechen“ gelöscht")
+        user.element("Kakao").press(forDuration: 1.2)
         user.app.buttons["Löschen"].firstMatch.tap(); user.app.alerts.buttons["Löschen"].tap()
-        XCTAssertTrue(user.element("nachmittags müde? oft").waitForNonExistence(timeout: 8), "Das Gespräch ist noch da")
+        XCTAssertTrue(user.element("Kakao").waitForNonExistence(timeout: 8), "Das Gespräch ist noch da")
 
         let search = user.app.searchFields.firstMatch
         search.tap(); search.typeText("honig"); user.settle()
@@ -74,8 +74,11 @@ final class GespraecheTests: XCTestCase {
         user.tap("Gespräche"); user.expect("Wie war mein Training?")
         XCTAssertFalse(user.element("Eine geheime Frage").exists, "Das vertrauliche Gespräch ist nach seiner Frist noch da")
         user.tap("Wie war mein Training?"); user.expect("geh früher ins Bett"); user.settle()
-        // Diesen Satz sagt der nachgestellte Server nur, wenn der alte Verlauf mitkam.
-        ask("Danke dir", user); user.expect("Gern geschehen", timeout: 20); user.settle()
+        ask("Und morgen?", user); user.settle()
+        for _ in 0..<20 where !sent(user).contains("Und morgen?") { Thread.sleep(forTimeInterval: 1) }
+        let body = sent(user)
+        XCTAssertTrue(body.contains("Wie war mein Training?") && body.contains("Und morgen?"), "Der alte Verlauf kam nicht mit")
+        XCTAssertFalse(body.contains("Eine geheime Frage"), "Das vertrauliche Gespräch ging in ein anderes ein")
         user.photograph("weitergefuehrt", in: self)
     }
 
@@ -129,7 +132,10 @@ final class GespraecheTests: XCTestCase {
         user.tap("Abbrechen"); user.settle()
         user.tap("Zeile hinzufügen"); type("Ich trinke keinen Kaffee", user); user.tap("Sichern"); user.expect("Ich trinke keinen Kaffee"); user.settle()
         user.tap("Ich trinke keinen Kaffee"); user.expect("Zeile ändern"); type(" mehr", user); user.tap("Sichern"); user.settle()
-        user.tap("Alles löschen"); user.app.buttons.matching(NSPredicate(format: "label == 'Alles löschen'")).allElementsBoundByIndex.last?.tap()
+        user.tap("Alles löschen"); user.expect("Alles Gemerkte löschen?"); user.settle()
+        // Der Knopf in der Liste dahinter heißt genauso, ist jetzt aber verdeckt.
+        let confirm = user.app.buttons.matching(NSPredicate(format: "label == 'Alles löschen'")).allElementsBoundByIndex.first { $0.isHittable }
+        XCTAssertNotNil(confirm, "Die Rückfrage hat keinen Knopf"); confirm?.tap()
         user.expect("Noch nichts gemerkt")
     }
 
@@ -139,12 +145,14 @@ final class GespraecheTests: XCTestCase {
         user.tap("Assistent einstellen"); user.tap("Was ich mir merke"); user.tap("Text aus einer anderen KI"); user.settle()
         let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Text aus einer anderen KI' AND elementType IN {49, 52}")).firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 8), "Das Feld fehlt")
-        field.tap(); field.typeText("Trainiert morgens. Der Ferritinwert ist niedrig. Isst kein Fleisch.")
+        field.tap(); field.typeText("Trainiert morgens. Das Cholesterin ist hoch. Isst kein Fleisch.")
         user.expect("1 Stelle bleibt hier"); user.settle(); user.photograph("import", in: self)
         user.tap("Vorschläge holen"); user.expect("Soll ich mir das merken?", timeout: 20); user.settle()
         user.photograph("import-vorschlag", in: self)
-        let body = user.element("Anfragen an den Server:").value as? String ?? ""
-        XCTAssertTrue(body.contains("Isst kein Fleisch") && !body.contains("Ferritinwert"), "Ein privater Satz ging hinaus")
+        // Ein anderes Wort als im Vorschlag des nachgestellten Servers, der steht auch in der Anfrage.
+        let body = sent(user)
+        XCTAssertTrue(body.contains("Trainiert morgens. Isst kein Fleisch."), "Der Text kam nicht an")
+        XCTAssertFalse(body.contains("Cholesterin"), "Ein privater Satz ging hinaus")
     }
 
     /// Fremder Text merkt sich nie von selbst, auch nicht ein einzelner Eintrag.
@@ -169,7 +177,7 @@ final class GespraecheTests: XCTestCase {
         user.photograph("ungelesen", in: self)
         let bar = user.element("Frag Lichtstand", in: .button)
         XCTAssertEqual(bar.value as? String, "Eine Antwort ist ungelesen", "VoiceOver nennt die ungelesene Antwort nicht")
-        XCTAssertTrue(user.element("Deine Antwort ist da").waitForNonExistence(timeout: 20))
+        user.tap("Verstanden"); XCTAssertTrue(user.element("Deine Antwort ist da").waitForNonExistence(timeout: 20)); user.settle()
         user.tap("Frag Lichtstand"); user.expect("geh früher ins Bett"); user.settle()
         user.tap("Schließen"); user.settle()
         XCTAssertNotEqual(bar.value as? String, "Eine Antwort ist ungelesen", "Der Punkt bleibt nach dem Lesen")
@@ -190,6 +198,8 @@ final class GespraecheTests: XCTestCase {
 
     // MARK: Hilfen
 
+    /// Was zuletzt an den nachgestellten Server ging.
+    private func sent(_ user: Bediener) -> String { user.element("Anfragen an den Server:").value as? String ?? "" }
     private func server(_ fall: String) -> [String] { ["-server-nachgestellt", fall] }
     private func open(_ fall: String, more: [String] = []) -> Bediener { Bediener("assistent", options: server(fall) + ["-umbruch"] + more) }
 

@@ -42,26 +42,26 @@ private extension Kanarienprobe {
     /// Eine weitere geschützte Datenart ist eine weitere Zeile.
     static let all: [Kanarienprobe] = [.befund, .periode, .journal, .blut, .weckzeit, .gedaechtnis]
 
-    /// Blutdruck und Blutzucker an jedem Tag.
+    /// Blutdruck und Blutzucker an jedem Tag. Die Nachkommastellen, weil „777“ auch zufällig in Kennungen und Schrittzahlen steht.
     static let blut = Kanarienprobe(
         clear: { _ in Pruefansicht.blood = .some(nil) },
-        fill: { _ in Pruefansicht.blood = 777; return true },
-        arrived: { model in model.record(.today)?.bloodGlucose == 777 && model.record(.today)?.systolic == 777 },
-        words: ["Blutdruck", "Blutzucker", "777"])
+        fill: { _ in Pruefansicht.blood = 913.7284; return true },
+        arrived: { model in model.record(.today)?.bloodGlucose == 913.7284 && model.record(.today)?.systolic == 913.7284 },
+        words: ["Blutdruck", "Blutzucker", "913.7", "913,7"])
 
     /// Eine Zeile aus einer Fassung mit kürzerer Wortliste und ein Wunsch, in denen Geschütztes steht. Die App nimmt so etwas nicht mehr an,
     /// darum kommt die Zeile hier so hinein, wie sie aus der Datei käme.
     static let gedaechtnis = Kanarienprobe(
         clear: { model in model.update(\.memories, recompute: false) { $0 = MemoryBook() }; model.update(\.settings, recompute: false) { $0.toneWish = "" } },
         fill: { model in
-            let file = #"{"lines":[{"number":1,"text":"Ferritin zuletzt 4711","date":0,"isOwn":true}],"last":1}"#
+            let file = #"{"lines":[{"number":1,"text":"Ferritin zuletzt 471100815","date":0,"isOwn":true}],"last":1}"#
             guard let book = try? JSONDecoder().decode(MemoryBook.self, from: Data(file.utf8)) else { return false }
             model.update(\.memories, recompute: false) { $0 = book }
-            model.update(\.settings, recompute: false) { $0.toneWish = "Erinnere mich an meinen Ferritinwert 4711" }
+            model.update(\.settings, recompute: false) { $0.toneWish = "Erinnere mich an meinen Ferritinwert 471100815" }
             return true
         },
         arrived: { model in model.data.memories.lines.count == 1 && model.data.memories.shareable.isEmpty },
-        words: ["Ferritin", "4711"])
+        words: ["Ferritin", "471100815"])
 }
 
 private extension AppModel {
@@ -117,7 +117,11 @@ struct KanarienView: View {
             let marked = await texts(settled)
             let found = Kanarienprobe.all.flatMap { $0.words }.filter { word in marked.contains { $0.localizedCaseInsensitiveContains(word) } }
             if clean == marked, found.isEmpty { result = "sauber"; return }
-            result = "Leck \(found.joined(separator: ", "))"
+            // Mit der Fundstelle: Sonst ließe sich ein Zufallstreffer nicht von einem Leck unterscheiden.
+            let places = found.compactMap { word in marked.lazy.compactMap { text in text.range(of: word, options: .caseInsensitive).map { range in
+                String(text[(text.index(range.lowerBound, offsetBy: -40, limitedBy: text.startIndex) ?? text.startIndex)..<(text.index(range.upperBound, offsetBy: 20, limitedBy: text.endIndex) ?? text.endIndex)])
+            } }.first }
+            result = "Leck \(found.joined(separator: ", ")), \(clean == marked ? "Texte gleich" : "Texte verschieden"): \(places.joined(separator: " | "))"
         }
     }
 
