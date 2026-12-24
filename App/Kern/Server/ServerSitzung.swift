@@ -121,12 +121,23 @@ final class ServerZugang {
     /// Stand aus der letzten Antwort.
     func note(_ new: Quota?) { if let new { quota = new } }
 
-    /// Löscht das Konto. Ohne Netz bleibt die Verbindung bestehen.
-    func deleteAccount() async throws {
-        guard let session, access != .none else { return }
-        // Ein abgelaufener Zugang kann nichts mehr löschen und nichts mehr lesen.
-        if access == .expired { try await session.forget() } else { try await session.deleteAccount() }
+    /// Mit abgelaufener Anmeldung lässt sich das Konto nicht löschen, nur hier vergessen. Die Frist steht im Nachtlauf des Servers.
+    static let accountRemains = "Weil deine Anmeldung abgelaufen ist, besteht dein Zugang auf dem Server noch. Er wird dort gelöscht, wenn er 180 Tage nicht benutzt wurde."
+
+    /// Löscht das Konto. Ohne Netz bleibt die Verbindung bestehen. `false`: Nur dieses iPhone hat den Zugang vergessen.
+    func deleteAccount() async throws -> Bool {
+        guard let session, access != .none else { return true }
+        var isDeleted = false
+        if access != .expired {
+            do { try await session.deleteAccount(); isDeleted = true } catch {
+                // Dass die Anmeldung abgelaufen ist, zeigt sich manchmal erst jetzt.
+                await refreshAccess()
+                guard access == .expired else { throw error }
+            }
+        }
+        if !isDeleted { try await session.forget() }
         account = nil; quota = nil; problem = nil
         await refreshAccess()
+        return isDeleted
     }
 }

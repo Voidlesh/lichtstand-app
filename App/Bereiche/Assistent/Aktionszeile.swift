@@ -24,6 +24,9 @@ struct Aktionszeile: View {
                     VStack(alignment: .leading, spacing: 0) { origin; HStack(spacing: Theme.Space.l) { openButton; undoButton } }
                 }
                 if showsContent, record.state == .applied, record.actionID == "save_routine" { Vorschlagsinhalt(edits: record.edits).padding(.vertical, Theme.Space.xs) }
+                if let done = record.doneText {
+                    Label { Text(done).foregroundStyle(Theme.text) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.font(.footnote.weight(.medium))
+                }
                 if let state = record.stateText { Text(state).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
                 if let note = record.note {
                     Label { Text(note).foregroundStyle(Theme.textSoft) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
@@ -134,6 +137,17 @@ extension ChangeRecord {
         case "undo_change": return ("arrow.uturn.backward", Theme.textSoft)
         default: return ("sparkles", Theme.accent)
         }
+    }
+
+    /// Erst nach dem Antippen von „Übernehmen“ oder „Eintragen“ wirksam.
+    var isProposal: Bool { ["log_meal", "create_plan", "change_plan", "set_plan_status"].contains(actionID) }
+
+    /// Was aus einem Vorschlag geworden ist. Alles andere sagt es schon in seiner Zeile, etwa „300 ml Wasser eingetragen“.
+    var doneText: String? {
+        guard state == .applied, isProposal else { return nil }
+        if actionID == "log_meal" { return "Eingetragen" }
+        let isDraft = edits.contains { if case .plan(nil, let plan?) = $0 { plan.status == .draft } else { false } }
+        return isDraft ? "Als Entwurf gesichert" : "Übernommen"
     }
 
     /// `nil`, solange alles normal ist.

@@ -126,8 +126,10 @@ enum FoodSearch {
         func gram(_ key: String) -> Double? { number(values[key + "_100g"]).flatMap { (0...100).contains($0) ? $0 : nil } }
         let kilojoule = number(values["energy-kj_100g"]) ?? number(values["energy_100g"])
         guard let kcal = number(values["energy-kcal_100g"]) ?? kilojoule.map({ $0 / 4.184 }), (0...950).contains(kcal) else { return nil }
-        let nutrients = Nutrients(kcal: kcal, protein: gram("proteins") ?? 0, carbs: gram("carbohydrates") ?? 0, fat: gram("fat") ?? 0, fiber: gram("fiber") ?? 0,
-                                  sugar: gram("sugars") ?? 0, saturatedFat: gram("saturated-fat") ?? 0, salt: gram("salt") ?? gram("sodium").map { $0 * 2.5 } ?? 0)
+        let fiber = gram("fiber"), sugar = gram("sugars"), saturated = gram("saturated-fat"), salt = gram("salt") ?? gram("sodium").map { $0 * 2.5 }
+        let gaps = [(Nutrients.Extra.fiber, fiber), (.sugar, sugar), (.saturatedFat, saturated), (.salt, salt)].filter { $0.1 == nil }.map(\.0)
+        let nutrients = Nutrients(kcal: kcal, protein: gram("proteins") ?? 0, carbs: gram("carbohydrates") ?? 0, fat: gram("fat") ?? 0, fiber: fiber ?? 0,
+                                  sugar: sugar ?? 0, saturatedFat: saturated ?? 0, salt: salt ?? 0, gaps: gaps)
         let unit = (product["serving_quantity_unit"] as? String)?.lowercased() ?? "g"
         let serving = number(product["serving_quantity"]).flatMap { ["g", "ml"].contains(unit) && (1...2000).contains($0) ? $0 : nil }
         return Food(id: foodID(code), name: name, brand: brand(product["brands"]), per100g: nutrients, servingGrams: serving)

@@ -41,19 +41,19 @@ public struct ServerProblem: Error, Equatable, Sendable {
         }
     }
 
-    /// Ein bis zwei Sätze: was los ist und was hilft.
-    public func text(calendar: Calendar = .current) -> String {
+    /// Ein bis drei kurze Sätze: was los ist und was hilft. `hasEntry`: Dieselbe Antwort hat vorher schon etwas eingetragen.
+    public func text(calendar: Calendar = .current, hasEntry: Bool = false) -> String {
         switch code {
         case .invalidRequest: "Dieses Gespräch lässt sich nicht fortsetzen. Beginne ein neues."
         case .unauthorized: "Deine Anmeldung ist abgelaufen. Mit einem neuen Einladungscode geht es weiter."
-        case .blocked: "Dein Zugang ist gesperrt. Lichtstand antwortet weiter ohne Claude."
+        case .blocked: "Dein Zugang ist gesperrt. Melde dich bei der Person, die dir den Code gegeben hat."
         case .modelNotAllowed: "„Gründlich“ gehört nicht zu deinem Zugang. Wähle „Standard“."
-        case .appOutdated: "Bitte aktualisiere Lichtstand."
+        case .appOutdated: "Diese Version kann nicht mehr mit Claude sprechen. Bitte aktualisiere Lichtstand."
         case .conversationTooLong: "Das Gespräch ist lang geworden. In einem neuen geht es weiter."
         case .busy: "Es läuft noch eine andere Anfrage. Warte einen Moment."
         case .photoLimit: "Für heute sind alle Fotos verbraucht. Beschreibe dein Essen mit Worten."
         case .quotaUsed: "Dein Kontingent ist \(resetsAt.map { "bis \(Self.moment($0, calendar)) " } ?? "")aufgebraucht."
-        case .aiOff, .budgetUsed: "Der Assistent macht gerade Pause."
+        case .aiOff, .budgetUsed: "Claude macht gerade Pause. Versuche es später noch einmal."
         case .overloaded: "Claude ist gerade überlastet. Versuche es gleich noch einmal."
         case .unavailable, .internal, .revisionChanged: "Claude ist gerade nicht erreichbar. Versuche es gleich noch einmal."
         case .timeout: "Die Antwort hat zu lange gedauert."
@@ -63,9 +63,9 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .inviteInvalid: "Dieser Code gilt nicht. Er ist falsch, abgelaufen oder schon benutzt."
         case .tooManyTries: "Das waren zu viele Versuche. Warte ein paar Minuten."
         case .notSaved: "Der Schlüsselbund hat den Zugang nicht angenommen. Entsperre dein iPhone und versuche es noch einmal."
-        case .refused: "Claude beantwortet diese Frage nicht. Formuliere sie anders."
-        case .schemaFailed: "Claude hat keine brauchbare Antwort geliefert. Es wurde nichts eingetragen."
-        case .cut: "Die Antwort wurde zu lang und bricht hier ab. Was fehlt, wurde nicht ausgeführt."
+        case .refused: "Claude beantwortet diese Frage nicht. Lichtstand kann es ohne Claude versuchen, oder du fragst anders."
+        case .schemaFailed: "Claude hat keine brauchbare Antwort geliefert. \(hasEntry ? "Was darüber als eingetragen steht, gilt." : "Es wurde nichts eingetragen.")"
+        case .cut: "Die Antwort wurde zu lang und bricht hier ab. Was fehlt, wurde nicht ausgeführt. Frag nach einem kleineren Teil."
         case .empty: "Claude hat keine Antwort geliefert."
         case .tooManySteps: "Dafür müsste Claude zu viel nachlesen. Frag bitte genauer."
         case .unusable: "Es kam keine brauchbare Schätzung zurück. Versuche es noch einmal."

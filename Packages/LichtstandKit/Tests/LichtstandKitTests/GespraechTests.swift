@@ -123,10 +123,15 @@ enum Script {
     }
 }
 
+/// Hält die App bis zum Ende des Tests, so wie in der App das Gespräch seinen Wirt.
+@MainActor private final class Kept { var hosts: [AnyObject] = [] }
+
 @MainActor @Suite struct GespraechTests {
+    private let kept = Kept()
     private func question(_ text: String) throws -> OutgoingText { try #require(CoachQuestion(typed: text).outgoing) }
     private func engine(_ steps: [ScriptedServer.Step], _ given: FakeApp? = nil) -> (ChatEngine, ScriptedServer, FakeApp) {
         let server = ScriptedServer(steps), app = given ?? FakeApp(World.shared)
+        kept.hosts.append(app)
         return (ChatEngine(server: server, host: app, runner: app.actions), server, app)
     }
 
@@ -139,6 +144,10 @@ enum Script {
             for (index, message) in messages.enumerated() {
                 let blocks = message["content"]?.items ?? []
                 #expect(!blocks.isEmpty, sourceLocation: place)
+                for block in blocks where block["type"] == "tool_use" {
+                    let name = block["name"]?.text ?? ""
+                    #expect(ActionCatalog.find(name)?.channels.contains(.assistant) == true, "Der Server kennt „\(name)“ nicht", sourceLocation: place)
+                }
                 let calls = index == 0 ? [] : (messages[index - 1]["content"]?.items ?? []).filter { $0["type"] == "tool_use" && message["role"] == "user" }
                 let results = blocks.filter { $0["type"] == "tool_result" }
                 #expect(results.map { $0["tool_use_id"] } == calls.map { $0["id"] }, "Jeder Aufruf hat genau ein Ergebnis", sourceLocation: place)
@@ -161,13 +170,13 @@ enum Script {
         let (engine, server, app) = engine([
             Script.calls([("t1", "get_sleep", Script.sleep), ("t2", "get_recovery", Script.sleep)]),
             Script.calls([("t3", "log_drink", #"{"kind":"water","amount":300}"#), ("t4", "get_overview", "{}")]),
-            Script.calls([("t5", "gibt_es_nicht", "{}")]), Script.says("Du hast gut geschlafen."), Script.says("Gern."),
+            Script.calls([("t5", "get_plans", "{}")]), Script.says("Du hast gut geschlafen."), Script.says("Gern."),
         ])
         var states: [ChatReply.State] = []
         let reply = await engine.ask(try question("Wie habe ich geschlafen?"), model: .thorough) { states.append($0.state) }
         #expect(reply.state == .done && reply.text == "Du hast gut geschlafen.")
         let shown = reply.parts.map { part in switch part { case .read(let read): read.title; case .change: "Änderung"; case .text: "Text" } }
-        #expect(shown == ["Schlaf der letzten 3 Tage gelesen", "Erholung der letzten 3 Tage gelesen", "Änderung", "Übersicht von heute gelesen", "Text"], "\(shown)")
+        #expect(shown == ["Schlaf der letzten 3 Tage gelesen", "Erholung der letzten 3 Tage gelesen", "Änderung", "Übersicht von heute gelesen", "Trainingspläne und Routinen gelesen", "Text"], "\(shown)")
         #expect(app.drinks.count == 1 && states.contains(.thinking) && states.contains(.writing))
         #expect(engine.quota?.percent == 42)
         let before = engine.log.wire
@@ -175,6 +184,134 @@ enum Script {
         #expect(server.calls.count == 5 && onlyGrows(server) && Array(engine.log.wire.prefix(before.count)) == before)
         check(server)
         #expect(server.bodies.first?["revision"] == nil && server.bodies.dropFirst().allSatisfy { $0["revision"] == "1.1" && $0["model"] == "thorough" })
+    }
+
+    /// Ein Name, den es nicht gibt oder den nur eine eigene KI benutzen darf, käme im Verlauf nie durch den Server. Die ganze Antwort
+    /// fällt weg, auch gültige Aufrufe daneben, und das Modell bekommt einen zweiten Versuch.
+    @Test func unbekanntesWerkzeugKommtNieInDenVerlauf() async throws {
+        let hidden = ActionCatalog.all.first { !$0.channels.contains(.assistant) }?.id ?? "gibt_es_nicht"
+        for name in ["gibt_es_nicht", hidden] {
+            let wrong = Script.calls([("t1", "log_drink", #"{"kind":"water","amount":300}"#), ("t2", name, "{}")])
+            let (engine, server, app) = engine([wrong, Script.says("Gern."), wrong, wrong, Script.says("Ja.")])
+            #expect(await engine.ask(try question("Trag Wasser ein"), model: .standard) { _ in }.state == .done && app.drinks.isEmpty)
+            let failed = await engine.ask(try question("Noch mal"), model: .standard) { _ in }
+            #expect(failed.state == .failed(ServerProblem(.schemaFailed), isTorn: false) && failed.parts.isEmpty && app.drinks.isEmpty)
+            #expect(await engine.ask(try question("Und jetzt?"), model: .standard) { _ in }.state == .done && server.calls.count == 5)
+            check(server)
+        }
+    }
+
+    // MARK: Neues Gespräch
+
+    /// Eingetragen, dann endet das Gespräch: Die Frage kommt nicht zurück ins Feld, sonst stünde das Wasser doppelt da.
+    @Test func neuesGespraechTraegtNichtsDoppeltEin() async throws {
+        for code in [ServerProblem.Code.conversationTooLong, .invalidRequest] {
+            let (engine, _, app) = engine([Script.says("Gern."), Script.calls([("t1", "log_drink", #"{"kind":"water","amount":300}"#)]), .problem(ServerProblem(code))])
+            let first = await engine.ask(try question("Hallo"), model: .standard) { _ in }
+            let text = "Wie war mein Schlaf? Und trag 300 ml Wasser ein."
+            let failed = await engine.ask(try question(text), model: .standard) { _ in }
+            #expect(failed.state == .failed(ServerProblem(code), isTorn: false) && app.drinks.count == 1)
+            let restart = ChatRestart(question: text, reply: failed, earlier: [first], changes: app.changes, isTooLong: code == .conversationTooLong)
+            #expect(restart.draft.isEmpty && restart.note == "Schon erledigt: „300 ml Wasser eingetragen“. Frag nur noch nach dem, was fehlt.", "\(restart)")
+            #expect((restart.carry?.text == "Gern.") == (code == .conversationTooLong))
+            // Zurückgenommen ist die Frage wieder offen.
+            guard case .done = await app.actions.undo(try #require(app.changes.first).id) else { Issue.record("nicht zurückgenommen"); return }
+            let undone = ChatRestart(question: text, reply: failed, earlier: [], changes: app.changes, isTooLong: false)
+            #expect(undone == ChatRestart(question: text, reply: nil, earlier: [], changes: [], isTooLong: false) && undone.draft == text && undone.note == nil)
+        }
+    }
+
+    @Test func wartenderVorschlagSperrtDieFrageAuch() async throws {
+        let meal = #"{"items":[{"name":"Porridge","grams":250,"kcal":120,"protein":5,"carbs":18,"fat":3}],"slot":"breakfast"}"#
+        let (engine, _, app) = engine([Script.calls([("t1", "log_meal", meal)]), .problem(ServerProblem(.conversationTooLong))])
+        let failed = await engine.ask(try question("Ich hatte Porridge"), model: .standard) { _ in }
+        let restart = ChatRestart(question: "Ich hatte Porridge", reply: failed, earlier: [], changes: app.changes, isTooLong: true)
+        #expect(restart.draft.isEmpty && restart.carry == nil && restart.note?.hasPrefix("Wartet in den Einstellungen") == true, "\(restart)")
+    }
+
+    /// Was Claude geschrieben hat, löst nie die Notfallantwort aus: Geprüft wird nur die Frage, hinaus geht beides.
+    @Test func kurzfassungBleibtGetrennt() async throws {
+        let (engine, server, _) = engine([Script.says("Bei **Schmerzen** hör auf. " + String(repeating: "Lauf locker. ", count: 40)), Script.says("Ja.")])
+        let reply = await engine.ask(try question("Hallo"), model: .standard) { _ in }
+        let carry = try #require(ChatRestart(question: "Und morgen?", reply: nil, earlier: [reply], changes: [], isTooLong: true).carry)
+        #expect(carry.text.hasPrefix("Bei Schmerzen hör auf.") && carry.text.count <= 302 && carry.text.hasSuffix(" …"))
+        let asked = CoachQuestion(typed: "Und morgen?")
+        #expect(QuestionTopic.priority(asked.text, calendarOn: false) == nil)
+        _ = await engine.ask(try #require(asked.outgoing).following(carry), model: .standard) { _ in }
+        #expect(server.bodies.last?["messages"]?.items?.last?["content"]?.items?.last?["text"]?.text == "Zuletzt hast du geschrieben: „\(carry.text)“\nUnd morgen?")
+        #expect(asked.outgoing?.following(nil) == asked.outgoing)
+    }
+
+    /// Nach dem Ende hält nichts mehr den Wirt fest, sonst bliebe der ganze Verlauf bis zum Ende der App im Speicher.
+    @Test func gespraechGibtDenSpeicherFrei() async throws {
+        @MainActor final class Host: ChatHost {
+            let chatID = UUID(), app: FakeApp, server: ScriptedServer
+            private(set) lazy var engine = ChatEngine(server: server, host: self, runner: app.actions)
+            init(_ app: FakeApp, _ server: ScriptedServer) { self.app = app; self.server = server }
+            var chatFacts: ChatFacts { app.chatFacts }
+            func readContext() async -> ReadContext { await app.readContext() }
+        }
+        weak var left: Host?
+        let app = FakeApp(World.shared), asked = try question("Schlaf?")
+        do {
+            let host = Host(app, ScriptedServer([Script.calls([("t1", "get_sleep", Script.sleep)]), Script.says("Gut.")]))
+            left = host
+            #expect(await host.engine.ask(asked, model: .standard) { _ in }.state == .done)
+        }
+        #expect(left == nil)
+    }
+
+    // MARK: Zustimmung
+
+    /// Was ein Block einer Anfrage enthält, in den Worten der Zustimmung. `nil`: Dafür gibt es keinen Satz.
+    private func consent(_ block: JSONValue, _ role: String, questions: Set<String>) -> Set<SharedWithClaude>? {
+        let areas: Set<String> = ["sleep", "recovery", "load", "stress", "vitals", "nutrition", "body", "journal", "training"]
+        guard role == "user" else { return [.talk] }
+        switch block["type"]?.text {
+        case "tool_result": return [.reads]
+        case "image": return [.food]
+        case "text":
+            let text = block["text"]?.text ?? ""
+            if questions.contains(text) { return [.talk] }
+            if text.hasPrefix("[Hinweis der App: ") { return [.talk] }
+            if text.hasPrefix("[Stand: ") { return [.day] }
+            if text.hasPrefix("Schätze d") { return [.food] }
+            if text.hasPrefix("["), text.hasSuffix("]") {
+                let parts = text.dropFirst().dropLast().components(separatedBy: ". ").map { part -> SharedWithClaude? in part.hasPrefix("Person: ") ? .person : part.hasPrefix("Zuletzt geöffnete Seite: ") ? .page : nil }
+                return parts.contains(nil) ? nil : Set(parts.compactMap { $0 })
+            }
+            guard let value = try? JSONValue(data: Data(text.utf8)), Set((value.fields ?? [:]).keys) == ["as_of", "today", "is_demo", "areas"] else { return nil }
+            return Set((value["areas"]?.fields ?? [:]).keys).isSubset(of: areas) ? [.day] : nil
+        default: return nil
+        }
+    }
+
+    /// Jeder Block einer fertigen Anfrage steht in der Zustimmung, und kein Satz der Zustimmung ist erfunden.
+    @Test func zustimmungNenntJedenBlock() async throws {
+        let (engine, server, app) = engine([Script.calls([("t1", "get_sleep", Script.sleep), ("t2", "log_drink", #"{"kind":"water","amount":300}"#)]), Script.says("Gut."), Script.says("Ja.")])
+        let asked: Set<String> = ["Schlaf?", "Und morgen?"]
+        _ = await engine.ask(try question("Schlaf?"), model: .standard) { _ in }
+        engine.note(AppHint(.undone, try #require(app.changes.first)))
+        _ = await engine.ask(try question("Und morgen?"), model: .standard) { _ in }
+        // Das kleinste Bild, das als Foto durchgeht: Anfang, Größe 1 × 1, Bilddaten, Ende.
+        let photo = OutgoingPhoto(Data([0xFF, 0xD8, 0xFF, 0xC0, 0, 11, 8, 0, 1, 0, 1, 1, 1, 0x11, 0, 0xFF, 0xDA, 0, 8, 1, 1, 0, 0, 63, 0, 0x12, 0xFF, 0xD9]))
+        let meals = [ServerCall.meal("Brot", photo: nil), ServerCall.meal("", photo: photo), ServerCall.meal("Brot", photo: photo)].compactMap { $0?.content }
+        #expect(photo != nil && meals.count == 3)
+        var named: Set<SharedWithClaude> = []
+        for body in server.bodies + meals {
+            for message in body["messages"]?.items ?? [] {
+                for block in message["content"]?.items ?? [] {
+                    let found = consent(block, message["role"]?.text ?? "", questions: asked)
+                    #expect(found != nil, "Ohne Satz in der Zustimmung: \(block.string.prefix(200))")
+                    named.formUnion(found ?? [])
+                }
+            }
+        }
+        #expect(named == Set(SharedWithClaude.allCases))
+        for text in ["[Ort: Berlin]", "[Person: 40 Jahre. Ort: Berlin]", "Noch etwas", #"{"areas":{"lab":{}},"as_of":"","is_demo":false,"today":""}"#] {
+            #expect(consent(["type": "text", "text": .string(text)], "user", questions: asked) == nil, "\(text)")
+        }
+        #expect(ShownPage.allCases.map(\.rawValue) == ["Heute", "Schlaf", "Erholung", "Belastung", "Stress", "Energie", "Vitalwerte", "Ernährung", "Tagebuch", "Training", "Körper"], "Seiten mit geschützten Werten bekommen keinen Fall")
     }
 
     /// Kein Netz, Abriss, Zeitgrenze: nichts im Verlauf, nichts ausgeführt, und der neue Versuch schickt dasselbe.
@@ -343,9 +480,11 @@ enum Script {
     @Test func jederFehlerSagtWasLosIst() throws {
         for code in ServerProblem.Code.allCases {
             let text = ServerProblem(code).text(calendar: berlin)
-            #expect(text.hasSuffix(".") && text.count < 130 && !text.contains(code.rawValue + " "), "\(code): \(text)")
+            #expect(text.hasSuffix(".") && text.count < 140 && !text.contains(code.rawValue + " "), "\(code): \(text)")
             for word in ["Abo", "Pro ", "bezahl", "kaufen", "Upgrade"] { #expect(!text.contains(word), "\(code)") }
         }
+        #expect(ServerProblem(.schemaFailed).text() == "Claude hat keine brauchbare Antwort geliefert. Es wurde nichts eingetragen.")
+        #expect(ServerProblem(.schemaFailed).text(hasEntry: true) == "Claude hat keine brauchbare Antwort geliefert. Was darüber als eingetragen steht, gilt.")
         let used = ServerProblem(try JSONValue(data: Data(#"{"type":"error","code":"quota_used","resets_at":"2026-06-21T22:00:00Z"}"#.utf8)), status: 429)
         #expect(used.text(calendar: berlin) == "Dein Kontingent ist bis Montag, 0 Uhr aufgebraucht." && used.remedies == [.withoutClaude])
         #expect(ServerProblem(.invalidRequest).remedies == [.newChat] && ServerProblem(.conversationTooLong).remedies == [.newChat])
@@ -356,6 +495,14 @@ enum Script {
         for (used, percent) in [(0.0, 0), (0.001, 1), (0.42, 42), (0.996, 99), (1.0, 100), (1.7, 100), (-1.0, 0)] { #expect(Quota(used: used, resetsAt: Date()).percent == percent) }
         let state = AccountState(try JSONValue(data: Data(#"{"features":{"ai":true,"sync":false},"models":["standard","später"],"quota":{"used":0.5,"resets_at":"2026-06-21T22:00:00.000Z"},"photos_left":27,"sharing":{}}"#.utf8)))
         #expect(state?.hasAI == true && state?.models == [.standard] && state?.photosLeft == 27 && state?.quota.resetText(calendar: berlin) == "Montag, 0 Uhr")
+    }
+
+    /// Aufzählungen werden für die Anzeige zerlegt, am Wortlaut ändert sich nichts.
+    @Test func aufzaehlungen() {
+        let lines = AnswerLine.split("Zwei Dinge:\n\n- **Erstens** spät\n* Zweitens\n1. Eins\n\n17. Juni war gut.\nDanach - nichts.\n-5 Grad")
+        #expect(lines.map(\.marker) == [nil, "•", "•", "1.", nil])
+        #expect(lines.map(\.text) == ["Zwei Dinge:", "**Erstens** spät", "Zweitens", "Eins", "17. Juni war gut.\nDanach - nichts.\n-5 Grad"])
+        #expect(AnswerLine.split("Nur ein Satz.").map(\.text) == ["Nur ein Satz."] && AnswerLine.split("").isEmpty)
     }
 
     // MARK: Zeilen zum Aufklappen
@@ -372,8 +519,10 @@ enum Script {
         for spec in ActionCatalog.all where spec.kind == .read && spec.channels.contains(.assistant) {
             for name in spec.result.map(fields) ?? [] where !ReadLabels.technical.contains(name) && !kinds.contains(name) { #expect(ReadLabels.names[name] != nil, "\(spec.id): \(name)") }
         }
-        let lines = ReadLabels.lines(World.shared.get("get_sleep", period(2)), today: lastDay)
-        #expect(lines.count == 2 && lines[0].title == "Di, 16.6." && lines[0].text.hasPrefix("Score ") && lines[0].text.contains("geschlafen") && !lines[0].text.contains("_"), "\(lines)")
+        let lines = ReadLabels.lines(World.shared.get("get_sleep", period(2)), area: "sleep", today: lastDay)
+        #expect(ReadLabels.lines(["awakenings": 0], today: lastDay).first?.text == "0-mal\u{A0}aufgewacht")
+        #expect(ReadLabels.lines(World.shared.get("get_overview"), today: lastDay).contains { $0.title?.hasPrefix("Schlaf") == true && $0.text.hasPrefix("Schlafwert ") })
+        #expect(lines.count == 2 && lines[0].title == "Di, 16.6." && lines[0].text.hasPrefix("Schlafwert ") && lines[0].text.hasSuffix("weitere") && lines[0].text.components(separatedBy: "· ").count == ReadLabels.mostValues + 1 && lines[0].text.contains("geschlafen") && !lines[0].text.contains("_"), "\(lines)")
         for id in ["get_overview", "get_plans", "get_strength", "get_body_age"] {
             for line in ReadLabels.lines(World.shared.get(id), today: lastDay) { #expect(!(line.text + (line.title ?? "")).contains("_"), "\(id): \(line)") }
         }
@@ -457,6 +606,25 @@ private let accountText = #"{"features":{"ai":true},"models":["standard"],"quota
             #expect(await session.access() == .ready)
             #expect(try await session.account().hasAI && transport.requests[1].call.content == ["data": ["invite": "ABCDEFGH23"]])
         }
+    }
+
+    /// Eine neue Anmeldung während des Erneuerns: Danach zählt nur der neue Zugang, auch beim nächsten Erneuern.
+    @Test func anmeldenWaehrendDesErneuerns() async throws {
+        let store = FakeStore(try stored("alt", valid: 0))
+        let transport = FakeTransport { request in
+            switch request.call.kind {
+            case .refresh where request.call.content == ["refresh_token": "r-alt"]: try await Task.sleep(for: .seconds(30)); return (200, token("zu spät"))
+            case .refresh: return (200, token("zweiter"))
+            case .signUp: return (200, token("erster", valid: 0))
+            default: return request.access == "zweiter" ? (200, accountText) : (401, "{}")
+            }
+        }
+        let session = ServerSession(transport: transport, store: store, isAllowed: { true })
+        let waiting = Task { try? await session.account() }
+        while !transport.kinds.contains(.refresh) { try await Task.sleep(for: .milliseconds(5)) }
+        try await session.signUp(try #require(InviteCode("ABCDEFGH23")))
+        #expect(await waiting.value == nil)
+        #expect(try await session.account().hasAI && store.token?.access == "zweiter")
     }
 
     /// Eine Störung beim Erneuern ist keine abgelaufene Anmeldung.

@@ -1,0 +1,71 @@
+import LichtstandAktionen
+import LichtstandKit
+import LichtstandUI
+import SwiftUI
+
+/// Hinweis und Nummern zum Antippen, immer vor der Antwort.
+struct Notrufblock: View {
+    let note: String?, calls: [HelpLine]
+    var measured: (CGFloat) -> Void = { _ in }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            if let note { Text(note.withGluedNumbers).accessibilityLabel(note).font(.footnote).foregroundStyle(Theme.textSoft) }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Space.s) { buttons }
+                // Untereinander darf die Schrift eher kleiner werden als abgeschnitten.
+                VStack(alignment: .leading, spacing: Theme.Space.s) { buttons }.minimumScaleFactor(0.6)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measured($0) }
+    }
+
+    private var buttons: some View {
+        ForEach(calls, id: \.self) { line in
+            Link(destination: line.url) {
+                Label(line.title, systemImage: "phone.fill").font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
+                    .lineLimit(1).padding(.horizontal, Theme.Space.m).frame(minHeight: 44).background(Theme.cardStrong, in: .capsule)
+            }
+            .accessibilityLabel(line.spoken)
+        }
+    }
+}
+
+/// Text einer Antwort. Aufzählungen bekommen einen Punkt und einen hängenden Einzug, am Wortlaut ändert sich nichts.
+struct AntwortText: View {
+    let text: String, isTorn: Bool
+    init(_ text: String, isTorn: Bool = false) { self.text = text; self.isTorn = isTorn }
+
+    var body: some View {
+        let lines = AnswerLine.split(text)
+        Group {
+            if lines.contains(where: { $0.marker != nil }) {
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    ForEach(lines.indices, id: \.self) { index in
+                        if let marker = lines[index].marker {
+                            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) { Text(marker).foregroundStyle(Theme.textSoft); styled(lines[index].text) }
+                        } else { styled(lines[index].text) }
+                    }
+                }
+                .accessibilityElement(children: .ignore).accessibilityLabel(text.replacingOccurrences(of: "**", with: "")).accessibilityAddTraits(.isStaticText)
+            } else { styled(text) }
+        }
+        .font(.subheadline).lineSpacing(4).foregroundStyle(isTorn ? Theme.textFaint : Theme.text).textSelection(.enabled).padding(.top, 4)
+    }
+
+    private func styled(_ text: String) -> Text {
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        let shown = text.withGluedNumbers
+        return Text((try? AttributedString(markdown: shown, options: options)) ?? AttributedString(shown))
+    }
+}
+
+extension String {
+    /// Nur für die Anzeige: Zahl und Einheit und die Nummer der TelefonSeelsorge bleiben in einer Zeile.
+    var withGluedNumbers: String {
+        let number = HelpLine.counseling.rawValue
+        return replacingOccurrences(of: number, with: number.replacingOccurrences(of: " ", with: "\u{A0}"))
+            .replacingOccurrences(of: " %", with: "\u{A0}%").replacingOccurrences(of: " Min.", with: "\u{A0}Min.")
+    }
+}

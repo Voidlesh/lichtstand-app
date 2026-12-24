@@ -48,6 +48,10 @@ import Testing
         let rows = try #require(app.actions.review(record)).changes
         #expect(rows[0].text == "\(unit.title), Woche \(week + 1): \(Format.weekday(unit.weekday)) → \(Format.weekday(to))")
         #expect(rows[1].text.contains("\(unit.targetMinutes) → 95 Min.") && rows[1].text.contains(" → Yoga"), "\(rows[1].text)")
+        // Auf der Karte steht das Datum dabei, in der Antwort an das Modell nicht.
+        let monday = plan.start.adding(week * 7), dated = "Woche \(week + 1) (ab \(monday.day).\(monday.month).)"
+        #expect(rows[0].shown == "\(unit.title), \(dated): \(Format.weekday(unit.weekday)) → \(Format.weekday(to))" && rows[1].shown.contains(dated) && rows[2].shown == rows[2].text)
+        #expect(record.reply?.string.contains("(ab ") == false)
         #expect(rows.map(\.isUnit) == [true, true, false])
         let stale = PlanEditor.review(edits.items ?? [], of: plan, in: world.edit())
         #expect(stale.changes[3].text == "\(unit.title): 30 Min." && stale.changes[3].issue?.isConflict == true)

@@ -148,7 +148,7 @@ struct QuellenView: View {
             source("Open Food Facts", "Lebensmittel und Nährwerte von den Beitragenden zu Open Food Facts. Die Datenbank steht unter der Open Database License (ODbL). Übertragen werden nur Suchbegriff oder Strichcode. Angaben können Fehler enthalten.",
                    links: [("Open Food Facts", "https://world.openfoodfacts.org/"), ("Lizenz ODbL 1.0", "https://opendatacommons.org/licenses/odbl/1-0/")])
             if ServerZugang.shared.isConfigured {
-                source("Claude von Anthropic", "Nur mit deiner Zustimmung, über unseren Server. Claude bekommt deine Fragen und die Werte, die der Assistent dafür nachliest, beim Schätzen von Essen deine Beschreibung oder dein verkleinertes Foto. Unser Server speichert keine Inhalte.", links: [("Datenschutz bei Anthropic", "https://www.anthropic.com/legal/privacy")])
+                source("Claude von Anthropic", "Nur mit deiner Zustimmung, über unseren Server. Claude bekommt deine Fragen, eine Übersicht deines heutigen Tages, die zuletzt geöffnete Seite, Alter und Geschlecht und die Werte, die der Assistent dafür nachliest, beim Schätzen von Essen deine Beschreibung oder dein verkleinertes Foto. Unser Server speichert keine Inhalte.", links: [("Datenschutz bei Anthropic", "https://www.anthropic.com/legal/privacy")])
             }
         }
         .lichtForm()

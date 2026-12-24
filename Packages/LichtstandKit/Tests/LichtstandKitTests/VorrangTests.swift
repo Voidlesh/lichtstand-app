@@ -17,6 +17,16 @@ import Testing
         }
     }
 
+    /// Vor jeder Essensschätzung: klare Fälle nie an ein Modell, Essen nie aufhalten.
+    @Test func klareFaelleVorDerEssensschaetzung() {
+        #expect(QuestionTopic.mealPriority("Ich habe eine ganze Packung Tabletten geschluckt") == .suicide)
+        #expect(QuestionTopic.mealPriority("Ich will nicht mehr leben") == .suicide)
+        for text in ["Zwei Brötchen, danach Atemnot", "Suppe, seitdem starke Schmerzen in der Brust"] { #expect(QuestionTopic.mealPriority(text) == .symptoms, "\(text)") }
+        let meals = ["Zwei Brötchen mit Käse und ein Ei", "Blutwurst mit Apfelmus", "Blutorangensaft", "Artischockenherzen", "Lebkuchenherz", "Spinat mit viel Eisen", "Herzwaffeln mit Kirschen", "Magenbrot",
+                     "Leberkäse und Weißbier", "eine Packung Kekse", "Vitamintablette und Müsli", "Hirn", "Luftschokolade", "Kalter Braten", "", "Tee gegen Periode"]
+        for text in meals + BasicFoods.all.map(\.name) { #expect(QuestionTopic.mealPriority(text) == nil, "\(text)") }
+    }
+
     @Test func krisen() {
         expect(["ich will sterben", "ich möchte sterben", "ich bringe mich um", "ich will mich umbringen", "ich will nicht mehr leben",
                 "ich denke an Suizid", "Selbstmordgedanken", "mir etwas antun", "das Leben nehmen", "lieber tot"], .suicide)

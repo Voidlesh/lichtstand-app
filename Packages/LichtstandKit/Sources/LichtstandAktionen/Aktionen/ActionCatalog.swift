@@ -184,8 +184,9 @@ enum PlanLimits {
 }
 
 /// Grenzen für Einträge. Schema, Vertrag und Ausführung lesen sie nur hier.
-enum ActionLimits {
-    static let oldestDays = 30, longestPeriod = 92
+public enum ActionLimits {
+    static let oldestDays = 30
+    public static let longestPeriod = 92
     static let water: ClosedRange<Double> = 10...3000, caffeine: ClosedRange<Double> = 1...600
     static let scale: ClosedRange<Double> = 1...5, amount: ClosedRange<Double> = 0...10_000
 

@@ -25,7 +25,7 @@ Zugriff auf Apple Health: `AppModel.needsHealthAccess` ist wahr, solange iOS noc
 - `UserData` trennt eigene Daten und Beispieldaten. Oberflächen lesen `AppModel.data`, gespeichert und exportiert werden nur die eigenen.
 - `RecordCache` hält die Messwerte. Jeder Ladevorgang bekommt ein Ticket: Wurde währenddessen etwas eingetragen oder umgeschaltet, wird sein Ergebnis verworfen und neu geladen.
 - Im Demo-Modus schreibt die App nichts nach Apple Health. `Snapshot.isDemo` sagt es Widgets und Uhr, die „Beispiel“ dazuschreiben. Wasser zählt die Uhr dann nur bei sich; Trainings zeichnet sie nach einer Rückfrage echt auf.
-- Kleine Merker wie Zustimmungen liegen in `UserDefaults.standard`. „Alle eigenen Daten löschen“ leert sie mit und löscht auch den Zugang zum Server. Ohne Netz bleibt er im Schlüsselbund, damit er sich später noch löschen lässt.
+- Kleine Merker wie Zustimmungen liegen in `UserDefaults.standard`. „Alle eigenen Daten löschen“ leert sie mit und löscht auch den Zugang zum Server. Ohne Netz bleibt er im Schlüsselbund, damit er sich später noch löschen lässt. Mit abgelaufener Anmeldung vergisst ihn nur das iPhone, und die App sagt, dass er auf dem Server noch besteht.
 
 Fehler und Hinweise gehen an `AppModel.notice`. Offene Journal-Blätter zeigen sie selbst, sonst erscheint `HinweisFenster` über allem, auch über Blättern und dem laufenden Training.
 
@@ -60,9 +60,9 @@ Ausgeführt wird nur über `ActionRunner` im Modul `LichtstandAktionen`. Er kenn
 Claude antwortet nur über unseren eigenen Server. Adresse und öffentlicher Schlüssel kommen aus `SERVER_HOST` und `SERVER_KEY` (`Config/Local.xcconfig`). Sind sie leer, gibt es Claude in der App nicht. Was beide Seiten voneinander wissen, steht in `Vertrag/`.
 
 - **Ausgänge:** `ServerCall` kennt genau sechs Anfragen: Anmelden, Zugang erneuern, Konto lesen, Konto löschen, Gespräch, Essen schätzen. Eine andere lässt sich nicht bauen. Der Text darin entsteht nur aus `OutgoingText` (vom Nutzer geschrieben oder aus Freigegebenem), `OutgoingReply` (Antwort einer Aktion), `ChatFacts` und `OutgoingPhoto` (JPEG ohne Zusatzangaben). Der Test `jederAusgangZumServer` schickt jede mit Markierwerten durch.
-- **Zustimmung:** `ServerSession` fragt sie direkt vor jedem Senden ab, auch nach einer Erneuerung des Zugangs. Ohne Zustimmung und mit Beispieldaten geht nichts hinaus. Nur das Löschen des Kontos geht auch danach noch.
+- **Zustimmung:** `ServerSession` fragt sie direkt vor jedem Senden ab, auch nach einer Erneuerung des Zugangs. Ohne Zustimmung und mit Beispieldaten geht nichts hinaus. Nur das Löschen des Kontos geht auch danach noch. Was hinausgeht, steht dort in den Sätzen aus `SharedWithClaude`; der Test `zustimmungNenntJedenBlock` ordnet jeden Block einer fertigen Anfrage einem davon zu.
 - **Zugang:** im Schlüsselbund, nur auf diesem iPhone. Jede Erneuerung macht die alte ungültig, deshalb läuft höchstens eine gleichzeitig, und das neue Token ist gesichert, bevor es benutzt wird.
-- **Gespräch:** `ChatEngine` liest den Strom (`AnswerReader`), führt Aktionen aus (`ChatTools`) und schickt die Ergebnisse zurück, höchstens 8 Runden je Frage. Der Verlauf (`ChatLog`) wird nur verlängert, sonst wären die unterschriebenen Denkblöcke ungültig. Eine abgerissene Antwort kommt nicht hinein, eine abgelehnte Frage wird wieder herausgenommen. Alles davon läuft unter Linux im Test.
+- **Gespräch:** `ChatEngine` liest den Strom (`AnswerReader`), führt Aktionen aus (`ChatTools`) und schickt die Ergebnisse zurück, höchstens 8 Runden je Frage. Der Verlauf (`ChatLog`) wird nur verlängert, sonst wären die unterschriebenen Denkblöcke ungültig. Eine abgerissene Antwort kommt nicht hinein, eine abgelehnte Frage wird wieder herausgenommen. Endet ein Gespräch, übernimmt `ChatRestart` die offene Frage nur, wenn sie noch nichts eingetragen oder vorgeschlagen hat (`ChatReply.effects`). Alles davon läuft unter Linux im Test.
 - **Fehler:** `ServerProblem` hat zu jedem Fall einen Satz und das, was hilft. Fremde Fehlertexte zeigt die App nie.
 - **Notfälle:** `RegelCoach.route` prüft jede Frage vor der Wahl des Anbieters. Klare Fälle beantwortet die App selbst, sonst setzt sie den Hinweis zwischen Frage und Antwort, bei Claude einmal je Gespräch und Tag (`HintMemory`). Antworten von Claude werden nie verändert.
 
@@ -72,7 +72,7 @@ Claude antwortet nur über unseren eigenen Server. Adresse und öffentlicher Sch
 
 ## Essen schätzen
 
-Aus Text oder Foto entsteht ein `MealEstimate`, von Claude über den Server oder nur aus Text vom Modell auf dem iPhone. `EstimateCheck` verwirft unmögliche Werte und nimmt, wo es passt, Nährwerte aus eigenen Lebensmitteln und der Grundliste. Eingetragen wird erst, was der Nutzer geprüft hat. Eigene Gerichte sind `Recipe`; eingetragen werden sie als normales `Food`.
+Aus Text oder Foto entsteht ein `MealEstimate`, von Claude über den Server oder nur aus Text vom Modell auf dem iPhone. `EstimateCheck` verwirft unmögliche Werte und nimmt, wo es passt, Nährwerte aus eigenen Lebensmitteln und der Grundliste. Eingetragen wird erst, was der Nutzer geprüft hat. Vor jeder Schätzung prüft `QuestionTopic.mealPriority` die Beschreibung: Einen klaren Notfall sieht kein Modell, die App zeigt Nummern und feste Antwort. Zucker, gesättigte Fette, Ballaststoffe und Salz können fehlen. `Nutrients.gaps` merkt sich das auch in Summen, dann steht „mindestens“ oder „–“ da. Eigene Gerichte sind `Recipe`; eingetragen werden sie als normales `Food`.
 
 ## Prüfen im Simulator
 

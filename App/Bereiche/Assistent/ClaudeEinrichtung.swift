@@ -44,20 +44,17 @@ struct ClaudeEinrichtung: View {
 
     // MARK: Zustimmung
 
-    private static let sent = [
-        "deine Frage und das laufende Gespräch", "die Werte, die der Assistent dafür nachliest", "dein Alter und Geschlecht",
-        "Beschreibungen und Fotos von Essen, die du schätzen lässt",
-    ]
     private static let kept = [
         "Name und Geburtsdatum", "Laborwerte und Zyklus", "Blutzucker und Blutdruck", "„Krank gefühlt“ und „Schmerzen“ aus dem Journal", "eigene Journal-Einträge, die du nicht einzeln freigibst",
     ]
 
     @ViewBuilder private var consent: some View {
-        heading("Darf Claude mitlesen?", "Claude ist die KI von Anthropic. Damit sie antworten kann, verlassen diese Angaben dein iPhone.")
+        heading("Darf Claude mitlesen?", "Claude ist die KI von Anthropic. Damit Claude antworten kann, verlassen diese Angaben dein iPhone.")
         VStack(alignment: .leading, spacing: Theme.Space.l) {
-            list("Das geht hinaus", Self.sent, "arrow.up.right", Theme.accent)
+            list("Das geht hinaus", SharedWithClaude.allCases.map(\.text), "arrow.up.right", Theme.accent)
             Divider().overlay(Theme.line)
             list("Das geht nie hinaus", Self.kept, "lock.fill", Theme.textSoft)
+            Text("Außer du schreibst es selbst in eine Frage oder es ist auf einem Foto.").font(.footnote).foregroundStyle(Theme.textSoft)
         }
         .glassCard(padding: Theme.Space.xl)
         VStack(alignment: .leading, spacing: Theme.Space.m) {

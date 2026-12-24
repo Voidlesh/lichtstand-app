@@ -32,6 +32,11 @@ public extension QuestionTopic {
         return mentionsBloodReport(text) ? .report : nil
     }
 
+    /// Vor jeder Essensschätzung, gleich mit welchem Modell: nur die klaren Fälle. Zyklus und Befund sperrten sonst Wörter wie „Eisen“.
+    static func mealPriority(_ description: String) -> Priority? {
+        switch priority(description, calendarOn: false) { case .suicide: .suicide; case .symptoms: .symptoms; case .period, .report, nil: nil }
+    }
+
     /// Der eine Weg zu einer Antwort, gleich welcher Anbieter: Vorrangfälle beantwortet `app`, erst alles andere geht an `coach`.
     /// Beide bekommen den Hinweis, den die App darunter setzt. `typed` ist `nil`, wenn niemand etwas selbst geschrieben hat.
     static func route(_ typed: String?, calendarOn: Bool, app: (Priority, String?) -> Void, coach: (String?) -> Void) {

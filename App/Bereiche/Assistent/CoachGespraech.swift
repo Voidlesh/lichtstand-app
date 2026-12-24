@@ -45,6 +45,10 @@ final class CoachGespraech {
     private(set) var failureNote: String?
     /// Eine Frage, die ohne Netz nicht hinausging. Sie gehört zurück ins Eingabefeld.
     var returned: CoachQuestion?
+    /// Ende der letzten Antwort aus einem zu langen Gespräch. Geht mit der nächsten Frage an Claude, steht aber nie in ihrem Text.
+    var carry: ChatCarry?
+    /// Nach „Neues Gespräch“: was von der offenen Frage schon erledigt ist.
+    private(set) var restartNote: String?
     var isAnswering: Bool { messages.last?.state == .running }
 
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -57,7 +61,7 @@ final class CoachGespraech {
 
     func reset() {
         task?.cancel(); task = nil
-        messages = []; failure = nil; failureNote = nil; returned = nil; context = nil
+        messages = []; failure = nil; failureNote = nil; returned = nil; context = nil; carry = nil; restartNote = nil
         line = nil; hints = HintMemory()
     }
 
@@ -118,7 +122,7 @@ final class CoachGespraech {
 
     /// Der einzige Weg zu einer Antwort: Erst die Vorrang-Prüfung, dann die Wahl des Anbieters. Was das iPhone nicht verlassen darf, beantwortet der feste Coach.
     private func deliver(_ question: CoachQuestion, _ model: AppModel) {
-        failure = nil; failureNote = nil; returned = nil
+        failure = nil; failureNote = nil; returned = nil; restartNote = nil
         let coach = model.coach
         RegelCoach.route(question.text, model: model) { priority, note in
             hints.clearCase()
@@ -164,7 +168,7 @@ final class CoachGespraech {
         self.line = line
         let reply = Message(role: .coach, text: "", state: .running, note: note, calls: HelpLine.offered(note: note, ownAnswer: nil))
         messages.append(reply)
-        listen(reply.id, question, on: line, model)
+        listen(reply.id, question.following(carry), on: line, model)
     }
 
     /// `question` ist `nil`, wenn die letzte Frage noch offen ist und nur weitergehen soll.
@@ -176,7 +180,7 @@ final class CoachGespraech {
                 if let question { await line.engine.ask(question, model: depth, onChange: show) } else { await line.engine.retry(model: depth, onChange: show) }
             }
             ServerZugang.shared.note(line.engine.quota)
-            self?.finish(id, with: reply)
+            self?.finish(id, with: reply, model)
         }
     }
 
@@ -185,19 +189,20 @@ final class CoachGespraech {
         messages[index].reply = reply
     }
 
-    private func finish(_ id: UUID, with reply: ChatReply) {
+    private func finish(_ id: UUID, with reply: ChatReply, _ model: AppModel) {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
         messages[index].reply = reply
-        guard case .failed(let problem, _) = reply.state else { messages[index].state = reply.state == .stopped ? .stopped : .done; return }
+        let effects = reply.effects(in: model.data.changes)
+        guard case .failed(let problem, _) = reply.state else { carry = nil; messages[index].state = reply.state == .stopped ? .stopped : .done; return }
         messages[index].state = .done
-        failure = CoachFehler(problem)
+        failure = CoachFehler(problem, hasEntry: effects.contains { $0.state == .applied })
         if problem.code == .unauthorized { Task { await ServerZugang.shared.refreshAccess() } }
         // Ohne Netz ging nichts hinaus. Dann steht die Frage wieder im Feld statt unbeantwortet im Gespräch.
         if problem.code == .offline, reply.parts.isEmpty, index > 0, let question = messages[index - 1].question {
             if let note = messages[index].note { failureNote = note; hints.clearCase() }
             messages.removeSubrange((index - 1)...index)
             returned = question
-        }
+        } else { carry = nil }
     }
 
     /// „Antwort ohne Claude“: Dieselbe Frage beantwortet der feste Coach.
@@ -205,24 +210,23 @@ final class CoachGespraech {
         guard !isAnswering, let question = messages.last(where: { $0.role == .user })?.question else { return }
         failure = nil; failureNote = nil
         // Hat Claude schon etwas eingetragen, stünde das Getränk sonst doppelt da.
-        let hasChange = messages.last?.reply?.parts.contains { if case .change = $0 { true } else { false } } ?? false
+        let hasEffect = !(messages.last?.reply?.effects(in: model.data.changes).isEmpty ?? true)
         // Von einer Antwort ohne Inhalt bliebe nur eine Lücke.
         if messages.last?.reply?.parts.isEmpty ?? false { messages.removeLast() }
         // Der Hinweis muss auch hier mit, selbst wenn er bei Claude heute schon stand: Er entscheidet mit, was die Regeln sagen dürfen.
         RegelCoach.route(question.text, model: model) { priority, note in
             answerFirst(priority, note: note)
-        } coach: { note in answerHere(question, note: note, reason: nil, mayEnter: !hasChange, model) }
+        } coach: { note in answerHere(question, note: note, reason: nil, mayEnter: !hasEffect, model) }
     }
 
-    /// Beginnt neu und liefert, was dafür ins Eingabefeld gehört: die offene Frage, nach einem zu langen Gespräch mit dem Ende der letzten Antwort davor.
-    func restart() -> String {
-        let question = messages.last { $0.role == .user }?.question?.text ?? ""
-        let isTooLong = failure?.code == .conversationTooLong
-        let answer = messages.last { $0.reply.map { $0.state == .done && !$0.text.isEmpty } ?? false }?.reply?.text.replacingOccurrences(of: "**", with: "")
+    /// Beginnt neu und liefert, was dafür ins Eingabefeld gehört: die offene Frage, wenn sie noch nichts bewirkt hat.
+    func restart(_ model: AppModel) -> String {
+        let isLast = messages.last?.role == .coach
+        let next = ChatRestart(question: messages.last { $0.role == .user }?.question?.text ?? "", reply: isLast ? messages.last?.reply : nil,
+                               earlier: (isLast ? messages.dropLast() : messages[...]).compactMap(\.reply), changes: model.data.changes, isTooLong: failure?.code == .conversationTooLong)
         reset()
-        guard isTooLong, let answer else { return question }
-        let short = answer.count > 300 ? answer.prefix(300).trimmingCharacters(in: .whitespacesAndNewlines) + " …" : answer
-        return "Zuletzt hast du geschrieben: „\(short)“\n\(question)"
+        carry = next.carry; restartNote = next.note
+        return next.draft
     }
 
     /// Nach einer neuen Anmeldung geht es mit derselben Frage weiter.

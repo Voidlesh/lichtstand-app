@@ -263,7 +263,7 @@ struct ErnaehrungWerteBlatt: View {
                     more("Zucker", \.sugar, Theme.carbs, isLimit: true)
                     more("Gesättigte Fette", \.saturatedFat, Theme.fat, isLimit: true)
                     more("Salz", \.salt, Theme.textSoft, isLimit: true)
-                    Text("„–“ heißt, dass keine Mahlzeit diesen Wert angibt.").font(.footnote).foregroundStyle(Theme.textFaint)
+                    Text("„–“ heißt, dass keine Mahlzeit diesen Wert angibt, „mindestens“, dass er bei einer fehlt.").font(.footnote).foregroundStyle(Theme.textFaint)
                 }
                 .glassCard()
                 .padding(Theme.Space.l)
@@ -278,7 +278,7 @@ struct ErnaehrungWerteBlatt: View {
     private func more(_ name: String, _ path: KeyPath<Nutrients, Double>, _ color: Color, isLimit: Bool = false) -> some View {
         let value = report.totals.known(path), goal = report.goal[keyPath: path], digits = path == \Nutrients.salt ? 1 : 0
         return VStack(alignment: .leading, spacing: 6) {
-            ValueLine(name, "\(value.map { Format.number($0, digits: digits) } ?? "–") \(isLimit ? "von höchstens" : "von") \(Format.number(goal, digits: digits)) g")
+            ValueLine(name, "\(report.totals.amount(path, digits: digits)) \(isLimit ? "von höchstens" : "von") \(Format.number(goal, digits: digits)) g")
             LevelBar(value: goal > 0 ? (value ?? 0) / goal : 0, color: color)
         }
         .accessibilityElement(children: .combine)

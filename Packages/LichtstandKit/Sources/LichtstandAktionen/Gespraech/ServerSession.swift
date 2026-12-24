@@ -70,7 +70,7 @@ public actor ServerSession: ChatServer {
     /// Legt ein Konto an. Ist schon eins angelegt und nur nicht gesichert, verbraucht ein zweiter Versuch keinen Code.
     public func signUp(_ invite: InviteCode) async throws {
         if let unsaved { try keep(unsaved); return }
-        round += 1
+        round += 1; renewal?.cancel(); renewal = nil
         let (status, body) = try await answer(.signUp(invite), access: nil)
         switch status {
         case 200...299:

@@ -93,7 +93,7 @@ struct AssistentView: View {
     private func help(_ remedy: ServerProblem.Remedy) {
         switch remedy {
         case .retry: if let question = talk.returned { if trimmed == question.text { draft = "" }; talk.ask(question, model: model) } else { talk.retry(model) }
-        case .newChat: draft = talk.restart()
+        case .newChat: draft = talk.restart(model)
         case .withoutClaude: talk.answerWithoutClaude(model)
         case .signIn: showsSetup = true
         case .settings: showsSettings = true
@@ -170,7 +170,8 @@ struct AssistentView: View {
             .task(id: layout) {
                 guard settledTurn != turn else { return }
                 try? await Task.sleep(for: .milliseconds(100))
-                guard !Task.isCancelled, let target = scrollTarget else { return }
+                // Wer in dieser Zeit selbst rollt, wird nicht mehr bewegt.
+                guard !Task.isCancelled, settledTurn != turn, let target = scrollTarget else { return }
                 withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(target.id, anchor: target.anchor) }
                 try? await Task.sleep(for: .seconds(1))
                 if !Task.isCancelled { settledTurn = turn }
@@ -230,6 +231,7 @@ struct AssistentView: View {
                 AssistentVorschlaege(isDisabled: talk.isAnswering) { talk.ask($0, model: model) }
                     .accessibilityElement(children: .contain).accessibilityIdentifier("vorschlaege")
             }
+            if talk.restartNote != nil || talk.carry != nil { restartLine }
             AssistentEingabe(draft: $draft, isTyping: $isTyping, isAnswering: talk.isAnswering, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
             if provider == .rules, !hidesExtras { modelLine }
         }
@@ -251,6 +253,23 @@ struct AssistentView: View {
     /// Unter einer Antwort mit eigenen Fragekarten wäre die Leiste doppelt.
     private var showsStrip: Bool { talk.failure == nil && !hidesExtras && talk.messages.last.map { $0.suggestions.isEmpty } ?? false }
 
+    /// Was aus dem beendeten Gespräch bleibt: Erledigtes und das Ende der letzten Antwort, das sich weglassen lässt.
+    private var restartLine: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            if let note = talk.restartNote {
+                Label { Text(note).foregroundStyle(Theme.text) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent) }
+            }
+            if talk.carry != nil {
+                HStack(spacing: Theme.Space.s) {
+                    Label("Das Ende der letzten Antwort geht mit deiner Frage mit.", systemImage: "text.quote").foregroundStyle(Theme.textSoft)
+                    Spacer(minLength: 0)
+                    Button { talk.carry = nil } label: { Text("Weglassen").fontWeight(.semibold).underline().foregroundStyle(Theme.text) }.buttonStyle(TextButtonStyle(alignment: .trailing))
+                }
+            }
+        }
+        .font(.footnote).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.l)
+    }
+
     private var modelLine: some View {
         Button { showsSettings = true } label: {
             Text("Ausführlicher antwortet ein Sprachmodell").font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
@@ -271,7 +290,7 @@ private extension AppSettings.CoachProvider {
         switch self {
         case .rules: "Tippe eine Frage an oder schreib deine eigene. Die Antwort entsteht auf deinem iPhone aus deinen Berichten."
         case .onDevice: "Apples Sprachmodell antwortet auf deinem iPhone. Es kann sich irren, prüfe Wichtiges an deinen Werten."
-        case .claude: "Claude liest nur die Werte nach, die es für deine Frage braucht. Es kann sich irren, prüfe Wichtiges an deinen Werten."
+        case .claude: "Claude bekommt eine Übersicht deines Tages und liest nach, was es sonst noch braucht. Es kann sich irren, prüfe Wichtiges an deinen Werten."
         }
     }
 }
@@ -395,22 +414,6 @@ private struct NachrichtZeile: View {
     }
 }
 
-private struct AntwortText: View {
-    let text: String, isTorn: Bool
-    init(_ text: String, isTorn: Bool = false) { self.text = text; self.isTorn = isTorn }
-
-    var body: some View {
-        Text(formatted).font(.subheadline).lineSpacing(4).foregroundStyle(isTorn ? Theme.textFaint : Theme.text).textSelection(.enabled).padding(.top, 4)
-    }
-
-    private var formatted: AttributedString {
-        // Nur für die Anzeige: Zahl und Prozentzeichen bleiben in einer Zeile.
-        let text = text.replacingOccurrences(of: " %", with: "\u{a0}%").replacingOccurrences(of: " Min.", with: "\u{a0}Min.")
-        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
-    }
-}
-
 /// Antwort von Claude: Text, gelesene Werte und Einträge in der Reihenfolge, in der sie entstanden. Karten nutzen die ganze Breite.
 private struct ClaudeAntwort: View {
     @Environment(AppModel.self) private var model
@@ -426,7 +429,13 @@ private struct ClaudeAntwort: View {
             if hasHelp { beside(true) { Notrufblock(note: message.note, calls: message.calls, measured: measured) } }
             ForEach(parts.indices, id: \.self) { index in
                 switch parts[index] {
-                case .text(let text): beside(index == first) { AntwortText(text, isTorn: isTorn && index == parts.count - 1) }
+                case .text(let text): beside(index == first) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        // „Prüf sie kurz“ klänge nach dem Eintragen wie ein offener Schritt. Der Text selbst bleibt, wie er ist.
+                        if followsDecision(index, parts) { Text("Geschrieben, bevor du entschieden hast").font(.caption).foregroundStyle(Theme.textSoft) }
+                        AntwortText(text, isTorn: isTorn && index == parts.count - 1)
+                    }
+                }
                 case .read(let activity): beside(index == first) { Lesezeile(activity: activity) }
                 case .change(let id): if let record = model.data.changes.first(where: { $0.id == id }) { change(record) }
                 }
@@ -445,6 +454,14 @@ private struct ClaudeAntwort: View {
             if showsOrb { LightOrb(isMoving: message.state == .running).frame(width: 28, height: 28) }
             else if !typeSize.isAccessibilitySize { Color.clear.frame(width: 28, height: 1).accessibilityHidden(true) }
             content().frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// Davor steht ein Vorschlag, über den der Nutzer inzwischen entschieden hat.
+    private func followsDecision(_ index: Int, _ parts: [ChatReply.Part]) -> Bool {
+        parts[..<index].contains { part in
+            guard case .change(let id) = part, let record = model.data.changes.first(where: { $0.id == id }) else { return false }
+            return record.isProposal && record.state != .waiting
         }
     }
 
@@ -494,35 +511,6 @@ private struct Lesezeile: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.m).glassCard(padding: 0, radius: 18).padding(.top, Theme.Space.s)
             }
-        }
-    }
-}
-
-/// Hinweis und Nummern zum Antippen, immer vor der Antwort.
-private struct Notrufblock: View {
-    let note: String?, calls: [HelpLine]
-    var measured: (CGFloat) -> Void = { _ in }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            if let note { Text(note).font(.footnote).foregroundStyle(Theme.textSoft) }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Theme.Space.s) { buttons }
-                // Untereinander darf die Schrift eher kleiner werden als abgeschnitten.
-                VStack(alignment: .leading, spacing: Theme.Space.s) { buttons }.minimumScaleFactor(0.6)
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measured($0) }
-    }
-
-    private var buttons: some View {
-        ForEach(calls, id: \.self) { line in
-            Link(destination: line.url) {
-                Label(line.title, systemImage: "phone.fill").font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
-                    .lineLimit(1).padding(.horizontal, Theme.Space.m).frame(minHeight: 44).background(Theme.cardStrong, in: .capsule)
-            }
-            .accessibilityLabel(line.spoken)
         }
     }
 }

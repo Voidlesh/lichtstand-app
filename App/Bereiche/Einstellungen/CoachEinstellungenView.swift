@@ -97,20 +97,25 @@ struct CoachEinstellungenView: View {
     private var connectionSection: some View {
         Section {
             if server.hasConsent {
-                Button("Zustimmung zurückziehen", role: .destructive) { asksToWithdraw = true }.padding(.vertical, Theme.Space.s).formularZeile()
+                Button { asksToWithdraw = true } label: { warned("Zustimmung zurückziehen", "hand.raised.fill") }.padding(.vertical, Theme.Space.s).formularZeile()
                     .confirmationDialog("Zustimmung zurückziehen?", isPresented: $asksToWithdraw, titleVisibility: .visible) { Button("Zurückziehen", role: .destructive, action: withdraw) } message: {
                         Text("Ab sofort geht nichts mehr an Claude. Lichtstand antwortet dann ohne Sprachmodell.")
                     }
             }
             if server.access != .none {
-                Button("Verbindung zum Server löschen", role: .destructive) { asksToDelete = true }.disabled(isDeleting).padding(.vertical, Theme.Space.s).formularZeile()
+                Button { asksToDelete = true } label: { warned("Verbindung zum Server löschen", "trash.fill") }.disabled(isDeleting).padding(.vertical, Theme.Space.s).formularZeile()
                     .confirmationDialog("Verbindung löschen?", isPresented: $asksToDelete, titleVisibility: .visible) { Button("Löschen", role: .destructive, action: disconnect) } message: {
-                        Text("Dein Zugang auf dem Server wird gelöscht. Für einen neuen brauchst du wieder einen Einladungscode.")
+                        Text(server.access == .expired ? "Die Verbindung wird auf diesem iPhone gelöscht. \(ServerZugang.accountRemains)" : "Dein Zugang auf dem Server wird gelöscht. Für einen neuen brauchst du wieder einen Einladungscode.")
                     }
             }
             if let message { Text(message).font(.footnote).foregroundStyle(Theme.text) }
         } header: { Text("Verbindung zu Claude") }
         .listRowBackground(Theme.card)
+    }
+
+    /// Rote Schrift hätte auf der Karte zu wenig Kontrast.
+    private func warned(_ title: String, _ symbol: String) -> some View {
+        Label { Text(title).foregroundStyle(Theme.text) } icon: { Image(systemName: symbol).foregroundStyle(Theme.alert) }
     }
 
     private func useRules() {
@@ -129,9 +134,10 @@ struct CoachEinstellungenView: View {
         Task {
             defer { isDeleting = false }
             do {
-                try await server.deleteAccount()
+                let isDeleted = try await server.deleteAccount()
                 server.setConsent(false)
                 useRules()
+                if !isDeleted { model.notice = ServerZugang.accountRemains }
             } catch {
                 message = "Die Verbindung besteht noch. \((error as? ServerProblem ?? ServerProblem(.unavailable)).text())"
             }

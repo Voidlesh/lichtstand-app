@@ -30,6 +30,10 @@ public struct ChatReply: Sendable, Equatable {
     public internal(set) var parts: [Part] = []
     public internal(set) var state: State = .thinking
     public var isRunning: Bool { state == .thinking || state == .writing }
+    /// Was daraus eingetragen ist oder als Vorschlag wartet. Nur wenn das leer ist, darf dieselbe Frage noch einmal gestellt werden.
+    public func effects(in changes: [ChangeRecord]) -> [ChangeRecord] {
+        parts.compactMap { part in if case .change(let id) = part { changes.first { $0.id == id } } else { nil } }.filter { [.applied, .waiting, .running].contains($0.state) }
+    }
     public var text: String { parts.compactMap { if case .text(let text) = $0 { text } else { nil } }.joined(separator: "\n\n") }
 }
 
@@ -85,7 +89,9 @@ public final class ChatEngine {
             }
             quota = answer.quota ?? quota
 
-            switch answer.stop {
+            // Einen Namen, den der Katalog nicht kennt, lehnt der Server im Verlauf ab, und das Gespräch wäre zu Ende.
+            let isKnown = answer.calls.allSatisfy { ActionCatalog.find($0.name)?.channels.contains(.assistant) ?? false }
+            switch answer.stop == .tools && !isKnown ? .schemaFailed : answer.stop {
             case .schemaFailed:
                 reply.parts = settled
                 guard mayRepeat else { return fail(.schemaFailed) }

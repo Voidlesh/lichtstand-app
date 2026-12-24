@@ -57,6 +57,13 @@ final class KIServerTests: XCTestCase {
         user.tap("Verbindung zum Server löschen"); user.app.buttons["Löschen"].firstMatch.tap()
         user.expect("Die Verbindung besteht noch"); user.settle()
         user.photograph("coach-loeschen-offline", pages: 2, in: self)
+        // Abgelaufen: Die App verspricht nicht, was sie nicht mehr kann.
+        user = open("coach", "abgelaufen")
+        user.expect("Deine Anmeldung ist abgelaufen", timeout: 20)
+        user.tap("Verbindung zum Server löschen"); user.expect("besteht dein Zugang auf dem Server noch"); user.settle()
+        user.photograph("coach-loeschen-abgelaufen", in: self)
+        user.app.buttons["Löschen"].firstMatch.tap(); user.settle()
+        XCTAssertTrue(user.element("besteht dein Zugang auf dem Server noch").exists, "Nach dem Löschen fehlt der Hinweis auf den Zugang")
     }
 
     // MARK: Karten
@@ -76,12 +83,18 @@ final class KIServerTests: XCTestCase {
         ask("Mach mir einen Laufplan", user); user.expect("steigert sich langsam", timeout: 20); user.settle()
         seeOnTop("Mach mir einen Laufplan", user)
         user.photograph("ki-plan", pages: 2, in: self)
-        user.tap("Übernehmen"); user.settle()
+        user.tap("Übernehmen"); user.expect("Übernommen"); user.settle()
         XCTAssertTrue(user.element("Öffnen").exists, "Der neue Plan lässt sich nicht öffnen")
         user.photograph("ki-plan-uebernommen", in: self)
 
+        user = open("assistent", "plan")
+        ask("Mach mir einen Laufplan", user); user.expect("steigert sich langsam", timeout: 20); user.settle()
+        user.tap("Als Entwurf sichern"); user.expect("Als Entwurf gesichert"); user.settle()
+        user.photograph("ki-plan-entwurf", in: self)
+
         user = open("assistent", "aenderung")
         ask("Mach die nächste Woche leichter", user); user.expect("jede Zeile einzeln", timeout: 20); user.expect("3 Einheiten übernehmen"); user.settle()
+        XCTAssertTrue(user.element("(ab ").exists, "Die Planänderung nennt kein Datum")
         seeOnTop("Mach die nächste Woche leichter", user)
         user.photograph("ki-aenderung", pages: 2, in: self)
 
@@ -136,6 +149,7 @@ final class KIServerTests: XCTestCase {
         user.photograph("ki-mahlzeit-pruefen", pages: 2, in: self)
         user.tap("Eintragen"); user.settle()
         XCTAssertFalse(user.app.buttons["Prüfen"].exists, "Die Karte wartet nach dem Eintragen noch")
+        user.expect("Eingetragen"); user.expect("Geschrieben, bevor du entschieden hast")
         user.photograph("ki-mahlzeit-eingetragen", in: self)
     }
 
@@ -189,10 +203,25 @@ final class KIServerTests: XCTestCase {
             user.photograph("ki-fehler-\(fall)", in: self)
             let buttons = user.app.buttons.matching(identifier: "Neues Gespräch").allElementsBoundByIndex
             buttons.max { $0.frame.minY < $1.frame.minY }?.tap(); user.settle()
-            XCTAssertTrue((field(user).value as? String ?? "").contains("Und morgen?"), "Die Frage fehlt im Feld")
-            XCTAssertFalse((field(user).value as? String ?? "").contains("**"), "Im Feld stehen Auszeichnungen")
+            XCTAssertEqual(field(user).value as? String, "Und morgen?", "Im Feld steht nicht genau die Frage")
+            XCTAssertEqual(user.element("Das Ende der letzten Antwort").exists, fall == "zulang", "\(fall): Ende der letzten Antwort")
             user.photograph("ki-neu-nach-\(fall)", in: self)
         }
+    }
+
+    /// Claude hat schon eingetragen, dann ist das Gespräch zu Ende: Ein zweites Senden darf dasselbe nicht noch einmal eintragen.
+    func testNeuesGespraechNachEintrag() {
+        let user = open("assistent", "eintragZulang")
+        ask("Wie war mein Schlaf? Und trag 300 ml Wasser ein", user); user.expect("lang geworden", timeout: 20); user.settle()
+        see("300 ml Wasser eingetragen", user)
+        user.photograph("ki-eintrag-zulang", in: self)
+        user.app.buttons.matching(identifier: "Neues Gespräch").allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }?.tap()
+        user.expect("Schon erledigt"); user.settle()
+        XCTAssertFalse((field(user).value as? String ?? "").contains("Wasser"), "Die Frage mit dem Eintrag steht wieder im Feld")
+        user.photograph("ki-neu-nach-eintrag", in: self)
+        ask("Wie war mein Schlaf?", user); user.expect("geh früher ins Bett", timeout: 20); user.settle()
+        XCTAssertFalse(user.element("Schon erledigt").exists, "Der Hinweis steht nach der nächsten Frage noch da")
+        XCTAssertFalse(user.element("300 ml Wasser eingetragen").exists, "Das Wasser wurde noch einmal eingetragen")
     }
 
     func testAnmeldungAbgelaufen() {
@@ -220,7 +249,22 @@ final class KIServerTests: XCTestCase {
         user.photograph("essen-eingabe", pages: 2, in: self)
         estimate(user); user.expect("Bergkäse", timeout: 20); user.settle()
         user.photograph("essen-geschaetzt", pages: 2, in: self)
+        // Der Käse kommt ohne diese Angaben, das Brötchen nennt sie.
+        XCTAssertTrue(user.scroll(to: user.element("mindestens")), "Fehlende Nährwerte zählen als 0")
         XCTAssertEqual(requests(user), 1, "Für eine Schätzung ging nicht genau eine Anfrage hinaus")
+    }
+
+    /// Ein klarer Notfall in der Beschreibung geht an kein Modell. Die Nummern stehen da, und von Hand geht es weiter.
+    func testEssenNotfall() {
+        let user = open("schaetzung", "text")
+        user.expect("Was hast du gegessen?")
+        estimate(user, "Ich habe eine ganze Packung Tabletten geschluckt"); user.expect("TelefonSeelsorge anrufen, 0800 111 0 111", timeout: 15)
+        // Lang genug, dass eine Schätzung längst da wäre.
+        Thread.sleep(forTimeInterval: 3); user.settle()
+        user.photograph("essen-notfall", in: self)
+        XCTAssertEqual(requests(user), 0, "Im Notfall ging etwas hinaus")
+        XCTAssertTrue(user.element("Notruf 112 anrufen").isHittable, "Die 112 ist nicht zu sehen")
+        user.tap("Von Hand eintragen"); user.expect("Zutat hinzufügen")
     }
 
     /// Laborwerte, Zyklus, Blutzucker, Blutdruck und nicht freigegebene Einträge ändern an der gesendeten Schätzung kein Byte.
@@ -299,10 +343,10 @@ final class KIServerTests: XCTestCase {
         XCTAssertEqual(target.value as? String, "ABCDE-FGH23", file: file, line: line)
     }
 
-    private func estimate(_ user: Bediener) {
+    private func estimate(_ user: Bediener, _ text: String = "Zwei Brötchen mit Bergkäse") {
         let target = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Beschreibung' AND elementType IN {49, 52}")).firstMatch
         guard target.waitForExistence(timeout: 20) else { XCTFail("Das Feld für die Beschreibung fehlt"); return }
-        target.tap(); target.typeText("Zwei Brötchen mit Bergkäse")
+        target.tap(); target.typeText(text)
         user.app.swipeUp()
         user.app.buttons["Schätzen"].firstMatch.tap()
     }

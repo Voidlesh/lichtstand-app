@@ -260,7 +260,7 @@ private struct DatenAbschnitt: View {
                     Button("Abbrechen", role: .cancel) { asksToErase = false }
                 } message: { Text("\(eraseList.dropLast(2)) und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
         } footer: {
-            Text("Löscht alles, was Lichtstand gespeichert hat\(ServerZugang.shared.access == .none ? "" : ", auch deinen Zugang auf dem Server"). Was in Apple Health steht, bleibt dort.")
+            Text("Löscht alles, was Lichtstand gespeichert hat\(ServerZugang.shared.access == .ready ? ", auch deinen Zugang auf dem Server" : ""). Was in Apple Health steht, bleibt dort.")
         }
         .listRowBackground(Theme.card)
     }
@@ -316,7 +316,9 @@ private struct DatenAbschnitt: View {
             server.setConsent(false)
             await app.eraseAll()
             // Ohne Netz bleibt das Konto auf dem Server. Der Zugang bleibt dann hier, damit es sich später noch löschen lässt.
-            do { try await server.deleteAccount() } catch { app.notice = "Deine Daten auf diesem iPhone sind gelöscht. Dein Zugang auf dem Server besteht noch, weil er gerade nicht erreichbar ist. Lösche ihn später in den Einstellungen unter „Assistent“." }
+            do {
+                if try await !server.deleteAccount() { app.notice = "Deine Daten auf diesem iPhone sind gelöscht. \(ServerZugang.accountRemains)" }
+            } catch { app.notice = "Deine Daten auf diesem iPhone sind gelöscht. Dein Zugang auf dem Server besteht noch, weil er gerade nicht erreichbar ist. Lösche ihn später in den Einstellungen unter „Assistent“." }
         }
     }
 }

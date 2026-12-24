@@ -92,6 +92,6 @@ public enum BasicFoods {
 
     /// Reihenfolge: kcal, Protein, Kohlenhydrate, Fett, Ballaststoffe, Zucker, gesättigte Fette, Salz (je 100 g), Portion in g.
     private static func food(_ id: String, _ name: String, _ kcal: Double, _ protein: Double, _ carbs: Double, _ fat: Double, _ fiber: Double, _ sugar: Double, _ saturated: Double, _ salt: Double, _ serving: Double) -> Food {
-        Food(id: "basic-" + id, name: name, per100g: Nutrients(kcal: kcal, protein: protein, carbs: carbs, fat: fat, fiber: fiber, sugar: sugar, saturatedFat: saturated, salt: salt), servingGrams: serving)
+        Food(id: "basic-" + id, name: name, per100g: Nutrients(kcal: kcal, protein: protein, carbs: carbs, fat: fat, fiber: fiber, sugar: sugar, saturatedFat: saturated, salt: salt, gaps: []), servingGrams: serving)
     }
 }

@@ -15,14 +15,14 @@ import SwiftUI
     let words: [String]
 }
 
-/// Schreibt mit, was hinausginge, und antwortet erst mit allen Leseaktionen, danach mit einem Satz.
+/// Schreibt mit, was hinausginge, und antwortet erst mit allen Aufrufen, danach mit einem Satz.
 @MainActor private final class MitschreibServer: ChatServer {
     private(set) var bodies: [String] = []
     private var isFirst = true
 
     func open(_ call: ServerCall) async throws -> AsyncThrowingStream<Data, any Error> {
         bodies.append(call.body.map { String(decoding: $0, as: UTF8.self) } ?? "")
-        let answer = isFirst ? NachgestellterServer.everyRead : NachgestellterServer.short
+        let answer = isFirst ? NachgestellterServer.everyCall : NachgestellterServer.short
         isFirst = false
         return AsyncThrowingStream { $0.yield(Data(answer.utf8)); $0.finish() }
     }
@@ -107,7 +107,8 @@ struct KanarienView: View {
     }
 
     /// Alles aus der App, was an ein Sprachmodell geht: auf dem Gerät Regeln, Werte und Gesprächsverlauf, bei Claude jede
-    /// Anfrage eines Gesprächs mit allen festen Fragen, den Rückfragen zu Hinweisen und jeder Leseaktion über den längsten Zeitraum.
+    /// Anfrage eines Gesprächs mit allen festen Fragen, den Rückfragen zu Hinweisen und den Antworten aller Leseaktionen über einen
+    /// Monat und den längsten Zeitraum, dazu denen eines Mahlzeit- und eines Planvorschlags und zweier Aufrufe, die scheitern.
     private func texts() async -> [String] {
         let hints: [Briefing] = (model.today?.briefings ?? []) + [model.todayTrainingHint].compactMap { $0 }
             // Auf „Heute“ steht nur der erste Zusammenhang. Hier zählt jeder.
@@ -116,6 +117,9 @@ struct KanarienView: View {
         let talk = conversation(asked), history = talk.rounds() + asked.compactMap { CoachRound($0, answer: "Antwort") }
         let onDevice = ([CoachKontext.rules, CoachKontext.text(model.coachValues)] + history.map { "\($0.question.text)\n\($0.answer)" }).joined(separator: "\n")
         let server = MitschreibServer(), host = KanarienWirt(model), engine = ChatEngine(server: server, host: host, runner: model.actions)
+        // Die Vorschläge sollen weder liegen bleiben noch den zweiten Durchgang abkürzen.
+        let changes = model.data.changes
+        defer { model.updateChanges { $0 = changes }; withExtendedLifetime(host) {} }
         for question in asked.compactMap(\.outgoing) { _ = await engine.ask(question, model: .standard) { _ in } }
         let isComplete = server.bodies.count == asked.compactMap(\.outgoing).count + 1
         return [talk.isAnswering ? "Ein Sprachmodell wurde gefragt" : "", onDevice, isComplete ? "" : "Anfragen fehlen \(UUID())"] + server.bodies

@@ -29,7 +29,9 @@ struct ChatTools {
     enum Shown: Sendable { case read(ReadActivity), change(UUID) }
     struct Result: Sendable { let reply: JSONValue; let shown: Shown? }
 
-    let host: any ChatHost, runner: ActionRunner
+    /// Der Wirt besitzt das Gespräch. Eine feste Referenz zurück hielte es bis zum Ende der App im Speicher.
+    unowned let host: any ChatHost
+    let runner: ActionRunner
 
     func run(_ calls: [ToolCall]) async -> [Result] {
         var results: [Result] = [], index = 0
@@ -75,7 +77,7 @@ extension ReadActivity {
         id = UUID(); actionID = call.name; isFailed = reply.isError
         let subject = Self.subject(call), when = Self.period(call.input, context.today)
         title = [subject, when, reply.isError ? "nicht gelesen" : call.name == "search_exercises" ? "gesucht" : "gelesen"].compactMap { $0 }.joined(separator: " ")
-        lines = reply.isError ? [Line(title: nil, text: reply.content["message"]?.text ?? "")] : ReadLabels.lines(reply.content, today: context.today)
+        lines = reply.isError ? [Line(title: nil, text: reply.content["message"]?.text ?? "")] : ReadLabels.lines(reply.content, area: call.name.replacingOccurrences(of: "get_", with: ""), today: context.today)
     }
 
     private static func subject(_ call: ToolCall) -> String {
@@ -115,7 +117,7 @@ enum ReadLabels {
 
     static let names: [String: String] = [
         "active_kcal": "Aktivität", "active_plan": "Plan", "age_years": "Alter", "areas": "Bereiche", "asleep_min": "geschlafen", "avg_hr_bpm": "Puls im Mittel", "awake_min": "wach",
-        "awakenings": "Mal aufgewacht", "bedtime": "eingeschlafen", "best_1rm_kg": "geschätztes Maximum", "biological_age": "biologisches Alter", "blocks": "Übungen", "body": "Biologisches Alter",
+        "awakenings": "aufgewacht", "bedtime": "eingeschlafen", "best_1rm_kg": "geschätztes Maximum", "biological_age": "biologisches Alter", "blocks": "Übungen", "body": "Biologisches Alter",
         "body_fat_pct": "Körperfett", "caffeine_mg": "Koffein", "calculated_on": "berechnet am", "carbs_g": "Kohlenhydrate", "certainty_pct": "Sicherheit", "confidence_pct": "Genauigkeit",
         "core_min": "Kernschlaf", "current_week": "laufende Woche", "date": "Tag", "days_with": "Tage mit", "days_without": "Tage ohne", "debt_min": "Schlafdefizit", "deep_min": "Tiefschlaf",
         "difference": "Unterschied", "distance_km": "Strecke", "done": "erledigt", "efficiency_pct": "Effizienz", "effort": "Anstrengung", "energy_now": "Energie zuletzt", "energy_wake": "Energie beim Aufwachen",
@@ -125,21 +127,29 @@ enum ReadLabels {
         "markers": "Einflüsse", "max_hr_bpm": "höchster Puls", "meals": "Mahlzeiten", "mean": "Mittel", "medium_min": "mittlerer Stress", "minutes": "Dauer", "muscle": "Muskel", "muscles": "Muskeln",
         "name": "Name", "nap_min": "Nickerchen", "need_min": "Bedarf", "next_update": "nächste Berechnung", "not_shared": "eigene Einträge ohne Freigabe", "nutrition": "Ernährung", "outcome": "wirkt auf",
         "parts": "Bestandteile", "phase": "Phase", "plans": "Pläne", "points": "Punkte", "protein_g": "Protein", "recovery": "Erholung", "rem_min": "REM", "reps": "Wiederholungen", "respiratory_rate": "Atemfrequenz",
-        "rest_seconds": "Pause", "resting_hr_bpm": "Ruhepuls", "routines": "Routinen", "salt_g": "Salz", "score": "Score", "seconds": "Halten", "sets": "Sätze", "sets_7d": "Sätze in 7 Tagen", "sleep": "Schlaf",
+        "rest_seconds": "Pause", "resting_hr_bpm": "Ruhepuls", "routines": "Routinen", "salt_g": "Salz", "score": "Wert", "seconds": "Halten", "sets": "Sätze", "sets_7d": "Sätze in 7 Tagen", "sleep": "Schlaf",
         "slot": "Mahlzeit", "spo2_pct": "Sauerstoff", "start": "Beginn", "status": "Stand", "steps": "Schritte", "stress": "Stress", "stress_avg": "Stress im Mittel", "stress_high": "höchster Stress",
         "sugar_g": "Zucker", "tags": "Einträge", "target": "Ziel", "target_high": "Ziel bis", "target_low": "Ziel ab", "time": "Uhrzeit", "title": "Titel", "training": "Training", "unit": "Einheit", "units": "Einheiten",
         "usual": "üblich", "value": "Wert", "vitals": "Vitalwerte", "vo2max": "VO₂max", "wake_time": "aufgewacht", "walking": "Gehen", "warmup_sets": "Aufwärmsätze", "water_ml": "Wasser", "week": "Woche",
         "week_change_years": "Veränderung zur Vorwoche", "weekday": "Wochentag", "weeks": "Wochen", "weight_kg": "Gewicht", "workouts": "Trainings", "wrist_temp_c": "Handgelenktemperatur", "years": "Jahre", "zone_min": "Pulszonen 1 bis 5",
     ]
 
-    static func lines(_ value: JSONValue, today: DayKey) -> [ReadActivity.Line] {
-        let found = rows(value["areas"] ?? value)
+    /// „score“ heißt je Bereich anders.
+    private static let scores = ["sleep": "Schlafwert", "recovery": "Erholung", "load": "Belastung"]
+    /// Das Wichtigste zuerst, alles andere danach nach Namen.
+    private static let first = ["score", "asleep_min", "bedtime", "wake_time", "hrv_ms", "resting_hr_bpm", "steps", "active_kcal", "exercise_min", "stress_avg", "stress_high", "energy_wake", "energy_now",
+                                "kcal", "protein_g", "carbs_g", "fat_g", "weight_kg", "minutes", "distance_km", "avg_hr_bpm", "biological_age", "age_years", "difference"]
+    /// Mehr einfache Angaben stehen nicht in einer Zeile, der Rest wird gezählt.
+    static let mostValues = 4
+
+    static func lines(_ value: JSONValue, area: String? = nil, today: DayKey) -> [ReadActivity.Line] {
+        let found = rows(value["areas"] ?? value, area: area)
         return found.isEmpty ? [.init(title: nil, text: "Dafür gibt es noch keine Werte.")] : found
     }
 
     /// Erst die einfachen Werte eines Objekts in einer Zeile, dann seine Listen und Teile.
-    private static func rows(_ value: JSONValue, title: String? = nil) -> [ReadActivity.Line] {
-        if let items = value.items { return items.flatMap { rows($0, title: title) } }
+    private static func rows(_ value: JSONValue, title: String? = nil, area: String? = nil) -> [ReadActivity.Line] {
+        if let items = value.items { return items.flatMap { rows($0, title: title, area: area) } }
         guard let fields = value.fields else { return [.init(title: title, text: text(value, ""))] }
         let lead = titles.lazy.compactMap { key in fields[key].map { (key, $0) } }.first { $0.0 != "tag_id" || fields["name"] == nil }
         let own = lead.map { key, value in key == "week" ? "Woche \(text(value, key))" : text(value, key) } ?? weekTitle(fields)
@@ -148,16 +158,20 @@ enum ReadLabels {
             guard let value = fields[key] else { continue }
             // Eine reine Hülle wie `days` hat keinen Namen, ihr Inhalt zählt trotzdem.
             guard !technical.contains(key), let name = names[key] else {
-                if value.items?.contains(where: { $0.fields != nil }) == true { parts += rows(value) }
+                if value.items?.contains(where: { $0.fields != nil }) == true { parts += rows(value, area: area) }
                 continue
             }
-            if value.fields != nil || value.items?.contains(where: { $0.fields != nil }) == true { parts += rows(value, title: name) }
-            else if value.items?.isEmpty != true { simple.append("\(name) \(glued(value, key))") }
+            if value.fields != nil || value.items?.contains(where: { $0.fields != nil }) == true { parts += rows(value, title: name, area: key) }
+            else if value.items?.isEmpty != true { simple.append(phrase(key == "score" ? area.flatMap { scores[$0] } ?? name : name, value, key)) }
         }
+        if simple.count > mostValues { simple = simple.prefix(mostValues) + ["\(simple.count - mostValues)\u{00A0}weitere"] }
         let heading = [title, own].compactMap { $0 }.joined(separator: ", ")
         return (simple.isEmpty && own == nil ? [] : [.init(title: heading.isEmpty ? nil : heading, text: simple.joined(separator: "\u{00A0}· "))]) + parts
     }
-    private static func order(_ key: String) -> String { key == "score" ? "0" : key }
+    private static func order(_ key: String) -> String { first.firstIndex(of: key).map { String(format: "0%02d", $0) } ?? key }
+    private static func phrase(_ name: String, _ value: JSONValue, _ key: String) -> String {
+        key == "awakenings" ? "\(text(value, key))-mal\u{00A0}\(name)" : "\(name) \(glued(value, key))"
+    }
     private static func weekTitle(_ fields: [String: JSONValue]) -> String? {
         guard let from = fields["from"], let to = fields["to"], fields["today"] == nil else { return nil }
         return "\(text(from, "")) bis \(text(to, ""))"

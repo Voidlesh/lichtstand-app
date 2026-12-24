@@ -45,6 +45,8 @@ struct EssenSchaetzungView: View {
     @State private var dropped = 0
     @State private var isReviewing = false
     @State private var failure: CoachFehler?
+    /// Klarer Notfall in der Beschreibung. Dann schätzt niemand, und die App antwortet selbst.
+    @State private var urgent: Priority?
     @State private var cameraDenied = false
     @State private var showCamera = false
     @State private var showSettings = false
@@ -110,7 +112,7 @@ struct EssenSchaetzungView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if isReviewing { review } else if isWorking { working } else { entrance }
+        if isReviewing { review } else if let urgent { help(urgent) } else if isWorking { working } else { entrance }
     }
 
     @ViewBuilder private func destination(_ sheet: SchaetzBlatt) -> some View {
@@ -136,6 +138,23 @@ struct EssenSchaetzungView: View {
         items.append(EstimatedFood(food: food, grams: grams, source: .own))
         failure = nil; isReviewing = true
     }
+
+    // MARK: Notfall
+
+    private func help(_ priority: Priority) -> some View {
+        let answer = RegelCoach.answer(priority).text
+        return page {
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                Notrufblock(note: nil, calls: HelpLine.offered(note: nil, ownAnswer: answer))
+                AntwortText(answer)
+                Button { urgent = nil } label: { Text("Beschreibung ändern").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text) }.buttonStyle(TextButtonStyle(alignment: .leading))
+                Button(action: addByHand) { Text("Von Hand eintragen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text) }.buttonStyle(TextButtonStyle(alignment: .leading))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func addByHand() { urgent = nil; isReviewing = true; sheet = .search }
 
     // MARK: Eingabe
 
@@ -191,11 +210,15 @@ struct EssenSchaetzungView: View {
             .listRowBackground(Theme.card)
             photoSection
             Section {
-                Button("Schätzen", systemImage: "sparkles") { start() }
-                    .buttonStyle(.main(Theme.food))
-                    .disabled(trimmed.isEmpty && photo == nil)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
+                if isPaused {
+                    Button("Schätzen", systemImage: "sparkles") { start() }.disabled(trimmed.isEmpty && photo == nil).formularZeile()
+                } else {
+                    Button("Schätzen", systemImage: "sparkles") { start() }
+                        .buttonStyle(.main(Theme.food))
+                        .disabled(trimmed.isEmpty && photo == nil)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
             } footer: {
                 Text(provider == .claude
                     ? "Claude schätzt über unseren Server. Du prüfst das Ergebnis, bevor etwas eingetragen wird."
@@ -206,7 +229,10 @@ struct EssenSchaetzungView: View {
         .lichtForm(Theme.food)
     }
 
-    private func failureSection(_ failure: CoachFehler) -> some View {
+    /// Kontingent leer oder Pause: Ein neuer Versuch bringt jetzt nichts, von Hand geht es weiter.
+    private var isPaused: Bool { failure?.code.map { [.quotaUsed, .aiOff, .budgetUsed].contains($0) } ?? false }
+
+    @ViewBuilder private func failureSection(_ failure: CoachFehler) -> some View {
         Section {
             Label(failure.message, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.text)
             ForEach(failure.remedies.indices, id: \.self) { index in
@@ -217,9 +243,12 @@ struct EssenSchaetzungView: View {
                 case .newChat, .withoutClaude: EmptyView()
                 }
             }
-            Button("Von Hand eintragen") { isReviewing = true; sheet = .search }.formularZeile()
+            if !isPaused { Button("Von Hand eintragen", action: addByHand).formularZeile() }
         }
         .listRowBackground(Theme.card)
+        if isPaused {
+            Section { Button("Von Hand eintragen", action: addByHand).buttonStyle(.main(Theme.food)).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+        }
     }
 
     /// Fotos wertet nur Claude aus. Ist es nicht gewählt, steht davon nichts da.
@@ -291,8 +320,11 @@ struct EssenSchaetzungView: View {
         .pageBackground(Theme.food, strength: 0.14)
     }
 
+    /// Der einzige Weg zu einer Schätzung: erst die Notfallprüfung, dann das Modell, auch das auf dem iPhone.
     private func start() {
         failure = nil
+        urgent = QuestionTopic.mealPriority(trimmed)
+        guard urgent == nil else { return }
         request = SchaetzAnfrage(text: trimmed, jpeg: provider == .claude ? photo?.jpeg : nil)
     }
 

@@ -68,9 +68,15 @@ public enum EstimateCheck {
         // Ballaststoffe und Zuckeralkohole liefern weniger Energie, deshalb darf die Angabe deutlich unter der Summe liegen.
         let energy = 4 * item.protein + 4 * item.carbs + 9 * item.fat
         guard item.kcal >= 0.5 * energy - 20 else { return nil }
-        func part(_ value: Double?, atMost limit: Double) -> Double { value.flatMap { $0.isFinite && $0 >= 0 && $0 <= limit ? $0 : nil } ?? 0 }
-        return Nutrients(kcal: item.kcal, protein: item.protein, carbs: item.carbs, fat: item.fat, fiber: part(item.fiber, atMost: 60),
-                         sugar: part(item.sugar, atMost: item.carbs), saturatedFat: part(item.saturatedFat, atMost: item.fat), salt: part(item.salt, atMost: 100))
+        var gaps: [Nutrients.Extra] = []
+        func part(_ extra: Nutrients.Extra, _ value: Double?, atMost limit: Double) -> Double {
+            if let value, value.isFinite, value >= 0, value <= limit { return value }
+            gaps.append(extra)
+            return 0
+        }
+        let fiber = part(.fiber, item.fiber, atMost: 60), sugar = part(.sugar, item.sugar, atMost: item.carbs)
+        let saturated = part(.saturatedFat, item.saturatedFat, atMost: item.fat), salt = part(.salt, item.salt, atMost: 100)
+        return Nutrients(kcal: item.kcal, protein: item.protein, carbs: item.carbs, fat: item.fat, fiber: fiber, sugar: sugar, saturatedFat: saturated, salt: salt, gaps: gaps)
     }
 
     /// Gleicher Name ergibt gleiche Kennung, damit sich wiederholte Schätzungen in der Liste ersetzen.

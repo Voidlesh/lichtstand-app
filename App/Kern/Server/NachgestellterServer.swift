@@ -12,7 +12,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     enum Fall: String {
         case abgerissen, ueberlastet, zeitlimit, offline
         case text, werkzeug, eintragen, mahlzeit, plan, aenderung, routine
-        case ablehnung, abgeschnitten, schema, kontingent, pause, veraltet, zulang, verlauf, abgelaufen, gesperrt, haengt
+        case ablehnung, abgeschnitten, schema, kontingent, pause, veraltet, zulang, eintragZulang, verlauf, abgelaufen, gesperrt, haengt
         case loeschenOffline, falscherCode
         var isOnce: Bool { [.abgerissen, .ueberlastet, .zeitlimit, .offline].contains(self) }
     }
@@ -115,6 +115,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .pause: await refuse(503, "ai_off")
         case .veraltet: await refuse(409, "app_outdated")
         case .gesperrt: await refuse(403, "blocked")
+        // Erst ein Eintrag, dann ist das Gespräch zu Ende. Danach antwortet ein neues ganz normal.
+        case .eintragZulang where !results.isEmpty: await refuse(413, "conversation_too_long")
         case .zulang where messages.count > 1: await refuse(413, "conversation_too_long")
         case .verlauf where messages.count > 1: await refuse(400, "invalid_request")
         case .zeitlimit: await stream([Strom.text(0, isMeal ? "{\"isFood\":" : "Dein Schlaf war")] + [Strom.event("lichtstand", ["type": "error", "code": "timeout"])])
@@ -125,7 +127,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .schema: await stream(Strom.answer([Strom.text(0, isMeal ? "{" : "Ich trage")], "schema_enforcement_failed"))
         default:
             if isMeal { await stream(Strom.answer([Strom.text(0, Self.meal.json)], "end_turn")); return }
-            if results.isEmpty, messages.count < 3, let calls = Self.calls(fall) { await stream(Strom.answer([Strom.thinking(0)] + calls.enumerated().map { Strom.tool($0 + 1, "t\($0)", $1.0, $1.1) }, "tool_use")); return }
+            if results.isEmpty, messages.count < 3, fall != .eintragZulang || number == 1, let calls = Self.calls(fall) { await stream(Strom.answer([Strom.thinking(0)] + calls.enumerated().map { Strom.tool($0 + 1, "t\($0)", $1.0, $1.1) }, "tool_use")); return }
             if fall == .aenderung, results.count == 1, messages.count == 3, let plan = Self.planChange(results[0]) { await stream(Strom.answer([Strom.tool(0, "p1", "change_plan", plan)], "tool_use")); return }
             await stream(Strom.answer([Strom.thinking(0), Strom.text(1, messages.count > 3 && fall != .aenderung ? "Gern geschehen." : Self.closing(fall))], "end_turn"))
         }
@@ -136,6 +138,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         switch fall {
         case .werkzeug: return [("get_sleep", fortnight), ("get_recovery", fortnight)]
         case .eintragen: return [("log_drink", ["kind": "water", "amount": 300]), ("set_journal_entry", ["tag_id": "mood", "date": .string(today.description), "value": 4])]
+        case .eintragZulang: return [("log_drink", ["kind": "water", "amount": 300])]
         case .mahlzeit:
             func food(_ name: String, _ grams: Double, _ kcal: Double, _ protein: Double, _ carbs: Double, _ fat: Double) -> JSONValue {
                 ["name": .string(name), "grams": .number(grams), "kcal": .number(kcal), "protein": .number(protein), "carbs": .number(carbs), "fat": .number(fat)]
@@ -186,16 +189,19 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
 
     // MARK: Für die Kanarienprobe
 
-    /// Ruft jede Leseaktion des Assistenten auf, wo es geht über den letzten Monat.
-    static let everyRead: String = {
-        let month: JSONValue = ["from": .string(DayKey.today.adding(-30).description), "to": .string(DayKey.today.description)]
-        let reads = ActionCatalog.all.filter { $0.kind == .read && $0.channels.contains(.assistant) }
-        let calls = reads.enumerated().map { index, spec in
+    /// Ruft jede Leseaktion des Assistenten auf, wo es geht über einen Monat in Tagen und über den längsten Zeitraum in Wochen. Dazu
+    /// Vorschläge, die warten und an den Daten nichts ändern, und zwei Aufrufe, die scheitern: Auch deren Antworten gehen hinaus.
+    static let everyCall: String = {
+        func period(_ days: Int) -> JSONValue { ["from": .string(DayKey.today.adding(1 - days).description), "to": .string(DayKey.today.description)] }
+        var calls: [(String, JSONValue)] = []
+        for spec in ActionCatalog.all where spec.kind == .read && spec.channels.contains(.assistant) {
             var hasPeriod = false
             if case .object(let fields) = spec.schema { hasPeriod = fields.contains { $0.name == "from" } }
-            return Strom.tool(index, "t\(index)", spec.id, hasPeriod ? month : [:])
+            calls += hasPeriod ? [(spec.id, period(31)), (spec.id, period(ActionLimits.longestPeriod))] : [(spec.id, [:])]
         }
-        return Strom.answer(calls, "tool_use").joined()
+        calls += (Self.calls(.mahlzeit) ?? []) + (Self.calls(.plan) ?? [])
+        calls += [("get_sleep", period(ActionLimits.longestPeriod + 1)), ("change_plan", ["plan_id": "00000000", "edits": [["type": "add_week"]]])]
+        return Strom.answer(calls.enumerated().map { Strom.tool($0, "t\($0)", $1.0, $1.1) }, "tool_use").joined()
     }()
     static let short = Strom.answer([Strom.text(0, "Antwort")], "end_turn").joined()
 

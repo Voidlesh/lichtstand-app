@@ -237,8 +237,7 @@ extension RegelCoach {
         rows.append("• Protein: \(n(eaten.protein)) von \(n(goal.protein)) g")
         rows.append("• Kohlenhydrate: \(n(eaten.carbs)) von \(n(goal.carbs)) g")
         rows.append("• Fett: \(n(eaten.fat)) von \(n(goal.fat)) g")
-        // Genau 0 heißt: in keinem Lebensmittel angegeben.
-        if eaten.fiber > 0 { rows.append("• Ballaststoffe: \(n(eaten.fiber)) von \(n(goal.fiber)) g") }
+        if eaten.known(\.fiber) != nil { rows.append("• Ballaststoffe: \(eaten.amount(\.fiber)) von \(n(goal.fiber)) g") }
         var lines = ["Dein Essen für \(name(day)):\n" + rows.joined(separator: "\n")]
         let left = whole(goal.protein) - whole(eaten.protein)
         if day == .today { lines.append(left > 0 ? "Bis zu deinem Proteinziel fehlen noch \(left) g." : "Dein Proteinziel hast du erreicht.") }

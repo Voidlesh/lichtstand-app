@@ -123,7 +123,7 @@ final class AppModel {
         guard userData.own.settings.coach == .claude, server.access == .none else { return }
         // Bis Fassung 1.0 fragte die App mit dem eigenen Schlüssel des Nutzers.
         changeUserData { $0.change(\.settings) { $0.coach = .rules } }
-        notice = "Lichtstand antwortet wieder ohne Sprachmodell. Ändern kannst du das in den Einstellungen unter „Assistent“."
+        notice = "Dein eigener API-Schlüssel wird nicht mehr benutzt, deshalb antwortet Lichtstand wieder ohne Sprachmodell. Ändern kannst du das in den Einstellungen unter „Assistent“."
     }
 
     /// Wartet, bis nach der letzten Eingabe fertig gerechnet ist.
