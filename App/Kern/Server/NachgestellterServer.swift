@@ -200,7 +200,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             let inputs: [JSONValue] = hasPeriod ? [period(31), period(ActionLimits.longestPeriod)] : [[:]]
             for input in inputs { calls.append((spec.id, input)) }
         }
-        calls += (Self.calls(.mahlzeit) ?? []) + (Self.calls(.plan) ?? [])
+        calls += (NachgestellterServer.calls(.mahlzeit) ?? []) + (NachgestellterServer.calls(.plan) ?? [])
         let unknownPlan: JSONValue = ["plan_id": "00000000", "edits": [["type": "add_week"]]]
         calls.append(("get_sleep", period(ActionLimits.longestPeriod + 1)))
         calls.append(("change_plan", unknownPlan))
