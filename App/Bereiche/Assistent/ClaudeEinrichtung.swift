@@ -54,7 +54,7 @@ struct ClaudeEinrichtung: View {
             list("Das geht hinaus", SharedWithClaude.allCases.map(\.text), "arrow.up.right", Theme.accent)
             Divider().overlay(Theme.line)
             list("Das geht nie hinaus", Self.kept, "lock.fill", Theme.textSoft)
-            Text("Außer du schreibst es selbst in eine Frage oder es ist auf einem Foto.").font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+            Text("Außer du schreibst es selbst in eine Frage oder es ist auf einem Foto.").font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
         .glassCard(padding: Theme.Space.xl)
         VStack(alignment: .leading, spacing: Theme.Space.m) {
@@ -78,8 +78,8 @@ struct ClaudeEinrichtung: View {
             ForEach(items, id: \.self) { item in
                 HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
                     Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(color).frame(width: 18).accessibilityHidden(true)
-                    // An jedem Text: Nur außen am Stapel fehlte in sehr großer Schrift die letzte Zeile.
-                    Text(item).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                    // Breite direkt am Text: Sonst misst er in voller Breite, wird in einer knapperen gezeichnet und verliert die letzte Zeile.
+                    Text(item).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }

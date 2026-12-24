@@ -21,7 +21,7 @@ struct Aktionszeile: View {
             Aktionssymbol(record: record)
             VStack(alignment: .leading, spacing: 2) {
                 Text(record.displaySummary).font(.subheadline.weight(.semibold)).foregroundStyle(isPast ? Theme.textSoft : Theme.text)
-                    .fixedSize(horizontal: false, vertical: true).padding(.top, 2)
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Theme.Space.m) { origin; Spacer(minLength: 0); openButton; undoButton }.padding(.vertical, undoInset)
                     VStack(alignment: .leading, spacing: 0) { origin; HStack(spacing: Theme.Space.l) { openButton; undoButton } }

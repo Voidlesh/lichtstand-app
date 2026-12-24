@@ -538,7 +538,7 @@ private struct Lesezeile: View {
                     ForEach(activity.lines.indices, id: \.self) { index in
                         VStack(alignment: .leading, spacing: 1) {
                             if let title = activity.lines[index].title { Text(title).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text) }
-                            Text(activity.lines[index].text).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                            Text(activity.lines[index].text).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .accessibilityElement(children: .combine)
                     }
