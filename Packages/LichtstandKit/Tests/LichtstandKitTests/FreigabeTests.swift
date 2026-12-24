@@ -278,7 +278,7 @@ import Testing
             case .signUp: #expect(ServerCall.signUp(try #require(InviteCode("ABCDEFGH23"))).content == ["data": ["invite": "ABCDEFGH23"]])
             case .refresh: #expect(ServerCall.refresh("r").content == ["refresh_token": "r"])
             case .putArea: // Alle Bereiche im Wortlaut, samt dem Kennzeichen für den Vergleich.
-                let marked = marked()
+                let other = marked()
                 for area in ShareArea.allCases {
                     let old = AreaExport.data(area, in: clean.read), new = AreaExport.data(area, in: other.read)
                     #expect(ServerCall.putArea(area, old, sharing: 3) == ServerCall.putArea(area, new, sharing: 3) && SyncState.mark(old) == SyncState.mark(new), "\(area)")
