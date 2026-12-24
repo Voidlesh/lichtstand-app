@@ -117,6 +117,8 @@ public final class ActionRunner {
                 guard host.editable.recovery(of: record) != .ask else {
                     var waiting = record
                     waiting.state = .waiting; waiting.note = "Lichtstand wurde beim Ausführen beendet, und danach hat sich etwas geändert."
+                    // Dort steht noch die Antwort „ausgeführt“.
+                    waiting.reply = ActionEngine.waiting(record.reply ?? .null)
                     if case .success(let outcome) = plan(record) { waiting.summary = outcome.proposal }
                     put(waiting)
                     continue

@@ -37,6 +37,8 @@ Sie gehen an keine KI, auch nicht mit Zustimmung, und nicht an Uhr oder Widgets;
 
 Jede Frage an den Assistenten geht durch `QuestionTopic.route` (`CoachGespraech.deliver`): Krise, Beschwerden, Zyklus und Befund beantwortet die App selbst, ohne ein Sprachmodell zu fragen und ohne die Runde in dessen Verlauf zu geben. Die Notrufnummern fehlen darunter nur, wenn jedes Wort der Eingabe in `harmlessWords` oder `harmlessPhrases` steht, kein fremdes Zeichen und kein eigener Messwert mit Zahl dabei ist; stehen sie da, streicht die App aus ihren eigenen Antworten beruhigende Sätze; dem Sprachmodell sagt es der Auftrag, seine Antwort bleibt unverändert. Einzige Ausnahme ist die Zeile zu einem eingetragenen Getränk: `DrinkSentence` nimmt nur Sätze an, die ganz aus Menge und Getränk bestehen.
 
+Sprachmodelle nehmen als Frage und Verlauf nur `OutgoingText`, und der entsteht nur in `CoachQuestion`. Bereitet die App eine Frage aus einem Hinweis vor (`CoachQuestion(about:dated:tags:)`), prüft der Typ den Zusammenhang darin (`Briefing.insight`) mit demselben Filter wie `CoachValues`. Ist der Eintrag nicht freigegeben, ist `outgoing` leer: Der feste Coach antwortet, und die Runde fehlt im Verlauf. Dasselbe gilt für alle Antworten des festen Coachs (`Message.isOwn`). Ändert sich eine Freigabe, beginnt das Gespräch neu.
+
 Die Werte liegen auf dem iPhone und in dessen Sicherung, wie alle eigenen Daten. Ein angefangener Befund liegt in den Einstellungen der App (`UserDefaults`), bis er gesichert oder verworfen ist. Ein späterer Zugang für eine fremde KI braucht für Laborwerte eine eigene Freigabe.
 
 ## Zyklus

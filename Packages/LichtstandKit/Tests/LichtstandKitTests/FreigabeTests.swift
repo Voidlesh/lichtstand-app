@@ -91,6 +91,40 @@ import Testing
         #expect(Set(coach.insights.map(\.tagID)) == Set(world.read.journal.readable(in: .assistant).insights.map(\.tagID)))
     }
 
+    /// Ein Hinweis aus nicht freigegebenen Einträgen: Die Rückfrage dazu geht an kein Sprachmodell, auch später im Verlauf nicht.
+    @Test func rueckfragenZuHinweisenBleibenHier() throws {
+        func tag(_ name: String, isShared: Bool = false) -> JournalTag { JournalTag(id: "custom-" + UUID().uuidString, name: name, symbol: "book", isCustom: true, isShared: isShared) }
+        let symptoms = try ["illness", "pain"].map { id in try #require(DefaultTags.all.first { $0.id == id }) }, alcohol = try #require(DefaultTags.all.first { $0.id == "alcohol" })
+        let cases: [(tag: JournalTag, leaves: Bool)] = [(tag("Zwirbelkur"), false), (tag("Insulin"), false), (tag("Periode", isShared: true), false), (tag("Lesen", isShared: true), true), (alcohol, true)]
+            + symptoms.map { ($0, false) }
+        for (tag, leaves) in cases {
+            var world = world
+            world.own.tags.removeAll { $0.id == tag.id }
+            world.own.tags.append(tag)
+            let nights = world.output.days.compactMap { day, report in report.sleep.map { (day: day, score: $0.score) } }.filter { $0.day > lastDay.adding(-80) }
+            let middle = nights.map(\.score).sorted()[nights.count / 2]
+            world.own.journal = nights.map { JournalEntry(day: $0.day.adding(-1), tagID: tag.id, value: $0.score < middle ? 1 : 0) }
+            world.compute()
+            let briefings = world.output.days.values.flatMap(\.briefings) + world.output.insights.map { Briefing.journal($0, on: lastDay, at: world.now) }
+            #expect(briefings.contains { $0.topic == .journal && $0.text.contains("„\(tag.name)“") }, "\(tag.name) kommt in keinem Hinweis vor")
+            var found = 0
+            for briefing in briefings {
+                let question = CoachQuestion(about: briefing, dated: "Mo., 15.06.", tags: world.own.tags), names = briefing.text.contains("„\(tag.name)“")
+                if names { found += 1 }
+                #expect((question.outgoing != nil) == (leaves || !names) && (CoachRound(question, answer: "Antwort") != nil) == (leaves || !names), "\(briefing.text)")
+                #expect(question.text.contains(briefing.text) && question.outgoing.map { $0.text == question.text } ?? true)
+            }
+            #expect(found > 0)
+            // Freigabe entzogen, umbenannt oder Herkunft unbekannt: Der Satz bleibt ebenfalls hier.
+            let hint = try #require(briefings.last { $0.topic == .journal })
+            var renamed = world.own.tags, unknown = hint
+            renamed[renamed.count - 1].name = "Etwas anderes"; renamed[renamed.count - 1].isShared = false
+            unknown.insight = nil
+            #expect(CoachQuestion(about: hint, tags: renamed).outgoing == nil && CoachQuestion(about: hint, tags: []).outgoing == nil)
+            #expect(CoachQuestion(about: unknown, tags: world.own.tags).outgoing == nil)
+        }
+    }
+
     /// Ändernde Aktionen, ihre Fehler und die Zeilen im Verlauf hängen nicht an geschützten Werten.
     @Test func kanarieBeimAendern() throws {
         let marked = marked(), id = UUID(), today: JSONValue = .string(lastDay.description)
@@ -375,7 +409,8 @@ import Testing
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let first = folder.appendingPathComponent("anfrage-erste-frage.json"), next = folder.appendingPathComponent("anfrage-nach-werkzeug.json")
         if !FileManager.default.fileExists(atPath: first.path) {
-            let opening: JSONValue = ["role": "user", "content": .array(ChatOpening.blocks("Wie habe ich diese Woche geschlafen?", in: world.read))]
+            let question = try #require(CoachQuestion(typed: "Wie habe ich diese Woche geschlafen?").outgoing)
+            let opening: JSONValue = ["role": "user", "content": .array(ChatOpening.blocks(question, in: world.read))]
             let request: JSONValue = ["kind": "chat", "contract": .number(Double(ActionCatalog.contract)), "model": "standard", "persona": "calm", "messages": [opening]]
             try (request.encoded(pretty: true) + Data("\n".utf8)).write(to: first)
             // Dasselbe Gespräch eine Runde später.

@@ -150,6 +150,17 @@ private final class FakeApp: ActionHost {
         #expect(app.editable.plans.map(\.status) == [.active, .paused] && app.editable.plans[1].doneUnits == [matched])
     }
 
+    /// Der Start eines Plans wird zurückgenommen: Er hält dadurch an, für seine erkannten Einheiten gilt dasselbe.
+    @Test func zurueckgenommenerStartBehaeltErkannteEinheiten() async throws {
+        let app = FakeApp()
+        app.world.own.plans[0].status = .paused
+        let id = app.world.own.plans[0].id, matched = app.world.own.plans[0].weeks[1][0].id, done = app.world.own.plans[0].doneUnits
+        let record = try await finished("set_plan_status", ["plan_id": .string(id.uuidString), "status": "active"], app)
+        app.allCompletedUnits = done.union([matched])
+        guard case .done = await app.actions.undo(record.id) else { Issue.record("Rückgängig scheitert"); return }
+        #expect(app.editable.plans[0].status == .paused && app.editable.plans[0].doneUnits == done.union([matched]))
+    }
+
     // MARK: Zustimmung
 
     /// Eine KI nimmt Mahlzeiten, Pläne und vorhandene Routinen nie ohne Zustimmung zurück. Der Knopf des Nutzers wirkt sofort.
@@ -178,6 +189,37 @@ private final class FakeApp: ActionHost {
             guard case .done = await own.actions.undo(mine.id) else { Issue.record("\(call.id): Der Knopf wirkt nicht sofort"); continue }
             #expect(own.editable == before, "\(call.id)")
         }
+    }
+
+    /// Freigabe entzogen: Eine KI nimmt ihren Eintrag nur noch mit Zustimmung zurück, und die Antwort verrät nicht, was seitdem geschah.
+    @Test func ruecknahmeOhneFreigabeWartet() async throws {
+        var replies: [JSONValue?] = []
+        for (value, isAnswered) in [(1.0, false), (1.0, true), (0.0, false)] {
+            var world = planWorld()
+            let id = "custom-" + UUID().uuidString
+            world.own.tags.append(JournalTag(id: id, name: "Lesen", symbol: "book", isCustom: true, isShared: true))
+            world.own.journal = [JournalEntry(day: lastDay, tagID: id, value: 1)]
+            let app = FakeApp(world)
+            // Beim dritten Mal hat die KI den Eintrag geleert.
+            let arguments: JSONValue = value == 0 ? ["tag_id": .string(id), "date": today, "value": .null] : ["tag_id": .string(id), "date": today, "value": 0]
+            let record = try await finished("set_journal_entry", arguments, app)
+            app.world.own.tags[app.world.own.tags.count - 1].isShared = false
+            if isAnswered { app.world.own.journal[0].value = 1 }
+            let before = app.editable
+            guard case .waiting(let undo) = await app.actions.run("undo_change", ["change_id": .string(record.id.uuidString)], from: .assistant) else { Issue.record("wirkt sofort"); continue }
+            #expect(app.editable == before && app.state(record.id) == .applied)
+            replies.append(undo.reply)
+        }
+        #expect(replies.count == 3 && Set(replies.map { $0?.string }).count == 1)
+    }
+
+    /// Die Karte einer wartenden Rücknahme weiß, ob eigene Änderungen verloren gehen.
+    @Test func karteWarntVorVerlust() async throws {
+        let app = FakeApp(), record = try await finished("log_meal", meal, app)
+        guard case .waiting(let undo) = await app.actions.run("undo_change", ["change_id": .string(record.id.uuidString)], from: .assistant) else { Issue.record("wartet nicht"); return }
+        #expect(try app.actions.preview(undo).get().needsConfirmation == false)
+        app.world.own.meals[0].grams = 10
+        #expect(try app.actions.preview(undo).get().needsConfirmation)
     }
 
     /// Ändert der Nutzer genau während des Sicherns etwas, überschreibt eine Rücknahme das nicht ungefragt.
@@ -238,6 +280,18 @@ private final class FakeApp: ActionHost {
         app.isFullyLoaded = true; app.mayWrite = false
         await app.actions.recover()
         #expect(app.state(record.id) == .applied && app.editable.meals.count == 2 && app.changes[0].mealsInHealth?.count == 2)
+    }
+
+    /// Nach dem Abbruch hat der Nutzer etwas geändert: Die Zeile wartet, und eine Wiederholung liest nicht „ausgeführt“.
+    @Test func wartendeZeileSagtNieAusgefuehrt() async throws {
+        let app = FakeApp()
+        var record = try await finished("set_journal_entry", ["tag_id": "sauna", "date": today, "value": 1], app)
+        #expect(record.reply?["change_id"] != nil)
+        record.state = .running; record.arguments = ["tag_id": "sauna", "date": today, "value": 1]
+        app.world.own.changes = [record]; app.world.own.journal[0].value = 0
+        await app.actions.recover()
+        #expect(app.state(record.id) == .waiting && app.changes[0].reply == ["state": "shown_to_user"])
+        #expect(await app.actions.run("set_journal_entry", ["tag_id": "sauna", "date": today, "value": 1], from: .assistant, callID: record.id) == .waiting(app.changes[0]))
     }
 
     @Test func trainingZurSelbenZeitGibtEinenHinweis() async throws {

@@ -26,7 +26,9 @@ struct PlanVorschlag: View {
             if let note = record.note { hint(note) }
             if let review { VStack(alignment: .leading, spacing: 0) { ForEach(review.changes) { row($0, isOn: !left.contains($0.id)) } } }
             switch preview {
-            case .success(let outcome): ForEach(consequences(outcome), id: \.self) { Text($0).font(.subheadline).foregroundStyle(Theme.textSoft) }
+            case .success(let outcome):
+                if record.target != nil, outcome.needsConfirmation { hint("Du hast das danach selbst geändert. Beim Übernehmen geht das verloren.") }
+                ForEach(consequences(outcome), id: \.self) { Text($0).font(.subheadline).foregroundStyle(Theme.textSoft) }
             case .failure(let failure): if review.map({ left.count < $0.changes.count }) ?? true { hint(failure.text) }
             }
             if let problem { hint(problem) }

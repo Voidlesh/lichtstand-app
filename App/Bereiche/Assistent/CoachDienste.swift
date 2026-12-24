@@ -1,5 +1,6 @@
 import Foundation
 import FoundationModels
+import LichtstandAktionen
 import LichtstandKit
 
 struct CoachFehler: LocalizedError, Equatable {
@@ -13,8 +14,6 @@ struct CoachFehler: LocalizedError, Equatable {
     static let missingConsent = CoachFehler(message: "Du hast der Übertragung an Anthropic noch nicht zugestimmt.", remedy: .none)
     static let declined = CoachFehler(message: "Das Modell hat diese Frage abgelehnt. Formuliere sie anders.", remedy: .none)
 }
-
-struct CoachRunde: Sendable { let question: String, answer: String }
 
 // MARK: Auf dem Gerät
 
@@ -37,7 +36,7 @@ enum GeraeteCoach {
         }
     }
 
-    static func answer(_ question: String, context: String, history: [CoachRunde], onText: (String) -> Void) async throws {
+    static func answer(_ question: OutgoingText, context: String, history: [CoachRound], onText: (String) -> Void) async throws {
         if let reason = unavailableReason { throw CoachFehler(message: reason, remedy: .settings) }
         do {
             try await run(question, context: context, history: Array(history.suffix(2)), onText: onText)
@@ -47,13 +46,13 @@ enum GeraeteCoach {
         } catch { throw readable(error) }
     }
 
-    private static func run(_ question: String, context: String, history: [CoachRunde], onText: (String) -> Void) async throws {
+    private static func run(_ question: OutgoingText, context: String, history: [CoachRound], onText: (String) -> Void) async throws {
         var instructions = CoachKontext.rules + "\n\nWerte:\n" + context
         if !history.isEmpty {
-            instructions += "\n\nBisheriges Gespräch:\n" + history.map { "Frage: \($0.question.prefix(300))\nAntwort: \($0.answer.prefix(500))" }.joined(separator: "\n")
+            instructions += "\n\nBisheriges Gespräch:\n" + history.map { "Frage: \($0.question.text.prefix(300))\nAntwort: \($0.answer.prefix(500))" }.joined(separator: "\n")
         }
         let session = LanguageModelSession(instructions: instructions)
-        for try await snapshot in session.streamResponse(to: question) {
+        for try await snapshot in session.streamResponse(to: question.text) {
             try Task.checkCancellation()
             onText(snapshot.content)
         }
@@ -122,7 +121,7 @@ enum ClaudeCoach {
     }
 
     @MainActor
-    static func answer(_ question: String, context: String, history: [CoachRunde], model: ClaudeModell, onText: (String) -> Void) async throws {
+    static func answer(_ question: OutgoingText, context: String, history: [CoachRound], model: ClaudeModell, onText: (String) -> Void) async throws {
         guard hasConsent else { throw CoachFehler.missingConsent }
         guard let key = SchluesselTresor.read() else { throw CoachFehler.missingKey }
         do {
@@ -130,13 +129,13 @@ enum ClaudeCoach {
         } catch { throw readable(error) }
     }
 
-    static func body(_ question: String, context: String, history: [CoachRunde], model: ClaudeModell, key: String) throws -> URLRequest {
+    static func body(_ question: OutgoingText, context: String, history: [CoachRound], model: ClaudeModell, key: String) throws -> URLRequest {
         var messages: [[String: Any]] = []
         for round in history {
-            messages.append(["role": "user", "content": round.question])
+            messages.append(["role": "user", "content": round.question.text])
             messages.append(["role": "assistant", "content": round.answer])
         }
-        messages.append(["role": "user", "content": question])
+        messages.append(["role": "user", "content": question.text])
         let payload: [String: Any] = [
             "model": model.id, "max_tokens": 16_000, "stream": true,
             "thinking": ["type": "adaptive"], "output_config": ["effort": "medium"],

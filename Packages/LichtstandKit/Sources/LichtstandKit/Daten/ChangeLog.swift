@@ -211,6 +211,8 @@ public struct EditableData: Sendable, Equatable {
                 let now = plans.first { $0.id == (after ?? before)?.id }
                 var target = after
                 if let now { target?.markDone(now.doneUnits.subtracting(before?.doneUnits ?? [])) }
+                // Hält der Plan dadurch selbst an, gilt dasselbe wie bei `save`.
+                if now?.status == .active, target?.status != .active { target?.markDone(completed) }
                 return .plan(before: now, after: target)
             }
         }

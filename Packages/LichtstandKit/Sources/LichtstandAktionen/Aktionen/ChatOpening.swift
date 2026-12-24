@@ -3,12 +3,12 @@ import LichtstandKit
 
 /// Die erste Nachricht eines Gesprächs. Jeder Teil ist ein eigener `text`-Block: der Stand, die Übersicht als JSON, zuletzt immer die Frage.
 public enum ChatOpening {
-    public static func blocks(_ question: String, in context: ReadContext) -> [JSONValue] {
+    public static func blocks(_ question: OutgoingText, in context: ReadContext) -> [JSONValue] {
         var texts = [stamp(context)]
         if case .success(let overview) = ActionReader.run("get_overview", [:], channel: .assistant, in: context) {
             texts.append(String(decoding: overview.encoded(), as: UTF8.self))
         }
-        return (texts + [question]).map { ["type": "text", "text": .string($0)] }
+        return (texts + [question.text]).map { ["type": "text", "text": .string($0)] }
     }
 
     /// „[Stand: Mittwoch, 17.06.2026, 14:38 Uhr]“

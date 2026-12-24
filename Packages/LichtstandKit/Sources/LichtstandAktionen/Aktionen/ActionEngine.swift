@@ -246,7 +246,9 @@ public enum ActionEngine {
         let needsConsent = record.edits.contains { edit in
             switch edit { case .meal, .plan, .routine(before: .some, _): true; case .journal, .drink, .workout, .routine: false }
         }
-        return result(undo.summary(record), undo.edits(record), proposal: undo.proposal(record), confirm: needsConsent || undo.data.isChanged(since: record), target: record.id, in: context)
+        // Ohne Freigabe sieht `context` den Eintrag als leer. Ob die Person ihn seitdem geändert hat, darf die Antwort auch nicht verraten.
+        let isHidden = record.edits.contains { edit in if case .journal(_, let tagID, _, _) = edit { !context.tags.contains { $0.id == tagID } } else { false } }
+        return result(undo.summary(record), undo.edits(record), proposal: undo.proposal(record), confirm: needsConsent || isHidden || undo.data.isChanged(since: record), target: record.id, in: context)
     }
 
     /// Für den Knopf des Nutzers: jede Quelle, der ganze Stand, und eine Rückfrage nur nach eigenen Änderungen. Eine Antwort nach außen gibt es nicht.

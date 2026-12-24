@@ -3,7 +3,7 @@ import LichtstandAktionen
 import LichtstandKit
 import Observation
 
-/// Ein Gespräch mit dem Assistenten. Lebt nur im Arbeitsspeicher und endet mit Tag, Anbieter oder Datenquelle.
+/// Ein Gespräch mit dem Assistenten. Lebt nur im Arbeitsspeicher und endet mit Tag, Anbieter, Datenquelle oder Freigabe.
 @MainActor @Observable
 final class CoachGespraech {
     static let shared = CoachGespraech()
@@ -14,6 +14,8 @@ final class CoachGespraech {
         let id = UUID()
         let role: Role
         var text: String
+        /// Bei `user`: die Frage samt der Angabe, ob sie das iPhone verlassen darf.
+        var question: CoachQuestion?
         var state: State = .done
         /// Fragen zum Antippen, wenn die Regeln keine Antwort hatten.
         var suggestions: [CoachFrage] = []
@@ -21,7 +23,7 @@ final class CoachGespraech {
         var note: String?
         /// Zeile im Verlauf, wenn die Antwort etwas eingetragen hat. Statt des Textes steht dann diese Zeile da.
         var change: UUID?
-        /// Vorrangfall: von der App beantwortet und nie Teil des Verlaufs für ein Sprachmodell.
+        /// Von der App beantwortet und nie Teil des Verlaufs für ein Sprachmodell.
         var isOwn = false
     }
 
@@ -41,25 +43,26 @@ final class CoachGespraech {
         messages = []; failure = nil; failureNote = nil; context = nil
     }
 
-    /// Verwirft das Gespräch, wenn es nicht mehr zu Tag, Anbieter oder Datenquelle passt.
+    /// Verwirft das Gespräch, wenn es nicht mehr zu Tag, Anbieter, Datenquelle oder Freigaben passt.
     func prepare(for model: AppModel) {
         let settings = model.data.settings
-        let current = "\(DayKey.today)|\(settings.coach.rawValue)|\(settings.demoMode)"
+        // Wer eine Freigabe ändert, beginnt neu: Werte und Verlauf stammen sonst noch von vorher.
+        let shared = model.data.tags.filter(\.isShared).map { "\($0.id)=\($0.name)" }.joined(separator: ",")
+        let current = "\(DayKey.today)|\(settings.coach.rawValue)|\(settings.demoMode)|\(shared)"
         if current != identity { reset(); identity = current }
     }
 
-    func ask(_ question: CoachFrage, model: AppModel) { ask(question.title(model), model: model) }
+    func ask(_ question: CoachFrage, model: AppModel) { ask(CoachQuestion(fixed: question.title(model)), model: model) }
 
-    func ask(_ text: String, model: AppModel) {
-        let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !isAnswering, !question.isEmpty else { return }
-        messages.append(Message(role: .user, text: question))
+    func ask(_ question: CoachQuestion, model: AppModel) {
+        guard !isAnswering, !question.text.isEmpty else { return }
+        messages.append(Message(role: .user, text: question.text, question: question))
         deliver(question, model)
     }
 
     /// Trägt „300 ml Wasser“ ein. Der Satz enthält dann nachweislich nur Menge und Getränk, darum steht der Hinweis nur unter einer Ablehnung.
     private func enter(_ drink: JSONValue, note: String?, _ model: AppModel) {
-        let reply = Message(role: .coach, text: "", state: .running)
+        let reply = Message(role: .coach, text: "", state: .running, isOwn: true)
         messages.append(reply)
         Task { [weak self] in
             let answer = await model.actions.run("log_drink", drink, from: .rules)
@@ -74,28 +77,29 @@ final class CoachGespraech {
     }
 
     func retry(_ model: AppModel) {
-        guard !isAnswering, messages.last?.role == .user, let question = messages.last?.text else { return }
+        guard !isAnswering, messages.last?.role == .user, let question = messages.last?.question else { return }
         deliver(question, model)
     }
 
-    /// Der einzige Weg zu einer Antwort: Erst die Vorrang-Prüfung, dann die Wahl des Anbieters.
-    private func deliver(_ question: String, _ model: AppModel) {
+    /// Der einzige Weg zu einer Antwort: Erst die Vorrang-Prüfung, dann die Wahl des Anbieters. Was das iPhone nicht verlassen darf, beantwortet der feste Coach.
+    private func deliver(_ question: CoachQuestion, _ model: AppModel) {
         failure = nil; failureNote = nil
-        RegelCoach.route(question, model: model) { priority, note in
+        RegelCoach.route(question.text, model: model) { priority, note in
             messages.append(Message(role: .coach, text: RegelCoach.answer(priority).text, note: note, isOwn: true))
         } coach: { note in
-            guard model.data.settings.coach == .rules else { respond(question, note: note, model); return }
-            if let drink = DrinkSentence.arguments(question) { enter(drink, note: note, model); return }
-            let answer = RegelCoach.answer(question, model: model)
+            let isRules = model.data.settings.coach == .rules
+            if !isRules, let outgoing = question.outgoing { respond(outgoing, note: note, model); return }
+            if isRules, let drink = DrinkSentence.arguments(question.text) { enter(drink, note: note, model); return }
+            let answer = RegelCoach.answer(question.text, model: model)
             // Die Ausweichantwort nennt beide Nummern schon selbst.
             let shown = answer.text.contains("0800 111 0 111") ? nil : note
-            messages.append(Message(role: .coach, text: QuestionTopic.shown(answer.text, note: note, fromModel: false), suggestions: answer.suggestions, note: shown))
+            messages.append(Message(role: .coach, text: QuestionTopic.shown(answer.text, note: note, fromModel: false), suggestions: answer.suggestions, note: shown, isOwn: true))
         }
     }
 
     func stop() { task?.cancel() }
 
-    private func respond(_ question: String, note: String?, _ model: AppModel) {
+    private func respond(_ question: OutgoingText, note: String?, _ model: AppModel) {
         let history = rounds()
         let settings = model.data.settings
         let values = context ?? CoachKontext.text(model.coachValues, size: settings.coach == .onDevice ? .short : .full)
@@ -134,13 +138,13 @@ final class CoachGespraech {
     }
 
     /// Bisherige Fragen mit Antwort, ohne die offene letzte Frage.
-    private func rounds() -> [CoachRunde] {
-        var result: [CoachRunde] = [], question: String?
+    func rounds() -> [CoachRound] {
+        var result: [CoachRound] = [], question: CoachQuestion?
         for message in messages {
             switch message.role {
-            case .user: question = message.text
+            case .user: question = message.question
             case .coach:
-                if let asked = question, !message.isOwn, !message.text.isEmpty { result.append(CoachRunde(question: asked, answer: message.text)) }
+                if let asked = question, !message.isOwn, !message.text.isEmpty, let round = CoachRound(asked, answer: message.text) { result.append(round) }
                 question = nil
             }
         }

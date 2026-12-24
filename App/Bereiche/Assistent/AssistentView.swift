@@ -1,4 +1,5 @@
 import Accessibility
+import LichtstandAktionen
 import LichtstandKit
 import LichtstandUI
 import SwiftUI
@@ -14,8 +15,9 @@ struct AssistentView: View {
     @State private var hasKey = false
     @State private var showsSettings = false
     @State private var draft = ""
-    /// Mitgebrachte Frage. Sie steht im Eingabefeld, bis sie gestellt werden kann.
-    @State private var pending: String?
+    /// Mitgebrachte Frage. Sie steht im Eingabefeld, bis sie gestellt werden kann. Darf sie das iPhone nicht verlassen, wartet sie
+    /// unsichtbar: Aus dem Feld heraus gälte sie als selbst geschrieben.
+    @State private var pending: CoachQuestion?
 
     init() {}
 
@@ -74,18 +76,21 @@ struct AssistentView: View {
     private func takeQuestion() {
         guard let question = router.question else { return }
         router.question = nil
-        draft = question; pending = question
+        pending = question
+        if question.outgoing != nil { draft = question.text }
         askPending(question)
     }
 
     /// Stellt die mitgebrachte Frage, sobald das Gespräch bereit ist. Wer sie inzwischen geändert hat, schickt sie selbst ab.
     /// Solange die Einstellungen offen sind, wartet sie: Danach beginnt bei neuem Anbieter ein neues Gespräch.
-    private func askPending(_ fresh: String? = nil) {
+    private func askPending(_ fresh: CoachQuestion? = nil) {
         guard let question = fresh ?? pending, !talk.isAnswering, !showsSettings else { return }
-        guard fresh != nil || draft == question else { pending = nil; return }
+        let isInField = question.outgoing != nil
+        guard fresh != nil || !isInField || draft == question.text else { pending = nil; return }
         guard canAsk else { return }
         talk.ask(question, model: model)
-        pending = nil; draft = ""
+        pending = nil
+        if isInField { draft = "" }
     }
 
     // MARK: Aufbau
@@ -179,7 +184,7 @@ struct AssistentView: View {
     }
 
     private func send() {
-        let question = draft
+        let question = CoachQuestion(typed: draft.trimmingCharacters(in: .whitespacesAndNewlines))
         draft = ""; pending = nil
         talk.ask(question, model: model)
     }
