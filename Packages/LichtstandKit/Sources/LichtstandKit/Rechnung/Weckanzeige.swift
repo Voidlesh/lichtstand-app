@@ -335,6 +335,9 @@ public struct WatchWakeDisplay: Equatable, Sendable {
         }
     }
 
+    /// Nach dem Termin: nennt keine vergangene Uhrzeit.
+    private static let stillRinging = "Klingelt das iPhone noch, stoppe den Wecker dort."
+
     /// Ansicht direkt nach „Ich bin wach“.
     public func note(now: Date, calendar: Calendar = .current) -> Note? {
         guard let outcome else { return nil }
@@ -342,13 +345,15 @@ public struct WatchWakeDisplay: Equatable, Sendable {
         switch outcome.result {
         case .sending: return Note(title: "iPhone wird benachrichtigt", text: nil, tone: .soft)
         case .off: return Note(title: "Guten Morgen", text: "Der iPhone-Wecker ist für heute aus.", tone: .good)
+        case .stays(let next?) where next <= now: return Note(title: "Der iPhone-Wecker ist noch an", text: Self.stillRinging, tone: .hint)
         case .stays(let next?): return Note(title: "Der iPhone-Wecker ist noch an", text: "\(WakeText.moment(next, now: now, calendar: calendar)). Stell den Wecker dort aus.", tone: .hint)
         case .stays(nil): return Note(title: "Nicht abgesagt", text: "Sieh am iPhone nach, ob ein Wecker gestellt ist.", tone: .hint)
-        case .notSent where outcome.occurrence <= now: return Note(title: "iPhone nicht erreicht", text: "Klingelt das iPhone noch, stoppe den Wecker dort.", tone: .hint)
+        case .notSent where outcome.occurrence <= now: return Note(title: "iPhone nicht erreicht", text: Self.stillRinging, tone: .hint)
         case .notSent where wake?.isArmed == true: return Note(title: "iPhone nicht erreicht", text: "Es klingelt \(time). Stell den Wecker dort aus.", tone: .hint)
         case .notSent: return Note(title: "iPhone nicht erreicht", text: "Sieh dort nach, ob ein Wecker gestellt ist.", tone: .hint)
+        case .unclear where outcome.occurrence <= now: return Note(title: "Keine Antwort", text: Self.stillRinging, tone: .hint)
         case .unclear: return Note(title: "Keine Antwort", text: "Unklar, ob das iPhone \(time) klingelt. Sieh dort nach.", tone: .hint)
-        case .morning: return Note(title: "Guten Morgen", text: "Klingelt das iPhone noch, stoppe den Wecker dort.", tone: .good)
+        case .morning: return Note(title: "Guten Morgen", text: Self.stillRinging, tone: .good)
         }
     }
 }

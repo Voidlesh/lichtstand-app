@@ -841,10 +841,16 @@ private struct Refused: Error {}
     }
 
     /// Die Rückmeldung bleibt offen, bis der Termin vorbei ist.
-    @Test func nichtErreichtNachDemTermin() {
-        let display = WatchWakeDisplay(wake: PhoneWake(alarm: alarm, isArmed: true, at: evening), machine: WakeMachine(), outcome: WakeOutcome(WakeConfirmation(occurrence: ring, at: ring - 720), .notSent))
-        #expect(display.note(now: ring - 60, calendar: berlin)?.text == "Es klingelt heute um 07:00. Stell den Wecker dort aus.")
-        #expect(display.note(now: ring, calendar: berlin)?.text == "Klingelt das iPhone noch, stoppe den Wecker dort.")
+    @Test func rueckmeldungNachDemTermin() {
+        func text(_ result: WakeOutcome.Result, _ now: Date) -> String? {
+            WatchWakeDisplay(wake: PhoneWake(alarm: alarm, isArmed: true, at: evening), machine: WakeMachine(), outcome: WakeOutcome(WakeConfirmation(occurrence: ring, at: ring - 720), result)).note(now: now, calendar: berlin)?.text
+        }
+        let after = "Klingelt das iPhone noch, stoppe den Wecker dort."
+        #expect(text(.notSent, ring - 60) == "Es klingelt heute um 07:00. Stell den Wecker dort aus.")
+        #expect(text(.notSent, ring) == after)
+        #expect(text(.unclear, ring - 60)?.hasPrefix("Unklar") == true && text(.unclear, ring) == after)
+        // Hier zählt der Termin aus der Antwort des iPhones.
+        #expect(text(.stays(ring + 1800), ring + 60) == "Heute um 07:30. Stell den Wecker dort aus." && text(.stays(ring + 1800), ring + 1800) == after)
     }
 
     @Test func gestellteUhrOhneIPhone() {
