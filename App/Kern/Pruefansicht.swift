@@ -46,7 +46,7 @@ enum Pruefansicht: String, CaseIterable {
     /// `-umbruch`: meldet Texte, die mit „…“ enden.
     static let watchesText = arguments.contains("-umbruch")
 
-    /// `-langsam`: Rechnen und Zurücknehmen dauern je drei Sekunden länger.
+    /// `-langsam`: Nach dem ersten Laden dauert jedes Rechnen 15 Sekunden länger, jedes Zurücknehmen drei.
     static let isSlow = arguments.contains("-langsam")
 
     /// `-zyklus` oder eine Zyklus-Ansicht: Zykluskalender eingeschaltet.

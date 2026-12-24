@@ -150,9 +150,10 @@ final class CoachGespraech {
     /// Meist ist alles eingerechnet, dann steht die Antwort sofort da. Gleich nach einem Eintrag wartet sie auf die neuen Werte.
     private func answerHere(_ question: CoachQuestion, note: String?, reason: String?, mayEnter: Bool = true, _ model: AppModel) {
         if mayEnter, question.outgoing != nil, let drink = DrinkSentence.arguments(question.text) { enter(drink, note: note, reason: reason, model); return }
+        let asked = RegelCoach.understand(question.text, model: model)
         var reply = Message(role: .coach, text: "", reason: reason, isOwn: true)
         func fill(_ message: inout Message, _ settled: Settled) {
-            let answer = RegelCoach.answer(question.text, model: model, settled)
+            let answer = RegelCoach.answer(asked, model: model, settled)
             // Die Ausweichantwort nennt beide Nummern schon selbst.
             message.note = answer.text.contains("0800 111 0 111") ? nil : note
             message.text = QuestionTopic.shown(answer.text, note: note, fromModel: false); message.suggestions = answer.suggestions

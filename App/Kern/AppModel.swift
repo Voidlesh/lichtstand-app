@@ -33,7 +33,8 @@ final class AppModel {
         read: { [weak self] in self?.calculation }, calculate: { input in await Task.detached(priority: .userInitiated) { await input.run() }.value },
         take: { [weak self] in self?.show($0) })
     /// Messwerte aus Apple Health oder, im Demo-Modus, aus dem Beispiel; ohne die eigenen Einträge.
-    @ObservationIgnored var cache = RecordCache()
+    /// Beobachtet, damit Tagessummen einen Eintrag sofort zeigen.
+    var cache = RecordCache()
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var isStarting = false
     /// Nummer der letzten Speicherung, damit eine ältere keine neuere überholt.
@@ -57,6 +58,8 @@ final class AppModel {
     var selected: DayReport? { output.days[selectedDay] }
     func report(_ day: DayKey) -> DayReport? { output.days[day] }
     func record(_ day: DayKey) -> DayRecord? { records[day] }
+    /// Der Tag mit allem bis eben Eingetragenen. `record` und die Berichte folgen erst nach dem Rechnen, bis dahin trüge man sonst doppelt ein.
+    func entered(_ day: DayKey) -> DayRecord? { cache.day(day, with: data.localValues) }
     /// Tage aufsteigend, die Daten haben; höchstens `count` bis heute.
     func recentDays(_ count: Int) -> [DayReport] { (0..<count).reversed().compactMap { output.days[DayKey.today.adding(-$0)] } }
     var allWorkouts: [Workout] { records.values.flatMap(\.workouts).sorted { $0.start > $1.start } }
@@ -219,10 +222,11 @@ final class AppModel {
     private struct Calculation: Sendable {
         var input: EngineInput, output = EngineOutput()
         let manualWorkouts: [Workout], localValues: [LocalValue], efforts: [UUID: Double], isDemo: Bool, now: Date
+        var isSlow = false
 
         func run() async -> Calculation {
             #if DEBUG
-            if Pruefansicht.isSlow { try? await Task.sleep(for: .seconds(3)) }
+            if isSlow { try? await Task.sleep(for: .seconds(15)) }
             #endif
             var done = self, merged = input.records
             for workout in manualWorkouts {
@@ -249,14 +253,19 @@ final class AppModel {
         let input = EngineInput(
             records: records, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
             journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises)
-        return Calculation(input: input, manualWorkouts: data.manualWorkouts, localValues: data.localValues, efforts: data.efforts, isDemo: userData.isDemo, now: clock)
+        var next = Calculation(input: input, manualWorkouts: data.manualWorkouts, localValues: data.localValues, efforts: data.efforts, isDemo: userData.isDemo, now: clock)
+        #if DEBUG
+        next.isSlow = Pruefansicht.isSlow && phase == .ready
+        #endif
+        return next
     }
 
     private func show(_ done: Calculation) {
         records = done.input.records; output = done.output
         refreshCycle()
         // Ohne Messwerte behalten Widgets und Uhr den letzten vollständigen Stand.
-        guard let loaded = cache.loaded else { return }
+        // Kam beim Rechnen etwas dazu, veröffentlicht erst die nächste Rechnung. `settledNow` gibt es beim ersten Laden noch nicht.
+        guard let loaded = cache.loaded, recalculation.isUpToDate else { return }
         let snapshot = Snapshot(output: output, day: .today, record: records[.today], profile: done.input.profile, now: done.now, isDemo: done.isDemo)
         // Mit den Gewichten vom letzten Mal, sonst müsste man sie auf der Uhr jedes Mal neu eindrehen.
         let routines = data.routines.map { StrengthMath.filled($0, from: done.input.strength) }

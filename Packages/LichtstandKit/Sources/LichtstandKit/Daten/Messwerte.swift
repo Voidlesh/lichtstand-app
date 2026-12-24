@@ -33,6 +33,14 @@ public struct RecordCache: Sendable {
         return .taken
     }
 
+    /// Ein Tag samt der Einträge, die nur in der App liegen, ohne auf die Berichte zu warten.
+    public func day(_ day: DayKey, with own: [LocalValue]) -> DayRecord? {
+        var result: [DayKey: DayRecord] = [:]
+        result[day] = records[day]
+        for value in own where DayKey(value.date) == day { result.add(value) }
+        return result[day]
+    }
+
     /// Andere Herkunft der Daten: Alles Bisherige und alles, was noch lädt, gilt nicht mehr.
     public mutating func reset() { source += 1; openWrites = 0; records = [:]; loaded = nil }
 

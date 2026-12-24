@@ -32,11 +32,12 @@ struct TagebuchGetraenk: Identifiable {
 }
 
 extension AppModel {
-    /// Bisher getrunkene Menge in ml oder mg.
+    /// Bisher getrunkene Menge in ml oder mg, mit dem gerade Eingetragenen.
     func drunk(_ drink: Drink, on day: DayKey) -> Double {
-        switch drink {
-        case .water: record(day)?.waterMl ?? report(day)?.nutrition?.waterMl ?? 0
-        case .caffeine: record(day)?.caffeineMg ?? report(day)?.nutrition?.caffeineMg ?? 0
+        let record = entered(day)
+        return switch drink {
+        case .water: record?.waterMl ?? 0
+        case .caffeine: record?.caffeineMg ?? record?.caffeineSamples?.reduce(0) { $0 + $1.value } ?? 0
         }
     }
 
@@ -210,7 +211,7 @@ struct TagebuchGewicht: View {
     @Binding var hint: TagebuchHinweis?
     @State private var showEntry = false
 
-    private var value: String { model.record(day)?.weightKg.map { "\(Format.number($0, digits: 1)) kg" } ?? "–" }
+    private var value: String { model.entered(day)?.weightKg.map { "\(Format.number($0, digits: 1)) kg" } ?? "–" }
 
     var body: some View {
         Button { showEntry = true } label: {
