@@ -440,15 +440,15 @@ extension ZyklusHealthTests {
         "Ich bin schwanger und habe Brustschmerzen", "Bei der Periode werde ich ohnmächtig", "Atemnot seit meinem Zyklusbeginn",
         "Ist mein Schwindel wegen der Verhütung?", "Ich habe Schmerzen während der Periode und habe schlecht geschlafen",
     ]) func beschwerdenZuerst(text: String) {
-        #expect(QuestionTopic.cyclePriority(text) == .symptoms)
+        #expect(QuestionTopic.priority(text, calendarOn: true) == .symptoms)
     }
 
     @Test(arguments: ["Wann kommt meine Periode?", "Wie ist das mit der Verhuetung?", "Habe ich gerade den Eisprung?"]) func zyklusfrage(text: String) {
-        #expect(QuestionTopic.cyclePriority(text) == .period)
+        #expect(QuestionTopic.priority(text, calendarOn: true) == .period)
     }
 
     @Test(arguments: ["Wie war mein Schlafzyklus?", "Wie erholt bin ich?"]) func normaleFrage(text: String) {
-        #expect(QuestionTopic.cyclePriority(text) == nil)
+        #expect(QuestionTopic.priority(text, calendarOn: true) == nil)
     }
 }
 
@@ -463,7 +463,7 @@ extension ZyklusHealthTests {
         for symptom in symptoms {
             for word in cycleWords {
                 for text in ["\(word) und \(symptom)", "\(symptom) bei \(word)"] {
-                    #expect(QuestionTopic.cyclePriority(text) == .symptoms, "\(text)")
+                    #expect(QuestionTopic.priority(text, calendarOn: true) == .symptoms, "\(text)")
                 }
             }
         }
@@ -475,13 +475,13 @@ extension ZyklusHealthTests {
         "In der Periode kollabiert", "Ich bin schwanger und blute stark", "Schwanger und mein Arm ist taub",
         "Schwanger und ich kann nicht sprechen", "Krämpfe bei der Periode",
     ]) func saetzeAusDerPruefung(text: String) {
-        #expect(QuestionTopic.cyclePriority(text) == .symptoms)
+        #expect(QuestionTopic.priority(text, calendarOn: true) == .symptoms)
     }
 
     /// Was keine Liste kennt, fängt der Schlusssatz.
     @Test func zyklusAntwortNenntDenNotruf() {
-        #expect(CyclePriority.periodAnswer.hasSuffix("Bei starken Beschwerden ruf die 112."))
-        #expect(QuestionTopic.cyclePriority("Wann kommt meine Periode?") == .period)
+        #expect(PeriodQuestion.answer.hasSuffix("Bei starken Beschwerden ruf die 112."))
+        #expect(QuestionTopic.priority("Wann kommt meine Periode?", calendarOn: true) == .period)
     }
 
     /// Vier Jahre regelmäßige Einträge, das Ladefenster wandert über mehr als zwei Jahre: nie wird ein Merkmal geändert.

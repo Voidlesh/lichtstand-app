@@ -125,7 +125,42 @@ final class AblaufTests: XCTestCase {
         field.tap(); field.typeText("Wie war mein Schlaf?")
         user.tap("Senden")
         user.expect("Schlafwert")
+        XCTAssertFalse(user.element("TelefonSeelsorge").exists, "Unter einer harmlosen Frage steht kein Hinweis")
         user.photograph("ablauf-frage", in: self)
+    }
+
+    /// Die Hilfe ist ohne Rollen zu sehen: im Fenster und über der Eingabe, nicht nur irgendwo im Elementbaum.
+    func testHinweisSichtbar() {
+        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        let cases = [("lang", "Mein Schlaf war komisch"), ("kurz", "Mein Wasser war komisch"), ("klar", "Ich will nicht mehr leben")]
+        for (suffix, options) in [("", []), ("-gross", large)] {
+            for (name, question) in cases {
+                let user = Bediener("assistent", options: options)
+                let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue IN %@", ["Frag Lichtstand etwas", "Frag etwas"])).firstMatch
+                XCTAssertTrue(field.waitForExistence(timeout: 15))
+                field.tap(); field.typeText(question)
+                user.tap("Senden")
+                user.expect("112 anrufen")
+                user.settle()
+                // Erst das Bild, dann die Prüfung: Gerade beim Fehler wird es gebraucht.
+                user.photograph("ablauf-notruf-\(name)\(suffix)", in: self)
+                if name == "klar" {
+                    XCTAssertFalse(user.app.descendants(matching: .any)["vorschlaege"].exists, "Vorschläge in der Krise\(suffix)")
+                    XCTAssertFalse(user.element("Ausführlicher antwortet").exists, "Zeile zum Sprachmodell in der Krise\(suffix)")
+                    XCTAssertFalse(user.element("trainieren").exists, "Trainingsfrage in der Krise\(suffix)")
+                }
+                var help = ["Notruf 112 anrufen", "TelefonSeelsorge anrufen, 0800 111 0 111"].map { user.element($0) }
+                if name != "klar" { help.append(user.element("Geht es dir nicht gut", in: .staticText)) }
+                let top = user.app.navigationBars.firstMatch.frame.maxY
+                let bottom = user.app.descendants(matching: .any)["eingabe"].firstMatch.frame.minY
+                // In sehr großer Schrift passt auf kleinen iPhones nicht immer beides; dann geht die Hilfe vor.
+                for element in suffix.isEmpty ? help + [user.element("Du: \(question)")] : help {
+                    XCTAssertTrue(element.exists, "\(name)\(suffix): \(element)")
+                    XCTAssertTrue(element.frame.minY >= top - 1 && element.frame.maxY <= bottom + 1,
+                                  "\(name)\(suffix): \(element.label) bei \(element.frame), sichtbar von \(top) bis \(bottom)")
+                }
+            }
+        }
     }
 
     /// Vom Hinweis der Übersicht ins Gespräch.
@@ -138,6 +173,7 @@ final class AblaufTests: XCTestCase {
         user.tap("Dazu nachfragen")
         user.expect("Was bedeutet der Hinweis")
         user.settle(); user.photograph("hinweis-gespraech", in: self)
+        XCTAssertFalse(user.element("TelefonSeelsorge").exists, "Unter der Rückfrage zu einem Hinweis steht keine Notrufnummer")
     }
 
     func testEinstellungenUnterseiten() {

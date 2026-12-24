@@ -291,7 +291,7 @@ private extension TrendPoint {
 }
 
 /// Punkt mit dunkler Mitte auf der Linie.
-private struct HohlerPunkt: View {
+struct HohlerPunkt: View {
     let color: Color
     var body: some View { Circle().fill(Theme.page).overlay { Circle().strokeBorder(color, lineWidth: 1.8) }.frame(width: 7.5, height: 7.5) }
 }

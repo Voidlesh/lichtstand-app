@@ -33,9 +33,18 @@ for n in "${!runs[@]}"; do
     ${runs[$n]} -resultBundlePath ergebnis.xcresult >> uitests.log 2>&1 || result=1
   export_pictures
 done
-# Die Zyklusseiten zusätzlich auf dem kleinsten vorhandenen iPhone, nur für Bilder.
-if [ "${3:-}" = LichtstandUITests/ZyklusTests ]; then
-  small=$(xcrun simctl list devices available -j | python3 -c "
+# Zyklus- und Laborseiten und der Notrufhinweis zusätzlich auf dem kleinsten vorhandenen iPhone.
+case "${3:-}" in
+  LichtstandUITests/ZyklusTests) pages=(-only-testing:LichtstandUITests/ZyklusTests/testBilder -only-testing:LichtstandUITests/ZyklusTests/testEinstiege) ;;
+  LichtstandUITests/LaborTests) pages=(-only-testing:LichtstandUITests/LaborTests/testSeiten) ;;
+  LichtstandUITests/AblaufTests) pages=(-only-testing:LichtstandUITests/AblaufTests/testHinweisSichtbar) ;;
+  *) pages=() ;;
+esac
+if [ ${#pages[@]} -gt 0 ]; then
+  small=""
+  # Labor und Notrufhinweis auf 375 Punkt Breite; fehlt das Gerät im Simulator, wird es angelegt.
+  [ "${3:-}" != LichtstandUITests/ZyklusTests ] && small=$(xcrun simctl create Lichtstand-375 "iPhone SE (3rd generation)" 2>/dev/null)
+  [ -n "$small" ] || small=$(xcrun simctl list devices available -j | python3 -c "
 import json,sys
 d={x['name']:x['udid'] for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for x in l}
 print(next((d[n] for n in ('iPhone SE (3rd generation)','iPhone 16e','iPhone 17e','iPhone 13 mini') if n in d), ''))")
@@ -45,7 +54,7 @@ print(next((d[n] for n in ('iPhone SE (3rd generation)','iPhone 16e','iPhone 17e
     xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
     rm -rf ergebnis.xcresult roh
     xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctestrun | head -1)" -destination "id=$phone" \
-      -only-testing:LichtstandUITests/ZyklusTests/testBilder -only-testing:LichtstandUITests/ZyklusTests/testEinstiege \
+      "${pages[@]}" \
       -resultBundlePath ergebnis.xcresult >> uitests.log 2>&1 || result=1
     export_pictures klein-
   else echo "Kein kleines iPhone im Simulator, Bilder dafür fehlen"; fi

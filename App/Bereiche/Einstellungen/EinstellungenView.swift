@@ -269,7 +269,7 @@ private struct DatenAbschnitt: View {
 
     private var eraseList: String {
         let periods = hasPeriodData ? "Zyklus-Einträge, " : ""
-        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, \(periods)"
+        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Laborwerte, \(periods)"
     }
 
     private func switchDemo(_ isOn: Bool) {

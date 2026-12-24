@@ -9,6 +9,7 @@ enum Pruefansicht: String, CaseIterable {
     case schlaf, erholung, belastung, stress, energie, vitalwerte, ernaehrung, einblicke, verlauf, trainingsdetail, essen, nachtragen
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
     case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
+    case labor, laborwert, laborwechsel, blutalter, laborEintrag, laborlang, laborpunkt, laborgeburt
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
 
     /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch den Demo-Modus einschalten.
@@ -47,7 +48,6 @@ enum Pruefansicht: String, CaseIterable {
         case .assistent: AssistentView()
         case .einstellungen: EinstellungenView()
         case .zyklusEintrag: ZyklusEintragBlatt(day: .today)
-        case .kanarie: KanarienView()
         case .essen: EssenEintragenView(slot: .lunch, day: .today)
         case .nachtragen: TrainingEintragenView()
         case .planBearbeiten: if let plan = model.data.plans.first { PlanEditor(plan: plan) }
@@ -62,6 +62,8 @@ enum Pruefansicht: String, CaseIterable {
         case .schaetzung: EssenSchaetzungView(slot: .lunch, day: .today) { _ in }
         case .scheiben: ScheibenRechner(weight: 92.5)
         case .barcode: EssenBarcodeView { _ in }
+        case .laborEintrag: LaborEintragView()
+        case .kanarie: KanarienView()
         default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }.environment(TrainingAblauf())
         }
     }
@@ -96,6 +98,13 @@ enum Pruefansicht: String, CaseIterable {
         case .muskeln: if let report = model.output.strength { TrainingMuskelnView(report: report) }
         case .gemischt: BiomarkerGruppeView(group: .sleep, markers: Self.mixed(model.output.bioAge?.markers ?? []))
         case .marker: if let marker = model.output.bioAge?.markers.first(where: \.isMeasured) { MarkerDetailView(marker: marker) }
+        case .labor: LaborwerteView()
+        case .laborwert: LaborWertView("ldl")
+        case .laborwechsel: LaborWertView("ferritin")
+        case .blutalter: BlutalterView()
+        case .laborlang: LaborWertView("crp")
+        case .laborpunkt: LaborWertView("ferritin", preselects: true)
+        case .laborgeburt: BlutalterView().task { model.update(\.profile) { $0.birthDate = nil } }
         default: EmptyView()
         }
     }

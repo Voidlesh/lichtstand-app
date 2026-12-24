@@ -17,6 +17,8 @@ public struct UserCollections: Sendable {
     public var manualWorkouts: [Workout] = []     // nachgetragen, z. B. Training ohne Uhr
     public var efforts: [UUID: Double] = [:]      // Anstrengung zu Trainings aus Apple Health
     public var localValues: [LocalValue] = []     // noch nicht in Apple Health, weil der Zugriff fehlt
+    public var labResults: [LabResult] = []       // Laborwerte mit Datum und Bereich aus dem Befund
+    public var labMarkers: [LabMarker] = []       // nur selbst angelegte Werte
     public var cycle: [CycleEntry] = []           // noch nicht in Apple Health
     public init() {}
 }
@@ -51,6 +53,7 @@ public extension UserCollections {
             BasicFoods.all.first { $0.id == "basic-" + name }.map { Recipe.Ingredient(food: $0, grams: grams) }
         }
         recipes = [Recipe(name: "Reispfanne", portions: 3, ingredients: ingredients)]
+        (labResults, labMarkers) = DemoData.labResults(today: demo.input.records.keys.max() ?? .today)
         if let last = demo.input.records.keys.max() { cycle = DemoCycle.entries(today: last) }
     }
 }

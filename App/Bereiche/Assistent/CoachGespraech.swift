@@ -16,10 +16,20 @@ final class CoachGespraech {
         var state: State = .done
         /// Fragen zum Antippen, wenn die Regeln keine Antwort hatten.
         var suggestions: [CoachFrage] = []
+        /// Kleiner Satz mit den Notrufnummern, den die App unter die Antwort setzt.
+        var note: String?
+        /// Nummern zum Antippen, zwischen Frage und Antwort.
+        var calls: [HelpLine] = []
+        /// Vorrangfall: von der App beantwortet und nie Teil des Verlaufs für ein Sprachmodell.
+        var isOwn = false
+        /// Suizid oder Beschwerden: Darunter steht nichts, was ablenkt.
+        var isEmergency = false
     }
 
     private(set) var messages: [Message] = []
     private(set) var failure: CoachFehler?
+    /// Hinweis zur gescheiterten Frage, steht bei der Fehlerkarte.
+    private(set) var failureNote: String?
     var isAnswering: Bool { messages.last?.state == .running }
 
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -29,7 +39,7 @@ final class CoachGespraech {
 
     func reset() {
         task?.cancel(); task = nil
-        messages = []; failure = nil; context = nil
+        messages = []; failure = nil; failureNote = nil; context = nil
     }
 
     /// Verwirft das Gespräch, wenn es nicht mehr zu Tag, Anbieter oder Datenquelle passt.
@@ -45,26 +55,38 @@ final class CoachGespraech {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !isAnswering, !question.isEmpty else { return }
         messages.append(Message(role: .user, text: question))
-        guard model.data.settings.coach == .rules else { respond(model); return }
-        let answer = RegelCoach.answer(question, model: model)
-        messages.append(Message(role: .coach, text: answer.text, suggestions: answer.suggestions))
+        deliver(question, model)
     }
 
     func retry(_ model: AppModel) {
-        guard !isAnswering, messages.last?.role == .user else { return }
-        respond(model)
+        guard !isAnswering, messages.last?.role == .user, let question = messages.last?.text else { return }
+        deliver(question, model)
+    }
+
+    /// Der einzige Weg zu einer Antwort: Erst die Vorrang-Prüfung, dann die Wahl des Anbieters.
+    private func deliver(_ question: String, _ model: AppModel) {
+        failure = nil; failureNote = nil
+        RegelCoach.route(question, model: model) { priority, note in
+            let text = RegelCoach.answer(priority).text
+            messages.append(Message(role: .coach, text: text, note: note, calls: HelpLine.offered(note: note, ownAnswer: text), isOwn: true, isEmergency: priority == .suicide || priority == .symptoms))
+        } coach: { note in
+            guard model.data.settings.coach == .rules else { respond(question, note: note, model); return }
+            let answer = RegelCoach.answer(question, model: model)
+            // Die Ausweichantwort nennt beide Nummern schon selbst.
+            let shown = answer.text.contains("0800 111 0 111") ? nil : note
+            messages.append(Message(role: .coach, text: QuestionTopic.shown(answer.text, note: note, fromModel: false), suggestions: answer.suggestions,
+                                    note: shown, calls: HelpLine.offered(note: shown, ownAnswer: answer.text)))
+        }
     }
 
     func stop() { task?.cancel() }
 
-    private func respond(_ model: AppModel) {
-        guard let question = messages.last?.text else { return }
-        failure = nil
+    private func respond(_ question: String, note: String?, _ model: AppModel) {
         let history = rounds()
         let settings = model.data.settings
         let values = context ?? CoachKontext.text(model, size: settings.coach == .onDevice ? .short : .full)
         context = values
-        let reply = Message(role: .coach, text: "", state: .running)
+        let reply = Message(role: .coach, text: "", state: .running, note: note, calls: HelpLine.offered(note: note, ownAnswer: nil))
         messages.append(reply)
         task = Task { [weak self] in
             do {
@@ -85,14 +107,16 @@ final class CoachGespraech {
 
     private func show(_ text: String, in id: UUID) {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
-        messages[index].text = text
+        messages[index].text = QuestionTopic.shown(text, note: messages[index].note, fromModel: true)
     }
 
     /// Schließt eine Antwort ab. Nach einem Fehler verschwindet das Bruchstück, damit „Erneut versuchen“ sauber neu fragt.
     private func finish(_ id: UUID, state: Message.State, failure: CoachFehler?) {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
-        if failure != nil || messages[index].text.isEmpty { messages.remove(at: index) } else { messages[index].state = state }
         self.failure = failure
+        failureNote = failure == nil ? nil : messages[index].note
+        // Ohne Text bleibt nur ein Hinweis stehen.
+        if failure != nil || (messages[index].text.isEmpty && messages[index].note == nil) { messages.remove(at: index) } else { messages[index].state = state }
     }
 
     /// Bisherige Fragen mit Antwort, ohne die offene letzte Frage.
@@ -102,7 +126,7 @@ final class CoachGespraech {
             switch message.role {
             case .user: question = message.text
             case .coach:
-                if let asked = question { result.append(CoachRunde(question: asked, answer: message.text)) }
+                if let asked = question, !message.isOwn, !message.text.isEmpty { result.append(CoachRunde(question: asked, answer: message.text)) }
                 question = nil
             }
         }
