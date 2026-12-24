@@ -6,7 +6,7 @@ import SwiftUI
 private enum Blutalter {
     static func figure(_ value: Double) -> String { Format.number(value, digits: 1) }
     static func distance(_ delta: Double) -> String { "\(Format.number(abs(delta), digits: 1)) \(delta < 0 ? "darunter" : "darüber")" }
-    static let source = "Quelle: „An epigenetic biomarker of aging for lifespan and healthspan“, Aging 2018, 10(4), 573–591, DOI 10.18632/aging.101414. Gleichung nach PLoS Medicine 2018, DOI 10.1371/journal.pmed.1002718, mit Korrektur DOI 10.1371/journal.pmed.1002760. Auch die Korrektur druckt als Nenner 0,09165; Lichtstand rechnet wie das R-Paket BioAge mit 0,090165."
+    static let source = "Quelle: „An epigenetic biomarker of aging for lifespan and healthspan“, Aging 2018, 10(4), 573–591, DOI 10.18632/aging.101414. Gleichung nach PLoS Medicine 2018, DOI 10.1371/journal.pmed.1002718, mit Korrektur DOI 10.1371/journal.pmed.1002760."
     static func difference(_ delta: Double) -> String {
         abs(delta) < 0.5 ? "fast gleich" : "\(KoerperText.years(delta)) \(delta < 0 ? "darunter" : "darüber")"
     }
@@ -19,7 +19,7 @@ struct BlutalterKapsel: View {
 
     var body: some View {
         NavigationLink { BlutalterView() } label: {
-            RingKapsel(symbol: "hourglass", parts: [IconRing.Part(Theme.textSoft, 1)], color: Theme.textSoft, title: "Alter aus Blutwerten",
+            RingKapsel(symbol: "testtube.2", parts: [IconRing.Part(Theme.textSoft, 1)], color: Theme.textSoft, title: "Alter aus Blutwerten",
                        text: "\(Blutalter.figure(report.value)) am \(LaborFormat.day(report.day))", textColor: Theme.textSoft)
         }
         .buttonStyle(.card)
@@ -65,7 +65,7 @@ struct BlutalterKarte: View {
     private func card(_ text: String, @ViewBuilder action: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.s) {
-                Image(systemName: "hourglass").foregroundStyle(Theme.accent).accessibilityHidden(true)
+                Image(systemName: "testtube.2").foregroundStyle(Theme.accent).accessibilityHidden(true)
                 Text("Alter aus Blutwerten").foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             }
             .font(.headline)
@@ -82,10 +82,16 @@ struct BlutalterKarte: View {
             : "Am \(date) passen diese Werte nicht zur Formel: \(list). Prüfe Zahlen und Einheiten."
     }
 
+    /// Name wie in der App, dazu das Kürzel vom Befund. „Glukose, nüchtern“ läse sich in der Aufzählung wie zwei Werte.
+    private func printed(_ name: String) -> String {
+        let code = LabCatalog.all.first { $0.name == name }?.printedCode
+        return [name.replacingOccurrences(of: ", nüchtern", with: "\u{a0}(nüchtern)"), code].compactMap { $0 }.joined(separator: "\u{a0}· ")
+    }
+
     private func missing(_ day: DayKey, _ names: [String], _ inexact: [String]) -> String {
         let count = PhenoAge.markerIDs.count - names.count - inexact.count
         var text = "Am \(LaborFormat.day(day)) sind \(count) von \(PhenoAge.markerIDs.count) Werten da."
-        if !names.isEmpty { text += " Es fehlen: \(names.joined(separator: ", "))." }
+        if !names.isEmpty { text += " Es fehlen: \(names.map(printed).joined(separator: ", ")). Alle neun müssen von derselben Blutabnahme sein." }
         for name in inexact {
             let marker = LabCatalog.all.first { $0.name == name }
             let sign = model.data.labResults.first { $0.day == day && $0.markerID == marker?.id }?.bound.sign ?? "<"
@@ -107,7 +113,7 @@ struct BlutalterView: View {
                 } else {
                     BlutalterKarte()
                     if model.phenoAge == PhenoAgeState.none {
-                        EmptyNote(symbol: "hourglass", title: "Noch kein Ergebnis", text: "Dafür braucht es neun Werte von derselben Blutabnahme. Trag sie aus deinem Befund ein.")
+                        EmptyNote(symbol: "testtube.2", title: "Noch kein Ergebnis", text: "Dafür braucht es neun Werte von derselben Blutabnahme. Trag sie aus deinem Befund ein.")
                     }
                 }
                 Text("Keine Diagnose. Fragen zu deinen Werten beantwortet deine Ärztin oder dein Arzt.")
@@ -120,7 +126,7 @@ struct BlutalterView: View {
     }
 
     @ViewBuilder private func content(_ report: PhenoAgeReport, earlier: [PhenoAgeReport]) -> some View {
-        BiomarkerKopf(symbol: "hourglass", ring: [IconRing.Part(Theme.textSoft, 1)], title: Blutalter.figure(report.value),
+        BiomarkerKopf(symbol: "testtube.2", ring: [IconRing.Part(Theme.textSoft, 1)], title: Blutalter.figure(report.value),
                       note: "nach Blutwerten vom \(LaborFormat.day(report.day))", color: Theme.text)
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             ValueLine("Kalenderalter an dem Tag", Blutalter.figure(report.age))
@@ -140,7 +146,7 @@ struct BlutalterView: View {
             SectionHeader("Frühere Ergebnisse")
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 ForEach(earlier, id: \.day) { old in
-                    ValueLine(LaborFormat.dayWithYear(old.day), "\(Blutalter.figure(old.value)), \(Blutalter.difference(old.delta))")
+                    ValueLine(LaborFormat.dayWithYear(old.day), "\(Blutalter.figure(old.value)) · \(Blutalter.difference(old.delta))")
                 }
             }
             .font(.subheadline.weight(.medium)).glassCard()
@@ -167,7 +173,7 @@ struct BlutalterView: View {
         SectionHeader("Diese neun Werte zählen")
         VStack(spacing: 0) {
             ForEach(results) { result in
-                NavigationLink { LaborWertView(result.markerID) } label: { LaborZeile(name: LabCatalog.find(result.markerID)?.name ?? "", result: result, code: LabCatalog.find(result.markerID).flatMap(LaborFormat.code)) }
+                NavigationLink { LaborWertView(result.markerID) } label: { LaborZeile(name: LabCatalog.find(result.markerID)?.name ?? "", result: result, code: LabCatalog.find(result.markerID).flatMap(\.printedCode)) }
                     .buttonStyle(.card)
                 if result.id != results.last?.id { Divider().overlay(Theme.line).padding(.leading, Theme.Space.l) }
             }

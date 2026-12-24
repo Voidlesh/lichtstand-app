@@ -54,10 +54,15 @@ struct Bediener {
         target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
     }
 
-    /// Tippt das erste Element, das genau eine der Beschriftungen trägt.
-    func tapFirst(_ labels: [String], file: StaticString = #filePath, line: UInt = #line) {
+    /// So lange darf iOS für seinen Rechte-Dialog brauchen. Auf einem frisch gestarteten Simulator waren 21 Sekunden schon zu wenig.
+    static let healthDialog: TimeInterval = 90
+
+    /// Tippt das erste Element, das genau eine der Beschriftungen trägt. `picture`: vorher fotografieren.
+    func tapFirst(_ labels: [String], timeout: TimeInterval = 15, picture: (name: String, test: XCTestCase)? = nil, file: StaticString = #filePath, line: UInt = #line) {
         let target = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", labels)).firstMatch
-        guard target.waitForExistence(timeout: 15) else { XCTFail("Keines von \(labels) da", file: file, line: line); return }
+        let isThere = target.waitForExistence(timeout: timeout)
+        if let picture { settle(); photograph(picture.name, in: picture.test) }
+        guard isThere else { XCTFail("Keines von \(labels) da", file: file, line: line); return }
         target.tap()
     }
 

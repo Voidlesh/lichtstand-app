@@ -20,19 +20,23 @@ final class CoachGespraech {
         var state: State = .done
         /// Fragen zum Antippen, wenn die Regeln keine Antwort hatten.
         var suggestions: [CoachFrage] = []
-        /// Kleiner Satz mit den Notrufnummern, den die App unter die Antwort setzt.
+        /// Kleiner Satz mit den Notrufnummern, den die App zwischen Frage und Antwort setzt.
         var note: String?
+        /// Nummern zum Antippen, zwischen Frage und Antwort. Ohne sie steht auch `note` nicht da.
+        var calls: [HelpLine] = []
         /// Warum das iPhone statt des gewählten Sprachmodells geantwortet hat.
         var reason: String?
-        /// Zeile im Verlauf, wenn die Antwort etwas eingetragen hat. Statt des Textes steht dann diese Zeile da.
+        /// Zeile im Verlauf, wenn die Antwort etwas eingetragen hat. Statt des Textes steht dann diese Zeile da, unter Hinweis und Nummern.
         var change: UUID?
         /// Antwort von Claude mit allem, was dafür gelesen und eingetragen wurde.
         var reply: ChatReply?
         /// Von der App beantwortet und nie Teil des Verlaufs für ein Sprachmodell.
         var isOwn = false
+        /// Suizid oder Beschwerden: Darunter steht nichts, was ablenkt, auch keine Fragekarten und keine Zeile aus dem Verlauf.
+        var isEmergency = false
 
-        /// Was VoiceOver nach der Antwort vorliest.
-        var spoken: String { [reply?.text ?? text, reason, note].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ") }
+        /// Was VoiceOver nach der Antwort vorliest, in der Reihenfolge auf der Seite.
+        var spoken: String { [note, reply?.text ?? text, reason].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ") }
     }
 
     private(set) var messages: [Message] = []
@@ -75,7 +79,7 @@ final class CoachGespraech {
         deliver(question, model)
     }
 
-    /// Trägt „300 ml Wasser“ ein. Der Satz enthält dann nachweislich nur Menge und Getränk, darum steht der Hinweis nur unter einer Ablehnung.
+    /// Trägt „300 ml Wasser“ ein. Der Satz enthält dann nachweislich nur Menge und Getränk, darum steht der Hinweis nur bei einer Ablehnung.
     private func enter(_ drink: JSONValue, note: String?, reason: String?, _ model: AppModel) {
         let reply = Message(role: .coach, text: "", state: .running, reason: reason, isOwn: true)
         messages.append(reply)
@@ -84,12 +88,22 @@ final class CoachGespraech {
             guard let self, let index = messages.firstIndex(where: { $0.id == reply.id }) else { return }
             switch answer {
             case .done(let record), .waiting(let record): messages[index].text = record.summary + "."; messages[index].change = record.id
-            case .failed(let text, _): messages[index].text = text; messages[index].note = note
+            case .failed(let text, _): messages[index].text = text; messages[index].note = note; messages[index].calls = HelpLine.offered(note: note, ownAnswer: nil)
             case .changedSince: messages.remove(at: index); return
             }
             messages[index].state = .done
         }
     }
+
+    #if DEBUG
+    /// Nur für Bilder und Tests: Hinweis und Aktionszeile in einer Antwort. Von selbst kommt das erst vor, wenn ein Sprachmodell etwas einträgt.
+    func showEntryWithNote(_ model: AppModel) async {
+        let question = "Mir ist komisch, trag 300 ml Wasser ein"
+        guard case .done(let record) = await model.actions.run("log_drink", ["kind": "water", "amount": 300], from: .rules) else { return }
+        messages = [Message(role: .user, text: question, question: CoachQuestion(typed: question)),
+                    Message(role: .coach, text: record.summary + ".", note: QuestionTopic.hint, calls: HelpLine.allCases, change: record.id, isOwn: true)]
+    }
+    #endif
 
     func retry(_ model: AppModel) {
         guard !isAnswering, let last = messages.last else { return }
@@ -108,7 +122,7 @@ final class CoachGespraech {
         let coach = model.coach
         RegelCoach.route(question.text, model: model) { priority, note in
             hints.clearCase()
-            messages.append(Message(role: .coach, text: RegelCoach.answer(priority).text, note: note, isOwn: true))
+            answerFirst(priority, note: note)
         } coach: { note in
             guard coach != .rules, let outgoing = question.outgoing else {
                 answerHere(question, note: note, reason: coach == .rules ? nil : Self.unshared, model)
@@ -122,6 +136,12 @@ final class CoachGespraech {
         }
     }
 
+    /// Vorrangfall: Die feste Antwort der App, nie die eines Sprachmodells.
+    private func answerFirst(_ priority: Priority, note: String?) {
+        let text = RegelCoach.answer(priority).text
+        messages.append(Message(role: .coach, text: text, note: note, calls: HelpLine.offered(note: note, ownAnswer: text), isOwn: true, isEmergency: priority == .suicide || priority == .symptoms))
+    }
+
     private static let unshared = "Das hat dein iPhone selbst beantwortet, weil dieser Hinweis auf Einträgen beruht, die du nicht für KI freigegeben hast."
 
     /// Der feste Coach. `mayEnter`: ob „300 ml Wasser“ auch eingetragen wird.
@@ -130,7 +150,8 @@ final class CoachGespraech {
         let answer = RegelCoach.answer(question.text, model: model)
         // Die Ausweichantwort nennt beide Nummern schon selbst.
         let shown = answer.text.contains("0800 111 0 111") ? nil : note
-        messages.append(Message(role: .coach, text: QuestionTopic.shown(answer.text, note: note, fromModel: false), suggestions: answer.suggestions, note: shown, reason: reason, isOwn: true))
+        messages.append(Message(role: .coach, text: QuestionTopic.shown(answer.text, note: note, fromModel: false), suggestions: answer.suggestions,
+                                note: shown, calls: HelpLine.offered(note: shown, ownAnswer: answer.text), reason: reason, isOwn: true))
     }
 
     func stop() { task?.cancel() }
@@ -141,7 +162,7 @@ final class CoachGespraech {
         guard let session = ServerZugang.shared.session else { return }
         let line = line ?? ClaudeLeitung(model, session)
         self.line = line
-        let reply = Message(role: .coach, text: "", state: .running, note: note)
+        let reply = Message(role: .coach, text: "", state: .running, note: note, calls: HelpLine.offered(note: note, ownAnswer: nil))
         messages.append(reply)
         listen(reply.id, question, on: line, model)
     }
@@ -173,7 +194,7 @@ final class CoachGespraech {
         if problem.code == .unauthorized { Task { await ServerZugang.shared.refreshAccess() } }
         // Ohne Netz ging nichts hinaus. Dann steht die Frage wieder im Feld statt unbeantwortet im Gespräch.
         if problem.code == .offline, reply.parts.isEmpty, index > 0, let question = messages[index - 1].question {
-            if messages[index].note != nil { hints.clearCase() }
+            if let note = messages[index].note { failureNote = note; hints.clearCase() }
             messages.removeSubrange((index - 1)...index)
             returned = question
         }
@@ -185,9 +206,11 @@ final class CoachGespraech {
         failure = nil; failureNote = nil
         // Hat Claude schon etwas eingetragen, stünde das Getränk sonst doppelt da.
         let hasChange = messages.last?.reply?.parts.contains { if case .change = $0 { true } else { false } } ?? false
+        // Von einer Antwort ohne Inhalt bliebe nur eine Lücke.
+        if messages.last?.reply?.parts.isEmpty ?? false { messages.removeLast() }
         // Der Hinweis muss auch hier mit, selbst wenn er bei Claude heute schon stand: Er entscheidet mit, was die Regeln sagen dürfen.
         RegelCoach.route(question.text, model: model) { priority, note in
-            messages.append(Message(role: .coach, text: RegelCoach.answer(priority).text, note: note, isOwn: true))
+            answerFirst(priority, note: note)
         } coach: { note in answerHere(question, note: note, reason: nil, mayEnter: !hasChange, model) }
     }
 
@@ -217,7 +240,7 @@ final class CoachGespraech {
         let history = rounds()
         let values = context ?? CoachKontext.text(model.coachValues)
         context = values
-        let reply = Message(role: .coach, text: "", state: .running, note: note)
+        let reply = Message(role: .coach, text: "", state: .running, note: note, calls: HelpLine.offered(note: note, ownAnswer: nil))
         messages.append(reply)
         task = Task { [weak self] in
             do {

@@ -153,6 +153,6 @@ extension View {
 
     /// Einheitliches Aussehen aller Formularseiten: Karten auf Graphit, auf Wunsch mit Schein. Schalter, Auswahl und Links sind mint, die Knöpfe der Kopfleiste bleiben weiß.
     func lichtForm(_ glow: Color? = nil) -> some View {
-        self.scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively).tint(Theme.accent).pageBackground(glow, strength: 0.14)
+        self.scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively).tint(Theme.accent).toggleStyle(SchalterStil()).pageBackground(glow, strength: 0.14)
     }
 }

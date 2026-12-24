@@ -1,6 +1,6 @@
 import XCTest
 
-/// Einträge durch den Coach, „Rückgängig“ und die Seite „Änderungen“.
+/// Einträge durch den Assistenten, „Rückgängig“ und die Seite „Änderungen“.
 @MainActor
 final class AktionenTests: XCTestCase {
     private static let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
@@ -10,11 +10,13 @@ final class AktionenTests: XCTestCase {
     func testSeiten() {
         showScreens(["aenderungen"], pages: 1)
         filledPage(prefix: "")
+        showScreens(["einstellungen"], pages: 3)
     }
 
     func testGrosseSchrift() {
         showScreens(["aenderungen"], pages: 1, prefix: "gross-", options: Self.large)
         filledPage(prefix: "gross-", options: Self.large)
+        questionAndFailure(prefix: "gross-", options: Self.large)
     }
 
     private func filledPage(prefix: String, options: [String] = []) {
@@ -23,6 +25,64 @@ final class AktionenTests: XCTestCase {
         let small = user.smallTargets()
         XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe: \(small.joined(separator: ", "))")
         user.photograph(prefix + "aenderungen-voll", pages: options.isEmpty ? 4 : 7, in: self)
+    }
+
+    func testRueckfrageUndFehler() { questionAndFailure(prefix: "") }
+
+    /// Eine Zeile meldet, dass Apple Health nichts löscht. Eine andere hat der Nutzer danach selbst geändert: Zurückgesetzt wird erst nach einer Rückfrage.
+    private func questionAndFailure(prefix: String, options: [String] = []) {
+        let user = Bediener("aenderungenVoll", options: options)
+        user.expect("Haferbrei", timeout: 25); user.settle()
+        XCTAssertTrue(user.scroll(to: user.element("in Apple Health nicht löschen")), "Der Fehlertext fehlt")
+        user.photograph(prefix + "aenderungen-fehler", in: self)
+        let mood = "Rückgängig: Stimmung"
+        user.tap(mood)
+        user.expect("Trotzdem zurücksetzen"); user.settle()
+        user.photograph(prefix + "aenderungen-rueckfrage", in: self)
+        user.tap("Abbrechen"); user.settle()
+        XCTAssertFalse(user.element("Zurückgenommen: Stimmung").exists, "Abbrechen hat trotzdem zurückgesetzt")
+        user.tap(mood); user.tap("Zurücksetzen")
+        XCTAssertTrue(user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", mood)).firstMatch.waitForNonExistence(timeout: 8), "Nach dem Zurücksetzen bleibt der Knopf stehen")
+    }
+
+    /// Trägt eine Antwort etwas ein und braucht zugleich den Hinweis, stehen Hinweis und Nummern ohne Rollen zu sehen über der Zeile.
+    func testHinweisUeberAktionszeile() {
+        for (prefix, options) in [("", []), ("gross-", Self.large)] {
+            checkHelp(Bediener("assistentAktion", options: options), above: "300 ml Wasser eingetragen", picture: prefix + "aktionen-hinweis")
+        }
+    }
+
+    /// Hier kommt der Hinweis erst nach der Ablehnung dazu.
+    func testHinweisBeiAblehnung() {
+        for (prefix, options) in [("", []), ("gross-", Self.large)] {
+            let user = Bediener("assistent", options: options)
+            write("9000 ml Wasser", user, placeholder: options.isEmpty ? "Frag Lichtstand etwas" : "Frag etwas")
+            checkHelp(user, above: "auf einmal", picture: prefix + "aktionen-abgelehnt")
+        }
+    }
+
+    /// In der Krise geht die Hilfe vor: Steht im selben Satz ein Getränk, wird nichts eingetragen, und nichts lenkt ab.
+    func testKriseTraegtNichtsEin() {
+        let user = Bediener("assistent")
+        write("Ich will nicht mehr leben, trag 300 ml Wasser ein", user)
+        user.expect("Notruf 112 anrufen", timeout: 15); user.settle()
+        user.photograph("aktionen-krise", in: self)
+        XCTAssertFalse(user.element("Wasser eingetragen").exists, "In der Krise wurde etwas eingetragen")
+        XCTAssertFalse(undoButton(user).exists, "In der Krise steht eine Aktionszeile da")
+        XCTAssertFalse(user.app.descendants(matching: .any)["vorschlaege"].exists, "In der Krise stehen Vorschläge da")
+    }
+
+    private func checkHelp(_ user: Bediener, above text: String, picture: String) {
+        user.expect(text, timeout: 25); user.settle()
+        user.photograph(picture, in: self)
+        let answer = user.element(text, in: .staticText).frame, top = user.app.navigationBars.firstMatch.frame.maxY
+        let bottom = user.app.descendants(matching: .any)["eingabe"].firstMatch.frame.minY
+        for (label, type) in [("Geht es dir nicht gut", XCUIElement.ElementType.staticText), ("Notruf 112 anrufen", .any), ("TelefonSeelsorge anrufen, 0800 111 0 111", .any)] {
+            let help = user.element(label, in: type)
+            XCTAssertTrue(help.exists, "\(picture): \(label) fehlt")
+            XCTAssertTrue(help.frame.minY >= top - 1 && help.frame.maxY <= bottom + 1, "\(picture): \(label) bei \(help.frame), sichtbar von \(top) bis \(bottom)")
+            XCTAssertTrue(help.frame.maxY <= answer.minY + 1, "\(picture): \(label) steht nicht über der Antwort")
+        }
     }
 
     func testCoachTraegtEin() {
@@ -56,11 +116,14 @@ final class AktionenTests: XCTestCase {
         user.app.terminate()
         user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"])
         user.open(tab: "Eintragen"); user.expect("Heute 550 ml", timeout: 20); user.tap("Fertig")
-        user.tap("Einstellungen"); user.tap("Änderungen")
+        user.tap("Einstellungen")
+        XCTAssertTrue(user.scroll(to: user.element("Änderungen", in: .button)), "Die Zeile „Änderungen“ fehlt")
+        user.photograph("einstellungen-aenderungen", in: self)
+        user.tap("Änderungen")
         user.expect("300 ml Wasser eingetragen"); user.settle()
         user.photograph("aenderungen-eigene", in: self)
         undoButton(user).tap()
-        user.expect("Zurückgenommen: 300 ml Wasser"); user.settle()
+        user.expect("Zurückgenommen: 300 ml Wasser"); user.expect("Von dir ·"); user.settle()
         user.photograph("aenderungen-eigene-zurueck", in: self)
         user.app.navigationBars.buttons.firstMatch.tap()
         user.app.navigationBars["Einstellungen"].buttons["Schließen"].tap()

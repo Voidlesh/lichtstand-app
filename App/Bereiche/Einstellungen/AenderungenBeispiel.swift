@@ -1,5 +1,6 @@
 #if DEBUG
 import LichtstandAktionen
+import LichtstandHealth
 import LichtstandKit
 import SwiftUI
 
@@ -32,9 +33,21 @@ struct AenderungenBeispiel: View {
         if case .done(let coffee) = await actions.run("log_drink", ["kind": "caffeine", "amount": 80], from: .assistant) { _ = await actions.undo(coffee.id) }
         let bowl: JSONValue = ["name": "Haferbrei mit Beeren", "grams": 320, "kcal": 110, "protein": 4.5, "carbs": 16, "fat": 2.8, "fiber": 2, "sugar": .null, "saturatedFat": .null, "salt": .null]
         _ = await actions.run("log_meal", ["items": [bowl], "slot": "breakfast"], from: ownAI)
+        // Danach selbst geändert: „Rückgängig“ fragt dann nach.
+        model.update(\.journal, recompute: false) { list in for i in list.indices where list[i].day == today && list[i].tagID == "mood" { list[i].value = 2 } }
+        let sauce: JSONValue = ["name": "Apfelmus", "grams": 100, "kcal": 60, "protein": 0, "carbs": 14, "fat": 0]
+        if case .waiting(let asked) = await actions.run("log_meal", ["items": [sauce], "slot": "snack"], from: .assistant), case .done = await actions.accept(asked.id) {
+            await showFailure(asked.id)
+        }
         if let arguments = planArguments() { _ = await actions.run("change_plan", arguments, from: .assistant) }
         // Danach selbst geändert: Eine Zeile der Vorschau ist dadurch strittig.
         if let plan = model.activePlan, let week = plan.weekIndex(for: today), let unit = plan.weeks[week + 1].last { change(unit.id, in: plan.id) }
+    }
+
+    /// So steht es da, wenn die Schreibrechte in Apple Health inzwischen fehlen. Im Demo-Modus kommt das nicht vor.
+    private func showFailure(_ id: UUID) async {
+        let text = "Das ließ sich in Apple Health nicht löschen. \(HealthProblem.writeDenied("Mahlzeiten").localizedDescription)"
+        model.update(\.changes, recompute: false) { list in if let i = list.firstIndex(where: { $0.id == id }) { list[i].note = text } }
     }
 
     private func change(_ unitID: UUID, in planID: UUID) {

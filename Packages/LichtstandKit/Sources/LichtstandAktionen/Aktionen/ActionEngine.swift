@@ -281,8 +281,13 @@ public struct UndoContext: Sendable {
         guard !record.isOlder(than: ChangeRecord.undoDays, at: now) else { throw ActionFailure.tooOld }
     }
     fileprivate func edits(_ record: ChangeRecord) -> [Edit] { data.undoing(record, completed: completed) }
-    fileprivate func summary(_ record: ChangeRecord) -> String { "Zurückgenommen: \(record.summary)" }
-    fileprivate func proposal(_ record: ChangeRecord) -> String { "Zurücknehmen: \(record.summary)" }
+    fileprivate func summary(_ record: ChangeRecord) -> String { "Zurückgenommen: \(content(record))" }
+    fileprivate func proposal(_ record: ChangeRecord) -> String { "Zurücknehmen: \(content(record))" }
+    /// „300 ml Wasser“ statt „300 ml Wasser eingetragen“, sonst widersprechen sich die beiden Wörter.
+    private func content(_ record: ChangeRecord) -> String {
+        for word in [" eingetragen", " nachgetragen", " angelegt"] where record.summary.hasSuffix(word) { return String(record.summary.dropLast(word.count)) }
+        return record.summary
+    }
 }
 
 extension ChangeRecord.State {

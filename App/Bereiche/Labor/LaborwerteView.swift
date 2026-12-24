@@ -54,6 +54,11 @@ struct LaborwerteView: View {
         }
         if chosen == .outside { outsideNote(LabHistory.summary(entries), total: entries.count) }
         ForEach(groups, id: \.self) { group in card(group, shown.filter { $0.marker.group == group }) }
+        if model.phenoAge == PhenoAgeState.none {
+            Text("Für das Alter aus Blutwerten braucht es neun bestimmte Werte aus derselben Blutabnahme.")
+                .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Theme.Space.xs).padding(.top, Theme.Space.s)
+        }
     }
 
     /// Ein Haken steht nur, wenn wirklich jeder Wert verglichen wurde.
@@ -63,7 +68,7 @@ struct LaborwerteView: View {
         if summary.allWithin {
             EmptyNote(symbol: "checkmark", title: "Kein Wert außerhalb", text: "Alle letzten Werte liegen in dem Bereich aus deinem Befund.")
         } else if summary.withoutRange == total {
-            EmptyNote(symbol: "testtube.2", title: "Noch nichts zu vergleichen", text: "Zu keinem Wert ist ein Bereich aus deinem Befund eingetragen.")
+            EmptyNote(symbol: "testtube.2", title: "Noch nichts zu vergleichen", text: "Zu keinem Wert ist ein Bereich eingetragen. Tipp einen Wert an und trag den Bereich aus dem Befund nach.")
         } else if summary.outside == 0 {
             EmptyNote(symbol: "testtube.2", title: "Nicht alles vergleichbar", text: "Kein verglichener Wert liegt außerhalb. \(missing.joined(separator: ", ")).")
         } else if !missing.isEmpty {
@@ -79,7 +84,7 @@ struct LaborwerteView: View {
             VStack(spacing: 0) {
                 ForEach(entries) { entry in
                     NavigationLink { LaborWertView(entry.id) } label: {
-                        LaborZeile(name: entry.marker.name, result: entry.latest, code: LaborFormat.code(entry.marker),
+                        LaborZeile(name: entry.marker.name, result: entry.latest, code: entry.marker.printedCode,
                                    points: entry.points.map(\.value), band: entry.band, limits: entry.limits)
                     }
                     .buttonStyle(.card)

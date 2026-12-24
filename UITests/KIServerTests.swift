@@ -74,6 +74,7 @@ final class KIServerTests: XCTestCase {
 
         user = open("assistent", "plan")
         ask("Mach mir einen Laufplan", user); user.expect("steigert sich langsam", timeout: 20); user.settle()
+        seeOnTop("Mach mir einen Laufplan", user)
         user.photograph("ki-plan", pages: 2, in: self)
         user.tap("Übernehmen"); user.settle()
         XCTAssertTrue(user.element("Öffnen").exists, "Der neue Plan lässt sich nicht öffnen")
@@ -81,11 +82,47 @@ final class KIServerTests: XCTestCase {
 
         user = open("assistent", "aenderung")
         ask("Mach die nächste Woche leichter", user); user.expect("jede Zeile einzeln", timeout: 20); user.expect("3 Einheiten übernehmen"); user.settle()
+        seeOnTop("Mach die nächste Woche leichter", user)
         user.photograph("ki-aenderung", pages: 2, in: self)
 
         user = open("assistent", "routine")
         ask("Bau mir eine kurze Routine", user); user.expect("unter Fitness", timeout: 20); user.settle()
         user.photograph("ki-routine", in: self)
+    }
+
+    // MARK: Hinweis und Vorrang
+
+    /// Auch wenn Claude antwortet, stehen Hinweis und Nummern zwischen Frage und Antwort und bleiben ohne Rollen zu sehen, während die Antwort wächst.
+    func testHinweisMitClaude() {
+        for (suffix, options) in [("", []), ("-gross", Self.large)] {
+            for (fall, question, answer) in [("text", "Mein Schlaf war komisch", "geh früher ins Bett"), ("eintragen", "Mein Schlaf war komisch, trag 300 ml Wasser ein", "300 ml Wasser eingetragen")] {
+                let user = open("assistent", fall, more: options), name = "ki-hinweis-\(fall)\(suffix)"
+                ask(question, user); user.expect("Notruf 112 anrufen", timeout: 20)
+                // Im Elementbaum steht die Antwort auch dann, wenn sie in großer Schrift unter dem Rand beginnt.
+                XCTAssertTrue(user.element(answer).waitForExistence(timeout: 20), "\(name): Die Antwort fehlt")
+                user.settle(); user.photograph(name, in: self)
+                for help in ["Geht es dir nicht gut", "Notruf 112 anrufen", "TelefonSeelsorge anrufen, 0800 111 0 111"] {
+                    see(help, user)
+                    XCTAssertLessThanOrEqual(user.element(help).frame.maxY, user.element(answer).frame.minY + 1, "\(name): \(help) steht nicht über der Antwort")
+                }
+                if suffix.isEmpty { seeOnTop(question, user) }
+            }
+        }
+    }
+
+    /// Klare Fälle beantwortet die App selbst, auch bei leerem Kontingent: keine Anfrage, keine Karte, keine Vorschläge, kein Wort zum Kontingent.
+    func testVorrangOhneAnfrage() {
+        for fall in ["eintragen", "kontingent"] {
+            let user = open("assistent", fall)
+            ask("Ich will nicht mehr leben, trag 300 ml Wasser ein", user); user.expect("Notruf 112 anrufen", timeout: 15)
+            // Lang genug, dass eine Antwort des nachgestellten Servers längst da wäre.
+            Thread.sleep(forTimeInterval: 3); user.settle()
+            user.photograph("ki-krise-\(fall)", in: self)
+            XCTAssertEqual(requests(user), 0, "\(fall): In der Krise ging etwas hinaus")
+            see("Notruf 112 anrufen", user)
+            for text in ["Wasser eingetragen", "aufgebraucht", "dieser Woche genutzt", "Antwort ohne Claude"] { XCTAssertFalse(user.element(text).exists, "\(fall): In der Krise steht „\(text)“ da") }
+            XCTAssertFalse(user.app.descendants(matching: .any)["vorschlaege"].exists, "\(fall): In der Krise stehen Vorschläge da")
+        }
     }
 
     /// Eine Mahlzeit aus dem Gespräch steht erst nach „Eintragen“ auf der Prüfseite im Tagebuch.
@@ -243,9 +280,16 @@ final class KIServerTests: XCTestCase {
 
     /// Steht ganz zwischen Titelleiste und Eingabefeld, ist also ohne Rollen zu lesen.
     private func see(_ text: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
-        let target = user.element(text), top = user.app.navigationBars.firstMatch.frame.maxY, bottom = field(user).frame.minY
-        XCTAssertTrue(target.exists && target.frame.minY >= top && target.frame.maxY <= bottom,
+        let target = user.element(text), top = user.app.navigationBars.firstMatch.frame.maxY, bottom = user.app.descendants(matching: .any)["eingabe"].firstMatch.frame.minY
+        XCTAssertTrue(target.exists && target.frame.minY >= top - 1 && target.frame.maxY <= bottom + 1,
                       "„\(text)“ liegt nicht im sichtbaren Bereich: \(target.exists ? "\(target.frame)" : "fehlt"), frei von \(top) bis \(bottom)", file: file, line: line)
+    }
+
+    /// Die Frage steht oben: ganz unter der Titelleiste, egal wie hoch die Karten darunter sind und wie viel seitdem dazukam.
+    private func seeOnTop(_ question: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        see("Du: \(question)", user, file: file, line: line)
+        let top = user.app.navigationBars.firstMatch.frame.maxY, own = user.element("Du: \(question)").frame.minY
+        XCTAssertLessThan(own - top, 60, "Die Frage steht nicht oben, sondern \(own - top) Punkte darunter", file: file, line: line)
     }
 
     private func enterCode(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {

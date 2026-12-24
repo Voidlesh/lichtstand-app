@@ -108,8 +108,9 @@ public final class ActionRunner {
     public func undo(_ id: UUID, force: Bool = false) async -> Answer {
         await inOrder { [self] in
             guard let target = change(id) else { return .failed("Diese Änderung gibt es nicht mehr.", .notFound("Diese Änderung gibt es nicht mehr.")) }
-            let record = ChangeRecord(id: UUID(), date: host.clock, source: target.source, actionID: "undo_change", summary: "", state: .running,
+            var record = ChangeRecord(id: UUID(), date: host.clock, source: target.source, actionID: "undo_change", summary: "", state: .running,
                                       arguments: ["change_id": .string(id.uuidString)], target: id)
+            record.isByUser = true
             return await execute(record, isConfirmed: force)
         }
     }

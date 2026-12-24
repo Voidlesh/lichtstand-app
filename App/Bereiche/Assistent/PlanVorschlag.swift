@@ -21,7 +21,7 @@ struct PlanVorschlag: View {
                 Aktionssymbol(record: record)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title(review, preview)).font(.headline).foregroundStyle(Theme.text)
-                    Text("Vorschlag: \(record.source.name), \(TagebuchDatum.title(DayKey(record.date))), \(Format.time(record.date)) Uhr").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text("Vorschlag: \(record.authorName), \(TagebuchDatum.title(DayKey(record.date))), \(Format.time(record.date)) Uhr").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

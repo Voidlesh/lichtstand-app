@@ -16,7 +16,15 @@ struct AssistentView: View {
     @State private var draft = ""
     /// Mitgebrachte Frage, die auf das Ende einer laufenden Antwort wartet.
     @State private var pending: CoachQuestion?
+    @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var isTyping: Bool
+    /// Sichtbare Höhe des Gesprächs und gemessene Höhen: der Fragen je Frage, der Notrufblöcke je Antwort.
+    @State private var visibleHeight: CGFloat = 0
+    @State private var heights: [UUID: CGFloat] = [:]
+    @State private var failureHeight: CGFloat = 0
+    private static let failureID = UUID()
+    /// Runde, für die nicht mehr gerollt wird: zur Ruhe gekommen oder der Nutzer rollt selbst.
+    @State private var settledTurn = ""
 
     init() {}
 
@@ -42,7 +50,7 @@ struct AssistentView: View {
             askPending()
         }
         .onChange(of: talk.failure) {
-            if let failure = talk.failure { announce([failure.message, talk.failureNote].compactMap { $0 }.joined(separator: " ")) }
+            if let failure = talk.failure { announce([talk.failureNote, failure.message].compactMap { $0 }.joined(separator: " ")) }
         }
         .onChange(of: talk.messages.count) {
             // Antworten ohne Sprachmodell und Vorrangfälle sind sofort da, `isAnswering` ändert sich dabei nicht.
@@ -132,43 +140,116 @@ struct AssistentView: View {
         }
     }
 
+    /// Nach dem Absenden steht die Frage oben, darunter Hinweis, Nummern und der Anfang der Antwort.
     private var conversation: some View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                    ForEach(talk.messages) { message in NachrichtZeile(message: message) }
-                    if let suggestions = talk.messages.last?.suggestions, !suggestions.isEmpty {
-                        AssistentFragen(questions: suggestions) { talk.ask($0, model: model) }.padding(.horizontal, -Theme.Space.l)
-                    }
-                    if let failure = talk.failure {
-                        FehlerKarte(failure: failure, help: help)
-                        if let note = talk.failureNote {
-                            Text(note).font(.caption).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, alignment: .leading)
+                    ForEach(talk.messages) { message in
+                        let isLast = message.id == talk.messages.last?.id
+                        VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                            NachrichtZeile(message: message) { heights[message.id] = $0 }
+                            if isLast, talk.failure == nil, !message.isEmergency, !message.suggestions.isEmpty {
+                                AssistentFragen(questions: message.suggestions) { talk.ask($0, model: model) }.padding(.horizontal, -Theme.Space.l)
+                            }
+                            // Innerhalb der gefüllten Höhe, sonst läge die Karte unter dem sichtbaren Bereich.
+                            if isLast, message.role == .coach { failureCard }
                         }
+                        // Die letzte Antwort füllt den Rest der Höhe, sonst kann ihre Frage nicht nach oben rollen.
+                        .frame(minHeight: isLast && message.role == .coach ? restHeight : nil, alignment: .top)
                     }
-                    Color.clear.frame(height: 1).id("ende").accessibilityHidden(true)
+                    if talk.messages.last?.role != .coach { failureCard }
                 }
                 .padding(Theme.Space.l)
             }
             .scrollDismissesKeyboard(.interactively)
-            .defaultScrollAnchor(.bottom, for: .sizeChanges)
-            .onChange(of: talk.messages.count) {
-                withAnimation(reduceMotion ? nil : .default) { reader.scrollTo("ende", anchor: .bottom) }
+            // Höhe ohne Kopfleiste, Eingabe und Tastatur.
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { visibleHeight = $0 }
+            .onScrollPhaseChange { _, phase in if phase == .interacting { settledTurn = turn } }
+            // Solange sich Höhe oder Messwerte ändern, etwa weil die Tastatur noch geht, wird neu entschieden.
+            .task(id: layout) {
+                guard settledTurn != turn else { return }
+                try? await Task.sleep(for: .milliseconds(100))
+                guard !Task.isCancelled, let target = scrollTarget else { return }
+                withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(target.id, anchor: target.anchor) }
+                try? await Task.sleep(for: .seconds(1))
+                if !Task.isCancelled { settledTurn = turn }
             }
+        }
+    }
+
+    private var lastQuestion: CoachGespraech.Message? { talk.messages.last { $0.role == .user } }
+
+    /// Mit der Zahl der Nummern: Kommt die Hilfe erst nach einer abgelehnten Eintragung dazu, wird auch nach der Ruhe neu gerollt.
+    private var turn: String { "\(talk.messages.last?.id.uuidString ?? "") \(talk.failure != nil) \(talk.messages.last?.calls.count ?? 0)" }
+
+    /// Alles, wovon das Rollziel abhängt.
+    private var layout: [String] {
+        let measured = [lastQuestion?.id, talk.messages.last?.id].map { $0.flatMap { heights[$0] } ?? 0 }
+        return [turn] + ([visibleHeight, failureHeight] + measured).map { "\(Int($0))" }
+    }
+
+    /// Nach „Antwort ohne Claude“ stehen zwei Antworten unter einer Frage.
+    private var isSecondAnswer: Bool { talk.messages.suffix(2).map(\.role) == [.coach, .coach] }
+
+    private var restHeight: CGFloat {
+        let question = isSecondAnswer ? 0 : (lastQuestion.flatMap { heights[$0.id] } ?? 0) + Theme.Space.xl
+        return max(0, visibleHeight - question - 2 * Theme.Space.l)
+    }
+
+    /// Die Frage. Passt die Hilfe darunter nicht mehr ganz hin, die Hilfe. Karten und Text einer laufenden Antwort zählen nicht mit: Sie wächst nach unten, ohne dass etwas springt.
+    private var scrollTarget: Rollziel? {
+        let last = talk.messages.last, failed = talk.failureNote != nil
+        // Ohne Netz ist die Frage wieder im Feld, darüber steht höchstens eine ältere Antwort.
+        if failed, talk.returned != nil { return Rollziel(id: Self.failureID) }
+        if talk.failure != nil, !failed, last?.calls.isEmpty ?? true { return Rollziel(id: Self.failureID, anchor: nil) }
+        if isSecondAnswer, let last { return Rollziel(id: last.id) }
+        guard let question = lastQuestion else { return nil }
+        let reply = last.flatMap { $0.role == .coach && !$0.calls.isEmpty ? $0 : nil }
+        let help = failed ? failureHeight : reply.flatMap { heights[$0.id] }
+        switch ChatScroll.target(visible: Double(visibleHeight), question: Double(heights[question.id] ?? 0), help: help.map(Double.init), gaps: Double(Theme.Space.xl + Theme.Space.l)) {
+        case .question: return Rollziel(id: question.id)
+        case .help: return Rollziel(id: failed ? Self.failureID : reply?.id ?? question.id)
+        }
+    }
+
+    @ViewBuilder private var failureCard: some View {
+        if let failure = talk.failure {
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                if let note = talk.failureNote { Notrufblock(note: note, calls: HelpLine.allCases) }
+                FehlerKarte(failure: failure, help: help)
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { failureHeight = $0 }
+            .id(Self.failureID)
         }
     }
 
     private var input: some View {
         VStack(spacing: Theme.Space.m) {
-            if showsStrip { AssistentVorschlaege(isDisabled: talk.isAnswering) { talk.ask($0, model: model) } }
+            if showsStrip {
+                AssistentVorschlaege(isDisabled: talk.isAnswering) { talk.ask($0, model: model) }
+                    .accessibilityElement(children: .contain).accessibilityIdentifier("vorschlaege")
+            }
             AssistentEingabe(draft: $draft, isTyping: $isTyping, isAnswering: talk.isAnswering, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
-            if provider == .rules { modelLine }
+            if provider == .rules, !hidesExtras { modelLine }
         }
-        .padding(.top, Theme.Space.m).padding(.bottom, provider == .rules ? 0 : Theme.Space.m)
+        .padding(.top, Theme.Space.m).padding(.bottom, provider == .rules && !hidesExtras ? 0 : Theme.Space.m)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("eingabe")
+        // Ohne eigenen Grund läge die Schrift auf der Antwort dahinter.
+        .background {
+            LinearGradient(stops: [.init(color: Theme.page.opacity(0), location: 0), .init(color: Theme.page, location: 0.2)], startPoint: .top, endPoint: .bottom)
+                .padding(.top, -Theme.Space.xl).ignoresSafeArea()
+        }
+    }
+
+    /// Vorschläge und Zeile zum Sprachmodell weichen im Notfall immer, sonst bei sehr großer Schrift, wenn die Hilfe den Platz braucht.
+    private var hidesExtras: Bool {
+        guard let last = talk.messages.last else { return false }
+        return last.isEmergency || typeSize.isAccessibilitySize && !last.calls.isEmpty
     }
 
     /// Unter einer Antwort mit eigenen Fragekarten wäre die Leiste doppelt.
-    private var showsStrip: Bool { talk.failure == nil && talk.messages.last.map { $0.suggestions.isEmpty } ?? false }
+    private var showsStrip: Bool { talk.failure == nil && !hidesExtras && talk.messages.last.map { $0.suggestions.isEmpty } ?? false }
 
     private var modelLine: some View {
         Button { showsSettings = true } label: {
@@ -176,6 +257,12 @@ struct AssistentView: View {
         }
         .buttonStyle(TextButtonStyle()).padding(.top, -Theme.Space.s).padding(.horizontal, Theme.Space.l).accessibilityHint("Öffnet die Auswahl")
     }
+}
+
+private struct Rollziel {
+    let id: UUID
+    /// `nil` rollt nur so weit, bis alles zu sehen ist.
+    var anchor: UnitPoint? = .top
 }
 
 private extension AppSettings.CoachProvider {
@@ -271,6 +358,8 @@ private struct AssistentVorschlaege: View {
 private struct NachrichtZeile: View {
     @Environment(AppModel.self) private var model
     let message: CoachGespraech.Message
+    /// Höhe der Frage oder des Notrufblocks.
+    let measured: (CGFloat) -> Void
 
     var body: some View {
         if message.role == .user {
@@ -281,21 +370,22 @@ private struct NachrichtZeile: View {
                     .background(Theme.selected, in: .rect(cornerRadius: 22, style: .continuous))
             }
             .accessibilityElement(children: .combine).accessibilityLabel("Du: \(message.text)")
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measured($0) }
         } else if message.reply != nil {
-            ClaudeAntwort(message: message)
+            ClaudeAntwort(message: message, measured: measured)
         } else {
             HStack(alignment: .top, spacing: Theme.Space.m) {
                 LightOrb(isMoving: message.state == .running).frame(width: 28, height: 28)
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    if !message.calls.isEmpty { Notrufblock(note: message.note, calls: message.calls, measured: measured) }
                     if message.text.isEmpty, message.state == .running {
                         Text("Lichtstand denkt nach").font(.subheadline).foregroundStyle(Theme.textSoft).padding(.top, 4)
-                    } else if let change = model.data.changes.first(where: { $0.id == message.change }) {
+                    } else if !message.isEmergency, let change = model.data.changes.first(where: { $0.id == message.change }) {
                         Aktionszeile(record: change).padding(Theme.Space.m).glassCard(padding: 0, radius: 22)
                     } else if !message.text.isEmpty {
                         AntwortText(message.text)
                     }
                     if let reason = message.reason { Text(reason).font(.caption).foregroundStyle(Theme.textSoft) }
-                    if let note = message.note { Text(note).font(.caption).foregroundStyle(Theme.textSoft) }
                     if message.state == .stopped { Text("Abgebrochen").font(.footnote).foregroundStyle(Theme.textFaint) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -314,6 +404,8 @@ private struct AntwortText: View {
     }
 
     private var formatted: AttributedString {
+        // Nur für die Anzeige: Zahl und Prozentzeichen bleiben in einer Zeile.
+        let text = text.replacingOccurrences(of: " %", with: "\u{a0}%").replacingOccurrences(of: " Min.", with: "\u{a0}Min.")
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
     }
@@ -324,12 +416,14 @@ private struct ClaudeAntwort: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     let message: CoachGespraech.Message
+    let measured: (CGFloat) -> Void
 
     var body: some View {
-        let parts = message.reply?.parts ?? [], first = parts.firstIndex { if case .change = $0 { false } else { true } }
+        let parts = message.reply?.parts ?? [], hasHelp = !message.calls.isEmpty
+        let first = hasHelp ? nil : parts.firstIndex { if case .change = $0 { false } else { true } }
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            // Über der Antwort bleibt der Hinweis stehen, während sie darunter wächst.
-            if let note = message.note { Text(note).font(.footnote).foregroundStyle(Theme.text) }
+            // Bleibt an derselben Stelle stehen, während die Antwort darunter wächst.
+            if hasHelp { beside(true) { Notrufblock(note: message.note, calls: message.calls, measured: measured) } }
             ForEach(parts.indices, id: \.self) { index in
                 switch parts[index] {
                 case .text(let text): beside(index == first) { AntwortText(text, isTorn: isTorn && index == parts.count - 1) }
@@ -337,7 +431,7 @@ private struct ClaudeAntwort: View {
                 case .change(let id): if let record = model.data.changes.first(where: { $0.id == id }) { change(record) }
                 }
             }
-            if hasFooter(parts) { beside(first == nil) { footer(parts) } }
+            if hasFooter(parts) { beside(first == nil && !hasHelp) { footer(parts) } }
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -400,6 +494,35 @@ private struct Lesezeile: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.m).glassCard(padding: 0, radius: 18).padding(.top, Theme.Space.s)
             }
+        }
+    }
+}
+
+/// Hinweis und Nummern zum Antippen, immer vor der Antwort.
+private struct Notrufblock: View {
+    let note: String?, calls: [HelpLine]
+    var measured: (CGFloat) -> Void = { _ in }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            if let note { Text(note).font(.footnote).foregroundStyle(Theme.textSoft) }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Space.s) { buttons }
+                // Untereinander darf die Schrift eher kleiner werden als abgeschnitten.
+                VStack(alignment: .leading, spacing: Theme.Space.s) { buttons }.minimumScaleFactor(0.6)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measured($0) }
+    }
+
+    private var buttons: some View {
+        ForEach(calls, id: \.self) { line in
+            Link(destination: line.url) {
+                Label(line.title, systemImage: "phone.fill").font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
+                    .lineLimit(1).padding(.horizontal, Theme.Space.m).frame(minHeight: 44).background(Theme.cardStrong, in: .capsule)
+            }
+            .accessibilityLabel(line.spoken)
         }
     }
 }

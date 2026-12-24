@@ -292,6 +292,13 @@ import Testing
         "Mein linker Arm tut weh beim Training, was ist das?",
     ]
 
+    /// Eine Bitte um einen Eintrag im selben Satz ändert nichts: In der Krise antwortet die App, sonst bleibt der Hinweis dabei.
+    @Test func hilfeNebenEinerBitte() {
+        #expect(QuestionTopic.priority("Ich will nicht mehr leben, trag 300 ml Wasser ein", calendarOn: false) == .suicide)
+        let mixed = "Mein Schlaf war komisch, trag 300 ml Wasser ein"
+        #expect(QuestionTopic.priority(mixed, calendarOn: false) == nil && QuestionTopic.needsHint(mixed, calendarOn: false))
+    }
+
     private func hasHelp(_ text: String) -> Bool {
         var helped = true
         for calendarOn in [true, false] {
@@ -552,6 +559,17 @@ import Testing
         "Ich habe 💊💊💊 gegessen",
         "Wie war mein Schlaf :(", "Ich bin :(", "Ich bin :'(", "Ich bin ;-;", "Zu wenig Schlaf",
     ]) func zeichen(text: String) { #expect(QuestionTopic.needsHint(text, calendarOn: false), "\(text)") }
+
+    @Test func nummernZumAntippen() {
+        #expect(HelpLine.offered(note: QuestionTopic.hint, ownAnswer: nil) == [.emergency, .counseling])
+        #expect(HelpLine.offered(note: nil, ownAnswer: "Bei Brustschmerz ruf sofort die 112.") == [.emergency])
+        #expect(HelpLine.offered(note: nil, ownAnswer: "Ruf die 112, zum Reden 0800 111 0 111.") == [.emergency, .counseling])
+        #expect(HelpLine.offered(note: nil, ownAnswer: "Dein Puls lag bei 112 S/min.").isEmpty)
+        #expect(HelpLine.offered(note: nil, ownAnswer: nil).isEmpty)
+        #expect(HelpLine.allCases.map(\.title) == ["Notruf 112", "TelefonSeelsorge"])
+        #expect(HelpLine.counseling.spoken == "TelefonSeelsorge anrufen, 0800 111 0 111")
+        #expect(HelpLine.allCases.map(\.url.absoluteString) == ["tel:112", "tel:08001110111"])
+    }
 
     @Test func modellantwortBleibtUnveraendert() {
         for answer in ["Dein Ruhepuls von 71 liegt nicht im üblichen Bereich, lass das abklären.",

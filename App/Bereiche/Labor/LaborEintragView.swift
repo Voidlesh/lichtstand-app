@@ -28,6 +28,8 @@ struct LaborFeld: View {
                 if let issue = Self.visibleIssue(draft, last: last, focus: focus.wrappedValue) { problem(issue) }
             }
         }
+        // Aufgeklappt steht sonst Text am Trennstrich.
+        .padding(.bottom, draft.isEmpty ? 0 : Theme.Space.s)
     }
 
     /// Ein Problem erscheint erst, wenn das Feld dazu verlassen ist.
@@ -43,7 +45,7 @@ struct LaborFeld: View {
     private var line: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
         return layout {
-            Text("\(draft.marker.name)\(Text(LaborFormat.code(draft.marker).map { " \($0)" } ?? "").font(.footnote).foregroundStyle(Theme.textSoft))")
+            Text("\(draft.marker.name)\(Text(draft.marker.printedCode.map { " \($0)" } ?? "").font(.footnote).foregroundStyle(Theme.textSoft))")
                 .foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
                 .onTapGesture { focus.wrappedValue = LaborFocus(id: draft.id, part: .value) }
@@ -202,10 +204,13 @@ private let firstDraw = DayKey(year: 1950, month: 1, day: 1).start()
 /// Blutabnahme wählen, nur bis heute.
 private struct LaborDatum: View {
     @Binding var date: Date
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         DatePicker("Blutabnahme", selection: $date, in: firstDraw...Date(), displayedComponents: .date)
-            .environment(\.locale, KoerperText.german).frame(minHeight: 44)
+            .environment(\.locale, KoerperText.german)
+            // In großer Schrift steht die Pille unter dem Wort und braucht darunter dieselbe Luft wie oben.
+            .padding(.vertical, typeSize.isAccessibilitySize ? Theme.Space.s : 0).formularZeile()
     }
 }
 
@@ -305,7 +310,7 @@ struct LaborEintragView: View {
                         LaborTastatur(showsSigns: focus?.part == .value, sign: sign, next: focus == nil ? nil : { next(proxy) }) { focus = nil }
                     }
             }
-            .safeAreaInset(edge: .top, spacing: 0) { if search.isEmpty { head } }
+            .safeAreaBar(edge: .top, spacing: 0) { if search.isEmpty { head } }
             // Auf kleinen iPhones und neben „Sichern (2)“ passt nur das kurze Wort.
             .navigationTitle("Befund").navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: typeSize.isAccessibilitySize ? "Wert suchen" : "Wert suchen, z. B. LDL")
@@ -351,7 +356,7 @@ struct LaborEintragView: View {
                 .font(.footnote.weight(.semibold)).foregroundStyle(Theme.attention).frame(minHeight: 44)
             }
         }
-        .padding(.horizontal, Theme.Space.l).frame(maxWidth: .infinity, alignment: .leading).background(.bar)
+        .padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xs).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var form: some View {
@@ -369,8 +374,15 @@ struct LaborEintragView: View {
             .listRowBackground(Theme.card)
             if let rangeDay, rangesFrom == nil, search.isEmpty {
                 Section {
-                    Button("Bereiche vom \(LaborFormat.day(rangeDay)) übernehmen", systemImage: "arrow.down.doc") { adopt(rangeDay) }
-                        .formularZeile()
+                    Button { adopt(rangeDay) } label: {
+                        // Eigene Zeile statt Label: In großer Schrift liefen die Folgezeilen unter das Symbol.
+                        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                            Image(systemName: "arrow.down.doc").accessibilityHidden(true)
+                            Text("Bereiche vom \(LaborFormat.day(rangeDay)) übernehmen").multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.vertical, Theme.Space.s)
+                    }
+                    .formularZeile()
                 } footer: {
                     Text("Nur, wenn dein Labor dieselben Bereiche nennt. Du siehst sie bei jedem Wert und kannst sie ändern.")
                 }
@@ -388,8 +400,15 @@ struct LaborEintragView: View {
             }
             Section {
                 if !hasExactMatch {
-                    Button(search.isEmpty ? "Eigenen Wert anlegen" : "„\(search)“ als eigenen Wert anlegen", systemImage: "plus") { focus = nil; creates = true }
-                        .formularZeile()
+                    Button { focus = nil; creates = true } label: {
+                        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                            Image(systemName: "plus").accessibilityHidden(true)
+                            Text(search.isEmpty ? "Eigenen Wert anlegen" : "„\(search)“ als eigenen Wert anlegen")
+                                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.vertical, Theme.Space.s)
+                    }
+                    .formularZeile()
                 }
             } footer: {
                 Text("Schreib die Zahlen und den Bereich so ab, wie sie im Befund stehen. Bereiche sind von Labor zu Labor verschieden.")
@@ -507,13 +526,30 @@ private struct LaborNeuerWert: View {
     private var same: LabMarker? { existing.first { $0.name.caseInsensitiveCompare(cleanName) == .orderedSame } }
     private var isValid: Bool { (1...40).contains(cleanName.count) && (1...20).contains(cleanUnit.count) && same == nil }
 
+    private func field(_ title: String, @ViewBuilder input: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.footnote).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
+            input().accessibilityLabel(title).frame(minHeight: 36)
+        }
+        .padding(.vertical, Theme.Space.xs).formularZeile()
+    }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(leise: "Name", text: $name).frame(minHeight: 44).accessibilityIdentifier("labor-neu-name")
-                    TextField(leise: "Einheit, z. B. µg/dl", text: $unit).textInputAutocapitalization(.never).frame(minHeight: 44)
-                        .accessibilityIdentifier("labor-neu-einheit")
+                    field("Name") { TextField(leise: "z. B. Kupfer", text: $name).accessibilityIdentifier("labor-neu-name") }
+                    field("Einheit") {
+                        TextField(leise: "z. B. µg/dl", text: $unit).textInputAutocapitalization(.never).accessibilityIdentifier("labor-neu-einheit")
+                    }
+                    // „µ“ ist auf der Tastatur schwer zu finden.
+                    HStack(spacing: Theme.Space.l) {
+                        ForEach(["µg/dl", "µg/l"], id: \.self) { choice in
+                            Button { unit = choice } label: { Text(choice).frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
+                                .accessibilityLabel("Einheit \(choice)")
+                        }
+                    }
+                    .font(.footnote.weight(.semibold)).buttonStyle(.borderless).formularZeile()
                 } footer: {
                     Text("Name bis 40 Zeichen, Einheit bis 20. Schreib die Einheit so wie im Befund.")
                 }

@@ -32,20 +32,26 @@ for n in "${!runs[@]}"; do
     ${runs[$n]} -resultBundlePath ergebnis.xcresult >> uitests.log 2>&1 || result=1
   export_pictures
 done
-# Zyklus-, Labor-, Änderungs- und Gesprächsseiten zusätzlich auf dem kleinsten vorhandenen iPhone, nur für Bilder.
+# Zyklus-, Labor-, Änderungs- und Gesprächsseiten und der Notrufhinweis zusätzlich auf dem kleinsten vorhandenen iPhone.
+pages=()
 case "${3:-}" in
   LichtstandUITests/ZyklusTests) pages=(-only-testing:LichtstandUITests/ZyklusTests/testBilder -only-testing:LichtstandUITests/ZyklusTests/testEinstiege) ;;
   LichtstandUITests/LaborTests) pages=(-only-testing:LichtstandUITests/LaborTests/testSeiten) ;;
-  LichtstandUITests/AktionenTests) pages=(-only-testing:LichtstandUITests/AktionenTests/testSeiten -only-testing:LichtstandUITests/AktionenTests/testCoachTraegtEin) ;;
-  LichtstandUITests/KIServerTests) pages=(-only-testing:LichtstandUITests/KIServerTests/testEinrichtung -only-testing:LichtstandUITests/KIServerTests/testKarten) ;;
+  LichtstandUITests/AblaufTests) pages=(-only-testing:LichtstandUITests/AblaufTests/testHinweisSichtbar) ;;
+  LichtstandUITests/AktionenTests) for t in testSeiten testCoachTraegtEin testRueckfrageUndFehler testHinweisUeberAktionszeile testHinweisBeiAblehnung; do pages+=("-only-testing:LichtstandUITests/AktionenTests/$t"); done ;;
+  LichtstandUITests/KIServerTests) pages=(-only-testing:LichtstandUITests/KIServerTests/testEinrichtung -only-testing:LichtstandUITests/KIServerTests/testKarten -only-testing:LichtstandUITests/KIServerTests/testHinweisMitClaude) ;;
   *) pages=() ;;
 esac
 if [ ${#pages[@]} -gt 0 ]; then
-  small=$(xcrun simctl list devices available -j | python3 -c "
+  small=""
+  # Labor, Änderungen und Notrufhinweis auf 375 Punkt Breite; fehlt das Gerät im Simulator, wird es angelegt.
+  [ "${3:-}" != LichtstandUITests/ZyklusTests ] && small=$(xcrun simctl create Lichtstand-375 "iPhone SE (3rd generation)" 2>/dev/null)
+  [ -n "$small" ] || small=$(xcrun simctl list devices available -j | python3 -c "
 import json,sys
 d={x['name']:x['udid'] for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for x in l}
 print(next((d[n] for n in ('iPhone SE (3rd generation)','iPhone 16e','iPhone 17e','iPhone 13 mini') if n in d), ''))")
   if [ -n "$small" ]; then
+    echo "Kleines iPhone: $(xcrun simctl list devices | grep "$small" | sed -E 's/ *\(.*//; s/^ *//')"
     xcrun simctl shutdown "$phone"; phone=$small
     xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
     xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
