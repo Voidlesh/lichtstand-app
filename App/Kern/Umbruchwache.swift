@@ -29,7 +29,8 @@ enum Umbruchwache {
     /// Misst einen Beispieltext wie auf dieser Seite und einmal sicher ohne Trennung, in mehreren Breiten. Beides muss gleich hoch sein.
     /// Das gezeichnete Layout (`Text.LayoutKey`) taugt dafür nicht: Wer es liest, bekommt den Fehler nicht zu sehen.
     fileprivate struct Probe: View {
-        @State private var here: [Int: CGFloat] = [:], plain: [Int: CGFloat] = [:]
+        @State private var here: [Int: CGFloat] = [:]
+        @State private var plain: [Int: CGFloat] = [:]
         private static let widths = Array(stride(from: 240, through: 340, by: 10))
         private static let sample = "Schlafwert 77 · geschlafen 7 Std. 8 Min. · eingeschlafen 00:20 · aufgewacht 08:16 · 10 weitere"
 
