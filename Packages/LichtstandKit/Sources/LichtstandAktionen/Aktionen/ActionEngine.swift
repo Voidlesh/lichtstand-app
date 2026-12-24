@@ -81,10 +81,9 @@ public enum ActionEngine {
         guard date <= context.now else { throw ActionFailure.invalid(.init("Feld time liegt in der Zukunft, es ist \(context.now.clock(context.calendar)) Uhr.", user: "Die Uhrzeit liegt in der Zukunft.")) }
         return date
     }
-    private static func when(_ date: Date, _ context: EditContext) -> String {
-        let day = DayKey(date, calendar: context.calendar)
-        return day == context.today ? "" : " " + Format.day(day, today: context.today)
-    }
+    private static func when(_ date: Date, _ context: EditContext) -> String { when(DayKey(date, calendar: context.calendar), context) }
+    /// „ am 12.6.“, am selben Tag nichts. Der Text bleibt im Verlauf stehen, „heute“ und „gestern“ wären dort bald falsch.
+    private static func when(_ day: DayKey, _ context: EditContext) -> String { day == context.today ? "" : " am \(day.day).\(day.month)." }
 
     // MARK: Einträge
 
@@ -92,7 +91,7 @@ public enum ActionEngine {
         guard let kind = arguments["kind"]?.text, let amount = arguments["amount"]?.double,
               let (range, what) = ["water": (ActionLimits.water, "ml Wasser"), "caffeine": (ActionLimits.caffeine, "mg Koffein")][kind] else { return }
         guard range.contains(amount) else {
-            throw ActionFailure.invalid(.both("Auf einmal gehen \(Format.range(range)) \(what)."))
+            throw ActionFailure.invalid(.init("Auf einmal gehen \(Format.range(range)) \(what).", user: "Nicht eingetragen. Auf einmal gehen \(Format.range(range)) \(what)."))
         }
     }
 
@@ -137,10 +136,10 @@ public enum ActionEngine {
         let id = arguments["tag_id"]?.text ?? "", day = try day(arguments, context)
         // Verborgene, nicht freigegebene und unbekannte Einträge klingen gleich, sonst verriete die Antwort den Unterschied.
         guard let tag = context.tags.first(where: { $0.id == id }) else { throw ActionFailure.notFound(.init("Einen freigegebenen Eintrag mit der Kennung \(id) gibt es nicht.", user: "Diesen Eintrag gibt es im Journal nicht.")) }
-        let before = context.data.journal.first { $0.day == day && $0.tagID == id }, on = Format.day(day, today: context.today)
+        let before = context.data.journal.first { $0.day == day && $0.tagID == id }, on = when(day, context)
         guard let value = arguments["value"]?.double else {
             guard before != nil else { throw ActionFailure.notFound(.both("„\(tag.name)“ ist für den Tag nicht beantwortet.")) }
-            return result("„\(tag.name)“ \(on) geleert", [.journal(day: day, tagID: id, before: before, after: nil)], in: context)
+            return result("„\(tag.name)“\(on) geleert", [.journal(day: day, tagID: id, before: before, after: nil)], in: context)
         }
         let text: String
         switch tag.input {
@@ -153,7 +152,7 @@ public enum ActionEngine {
         case .amount(let unit, _): text = "\(Format.number(value)) \(unit)"
         }
         let after = JournalEntry(day: day, tagID: id, value: value, updated: context.now)
-        return result("\(tag.name) \(on): \(text) eingetragen", [.journal(day: day, tagID: id, before: before, after: after)], in: context)
+        return result("\(tag.name)\(on): \(text) eingetragen", [.journal(day: day, tagID: id, before: before, after: after)], in: context)
     }
 
     private static func workout(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {

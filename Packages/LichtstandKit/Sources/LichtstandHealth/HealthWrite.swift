@@ -14,7 +14,7 @@ extension HealthGateway {
         guard Self.isAvailable else { throw HealthProblem.unavailable }
         let type = HKQuantityType(drink.type)
         guard wasAsked(type) else { return nil }
-        guard mayWrite(type) else { throw HealthProblem.writeDenied(drink.title) }
+        guard mayWrite(type) else { throw HealthProblem.writeDenied(drink.title, isChange: true) }
         let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
             HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier, allowedValues: [id.uuidString]), HKQuery.predicateForObjects(from: HKSource.default()),
         ])
@@ -34,7 +34,7 @@ extension HealthGateway {
         guard Self.isAvailable else { throw HealthProblem.unavailable }
         let type = HKQuantityType(drink.type)
         guard wasAsked(type) else { return nil }        // Ohne Rechte hat diese App dort nie etwas eingetragen.
-        guard mayWrite(type) else { throw HealthProblem.writeDenied(drink.title) }
+        guard mayWrite(type) else { throw HealthProblem.writeDenied(drink.title, isChange: true) }
         let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
             HKQuery.predicateForSamples(withStart: from, end: to, options: .strictStartDate), HKQuery.predicateForObjects(from: HKSource.default()),
         ])
@@ -103,7 +103,7 @@ extension HealthGateway {
         // Beim Löschen der Klammer bleiben die Einzelwerte sonst liegen.
         let asked: [HKObjectType] = HealthTypes.meal.map { HKQuantityType($0.0) }.filter(wasAsked), allowed = asked.filter(mayWrite)
         guard !asked.isEmpty else { return }        // Ohne Rechte hat diese App dort nie etwas eingetragen.
-        guard !allowed.isEmpty else { throw HealthProblem.writeDenied("Mahlzeiten") }
+        guard !allowed.isEmpty else { throw HealthProblem.writeDenied("Mahlzeiten", isChange: true) }
         let types: [HKObjectType] = [HKCorrelationType(.food)] + allowed
         for type in types {
             try await finish { done in self.store.deleteObjects(of: type, predicate: predicate) { success, _, error in done(success, error) } }

@@ -97,14 +97,16 @@ struct FarbSymbol: View {
 /// Zeilentitel mit farbigem Kästchen davor, auf Wunsch mit einer zweiten Zeile.
 /// Kein `Label`: Bei großer Schrift rückt iOS dessen Text sonst unter das Kästchen oder weit nach rechts.
 struct FarbLabel: View {
-    let title: String, symbol: String, color: Color, detail: String?
-    init(_ title: String, _ symbol: String, _ color: Color, detail: String? = nil) { self.title = title; self.symbol = symbol; self.color = color; self.detail = detail }
+    let title: String, symbol: String, color: Color, detail: String?, titleColor: Color
+    init(_ title: String, _ symbol: String, _ color: Color, detail: String? = nil, titleColor: Color = Theme.text) {
+        self.title = title; self.symbol = symbol; self.color = color; self.detail = detail; self.titleColor = titleColor
+    }
     var body: some View {
         HStack(spacing: 14) {
             FarbSymbol(symbol: symbol, color: color)
             VStack(alignment: .leading, spacing: 2) {
                 // Bei großer Schrift wachsen beide in die Höhe statt mit „…“ zu enden.
-                Text(title).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                Text(title).foregroundStyle(titleColor).fixedSize(horizontal: false, vertical: true)
                 if let detail { Text(detail).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
             }
             .lineLimit(nil)
@@ -230,7 +232,7 @@ private struct DatenAbschnitt: View {
         Section {
             NavigationLink { AenderungenView() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: changesText) }
         } header: { Text("Daten") } footer: {
-            Text("Was der Assistent eingetragen hat. Du kannst es 30 Tage lang zurücknehmen.")
+            Text("Was der Assistent eingetragen hat. Du kannst es 30\u{A0}Tage lang zurücknehmen.")
         }
         .listRowBackground(Theme.card)
 
@@ -253,7 +255,7 @@ private struct DatenAbschnitt: View {
 
         Section {
             Button(role: .destructive) { asksToErase = true } label: {
-                Label { Text("Alle eigenen Daten löschen").foregroundStyle(Theme.alert) } icon: { FarbSymbol(symbol: "trash.fill", color: Theme.alert) }
+                FarbLabel("Alle eigenen Daten löschen", "trash.fill", Theme.alert, titleColor: Theme.alert)
             }
                 .alert("Alle eigenen Daten löschen?", isPresented: $asksToErase) {
                     Button("Löschen", role: .destructive, action: erase)

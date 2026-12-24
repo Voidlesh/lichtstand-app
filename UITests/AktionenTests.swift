@@ -100,7 +100,7 @@ final class AktionenTests: XCTestCase {
         user.expect("Schlafwert")
     }
 
-    /// Jedes Rechnen dauert hier 15 Sekunden länger, jedes Zurücknehmen drei: Beide Bestätigungen kommen binnen 10 Sekunden, warten also
+    /// Jedes Rechnen dauert hier 15 Sekunden länger, jedes Zurücknehmen sechs: Beide Bestätigungen kommen binnen 10 Sekunden, warten also
     /// nicht auf das Rechnen. Eine Frage gleich danach wartet, und der Knopf sagt, dass etwas läuft.
     func testLangsamesRechnen() {
         for (prefix, options) in [("", [String]()), ("gross-", Self.large)] {
@@ -115,10 +115,14 @@ final class AktionenTests: XCTestCase {
             write("200 ml Wasser", user, placeholder: place)
             let undo = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Rückgängig: 200 ml")).firstMatch
             XCTAssertTrue(undo.waitForExistence(timeout: 10) && user.scroll(to: undo), "Der Knopf „Rückgängig“ fehlt")
+            user.settle()
+            let title = user.element("200 ml Wasser eingetragen", in: .staticText), quiet = undo.frame, above = quiet.minY - title.frame.minY
             undo.tap()
             user.expect("Wird zurückgenommen")
+            let slow = user.element("Wird zurückgenommen: 200 ml", in: .button).frame
+            XCTAssertTrue(abs(slow.height - quiet.height) < 1 && abs(slow.width - quiet.width) < 1 && abs(slow.minY - title.frame.minY - above) < 1, "Die Zeile springt beim Zurücknehmen: erst \(quiet), dann \(slow)")
             user.photograph(prefix + "aktionen-laeuft", in: self)
-            user.expect(exactly: "Zurückgenommen", timeout: 10)
+            user.expect(exactly: "Zurückgenommen", timeout: 15)
         }
     }
 

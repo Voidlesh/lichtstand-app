@@ -130,7 +130,7 @@ import Testing
         #expect(drink(lastDay.adding(-30)).failure == nil && drink(lastDay.adding(-31)).isInvalid && drink(lastDay.adding(1)).isInvalid)
         #expect(drink(lastDay, "19:00").failure == nil && drink(lastDay, "19:01").isInvalid && drink(lastDay, "24:00").isInvalid && drink(lastDay, "7:00").isInvalid)
         guard case .success(let outcome) = drink(lastDay.adding(-1)), case .drink(let value, _)? = outcome.edits.first else { Issue.record("kein Getränk"); return }
-        #expect(value.date == at(lastDay.adding(-1), 12) && outcome.summary == "200 ml Wasser gestern eingetragen")
+        #expect(value.date == at(lastDay.adding(-1), 12) && outcome.summary == "200 ml Wasser am \(lastDay.adding(-1).day).\(lastDay.adding(-1).month). eingetragen")
     }
 
     @Test func mahlzeitenHabenGrenzenUndBrauchenBestaetigung() {
@@ -301,7 +301,7 @@ import Testing
 
     /// Bei zu viel oder zu wenig nennt der Satz die Grenze des Getränks, nicht die der Form.
     @Test func getraenkZuVielFuerMenschen() {
-        let water = "Auf einmal gehen 10 bis 3000 ml Wasser.", caffeine = "Auf einmal gehen 1 bis 600 mg Koffein."
+        let water = "Nicht eingetragen. Auf einmal gehen 10 bis 3000 ml Wasser.", caffeine = "Nicht eingetragen. Auf einmal gehen 1 bis 600 mg Koffein."
         for (text, answer) in [("9000 ml Wasser", water), ("5 l Wasser", water), ("5 ml Wasser", water), ("0 ml Wasser", water), ("900 mg Koffein", caffeine), ("5000 mg Koffein", caffeine),
                                ("3000 ml Wasser", nil), ("10 ml Wasser", nil), ("600 mg Koffein", nil)] as [(String, String?)] {
             #expect(plan("log_drink", DrinkSentence.arguments(text) ?? [:]).failure?.userText == answer, "\(text)")

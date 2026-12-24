@@ -25,8 +25,8 @@ struct Aktionszeile: View {
                 Text(record.displaySummary).font(.subheadline.weight(.semibold)).foregroundStyle(isPast ? Theme.textSoft : Theme.text)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Theme.Space.m) { origin; Spacer(minLength: 0); openButton; undoButton }.padding(.vertical, undoInset)
-                    VStack(alignment: .leading, spacing: 0) { origin; HStack(spacing: Theme.Space.l) { openButton; undoButton } }
+                    HStack(spacing: Theme.Space.m) { origin; Spacer(minLength: 0); HStack(spacing: Theme.Space.xl) { openButton; undoButton(spinner: .leading) } }.padding(.vertical, undoInset)
+                    VStack(alignment: .leading, spacing: 0) { origin; HStack(spacing: Theme.Space.l) { openButton; undoButton(spinner: .trailing) } }
                 }
                 if showsContent, record.state == .applied, record.actionID == "save_routine" { Vorschlagsinhalt(edits: record.edits).padding(.vertical, Theme.Space.xs) }
                 if let done = record.doneText {
@@ -44,7 +44,7 @@ struct Aktionszeile: View {
         .alert("Du hast das danach selbst geändert. Trotzdem zurücksetzen?", isPresented: $asksToReset) {
             Button("Zurücksetzen", role: .destructive) { undo(force: true) }
             Button("Abbrechen", role: .cancel) { asksToReset = false }
-        } message: { Text("Danach steht wieder da, was vor „\(record.summary)“ da stand.") }
+        } message: { Text("Deine eigene Änderung geht dabei verloren.") }
         .alert("Das ging nicht", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK", role: .cancel) { problem = nil }
         } message: { Text(problem ?? "") }
@@ -74,11 +74,17 @@ struct Aktionszeile: View {
         }
     }
 
-    @ViewBuilder private var undoButton: some View {
+    /// `spinner`: die Seite mit freiem Platz. Der Ladekreis liegt daneben, ohne Platz zu nehmen, sonst spränge die Karte.
+    @ViewBuilder private func undoButton(spinner side: HorizontalAlignment) -> some View {
         if record.canUndo(at: model.clock) {
             Button { undo(force: false) } label: {
-                Text(isSlow ? "Wird zurückgenommen …" : "Rückgängig").font(.footnote.weight(.semibold)).underline(!isSlow).foregroundStyle(isSlow ? Theme.textSoft : Theme.text)
-                    .multilineTextAlignment(.leading)      // bricht nur in großer Schrift um und steht dann links
+                Text("Rückgängig").font(.footnote.weight(.semibold)).underline(!isSlow).foregroundStyle(isSlow ? Theme.textSoft : Theme.text)
+                    .overlay(alignment: Alignment(horizontal: side, vertical: .center)) {
+                        if isSlow {
+                            ProgressView().controlSize(.small).scaleEffect(0.7).frame(width: 14, height: 14).tint(Theme.textSoft)
+                                .offset(x: side == .leading ? -20 : 20).accessibilityHidden(true)
+                        }
+                    }
             }
             .buttonStyle(TextButtonStyle(alignment: .trailing)).disabled(isBusy)
             .accessibilityLabel("\(isSlow ? "Wird zurückgenommen" : "Rückgängig"): \(record.summary)")
@@ -188,5 +194,5 @@ extension ChangeRecord {
 }
 
 extension String {
-    var tidyUnits: String { replacingOccurrences(of: " kcal", with: "\u{A0}kcal") }
+    var tidyUnits: String { replacingOccurrences(of: " kcal", with: "\u{A0}kcal").replacing(#/(\d) von (\d)/#) { "\($0.1)\u{A0}von\u{A0}\($0.2)" } }
 }

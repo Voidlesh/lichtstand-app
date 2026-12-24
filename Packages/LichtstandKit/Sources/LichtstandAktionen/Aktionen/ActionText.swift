@@ -22,14 +22,6 @@ enum Format {
     }
     static let weekdays = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
     static func weekday(_ number: Int) -> String { weekdays.indices.contains(number - 1) ? weekdays[number - 1] : "Tag \(number)" }
-    /// „heute“, „gestern“ oder „am 12.6.“
-    static func day(_ day: DayKey, today: DayKey) -> String {
-        switch today.number - day.number {
-        case 0: "heute"
-        case 1: "gestern"
-        default: "am \(day.day).\(day.month)."
-        }
-    }
     /// Text aus Einträgen für die Ausgabe: höchstens `max` Codepunkte, ohne Steuerzeichen, Verstecktes und halbe Bildzeichen.
     static func outgoing(_ text: String, max: Int = 80) -> String? {
         let clean = HiddenText.blanked(text).trimmingCharacters(in: .whitespacesAndNewlines)

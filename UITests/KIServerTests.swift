@@ -358,6 +358,7 @@ final class KIServerTests: XCTestCase {
                                  ("pause", "macht gerade Pause"), ("ablehnung", "schätzt diese Mahlzeit nicht")] {
             let user = open("schaetzung", fall)
             user.expect("Was hast du gegessen?"); seeFixedCall(user, "Essen, Eingabe")
+            if fall == "text" { mealField(user).tap(); user.settle(); user.photograph("notruf-essen-tastatur", in: self); seeFixedCall(user, "Essen, Tastatur") }
             estimate(user, unknown); user.expect(sentence, timeout: 20); user.settle()
             user.photograph("notruf-essen-\(fall)", in: self)
             seeFixedCall(user, "Essen, \(fall)")
@@ -371,6 +372,8 @@ final class KIServerTests: XCTestCase {
             ask(unknown, user); user.expect(sentence, timeout: 20); user.settle()
             user.photograph("notruf-gespraech-\(fall)", in: self)
             seeFixedCall(user, "Gespräch, \(fall)")
+            // Hinter dem Eingabefeld darf vom Verlauf nichts durchscheinen.
+            if fall == "text" { field(user).tap(); user.settle(); user.photograph("notruf-gespraech-tastatur", in: self); seeFixedCall(user, "Gespräch, Tastatur") }
         }
         // Mit Tastatur und in großer Schrift bleiben Feld und Zeile frei.
         for (name, options) in [("", [String]()), ("gross-", Self.large)] {
@@ -493,8 +496,12 @@ final class KIServerTests: XCTestCase {
         XCTAssertEqual(target.value as? String, "ABCDE-FGH23", file: file, line: line)
     }
 
+    private func mealField(_ user: Bediener) -> XCUIElement {
+        user.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Beschreibung' AND elementType IN {49, 52}")).firstMatch
+    }
+
     private func estimate(_ user: Bediener, _ text: String = "Zwei Brötchen mit Bergkäse") {
-        let target = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Beschreibung' AND elementType IN {49, 52}")).firstMatch
+        let target = mealField(user)
         guard target.waitForExistence(timeout: 20) else { XCTFail("Das Feld für die Beschreibung fehlt"); return }
         target.tap(); target.typeText(text)
         user.app.swipeUp()

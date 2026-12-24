@@ -361,7 +361,7 @@ final class AppModel {
     func remove(_ value: LocalValue) async throws {
         guard let drink = value.drink else { return }
         #if DEBUG
-        if Pruefansicht.isSlow { try? await Task.sleep(for: .seconds(3)) }
+        if Pruefansicht.isSlow { try? await Task.sleep(for: .seconds(6)) }
         #endif
         let ticket = cache.beginWrite(), entry = Sample(value.date, value.amount), day = DayKey(value.date)
         if userData.isDemo {

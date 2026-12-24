@@ -200,7 +200,7 @@ struct TagebuchSchnellmengen: View {
 
     private func tile(_ item: TagebuchGetraenk) -> some View {
         let amount = "\(Format.number(item.amount)) \(TagebuchGetraenk.unit(drink))"
-        return TagebuchKachel(drink == .water ? amount : item.name, note: drink == .water ? item.name : amount, symbol: item.symbol, color: TagebuchGetraenk.color(drink))
+        return TagebuchKachel(drink == .water ? amount : item.name, note: drink == .water ? item.name : amount, symbol: item.symbol, color: TagebuchGetraenk.color(drink), alignment: .top)
     }
 }
 

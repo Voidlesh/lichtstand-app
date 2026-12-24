@@ -36,7 +36,7 @@ struct AenderungenView: View {
         let records = model.data.changes, filters = available(records), filter = filters.contains(choice) ? choice : .all
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                PageTitle("Änderungen", subtitle: records.isEmpty ? nil : "Rückgängig geht \(ChangeRecord.undoDays) Tage lang").padding(.bottom, Theme.Space.s)
+                PageTitle("Änderungen", subtitle: records.isEmpty ? nil : "Rückgängig geht \(ChangeRecord.undoDays)\u{A0}Tage lang").padding(.bottom, Theme.Space.s)
                 if records.isEmpty {
                     EmptyNote(symbol: "arrow.uturn.backward", title: "Noch nichts geändert", text: "Hier steht alles, was der Assistent einträgt.")
                 } else {
