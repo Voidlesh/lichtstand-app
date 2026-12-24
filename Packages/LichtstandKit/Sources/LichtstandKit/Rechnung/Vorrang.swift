@@ -37,6 +37,7 @@ public extension QuestionTopic {
         for phrase in harmlessPhrases.map(words) {
             while let start = found.indices.first(where: { found[$0...].starts(with: phrase) }) { found.removeSubrange(start..<start + phrase.count) }
         }
+        found = HarmlessExercises.removed(from: found)
         let known = Set(words(harmlessWords))
         return !found.allSatisfy { Int($0) != nil || known.contains($0) }
     }
@@ -77,5 +78,21 @@ public extension QuestionTopic {
             return kept.isEmpty && !line.isEmpty ? nil : kept.joined(separator: " ")
         }.joined(separator: "\n").replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+/// Im Gespräch mit einem Modell steht der Hinweis nicht unter jeder Antwort, sondern beim ersten Anlass und danach erst wieder nach
+/// einem klaren Fall oder an einem neuen Tag.
+public struct HintMemory: Sendable {
+    private var shownOn: DayKey?
+    public init() {}
+
+    /// Ein klarer Fall wurde beantwortet: Der nächste Anlass zeigt den Hinweis wieder.
+    public mutating func clearCase() { shownOn = nil }
+    /// Der Hinweis für diese Antwort, `nil`, wenn er heute schon stand.
+    public mutating func next(_ note: String?, on day: DayKey) -> String? {
+        guard let note, shownOn != day else { return nil }
+        shownOn = day
+        return note
     }
 }

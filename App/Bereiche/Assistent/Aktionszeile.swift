@@ -63,7 +63,7 @@ struct Aktionszeile: View {
             switch await model.actions.undo(record.id, force: force) {
             case .done, .waiting: break
             case .changedSince: asksToReset = true
-            case .failed(let text): problem = text
+            case .failed(let text, _): problem = text
             }
         }
     }

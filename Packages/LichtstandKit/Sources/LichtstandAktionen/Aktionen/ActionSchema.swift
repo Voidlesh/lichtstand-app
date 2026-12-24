@@ -5,6 +5,8 @@ public enum ActionFailure: Error, Equatable, Sendable {
     case unknown, invalid(String), notShared, notFound(String), conflict(String), tooOld
     /// Die eigene Antwort passt nicht zu ihrer Form. Der Server ließe sie nicht durch, und das Gespräch hinge fest.
     case broken
+    /// Es ließ sich nicht sichern, es ist nichts geschehen.
+    case notSaved
 
     /// Ein Satz für den Nutzer oder das Modell.
     public var text: String {
@@ -14,6 +16,7 @@ public enum ActionFailure: Error, Equatable, Sendable {
         case .notShared: "Dieser Bereich ist nicht freigegeben."
         case .tooOld: "Das ist länger als \(ChangeRecord.undoDays) Tage her und lässt sich nicht mehr zurücknehmen."
         case .broken: "Diese Werte lassen sich gerade nicht lesen."
+        case .notSaved: "Das ließ sich gerade nicht sichern, es ist nichts geändert."
         }
     }
     /// Kurze Kennung für die Antwort an ein Modell.
@@ -25,7 +28,7 @@ public enum ActionFailure: Error, Equatable, Sendable {
         case .notFound: "not_found"
         case .conflict: "conflict"
         case .tooOld: "too_old"
-        case .broken: "internal"
+        case .broken, .notSaved: "internal"
         }
     }
     /// Antwort an das Modell, wenn eine Aktion nicht ging.

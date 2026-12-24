@@ -16,6 +16,10 @@ enum Format {
     }
     /// „10 bis 3000“
     static func range(_ range: ClosedRange<Double>) -> String { "\(number(range.lowerBound)) bis \(number(range.upperBound))" }
+    static func duration(_ minutes: Double) -> String {
+        let m = Int(max(0, minutes.isFinite ? minutes : 0).rounded())
+        return m < 60 ? "\(m) Min." : m % 60 == 0 ? "\(m / 60) Std." : "\(m / 60) Std. \(m % 60) Min."
+    }
     static let weekdays = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
     static func weekday(_ number: Int) -> String { weekdays.indices.contains(number - 1) ? weekdays[number - 1] : "Tag \(number)" }
     /// „heute“, „gestern“ oder „am 12.6.“

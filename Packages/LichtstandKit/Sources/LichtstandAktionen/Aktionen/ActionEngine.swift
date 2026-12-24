@@ -105,12 +105,17 @@ public enum ActionEngine {
         }
         let foods = EstimateCheck.review(MealEstimate(isFood: true, items: items), own: context.ownFoods).items
         let slot = arguments["slot"]?.text.flatMap(MealSlot.init) ?? .snack, date = try moment(arguments, context)
-        let meals = foods.enumerated().map { index, item in
-            MealEntry(id: foods.count == 1 ? context.changeID : Stable.id(context.changeID, "meal-\(index)"), date: date, slot: slot, food: item.food, grams: item.grams)
-        }
+        return meals(foods.map { MealEntry(date: date, slot: slot, food: $0.food, grams: $0.grams) }, in: context)
+    }
+
+    /// Die Lebensmittel einer Mahlzeit, wie sie vorgeschlagen oder vom Nutzer berichtigt sind.
+    static func meals(_ foods: [MealEntry], in context: EditContext) -> ActionOutcome {
+        var meals = foods
+        for i in meals.indices { meals[i].id = meals.count == 1 ? context.changeID : Stable.id(context.changeID, "meal-\(i)") }
         let kcal = meals.reduce(0.0) { $0 + $1.nutrients.kcal }.rounded(), names = meals.map(\.food.name)
         let list = names.prefix(3).joined(separator: ", ") + (names.count > 3 ? " und \(names.count - 3) mehr" : "")
-        return result("\(slot.name)\(when(date, context)): \(list), \(Format.number(kcal)) kcal", meals.map { .meal(before: nil, after: $0) }, confirm: true, ["kcal": .number(kcal)], in: context)
+        let title = meals.first.map { $0.slot.name + when($0.date, context) } ?? ""
+        return result("\(title): \(list), \(Format.number(kcal)) kcal", meals.map { .meal(before: nil, after: $0) }, confirm: true, ["kcal": .number(kcal)], in: context)
     }
 
     private static func journal(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {

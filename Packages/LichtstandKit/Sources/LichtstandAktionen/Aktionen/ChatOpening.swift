@@ -1,19 +1,28 @@
 import Foundation
 import LichtstandKit
 
-/// Die erste Nachricht eines Gesprächs. Jeder Teil ist ein eigener `text`-Block: der Stand, die Übersicht als JSON, zuletzt immer die Frage.
-public enum ChatOpening {
-    public static func blocks(_ question: OutgoingText, in context: ReadContext) -> [JSONValue] {
-        var texts = [stamp(context)]
+/// Was vor der ersten Frage eines Gesprächs steht. Jeder Teil ist ein eigener `text`-Block: der Stand, die Übersicht als JSON, zuletzt immer die Frage.
+enum ChatOpening {
+    static func texts(_ facts: ChatFacts, in context: ReadContext) -> [String] {
+        var person: [String] = []
+        if let age = facts.ageYears { person.append("\(age) Jahre") }
+        if let sex = facts.sex { person.append(sex) }
+        var texts = [stamp(facts, in: context)]
+        let about = [person.isEmpty ? nil : "Person: \(person.joined(separator: ", "))", facts.page.map { "Zuletzt geöffnete Seite: \($0.rawValue)" }].compactMap { $0 }
+        if !about.isEmpty { texts.append("[\(about.joined(separator: ". "))]") }
         if case .success(let overview) = ActionReader.run("get_overview", [:], channel: .assistant, in: context) {
             texts.append(String(decoding: overview.encoded(), as: UTF8.self))
         }
-        return (texts + [question.text]).map { ["type": "text", "text": .string($0)] }
+        return texts
     }
 
-    /// „[Stand: Mittwoch, 17.06.2026, 14:38 Uhr]“
-    static func stamp(_ context: ReadContext) -> String {
-        let day = context.today, date = String(format: "%02d.%02d.%04d", day.day, day.month, day.year)
-        return "[Stand: \(Format.weekday(day.weekday)), \(date), \(context.now.clock(context.calendar)) Uhr]"
+    /// „[Stand: Mittwoch, 17.06.2026, 14:38 Uhr. Werte von 14:20 Uhr.]“
+    static func stamp(_ facts: ChatFacts, in context: ReadContext) -> String {
+        let values = facts.valuesFrom.map { from in
+            let day = DayKey(from, calendar: context.calendar)
+            return " Werte von \(day == context.today ? "" : "\(date(day)), ")\(from.clock(context.calendar)) Uhr."
+        }
+        return "[Stand: \(Format.weekday(context.today.weekday)), \(date(context.today)), \(context.now.clock(context.calendar)) Uhr\(values.map { ".\($0)" } ?? "")]"
     }
+    private static func date(_ day: DayKey) -> String { String(format: "%02d.%02d.%04d", day.day, day.month, day.year) }
 }

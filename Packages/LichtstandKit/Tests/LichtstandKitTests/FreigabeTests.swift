@@ -147,6 +147,72 @@ import Testing
         #expect(done >= 6)
     }
 
+    // MARK: Jeder Ausgang zum Server
+
+    /// Ein ganzes Gespräch mit jeder Aktion des Assistenten, gültig und ungültig, samt Übernehmen, Verwerfen, Zurücknehmen, Abriss,
+    /// neuer Fassung und neuem Tag. Liefert jede Anfrage im Wortlaut.
+    @MainActor private func conversation(_ world: World) async throws -> [String] {
+        let app = FakeApp(world), file = Self.folder.appendingPathComponent("beispiele/aufrufe.json")
+        var calls: [(String, String)] = (try JSONValue(data: Data(contentsOf: file))["calls"]?.items ?? []).map { ($0["name"]?.text ?? "", ($0["input"] ?? [:]).string) }
+        for spec in ActionCatalog.all where spec.kind == .read && spec.channels.contains(.assistant) && spec.schema.fields.contains(where: { $0.name == "from" }) {
+            calls += [31, 92].map { (spec.id, period($0).string) }
+        }
+        let tools = calls.enumerated().map { ("t\($0)", $1.0, $1.1) }, half = tools.count / 2
+        let revised = ServerProblem(["code": "revision_changed", "revision": "1.2"], status: 409)
+        let server = ScriptedServer([
+            Script.calls(Array(tools.prefix(half))), .problem(ServerProblem(.offline)), .problem(revised), Script.calls(Array(tools.dropFirst(half))), Script.says("Fertig."), Script.says("Gern."),
+        ])
+        let engine = ChatEngine(server: server, host: app, runner: app.actions)
+        _ = await engine.ask(try #require(CoachQuestion(typed: "Alles bitte").outgoing), model: .thorough) { _ in }
+        #expect(await engine.retry(model: .thorough) { _ in }.state == .done)
+        for (index, record) in app.changes.filter({ $0.state == .waiting }).enumerated() {
+            if index % 2 == 0, case .done(let done) = await app.actions.accept(record.id) { engine.note(AppHint(.accepted, done)) }
+            else { await app.actions.decline(record.id); engine.note(AppHint(.declined, record)) }
+        }
+        for record in app.changes where record.state == .applied { if case .done = await app.actions.undo(record.id) { engine.note(AppHint(.undone, record)) } }
+        app.world.now += 20_000
+        _ = await engine.ask(try #require(CoachQuestion(typed: "Danke").outgoing), model: .thorough) { _ in }
+        #expect(server.calls.count == 6)
+        return server.bodies.map(\.string)
+    }
+
+    /// Es gibt genau sechs Anfragen an den Server. Hier steht zu jeder, was hinausgeht. Ein neuer Fall ohne Zeile übersetzt nicht.
+    @MainActor @Test func jederAusgangZumServer() async throws {
+        var clean = world
+        clean.records[lastDay.adding(-118)] = nil
+        clean.compute()
+        for kind in ServerCall.Kind.allCases {
+            switch kind {
+            case .chat:
+                let before = try await conversation(clean), after = try await conversation(marked())
+                #expect(before.count == after.count && before[0].count > 1500 && (before.last?.count ?? 0) > 100_000)
+                for (old, new) in zip(before, after) where old != new {
+                    let at = max(0, zip(new, old).prefix { $0 == $1 }.count - 80)
+                    Issue.record("Geschützte Werte ändern das Gespräch: „\(old.dropFirst(at).prefix(160))“ wird „\(new.dropFirst(at).prefix(160))“")
+                }
+            case .meal: // Kennt keine eigenen Daten, nur Beschreibung und Foto.
+                #expect(ServerCall.meal("Brot", photo: nil)?.content == ["kind": "meal", "contract": 1, "messages": [["role": "user", "content": [["type": "text", "text": "Schätze diese Mahlzeit: Brot"]]]]])
+            case .account: #expect(ServerCall.account.content == nil && ServerCall.account.path == "/functions/v1/account")
+            case .deleteAccount: #expect(ServerCall.deleteAccount.content == nil && ServerCall.deleteAccount.method == "DELETE")
+            case .signUp: #expect(ServerCall.signUp(try #require(InviteCode("ABCDEFGH23"))).content == ["data": ["invite": "ABCDEFGH23"]])
+            case .refresh: #expect(ServerCall.refresh("r").content == ["refresh_token": "r"])
+            }
+        }
+    }
+
+    /// Eigene Einträge ohne Freigabe, deren Name in keiner Wortliste steht: Weder Name noch Kennung noch Zusammenhang gehen hinaus.
+    @MainActor @Test func eigeneEintraegeOhneFreigabeErreichenDenServerNie() async throws {
+        var world = world
+        let names = ["Zwirbelkur", "Insulin", "Regelbeschwerden"], shared = JournalTag(id: "custom-" + UUID().uuidString, name: "Lesen", symbol: "book", isCustom: true, isShared: true)
+        world.own.tags += names.map { JournalTag(id: "custom-" + UUID().uuidString, name: $0, symbol: "book", isCustom: true) } + [shared]
+        for tag in world.own.tags.suffix(4) { for back in 0..<80 { world.own.journal.append(JournalEntry(day: lastDay.adding(-back), tagID: tag.id, value: Double(back % 2))) } }
+        world.compute()
+        world.output.insights += world.own.tags.suffix(4).map(insight)
+        let sent = try await conversation(world).joined()
+        for tag in world.own.tags.suffix(4).dropLast() { #expect(!sent.contains(tag.name) && !sent.contains(tag.id), "\(tag.name)") }
+        #expect(sent.contains("Lesen") && sent.contains(shared.id))
+    }
+
     /// Alkohol und Rauchen stammen aus dem Journal und gehen nur mit ihm hinaus.
     @Test func koerperOhneJournalNenntKeineGewohnheiten() {
         var world = world
@@ -410,7 +476,7 @@ import Testing
         let first = folder.appendingPathComponent("anfrage-erste-frage.json"), next = folder.appendingPathComponent("anfrage-nach-werkzeug.json")
         if !FileManager.default.fileExists(atPath: first.path) {
             let question = try #require(CoachQuestion(typed: "Wie habe ich diese Woche geschlafen?").outgoing)
-            let opening: JSONValue = ["role": "user", "content": .array(ChatOpening.blocks(question, in: world.read))]
+            let opening: JSONValue = ["role": "user", "content": .array(opening(question, world))]
             let request: JSONValue = ["kind": "chat", "contract": .number(Double(ActionCatalog.contract)), "model": "standard", "persona": "calm", "messages": [opening]]
             try (request.encoded(pretty: true) + Data("\n".utf8)).write(to: first)
             // Dasselbe Gespräch eine Runde später.

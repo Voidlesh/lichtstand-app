@@ -5,7 +5,7 @@ import Foundation
 /// Beispielwelt für die Aktionen: volle Beispieldaten über 120 Tage bis Mittwoch, 19 Uhr.
 struct World: Sendable {
     var own: UserCollections, records: [DayKey: DayRecord], output: EngineOutput
-    let now = at(lastDay, 19)
+    var now = at(lastDay, 19)
 
     static let shared: World = {
         let demo = DemoData.make(days: 120, now: at(lastDay, 19), calendar: berlin)
@@ -51,4 +51,59 @@ extension Result where Failure == ActionFailure {
 extension JSONValue {
     var string: String { String(decoding: encoded(), as: UTF8.self) }
     func with(_ key: String, _ value: JSONValue?) -> JSONValue { var fields = fields ?? [:]; fields[key] = value; return .object(fields) }
+}
+
+/// Nachgebildete App: eigene Daten im Speicher, eine Platte und ein Apple Health mit Schreibrecht zum Umschalten.
+@MainActor
+final class FakeApp: ActionHost, ChatHost {
+    struct Denied: LocalizedError { var errorDescription: String? { "Kein Recht." } }
+
+    var world: World
+    var clock: Date { world.now }
+    var isFullyLoaded = true, mayWrite = true, notices: [String] = []
+    /// Apple Health: Mahlzeiten und Getränke nach Kennung. `deletions`: je Löschen die Kennungen.
+    var meals: [UUID: MealEntry] = [:], drinks: [UUID: LocalValue] = [:], deletions: [[UUID]] = []
+    /// Läuft während des nächsten Sicherns, als tippte der Nutzer gerade.
+    var duringSave: ((FakeApp) -> Void)?
+    var failsToSave = false
+    lazy var actions = ActionRunner(host: self)
+
+    init(_ world: World = planWorld()) { self.world = world }
+
+    var changes: [ChangeRecord] { world.own.changes }
+    var editable: EditableData { world.own.editable }
+    var allCompletedUnits: Set<UUID> = []
+    func editContext(for changeID: UUID, from source: ChangeRecord.Source) -> EditContext { world.edit(changeID, source: source, completed: allCompletedUnits) }
+    func updateChanges(_ change: (inout [ChangeRecord]) -> Void) { change(&world.own.changes) }
+    func apply(_ edits: [Edit]) { for edit in edits { world.own.editable.apply(edit) } }
+    func saveNow() async throws {
+        if failsToSave { throw Denied() }
+        let work = duringSave
+        duringSave = nil
+        work?(self)
+    }
+    func report(_ problem: String) { notices.append(problem) }
+    func enter(_ drink: LocalValue) async { drinks[drink.id] = drink }
+    func remove(_ drink: LocalValue) async throws { drinks[drink.id] = nil }
+    func writeMealToHealth(_ meal: MealEntry) async -> Bool {
+        if mayWrite { meals[meal.id] = meal }
+        return mayWrite
+    }
+    func deleteMealsFromHealth(_ ids: [UUID]) async throws {
+        guard mayWrite else { throw Denied() }
+        deletions.append(ids)
+        for id in ids { meals[id] = nil }
+    }
+    /// Immer gleich, damit zwei Gespräche mit denselben Aufrufen dieselben Kennungen ergeben.
+    let chatID = UUID(uuidString: "10000000-0000-4000-8000-000000000001")!
+    var chatFacts: ChatFacts { ChatFacts(world.own, page: .sleep, valuesFrom: world.now.addingTimeInterval(-1080)) }
+    func readContext() async -> ReadContext { world.read }
+    func state(_ id: UUID) -> ChangeRecord.State? { changes.first { $0.id == id }?.state }
+}
+
+/// Die Blöcke der ersten Nachricht, ohne Angaben zur Person.
+func opening(_ question: OutgoingText, _ world: World) -> [JSONValue] {
+    var log = ChatLog()
+    log.ask(question, facts: ChatFacts(ageYears: nil, sex: nil, page: nil, valuesFrom: nil), in: world.read)
+    return log.messages.first?["content"]?.items ?? []
 }

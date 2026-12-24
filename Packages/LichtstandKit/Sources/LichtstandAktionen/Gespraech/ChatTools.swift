@@ -1,0 +1,202 @@
+import Foundation
+import LichtstandKit
+
+/// Was eine Aktion dem Modell antwortet. Entsteht nur hier, aus der Antwort einer lesenden Aktion, aus `reply` einer Änderung oder
+/// aus einem Grund, warum es nicht ging. Eine Zeile aus dem Verlauf der Änderungen passt nicht hinein.
+struct OutgoingReply: Sendable, Equatable {
+    let content: JSONValue, isError: Bool
+    fileprivate init(_ content: JSONValue, isError: Bool = false) { self.content = content; self.isError = isError }
+
+    func block(for call: ToolCall) -> JSONValue {
+        var fields: [String: JSONValue] = ["type": "tool_result", "tool_use_id": .string(call.id), "content": .string(String(decoding: content.encoded(), as: UTF8.self))]
+        if isError { fields["is_error"] = true }
+        return .object(fields)
+    }
+}
+
+/// Eine gelesene Stelle, wie sie im Gespräch steht: „Schlaf der letzten 14 Tage gelesen“, aufgeklappt mit den Werten.
+public struct ReadActivity: Sendable, Equatable, Identifiable {
+    public let id: UUID, actionID: String, title: String
+    /// Zeilen zum Aufklappen, genau das, was das Modell bekam.
+    public let lines: [Line]
+    public let isFailed: Bool
+    public struct Line: Sendable, Equatable { public let title: String?, text: String }
+}
+
+/// Führt aus, was das Modell aufruft. Lesendes läuft gleichzeitig, Änderungen nacheinander in der Reihenfolge der Aufrufe.
+@MainActor
+struct ChatTools {
+    enum Shown: Sendable { case read(ReadActivity), change(UUID) }
+    struct Result: Sendable { let reply: JSONValue; let shown: Shown? }
+
+    let host: any ChatHost, runner: ActionRunner
+
+    func run(_ calls: [ToolCall]) async -> [Result] {
+        var results: [Result] = [], index = 0
+        while index < calls.count {
+            let reads = calls[index...].prefix { ActionCatalog.find($0.name)?.kind != .write }
+            if reads.isEmpty { results.append(await change(calls[index])); index += 1; continue }
+            // Erst nach den Änderungen davor lesen, sonst fehlten sie in den Werten.
+            let context = await host.readContext()
+            results += await withTaskGroup(of: (Int, Result).self) { group in
+                for (place, call) in reads.enumerated() { group.addTask { (place, Self.read(call, in: context)) } }
+                var found: [(Int, Result)] = []
+                for await one in group { found.append(one) }
+                return found.sorted { $0.0 < $1.0 }.map(\.1)
+            }
+            index += reads.count
+        }
+        return results
+    }
+
+    nonisolated private static func read(_ call: ToolCall, in context: ReadContext) -> Result {
+        let reply: OutgoingReply = switch ActionReader.run(call.name, call.input, channel: .assistant, in: context) {
+        case .success(let value): OutgoingReply(value)
+        case .failure(let failure): OutgoingReply(failure.reply, isError: true)
+        }
+        return Result(reply: reply.block(for: call), shown: ActionCatalog.find(call.name) == nil ? nil : .read(ReadActivity(call, reply, in: context)))
+    }
+
+    private func change(_ call: ToolCall) async -> Result {
+        // Wer abbricht, will nichts Weiteres eingetragen haben. Das Modell braucht trotzdem zu jedem Aufruf eine Antwort.
+        guard !Task.isCancelled else { return Result(reply: OutgoingReply(ActionFailure.conflict("Abgebrochen, bevor es ausgeführt wurde.").reply, isError: true).block(for: call), shown: nil) }
+        switch await runner.run(call.name, call.input, from: .assistant, callID: Stable.id(host.chatID, call.id)) {
+        case .done(let record), .waiting(let record): return Result(reply: OutgoingReply(record.reply ?? ActionFailure.notSaved.reply, isError: record.reply == nil).block(for: call), shown: .change(record.id))
+        case .failed(_, let failure): return Result(reply: OutgoingReply(failure.reply, isError: true).block(for: call), shown: nil)
+        case .changedSince: return Result(reply: OutgoingReply(ActionFailure.notSaved.reply, isError: true).block(for: call), shown: nil)
+        }
+    }
+}
+
+// MARK: Zeile im Gespräch
+
+extension ReadActivity {
+    init(_ call: ToolCall, _ reply: OutgoingReply, in context: ReadContext) {
+        id = UUID(); actionID = call.name; isFailed = reply.isError
+        let subject = Self.subject(call), when = Self.period(call.input, context.today)
+        title = [subject, when, reply.isError ? "nicht gelesen" : call.name == "search_exercises" ? "gesucht" : "gelesen"].compactMap { $0 }.joined(separator: " ")
+        lines = reply.isError ? [Line(title: nil, text: reply.content["message"]?.text ?? "")] : ReadLabels.lines(reply.content, today: context.today)
+    }
+
+    private static func subject(_ call: ToolCall) -> String {
+        switch call.name {
+        case "get_overview": "Übersicht von heute"
+        case "get_sleep": "Schlaf"
+        case "get_recovery": "Erholung"
+        case "get_load": "Belastung"
+        case "get_stress": "Stress und Energie"
+        case "get_vitals": "Vitalwerte"
+        case "get_nutrition": "Ernährung"
+        case "get_body_age": "Biologisches Alter"
+        case "get_workouts": "Trainings"
+        case "get_strength": "Kraftwerte"
+        case "get_plans": "Trainingspläne und Routinen"
+        case "search_exercises": "Übungen"
+        case "get_journal": "Journal"
+        default: ActionCatalog.find(call.name)?.title ?? "Werte"
+        }
+    }
+
+    /// „der letzten 14 Tage“, „von heute“, „vom 3.6. bis 9.6.“
+    private static func period(_ input: JSONValue, _ today: DayKey) -> String? {
+        guard let from = input["from"]?.text.flatMap(DayKey.init(isoText:)), let to = input["to"]?.text.flatMap(DayKey.init(isoText:)), from <= to else { return nil }
+        let last = min(to, today), count = last.number - from.number + 1
+        if last == today, count > 1 { return "der letzten \(count) Tage" }
+        if count <= 1 { return from == today ? "von heute" : from.number == today.number - 1 ? "von gestern" : "vom \(from.day).\(from.month)." }
+        return "vom \(from.day).\(from.month). bis \(last.day).\(last.month)."
+    }
+}
+
+/// Macht aus einer Antwort lesbare Zeilen. Jedes Feld im Katalog hat hier einen Namen oder steht bewusst in `technical`.
+enum ReadLabels {
+    /// Kennungen und Angaben, die nur das Modell braucht.
+    static let technical: Set<String> = ["id", "revision", "routine_id", "exercise_id", "tag_id", "from", "to", "today", "is_demo", "is_timed", "is_manual", "total", "days", "kinds", "as_of"]
+    private static let titles = ["date", "name", "title", "time", "week", "tag_id"]
+
+    static let names: [String: String] = [
+        "active_kcal": "Aktivität", "active_plan": "Plan", "age_years": "Alter", "areas": "Bereiche", "asleep_min": "geschlafen", "avg_hr_bpm": "Puls im Mittel", "awake_min": "wach",
+        "awakenings": "Mal aufgewacht", "bedtime": "eingeschlafen", "best_1rm_kg": "geschätztes Maximum", "biological_age": "biologisches Alter", "blocks": "Übungen", "body": "Biologisches Alter",
+        "body_fat_pct": "Körperfett", "caffeine_mg": "Koffein", "calculated_on": "berechnet am", "carbs_g": "Kohlenhydrate", "certainty_pct": "Sicherheit", "confidence_pct": "Genauigkeit",
+        "core_min": "Kernschlaf", "current_week": "laufende Woche", "date": "Tag", "days_with": "Tage mit", "days_without": "Tage ohne", "debt_min": "Schlafdefizit", "deep_min": "Tiefschlaf",
+        "difference": "Unterschied", "distance_km": "Strecke", "done": "erledigt", "efficiency_pct": "Effizienz", "effort": "Anstrengung", "energy_now": "Energie zuletzt", "energy_wake": "Energie beim Aufwachen",
+        "entries": "Einträge", "equipment": "Gerät", "exercise_min": "Trainingsminuten", "exercises": "Übungen", "fat_g": "Fett", "fatigue": "Ermüdung", "fiber_g": "Ballaststoffe", "fitness": "Fitness",
+        "form": "Form", "freshness_pct": "Frische", "goal": "Ziel", "goals": "Tagesziele", "grams": "Menge", "high": "bis", "high_min": "hoher Stress", "hrv_ms": "Variabilität (HRV)", "in_bed_min": "im Bett",
+        "insights": "Einblicke", "journal": "Journal", "kcal": "Energie", "kind": "Art", "last_date": "zuletzt", "last_sets": "letzte Sätze", "load": "Belastung", "low": "von", "low_min": "wenig Stress",
+        "markers": "Einflüsse", "max_hr_bpm": "höchster Puls", "meals": "Mahlzeiten", "mean": "Mittel", "medium_min": "mittlerer Stress", "minutes": "Dauer", "muscle": "Muskel", "muscles": "Muskeln",
+        "name": "Name", "nap_min": "Nickerchen", "need_min": "Bedarf", "next_update": "nächste Berechnung", "not_shared": "eigene Einträge ohne Freigabe", "nutrition": "Ernährung", "outcome": "wirkt auf",
+        "parts": "Bestandteile", "phase": "Phase", "plans": "Pläne", "points": "Punkte", "protein_g": "Protein", "recovery": "Erholung", "rem_min": "REM", "reps": "Wiederholungen", "respiratory_rate": "Atemfrequenz",
+        "rest_seconds": "Pause", "resting_hr_bpm": "Ruhepuls", "routines": "Routinen", "salt_g": "Salz", "score": "Score", "seconds": "Halten", "sets": "Sätze", "sets_7d": "Sätze in 7 Tagen", "sleep": "Schlaf",
+        "slot": "Mahlzeit", "spo2_pct": "Sauerstoff", "start": "Beginn", "status": "Stand", "steps": "Schritte", "stress": "Stress", "stress_avg": "Stress im Mittel", "stress_high": "höchster Stress",
+        "sugar_g": "Zucker", "tags": "Einträge", "target": "Ziel", "target_high": "Ziel bis", "target_low": "Ziel ab", "time": "Uhrzeit", "title": "Titel", "training": "Training", "unit": "Einheit", "units": "Einheiten",
+        "usual": "üblich", "value": "Wert", "vitals": "Vitalwerte", "vo2max": "VO₂max", "wake_time": "aufgewacht", "walking": "Gehen", "warmup_sets": "Aufwärmsätze", "water_ml": "Wasser", "week": "Woche",
+        "week_change_years": "Veränderung zur Vorwoche", "weekday": "Wochentag", "weeks": "Wochen", "weight_kg": "Gewicht", "workouts": "Trainings", "wrist_temp_c": "Handgelenktemperatur", "years": "Jahre", "zone_min": "Pulszonen 1 bis 5",
+    ]
+
+    static func lines(_ value: JSONValue, today: DayKey) -> [ReadActivity.Line] {
+        let found = rows(value["areas"] ?? value)
+        return found.isEmpty ? [.init(title: nil, text: "Dafür gibt es noch keine Werte.")] : found
+    }
+
+    /// Erst die einfachen Werte eines Objekts in einer Zeile, dann seine Listen und Teile.
+    private static func rows(_ value: JSONValue, title: String? = nil) -> [ReadActivity.Line] {
+        if let items = value.items { return items.flatMap { rows($0, title: title) } }
+        guard let fields = value.fields else { return [.init(title: title, text: text(value, ""))] }
+        let lead = titles.lazy.compactMap { key in fields[key].map { (key, $0) } }.first { $0.0 != "tag_id" || fields["name"] == nil }
+        let own = lead.map { key, value in key == "week" ? "Woche \(text(value, key))" : text(value, key) } ?? weekTitle(fields)
+        var simple: [String] = [], parts: [ReadActivity.Line] = []
+        for key in fields.keys.sorted(by: { order($0) < order($1) }) where key != lead?.0 {
+            guard let value = fields[key] else { continue }
+            // Eine reine Hülle wie `days` hat keinen Namen, ihr Inhalt zählt trotzdem.
+            guard !technical.contains(key), let name = names[key] else {
+                if value.items?.contains(where: { $0.fields != nil }) == true { parts += rows(value) }
+                continue
+            }
+            if value.fields != nil || value.items?.contains(where: { $0.fields != nil }) == true { parts += rows(value, title: name) }
+            else if value.items?.isEmpty != true { simple.append("\(name) \(text(value, key))") }
+        }
+        let heading = [title, own].compactMap { $0 }.joined(separator: ", ")
+        return (simple.isEmpty && own == nil ? [] : [.init(title: heading.isEmpty ? nil : heading, text: simple.joined(separator: " · "))]) + parts
+    }
+    private static func order(_ key: String) -> String { key == "score" ? "0" : key }
+    private static func weekTitle(_ fields: [String: JSONValue]) -> String? {
+        guard let from = fields["from"], let to = fields["to"], fields["today"] == nil else { return nil }
+        return "\(text(from, "")) bis \(text(to, ""))"
+    }
+
+    private static func text(_ value: JSONValue, _ key: String) -> String {
+        switch value {
+        case .null: return "–"
+        case .bool(let flag): return flag ? "ja" : "nein"
+        case .array(let items): return items.map { text($0, key) }.joined(separator: ", ")
+        case .object: return ""
+        case .string(let raw):
+            if let day = DayKey(isoText: raw) { return "\(Format.weekday(day.weekday).prefix(2)), \(day.day).\(day.month)." }
+            return named(raw, key)
+        case .number(let number):
+            if key == "weekday" { return Format.weekday(Int(number)) }
+            if key.hasSuffix("_min") || key == "minutes" { return Format.duration(number) }
+            return Format.number(number) + unit(key)
+        }
+    }
+    private static func unit(_ key: String) -> String {
+        if key == "kcal" { return " kcal" }
+        if key == "grams" { return " g" }
+        if key == "seconds" || key == "rest_seconds" { return " s" }
+        for (ending, unit) in [("_pct", " %"), ("_kcal", " kcal"), ("_kg", " kg"), ("_km", " km"), ("_mg", " mg"), ("_ml", " ml"), ("_ms", " ms"), ("_bpm", " pro Minute"), ("_c", " °C"), ("_g", " g")] where key.hasSuffix(ending) { return unit }
+        return ""
+    }
+    /// Feste Kennungen auf Deutsch.
+    private static func named(_ raw: String, _ key: String) -> String {
+        switch key {
+        case "kind": return WorkoutKind(rawValue: raw)?.name ?? ["yes_no": "ja oder nein", "amount": "Menge", "scale": "Skala"][raw] ?? raw
+        case "muscle", "muscles": return Muscle(rawValue: raw)?.name ?? raw
+        case "equipment": return Equipment(rawValue: raw)?.name ?? raw
+        case "slot": return MealSlot(rawValue: raw)?.name ?? raw
+        case "status": return ["draft": "Entwurf", "active": "läuft", "paused": "pausiert", "finished": "beendet"][raw] ?? raw
+        case "phase": return ["building": "Aufbau", "maintaining": "Erhalt", "peaking": "Höhepunkt", "recovering": "Erholung", "overreaching": "Überlastung", "detraining": "Abbau"][raw] ?? raw
+        case "outcome": return ["recovery": "Erholung", "sleep": "Schlaf", "hrv": "HRV", "restingHeartRate": "Ruhepuls", "deepSleep": "Tiefschlaf"][raw] ?? raw
+        case "tag_id": return DefaultTags.all.first { $0.id == raw }?.name ?? "Eigener Eintrag"
+        default: return raw
+        }
+    }
+}

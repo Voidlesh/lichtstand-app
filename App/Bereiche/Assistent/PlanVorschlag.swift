@@ -89,7 +89,7 @@ struct PlanVorschlag: View {
         isBusy = true; problem = nil
         Task {
             defer { isBusy = false }
-            if case .failed(let text) = await model.actions.accept(record.id, skipping: left) { problem = text }
+            if case .failed(let text, _) = await model.actions.accept(record.id, skipping: left) { problem = text }
         }
     }
 

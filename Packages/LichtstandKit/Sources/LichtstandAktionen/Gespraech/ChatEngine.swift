@@ -1,0 +1,158 @@
+import Foundation
+import LichtstandKit
+
+/// Was das Gespräch von der App braucht.
+@MainActor
+public protocol ChatHost: AnyObject {
+    /// Kennung des Gesprächs. Daraus und aus der Kennung des Aufrufs entsteht die der Änderung, ein Aufruf wirkt also nie zweimal.
+    var chatID: UUID { get }
+    var chatFacts: ChatFacts { get }
+    /// Die Werte von jetzt. Wartet, bis eine laufende Berechnung fertig ist.
+    func readContext() async -> ReadContext
+}
+
+/// Nimmt eine Anfrage an und liefert den Strom der Antwort.
+public protocol ChatServer: Sendable {
+    func open(_ call: ServerCall) async throws -> AsyncThrowingStream<Data, any Error>
+}
+
+/// Eine Antwort, wie sie im Gespräch steht. Text und Aktionen wechseln sich ab.
+public struct ChatReply: Sendable, Equatable {
+    public enum Part: Sendable, Equatable { case text(String), read(ReadActivity), change(UUID) }
+    public enum State: Sendable, Equatable {
+        case thinking, writing
+        case done
+        /// Der Nutzer hat abgebrochen.
+        case stopped
+        /// `isTorn`: Der letzte Text ist ein Bruchstück und nicht Teil des Verlaufs.
+        case failed(ServerProblem, isTorn: Bool)
+    }
+    public internal(set) var parts: [Part] = []
+    public internal(set) var state: State = .thinking
+    public var isRunning: Bool { state == .thinking || state == .writing }
+    public var text: String { parts.compactMap { if case .text(let text) = $0 { text } else { nil } }.joined(separator: "\n\n") }
+}
+
+/// Führt ein Gespräch mit dem Modell: Strom lesen, Aktionen ausführen, Ergebnisse zurückgeben, bis eine Antwort fertig ist.
+@MainActor
+public final class ChatEngine {
+    /// So oft darf das Modell für eine Frage nachlesen.
+    static let mostRounds = 8
+
+    private let server: any ChatServer, tools: ChatTools
+    private unowned let host: any ChatHost
+    private(set) var log = ChatLog()
+    /// Teile der letzten Antwort, die schon im Verlauf stehen. Ein neuer Versuch setzt dahinter an.
+    private var settled: [ChatReply.Part] = [], rounds = 0
+    public private(set) var quota: Quota?
+
+    public init(server: any ChatServer, host: any ChatHost, runner: ActionRunner) {
+        self.server = server; self.host = host; tools = ChatTools(host: host, runner: runner)
+    }
+
+    /// Die Person hat einen Vorschlag übernommen, verworfen oder zurückgenommen. Das Modell erfährt es mit der nächsten Frage.
+    public func note(_ hint: AppHint?) { if let hint, !log.wire.isEmpty { log.note(hint) } }
+
+    public func ask(_ question: OutgoingText, model: AssistantModel, onChange: (ChatReply) -> Void) async -> ChatReply {
+        let context = await host.readContext()
+        log.ask(question, facts: host.chatFacts, in: context)
+        settled = []; rounds = 0
+        return await run(model, onChange)
+    }
+
+    /// Setzt die offene Frage dort fort, wo es nicht weiterging. Schon Eingetragenes läuft kein zweites Mal.
+    public func retry(model: AssistantModel, onChange: (ChatReply) -> Void) async -> ChatReply { await run(model, onChange) }
+
+    private func run(_ model: AssistantModel, _ onChange: (ChatReply) -> Void) async -> ChatReply {
+        var reply = ChatReply(parts: settled), mayRevise = true, mayRepeat = true
+        func finish(_ state: ChatReply.State) -> ChatReply { reply.state = state; onChange(reply); return reply }
+        func fail(_ code: ServerProblem.Code) -> ChatReply { finish(.failed(ServerProblem(code), isTorn: false)) }
+        onChange(reply)
+
+        while true {
+            let answer: ServerAnswer
+            do {
+                answer = try await listen(ServerCall.chat(log, model: model), &reply, onChange)
+            } catch let problem as ServerProblem {
+                guard !Task.isCancelled else { return finish(.stopped) }
+                if problem.code == .revisionChanged, mayRevise {
+                    mayRevise = false; log.revise(to: problem.revision); reply.parts = settled
+                    continue
+                }
+                return finish(.failed(problem, isTorn: reply.parts.count > settled.count))
+            } catch {
+                return finish(Task.isCancelled || error is CancellationError ? .stopped : .failed(ServerProblem(.interrupted), isTorn: reply.parts.count > settled.count))
+            }
+            quota = answer.quota ?? quota
+
+            switch answer.stop {
+            case .schemaFailed:
+                reply.parts = settled
+                guard mayRepeat else { return fail(.schemaFailed) }
+                mayRepeat = false
+            case .refused:
+                reply.parts = settled; log.refuse()
+                return fail(.refused)
+            case .cut:
+                // Ein abgeschnittener Text ist trotzdem eine gültige Antwort, ein abgeschnittener Aufruf nicht.
+                if answer.calls.isEmpty, !answer.text.isEmpty { log.take(answer); settled = reply.parts }
+                return fail(.cut)
+            case .finished:
+                guard !answer.text.isEmpty else {
+                    // Nach einem Eintrag sagt die Zeile darüber schon alles. Die Ergebnisse gehen mit der nächsten Frage mit.
+                    return reply.parts.isEmpty ? fail(.empty) : finish(.done)
+                }
+                log.take(answer); settled = reply.parts
+                return finish(.done)
+            case .tools:
+                guard rounds < Self.mostRounds else { reply.parts = settled; return fail(.tooManySteps) }
+                rounds += 1
+                reply.state = .thinking; onChange(reply)
+                let results = await tools.run(answer.calls)
+                log.take(answer, results: results.map(\.reply))
+                for result in results {
+                    switch result.shown { case .read(let activity): reply.parts.append(.read(activity)); case .change(let id): reply.parts.append(.change(id)); case nil: break }
+                }
+                settled = reply.parts; onChange(reply)
+                if Task.isCancelled { return finish(.stopped) }
+            }
+        }
+    }
+
+    private func listen(_ call: ServerCall, _ reply: inout ChatReply, _ onChange: (ChatReply) -> Void) async throws -> ServerAnswer {
+        reply.state = .thinking
+        var reader = AnswerReader(), block: Int?
+        for try await chunk in try await server.open(call) {
+            try Task.checkCancellation()
+            let pieces = reader.take(chunk)
+            for piece in pieces {
+                switch piece {
+                case .thinking, .tool: reply.state = .thinking
+                case .text(let index, let text):
+                    reply.state = .writing
+                    if block == index, case .text(let old) = reply.parts.last { reply.parts[reply.parts.count - 1] = .text(old + text) } else { reply.parts.append(.text(text)); block = index }
+                }
+            }
+            if !pieces.isEmpty { onChange(reply) }
+        }
+        try Task.checkCancellation()
+        return try reader.finish()
+    }
+}
+
+/// Schätzt eine Mahlzeit über den Server.
+public enum MealServer {
+    public static func estimate(_ call: ServerCall, on server: any ChatServer) async throws -> (estimate: MealEstimate, quota: Quota?) {
+        var reader = AnswerReader()
+        for try await chunk in try await server.open(call) { try Task.checkCancellation(); _ = reader.take(chunk) }
+        try Task.checkCancellation()
+        let answer = try reader.finish()
+        switch answer.stop {
+        case .refused: throw ServerProblem(.refused)
+        case .finished:
+            guard let estimate = try? JSONDecoder().decode(MealEstimate.self, from: Data(answer.text.utf8)) else { throw ServerProblem(.unusable) }
+            return (estimate, answer.quota)
+        case .cut, .schemaFailed, .tools: throw ServerProblem(.unusable)
+        }
+    }
+}

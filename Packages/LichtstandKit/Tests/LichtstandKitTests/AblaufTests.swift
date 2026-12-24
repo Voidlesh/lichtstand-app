@@ -3,50 +3,6 @@ import Testing
 @testable import LichtstandAktionen
 @testable import LichtstandKit
 
-/// Nachgebildete App: eigene Daten im Speicher, eine Platte und ein Apple Health mit Schreibrecht zum Umschalten.
-@MainActor
-private final class FakeApp: ActionHost {
-    struct Denied: LocalizedError { var errorDescription: String? { "Kein Recht." } }
-
-    var world: World
-    var clock: Date { world.now }
-    var isFullyLoaded = true, mayWrite = true, notices: [String] = []
-    /// Apple Health: Mahlzeiten und Getränke nach Kennung. `deletions`: je Löschen die Kennungen.
-    var meals: [UUID: MealEntry] = [:], drinks: [UUID: LocalValue] = [:], deletions: [[UUID]] = []
-    /// Läuft während des nächsten Sicherns, als tippte der Nutzer gerade.
-    var duringSave: ((FakeApp) -> Void)?
-    var failsToSave = false
-    lazy var actions = ActionRunner(host: self)
-
-    init(_ world: World = planWorld()) { self.world = world }
-
-    var changes: [ChangeRecord] { world.own.changes }
-    var editable: EditableData { world.own.editable }
-    var allCompletedUnits: Set<UUID> = []
-    func editContext(for changeID: UUID, from source: ChangeRecord.Source) -> EditContext { world.edit(changeID, source: source, completed: allCompletedUnits) }
-    func updateChanges(_ change: (inout [ChangeRecord]) -> Void) { change(&world.own.changes) }
-    func apply(_ edits: [Edit]) { for edit in edits { world.own.editable.apply(edit) } }
-    func saveNow() async throws {
-        if failsToSave { throw Denied() }
-        let work = duringSave
-        duringSave = nil
-        work?(self)
-    }
-    func report(_ problem: String) { notices.append(problem) }
-    func enter(_ drink: LocalValue) async { drinks[drink.id] = drink }
-    func remove(_ drink: LocalValue) async throws { drinks[drink.id] = nil }
-    func writeMealToHealth(_ meal: MealEntry) async -> Bool {
-        if mayWrite { meals[meal.id] = meal }
-        return mayWrite
-    }
-    func deleteMealsFromHealth(_ ids: [UUID]) async throws {
-        guard mayWrite else { throw Denied() }
-        deletions.append(ids)
-        for id in ids { meals[id] = nil }
-    }
-    func state(_ id: UUID) -> ChangeRecord.State? { changes.first { $0.id == id }?.state }
-}
-
 /// Der ganze Weg einer Aktion: aufrufen, zustimmen, zurücknehmen, abbrechen.
 @MainActor @Suite struct AblaufTests {
     private let today: JSONValue = .string(lastDay.description)
@@ -65,7 +21,7 @@ private final class FakeApp: ActionHost {
         guard case .done(let record) = answer else { Issue.record("\(id): \(answer)"); throw ActionFailure.unknown }
         return record
     }
-    private func text(_ answer: ActionRunner.Answer) -> String? { if case .failed(let text) = answer { text } else { nil } }
+    private func text(_ answer: ActionRunner.Answer) -> String? { if case .failed(let text, _) = answer { text } else { nil } }
 
     // MARK: Rückgängig
 
