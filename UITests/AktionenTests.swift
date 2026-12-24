@@ -92,8 +92,8 @@ final class AktionenTests: XCTestCase {
         checkScrolling(user, "nach dem Senden")
         user.photograph("aktionen-coach", in: self)
         undoButton(user).tap()
-        checkScrolling(user, "nach Rückgängig")
         user.expect("Zurückgenommen"); user.settle()
+        checkScrolling(user, "nach Rückgängig")
         XCTAssertFalse(undoButton(user).exists, "Nach dem Zurücknehmen bleibt der Knopf stehen")
         user.photograph("aktionen-coach-zurueck", in: self)
         write("Warum schlafe ich schlecht?", user)
@@ -141,6 +141,8 @@ final class AktionenTests: XCTestCase {
         user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-ladefehler"])
         user.expect("Laden hat nicht geklappt", timeout: 20); user.settle()
         user.photograph("ladefehler-uebersicht", in: self)
+        user.open(tab: "Biologie"); user.expect("Laden hat nicht geklappt"); user.settle()
+        user.photograph("ladefehler-biologie", in: self)
         user.open(tab: "Eintragen"); user.expect("Heute 250 ml", timeout: 20); user.settle()
         user.photograph("ladefehler-eintragen", in: self)
     }
@@ -169,10 +171,24 @@ final class AktionenTests: XCTestCase {
     private func checkScrolling(_ user: Bediener, _ moment: String) {
         let counter = user.app.descendants(matching: .any)["rollzaehler"]
         XCTAssertTrue(counter.waitForExistence(timeout: 8), "Der Rollzähler fehlt")
-        let report = counter.label
-        XCTContext.runActivity(named: "Rollen \(moment): \(report)") { _ in }
-        let count = report.split(separator: " ").first.flatMap { Int($0) } ?? .max
-        XCTAssertTrue((1...10).contains(count), "Das Gespräch rollt \(moment) nicht zur Ruhe: \(report)")
+        func read(_ when: String) -> (values: [String: Int], text: String) {
+            let text = counter.label
+            XCTContext.runActivity(named: "Rollen \(moment), \(when): \(text)") { _ in }
+            let pairs = text.split(separator: " ").compactMap { part -> (String, Int)? in
+                let sides = part.split(separator: "=")
+                return sides.count == 2 ? Int(sides[1]).map { (String(sides[0]), $0) } : nil
+            }
+            return (Dictionary(pairs) { first, _ in first }, text)
+        }
+        let first = read("zuerst")
+        Thread.sleep(forTimeInterval: 3)
+        let second = read("3 s später")
+        XCTAssertTrue((1..<10).contains(second.values["gerollt"] ?? 0), "Das Gespräch rollt \(moment) nicht zur Ruhe: \(second.text)")
+        // In Ruhe wird nichts mehr vermessen oder gezeichnet, höchstens noch ein Nachzügler.
+        for part in ["lagen", "gespraech", "zeile"] {
+            let more = (second.values[part] ?? .max) - (first.values[part] ?? 0)
+            XCTAssertTrue(more <= 3, "\(part) wächst \(moment) in Ruhe um \(more): \(second.text)")
+        }
     }
 
     private func undoButton(_ user: Bediener) -> XCUIElement {

@@ -13,6 +13,8 @@ public struct RecordCache: Sendable {
     }
 
     public private(set) var records: [DayKey: DayRecord] = [:]
+    /// Hat seit dem letzten `reset` ein Laden geklappt? Vorher sind es nur eigene Einträge, und Widgets und Uhr behalten ihren letzten Stand.
+    public private(set) var hasLoaded = false
     private var source = 0, writes = 0, openWrites = 0
 
     public init() {}
@@ -25,12 +27,12 @@ public struct RecordCache: Sendable {
     public mutating func take(_ loaded: [DayKey: DayRecord], for ticket: Ticket) -> Outcome {
         guard isCurrent(ticket) else { return .foreign }
         guard ticket.writes == writes, openWrites == 0 else { return .outdated }
-        records = loaded
+        records = loaded; hasLoaded = true
         return .taken
     }
 
     /// Andere Herkunft der Daten: Alles Bisherige und alles, was noch lädt, gilt nicht mehr.
-    public mutating func reset() { source += 1; openWrites = 0; records = [:] }
+    public mutating func reset() { source += 1; openWrites = 0; records = [:]; hasLoaded = false }
 
     /// Vor dem Schreiben nach Apple Health; jedes `beginWrite` braucht ein `endWrite`.
     public mutating func beginWrite() -> Ticket { openWrites += 1; return ticket }

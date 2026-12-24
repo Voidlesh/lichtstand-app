@@ -157,6 +157,19 @@ import Testing
         #expect(cache.records.isEmpty); #expect(cache.take(loaded(water: 100), for: cache.ticket) == .taken)
     }
 
+    /// Nur ein gelungenes Laden darf Widgets und Uhr überschreiben, nicht ein Eintrag nach einem Ladefehler.
+    @Test func veroeffentlichtWirdErstNachDemLaden() {
+        var cache = RecordCache()
+        let early = cache.ticket, write = cache.beginWrite()
+        #expect(cache.take(loaded(water: nil), for: early) == .outdated && !cache.hasLoaded)
+        cache.endWrite(write) { $0 = self.loaded(water: 250) }
+        #expect(!cache.hasLoaded && cache.records[lastDay]?.waterMl == 250)
+        #expect(cache.take(loaded(water: 250), for: cache.ticket) == .taken && cache.hasLoaded)
+        let old = cache.ticket
+        cache.reset()
+        #expect(!cache.hasLoaded && cache.take(loaded(water: 1), for: old) == .foreign && !cache.hasLoaded)
+    }
+
     @Test func beispielHatEinVollstaendigesGericht() {
         let demo = UserCollections(demo: DemoData.make(days: 10, now: noon))
         #expect(demo.recipes.first?.ingredients.count == 4 && !demo.meals.isEmpty && demo.plans.count == 1)

@@ -38,6 +38,7 @@ struct VerlaufView: View {
         } else if series.points.isEmpty, model.isRefreshing {
             ProgressView("Daten werden geladen").foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 240)
         } else if let last = series.points.last {
+            LoadFailureNote()
             VerlaufDiagramm(metric: metric, series: series, last: last, range: metric.usualRange(on: last.day, model: model), span: $span)
             VerlaufKennzahlen(metric: metric, series: series)
             note

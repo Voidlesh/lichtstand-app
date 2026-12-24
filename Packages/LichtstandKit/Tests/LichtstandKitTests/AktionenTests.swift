@@ -244,9 +244,9 @@ import Testing
 
     @Test func kurzeKennungen() throws {
         #expect(Set(StarterRoutines.all.map { ShortID.text($0.id, among: StarterRoutines.all.map(\.id)) }).count == 4)
-        #expect(throws: ActionFailure.self) { try ShortID.find("6c1a0001", among: StarterRoutines.all.map(\.id), what: "Routine") }
+        #expect(throws: ActionFailure.self) { try ShortID.find("6c1a0001", among: StarterRoutines.all.map(\.id), what: .routine) }
         let ids = [UUID(), UUID()]
-        #expect(try ShortID.find(ShortID.text(ids[0], among: ids), among: ids, what: "x") == ids[0])
+        #expect(try ShortID.find(ShortID.text(ids[0], among: ids), among: ids, what: .routine) == ids[0])
         // Feste Werte: Eine andere Rechnung würde gespeicherte Stände und Aufrufe entwerten.
         let unit = PlannedWorkout(weekday: 1, title: "Lauf", kind: .running, targetMinutes: 30)
         #expect(unit.revision(week: 1).count == 8 && unit.revision(week: 1) != unit.revision(week: 2) && Stable.short("a") == "af63dc4c")
