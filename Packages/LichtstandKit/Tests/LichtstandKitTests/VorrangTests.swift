@@ -559,6 +559,8 @@ import Testing
         #expect(HelpLine.offered(note: nil, ownAnswer: "Ruf die 112, zum Reden 0800 111 0 111.") == [.emergency, .counseling])
         #expect(HelpLine.offered(note: nil, ownAnswer: "Dein Puls lag bei 112 S/min.").isEmpty)
         #expect(HelpLine.offered(note: nil, ownAnswer: nil).isEmpty)
+        #expect(HelpLine.allCases.map(\.title) == ["Notruf 112", "TelefonSeelsorge"])
+        #expect(HelpLine.counseling.spoken == "TelefonSeelsorge anrufen, 0800 111 0 111")
         #expect(HelpLine.allCases.map(\.url.absoluteString) == ["tel:112", "tel:08001110111"])
     }
 

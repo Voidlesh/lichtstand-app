@@ -82,13 +82,15 @@ enum Achsenmarken {
 
 private struct Zeitachse: ViewModifier {
     let domain: ClosedRange<Date>, showsGrid: Bool
+    /// Zeichenbereich, wenn er über die Marken hinausreicht.
+    var scale: ClosedRange<Date>? = nil
     let marks: (Bool) -> [Achsenmarke]
     @Environment(\.dynamicTypeSize) private var typeSize
 
     func body(content: Content) -> some View {
         let list = marks(typeSize.isAccessibilitySize)
         content
-            .chartXScale(domain: domain)
+            .chartXScale(domain: scale ?? domain)
             .chartXAxis {
                 AxisMarks(values: list.map(\.date)) { value in
                     AxisGridLine().foregroundStyle(showsGrid ? Theme.line : Color.clear)
@@ -106,9 +108,10 @@ private struct Zeitachse: ViewModifier {
 
     /// Am linken Rand beginnt die Beschriftung an der Marke, am rechten endet sie dort, sonst steht sie mittig.
     private func anchor(_ date: Date?) -> UnitPoint {
-        let length = domain.upperBound.timeIntervalSince(domain.lowerBound)
+        let shown = scale ?? domain
+        let length = shown.upperBound.timeIntervalSince(shown.lowerBound)
         guard let date, length > 0 else { return .top }
-        let place = date.timeIntervalSince(domain.lowerBound) / length, edge = typeSize.isAccessibilitySize ? 0.2 : 0.1
+        let place = date.timeIntervalSince(shown.lowerBound) / length, edge = typeSize.isAccessibilitySize ? 0.2 : 0.1
         return place < edge ? .topLeading : place > 1 - edge ? .topTrailing : .top
     }
 }
@@ -124,8 +127,9 @@ extension View {
     func dayAxis(_ domain: ClosedRange<Date>, every days: Int, atNoon: Bool = true) -> some View {
         modifier(Zeitachse(domain: domain, showsGrid: false) { Achsenmarken.days(domain, every: days, atNoon: atNoon, isLarge: $0) })
     }
-    func dateAxis(_ domain: ClosedRange<Date>) -> some View {
-        modifier(Zeitachse(domain: domain, showsGrid: true) { Achsenmarken.dates(domain, isLarge: $0) })
+    /// Die Marken reichen über `domain`, `scale` gibt dem Diagramm nur Platz.
+    func dateAxis(_ domain: ClosedRange<Date>, scale: ClosedRange<Date>? = nil) -> some View {
+        modifier(Zeitachse(domain: domain, showsGrid: true, scale: scale) { Achsenmarken.dates(domain, isLarge: $0) })
     }
     func markAxis(_ domain: ClosedRange<Date>, _ marks: @escaping (Bool) -> [Achsenmarke]) -> some View {
         modifier(Zeitachse(domain: domain, showsGrid: false, marks: marks))

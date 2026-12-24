@@ -22,6 +22,8 @@ final class CoachGespraech {
         var calls: [HelpLine] = []
         /// Vorrangfall: von der App beantwortet und nie Teil des Verlaufs für ein Sprachmodell.
         var isOwn = false
+        /// Suizid oder Beschwerden: Darunter steht nichts, was ablenkt.
+        var isEmergency = false
     }
 
     private(set) var messages: [Message] = []
@@ -66,7 +68,7 @@ final class CoachGespraech {
         failure = nil; failureNote = nil
         RegelCoach.route(question, model: model) { priority, note in
             let text = RegelCoach.answer(priority).text
-            messages.append(Message(role: .coach, text: text, note: note, calls: HelpLine.offered(note: note, ownAnswer: text), isOwn: true))
+            messages.append(Message(role: .coach, text: text, note: note, calls: HelpLine.offered(note: note, ownAnswer: text), isOwn: true, isEmergency: priority == .suicide || priority == .symptoms))
         } coach: { note in
             guard model.data.settings.coach == .rules else { respond(question, note: note, model); return }
             let answer = RegelCoach.answer(question, model: model)

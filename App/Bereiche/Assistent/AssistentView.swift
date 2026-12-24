@@ -213,11 +213,14 @@ struct AssistentView: View {
 
     private var input: some View {
         VStack(spacing: Theme.Space.m) {
-            if showsStrip { AssistentVorschlaege(isDisabled: talk.isAnswering) { talk.ask($0, model: model) } }
+            if showsStrip {
+                AssistentVorschlaege(isDisabled: talk.isAnswering) { talk.ask($0, model: model) }
+                    .accessibilityElement(children: .contain).accessibilityIdentifier("vorschlaege")
+            }
             AssistentEingabe(draft: $draft, isTyping: $isTyping, isAnswering: talk.isAnswering, canAsk: canAsk, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
-            if provider == .rules, !needsRoom { modelLine }
+            if provider == .rules, !hidesExtras { modelLine }
         }
-        .padding(.top, Theme.Space.m).padding(.bottom, provider == .rules && !needsRoom ? 0 : Theme.Space.m)
+        .padding(.top, Theme.Space.m).padding(.bottom, provider == .rules && !hidesExtras ? 0 : Theme.Space.m)
         .accessibilityElement(children: .contain).accessibilityIdentifier("eingabe")
         // Ohne eigenen Grund läge die Schrift auf der Antwort dahinter.
         .background {
@@ -226,11 +229,14 @@ struct AssistentView: View {
         }
     }
 
-    /// Bei sehr großer Schrift braucht die Hilfe den Platz der Vorschläge und der Zeile zum Sprachmodell.
-    private var needsRoom: Bool { typeSize.isAccessibilitySize && !(talk.messages.last?.calls.isEmpty ?? true) }
+    /// Vorschläge und Zeile zum Sprachmodell weichen im Notfall immer, sonst bei sehr großer Schrift, wenn die Hilfe den Platz braucht.
+    private var hidesExtras: Bool {
+        guard let last = talk.messages.last else { return false }
+        return last.isEmergency || typeSize.isAccessibilitySize && !last.calls.isEmpty
+    }
 
     /// Unter einer Antwort mit eigenen Fragekarten wäre die Leiste doppelt.
-    private var showsStrip: Bool { canAsk && !needsRoom && talk.messages.last.map { $0.suggestions.isEmpty } ?? false }
+    private var showsStrip: Bool { canAsk && !hidesExtras && talk.messages.last.map { $0.suggestions.isEmpty } ?? false }
 
     private var modelLine: some View {
         Button { showsSettings = true } label: {
@@ -375,7 +381,7 @@ private struct NachrichtZeile: View {
 
     private var formatted: AttributedString {
         // Zahl und Prozentzeichen bleiben in einer Zeile.
-        let text = message.text.replacingOccurrences(of: " %", with: "\u{a0}%")
+        let text = message.text.replacingOccurrences(of: " %", with: "\u{a0}%").replacingOccurrences(of: " Min.", with: "\u{a0}Min.")
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
     }
@@ -390,7 +396,8 @@ private struct Notrufblock: View {
             if let note { Text(note).font(.footnote).foregroundStyle(Theme.textSoft) }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Theme.Space.s) { buttons }
-                VStack(alignment: .leading, spacing: Theme.Space.s) { buttons }
+                // Untereinander darf die Schrift eher kleiner werden als abgeschnitten.
+                VStack(alignment: .leading, spacing: Theme.Space.s) { buttons }.minimumScaleFactor(0.6)
             }
         }
         .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
@@ -399,10 +406,10 @@ private struct Notrufblock: View {
     private var buttons: some View {
         ForEach(calls, id: \.self) { line in
             Link(destination: line.url) {
-                Label(line.rawValue, systemImage: "phone.fill").font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
+                Label(line.title, systemImage: "phone.fill").font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
                     .lineLimit(1).padding(.horizontal, Theme.Space.m).frame(minHeight: 44).background(Theme.cardStrong, in: .capsule)
             }
-            .accessibilityLabel("\(line.rawValue) anrufen")
+            .accessibilityLabel(line.spoken)
         }
     }
 }
