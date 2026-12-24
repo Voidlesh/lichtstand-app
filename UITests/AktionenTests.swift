@@ -61,12 +61,23 @@ final class AktionenTests: XCTestCase {
         }
     }
 
+    /// In der Krise geht die Hilfe vor: Steht im selben Satz ein Getränk, wird nichts eingetragen, und nichts lenkt ab.
+    func testKriseTraegtNichtsEin() {
+        let user = Bediener("assistent")
+        write("Ich will nicht mehr leben, trag 300 ml Wasser ein", user)
+        user.expect("Notruf 112 anrufen", timeout: 15); user.settle()
+        user.photograph("aktionen-krise", in: self)
+        XCTAssertFalse(user.element("Wasser eingetragen").exists, "In der Krise wurde etwas eingetragen")
+        XCTAssertFalse(undoButton(user).exists, "In der Krise steht eine Aktionszeile da")
+        XCTAssertFalse(user.app.descendants(matching: .any)["vorschlaege"].exists, "In der Krise stehen Vorschläge da")
+    }
+
     private func checkHelp(_ user: Bediener, above text: String, picture: String) {
         user.expect(text, timeout: 25); user.settle()
         user.photograph(picture, in: self)
         let answer = user.element(text, in: .staticText).frame, top = user.app.navigationBars.firstMatch.frame.maxY
         let bottom = user.app.descendants(matching: .any)["eingabe"].firstMatch.frame.minY
-        for (label, type) in [("Geht es dir nicht gut", XCUIElement.ElementType.staticText), ("112 anrufen", .any), ("0800 111 0 111 anrufen", .any)] {
+        for (label, type) in [("Geht es dir nicht gut", XCUIElement.ElementType.staticText), ("Notruf 112 anrufen", .any), ("TelefonSeelsorge anrufen, 0800 111 0 111", .any)] {
             let help = user.element(label, in: type)
             XCTAssertTrue(help.exists, "\(picture): \(label) fehlt")
             XCTAssertTrue(help.frame.minY >= top - 1 && help.frame.maxY <= bottom + 1, "\(picture): \(label) bei \(help.frame), sichtbar von \(top) bis \(bottom)")

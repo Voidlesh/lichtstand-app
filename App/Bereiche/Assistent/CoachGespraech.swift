@@ -27,6 +27,8 @@ final class CoachGespraech {
         var change: UUID?
         /// Von der App beantwortet und nie Teil des Verlaufs für ein Sprachmodell.
         var isOwn = false
+        /// Suizid oder Beschwerden: Darunter steht nichts, was ablenkt, auch keine Fragekarten und keine Zeile aus dem Verlauf.
+        var isEmergency = false
     }
 
     private(set) var messages: [Message] = []
@@ -98,7 +100,7 @@ final class CoachGespraech {
         failure = nil; failureNote = nil
         RegelCoach.route(question.text, model: model) { priority, note in
             let text = RegelCoach.answer(priority).text
-            messages.append(Message(role: .coach, text: text, note: note, calls: HelpLine.offered(note: note, ownAnswer: text), isOwn: true))
+            messages.append(Message(role: .coach, text: text, note: note, calls: HelpLine.offered(note: note, ownAnswer: text), isOwn: true, isEmergency: priority == .suicide || priority == .symptoms))
         } coach: { note in
             let isRules = model.data.settings.coach == .rules
             if !isRules, let outgoing = question.outgoing { respond(outgoing, note: note, model); return }

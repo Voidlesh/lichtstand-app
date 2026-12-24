@@ -4,6 +4,9 @@ import Foundation
 public enum HelpLine: String, CaseIterable, Sendable {
     case emergency = "112", counseling = "0800 111 0 111"
 
+    public var title: String { self == .emergency ? "Notruf 112" : "TelefonSeelsorge" }
+    /// Für VoiceOver: die Nummer der TelefonSeelsorge steht nicht auf dem Knopf.
+    public var spoken: String { self == .emergency ? "Notruf 112 anrufen" : "TelefonSeelsorge anrufen, \(rawValue)" }
     public var url: URL { URL(string: "tel:" + rawValue.filter(\.isNumber))! }
 
     /// Mit Hinweis beide. Sonst die, die eine eigene feste Antwort der App selbst nennt (`ownAnswer`), nie die eines Modells.

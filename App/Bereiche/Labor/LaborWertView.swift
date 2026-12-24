@@ -114,7 +114,7 @@ struct LaborWertView: View {
                 }
                 LaborLage(result)
                 if let range = LabText.range(low: result.rangeLow, high: result.rangeHigh) {
-                    Text("Bereich \(range) \(result.unit)").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text("Bereich \(range)\u{a0}\(result.unit)").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
@@ -193,13 +193,16 @@ private struct LaborDiagramm: View {
 
     // MARK: Diagramm
 
-    /// Erster bis letzter Eintrag, mindestens 30 Tage, rechts etwas Luft vor der Achse.
+    /// Erster bis letzter Eintrag, mindestens 30 Tage.
     private var period: ClosedRange<Date> {
         let dates = entry.points.map(\.date)
         let end = dates.last ?? Date()
         let start = min(dates.first ?? end, end.addingTimeInterval(-30 * 86_400))
-        return start...end.addingTimeInterval(end.timeIntervalSince(start) * 0.05)
+        return start...end
     }
+
+    /// Rechts etwas Luft vor der Achse, ohne dass eine Beschriftung in die Zukunft rückt.
+    private var scale: ClosedRange<Date> { period.lowerBound...period.upperBound.addingTimeInterval(period.upperBound.timeIntervalSince(period.lowerBound) * 0.05) }
 
     private var bounds: ClosedRange<Double> {
         let all = entry.points.flatMap { [$0.value, $0.low, $0.high].compactMap { $0 } }
@@ -209,7 +212,7 @@ private struct LaborDiagramm: View {
     }
 
     /// Offene Seiten reichen bis zum Rand, eine Linie bekommt nur, was im Befund steht.
-    private var bands: [LabBand] { LabHistory.bands(entry.points, in: period) }
+    private var bands: [LabBand] { LabHistory.bands(entry.points, in: scale) }
 
     private var chart: some View {
         Chart {
@@ -235,7 +238,7 @@ private struct LaborDiagramm: View {
         }
         .chartYScale(domain: bounds)
         .chartXSelection(value: $touched)
-        .dateAxis(period)
+        .dateAxis(period, scale: scale)
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
                 AxisGridLine().foregroundStyle(Theme.line)

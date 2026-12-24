@@ -142,7 +142,12 @@ final class AblaufTests: XCTestCase {
                 user.settle()
                 // Erst das Bild, dann die Prüfung: Gerade beim Fehler wird es gebraucht.
                 user.photograph("ablauf-notruf-\(name)\(suffix)", in: self)
-                var help = ["112 anrufen", "0800 111 0 111 anrufen"].map { user.element($0) }
+                if name == "klar" {
+                    XCTAssertFalse(user.app.descendants(matching: .any)["vorschlaege"].exists, "Vorschläge in der Krise\(suffix)")
+                    XCTAssertFalse(user.element("Ausführlicher antwortet").exists, "Zeile zum Sprachmodell in der Krise\(suffix)")
+                    XCTAssertFalse(user.element("trainieren").exists, "Trainingsfrage in der Krise\(suffix)")
+                }
+                var help = ["Notruf 112 anrufen", "TelefonSeelsorge anrufen, 0800 111 0 111"].map { user.element($0) }
                 if name != "klar" { help.append(user.element("Geht es dir nicht gut", in: .staticText)) }
                 let top = user.app.navigationBars.firstMatch.frame.maxY
                 let bottom = user.app.descendants(matching: .any)["eingabe"].firstMatch.frame.minY
