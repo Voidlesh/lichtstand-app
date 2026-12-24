@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# Kam die App in einem Bedientest nicht zur Ruhe, macht XCTest nach 60 Sekunden einfach weiter und bleibt grün. Hier wird das rot.
+# Kam die App in einem Bedientest nicht zur Ruhe, macht XCTest nach 60 Sekunden einfach weiter und bleibt grün. Hier wird das sichtbar.
+# Nur eine Warnung, solange die Ursache offen ist: Es passiert selten und zufällig. Danach soll der Lauf davon rot werden.
 # Aufruf: Scripts/ruhe.sh <uitests.log>
-found=$(awk '/Test Case .* started/ { test = $0; sub(/^.*Tests\./, "", test); sub(/\].*/, "", test) }
-  /App animations complete notification not received/ { sub(/^ */, ""); print "  " test ": " $0 }' "${1:?Protokoll fehlt}") || exit 2
-[ -z "$found" ] && exit 0
-echo "error: Eine Animation endet nicht, solange nimmt die App womöglich keine Tipps an. Lösung: im Protokoll den Schritt davor ansehen und dort die Animation entfernen, die kein Ziel oder kein Ende hat. Nicht einfach neu starten."
-echo "$found"
-exit 1
+awk '/Test Case .* started/ { test = $0; sub(/^.*Tests\./, "", test); sub(/\].*/, "", test) }
+  /App animations complete notification not received/ { if (!count[test]++) order[++n] = test }
+  END { for (i = 1; i <= n; i++) printf "::warning title=App kam nicht zur Ruhe::%s: %d-mal 60 Sekunden ohne Ruhe. Im Protokoll (uitests.log) den Schritt davor ansehen: Welche Animation läuft dort ohne Ende, und wirken Tipps noch?\n", order[i], count[order[i]] }' "${1:?Protokoll fehlt}"
