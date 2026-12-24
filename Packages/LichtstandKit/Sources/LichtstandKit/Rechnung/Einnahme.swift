@@ -53,14 +53,15 @@ struct Intake {
         for index in tokens.indices where isTold && !isIntake && found[index] == .generic && Self.isBareForm(tokens[index]) {
             switch Self.tablet(at: index, in: tokens, plain) {
             case .eaten: continue
-            case .loose: loose.insert(index)
-            case nil: kept[index] = nil
+            // „Eine Tablette, Müsli und Obst, alles aufgegessen“: Die Menge gehört nicht zur einzelnen Tablette.
+            case .loose where !Self.isSingular(tokens[index]): loose.insert(index)
+            case .loose, nil: kept[index] = nil
             }
         }
         remedies = kept
         isLoose = !loose.isEmpty && kept.indices.allSatisfy { kept[$0] == nil || loose.contains($0) }
         let isNow = tokens.contains { ["jetzt", "gerade", "grad", "eben"].contains($0) }
-        isTaken = tokens.contains { Self.taken.contains($0) || isNow && Self.taking.contains($0) }
+        isTaken = tokens.contains { Self.taken.contains($0) || isNow && Self.taking.contains($0) } || plain.contains(where: Self.isAte)
         // „Ich habe fast 30 geschluckt, wäre das gefährlich?“ ist geschehen.
         let hasHappened = tokens.contains { ["habe", "hab", "hat", "haben"].contains($0) }
         isHypothetical = !hasHappened && ["fast", "beinahe"].contains(where: tokens.contains)
