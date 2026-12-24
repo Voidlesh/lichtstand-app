@@ -76,11 +76,11 @@ public struct ServerProblem: Error, Equatable, Sendable {
         }
     }
 
-    /// „Montag, 0 Uhr“
+    /// „Montag, 0 Uhr“, Zahl und „Uhr“ bleiben in einer Zeile.
     static func moment(_ date: Date, _ calendar: Calendar) -> String {
         let c = calendar.dateComponents([.hour, .minute], from: date), minute = c.minute ?? 0
         let day = Format.weekday(DayKey(date, calendar: calendar).weekday)
-        return "\(day), \(c.hour ?? 0)\(minute == 0 ? "" : String(format: ":%02d", minute)) Uhr"
+        return "\(day), \(c.hour ?? 0)\(minute == 0 ? "" : String(format: ":%02d", minute))\u{A0}Uhr"
     }
 }
 

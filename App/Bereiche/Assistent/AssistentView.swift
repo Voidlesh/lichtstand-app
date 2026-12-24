@@ -136,7 +136,8 @@ struct AssistentView: View {
             ScrollView {
                 VStack(spacing: Theme.Space.xl) {
                     Spacer(minLength: 0)
-                    AssistentKopf(size: 136, note: provider.answerNote).padding(.horizontal, Theme.Space.xl)
+                    // Mit Tastatur kleiner, sonst verdeckt das Eingabefeld auf dem kleinen iPhone die Begrüßung.
+                    AssistentKopf(size: isTyping ? 72 : 136, note: provider.answerNote).padding(.horizontal, Theme.Space.xl)
                     Spacer(minLength: 0)
                     AssistentFragen { talk.ask($0, model: model) }
                     if model.needsHealthAccess {
@@ -514,7 +515,7 @@ private struct Lesezeile: View {
             Button { withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { isOpen.toggle() } } label: {
                 HStack(spacing: Theme.Space.s) {
                     Image(systemName: activity.isFailed ? "exclamationmark.circle" : "checkmark.circle").foregroundStyle(activity.isFailed ? Theme.attention : Theme.textFaint).accessibilityHidden(true)
-                    Text(activity.title).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                    Text(activity.title).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).padding(.vertical, Theme.Space.s)      // sonst stoßen zweizeilige aneinander
                     Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(Theme.textFaint).rotationEffect(.degrees(isOpen ? 180 : 0)).accessibilityHidden(true)
                 }
                 .font(.footnote)

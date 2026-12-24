@@ -49,8 +49,8 @@ struct EssenZutatZeile<Actions: View>: View {
 enum EssenWerte {
     /// Einzeiler für Listen.
     static func short(_ values: Nutrients) -> String {
-        let energy = "\(Format.number(values.kcal)) kcal", protein = "Protein \(Format.number(values.protein)) g"
-        return "\(energy) · \(protein) · Kohlenhydrate \(Format.number(values.carbs)) g · Fett \(Format.number(values.fat)) g"
+        let energy = "\(Format.number(values.kcal))\u{A0}kcal", protein = "Protein\u{A0}\(Format.number(values.protein))\u{A0}g"
+        return "\(energy) · \(protein) · Kohlenhydrate\u{A0}\(Format.number(values.carbs))\u{A0}g · Fett\u{A0}\(Format.number(values.fat))\u{A0}g"
     }
 }
 

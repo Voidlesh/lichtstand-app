@@ -24,7 +24,8 @@ struct Notrufblock: View {
     private var buttons: some View {
         ForEach(calls, id: \.self) { line in
             Link(destination: line.url) {
-                Label(line.title, systemImage: "phone.fill").font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
+                // Kein `Label`: In einer Formularzeile rückt es Zeichen und Text weit auseinander.
+                HStack(spacing: Theme.Space.s) { Image(systemName: "phone.fill").accessibilityHidden(true); Text(line.title) }.font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
                     .lineLimit(1).padding(.horizontal, Theme.Space.m).frame(minHeight: 44).background(Theme.cardStrong, in: .capsule)
             }
             // In einer Formularzeile löste sonst ein Tipp irgendwo alle Knöpfe aus.
@@ -41,7 +42,8 @@ struct Notrufzeile: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Text(text).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+            // Der Abstand zählt erst bei zwei Zeilen, eine ist mit ihm niedriger als der Knopf.
+            Text(text).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).padding(.vertical, Theme.Space.xs)
             Link(destination: HelpLine.emergency.url) {
                 Text(action).fontWeight(.semibold).underline().foregroundStyle(Theme.text).fixedSize().padding(.horizontal, Theme.Space.xs).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
             }
@@ -58,8 +60,12 @@ extension View {
     /// Grund für eine Leiste am unteren Rand. Ohne ihn läge ihre Schrift auf dem, was dahinter rollt.
     func leistenGrund() -> some View {
         background {
-            LinearGradient(stops: [.init(color: Theme.page.opacity(0), location: 0), .init(color: Theme.page, location: 0.2)], startPoint: .top, endPoint: .bottom)
-                .padding(.top, -Theme.Space.xl).ignoresSafeArea().allowsHitTesting(false)
+            // Feste Höhe für den Übergang: Die Fläche reicht bis unter die Tastatur, ein Anteil davon läge dann erst hinter dem Eingabefeld.
+            VStack(spacing: 0) {
+                LinearGradient(colors: [Theme.page.opacity(0), Theme.page], startPoint: .top, endPoint: .bottom).frame(height: Theme.Space.xl + Theme.Space.m)
+                Theme.page
+            }
+            .padding(.top, -Theme.Space.xl).ignoresSafeArea().allowsHitTesting(false)
         }
     }
 }

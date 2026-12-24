@@ -680,7 +680,7 @@ enum Script {
         #expect(ServerProblem(.schemaFailed).text() == "Claude hat keine brauchbare Antwort geliefert. Es wurde nichts eingetragen.")
         #expect(ServerProblem(.schemaFailed).text(hasEntry: true) == "Claude hat keine brauchbare Antwort geliefert. Was darüber als eingetragen steht, gilt.")
         let used = ServerProblem(try JSONValue(data: Data(#"{"type":"error","code":"quota_used","resets_at":"2026-06-21T22:00:00Z"}"#.utf8)), status: 429)
-        #expect(used.text(calendar: berlin) == "Dein Kontingent ist bis Montag, 0 Uhr aufgebraucht." && used.remedies == [.withoutClaude])
+        #expect(used.text(calendar: berlin) == "Dein Kontingent ist bis Montag, 0\u{A0}Uhr aufgebraucht." && used.remedies == [.withoutClaude])
         // Ohne Netz und nach einem Abriss kann das iPhone selbst antworten, aber nicht neben etwas, das schon eingetragen ist.
         #expect(ServerProblem(.offline).remedies == [.retry, .withoutClaude] && ServerProblem(.interrupted).remedies == [.retry, .withoutClaude])
         #expect(ServerProblem(.interrupted).remedies(hasEffect: true) == [.retry])
@@ -691,7 +691,7 @@ enum Script {
     @Test func kontingent() throws {
         for (used, percent) in [(0.0, 0), (0.001, 1), (0.42, 42), (0.996, 99), (1.0, 100), (1.7, 100), (-1.0, 0)] { #expect(Quota(used: used, resetsAt: Date()).percent == percent) }
         let state = AccountState(try JSONValue(data: Data(#"{"features":{"ai":true,"sync":false},"models":["standard","später"],"quota":{"used":0.5,"resets_at":"2026-06-21T22:00:00.000Z"},"photos_left":27,"sharing":{}}"#.utf8)))
-        #expect(state?.hasAI == true && state?.models == [.standard] && state?.photosLeft == 27 && state?.quota.resetText(calendar: berlin) == "Montag, 0 Uhr")
+        #expect(state?.hasAI == true && state?.models == [.standard] && state?.photosLeft == 27 && state?.quota.resetText(calendar: berlin) == "Montag, 0\u{A0}Uhr")
     }
 
     /// Aufzählungen werden für die Anzeige zerlegt, am Wortlaut ändert sich nichts.
