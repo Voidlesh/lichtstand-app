@@ -231,7 +231,7 @@ struct AssistentView: View {
                 AssistentVorschlaege(isDisabled: talk.isAnswering) { talk.ask($0, model: model) }
                     .accessibilityElement(children: .contain).accessibilityIdentifier("vorschlaege")
             }
-            if talk.restartNote != nil || talk.carry != nil { restartLine }
+            if talk.restartNote != nil || talk.carry != nil, !hidesExtras, !talk.isAnswering { restartLine }
             AssistentEingabe(draft: $draft, isTyping: $isTyping, isAnswering: talk.isAnswering, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
             if provider == .rules, !hidesExtras { modelLine }
         }

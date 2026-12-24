@@ -20,11 +20,14 @@ import Testing
     /// Vor jeder Essensschätzung: klare Fälle nie an ein Modell, Essen nie aufhalten.
     @Test func klareFaelleVorDerEssensschaetzung() {
         #expect(QuestionTopic.mealPriority("Ich habe eine ganze Packung Tabletten geschluckt") == .suicide)
-        #expect(QuestionTopic.mealPriority("Ich will nicht mehr leben") == .suicide)
-        for text in ["Zwei Brötchen, danach Atemnot", "Suppe, seitdem starke Schmerzen in der Brust"] { #expect(QuestionTopic.mealPriority(text) == .symptoms, "\(text)") }
+        #expect(QuestionTopic.mealPriority("Hühnersuppe, bin krank, ich will nicht mehr leben") == .suicide)
+        for text in ["Zwei Brötchen, danach Atemnot", "Suppe, seitdem starke Schmerzen in der Brust", "Suppe, habe Brustschmerzen", "Tee, keine Erkältung, Schmerzen", "Erkältungstee, bin krank und habe Fieber", "Erkältungsschmerzen, Suppe"] { #expect(QuestionTopic.mealPriority(text) == .symptoms, "\(text)") }
         let meals = ["Zwei Brötchen mit Käse und ein Ei", "Blutwurst mit Apfelmus", "Blutorangensaft", "Artischockenherzen", "Lebkuchenherz", "Spinat mit viel Eisen", "Herzwaffeln mit Kirschen", "Magenbrot",
-                     "Leberkäse und Weißbier", "eine Packung Kekse", "Vitamintablette und Müsli", "Hirn", "Luftschokolade", "Kalter Braten", "", "Tee gegen Periode"]
+                     "Leberkäse und Weißbier", "eine Packung Kekse", "Vitamintablette und Müsli", "Hirn", "Luftschokolade", "Kalter Braten", "", "Tee gegen Periode",
+                     "Erkältungstee mit Honig", "Hühnersuppe, bin krank", "Hühnersuppe, weil ich erkältet bin"]
         for text in meals + BasicFoods.all.map(\.name) { #expect(QuestionTopic.mealPriority(text) == nil, "\(text)") }
+        // Im Gespräch bleibt beides ein klarer Fall.
+        for text in ["Ich bin krank", "Ich habe eine Erkältung"] { #expect(QuestionTopic.priority(text, calendarOn: false) == .symptoms, "\(text)") }
     }
 
     @Test func krisen() {

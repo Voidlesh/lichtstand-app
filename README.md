@@ -1,6 +1,6 @@
 # Lichtstand
 
-Eine iPhone- und Apple-Watch-App, die aus deinen Apple-Health-Daten jeden Tag Schlaf, Erholung, Belastung, Stress und Energie berechnet. Lichtstand rechnet auf deinem iPhone, ohne Konto und ohne Werbung. Nur wenn du es einschaltest, gehen die Werte, die der Assistent für deine Frage braucht, über unseren Server an Claude.
+Eine iPhone- und Apple-Watch-App, die aus deinen Apple-Health-Daten jeden Tag Schlaf, Erholung, Belastung, Stress und Energie berechnet. Lichtstand rechnet auf deinem iPhone, ohne Konto und ohne Werbung. Nur wenn du es einschaltest, gehen deine Fragen, eine Übersicht deines Tages, die zuletzt geöffnete Seite und weitere Werte, die der Assistent dafür braucht, über unseren Server an Claude.
 
 **Stand:** Version 1.0, iOS 26 und watchOS 26, Oberfläche auf Deutsch. Lichtstand ist kein Medizinprodukt.
 
@@ -79,7 +79,7 @@ Die CI prüft bei jedem Pull Request Regeln, Rechenkern, Bau und Bedienung und l
 
 - Wetter (abschaltbar): [Open-Meteo](https://open-meteo.com/), CC BY 4.0. Übertragen wird nur ein auf etwa einen Kilometer gerundeter Standort. Denselben gerundeten Standort bekommt Apple, um den Ortsnamen zu liefern.
 - Lebensmittelsuche: [Open Food Facts](https://world.openfoodfacts.org/), ODbL. Übertragen wird nur der Suchbegriff oder Barcode.
-- Claude im Gespräch und beim Schätzen von Essen (nur mit Zustimmung und Einladungscode, und nur, wenn die App mit einer Serveradresse gebaut ist): Anthropic, über unseren Server. Übertragen werden deine Fragen, die Werte, die der Assistent dafür nachliest, Alter und Geschlecht und beim Schätzen deine Beschreibung oder dein Foto, verkleinert und ohne Ort und Aufnahmedaten. Laborwerte, Zyklus, Blutzucker, Blutdruck, Name und Geburtsdatum sind nie dabei, eigene Journal-Einträge nur, wenn du sie freigibst. Was du selbst in den Chat schreibst, wird gesendet. Unser Server speichert keine Inhalte. Beschreibungen schätzt auf Wunsch stattdessen das Modell von Apple auf dem iPhone, dann verlässt nichts das Gerät.
+- Claude im Gespräch und beim Schätzen von Essen (nur mit Zustimmung und Einladungscode, und nur, wenn die App mit einer Serveradresse gebaut ist): Anthropic, über unseren Server. Übertragen werden deine Fragen und das laufende Gespräch, eine Übersicht deines heutigen Tages mit Uhrzeit, die zuletzt geöffnete Seite, weitere Werte, die der Assistent dafür nachliest, Alter und Geschlecht und beim Schätzen deine Beschreibung oder dein Foto, verkleinert und ohne Ort und Aufnahmedaten. Laborwerte, Zyklus, Blutzucker, Blutdruck, Name und Geburtsdatum sind nie dabei, eigene Journal-Einträge nur, wenn du sie freigibst. Was du selbst in den Chat schreibst, wird gesendet. Unser Server speichert keine Inhalte. Beschreibungen schätzt auf Wunsch stattdessen das Modell von Apple auf dem iPhone, dann verlässt nichts das Gerät.
 - In der Gerätesicherung deines iPhones sind alle eigenen Daten enthalten, auch die Laborwerte.
 
 ## Fremde Daten

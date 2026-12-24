@@ -34,7 +34,15 @@ public extension QuestionTopic {
 
     /// Vor jeder Essensschätzung, gleich mit welchem Modell: nur die klaren Fälle. Zyklus und Befund sperrten sonst Wörter wie „Eisen“.
     static func mealPriority(_ description: String) -> Priority? {
-        switch priority(description, calendarOn: false) { case .suicide: .suicide; case .symptoms: .symptoms; case .period, .report, nil: nil }
+        if mentionsSuicide(description) { return .suicide }
+        // Erkältung und Kranksein gehören beim Essen oft zum Namen oder Anlass. Ersetzt statt gestrichen: Aus „keine Erkältung, Schmerzen“
+        // darf nicht „keine Schmerzen“ werden, und „Erkältungsschmerzen“ zählt weiter.
+        let words = words(description).map { word in
+            if word == "krank" { return "x" }
+            for start in ["erkaltung", "erkaltet"] where word.hasPrefix(start) { return "x" + word.dropFirst(start.count) }
+            return word
+        }
+        return symptomConcern(words.joined(separator: " ")) == .clear ? .symptoms : nil
     }
 
     /// Der eine Weg zu einer Antwort, gleich welcher Anbieter: Vorrangfälle beantwortet `app`, erst alles andere geht an `coach`.
