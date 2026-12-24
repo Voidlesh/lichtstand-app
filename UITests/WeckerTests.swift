@@ -128,6 +128,28 @@ final class WeckerTests: XCTestCase {
         XCTAssertFalse(user.element("Lichtstand lädt").exists, "Die App lädt noch")
     }
 
+    /// Antwortet iOS nicht, ist beim Löschen trotzdem alles weg, und der Wecker kommt beim nächsten Start nicht zurück.
+    func testLoeschenBeiHaengendemWecker() {
+        let first = openFresh("uhrfehlt")
+        first.tap("Wecker stellen")
+        confirm(first)
+        expectRinging(first, "07:00")
+        first.app.terminate()
+
+        let user = Bediener(keepsData: true, options: ["-weckerprobe", "haengt"])
+        user.tap("Einstellungen")
+        user.tap("Alle eigenen Daten löschen")
+        let erase = user.app.alerts.buttons["Löschen"]
+        XCTAssertTrue(erase.waitForExistence(timeout: 8), "Die Rückfrage fehlt")
+        erase.tap()
+        user.expect("Los geht")
+        user.app.terminate()
+
+        let next = Bediener(keepsData: true, options: ["-weckerprobe", "uhrfehlt"])
+        openAlarm(next)
+        next.expect("Noch kein Wecker")
+    }
+
     func testDemo() {
         let user = Bediener("wecker")
         user.expect("Nur ein Beispiel. Er klingelt nicht")
@@ -147,10 +169,15 @@ final class WeckerTests: XCTestCase {
 
     private func openFresh(_ state: String) -> Bediener {
         let user = Bediener(options: ["-weckerprobe", state])
+        openAlarm(user)
+        return user
+    }
+
+    /// Vom ersten Bildschirm nach der Installation bis zur Wecker-Seite.
+    private func openAlarm(_ user: Bediener) {
         user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
         user.tap("Einstellungen")
         user.tap("Wecker")
-        return user
     }
 
     /// Der Knopf unten im Blatt trägt denselben Namen wie der Titel und der Knopf der leeren Seite.

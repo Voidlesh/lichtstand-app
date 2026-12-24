@@ -407,13 +407,49 @@ private struct Refused: Error {}
     @Test func allesLoeschen() async {
         #expect(await waker.set(alarm()))
         alarms.failsReading = true
-        await waker.eraseAll()
+        await waker.eraseAll().value
         #expect(alarms.entries.count == 5)
         alarms.failsReading = false
         await waker.refresh()
         #expect(alarms.entries.isEmpty && waker.status == .off)
-        await waker.eraseAll()
+        await waker.eraseAll().value
         #expect(store.saved == nil && waker.record.alarm.isUntouched)
+    }
+
+    /// iOS hängt mitten im Stellen: Alles andere ist trotzdem sofort gelöscht. Antwortet es doch noch, bleibt kein Wecker stehen.
+    @Test func loeschenWartetNichtAufIOS() async {
+        #expect(await waker.set(alarm()))
+        var isReleased = false, isCleared = false
+        alarms.duringSchedule = { while !isReleased { await Task.yield() } }
+        let change = Task { await waker.set(alarm(8)) }
+        while alarms.schedules == 5 { await Task.yield() }
+
+        let cleanup = waker.eraseAll { isCleared = store.saved?.alarm.isUntouched == true }      // Widgets und Uhr
+        #expect(isCleared && alarms.entries.isEmpty && waker.status == .off && waker.record.alarm.isUntouched)
+        // Endet die App jetzt, kennt auch der nächste Start den alten Wecker nicht mehr.
+        let new = Self.start(alarms, store)
+        #expect(new.follow(WakeAlarm())?.isUntouched == true && new.status == .off)
+
+        isReleased = true
+        #expect(await !change.value)
+        await cleanup.value
+        #expect(alarms.schedules == 6 && alarms.entries.isEmpty && store.saved == nil && waker.record.alarm.isUntouched)
+        // Danach lässt sich wieder ein Wecker stellen.
+        #expect(await waker.set(alarm()))
+        #expect(waker.status == .armed(next: ring))
+    }
+
+    /// Wie oben, aber die App endet, bevor iOS antwortet. Der verspätete Wecker fällt beim nächsten Start weg.
+    @Test func geloeschtUndSpaetGestellt() async {
+        #expect(await waker.set(alarm()))
+        let late = alarms.entries
+        let cleanup = waker.eraseAll(), saved = store.saved      // Stand, solange iOS nicht geantwortet hat
+        await cleanup.value
+        store.saved = saved; alarms.entries = late
+        let new = Self.start(alarms, store)
+        #expect(new.follow(WakeAlarm())?.isUntouched == true)
+        await new.refresh()
+        #expect(alarms.entries.isEmpty && new.status == .off)
     }
 }
 

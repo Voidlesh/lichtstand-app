@@ -32,7 +32,7 @@ public protocol WakeStore {
 @MainActor
 public final class PhoneWaker {
     private enum Knowledge { case unknown, missing, known }
-    private enum Failure: Error { case notTaken, notCancelled }
+    private enum Failure: Error { case notTaken, notCancelled, erased }
 
     public private(set) var record = WakeRecord()
     public private(set) var status = WakeStatus.off
@@ -49,6 +49,8 @@ public final class PhoneWaker {
     /// Solange der Stand nicht gelesen oder neu gesetzt ist, wird nichts gestellt und nichts abgesagt.
     private var knowledge = Knowledge.unknown
     private var last: Task<Void, Never>?
+    /// Zählt jedes Löschen aller Daten. Ein Auftrag von davor stellt und sichert danach nichts mehr.
+    private var erasures = 0
 
     public init(service: any AlarmService, store: any WakeStore, clock: @escaping @MainActor () -> Date = { Date() },
                 calendar: @escaping @MainActor () -> Calendar = { .current },
@@ -79,6 +81,7 @@ public final class PhoneWaker {
     /// Stellt den Wecker oder schaltet ihn aus. `false`: `problem` sagt, was jetzt gilt.
     public func set(_ alarm: WakeAlarm) async -> Bool {
         problem = nil
+        let before = erasures
         // Außerhalb der Warteschlange: Der Dialog darf eine Bestätigung der Uhr nicht aufhalten.
         if alarm.isOn, await !askPermission() {
             problem = "Der Wecker ist nicht gestellt. Lichtstand braucht deine Erlaubnis."
@@ -86,6 +89,7 @@ public final class PhoneWaker {
             return false
         }
         return await queued { [self] in
+            guard before == erasures else { return false }
             load()
             let old = record
             var new = old; new.alarm = alarm; new.confirmed = nil
@@ -101,11 +105,14 @@ public final class PhoneWaker {
                 do { try await reconcile(new, includingBusy: !alarm.isOn) }
                 // Ohne Erlaubnis klingelt nichts. Kommt sie zurück, räumt der nächste Abgleich auf.
                 catch where !alarm.isOn && service.permission == .denied {}
+                guard before == erasures else { throw Failure.erased }
                 try check()
                 // Kam währenddessen eine Meldung der Uhr, gilt sie weiter.
                 new.readiness = record.readiness
                 do { try store.save(new) } catch { reason = "Der Wecker ließ sich nicht sichern."; throw error }
             } catch {
+                // Inzwischen ist alles gelöscht, das Aufräumen steht schon an.
+                guard before == erasures else { return false }
                 onError("Nicht gestellt: \(error.localizedDescription)")
                 // Holt fehlende alte Wecker zurück und nimmt danach die neuen wieder weg. Ohne bekannten alten Stand bleibt alles, wie es ist.
                 var isRestored = false
@@ -177,21 +184,28 @@ public final class PhoneWaker {
         await refresh()
     }
 
-    /// Beim Löschen aller Daten: sagt alles ab, auch was gerade klingelt.
-    public func eraseAll() async {
-        await queued { [self] in
-            for id in ((try? service.existing()) ?? [:]).keys { try? service.stop(id); try? service.cancel(id) }
-            record = WakeRecord(); problem = nil
-            try? store.erase()
-            knowledge = .missing
-            if (try? service.existing().isEmpty) != true {
-                // Nicht alles weg oder nicht lesbar: Mit diesem Stand versucht es jeder Abgleich noch einmal.
-                record.alarm = WakeAlarm().turnedOff(at: clock())
-                knowledge = .known
-                save()
+    /// Beim Löschen aller Daten: vergisst den Wecker, erledigt `others` und sagt zuletzt alles ab, auch was gerade klingelt.
+    /// Ohne `async`, damit das Löschen nie auf iOS wartet. Der leere Stand bleibt gesichert, bis iOS keinen Wecker mehr führt:
+    /// Antwortet iOS erst später oder nach einem Neustart, räumt damit jeder Abgleich auf.
+    @discardableResult
+    public func eraseAll(after others: @MainActor () -> Void = {}) -> Task<Void, Never> {
+        erasures += 1
+        record = WakeRecord(); problem = nil; knowledge = .known
+        save()
+        evaluate(isChecked: true)
+        others()
+        cancelEverything()
+        return Task { @MainActor in
+            // Hinter einem Auftrag, der noch läuft: Was er zuletzt gestellt hat, fällt hier weg.
+            await queued { [self] in
+                cancelEverything()
+                if (try? service.existing().isEmpty) == true { try? store.erase(); record = WakeRecord(); knowledge = .missing }
+                evaluate(isChecked: true)
             }
-            evaluate(isChecked: true)
         }
+    }
+    private func cancelEverything() {
+        for id in ((try? service.existing()) ?? [:]).keys { try? service.stop(id); try? service.cancel(id) }
     }
 
     // MARK: Abgleich
@@ -221,10 +235,14 @@ public final class PhoneWaker {
 
     /// Bringt das System auf den gewünschten Stand: erst alles Fehlende stellen und nachsehen, dann Überzähliges absagen.
     private func reconcile(_ target: WakeRecord, includingBusy: Bool) async throws {
+        let started = erasures
         let before = try service.existing()
         let changes = PhoneAlarm.changes(wanted: wanted(target, before), existing: before, includingBusy: includingBusy)
         guard !changes.add.isEmpty || !changes.remove.isEmpty else { return }
-        for alarm in changes.add { try await service.schedule(alarm) }
+        for alarm in changes.add {
+            try await service.schedule(alarm)
+            guard started == erasures else { throw Failure.erased }
+        }
         let taken = try service.existing()
         guard changes.add.allSatisfy({ taken[$0.id] != nil }) else { throw Failure.notTaken }
 
@@ -250,7 +268,7 @@ public final class PhoneWaker {
     }
 
     private func cancelNext(_ occurrence: Date) async -> Bool {
-        let old = record
+        let old = record, before = erasures
         // Eine zweite Meldung zum selben Termin lässt den Ersatzwecker, wie er ist.
         if let done = record.confirmed, abs(done.occurrence.timeIntervalSince(occurrence)) <= 60 {} else {
             record.confirmed = AcceptedWake(occurrence: occurrence, accepted: clock())
@@ -258,6 +276,7 @@ public final class PhoneWaker {
         // Ungesichert käme der Termin beim nächsten Start zurück, dann darf die Uhr nicht „aus“ sagen.
         guard save() else { record = old; return false }
         do { try await reconcile(record, includingBusy: false) } catch { onError("Termin nicht abgesagt: \(error.localizedDescription)") }
+        guard before == erasures else { return false }
 
         if let existing = try? service.existing() {
             let ringers = PhoneAlarm.ringers(record.alarm, at: occurrence, calendar: calendar())

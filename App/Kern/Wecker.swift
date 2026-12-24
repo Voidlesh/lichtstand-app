@@ -55,7 +55,11 @@ final class Wecker {
     /// Fragt vorher nach der Erlaubnis, falls iOS das noch nie getan hat.
     func retry() async { await waker.retry(); await planExpiryNotice() }
     func report(_ readiness: WatchReadiness) async { await inBackground("Meldung der Uhr") { await waker.report(readiness) } }
-    func eraseAll() async { await waker.eraseAll(); await planExpiryNotice() }
+    /// Löscht erst `others`, dann den Wecker. Kehrt sofort zurück, auch wenn iOS nicht antwortet.
+    func eraseAll(after others: @MainActor () -> Void) {
+        let cleanup = waker.eraseAll(after: others)
+        Task { await inBackground("Wecker löschen") { await cleanup.value; await planExpiryNotice() } }
+    }
 
     /// „Ich bin wach“ von der Uhr. iOS weckt die App dafür auch im Hintergrund.
     func confirm(_ confirmation: WakeConfirmation) async -> WakeReply {
@@ -128,8 +132,8 @@ final class Wecker {
                     try await center.add(UNNotificationRequest(identifier: Self.alertID, content: content, trigger: nil))
                     // Dauerhaft gemerkt erst jetzt: Endet die App vorher, meldet es der nächste Start. Lieber einmal zu viel.
                     if reporting == alert.title { defaults.set(alert.title, forKey: Self.alertKey); reporting = nil }
-                    // Hat sich der Ausfall inzwischen erledigt, verschwindet sie gleich wieder.
-                    else if reporting == nil { center.removeDeliveredNotifications(withIdentifiers: [Self.alertID]) }
+                    // Hat sich der Ausfall inzwischen erledigt, verschwindet sie gleich wieder. Steht der Merker, ist er neu gemeldet.
+                    else if reporting == nil, defaults.string(forKey: Self.alertKey) == nil { center.removeDeliveredNotifications(withIdentifiers: [Self.alertID]) }
                 } catch {
                     if reporting == alert.title { reporting = nil }
                     log.error("Ausfall nicht gemeldet: \(error.localizedDescription, privacy: .public)")
