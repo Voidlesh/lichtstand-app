@@ -50,6 +50,7 @@ struct Aktionszeile: View {
         if record.canUndo(at: model.clock) {
             Button { undo(force: false) } label: {
                 Text(isSlow ? "Wird zurückgenommen …" : "Rückgängig").font(.footnote.weight(.semibold)).underline(!isSlow).foregroundStyle(isSlow ? Theme.textSoft : Theme.text)
+                    .multilineTextAlignment(.leading)      // bricht nur in großer Schrift um und steht dann links
             }
             .buttonStyle(TextButtonStyle(alignment: .trailing)).disabled(isBusy)
             .accessibilityLabel("\(isSlow ? "Wird zurückgenommen" : "Rückgängig"): \(record.summary)")
