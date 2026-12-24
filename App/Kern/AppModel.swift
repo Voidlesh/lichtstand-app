@@ -117,7 +117,8 @@ final class AppModel {
         ZugangsTresor.removeOldKey()
         await server.connect { [weak self] in self?.isServerBlocked ?? true }
         #if DEBUG
-        if NachgestellterServer.isSignedIn { userData.change(\.settings) { $0.coach = .claude } }
+        // Die Einstellung eines früheren Tests bleibt auf dem Simulator liegen.
+        if NachgestellterServer.isOn { userData.change(\.settings) { $0.coach = NachgestellterServer.isSignedIn ? .claude : .rules } }
         #endif
         guard userData.own.settings.coach == .claude, server.access == .none else { return }
         // Bis Fassung 1.0 fragte die App mit dem eigenen Schlüssel des Nutzers.

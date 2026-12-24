@@ -128,7 +128,7 @@ struct MenueFeld<Value: Hashable>: View {
     }
 
     private var name: some View { Text(title).foregroundStyle(Theme.text).multilineTextAlignment(.leading) }
-    private var row: some View { HStack(spacing: Theme.Space.s) { name; Spacer(minLength: Theme.Space.s); MenueWert(text: current) } }
+    private var row: some View { HStack(spacing: Theme.Space.s) { name; Spacer(minLength: Theme.Space.s); MenueWert(text: current).layoutPriority(typeSize.isAccessibilitySize ? 1 : 0) } }
 }
 
 /// Gewählter Wert mit dem Zeichen für ein Auswahlmenü.

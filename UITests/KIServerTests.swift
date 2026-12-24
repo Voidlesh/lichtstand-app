@@ -153,6 +153,7 @@ final class KIServerTests: XCTestCase {
             let buttons = user.app.buttons.matching(identifier: "Neues Gespräch").allElementsBoundByIndex
             buttons.max { $0.frame.minY < $1.frame.minY }?.tap(); user.settle()
             XCTAssertTrue((field(user).value as? String ?? "").contains("Und morgen?"), "Die Frage fehlt im Feld")
+            XCTAssertFalse((field(user).value as? String ?? "").contains("**"), "Im Feld stehen Auszeichnungen")
             user.photograph("ki-neu-nach-\(fall)", in: self)
         }
     }

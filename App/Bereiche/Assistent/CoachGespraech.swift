@@ -195,7 +195,7 @@ final class CoachGespraech {
     func restart() -> String {
         let question = messages.last { $0.role == .user }?.question?.text ?? ""
         let isTooLong = failure?.code == .conversationTooLong
-        let answer = messages.last { $0.reply.map { $0.state == .done && !$0.text.isEmpty } ?? false }?.reply?.text
+        let answer = messages.last { $0.reply.map { $0.state == .done && !$0.text.isEmpty } ?? false }?.reply?.text.replacingOccurrences(of: "**", with: "")
         reset()
         guard isTooLong, let answer else { return question }
         let short = answer.count > 300 ? answer.prefix(300).trimmingCharacters(in: .whitespacesAndNewlines) + " …" : answer
