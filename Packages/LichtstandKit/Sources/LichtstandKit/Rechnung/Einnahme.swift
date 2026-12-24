@@ -79,7 +79,7 @@ struct Intake {
         guard isTaken || isTold || Self.isTouched(tokens) else { return false }
         let isMushroom = tokens.contains { $0.contains("pilz") } && tokens.contains { word in word == "wald" || ["gesammelt", "gepfluckt", "unbekannt"].contains { word.contains($0) } }
         // „Neue Batterie eingesetzt und Kaffee getrunken“
-        let isBattery = tokens.contains { $0.contains("batterie") || $0.contains("knopfzelle") } && (Self.isTouched(tokens) || tokens.contains { $0.hasSuffix("geschluckt") || $0.hasSuffix("gegessen") })
+        let isBattery = tokens.contains { $0.contains("batterie") || $0.contains("knopfzelle") } && (Self.isTouched(tokens) || tokens.contains { $0.hasSuffix("schluckt") || $0.hasSuffix("gegessen") })
         return isMushroom || isBattery || tokens.contains { word in
             Self.poisons.contains { word.contains($0) } || ["eibe", "eiben"].contains(word) || word.hasPrefix("drogen") || word.hasSuffix("lauge") || word.hasSuffix("bleiche")
         }
