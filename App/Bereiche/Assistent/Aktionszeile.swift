@@ -11,6 +11,9 @@ struct Aktionszeile: View {
     @State private var problem: String?
 
     var body: some View {
+        #if DEBUG
+        let _ = RollZaehler.shared.drewLine()
+        #endif
         HStack(alignment: .top, spacing: Theme.Space.m) {
             Aktionssymbol(record: record)
             VStack(alignment: .leading, spacing: 2) {

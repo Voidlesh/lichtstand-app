@@ -25,8 +25,8 @@ struct AssistentView: View {
     @State private var heights: [UUID: CGFloat] = [:]
     @State private var failureHeight: CGFloat = 0
     private static let failureID = UUID()
-    /// Runde, für die nicht mehr gerollt wird: zur Ruhe gekommen oder der Nutzer rollt selbst.
-    @State private var settledTurn = ""
+    /// Zählt mit, wie oft in dieser Runde gerollt wurde und ob sie zur Ruhe gekommen ist.
+    @State private var scrolling = ChatScroll.Round()
 
     init() {}
 
@@ -48,6 +48,9 @@ struct AssistentView: View {
     private var canAsk: Bool { obstacle == .ready }
 
     var body: some View {
+        #if DEBUG
+        let _ = RollZaehler.shared.drewConversation()
+        #endif
         NavigationStack {
             content
                 .safeAreaInset(edge: .bottom, spacing: 0) { input }
@@ -158,7 +161,7 @@ struct AssistentView: View {
                     ForEach(talk.messages) { message in
                         let isLast = message.id == talk.messages.last?.id
                         VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                            NachrichtZeile(message: message) { heights[message.id] = $0 }
+                            NachrichtZeile(message: message) { if let new = changed($0, heights[message.id]) { heights[message.id] = new } }
                             if isLast, !message.isEmergency, !message.suggestions.isEmpty {
                                 AssistentFragen(questions: message.suggestions) { talk.ask($0, model: model) }.padding(.horizontal, -Theme.Space.l)
                             }
@@ -171,7 +174,7 @@ struct AssistentView: View {
                             if let note = talk.failureNote { Notrufblock(note: note, calls: HelpLine.allCases) }
                             FehlerKarte(failure: failure, retry: { talk.retry(model) }, settings: { showsSettings = true })
                         }
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { failureHeight = $0 }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, failureHeight) { failureHeight = new } }
                         .id(Self.failureID)
                     }
                 }
@@ -179,19 +182,22 @@ struct AssistentView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             // Höhe ohne Kopfleiste, Eingabe und Tastatur.
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { visibleHeight = $0 }
-            .onScrollPhaseChange { _, phase in if phase == .interacting { settledTurn = turn } }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, visibleHeight) { visibleHeight = new } }
+            .onScrollPhaseChange { _, phase in if phase == .interacting { scrolling.settle(turn) } }
             // Solange sich Höhe oder Messwerte ändern, etwa weil die Tastatur noch geht, wird neu entschieden.
             .task(id: layout) {
-                guard settledTurn != turn else { return }
                 #if DEBUG
-                RollZaehler.shared.note(turn: turn, layout: layout)
+                RollZaehler.shared.moved(turn: turn, layout: layout)
                 #endif
+                guard scrolling.isOpen(turn) else { return }
                 try? await Task.sleep(for: .milliseconds(100))
-                guard !Task.isCancelled, let target = scrollTarget else { return }
+                guard !Task.isCancelled, let target = scrollTarget, scrolling.roll(turn) else { return }
+                #if DEBUG
+                RollZaehler.shared.rolled = scrolling.count
+                #endif
                 withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(target, anchor: .top) }
                 try? await Task.sleep(for: .seconds(1))
-                if !Task.isCancelled { settledTurn = turn }
+                if !Task.isCancelled { scrolling.settle(turn) }
             }
         }
     }
@@ -205,6 +211,12 @@ struct AssistentView: View {
     private var layout: [String] {
         let measured = [lastQuestion?.id, talk.messages.last?.id].map { $0.flatMap { heights[$0] } ?? 0 }
         return [turn] + ([visibleHeight, failureHeight] + measured).map { "\(Int($0))" }
+    }
+
+    /// Neue Höhe, oder `nil`, wenn sie praktisch gleich ist. Jedes Schreiben zeichnete das Gespräch neu.
+    private func changed(_ measured: CGFloat, _ old: CGFloat?) -> CGFloat? {
+        let new = CGFloat(ChatScroll.height(Double(measured), after: Double(old ?? 0)))
+        return new == old ? nil : new
     }
 
     private var restHeight: CGFloat {
