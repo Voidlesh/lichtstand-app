@@ -40,6 +40,8 @@ import Testing
             let id = UUID(), outcome = try outcome(action, arguments, world, change: id)
             expect(outcome.reply, fits: action, action)
             #expect((outcome.reply["state"] == "shown_to_user") == outcome.needsConfirmation && (outcome.reply["change_id"] == nil) == outcome.needsConfirmation, "\(action)")
+            // Was noch wartet, klingt nie wie schon geschehen.
+            if outcome.needsConfirmation { for word in ["gestartet", "pausiert", "geändert", "beendet", "Zurückgenommen"] { #expect(!outcome.proposal.contains(word), "\(outcome.proposal)") } }
             var data = world.own.editable
             for edit in outcome.edits { data.apply(edit) }
             #expect(data != world.own.editable, "\(action) ändert nichts")
@@ -69,6 +71,7 @@ import Testing
             for i in changed.own.plans.indices { changed.own.plans[i].goal = "Mein Ziel" }
             let undo = try ActionEngine.plan("undo_change", ["change_id": .string(id.uuidString)], channel: .assistant, in: changed.edit()).get()
             expect(undo.reply, fits: "undo_change", action)
+            #expect(undo.proposal.hasPrefix("Zurücknehmen: "))
             #expect(undo.needsConfirmation, "\(action) überschreibt Eigenes ohne Frage")
             // Mit Zustimmung kommt genau der alte Stand der betroffenen Objekte zurück.
             for edit in undo.edits { changed.own.editable.apply(edit) }

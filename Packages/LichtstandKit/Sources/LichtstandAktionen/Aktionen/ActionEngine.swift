@@ -5,6 +5,8 @@ import LichtstandKit
 public struct ActionOutcome: Sendable {
     /// „300 ml Wasser eingetragen“
     public let summary: String
+    /// Dasselbe, solange es noch nicht geschehen ist: „Plan „Laufen“ starten“
+    public let proposal: String
     public let edits: [Edit]
     /// Geht an die KI: ausgeführt mit `change_id`, oder `shown_to_user`, solange die Karte auf Zustimmung wartet.
     public let reply: JSONValue
@@ -49,12 +51,12 @@ public enum ActionEngine {
         }
     }
 
-    private static func result(_ summary: String, _ edits: [Edit], confirm: Bool = false, _ extra: [String: JSONValue] = [:], target: UUID? = nil, in context: EditContext) -> ActionOutcome {
+    private static func result(_ summary: String, _ edits: [Edit], proposal: String? = nil, confirm: Bool = false, _ extra: [String: JSONValue] = [:], target: UUID? = nil, in context: EditContext) -> ActionOutcome {
         let state: [String: JSONValue] = confirm ? ["state": "shown_to_user"] : [
             "summary": .string(Format.outgoing(summary, max: ActionResults.longestSummary) ?? "Ausgeführt"),
             "change_id": .string(ShortID.text(context.changeID, among: context.changes.map(\.id))),
         ]
-        return ActionOutcome(summary: summary, edits: edits, reply: .object(state.merging(extra) { _, new in new }), needsConfirmation: confirm, target: target)
+        return ActionOutcome(summary: summary, proposal: proposal ?? summary, edits: edits, reply: .object(state.merging(extra) { _, new in new }), needsConfirmation: confirm, target: target)
     }
 
     // MARK: Zeitpunkt
@@ -175,7 +177,7 @@ public enum ActionEngine {
         guard routine != old else { throw ActionFailure.invalid("Die Routine ist schon genau so gesichert.") }
         let exercises = blocks.count == 1 ? "1 Übung" : "\(blocks.count) Übungen"
         return result(old == nil ? "Routine „\(routine.name)“ mit \(exercises) angelegt" : "Routine „\(routine.name)“ geändert, \(exercises)",
-                      [.routine(before: old, after: routine)], confirm: old != nil, ["routine_id": .string(ShortID.text(id, among: context.data.routines.map(\.id)))], in: context)
+                      [.routine(before: old, after: routine)], proposal: old.map { _ in "Routine „\(routine.name)“ ändern, \(exercises)" }, confirm: old != nil, ["routine_id": .string(ShortID.text(id, among: context.data.routines.map(\.id)))], in: context)
     }
 
     private static func trainingPlan(_ arguments: JSONValue, _ context: EditContext) throws -> TrainingPlan {
@@ -203,7 +205,8 @@ public enum ActionEngine {
         if let issue = review.changes.first(where: { !skipping.contains($0.id) && $0.issue != nil })?.issue { throw issue }
         guard review.after != review.before else { throw ActionFailure.invalid("Am Plan ändert sich dadurch nichts.") }
         let count = review.changes.filter { !skipping.contains($0.id) }.count
-        return result("Plan „\(review.after.name)“ geändert, \(count == 1 ? "1 Änderung" : "\(count) Änderungen")", [.plan(before: review.before, after: review.after)], confirm: true,
+        let changes = count == 1 ? "1 Änderung" : "\(count) Änderungen", name = review.after.name
+        return result("Plan „\(name)“ geändert, \(changes)", [.plan(before: review.before, after: review.after)], proposal: "Plan „\(name)“ ändern, \(changes)", confirm: true,
                       ["changes": .array(review.changes.filter { !skipping.contains($0.id) }.map { .string(Format.outgoing($0.text, max: ActionResults.longestSummary) ?? "Änderung") })], in: context)
     }
 
@@ -221,8 +224,8 @@ public enum ActionEngine {
         case (.paused, .active): plan = old.resumed(on: context.today)
         default: plan.status = status
         }
-        let verb = switch status { case .active: "gestartet"; case .paused: "pausiert"; default: "beendet" }
-        return result("Plan „\(old.name)“ \(verb)", edits(saving: plan, context), confirm: true, in: context)
+        let (done, wish) = switch status { case .active: ("gestartet", "starten"); case .paused: ("pausiert", "pausieren"); default: ("beendet", "beenden") }
+        return result("Plan „\(old.name)“ \(done)", edits(saving: plan, context), proposal: "Plan „\(old.name)“ \(wish)", confirm: true, in: context)
     }
 
     // MARK: Rückgängig
@@ -243,6 +246,6 @@ public enum ActionEngine {
     private static func undo(_ record: ChangeRecord, in context: EditContext) throws -> ActionOutcome {
         guard record.state == .applied, record.target == nil, !record.edits.isEmpty else { throw ActionFailure.invalid("„\(record.summary)“ lässt sich nicht zurücknehmen, der Stand ist \(record.state.rawValue).") }
         guard !record.isOlder(than: ChangeRecord.undoDays, at: context.now) else { throw ActionFailure.tooOld }
-        return result("Zurückgenommen: \(record.summary)", context.data.undoing(record), confirm: context.data.isChanged(since: record), target: record.id, in: context)
+        return result("Zurückgenommen: \(record.summary)", context.data.undoing(record), proposal: "Zurücknehmen: \(record.summary)", confirm: context.data.isChanged(since: record), target: record.id, in: context)
     }
 }

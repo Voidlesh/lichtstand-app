@@ -14,7 +14,7 @@ struct Aktionszeile: View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
             Aktionssymbol(record: record)
             VStack(alignment: .leading, spacing: 2) {
-                Text(record.summary).font(.subheadline.weight(.semibold)).foregroundStyle(isPast ? Theme.textSoft : Theme.text)
+                Text(record.displaySummary).font(.subheadline.weight(.semibold)).foregroundStyle(isPast ? Theme.textSoft : Theme.text)
                     .padding(.top, 2)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Theme.Space.s) { origin; Spacer(minLength: Theme.Space.s); undoButton }.padding(.vertical, undoInset)
@@ -113,4 +113,9 @@ extension ChangeRecord.Source {
         switch self { case .assistant: "Assistent"; case .rules: "Coach"; case .connection(_, let name): name }
     }
     var isOwnAI: Bool { if case .connection = self { true } else { false } }
+}
+
+extension ChangeRecord {
+    /// Zahl und Einheit bleiben in einer Zeile.
+    var displaySummary: String { summary.replacingOccurrences(of: " kcal", with: "\u{A0}kcal") }
 }

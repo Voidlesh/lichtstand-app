@@ -19,7 +19,7 @@ struct PlanVorschlag: View {
                 Aktionssymbol(record: record)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title(review)).font(.headline).foregroundStyle(Theme.text)
-                    Text("Vorschlag von \(record.source.name), \(Format.time(record.date)) Uhr").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text("Vorschlag: \(record.source.name), \(Format.time(record.date)) Uhr").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -38,7 +38,7 @@ struct PlanVorschlag: View {
         .glassCard(featured: true)
     }
 
-    private func title(_ review: PlanReview?) -> String { review.map { "Plan „\($0.before.name)“ ändern" } ?? record.summary }
+    private func title(_ review: PlanReview?) -> String { review.map { "Plan „\($0.before.name)“ ändern" } ?? record.displaySummary }
 
     /// Was der Nutzer inzwischen selbst geändert hat, ist nie angehakt.
     private func ignored(_ review: PlanReview?) -> Set<Int> {
@@ -75,7 +75,9 @@ struct PlanVorschlag: View {
             switch edit {
             case .plan(let before?, let after?) where before.status == .active && after.status == .paused && outcome.edits.count > 1:
                 return "„\(before.name)“ pausiert dann."
-            case .meal(nil, let meal?): return "\(meal.food.name): \(Format.number(meal.grams)) g, \(Format.number(meal.nutrients.kcal)) kcal"
+            case .meal(nil, let meal?): // Bei nur einem Lebensmittel stehen Name und Kalorien schon in der Überschrift.
+                let grams = "\(Format.number(meal.grams))\u{A0}g"
+                return outcome.edits.count == 1 ? "Menge: \(grams)" : "\(meal.food.name): \(grams), \(Format.number(meal.nutrients.kcal))\u{A0}kcal"
             default: return nil
             }
         }

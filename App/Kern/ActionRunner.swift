@@ -28,7 +28,7 @@ final class ActionRunner {
             case .success(let outcome):
                 record.summary = outcome.summary; record.target = outcome.target
                 guard outcome.needsConfirmation else { return await execute(record) }
-                record.state = .waiting
+                record.state = .waiting; record.summary = outcome.proposal
                 put(record)
                 do { try await model.saveNow() } catch { discard(record.id, restoring: nil); return .failed(Self.unsaved(error)) }
                 return .waiting(record)
@@ -76,6 +76,7 @@ final class ActionRunner {
                 guard model.data.editable.recovery(of: record) != .ask else {
                     var waiting = record
                     waiting.state = .waiting; waiting.note = "Lichtstand wurde beim Ausführen beendet, und danach hat sich etwas geändert."
+                    if case .success(let outcome) = plan(record) { waiting.summary = outcome.proposal }
                     put(waiting)
                     continue
                 }
