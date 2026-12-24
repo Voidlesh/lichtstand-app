@@ -84,6 +84,16 @@ import Testing
         }
     }
 
+    /// Wartet ein Vorschlag zu lange, ist der Plan oft schon weg oder sein Beginn vorbei. Dann steht da, was los ist und was hilft.
+    @Test func liegengebliebenerVorschlag() {
+        let world = planWorld(), nobody = JSONValue.string(UUID().uuidString), start = JSONValue.string(lastDay.monday.adding(-7).description)
+        func text(_ id: String, _ arguments: JSONValue) -> String? { ActionEngine.plan(id, arguments, channel: .assistant, in: world.edit()).failure?.userText }
+        #expect(text("set_plan_status", ["plan_id": nobody, "status": "paused"]) == "Diesen Plan gibt es nicht mehr.")
+        #expect(text("undo_change", ["change_id": nobody]) == "Diese Änderung gibt es nicht mehr.")
+        let late = text("create_plan", ["name": "Neu", "start": start, "weeks": [["units": [["weekday": 1, "title": "Lauf", "kind": "running", "minutes": 30]]]]])
+        #expect(late?.hasSuffix("Bitte lass dir einen neuen Vorschlag machen.") == true)
+    }
+
     /// Ablehnungen, die erst beim Rechnen auffallen: Koffein, Tag, Uhrzeit, Journal, Essen, Training, Routine und Pläne.
     @Test func auchBeimRechnenInAlltagssprache() {
         let world = planWorld(), today = lastDay, running = world.own.plans[0], unit = running.weeks[2][0]

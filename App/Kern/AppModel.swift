@@ -189,7 +189,10 @@ final class AppModel {
                 await compute()
             } catch {
                 // Die eigenen Einträge sind trotzdem da. Ohne sie stünde „Heute noch nichts“, und man trüge alles doppelt ein.
-                if phase == .loading { await compute(publishes: false) }
+                if phase == .loading {
+                    var counted: [LocalValue]
+                    repeat { counted = data.localValues; await compute() } while counted != data.localValues      // kam beim Rechnen etwas dazu?
+                }
                 if cache.isCurrent(ticket) { phase = .failed(error.localizedDescription); takeCycle(cycleValues, for: cycleTicket) }
                 return
             }
@@ -215,8 +218,7 @@ final class AppModel {
         records = [:]; output = EngineOutput()
     }
 
-    /// `publishes: false`, wenn die Messwerte fehlen: Widgets und Uhr behalten dann den letzten vollständigen Stand.
-    private func compute(publishes: Bool = true) async {
+    private func compute() async {
         computeRun += 1
         let run = computeRun
         var merged = cache.records
@@ -241,7 +243,8 @@ final class AppModel {
         guard run == computeRun else { return }
         records = merged; output = result
         refreshCycle()
-        guard publishes else { return }
+        // Ohne Messwerte behalten Widgets und Uhr den letzten vollständigen Stand.
+        guard cache.hasLoaded else { return }
         let snapshot = Snapshot(output: result, day: .today, record: merged[.today], profile: input.profile, now: now, isDemo: isDemo)
         // Mit den Gewichten vom letzten Mal, sonst müsste man sie auf der Uhr jedes Mal neu eindrehen.
         let routines = data.routines.map { StrengthMath.filled($0, from: input.strength) }
@@ -439,7 +442,8 @@ final class AppModel {
     func setDemoMode(_ on: Bool) async {
         update(\.settings, recompute: false) { $0.demoMode = on }
         forgetValues(); phase = .loading
-        if !on { await actions.recover() }
+        // Sonst stünden nach einem Ladefehler weiter Beispielwerte in den Widgets.
+        if !on { SnapshotPublisher.clear(); await actions.recover() }
         await refresh()
         if !on { connectWatch() }      // liefert nach, was die Uhr im Demo-Modus geschickt hat
     }

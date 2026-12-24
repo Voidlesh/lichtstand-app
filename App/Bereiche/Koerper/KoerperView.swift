@@ -73,10 +73,10 @@ struct KoerperView: View {
     }
 
     @ViewBuilder private var withoutReport: some View {
-        if case .failed(let reason) = model.phase, model.output.days.isEmpty {
-            EmptyNote(symbol: "exclamationmark.triangle", title: "Daten konnten nicht geladen werden", text: reason, actionTitle: "Erneut versuchen") {
-                Task { await model.refresh() }
-            }
+        if case .failed = model.phase {
+            LoadFailureNote()
+            LaborAbschnitt()
+            VerlaufListe(hidesEmpty: true)
         } else if model.needsHealthAccess {
             HealthAccessCard()
             LaborAbschnitt()

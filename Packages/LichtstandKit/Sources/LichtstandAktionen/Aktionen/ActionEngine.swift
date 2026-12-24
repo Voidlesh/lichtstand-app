@@ -205,7 +205,7 @@ public enum ActionEngine {
     }
 
     private static func trainingPlan(_ arguments: JSONValue, _ context: EditContext) throws -> TrainingPlan {
-        let id = try ShortID.find(arguments["plan_id"]?.text ?? "", among: context.data.plans.map(\.id), what: "Einen Plan")
+        let id = try ShortID.find(arguments["plan_id"]?.text ?? "", among: context.data.plans.map(\.id), what: .plan)
         guard let plan = context.data.plans.first(where: { $0.id == id }) else { throw ActionFailure.notFound(.both("Diesen Plan gibt es nicht.")) }
         return plan
     }
@@ -257,7 +257,7 @@ public enum ActionEngine {
     private static func undo(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {
         // Fremde Änderungen sind für diese Quelle unsichtbar.
         let own = context.changes.filter { $0.source.isSame(as: context.source) }
-        let id = try ShortID.find(arguments["change_id"]?.text ?? "", among: own.map(\.id), what: "Eine eigene Änderung")
+        let id = try ShortID.find(arguments["change_id"]?.text ?? "", among: own.map(\.id), what: .change)
         guard let record = own.first(where: { $0.id == id }) else { throw ActionFailure.notFound(.both("Diese Änderung gibt es nicht.")) }
         let undo = UndoContext(data: context.data, completed: context.completed, now: context.now)
         try undo.check(record)

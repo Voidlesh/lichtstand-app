@@ -193,12 +193,18 @@ enum ShortID {
         let full = id.uuidString.lowercased(), short = String(full.prefix(8))
         return all.contains { $0 != id && $0.uuidString.lowercased().hasPrefix(short) } ? full : short
     }
-    static func find(_ text: String, among all: [UUID], what: String) throws -> UUID {
+    /// Was gesucht wird, für die Meldung an die KI und an Menschen.
+    enum Kind {
+        case plan, unit, routine, change
+        var any: String { switch self { case .plan: "Einen Plan"; case .unit: "Eine Einheit"; case .routine: "Eine Routine"; case .change: "Eine eigene Änderung" } }
+        var this: String { switch self { case .plan: "Diesen Plan"; case .unit: "Diese Einheit"; case .routine: "Diese Routine"; case .change: "Diese Änderung" } }
+    }
+    static func find(_ text: String, among all: [UUID], what: Kind) throws -> UUID {
         let wanted = text.lowercased()
         guard wanted.count >= 8 else { throw ActionFailure.invalid(.init("Kennung \(text): mindestens 8 Zeichen angeben.", user: "Das ließ sich nicht zuordnen.")) }
         let hits = Set(all.filter { $0.uuidString.lowercased().hasPrefix(wanted) })
         guard hits.count <= 1 else { throw ActionFailure.invalid(.init("Kennung \(text) ist mehrdeutig. Gib die ganze Kennung an.", user: "Das ließ sich nicht zuordnen.")) }
-        guard let hit = hits.first else { throw ActionFailure.notFound(.init("\(what) mit der Kennung \(text) gibt es nicht.", user: "Das gibt es nicht mehr.")) }
+        guard let hit = hits.first else { throw ActionFailure.notFound(.init("\(what.any) mit der Kennung \(text) gibt es nicht.", user: "\(what.this) gibt es nicht mehr.")) }
         return hit
     }
 }

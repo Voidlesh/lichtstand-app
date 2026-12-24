@@ -106,7 +106,7 @@ enum PlanEditor {
 
         private func unit(_ edit: JSONValue) throws -> (week: Int, index: Int, unit: PlannedWorkout) {
             let text = edit["unit_id"]?.text ?? ""
-            let id = try ShortID.find(text, among: original.trainingUnits.map(\.id), what: "Eine Einheit")
+            let id = try ShortID.find(text, among: original.trainingUnits.map(\.id), what: .unit)
             guard let before = original.weeks.enumerated().lazy.compactMap({ week, units in units.first { $0.id == id }.map { (week, $0) } }).first,
                   let week = plan.weeks.firstIndex(where: { $0.contains { $0.id == id } }), let index = plan.weeks[week].firstIndex(where: { $0.id == id })
             else { throw ActionFailure.notFound(.init("Die Einheit \(text) ist in dieser Liste schon entfernt.", user: "Diese Einheit ist schon entfernt.")) }
@@ -186,12 +186,12 @@ enum PlanBuilder {
         return PlannedWorkout(id: id, weekday: weekday, title: title, kind: kind, routineID: try value["routine_id"]?.text.map { try routine($0, in: context) }, targetMinutes: minutes)
     }
 
-    static func routine(_ text: String, in context: EditContext) throws -> UUID { try ShortID.find(text, among: context.data.routines.map(\.id), what: "Eine Routine") }
+    static func routine(_ text: String, in context: EditContext) throws -> UUID { try ShortID.find(text, among: context.data.routines.map(\.id), what: .routine) }
 
     static func plan(_ arguments: JSONValue, in context: EditContext) throws -> TrainingPlan {
         guard let start = arguments["start"]?.text.flatMap(DayKey.init(isoText:)), let name = arguments["name"]?.text else { throw ActionFailure.invalid(.init("name und start fehlen.", user: "Name oder Beginn fehlt.")) }
         guard start.weekday == 1 else { throw ActionFailure.invalid(.init("Feld start: \(start) ist kein Montag, der Montag davor ist \(start.monday).", user: "Ein Plan beginnt immer an einem Montag.")) }
-        guard start >= context.today.monday else { throw ActionFailure.invalid(.init("Feld start liegt in einer vergangenen Woche. Frühestens \(context.today.monday).", user: "Der Plan würde in einer vergangenen Woche beginnen.")) }
+        guard start >= context.today.monday else { throw ActionFailure.invalid(.init("Feld start liegt in einer vergangenen Woche. Frühestens \(context.today.monday).", user: "Der Plan würde in einer vergangenen Woche beginnen. Bitte lass dir einen neuen Vorschlag machen.")) }
         guard start.number - context.today.number <= PlanLimits.daysAhead else { throw ActionFailure.invalid(.init("Feld start liegt mehr als \(PlanLimits.daysAhead) Tage voraus.", user: "Der Plan würde erst in mehr als einem Jahr beginnen.")) }
         let size = arguments.encoded().count
         guard size <= PlanLimits.characters else { throw ActionFailure.invalid(.init("Der Plan ist zu lang (\(size) Zeichen, höchstens \(PlanLimits.characters)). Fasse gleiche Wochen mit repeat zusammen.", user: "Der Plan ist zu lang.")) }
