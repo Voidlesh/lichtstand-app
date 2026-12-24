@@ -40,7 +40,7 @@ enum Pruefansicht: String, CaseIterable {
     /// `-rollzaehler`: zählt mit, wie oft das Gespräch neu entscheidet, wohin es rollt.
     static let countsScrolling = arguments.contains("-rollzaehler")
 
-    /// `-langsam`: Rechnen und Zurücknehmen dauern je drei Sekunden länger.
+    /// `-langsam`: Nach dem ersten Laden dauert jedes Rechnen 15 Sekunden länger, jedes Zurücknehmen drei.
     static let isSlow = arguments.contains("-langsam")
 
     /// `-zyklus` oder eine Zyklus-Ansicht: Zykluskalender eingeschaltet.

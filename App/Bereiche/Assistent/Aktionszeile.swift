@@ -72,7 +72,9 @@ struct Aktionszeile: View {
         Task {
             defer { hint.cancel(); isBusy = false; isSlow = false }
             switch await model.actions.undo(record.id, force: force) {
-            case .done, .waiting: break
+            case .done, .waiting:
+                // Wer den Anfang gehört hat, hört auch das Ende. Schnelles Zurücknehmen braucht keine Ansage.
+                if isSlow { AccessibilityNotification.Announcement("Zurückgenommen").post() }
             case .changedSince: asksToReset = true
             case .failed(let text): problem = text
             }

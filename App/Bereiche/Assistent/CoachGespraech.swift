@@ -111,9 +111,10 @@ final class CoachGespraech {
 
     /// Meist ist alles eingerechnet, dann steht die Antwort sofort da. Gleich nach einem Eintrag wartet sie auf die neuen Werte.
     private func answerByRules(_ question: String, note: String?, _ model: AppModel) {
+        let asked = RegelCoach.understand(question, model: model)
         var reply = Message(role: .coach, text: "", isOwn: true)
         func fill(_ message: inout Message, _ settled: Settled) {
-            let answer = RegelCoach.answer(question, model: model, settled)
+            let answer = RegelCoach.answer(asked, model: model, settled)
             // Die Ausweichantwort nennt beide Nummern schon selbst.
             message.note = answer.text.contains("0800 111 0 111") ? nil : note
             message.text = QuestionTopic.shown(answer.text, note: note, fromModel: false); message.suggestions = answer.suggestions
