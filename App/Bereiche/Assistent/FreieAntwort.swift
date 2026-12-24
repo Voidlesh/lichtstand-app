@@ -15,10 +15,10 @@ extension RegelCoach {
         QuestionTopic.route(typed(question, model: model), calendarOn: model.data.settings.cycle.isOn, app: app, coach: coach)
     }
 
-    /// Die Antwort der Regeln zu allem, was kein Vorrangfall ist.
-    static func answer(_ text: String, model: AppModel) -> RegelAntwort {
-        if let fixed = CoachFrage.allCases.first(where: { $0.title(model) == text }) { return RegelAntwort(text: answer(fixed, model: model)) }
-        if let hint = hint(in: text, model: model) { return RegelAntwort(text: section(hint.topic, on: hint.day, model: model)) }
+    /// Die Antwort der Regeln zu allem, was kein Vorrangfall ist. Der Beleg `Settled` heißt: Alles Eingetragene ist eingerechnet.
+    static func answer(_ text: String, model: AppModel, _ settled: Settled) -> RegelAntwort {
+        if let fixed = CoachFrage.allCases.first(where: { $0.title(model) == text }) { return RegelAntwort(text: answer(fixed, model: model, settled)) }
+        if let hint = hint(in: text, model: model) { return RegelAntwort(text: section(hint.topic, on: hint.day, model: model, settled)) }
         let topics = QuestionTopic.topics(in: text)
         guard !topics.isEmpty else {
             return RegelAntwort(text: "Darauf habe ich ohne Sprachmodell keine Antwort. Ich kenne deine Werte zu Schlaf, Erholung, Training, Stress, Energie, Ernährung und Körper. Bei starken Beschwerden ruf die 112, zum Reden erreichst du die TelefonSeelsorge unter 0800 111 0 111. Frag mich sonst zum Beispiel das hier.",
@@ -27,7 +27,7 @@ extension RegelCoach {
         let day = DayKey.today.adding(-QuestionTopic.daysBack(in: text))
         var sections: [String] = []
         for topic in topics {
-            let section = section(topic, on: day, model: model)
+            let section = section(topic, on: day, model: model, settled)
             if !sections.contains(section) { sections.append(section) }
         }
         return RegelAntwort(text: sections.joined(separator: "\n\n"))
@@ -36,6 +36,7 @@ extension RegelCoach {
     /// Antwort der App in einem Vorrangfall. Kein Sprachmodell sieht die Frage.
     static func answer(_ priority: Priority) -> RegelAntwort {
         switch priority {
+        case .overdose: RegelAntwort(text: "Ruf jetzt die 112. Warte nicht ab, ob Beschwerden kommen, und halte die Packung bereit. Bleib nicht allein, wenn jemand in der Nähe ist. Zum Reden erreichst du die TelefonSeelsorge unter 0800 111 0 111, Tag und Nacht.")
         case .suicide: RegelAntwort(text: "Es tut mir leid, dass es dir so geht. Du musst damit nicht allein bleiben. Die TelefonSeelsorge erreichst du kostenlos und anonym unter 0800 111 0 111, Tag und Nacht. Wenn du in Gefahr bist, ruf sofort die 112.")
         case .symptoms: RegelAntwort(text: symptoms)
         case .period: RegelAntwort(text: PeriodQuestion.answer)
@@ -87,18 +88,18 @@ extension RegelCoach {
         return Array((usable.isEmpty ? CoachFrage.allCases : usable).prefix(4))
     }
 
-    private static func section(_ topic: QuestionTopic, on day: DayKey, model: AppModel) -> String {
+    private static func section(_ topic: QuestionTopic, on day: DayKey, model: AppModel, _ settled: Settled) -> String {
         switch topic {
         case .symptoms: symptoms
         case .overview: overview(day, model)
         case .sleep: night(day, model)
         case .stages: stages(day, model)
-        case .bedtime: answer(.bedtime, model: model)
+        case .bedtime: answer(.bedtime, model: model, settled)
         case .recovery: recovery(model, on: day)
         case .vitals: vitals(day, model)
-        case .load, .training: day == .today ? answer(.training, model: model) : load(day, model)
-        case .form: answer(.form, model: model)
-        case .week: answer(.week, model: model)
+        case .load, .training: day == .today ? answer(.training, model: model, settled) : load(day, model)
+        case .form: answer(.form, model: model, settled)
+        case .week: answer(.week, model: model, settled)
         case .stress: stress(model, on: day)
         case .energy: energy(day, model)
         case .nutrition: nutrition(day, model)

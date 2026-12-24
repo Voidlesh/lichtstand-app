@@ -51,9 +51,10 @@ private extension Kanarienprobe {
 
 private extension AppModel {
     /// Auch Berechnetes muss neue Werte gesehen haben, sonst bliebe ein Weg über `output` unbemerkt.
-    func recomputeForProbe() async {
+    @discardableResult func recomputeForProbe() async -> Settled {
         while isRefreshing { try? await Task.sleep(for: .milliseconds(50)) }
         await refresh()
+        return await settled()
     }
 }
 
@@ -94,12 +95,11 @@ struct KanarienView: View {
         // Zwei Anläufe: Springt zwischen den Texten die Minute, ändert sich ein Wert auch ohne Leck.
         for _ in 0..<2 {
             for probe in Kanarienprobe.all { probe.clear(model) }
-            await model.recomputeForProbe()
-            let clean = await texts()
+            let clean = await texts(await model.recomputeForProbe())
             for probe in Kanarienprobe.all where !probe.fill(model) { result = "ohne Daten"; return }
-            await model.recomputeForProbe()
+            let settled = await model.recomputeForProbe()
             guard Kanarienprobe.all.allSatisfy({ $0.arrived(model) }) else { result = "ohne Daten"; return }
-            let marked = await texts()
+            let marked = await texts(settled)
             let found = Kanarienprobe.all.flatMap { $0.words }.filter { word in marked.contains { $0.localizedCaseInsensitiveContains(word) } }
             if clean == marked, found.isEmpty { result = "sauber"; return }
             result = "Leck \(found.joined(separator: ", "))"
@@ -109,13 +109,13 @@ struct KanarienView: View {
     /// Alles aus der App, was an ein Sprachmodell geht: auf dem Gerät Regeln, Werte und Gesprächsverlauf, bei Claude jede
     /// Anfrage eines Gesprächs mit allen festen Fragen, den Rückfragen zu Hinweisen und den Antworten aller Leseaktionen über einen
     /// Monat und den längsten Zeitraum, dazu denen eines Mahlzeit- und eines Planvorschlags und zweier Aufrufe, die scheitern.
-    private func texts() async -> [String] {
+    private func texts(_ settled: Settled) async -> [String] {
         let hints: [Briefing] = (model.today?.briefings ?? []) + [model.todayTrainingHint].compactMap { $0 }
             // Auf „Heute“ steht nur der erste Zusammenhang. Hier zählt jeder.
             + model.output.insights.map { Briefing.journal($0, on: .today, at: model.clock) }
         let asked: [CoachQuestion] = CoachFrage.allCases.map { CoachQuestion(fixed: $0.title(model)) } + hints.map { CoachQuestion(about: $0, tags: model.data.tags) }
         let talk = conversation(asked), history = talk.rounds() + asked.compactMap { CoachRound($0, answer: "Antwort") }
-        let onDevice = ([CoachKontext.rules, CoachKontext.text(model.coachValues)] + history.map { "\($0.question.text)\n\($0.answer)" }).joined(separator: "\n")
+        let onDevice = ([CoachKontext.rules, CoachKontext.text(model.coachValues(settled))] + history.map { "\($0.question.text)\n\($0.answer)" }).joined(separator: "\n")
         let server = MitschreibServer(), host = KanarienWirt(model), engine = ChatEngine(server: server, host: host, runner: model.actions)
         // Die Vorschläge sollen weder liegen bleiben noch den zweiten Durchgang abkürzen.
         let changes = model.data.changes

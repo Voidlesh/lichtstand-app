@@ -13,7 +13,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case abgerissen, ueberlastet, zeitlimit, offline
         case text, werkzeug, eintragen, mahlzeit, plan, aenderung, routine
         case ablehnung, abgeschnitten, schema, kontingent, pause, veraltet, zulang, eintragZulang, verlauf, abgelaufen, gesperrt, haengt
-        case loeschenOffline, falscherCode
+        case loeschenOffline, falscherCode, eintragSchema, eintragAbgerissen
         var isOnce: Bool { [.abgerissen, .ueberlastet, .zeitlimit, .offline].contains(self) }
     }
 
@@ -117,6 +117,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .gesperrt: await refuse(403, "blocked")
         // Erst ein Eintrag, dann ist das Gespräch zu Ende. Danach antwortet ein neues ganz normal.
         case .eintragZulang where !results.isEmpty: await refuse(413, "conversation_too_long")
+        case .eintragSchema where !results.isEmpty: await stream(Strom.answer([Strom.text(0, "Ich trage")], "schema_enforcement_failed"))
+        case .eintragAbgerissen where !results.isEmpty: await stream([Strom.block(0, ["type": "text", "text": ""], Strom.pieces("Das Wasser steht drin. Dein"), isClosed: false)])
         case .zulang where messages.count > 1: await refuse(413, "conversation_too_long")
         case .verlauf where messages.count > 1: await refuse(400, "invalid_request")
         case .zeitlimit: await stream([Strom.text(0, isMeal ? "{\"isFood\":" : "Dein Schlaf war")] + [Strom.event("lichtstand", ["type": "error", "code": "timeout"])])
@@ -138,7 +140,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         switch fall {
         case .werkzeug: return [("get_sleep", fortnight), ("get_recovery", fortnight)]
         case .eintragen: return [("log_drink", ["kind": "water", "amount": 300]), ("set_journal_entry", ["tag_id": "mood", "date": .string(today.description), "value": 4])]
-        case .eintragZulang: return [("log_drink", ["kind": "water", "amount": 300])]
+        case .eintragZulang, .eintragSchema, .eintragAbgerissen: return [("log_drink", ["kind": "water", "amount": 300])]
         case .mahlzeit:
             func food(_ name: String, _ grams: Double, _ kcal: Double, _ protein: Double, _ carbs: Double, _ fat: Double) -> JSONValue {
                 ["name": .string(name), "grams": .number(grams), "kcal": .number(kcal), "protein": .number(protein), "carbs": .number(carbs), "fat": .number(fat)]

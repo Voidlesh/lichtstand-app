@@ -140,6 +140,100 @@ import Testing
         #expect(text(answer2)?.contains("schon zurückgenommen") == true)
     }
 
+    // MARK: Neu rechnen
+
+    /// Die Berichte werden nie fertig: Eintragen, Zurücknehmen und eine zweite Änderung schließen trotzdem ab, und alles ist gesichert.
+    @Test func bestaetigungWartetNichtAufDasRechnen() async throws {
+        let app = FakeApp(isSlow: true)
+        func enter(_ amount: Int) async -> ChangeRecord? {
+            let answer = await inTime { await app.actions.run("log_drink", ["kind": "water", "amount": .number(Double(amount))], from: .rules) }
+            if case .done(let record)? = answer { return record } else { return nil }
+        }
+        let first = try #require(await enter(300), "Das Eintragen wartet auf die Berichte")
+        #expect(app.drinks[first.id]?.amount == 300 && app.disk?.changes.first { $0.id == first.id }?.state == .applied)
+        guard case .done? = await inTime({ await app.actions.undo(first.id) }) else { Issue.record("Das Zurücknehmen wartet auf die Berichte"); return }
+        #expect(app.drinks.isEmpty && app.disk?.changes.first { $0.id == first.id }?.state == .undone)
+        let second = try #require(await enter(200), "Die zweite Änderung kommt nicht durch")
+        #expect(app.drinks[second.id]?.amount == 200)
+        #expect(app.calculations == 0 && app.recalculation.settledNow == nil, "Es wurde doch gerechnet, der Test beweist nichts")
+        await app.gate.open()
+    }
+
+    /// Eintragen und sofort fragen: Die Antwort wartet und nennt den neuen Wert.
+    @Test func frageGleichNachDemEintrag() async throws {
+        let app = FakeApp()
+        app.recalculate()
+        #expect(app.water(await app.recalculation.settled()) == 0)
+        for (amount, total) in [(300.0, 300.0), (250, 550)] {
+            _ = try await finished("log_drink", ["kind": "water", "amount": .number(amount)], app)
+            #expect(app.recalculation.settledNow == nil, "Vor dem Rechnen gibt es keinen Beleg")
+            #expect(app.water(await app.recalculation.settled()) == total)
+        }
+        let journal = app.calculations
+        _ = await app.recalculation.settled()
+        #expect(app.calculations == journal && app.recalculation.settledNow != nil, "Ohne Änderung wird nicht gerechnet")
+        // Auch eine Eingabe, die nach kurzer Pause gesammelt gerechnet wird, ist danach drin.
+        app.world.records[lastDay, default: DayRecord(day: lastDay)].steps = 4321
+        app.recalculation.request(after: .seconds(3600))
+        #expect(app.recalculation.settledNow == nil)
+        _ = await app.recalculation.settled()
+        #expect(app.shown[lastDay]?.steps == 4321)
+    }
+
+    /// Das Gespräch mit dem Modell auf dem iPhone läuft schon, dann trägt jemand etwas ein: Die nächste Frage bekommt den neuen Stand.
+    @Test func modellAufDemIPhoneBekommtNeueWerte() async throws {
+        let app = FakeApp()
+        for (amount, total) in [(300.0, 300.0), (250, 550)] {
+            _ = try await finished("log_drink", ["kind": "water", "amount": .number(amount)], app)
+            #expect(app.coachValues(await app.recalculation.settled()).days[lastDay]?.nutrition?.waterMl == total)
+        }
+    }
+
+    /// Zwei Änderungen schnell nacheinander: Der Endstand stimmt, und die ältere Rechnung überschreibt die neuere nicht.
+    @Test func aeltereRechnungUeberschreibtNichts() async throws {
+        let app = FakeApp(isSlow: true)
+        _ = try await finished("log_drink", ["kind": "water", "amount": 300], app)
+        while await app.gate.count == 0 { await Task.yield() }      // rechnet schon, kennt nur 300 ml
+        _ = try await finished("log_drink", ["kind": "water", "amount": 200], app)
+        #expect(await app.gate.count == 1, "Es läuft immer nur eine Rechnung")
+        await app.gate.letOne()
+        while app.calculations == 0 { await Task.yield() }
+        #expect(app.shown[lastDay]?.waterMl == 300 && app.recalculation.settledNow == nil)
+        await app.gate.open()
+        #expect(app.water(await app.recalculation.settled()) == 500 && app.calculations == 2)
+    }
+
+    /// Andere Herkunft der Daten: Was davor noch rechnete, kommt nicht mehr an und hält auch niemanden auf.
+    @Test func verworfeneRechnungKommtNichtAn() async throws {
+        let app = FakeApp(isSlow: true)
+        _ = try await finished("log_drink", ["kind": "water", "amount": 300], app)
+        while await app.gate.count == 0 { await Task.yield() }
+        app.recalculation.discard()
+        #expect(app.recalculation.settledNow != nil)
+        app.drinks = [:]; app.world.records[lastDay, default: DayRecord(day: lastDay)].steps = 1
+        app.recalculate()
+        while await app.gate.count < 2 { await Task.yield() }
+        await app.gate.open()
+        _ = await app.recalculation.settled()
+        for _ in 0..<50 { await Task.yield() }
+        #expect(app.calculations == 1 && app.shown[lastDay]?.steps == 1 && (app.shown[lastDay]?.waterMl ?? 0) == 0)
+    }
+
+    /// Apple Health löscht das Getränk nicht: Dann steht auch nirgends „Zurückgenommen“, und es wird nicht neu gerechnet.
+    @Test func getraenkLaesstSichNichtLoeschen() async throws {
+        let app = FakeApp()
+        let record = try await finished("log_drink", ["kind": "water", "amount": 300], app)
+        _ = await app.recalculation.settled()
+        app.failsToRemove = true
+        let answer = await app.actions.undo(record.id)
+        #expect(text(answer)?.contains("Apple Health") == true)
+        #expect(app.state(record.id) == .applied && app.changes.count == 1 && app.changes[0].note != nil && app.drinks.count == 1)
+        #expect(app.calculations == 1 && app.recalculation.settledNow != nil)
+        app.failsToRemove = false
+        guard case .done = await app.actions.undo(record.id) else { Issue.record("Rückgängig scheitert"); return }
+        #expect(app.state(record.id) == .undone && app.drinks.isEmpty)
+    }
+
     /// Mit der Rücknahme verschwänden auch Haken, die der Nutzer gesetzt hat: vorher fragen.
     @Test func verloreneHakenFragenNach() async throws {
         let app = FakeApp(), record = try await finished("create_plan", newPlan, app)

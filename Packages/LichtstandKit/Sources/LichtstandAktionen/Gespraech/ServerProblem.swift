@@ -27,16 +27,19 @@ public struct ServerProblem: Error, Equatable, Sendable {
         resetsAt = body?["resets_at"]?.text.flatMap(Date.init(serverText:)); revision = body?["revision"]?.text
     }
 
-    public var remedies: [Remedy] {
+    public var remedies: [Remedy] { remedies(hasEffect: false) }
+    /// `hasEffect`: Dieselbe Antwort hat schon etwas eingetragen oder vorgeschlagen. Reißt sie dann ab, soll nur Claude weitermachen.
+    public func remedies(hasEffect: Bool) -> [Remedy] {
         switch code {
+        case .interrupted where hasEffect: [.retry]
         case .invalidRequest, .conversationTooLong: [.newChat]
         case .unauthorized: [.signIn, .withoutClaude]
         case .inviteInvalid: [.signIn]
         case .noConsent: [.settings, .withoutClaude]
         case .modelNotAllowed: [.settings]
         case .appOutdated, .quotaUsed, .budgetUsed, .aiOff, .blocked, .refused, .schemaFailed, .cut: [.withoutClaude]
-        case .overloaded, .unavailable, .internal, .timeout, .empty: [.retry, .withoutClaude]
-        case .offline, .interrupted, .busy, .notSaved, .unusable, .revisionChanged: [.retry]
+        case .overloaded, .unavailable, .internal, .timeout, .empty, .offline, .interrupted: [.retry, .withoutClaude]
+        case .busy, .notSaved, .unusable, .revisionChanged: [.retry]
         case .photoLimit, .tooManySteps, .tooManyTries: []
         }
     }

@@ -83,7 +83,7 @@ struct EssenSchaetzungView: View {
 
     var body: some View {
         NavigationStack {
-            content
+            content.umbruchwache()
                 .navigationTitle(!isReviewing ? "Essen schätzen" : isEstimated ? "Schätzung" : "Zutaten")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { barItems }

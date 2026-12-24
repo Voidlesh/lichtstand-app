@@ -354,7 +354,7 @@ enum Script {
         let next = await engine.ask(try question("Und jetzt?"), model: .standard) { _ in }
         #expect(next.state == .done && app.drinks.count == 1)
         check(server)
-        #expect(onlyGrows(server) == false && server.bodies.last?["messages"]?.items?.last?["content"]?.items?.count == 2)
+        #expect(onlyGrows(server) == false && server.bodies.last?["messages"]?.items?.last?["content"]?.items?.count == 3, "Ergebnis, neuer Stand, Frage")
     }
 
     /// Abgeschnitten, abgelehnt oder nicht zum Schema passend: Ein offener Aufruf läuft nie.
@@ -429,7 +429,8 @@ enum Script {
         engine.note(AppHint(.accepted, other))
         _ = await engine.ask(try question("Danke"), model: .standard) { _ in }
         let texts = server.bodies[2]["messages"]?.items?.last?["content"]?.items?.compactMap { $0["text"]?.text }
-        #expect(texts == ["[Hinweis der App: Mahlzeit übernommen]", "[Hinweis der App: Plan als Entwurf gesichert]", "Danke"])
+        #expect(texts == ["[Hinweis der App: Mahlzeit übernommen]", "[Hinweis der App: Plan als Entwurf gesichert]",
+                           "[Stand: Mittwoch, 17.06.2026, 19:00 Uhr. Werte von heute haben sich seit dem vorigen Stand geändert, lies sie neu nach.]", "Danke"])
         _ = await engine.ask(try question("Ok"), model: .standard) { _ in }
         #expect(server.bodies[3]["messages"]?.items?.last?["content"]?.items?.count == 1)
         check(server)
@@ -469,6 +470,87 @@ enum Script {
         check(server)
     }
 
+    // MARK: Frische Werte
+
+    private func texts(_ server: ScriptedServer) -> [String] { server.bodies.last?["messages"]?.items?.last?["content"]?.items?.compactMap { $0["text"]?.text } ?? [] }
+    /// Wasser von heute in jeder Übersicht, die mit der letzten Anfrage hinausging, die vom Anfang zuerst.
+    private func water(_ server: ScriptedServer) -> [Double] {
+        var found: [Double] = []
+        for message in server.bodies.last?["messages"]?.items ?? [] {
+            for block in message["content"]?.items ?? [] {
+                let text: String? = block["type"] == "tool_result" ? block["content"]?.text : block["text"]?.text
+                guard let text, let value = try? JSONValue(data: Data(text.utf8)) else { continue }
+                if let water = value["areas"]?["nutrition"]?["water_ml"]?.double { found.append(water) }
+            }
+        }
+        return found
+    }
+
+    /// Eintragen und lesen, in derselben Antwort und in der Runde danach: Claude bekommt jedes Mal den Stand samt Eintrag.
+    @Test func lesenGleichNachDemEintrag() async throws {
+        let drink = #"{"kind":"water","amount":300}"#
+        let (engine, server, _) = engine([Script.calls([("t1", "log_drink", drink), ("t2", "get_overview", "{}"), ("t3", "log_drink", drink)]), Script.calls([("t4", "get_overview", "{}")]), Script.says("Gern.")])
+        #expect(await engine.ask(try question("Trag Wasser ein. Wie viel ist es heute?"), model: .standard) { _ in }.state == .done)
+        let found = water(server), before = try #require(found.first)
+        #expect(before > 0 && found == [before, before + 300, before + 600], "\(found)")
+        check(server)
+    }
+
+    /// Zwischen zwei Fragen trägt jemand selbst etwas ein: Claude erfährt, dass die Übersicht vom Anfang nicht mehr gilt. Sonst nichts Neues.
+    @Test func eintragNebenDemGespraech() async throws {
+        let (engine, server, app) = engine(Array(repeating: Script.says("Ja."), count: 4))
+        _ = await engine.ask(try question("Eins"), model: .standard) { _ in }
+        app.world.now += 1200
+        _ = await app.actions.run("log_drink", ["kind": "water", "amount": 300], from: .rules)
+        _ = await engine.ask(try question("Zwei"), model: .standard) { _ in }
+        #expect(texts(server) == ["[Stand: Mittwoch, 17.06.2026, 19:20 Uhr. Werte von heute haben sich seit dem vorigen Stand geändert, lies sie neu nach.]", "Zwei"], "\(texts(server))")
+        _ = await engine.ask(try question("Drei"), model: .standard) { _ in }
+        #expect(texts(server) == ["Drei"])
+        // Was Claude nicht lesen darf, verrät sich auch nicht über den Hinweis.
+        app.world.own.journal.append(JournalEntry(day: lastDay, tagID: "pain", value: 1))
+        _ = await engine.ask(try question("Vier"), model: .standard) { _ in }
+        #expect(texts(server) == ["Vier"] && onlyGrows(server))
+        check(server)
+    }
+
+    /// Kein Netz, selbst eingetragen, nochmal versucht: Die Frage geht mit den neuen Werten hinaus.
+    @Test func neuerVersuchMitNeuenWerten() async throws {
+        let sleep = Script.calls([("t1", "get_sleep", Script.sleep)])
+        let (engine, server, app) = engine([.problem(ServerProblem(.offline)), sleep, .problem(ServerProblem(.offline)), Script.says("Gern.")])
+        _ = await engine.ask(try question("Wie viel Wasser?"), model: .standard) { _ in }
+        let before = try #require(water(server).first)
+        _ = await app.actions.run("log_drink", ["kind": "water", "amount": 300], from: .rules)
+        _ = await engine.retry(model: .standard) { _ in }
+        #expect(water(server) == [before + 300] && server.bodies[1]["messages"]?.items?.count == 1)
+        // Auch mitten in der Antwort, wenn schon etwas gelesen ist.
+        _ = await app.actions.run("log_drink", ["kind": "water", "amount": 200], from: .rules)
+        #expect(await engine.retry(model: .standard) { _ in }.state == .done)
+        #expect(texts(server).count == 1 && texts(server)[0].contains("Werte von heute haben sich"))
+        check(server)
+    }
+
+    /// Die Rechnung wird nie fertig: Das Gespräch zeigt weiter, dass es arbeitet, und lässt sich trotzdem anhalten, vor der Frage und beim Lesen.
+    @Test func anhaltenWaehrendGerechnetWird() async throws {
+        let app = FakeApp(planWorld(), isSlow: true)
+        let (engine, server, _) = engine([Script.calls([("t1", "log_drink", #"{"kind":"water","amount":300}"#), ("t2", "get_overview", "{}")]), Script.says("Gern."), Script.says("Ja.")], app)
+        let asked = try question("Trag Wasser ein. Wie viel ist es heute?")
+        var states: [ChatReply.State] = []
+        let first = Task { @MainActor in await engine.ask(asked, model: .standard) { states.append($0.state) } }
+        while app.drinks.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        while await app.gate.count == 0 { await Task.yield() }
+        #expect(states.last == .thinking)
+        first.cancel()
+        let stopped = try #require(await inTime { await first.value }, "Beim Lesen lässt sich nicht anhalten")
+        #expect(stopped.state == .stopped && stopped.effects(in: app.changes).count == 1 && server.calls.count == 1)
+        let second = Task { @MainActor in await engine.ask(asked, model: .standard) { _ in } }
+        try await Task.sleep(for: .milliseconds(20))
+        second.cancel()
+        #expect(await inTime { await second.value }?.state == .stopped && server.calls.count == 1, "Vor der Frage lässt sich nicht anhalten")
+        await app.gate.open()
+        #expect(await engine.ask(try question("Und jetzt?"), model: .standard) { _ in }.state == .done)
+        check(server)
+    }
+
     @Test func abbrechen() async throws {
         let (engine, server, app) = engine([.hang, Script.calls([("t1", "log_drink", #"{"kind":"water","amount":300}"#)]), Script.says("Gut.")])
         let asked = try question("300 ml Wasser")
@@ -498,6 +580,9 @@ enum Script {
         #expect(ServerProblem(.schemaFailed).text(hasEntry: true) == "Claude hat keine brauchbare Antwort geliefert. Was darüber als eingetragen steht, gilt.")
         let used = ServerProblem(try JSONValue(data: Data(#"{"type":"error","code":"quota_used","resets_at":"2026-06-21T22:00:00Z"}"#.utf8)), status: 429)
         #expect(used.text(calendar: berlin) == "Dein Kontingent ist bis Montag, 0 Uhr aufgebraucht." && used.remedies == [.withoutClaude])
+        // Ohne Netz und nach einem Abriss kann das iPhone selbst antworten, aber nicht neben etwas, das schon eingetragen ist.
+        #expect(ServerProblem(.offline).remedies == [.retry, .withoutClaude] && ServerProblem(.interrupted).remedies == [.retry, .withoutClaude])
+        #expect(ServerProblem(.interrupted).remedies(hasEffect: true) == [.retry])
         #expect(ServerProblem(.invalidRequest).remedies == [.newChat] && ServerProblem(.conversationTooLong).remedies == [.newChat])
         #expect(ServerProblem(["code": "neuer_code"], status: 418).code == .unavailable && ServerProblem(nil, status: 401).code == .unauthorized)
     }

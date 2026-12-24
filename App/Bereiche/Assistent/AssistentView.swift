@@ -37,6 +37,7 @@ struct AssistentView: View {
         NavigationStack {
             content
                 .safeAreaInset(edge: .bottom, spacing: 0) { input }
+                .umbruchwache()
                 #if DEBUG
                 .overlay(alignment: .topLeading) { RollZaehlerAnzeige() }
                 #endif
@@ -100,7 +101,9 @@ struct AssistentView: View {
         switch remedy {
         case .retry: if let question = talk.returned { if trimmed == question.text { draft = "" }; talk.ask(question, model: model) } else { talk.retry(model) }
         case .newChat: draft = talk.restart(model)
-        case .withoutClaude: talk.answerWithoutClaude(model)
+        case .withoutClaude:
+            if trimmed == talk.returned?.text { draft = "" }
+            talk.answerWithoutClaude(model)
         case .signIn: showsSetup = true
         case .settings: showsSettings = true
         }

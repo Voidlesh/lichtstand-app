@@ -21,9 +21,12 @@ public protocol ActionHost: AnyObject {
     func saveNow() async throws
     func report(_ problem: String)
 
+    /// Kehrt zurück, sobald das Getränk in Apple Health steht oder auf der Platte liegt, ohne neu zu rechnen.
     func enter(_ drink: LocalValue) async
-    /// Ist das Getränk schon weg, passiert nichts.
+    /// Ebenso nach dem Löschen. Ist das Getränk schon weg, passiert nichts.
     func remove(_ drink: LocalValue) async throws
+    /// Meldet, dass neu zu rechnen ist. Absichtlich ohne `async`: Eine Bestätigung wartet nie auf die Berichte.
+    func recalculate()
     /// Schreibt nach Apple Health, beliebig oft mit demselben Ergebnis. `false`: Dort liegt danach sicher nichts von diesem Aufruf.
     func writeMealToHealth(_ meal: MealEntry) async -> Bool
     /// Alle auf einmal, damit von einer Mahlzeit nicht nur ein Teil verschwindet.
@@ -210,7 +213,10 @@ public final class ActionRunner {
         }
         guard change(record.id) != nil else { return .failed(Self.replaced, .notSaved) }
         let now = host.clock
+        // Die Daten sind geändert, und auf der Platte steht, was zu tun war. Ab hier stimmt die Bestätigung, auch nach einem Abbruch.
+        // Im selben Schritt gemeldet: Wer sie sieht und gleich fragt, bekommt den neuen Stand.
         host.updateChanges { list in list.finish(record); list.tidy(now: now) }
+        host.recalculate()
         // Scheitert das, steht auf der Platte noch `running`, und der nächste Start wiederholt den Schritt.
         do { try await host.saveNow() } catch { host.report(Self.unsaved(error)) }
         return change(record.id).map(Answer.done) ?? .failed(Self.replaced, .notSaved)

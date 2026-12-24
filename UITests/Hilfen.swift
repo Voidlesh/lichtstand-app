@@ -67,7 +67,16 @@ struct Bediener {
     }
 
     func expect(_ text: String, timeout: TimeInterval = 8, file: StaticString = #filePath, line: UInt = #line) {
-        guard !element(text).waitForExistence(timeout: timeout) else { return }
+        expect(element(text), text, timeout, file, line)
+    }
+
+    /// Genau dieser Text. „Wird zurückgenommen“ ist noch nicht „Zurückgenommen“.
+    func expect(exactly text: String, timeout: TimeInterval = 8, file: StaticString = #filePath, line: UInt = #line) {
+        expect(app.staticTexts[text].firstMatch, text, timeout, file, line)
+    }
+
+    private func expect(_ target: XCUIElement, _ text: String, _ timeout: TimeInterval, _ file: StaticString, _ line: UInt) {
+        guard !target.waitForExistence(timeout: timeout) else { return }
         // Das Bild zeigt, was stattdessen da war.
         XCTContext.runActivity(named: "Bild zum Fehler") { step in
             let picture = XCTAttachment(screenshot: app.screenshot())
@@ -116,6 +125,8 @@ struct Bediener {
             attachment.name = pages == 1 ? name : "\(name)-\(page)"
             attachment.lifetime = .keepAlways
             test.add(attachment)
+            let cut = app.descendants(matching: .any).matching(identifier: "umbruch").firstMatch
+            if cut.exists { XCTFail("\(attachment.name ?? name): \(cut.label)") }
             if page < pages {
                 let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: start)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.18))
                 from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3)

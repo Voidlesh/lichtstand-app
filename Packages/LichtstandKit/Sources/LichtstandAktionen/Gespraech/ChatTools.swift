@@ -39,7 +39,10 @@ struct ChatTools {
             let reads = calls[index...].prefix { ActionCatalog.find($0.name)?.kind != .write }
             if reads.isEmpty { results.append(await change(calls[index])); index += 1; continue }
             // Erst nach den Änderungen davor lesen, sonst fehlten sie in den Werten.
-            let context = await host.readContext()
+            let host = host
+            guard let context = try? await abandonable({ await host.readContext() }) else {
+                results += reads.map(Self.aborted); index += reads.count; continue
+            }
             results += await withTaskGroup(of: (Int, Result).self) { group in
                 for (place, call) in reads.enumerated() { group.addTask { (place, Self.read(call, in: context)) } }
                 var found: [(Int, Result)] = []
@@ -59,9 +62,13 @@ struct ChatTools {
         return Result(reply: reply.block(for: call), shown: ActionCatalog.find(call.name) == nil ? nil : .read(ReadActivity(call, reply, in: context)))
     }
 
+    nonisolated private static func aborted(_ call: ToolCall) -> Result {
+        Result(reply: OutgoingReply(ActionFailure.conflict(.both("Abgebrochen, bevor es ausgeführt wurde.")).reply, isError: true).block(for: call), shown: nil)
+    }
+
     private func change(_ call: ToolCall) async -> Result {
         // Wer abbricht, will nichts Weiteres eingetragen haben. Das Modell braucht trotzdem zu jedem Aufruf eine Antwort.
-        guard !Task.isCancelled else { return Result(reply: OutgoingReply(ActionFailure.conflict(.both("Abgebrochen, bevor es ausgeführt wurde.")).reply, isError: true).block(for: call), shown: nil) }
+        guard !Task.isCancelled else { return Self.aborted(call) }
         switch await runner.run(call.name, call.input, from: .assistant, callID: Stable.id(host.chatID, call.id)) {
         case .done(let record), .waiting(let record): return Result(reply: OutgoingReply(record.reply ?? ActionFailure.notSaved.reply, isError: record.reply == nil).block(for: call), shown: .change(record.id))
         case .failed(_, let failure): return Result(reply: OutgoingReply(failure.reply, isError: true).block(for: call), shown: nil)

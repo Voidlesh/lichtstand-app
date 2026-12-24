@@ -153,7 +153,7 @@ public enum ActionEngine {
         case .amount(let unit, _): text = "\(Format.number(value)) \(unit)"
         }
         let after = JournalEntry(day: day, tagID: id, value: value, updated: context.now)
-        return result("\(tag.name) \(on): \(text)", [.journal(day: day, tagID: id, before: before, after: after)], in: context)
+        return result("\(tag.name) \(on): \(text) eingetragen", [.journal(day: day, tagID: id, before: before, after: after)], in: context)
     }
 
     private static func workout(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {

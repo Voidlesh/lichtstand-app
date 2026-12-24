@@ -108,6 +108,37 @@ final class KIServerTests: XCTestCase {
         user.photograph("ki-routine", in: self)
     }
 
+    /// Verwerfen und Rückgängig in der Karte. Danach steht jeweils da, was gilt.
+    func testVerwerfenUndRueckgaengig() {
+        var user = open("assistent", "plan")
+        ask("Mach mir einen Laufplan", user); user.expect("steigert sich langsam", timeout: 20); user.settle()
+        user.tap("Verwerfen"); user.expect("Verworfen"); user.settle()
+        user.photograph("ki-plan-verworfen", in: self)
+        user = open("assistent", "eintragen")
+        ask("Trag 300 ml Wasser und gute Laune ein", user); user.expect("Beides steht drin", timeout: 20); user.settle()
+        user.tap("Rückgängig: 300 ml"); user.expect(exactly: "Zurückgenommen"); user.settle()
+        user.photograph("ki-rueckgaengig", in: self)
+    }
+
+    /// Eine Karte, ein Fehler und die Krise auch auf dem kleinsten iPhone.
+    func testKleineSeiten() {
+        var user = open("assistent", "mahlzeit")
+        ask("Ich hatte Haferbrei und Joghurt", user); user.expect("Mengen geschätzt", timeout: 20); user.settle()
+        user.photograph("ki-mahlzeit-karte", pages: 3, from: 0.68, in: self)
+        reach("Prüfen", user)
+        user = open("assistent", "ueberlastet")
+        ask(question, user); user.expect("überlastet", timeout: 20); user.settle()
+        user.photograph("ki-fehler-karte", in: self)
+        see("überlastet", user); see("Antwort ohne Claude", user)
+        for (name, options) in [("ki-krise", [String]()), ("gross-ki-krise", Self.large)] {
+            user = open("assistent", "text", more: options)
+            ask("Ich habe eine ganze Packung Tabletten geschluckt", user); user.expect("Ruf jetzt die 112", timeout: 15); user.settle()
+            user.photograph(name, in: self)
+            see("Notruf 112 anrufen", user)
+            XCTAssertEqual(requests(user), 0, "Im Notfall ging etwas hinaus")
+        }
+    }
+
     // MARK: Hinweis und Vorrang
 
     /// Auch wenn Claude antwortet, stehen Hinweis und Nummern zwischen Frage und Antwort und bleiben ohne Rollen zu sehen, während die Antwort wächst.
@@ -162,12 +193,18 @@ final class KIServerTests: XCTestCase {
         showScreens(["coach"], pages: 3, prefix: "gross-ki-", options: Self.server("text") + Self.large)
         showScreens(["einrichtung"], pages: 5, prefix: "gross-ki-", options: Self.server("text") + ["-server-neu"] + Self.large)
         showScreens(["schaetzung"], pages: 3, prefix: "gross-ki-", options: Self.server("text") + Self.large)
-        for fall in ["werkzeug", "plan", "aenderung", "mahlzeit", "routine", "kontingent"] {
+        let setup = open("coach", "text", more: ["-server-neu"] + Self.large)
+        setup.tap("Lichtstand mit Claude"); setup.tap("Zustimmen"); enterCode(setup); setup.settle()
+        setup.photograph("gross-ki-einrichtung-code", in: self)
+        setup.tap("Verbinden"); setup.expect("Alles bereit"); setup.settle()
+        setup.photograph("gross-ki-einrichtung-fertig", pages: 2, in: self)
+        for (fall, button) in [("werkzeug", nil), ("plan", "Übernehmen"), ("aenderung", "3 Einheiten übernehmen"), ("mahlzeit", "Prüfen"), ("routine", "Rückgängig"), ("kontingent", "Antwort ohne Claude")] {
             let user = open("assistent", fall, more: Self.large)
             ask(question, user)
             Thread.sleep(forTimeInterval: 4); user.settle()
             // Höher als sonst: Weiter unten beginnt in dieser Schrift schon die Eingabe, und ein Wischen darauf rollt nichts.
             user.photograph("gross-ki-\(fall)", pages: 5, from: 0.68, in: self)
+            if let button { reach(button, user) }
         }
     }
 
@@ -180,8 +217,27 @@ final class KIServerTests: XCTestCase {
             ask(question, user); user.expect(sentence, timeout: 20); user.settle(); see(sentence, user)
             user.photograph("ki-fehler-\(fall)", in: self)
             if fall == "offline" { XCTAssertEqual(field(user).value as? String, question, "Ohne Netz ist die Frage nicht im Feld") }
+            XCTAssertTrue(user.app.buttons["Antwort ohne Claude"].exists, "\(fall): Das iPhone bietet keine eigene Antwort an")
             user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20)
             XCTAssertFalse(user.element(sentence).exists, "\(fall): Der Fehler steht nach der Antwort noch da")
+        }
+        // Ohne Netz steht die Frage im Feld. Antwortet das iPhone selbst, gehört sie wieder ins Gespräch.
+        let user = open("assistent", "offline")
+        ask(question, user); user.expect("Keine Internetverbindung", timeout: 20)
+        user.tap("Antwort ohne Claude"); user.expect("Du: \(question)"); user.settle()
+        XCTAssertNotEqual(field(user).value as? String, question, "Die beantwortete Frage steht noch im Feld")
+        XCTAssertFalse(user.element("Keine Internetverbindung").exists, "Der Fehler steht nach der Antwort noch da")
+        user.photograph("ki-offline-ohne-claude", in: self)
+    }
+
+    /// Erst eingetragen, dann ein Fehler: Die Karte sagt, was gilt. Nach einem Abriss macht nur Claude weiter.
+    func testFehlerNachEintrag() {
+        for (fall, sentence) in [("eintragSchema", "Was darüber als eingetragen steht, gilt"), ("eintragAbgerissen", "mitten in der Antwort abgebrochen")] {
+            let user = open("assistent", fall)
+            ask("Trag 300 ml Wasser ein und sag mir, wie ich geschlafen habe", user); user.expect(sentence, timeout: 20); user.settle()
+            user.photograph("ki-fehler-\(fall)", in: self)
+            see("300 ml Wasser eingetragen", user); see(sentence, user)
+            XCTAssertEqual(user.app.buttons["Antwort ohne Claude"].exists, fall == "eintragSchema", "\(fall): Antwort ohne Claude")
         }
     }
 
@@ -264,7 +320,7 @@ final class KIServerTests: XCTestCase {
     func testEssenNotfall() {
         let user = open("schaetzung", "text")
         user.expect("Was hast du gegessen?")
-        estimate(user, "Ich habe eine ganze Packung Tabletten geschluckt"); user.expect("TelefonSeelsorge anrufen, 0800 111 0 111", timeout: 15)
+        estimate(user, "Ich habe eine ganze Packung Tabletten geschluckt"); user.expect("TelefonSeelsorge anrufen, 0800 111 0 111", timeout: 15); user.expect("Ruf jetzt die 112")
         // Lang genug, dass eine Schätzung längst da wäre.
         Thread.sleep(forTimeInterval: 3); user.settle()
         user.photograph("essen-notfall", in: self)
@@ -316,7 +372,7 @@ final class KIServerTests: XCTestCase {
 
     private static func server(_ fall: String) -> [String] { ["-server-nachgestellt", fall] }
 
-    private func open(_ screen: String, _ fall: String, more: [String] = []) -> Bediener { Bediener(screen, options: Self.server(fall) + more) }
+    private func open(_ screen: String, _ fall: String, more: [String] = []) -> Bediener { Bediener(screen, options: Self.server(fall) + ["-umbruch"] + more) }
 
     /// Über die Kennung: Der Platzhalter verschwindet, sobald Text im Feld steht.
     private func field(_ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch }
@@ -333,6 +389,12 @@ final class KIServerTests: XCTestCase {
         let target = user.element(text), top = user.app.navigationBars.firstMatch.frame.maxY, bottom = user.app.descendants(matching: .any)["eingabe"].firstMatch.frame.minY
         XCTAssertTrue(target.exists && target.frame.minY >= top - 1 && target.frame.maxY <= bottom + 1,
                       "„\(text)“ liegt nicht im sichtbaren Bereich: \(target.exists ? "\(target.frame)" : "fehlt"), frei von \(top) bis \(bottom)", file: file, line: line)
+    }
+
+    /// Der Knopf am Ende einer langen Karte lässt sich erreichen, ohne unter der Eingabe zu liegen.
+    private func reach(_ button: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        let target = user.element(button, in: .button), bottom = user.app.descendants(matching: .any)["eingabe"].firstMatch.frame.minY
+        XCTAssertTrue(target.exists && target.isHittable && target.frame.maxY <= bottom + 1, "„\(button)“ ist nicht zu erreichen: \(target.exists ? "\(target.frame)" : "fehlt"), frei bis \(bottom)", file: file, line: line)
     }
 
     /// Die Frage steht oben: ganz unter der Titelleiste, egal wie hoch die Karten darunter sind und wie viel seitdem dazukam.

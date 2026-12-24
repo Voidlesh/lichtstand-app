@@ -42,14 +42,17 @@ public struct AppHint: Sendable, Equatable {
 /// beantwortet ist, liegt getrennt davon und kommt erst mit der Antwort dazu.
 struct ChatLog: Sendable {
     private struct Draft: Sendable {
-        var results: [JSONValue] = [], texts: [JSONValue] = [], stamp: Date?, hints = 0
+        var question: OutgoingText?
+        var results: [JSONValue] = [], texts: [JSONValue] = [], stand: Stand?, hints = 0
         var content: [JSONValue] { results + texts }
     }
+    /// Was das Modell zuletzt über den Tag erfahren hat: wann, und welche Werte die Übersicht da hatte.
+    private struct Stand: Sendable { let at: Date, values: JSONValue? }
     private(set) var wire: [JSONValue] = []
     private(set) var revision: String?
     private var draft = Draft(), hints: [AppHint] = []
-    /// Zeitpunkt des letzten Stands im Verlauf und Länge des Verlaufs vor der laufenden Frage.
-    private var stampedAt: Date?, start = 0
+    /// Letzter Stand im Verlauf und Länge des Verlaufs vor der laufenden Frage.
+    private var stand: Stand?, start = 0
     /// Ergebnisse, die schon vor der laufenden Frage offen waren.
     private var openBefore: [JSONValue] = []
 
@@ -65,17 +68,36 @@ struct ChatLog: Sendable {
         if wire.isEmpty {
             draft = Draft()
             texts = ChatOpening.texts(facts, in: context)
-            draft.stamp = context.now
+            draft.stand = Stand(at: context.now, values: ChatOpening.values(context))
         } else {
-            draft.stamp = nil
-            if stampedAt.map({ context.now.timeIntervalSince($0) > Self.longestPause || DayKey($0, calendar: context.calendar) != context.today }) ?? true {
-                texts.append(ChatOpening.stamp(facts, in: context)); draft.stamp = context.now
-            }
+            draft.stand = nil
+            texts = newStand(facts, context)
         }
+        draft.question = question
         // Am Anfang gibt es nichts, worauf sich ein Hinweis beziehen könnte.
         if wire.isEmpty { hints = [] }
         draft.hints = hints.count
         draft.texts = (hints.map(\.text) + texts + [question.text]).map { ["type": "text", "text": .string($0)] }
+    }
+
+    /// Vor einem neuen Versuch: Hat sich seit der offenen Frage etwas geändert, gehen die neuen Werte mit. Sonst bleibt alles gleich.
+    mutating func renew(facts: ChatFacts, in context: ReadContext) {
+        guard !draft.content.isEmpty, hasChanged(since: draft.stand ?? stand, context) else { return }
+        if let question = draft.question { ask(question, facts: facts, in: context) }
+        else { draft.texts = newStand(facts, context).map { ["type": "text", "text": .string($0)] } }
+    }
+
+    /// Ein Satz zum Stand, wenn der letzte zu alt ist oder jemand inzwischen etwas eingetragen hat. Die Übersicht vom Anfang gilt dann nicht mehr.
+    private mutating func newStand(_ facts: ChatFacts, _ context: ReadContext) -> [String] {
+        let isLongAgo = stand.map { context.now.timeIntervalSince($0.at) > Self.longestPause } ?? true
+        guard isLongAgo || hasChanged(since: stand, context) else { return [] }
+        let isSameDay = stand.map { DayKey($0.at, calendar: context.calendar) == context.today } ?? false, values = ChatOpening.values(context)
+        draft.stand = Stand(at: context.now, values: values)
+        return [ChatOpening.stamp(facts, in: context, hasChanged: isSameDay && stand?.values != values)]
+    }
+    private func hasChanged(since old: Stand?, _ context: ReadContext) -> Bool {
+        guard let old else { return true }
+        return DayKey(old.at, calendar: context.calendar) != context.today || old.values != ChatOpening.values(context)
     }
 
     mutating func note(_ hint: AppHint) { hints.append(hint) }
@@ -83,7 +105,7 @@ struct ChatLog: Sendable {
     /// Übernimmt Frage und Antwort. `results`: was die aufgerufenen Aktionen lieferten, sie warten auf die nächste Anfrage.
     mutating func take(_ answer: ServerAnswer, results: [JSONValue] = []) {
         wire = messages + [["role": "assistant", "content": .array(answer.content)]]
-        if let stamp = draft.stamp { stampedAt = stamp }
+        if let new = draft.stand { stand = new }
         hints.removeFirst(draft.hints)
         draft = Draft(results: results)
         revision = answer.revision ?? revision
@@ -92,7 +114,7 @@ struct ChatLog: Sendable {
     /// Eine abgelehnte Frage fällt ganz weg, sonst lehnt das Modell auch jede weitere ab. Davor bleibt alles gleich.
     mutating func refuse() {
         // Der Stand oder ein Hinweis kann mit wegfallen. Ein neuer Stand vor der nächsten Frage schadet nie.
-        if wire.count > start { stampedAt = nil }
+        if wire.count > start { stand = nil }
         wire.removeSubrange(start...)
         draft = Draft(results: openBefore)
     }

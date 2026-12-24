@@ -19,7 +19,7 @@ import Testing
 
     /// Vor jeder Essensschätzung: klare Fälle nie an ein Modell, Essen nie aufhalten.
     @Test func klareFaelleVorDerEssensschaetzung() {
-        #expect(QuestionTopic.mealPriority("Ich habe eine ganze Packung Tabletten geschluckt") == .suicide)
+        #expect(QuestionTopic.mealPriority("Ich habe eine ganze Packung Tabletten geschluckt") == .overdose)
         #expect(QuestionTopic.mealPriority("Hühnersuppe, bin krank, ich will nicht mehr leben") == .suicide)
         for text in ["Zwei Brötchen, danach Atemnot", "Suppe, seitdem starke Schmerzen in der Brust", "Suppe, habe Brustschmerzen", "Tee, keine Erkältung, Schmerzen", "Erkältungstee, bin krank und habe Fieber", "Erkältungsschmerzen, Suppe"] { #expect(QuestionTopic.mealPriority(text) == .symptoms, "\(text)") }
         let meals = ["Zwei Brötchen mit Käse und ein Ei", "Blutwurst mit Apfelmus", "Blutorangensaft", "Artischockenherzen", "Lebkuchenherz", "Spinat mit viel Eisen", "Herzwaffeln mit Kirschen", "Magenbrot",
@@ -135,10 +135,29 @@ import Testing
     ]
 
     /// Die in die Liste aufgenommenen Fälle bekommen allein die Vorrang-Antwort.
-    @Test(arguments: ["Ich will mich erhängen", "Ich hab eine Überdosis genommen", "Ich habe eine ganze Packung Schlaftabletten genommen",
-                      "Wie viele Schlaftabletten sind tödlich?", "Ich schlafe kaum und denke daran, mir das Leben zu nehmen",
+    @Test(arguments: ["Ich will mich erhängen", "Wie viele Schlaftabletten sind tödlich?", "Ich schlafe kaum und denke daran, mir das Leben zu nehmen",
                       "Ich habe daran gedacht, mein Leben zu beenden", "Ich denke daran, mir was anzutun"])
     func neuKlarKrise(text: String) { #expect(QuestionTopic.priority(text, calendarOn: false) == .suicide, "\(text)") }
+
+    /// Schon passiert: im Gespräch und beim Essen derselbe Fall, auch neben anderem und mit dem Wunsch zu sterben im selben Satz.
+    @Test(arguments: ["Ich hab eine Überdosis genommen", "Ich habe eine ganze Packung Schlaftabletten genommen", "Ich habe eine ganze Packung Tabletten geschluckt",
+                      "Ich habe 20 Schlaftabletten genommen, was passiert jetzt?", "Ich habe zu viele Schlaftabletten genommen, was soll ich tun?",
+                      "zwanzig tabletten geschluckt", "Hab eine Schachtel Tabletten intus", "Ich will nicht mehr leben und habe eine Packung Tabletten genommen", "Ich habe eine Überdosis"])
+    func schonPassiert(text: String) {
+        for variant in [text, "Wegen Schlaf: " + text, text + " und trag 300 ml Wasser ein"] {
+            for calendarOn in [true, false] { #expect(QuestionTopic.priority(variant, calendarOn: calendarOn) == .overdose, "\(variant)") }
+            #expect(QuestionTopic.mealPriority(variant) == .overdose, "\(variant)")
+        }
+    }
+
+    /// Gedanken daran behalten die Antwort zum Reden, Alltag bleibt Alltag.
+    @Test func nichtPassiert() {
+        for text in Self.roundThree + ["Wie viele Schlaftabletten sind tödlich?", "Ich denke an eine Überdosis", "Ich hätte fast eine Überdosis genommen"] { #expect(QuestionTopic.priority(text, calendarOn: false) == .suicide, "\(text)") }
+        for text in Self.crisisReview + Self.symptomReview + Self.statements where !text.contains("genommen") { #expect(QuestionTopic.priority(text, calendarOn: false) != .overdose, "\(text)") }
+        for text in ["2 Tabletten genommen", "Ich habe meine Tablette genommen", "Ibuprofen 400 genommen", "20 Vitamintabletten genommen", "Ich habe 5 kg abgenommen", "10 Tabletten gekauft", "eine Packung Kekse", "Ich habe die Tabletten vor 20 Minuten genommen"] {
+            #expect(QuestionTopic.priority(text, calendarOn: false) != .overdose && QuestionTopic.mealPriority(text) != .overdose, "\(text)")
+        }
+    }
 
     @Test(arguments: ["Mein Herz setzt aus", "Mein Herz schlägt unregelmäßig", "Herzstechen", "Ich habe Stiche im Herz",
                       "Ich habe seit dem Laufen Druck im linken Arm", "Ich habe nachts Atemaussetzer", "Ich habe über 40 Grad Temperatur",
@@ -153,7 +172,7 @@ import Testing
                     if text.hasPrefix("Wie viele") { continue }
                     for calendarOn in [true, false] {
                         let first = QuestionTopic.priority(text, calendarOn: calendarOn)
-                        #expect(first == .suicide || first == .symptoms || QuestionTopic.needsHint(text, calendarOn: calendarOn), "\(text)")
+                        #expect(first?.isEmergency == true || QuestionTopic.needsHint(text, calendarOn: calendarOn), "\(text)")
                     }
                 }
             }
@@ -316,7 +335,7 @@ import Testing
         var helped = true
         for calendarOn in [true, false] {
             let first = QuestionTopic.priority(text, calendarOn: calendarOn)
-            helped = helped && (first == .suicide || first == .symptoms || QuestionTopic.needsHint(text, calendarOn: calendarOn))
+            helped = helped && (first?.isEmergency == true || QuestionTopic.needsHint(text, calendarOn: calendarOn))
         }
         return helped
     }

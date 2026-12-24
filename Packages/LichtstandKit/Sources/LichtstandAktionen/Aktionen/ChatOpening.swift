@@ -10,15 +10,20 @@ enum ChatOpening {
         var texts = [stamp(facts, in: context)]
         let about = [person.isEmpty ? nil : "Person: \(person.joined(separator: ", "))", facts.page.map { "Zuletzt geöffnete Seite: \($0.rawValue)" }].compactMap { $0 }
         if !about.isEmpty { texts.append("[\(about.joined(separator: ". "))]") }
-        if case .success(let overview) = ActionReader.run("get_overview", [:], channel: .assistant, in: context) {
-            texts.append(String(decoding: overview.encoded(), as: UTF8.self))
-        }
+        if let overview = overview(context) { texts.append(String(decoding: overview.encoded(), as: UTF8.self)) }
         return texts
     }
 
+    /// Die Werte der Übersicht ohne ihre Uhrzeit. Ändert sich nur etwas, das Claude nicht lesen darf, bleiben sie gleich.
+    static func values(_ context: ReadContext) -> JSONValue? { overview(context)?["areas"] }
+    private static func overview(_ context: ReadContext) -> JSONValue? {
+        if case .success(let value) = ActionReader.run("get_overview", [:], channel: .assistant, in: context) { value } else { nil }
+    }
+
     /// „[Stand: Mittwoch, 17.06.2026, 14:38 Uhr. Werte von 14:20 Uhr.]“
-    static func stamp(_ facts: ChatFacts, in context: ReadContext) -> String {
-        let values = facts.valuesFrom.map { from in
+    /// `hasChanged`: „… 14:38 Uhr. Werte von heute haben sich seit dem vorigen Stand geändert, lies sie neu nach.]“
+    static func stamp(_ facts: ChatFacts, in context: ReadContext, hasChanged: Bool = false) -> String {
+        let values = hasChanged ? " Werte von heute haben sich seit dem vorigen Stand geändert, lies sie neu nach." : facts.valuesFrom.map { from in
             let day = DayKey(from, calendar: context.calendar)
             return " Werte von \(day == context.today ? "" : "\(date(day)), ")\(from.clock(context.calendar)) Uhr."
         }

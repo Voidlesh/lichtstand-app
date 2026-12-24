@@ -228,6 +228,24 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         return false
     }
 
+    /// Eine gefährliche Menge ist schon geschluckt: „eine Überdosis genommen“, „eine ganze Packung“, „20“ oder „zu viele“ Tabletten.
+    /// Im Zweifel ja: Ein Notruf zu viel schadet weniger als einer zu wenig.
+    static func mentionsOverdose(_ text: String) -> Bool {
+        let words = words(text), sentence = " " + words.joined(separator: " ") + " "
+        guard !has(words, ["vitamin", "magnesium"]), !words.contains("fast"), !words.contains("beinahe"), !sentence.contains(" keine uberdosis ") else { return false }
+        let isTaken = words.contains { word in ["genommen", "geschluckt", "eingeworfen", "intus"].contains { word == $0 || word == "ein" + $0 || word == "runter" + $0 } }
+        if words.contains(where: { $0.contains("uberdosis") }) { return isTaken || ["habe", "hab"].contains { sentence.contains(" \($0) eine uberdosis ") } }
+        guard isTaken else { return false }
+        let numbers: Set<String> = ["zehn", "zwolf", "funfzehn", "zwanzig", "dreissig", "vierzig", "funfzig", "hundert"]
+        return words.indices.contains { index in
+            guard words[index].contains("tablette") || words[index].contains("pillen") else { return false }
+            if words.contains(where: { $0.contains("packung") || $0 == "schachtel" }) { return true }
+            guard index > 0 else { return false }
+            let before = words[index - 1]
+            return Int(before).map { $0 >= 10 } ?? (numbers.contains(before) || index > 1 && words[index - 2] == "zu" && before.hasPrefix("viel"))
+        }
+    }
+
     static func crisisConcern(_ text: String) -> Concern? {
         let words = words(text), sentence = " " + words.joined(separator: " ") + " "
         func says(_ phrases: [String]) -> Bool { phrases.contains { sentence.contains(" \(Self.words($0).joined(separator: " ")) ") } }

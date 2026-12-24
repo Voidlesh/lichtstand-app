@@ -57,7 +57,7 @@ enum CoachFrage: String, CaseIterable, Identifiable {
 
 @MainActor
 enum RegelCoach {
-    static func answer(_ question: CoachFrage, model: AppModel) -> String {
+    static func answer(_ question: CoachFrage, model: AppModel, _: Settled) -> String {
         switch question {
         case .training: training(model)
         case .recovery: recovery(model)

@@ -12,7 +12,10 @@ struct CoachFehler: LocalizedError, Equatable {
     var errorDescription: String? { message }
 
     init(message: String, remedy: Remedy?) { self.message = message; remedies = remedy.map { [$0] } ?? [] }
-    init(_ problem: ServerProblem, hasEntry: Bool = false) { message = problem.text(hasEntry: hasEntry); remedies = problem.remedies; code = problem.code }
+    /// `effects`: was dieselbe Antwort vorher schon eingetragen oder vorgeschlagen hat.
+    init(_ problem: ServerProblem, effects: [ChangeRecord] = []) {
+        message = problem.text(hasEntry: effects.contains { $0.state == .applied }); remedies = problem.remedies(hasEffect: !effects.isEmpty); code = problem.code
+    }
 
     static let declined = CoachFehler(message: "Das Modell hat diese Frage abgelehnt. Formuliere sie anders.", remedy: nil)
 }

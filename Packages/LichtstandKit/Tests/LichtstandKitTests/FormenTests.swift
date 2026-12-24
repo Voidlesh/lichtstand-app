@@ -38,7 +38,7 @@ import Testing
 
     @Test func beispielModus() {
         let world = World.shared
-        check(ReadContext(world.own, records: world.records, output: world.output, completed: [], now: world.now, calendar: berlin, isDemo: true), "Beispiel")
+        check(ReadContext(world.own, Settled(), records: world.records, output: world.output, completed: [], now: world.now, calendar: berlin, isDemo: true), "Beispiel")
     }
 
     /// Lange und leere Namen, Bildzeichen aus vielen Codepunkten, fremde Kennungen.

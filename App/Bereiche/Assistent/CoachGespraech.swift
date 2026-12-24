@@ -53,15 +53,13 @@ final class CoachGespraech {
 
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var identity = ""
-    /// Stand der Werte zu Beginn des Gesprächs. Bleibt gleich, damit Antworten zueinander passen.
-    @ObservationIgnored private var context: String?
     /// Verbindung zu Claude, eine je Gespräch.
     @ObservationIgnored private var line: ClaudeLeitung?
     @ObservationIgnored private var hints = HintMemory()
 
     func reset() {
         task?.cancel(); task = nil
-        messages = []; failure = nil; failureNote = nil; returned = nil; context = nil; carry = nil; restartNote = nil
+        messages = []; failure = nil; failureNote = nil; returned = nil; carry = nil; restartNote = nil
         line = nil; hints = HintMemory()
     }
 
@@ -143,19 +141,34 @@ final class CoachGespraech {
     /// Vorrangfall: Die feste Antwort der App, nie die eines Sprachmodells.
     private func answerFirst(_ priority: Priority, note: String?) {
         let text = RegelCoach.answer(priority).text
-        messages.append(Message(role: .coach, text: text, note: note, calls: HelpLine.offered(note: note, ownAnswer: text), isOwn: true, isEmergency: priority == .suicide || priority == .symptoms))
+        messages.append(Message(role: .coach, text: text, note: note, calls: HelpLine.offered(note: note, ownAnswer: text), isOwn: true, isEmergency: priority.isEmergency))
     }
 
     private static let unshared = "Das hat dein iPhone selbst beantwortet, weil dieser Hinweis auf Einträgen beruht, die du nicht für KI freigegeben hast."
 
     /// Der feste Coach. `mayEnter`: ob „300 ml Wasser“ auch eingetragen wird.
+    /// Meist ist alles eingerechnet, dann steht die Antwort sofort da. Gleich nach einem Eintrag wartet sie auf die neuen Werte.
     private func answerHere(_ question: CoachQuestion, note: String?, reason: String?, mayEnter: Bool = true, _ model: AppModel) {
         if mayEnter, question.outgoing != nil, let drink = DrinkSentence.arguments(question.text) { enter(drink, note: note, reason: reason, model); return }
-        let answer = RegelCoach.answer(question.text, model: model)
-        // Die Ausweichantwort nennt beide Nummern schon selbst.
-        let shown = answer.text.contains("0800 111 0 111") ? nil : note
-        messages.append(Message(role: .coach, text: QuestionTopic.shown(answer.text, note: note, fromModel: false), suggestions: answer.suggestions,
-                                note: shown, calls: HelpLine.offered(note: shown, ownAnswer: answer.text), reason: reason, isOwn: true))
+        var reply = Message(role: .coach, text: "", reason: reason, isOwn: true)
+        func fill(_ message: inout Message, _ settled: Settled) {
+            let answer = RegelCoach.answer(question.text, model: model, settled)
+            // Die Ausweichantwort nennt beide Nummern schon selbst.
+            message.note = answer.text.contains("0800 111 0 111") ? nil : note
+            message.text = QuestionTopic.shown(answer.text, note: note, fromModel: false); message.suggestions = answer.suggestions
+            message.calls = HelpLine.offered(note: message.note, ownAnswer: answer.text); message.state = .done
+        }
+        if let settled = model.settledNow { fill(&reply, settled); messages.append(reply); return }
+        // Die Hilfe wartet nicht mit.
+        reply.state = .running; reply.note = note; reply.calls = HelpLine.offered(note: note, ownAnswer: nil)
+        messages.append(reply)
+        let id = reply.id
+        task = Task { [weak self] in
+            let settled = try? await abandonable { await model.settled() }
+            guard let self else { return }
+            guard let settled else { finish(id, state: .stopped, failure: nil); return }
+            if let index = messages.firstIndex(where: { $0.id == id }) { fill(&messages[index], settled) }
+        }
     }
 
     func stop() { task?.cancel() }
@@ -195,7 +208,7 @@ final class CoachGespraech {
         let effects = reply.effects(in: model.data.changes)
         guard case .failed(let problem, _) = reply.state else { carry = nil; messages[index].state = reply.state == .stopped ? .stopped : .done; return }
         messages[index].state = .done
-        failure = CoachFehler(problem, hasEntry: effects.contains { $0.state == .applied })
+        failure = CoachFehler(problem, effects: effects)
         if problem.code == .unauthorized { Task { await ServerZugang.shared.refreshAccess() } }
         // Ohne Netz ging nichts hinaus. Dann steht die Frage wieder im Feld statt unbeantwortet im Gespräch.
         if problem.code == .offline, reply.parts.isEmpty, index > 0, let question = messages[index - 1].question {
@@ -207,6 +220,8 @@ final class CoachGespraech {
 
     /// „Antwort ohne Claude“: Dieselbe Frage beantwortet der feste Coach.
     func answerWithoutClaude(_ model: AppModel) {
+        // Ohne Netz steht die Frage im Eingabefeld statt im Gespräch.
+        if let question = returned { messages.append(Message(role: .user, text: question.text, question: question)); returned = nil }
         guard !isAnswering, let question = messages.last(where: { $0.role == .user })?.question else { return }
         failure = nil; failureNote = nil
         // Hat Claude schon etwas eingetragen, stünde das Getränk sonst doppelt da.
@@ -242,13 +257,13 @@ final class CoachGespraech {
 
     private func askDevice(_ question: OutgoingText, note: String?, _ model: AppModel) {
         let history = rounds()
-        let values = context ?? CoachKontext.text(model.coachValues)
-        context = values
         let reply = Message(role: .coach, text: "", state: .running, note: note, calls: HelpLine.offered(note: note, ownAnswer: nil))
         messages.append(reply)
         task = Task { [weak self] in
             do {
-                try await GeraeteCoach.answer(question, context: values, history: history) { text in self?.show(text, in: reply.id) }
+                let settled = try await abandonable { await model.settled() }
+                // Bei jeder Frage neu: Seit der letzten kann etwas eingetragen worden sein.
+                try await GeraeteCoach.answer(question, context: CoachKontext.text(model.coachValues(settled)), history: history) { text in self?.show(text, in: reply.id) }
                 self?.finish(reply.id, state: .done, failure: nil)
             } catch is CancellationError {
                 self?.finish(reply.id, state: .stopped, failure: nil)

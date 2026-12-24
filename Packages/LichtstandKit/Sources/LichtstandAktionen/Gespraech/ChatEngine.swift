@@ -58,14 +58,25 @@ public final class ChatEngine {
     public func note(_ hint: AppHint?) { if let hint, !log.wire.isEmpty { log.note(hint) } }
 
     public func ask(_ question: OutgoingText, model: AssistantModel, onChange: (ChatReply) -> Void) async -> ChatReply {
-        let context = await host.readContext()
-        log.ask(question, facts: host.chatFacts, in: context)
         settled = []; rounds = 0
+        guard let context = await context() else { return stopped(onChange) }
+        log.ask(question, facts: host.chatFacts, in: context)
         return await run(model, onChange)
     }
 
     /// Setzt die offene Frage dort fort, wo es nicht weiterging. Schon Eingetragenes läuft kein zweites Mal.
-    public func retry(model: AssistantModel, onChange: (ChatReply) -> Void) async -> ChatReply { await run(model, onChange) }
+    public func retry(model: AssistantModel, onChange: (ChatReply) -> Void) async -> ChatReply {
+        guard let context = await context() else { return stopped(onChange) }
+        log.renew(facts: host.chatFacts, in: context)
+        return await run(model, onChange)
+    }
+
+    /// `nil`: abgebrochen, während noch gerechnet wurde.
+    private func context() async -> ReadContext? {
+        let host = host
+        return try? await abandonable { await host.readContext() }
+    }
+    private func stopped(_ onChange: (ChatReply) -> Void) -> ChatReply { let reply = ChatReply(parts: settled, state: .stopped); onChange(reply); return reply }
 
     private func run(_ model: AssistantModel, _ onChange: (ChatReply) -> Void) async -> ChatReply {
         var reply = ChatReply(parts: settled), mayRevise = true, mayRepeat = true

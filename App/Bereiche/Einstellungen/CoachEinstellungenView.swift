@@ -115,7 +115,11 @@ struct CoachEinstellungenView: View {
 
     /// Rote Schrift hätte auf der Karte zu wenig Kontrast.
     private func warned(_ title: String, _ symbol: String) -> some View {
-        Label { Text(title).foregroundStyle(Theme.text) } icon: { Image(systemName: symbol).foregroundStyle(Theme.alert) }
+        // Kein `Label`: Das rückt in großer Schrift die zweite Zeile unter das Zeichen.
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
+            Image(systemName: symbol).foregroundStyle(Theme.alert).accessibilityHidden(true)
+            Text(title).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
+        }
     }
 
     private func useRules() {

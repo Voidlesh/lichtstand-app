@@ -21,7 +21,7 @@ struct World: Sendable {
     }
 
     var read: ReadContext {
-        ReadContext(own, records: records, output: output, completed: Set(own.plans.flatMap { Array($0.doneUnits) }), now: now, calendar: berlin, isDemo: false)
+        ReadContext(own, Settled(), records: records, output: output, completed: Set(own.plans.flatMap { Array($0.doneUnits) }), now: now, calendar: berlin, isDemo: false)
     }
     func edit(_ id: UUID = UUID(), source: ChangeRecord.Source = .assistant, completed: Set<UUID> = []) -> EditContext {
         EditContext(own, completed: completed, changeID: id, source: source, now: now, calendar: berlin)
@@ -53,6 +53,25 @@ extension JSONValue {
     func with(_ key: String, _ value: JSONValue?) -> JSONValue { var fields = fields ?? [:]; fields[key] = value; return .object(fields) }
 }
 
+/// Hält Rechnungen an, bis der Test sie durchlässt.
+actor Gate {
+    private var isOpen: Bool, waiting: [CheckedContinuation<Void, Never>] = []
+    init(isOpen: Bool) { self.isOpen = isOpen }
+    func pass() async { if !isOpen { await withCheckedContinuation { waiting.append($0) } } }
+    func open() { isOpen = true; waiting.forEach { $0.resume() }; waiting = [] }
+    /// Lässt nur durch, was gerade wartet.
+    func letOne() { waiting.forEach { $0.resume() }; waiting = [] }
+    var count: Int { waiting.count }
+}
+
+/// Wartet höchstens zehn Sekunden. `nil`: So lange kam kein Ergebnis.
+@MainActor func inTime<Value: Sendable>(_ work: @escaping @MainActor () async -> Value) async -> Value? {
+    var result: Value?
+    Task { result = await work() }
+    for _ in 0..<1000 where result == nil { try? await Task.sleep(for: .milliseconds(10)) }
+    return result
+}
+
 /// Nachgebildete App: eigene Daten im Speicher, eine Platte und ein Apple Health mit Schreibrecht zum Umschalten.
 @MainActor
 final class FakeApp: ActionHost, ChatHost {
@@ -65,10 +84,25 @@ final class FakeApp: ActionHost, ChatHost {
     var meals: [UUID: MealEntry] = [:], drinks: [UUID: LocalValue] = [:], deletions: [[UUID]] = []
     /// Läuft während des nächsten Sicherns, als tippte der Nutzer gerade.
     var duringSave: ((FakeApp) -> Void)?
-    var failsToSave = false
+    var failsToSave = false, failsToRemove = false
+    /// Stand auf der Platte, wie ihn ein Neustart fände.
+    var disk: UserCollections?
+    /// Berichte wie in der App: Messwerte und Getränke, gerechnet erst, wenn `gate` offen ist.
+    let gate: Gate
+    var shown: [DayKey: DayRecord] = [:], calculations = 0
+    lazy var recalculation = Recalculation<[DayKey: DayRecord], [DayKey: DayRecord]>(
+        read: { [weak self] in
+            guard let self else { return nil }
+            var records = self.world.records
+            for drink in self.drinks.values { records.add(drink) }
+            return records
+        },
+        calculate: { [gate] in await gate.pass(); return $0 },
+        take: { [weak self] in self?.shown = $0; self?.calculations += 1 })
     lazy var actions = ActionRunner(host: self)
 
-    init(_ world: World = planWorld()) { self.world = world }
+    /// `isSlow`: Gerechnet wird erst, wenn der Test `gate` öffnet.
+    init(_ world: World = planWorld(), isSlow: Bool = false) { self.world = world; gate = Gate(isOpen: !isSlow) }
 
     var changes: [ChangeRecord] { world.own.changes }
     var editable: EditableData { world.own.editable }
@@ -81,10 +115,25 @@ final class FakeApp: ActionHost, ChatHost {
         let work = duringSave
         duringSave = nil
         work?(self)
+        disk = world.own
     }
     func report(_ problem: String) { notices.append(problem) }
     func enter(_ drink: LocalValue) async { drinks[drink.id] = drink }
-    func remove(_ drink: LocalValue) async throws { drinks[drink.id] = nil }
+    func remove(_ drink: LocalValue) async throws {
+        if failsToRemove { throw Denied() }
+        drinks[drink.id] = nil
+    }
+    func recalculate() { recalculation.request() }
+    /// Was der Assistent für heute an Wasser liest.
+    func water(_ settled: Settled) -> Double {
+        let output = World(own: world.own, records: shown).output
+        return ReadContext(world.own, settled, records: shown, output: output, completed: [], now: world.now, calendar: berlin, isDemo: false).days[lastDay]?.waterMl ?? 0
+    }
+    /// Was das Modell auf dem iPhone bei einer Frage bekommt, wie `AppModel.coachValues`.
+    func coachValues(_ settled: Settled) -> CoachValues {
+        let output = World(own: world.own, records: shown).output
+        return CoachValues(world.own, settled, records: shown, output: output, completed: [], needsHealthAccess: false)
+    }
     func writeMealToHealth(_ meal: MealEntry) async -> Bool {
         if mayWrite { meals[meal.id] = meal }
         return mayWrite
@@ -97,7 +146,14 @@ final class FakeApp: ActionHost, ChatHost {
     /// Immer gleich, damit zwei Gespräche mit denselben Aufrufen dieselben Kennungen ergeben.
     let chatID = UUID(uuidString: "10000000-0000-4000-8000-000000000001")!
     var chatFacts: ChatFacts { ChatFacts(world.own, page: .sleep, valuesFrom: world.now.addingTimeInterval(-1080)) }
-    func readContext() async -> ReadContext { world.read }
+    /// Wie in der App: erst einrechnen lassen, dann lesen.
+    func readContext() async -> ReadContext {
+        _ = await recalculation.settled()
+        guard !drinks.isEmpty else { return world.read }
+        var fresh = world
+        fresh.records = shown
+        return fresh.read
+    }
     func state(_ id: UUID) -> ChangeRecord.State? { changes.first { $0.id == id }?.state }
 }
 
