@@ -179,10 +179,6 @@ extension ChangeRecord {
         }
     }
 
-    /// Erst nach dem Antippen von „Übernehmen“ oder „Eintragen“ wirksam.
-    /// `remember` nur, wenn es mehrere Einträge waren.
-    var isProposal: Bool { ["log_meal", "create_plan", "change_plan", "set_plan_status"].contains(actionID) || actionID == "remember" && reply?["state"] == "shown_to_user" }
-
     /// Was aus einem Vorschlag geworden ist. Alles andere sagt es schon in seiner Zeile, etwa „300 ml Wasser eingetragen“.
     var doneText: String? {
         guard state == .applied, isProposal else { return nil }

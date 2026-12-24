@@ -165,12 +165,21 @@ struct AssistentView: View {
     @ViewBuilder private var content: some View {
         if !talk.messages.isEmpty || talk.failure != nil { conversation }
         else if provider == .onDevice, let reason = GeraeteCoach.unavailableReason {
-            blocked(EmptyNote(symbol: "iphone.slash", title: "Modell nicht verfügbar", text: reason, actionTitle: "Anderen Anbieter wählen") { showsSettings = true })
+            blocked(reason)
         } else { start }
     }
 
-    private func blocked(_ view: some View) -> some View {
-        ScrollView { VStack(spacing: Theme.Space.xl) { AssistentKopf(size: 92); view }.padding(Theme.Space.l) }.scrollDismissesKeyboard(.interactively)
+    private func blocked(_ reason: String) -> some View {
+        ScrollView {
+            VStack(spacing: Theme.Space.xl) {
+                AssistentKopf(size: 92)
+                EmptyNote(symbol: "iphone.slash", title: "Modell nicht verfügbar", text: reason)
+                // Kein Glas: Unter `unterLeisteAusblenden()` sähe es seinen Hintergrund nicht.
+                Button("Anderen Anbieter wählen") { showsSettings = true }.buttonStyle(GleicherKnopf())
+            }
+            .padding(Theme.Space.l)
+        }
+        .scrollDismissesKeyboard(.interactively)
     }
 
     /// Kugel und Begrüßung in der Mitte, die Fragekarten direkt über dem Eingabefeld.
@@ -577,11 +586,14 @@ private struct ClaudeAntwort: View {
         }
     }
 
-    /// Davor steht ein Eintrag, den der Nutzer inzwischen zurückgenommen hat, oder ein Vorschlag, über den er entschieden hat.
+    /// Davor steht ein Eintrag, der inzwischen zurückgenommen ist, oder ein Vorschlag, über den der Nutzer entschieden hat.
     private func outdated(_ index: Int, _ parts: [ChatReply.Part]) -> String? {
-        let before = parts[..<index].compactMap { part in if case .change(let id) = part { model.data.changes.first { $0.id == id } } else { nil } }
-        if before.contains(where: { !$0.isProposal && $0.state == .undone }) { return "Geschrieben, bevor du das zurückgenommen hast" }
-        return before.contains { $0.isProposal && $0.state != .waiting } ? "Geschrieben, bevor du entschieden hast" : nil
+        switch ChatReply.outdated(parts, at: index, changes: model.data.changes) {
+        case .undone: "Geschrieben, bevor du das zurückgenommen hast"
+        case .undoneByAssistant: "Geschrieben, bevor der Eintrag zurückgenommen wurde"
+        case .decided: "Geschrieben, bevor du entschieden hast"
+        case nil: nil
+        }
     }
 
     @ViewBuilder private func change(_ record: ChangeRecord) -> some View {
