@@ -45,7 +45,7 @@ struct Notrufzeile: View {
             Link(destination: HelpLine.emergency.url) {
                 Text(action).fontWeight(.semibold).underline().foregroundStyle(Theme.text).fixedSize().padding(.horizontal, Theme.Space.xs).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
             }
-            .buttonStyle(.borderless).accessibilityLabel("112 anrufen").accessibilityIdentifier("notruf-fest")
+            .buttonStyle(.borderless).accessibilityLabel("112 anrufen").accessibilityInputLabels(["112", "Ruf die 112", "112 anrufen"]).accessibilityIdentifier("notruf-fest")
             .accessibilityShowsLargeContentViewer { Label("Notruf 112", systemImage: "phone.fill") }
         }
         .font(.caption).frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.l)

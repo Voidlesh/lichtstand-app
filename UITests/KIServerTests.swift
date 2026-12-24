@@ -89,7 +89,7 @@ final class KIServerTests: XCTestCase {
         ask("Wie schlafe ich zurzeit?", user); user.expect("eine halbe Stunde früher", timeout: 20); user.settle()
         user.photograph("ki-gelesen", in: self)
         user.tap("Schlaf der letzten 14 Tage gelesen"); user.settle()
-        user.photograph("ki-gelesen-offen", pages: 2, in: self)
+        user.photograph("ki-gelesen-offen", pages: 2, from: 0.68, in: self)
 
         user = open("assistent", "eintragen")
         ask("Trag 300 ml Wasser und gute Laune ein", user); user.expect("Beides steht drin", timeout: 20); user.settle(); see("Beides steht drin", user); see("300 ml Wasser eingetragen", user)
@@ -98,7 +98,7 @@ final class KIServerTests: XCTestCase {
         user = open("assistent", "plan")
         ask("Mach mir einen Laufplan", user); user.expect("steigert sich langsam", timeout: 20); user.settle()
         seeOnTop("Mach mir einen Laufplan", user)
-        user.photograph("ki-plan", pages: 2, in: self)
+        user.photograph("ki-plan", pages: 2, from: 0.68, in: self)
         user.tap("Übernehmen"); user.expect("Übernommen"); user.settle()
         XCTAssertTrue(user.element("Öffnen").exists, "Der neue Plan lässt sich nicht öffnen")
         user.photograph("ki-plan-uebernommen", in: self)
@@ -112,7 +112,7 @@ final class KIServerTests: XCTestCase {
         ask("Mach die nächste Woche leichter", user); user.expect("jede Zeile einzeln", timeout: 20); user.expect("3 Einheiten übernehmen"); user.settle()
         XCTAssertTrue(user.element("(ab ").exists, "Die Planänderung nennt kein Datum")
         seeOnTop("Mach die nächste Woche leichter", user)
-        user.photograph("ki-aenderung", pages: 2, in: self)
+        user.photograph("ki-aenderung", pages: 2, from: 0.68, in: self)
 
         user = open("assistent", "routine")
         ask("Bau mir eine kurze Routine", user); user.expect("unter Fitness", timeout: 20); user.settle()

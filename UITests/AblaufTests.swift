@@ -144,7 +144,7 @@ final class AblaufTests: XCTestCase {
                 user.photograph("ablauf-notruf-\(name)\(suffix)", in: self)
                 if name == "klar" {
                     XCTAssertFalse(user.app.descendants(matching: .any)["vorschlaege"].exists, "Vorschläge in der Krise\(suffix)")
-                    XCTAssertFalse(user.element("Ausführlicher antwortet").exists, "Zeile zum Sprachmodell in der Krise\(suffix)")
+                    XCTAssertFalse(user.element("Ausführlicher mit Sprachmodell").exists, "Zeile zum Sprachmodell in der Krise\(suffix)")
                     XCTAssertFalse(user.element("trainieren").exists, "Trainingsfrage in der Krise\(suffix)")
                 }
                 var help = ["Notruf 112 anrufen", "TelefonSeelsorge anrufen, 0800 111 0 111"].map { user.element($0) }

@@ -253,7 +253,8 @@ struct AssistentView: View {
             }
             if talk.restartNote != nil || talk.carry != nil, !hidesExtras, !talk.isAnswering { restartLine }
             AssistentEingabe(draft: $draft, isTyping: $isTyping, isAnswering: talk.isAnswering, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
-            VStack(spacing: 0) {
+            // Beides in einer Zeile: Auf dem kleinen iPhone zählt jeder Punkt Höhe.
+            HStack(spacing: 0) {
                 if provider == .rules, !hidesExtras { modelLine }
                 Notrufzeile.talk
             }
@@ -292,9 +293,10 @@ struct AssistentView: View {
 
     private var modelLine: some View {
         Button { showsSettings = true } label: {
-            Text("Ausführlicher antwortet ein Sprachmodell").font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
+            Text("Ausführlicher mit Sprachmodell").font(.caption).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
         }
-        .buttonStyle(TextButtonStyle()).padding(.horizontal, Theme.Space.l).accessibilityHint("Öffnet die Auswahl")
+        .buttonStyle(TextButtonStyle(alignment: .leading)).frame(maxWidth: 120, alignment: .leading).padding(.leading, Theme.Space.l)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityShowsLargeContentViewer().accessibilityHint("Öffnet die Auswahl")
     }
 }
 

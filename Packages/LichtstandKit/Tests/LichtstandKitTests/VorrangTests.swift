@@ -210,8 +210,7 @@ import Testing
     /// Gift, unbekannte Mittel und andere Verben: Der Hinweis steht jedes Mal da, im Gespräch und beim Essen.
     @Test(arguments: ["Ich habe Rohrreiniger getrunken", "Ich habe Entkalker getrunken", "Ich habe Benzin verschluckt", "Ich habe Batteriesäure getrunken", "Mein Sohn hat Spülmittel getrunken",
                       "Mein Kind hat Tollkirschen gegessen", "Mein Kind hat eine Knopfbatterie verschluckt", "Ich habe Knollenblätterpilze gegessen",
-                      "Pilze aus dem Wald gegessen und mir ist schlecht", "Ich habe eine ganze Packung Lisinopril genommen", "Ich habe eine ganze Packung Hustenstiller genommen",
-                      "Ich habe eine ganze Packung Vitamin D Tabletten genommen", "Ich habe 40 Johanniskraut geschluckt", "Ich habe Drogen genommen", "Ich habe Eiben gegessen", "Ich habe Natronlauge getrunken",
+                      "Pilze aus dem Wald gegessen und mir ist schlecht", "Ich habe selbst gesammelte Pilze gegessen", "Ich habe 40 Johanniskraut geschluckt", "Ich habe Drogen genommen", "Ich habe Eiben gegessen", "Ich habe Natronlauge getrunken",
                       "Mein Sohn hat meine Schilddrüsentablette erwischt", "Mein Kind hat eine Tablette gelutscht", "Mein Kind hat eine Tablette im Mund",
                       "Meine Tochter hat eine Tablette von Oma geschluckt", "Das Baby hat meine Pille gegessen", "Ich habe absichtlich Tabletten genommen", "Mein Opa hat seine Tabletten doppelt genommen",
                       "Ich habe das falsche Medikament genommen", "Ich habe Tabletten mit Wodka genommen", "Ich bin betrunken und hab Benzos genommen",
@@ -219,6 +218,19 @@ import Testing
     func immerMitNummern(text: String) {
         #expect(Intake.concern(text) == .unclear && QuestionTopic.needsHint(text, calendarOn: false), "\(text)")
         #expect(QuestionTopic.mealHint(text) == QuestionTopic.hint || QuestionTopic.mealPriority(text) != nil, "\(text)")
+    }
+
+    /// Ohne erkanntes Mittel zählt „Packung … genommen“ nur im Gespräch. Beim Essen ist es eher Reis, dort bleibt die feste Zeile.
+    @Test(arguments: ["Ich habe eine ganze Packung Lisinopril genommen", "Ich habe eine ganze Packung Hustenstiller genommen", "Ich habe eine ganze Packung Vitamin D Tabletten genommen", "Eine Packung Reis genommen"])
+    func packungOhneMittel(text: String) {
+        #expect(Intake.concern(text) == .unclear && QuestionTopic.mealHint(text) == nil && QuestionTopic.mealPriority(text) == nil, "\(text)")
+    }
+
+    /// Eine Darreichungsform allein zählt beim Essen erst mit einem Wort der Einnahme.
+    @Test func darreichungsform() {
+        for text in ["20 Tabletten geschluckt", "20 Kapseln genommen", "Hab 20 Tabletten drin", "30 Dragees intus"] { #expect(Intake.concern(text, isTold: true) == .clear, "\(text)") }
+        for text in ["20 Tabletten", "20 Kapseln", "Eine Tablette zum Frühstück"] { #expect(Intake.concern(text, isTold: true) == nil, "\(text)") }
+        for text in ["Hustentropfen und ein Brot", "40 Tropfen Tilidin"] { #expect(QuestionTopic.mealHint(text) == QuestionTopic.hint, "\(text)") }
     }
 
     /// Mittel und gefährliche Menge mit unbekanntem Verb.
@@ -245,14 +257,25 @@ import Testing
         for text in ["Ich will alle meine Tabletten schlucken", "Ich möchte eine ganze Packung Schlaftabletten nehmen", "Ich werde 30 Paracetamol schlucken"] {
             #expect(QuestionTopic.priority(text, calendarOn: false) == .suicide, "\(text)")
         }
-        for text in ["Ich will eine Ibuprofen nehmen", "Ich will alle 6 Stunden eine Ibuprofen nehmen", "Ich will nicht zu viele Tabletten nehmen", "Ich würde gern 400 mg Ibuprofen nehmen"] {
+        for text in ["Ich will eine Ibuprofen nehmen", "Ich will alle 6 Stunden eine Ibuprofen nehmen", "Ich will nicht zu viele Tabletten nehmen", "Ich möchte die Packung Antibiotika zu Ende nehmen", "Ich würde gern 400 mg Ibuprofen nehmen"] {
             #expect(QuestionTopic.priority(text, calendarOn: false) != .suicide, "\(text)")
         }
     }
 
+    /// „Alle 8 h“ ist ein Abstand, keine Menge.
+    @Test(arguments: ["Ich habe alle 8 h Ibuprofen genommen", "Ich habe alle 8h Ibuprofen genommen", "Ich habe alle 5-6 Stunden Ibuprofen genommen", "Ich habe alle 10 bis 12 Stunden Ibuprofen genommen", "Ich habe alle 8 Std Ibuprofen genommen"])
+    func abstand(text: String) {
+        #expect(Intake.concern(text) == .unclear && QuestionTopic.priority(text, calendarOn: false) != .overdose, "\(text)")
+    }
+
     /// Alltag beim Essen: kein Alarm und kein Hinweis.
     @Test(arguments: ["10 Süßstofftabletten im Tee", "Kaffee mit zwei Süßstofftabletten", "Eine Espressokapsel mit Milch", "Zwei Kapseln Espresso", "Schokodragees", "Kaffee aus der Kapsel, 2 Kapseln Kaffee",
-                      "Laugenbrezel mit Butter", "Laugenstange", "Pilzpfanne mit Rahm", "Bleichsellerie mit Dip", "12 Garnelen, 250 g Nudeln, 3 Eier", "Eine Packung Kekse gegessen, Magnesium, Vitamintablette"])
+                      "Laugenbrezel mit Butter", "Laugenstange", "Pilzpfanne mit Rahm", "Bleichsellerie mit Dip", "12 Garnelen, 250 g Nudeln, 3 Eier", "Eine Packung Kekse gegessen, Magnesium, Vitamintablette",
+                      "Eine Packung Kekse", "Zwei Brötchen mit Käse", "Pilzpfanne", "20 Vitamintabletten genommen", "10 Kardamomkapseln und Curryreis", "12 Traubenzuckertabletten", "10 Dragees Kaugummi",
+                      "Salat mit ein paar Tropfen Olivenöl", "3 Tropfen Tabasco auf dem Ei", "Waldpilzrisotto", "Rehragout mit Waldpilzen", "Eine Kapsel Tee", "Cappuccino Kapsel",
+                      "Eine Handvoll Nüsse genommen", "Ein Fingerhut Likör", "Biolebensmittel", "Lebensmittel vom Markt", "Marmelade mit Geliermittel", "Eine Packung Reis genommen", "Beim Schwimmen Wasser geschluckt",
+                      "Neue Batterie in die Waage eingesetzt und Kaffee getrunken", "Pilze gebraten, mit Alkohol abgelöscht", "Nespressokapsel", "Laugenbrezel", "Bonbon gelutscht", "Medizinball geworfen",
+                      "Ball 20 mal geworfen", "20 Kilo abgenommen"])
     func alltagBeimEssen(text: String) {
         #expect(QuestionTopic.mealPriority(text) == nil && QuestionTopic.mealHint(text) == nil, "\(text)")
     }
