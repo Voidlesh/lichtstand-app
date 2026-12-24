@@ -40,7 +40,7 @@ enum Pruefansicht: String, CaseIterable {
     /// `-ladefehler`: Apple Health liefert nichts, sondern meldet einen Fehler.
     static let failsLoading = arguments.contains("-ladefehler")
 
-    /// `-rollzaehler`: zählt mit, wie oft das Gespräch neu entscheidet, wohin es rollt.
+    /// `-rollzaehler`: zählt mit, wie oft das Gespräch neu entscheidet, wohin es rollt, und wie lange es rollt.
     static let countsScrolling = arguments.contains("-rollzaehler")
 
     /// `-zyklus` oder eine Zyklus-Ansicht: Zykluskalender eingeschaltet.

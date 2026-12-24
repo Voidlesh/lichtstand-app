@@ -23,7 +23,8 @@ jobs:
   app:
     name: App, Watch und Widgets (macOS, ${{ matrix.teil }})
     runs-on: ${{ inputs.mac || 'macos-26' }}
-    timeout-minutes: 60
+    # Der KI-Teil bedient jeden Fehlerfall einzeln und dazu ein zweites, kleineres iPhone.
+    timeout-minutes: ${{ matrix.teil == 'KIServer' && 90 || 60 }}
     strategy:
       fail-fast: false
       # Nebeneinander, sonst dauert die Bedienung im Simulator eine halbe Stunde.

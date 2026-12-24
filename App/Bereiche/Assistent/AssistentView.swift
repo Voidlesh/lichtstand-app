@@ -25,6 +25,8 @@ struct AssistentView: View {
     private static let failureID = UUID()
     /// Zählt mit, wie oft in dieser Runde gerollt wurde und ob sie zur Ruhe gekommen ist.
     @State private var scrolling = ChatScroll.Round()
+    /// Das Gespräch steht ganz oben.
+    @State private var isAtTop = true
 
     init() {}
 
@@ -171,7 +173,14 @@ struct AssistentView: View {
             .scrollDismissesKeyboard(.interactively)
             // Höhe ohne Kopfleiste, Eingabe und Tastatur.
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, visibleHeight) { visibleHeight = new } }
-            .onScrollPhaseChange { _, phase in if phase == .interacting { scrolling.settle(turn) } }
+            .onAppear { isAtTop = true }
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top < 1 } action: { isAtTop = $1 }
+            .onScrollPhaseChange { _, phase in
+                #if DEBUG
+                RollZaehler.shared.moved(to: phase)
+                #endif
+                if phase == .interacting { scrolling.settle(turn) }
+            }
             // Solange sich Höhe oder Messwerte ändern, etwa weil die Tastatur noch geht, wird neu entschieden.
             .task(id: layout) {
                 #if DEBUG
@@ -181,10 +190,16 @@ struct AssistentView: View {
                 try? await Task.sleep(for: .milliseconds(100))
                 // Wer in dieser Zeit selbst rollt, wird nicht mehr bewegt.
                 guard !Task.isCancelled, let target = scrollTarget, scrolling.roll(turn) else { return }
+                // Eine Fehlerkarte ist meist schon ganz zu sehen. Eine Animation ohne Weg endet nicht.
+                let move = target.anchor == nil ? .jump : target.place.move(isFirstQuestion: lastQuestion?.id == talk.messages.first?.id, isAtTop: isAtTop)
                 #if DEBUG
-                RollZaehler.shared.rolled = scrolling.count
+                if move != .stay { RollZaehler.shared.roll("\(move) \(target.place)") }
                 #endif
-                withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(target.id, anchor: target.anchor) }
+                switch move {
+                case .stay: break
+                case .jump: reader.scrollTo(target.id, anchor: target.anchor)
+                case .glide: withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(target.id, anchor: target.anchor) }
+                }
                 try? await Task.sleep(for: .seconds(1))
                 if !Task.isCancelled { scrolling.settle(turn) }
             }
@@ -226,7 +241,7 @@ struct AssistentView: View {
         let reply = last.flatMap { $0.role == .coach && !$0.calls.isEmpty ? $0 : nil }
         let help = failed ? failureHeight : reply.flatMap { heights[$0.id] }
         switch ChatScroll.target(visible: Double(visibleHeight), question: Double(heights[question.id] ?? 0), help: help.map(Double.init), gaps: Double(Theme.Space.xl + Theme.Space.l)) {
-        case .question: return Rollziel(id: question.id)
+        case .question: return Rollziel(id: question.id, place: .question)
         case .help: return Rollziel(id: failed ? Self.failureID : reply?.id ?? question.id)
         }
     }
@@ -297,6 +312,8 @@ struct AssistentView: View {
 
 private struct Rollziel {
     let id: UUID
+    /// Alles außer der Frage zählt als Hilfe.
+    var place = ChatScroll.help
     /// `nil` rollt nur so weit, bis alles zu sehen ist.
     var anchor: UnitPoint? = .top
 }
@@ -509,7 +526,7 @@ private struct Lesezeile: View {
             Button { withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { isOpen.toggle() } } label: {
                 HStack(spacing: Theme.Space.s) {
                     Image(systemName: activity.isFailed ? "exclamationmark.circle" : "checkmark.circle").foregroundStyle(activity.isFailed ? Theme.attention : Theme.textFaint).accessibilityHidden(true)
-                    Text(activity.title).foregroundStyle(Theme.textSoft)
+                    Text(activity.title).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                     Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(Theme.textFaint).rotationEffect(.degrees(isOpen ? 180 : 0)).accessibilityHidden(true)
                 }
                 .font(.footnote)
@@ -521,7 +538,7 @@ private struct Lesezeile: View {
                     ForEach(activity.lines.indices, id: \.self) { index in
                         VStack(alignment: .leading, spacing: 1) {
                             if let title = activity.lines[index].title { Text(title).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text) }
-                            Text(activity.lines[index].text).font(.footnote).foregroundStyle(Theme.textSoft)
+                            Text(activity.lines[index].text).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                         }
                         .accessibilityElement(children: .combine)
                     }

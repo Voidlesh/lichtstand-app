@@ -77,6 +77,31 @@ struct Bediener {
         XCTFail("„\(text)“ erscheint nicht", file: file, line: line)
     }
 
+    /// Das Gespräch muss zur Ruhe kommen. Braucht `-rollzaehler`; der Bericht steht auch bei Erfolg im Protokoll.
+    func expectCalm(_ moment: String, file: StaticString = #filePath, line: UInt = #line) {
+        let counter = app.descendants(matching: .any)["rollzaehler"]
+        XCTAssertTrue(counter.waitForExistence(timeout: 8), "Der Rollzähler fehlt", file: file, line: line)
+        func read(_ when: String) -> (values: [String: Int], text: String) {
+            let text = counter.label
+            XCTContext.runActivity(named: "Rollen \(moment), \(when): \(text)") { _ in }
+            let pairs = text.split(separator: " ").compactMap { part -> (String, Int)? in
+                let sides = part.split(separator: "=")
+                return sides.count == 2 ? Int(sides[1]).map { (String(sides[0]), $0) } : nil
+            }
+            return (Dictionary(pairs) { first, _ in first }, text)
+        }
+        let first = read("zuerst")
+        Thread.sleep(forTimeInterval: 3)
+        let second = read("3 s später")
+        XCTAssertTrue(second.text.contains("phase=idle"), "Das Gespräch rollt \(moment) immer noch: \(second.text)", file: file, line: line)
+        XCTAssertTrue((0..<10).contains(second.values["gerollt"] ?? .max), "Das Gespräch rollt \(moment) zu oft: \(second.text)", file: file, line: line)
+        // In Ruhe wird nichts mehr vermessen oder gezeichnet, höchstens noch ein Nachzügler.
+        for part in second.values.keys.sorted() where part != "gerollt" {
+            let more = second.values[part, default: 0] - first.values[part, default: 0]
+            XCTAssertTrue(more <= 3, "\(part) wächst \(moment) in Ruhe um \(more): \(second.text)", file: file, line: line)
+        }
+    }
+
     /// Eigene Knöpfe, die kleiner als 44 × 44 Punkt sind. Bedienelemente von iOS legen ihre Trefferfläche selbst fest.
     func smallTargets() -> [String] {
         guard let root = try? app.snapshot() else { return [] }

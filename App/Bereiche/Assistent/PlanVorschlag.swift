@@ -20,7 +20,7 @@ struct PlanVorschlag: View {
             HStack(alignment: .top, spacing: Theme.Space.m) {
                 Aktionssymbol(record: record)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title(review, preview)).font(.headline).foregroundStyle(Theme.text)
+                    Text(title(review, preview)).font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                     Text("Vorschlag: \(record.authorName), \(TagebuchDatum.inSentence(DayKey(record.date))), \(Format.time(record.date)) Uhr").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -81,7 +81,7 @@ struct PlanVorschlag: View {
                 Image(systemName: isOn ? "checkmark.circle.fill" : isBlocked ? "minus.circle" : "circle").font(.title3)
                     .foregroundStyle(isOn ? Theme.accent : Theme.textFaint)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(change.shown.replacingOccurrences(of: " →", with: "\u{00A0}→")).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft)
+                    Text(change.shown.replacingOccurrences(of: " →", with: "\u{00A0}→")).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                     if isBlocked { Text("Inzwischen von dir geändert. Deine Fassung bleibt.").font(.footnote.weight(.medium)).foregroundStyle(Theme.attention) }
                     else if isOn, let issue = change.issue { Text(issue.userText).font(.footnote).foregroundStyle(Theme.attention) }
                 }
@@ -95,7 +95,7 @@ struct PlanVorschlag: View {
     }
 
     private func hint(_ text: String) -> some View {
-        Label { Text(text).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }.font(.subheadline)
+        Label { Text(text).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }.font(.subheadline)
     }
 
     private func accept(_ left: Set<Int>, asDraft: Bool = false) {

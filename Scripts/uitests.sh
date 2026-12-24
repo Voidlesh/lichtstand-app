@@ -23,13 +23,15 @@ for test in json.load(open('roh/manifest.json')):
 PY
 }
 result=0; : > uitests.log; start=$(mktemp)
+# Jedes Ergebnis steht sofort im Protokoll: Bricht die Zeitgrenze den Lauf ab, sind die fertigen trotzdem zu sehen.
+live() { tee -a uitests.log | { grep --line-buffered -oE "Test Case .*(passed|failed) \(.*" || true; }; }
 for n in "${!runs[@]}"; do
   [ "$n" -gt 0 ] && xcrun simctl shutdown "$phone" && xcrun simctl erase "$phone"
   xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
   xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
   rm -rf ergebnis.xcresult roh
   xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctestrun | head -1)" -destination "id=$phone" \
-    ${runs[$n]} -resultBundlePath ergebnis.xcresult >> uitests.log 2>&1 || result=1
+    ${runs[$n]} -resultBundlePath ergebnis.xcresult 2>&1 | live || result=1
   export_pictures
 done
 # Zyklus-, Labor-, Änderungs- und Gesprächsseiten und der Notrufhinweis zusätzlich auf dem kleinsten vorhandenen iPhone.
@@ -58,11 +60,12 @@ print(next((d[n] for n in ('iPhone SE (3rd generation)','iPhone 16e','iPhone 17e
     rm -rf ergebnis.xcresult roh
     xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctestrun | head -1)" -destination "id=$phone" \
       "${pages[@]}" \
-      -resultBundlePath ergebnis.xcresult >> uitests.log 2>&1 || result=1
+      -resultBundlePath ergebnis.xcresult 2>&1 | live || result=1
     export_pictures klein-
   else echo "Kein kleines iPhone im Simulator, Bilder dafür fehlen"; fi
 fi
-grep -E "Test Case .*(passed|failed)|: error:" uitests.log | sed -E 's/^.*(UITests\/)/\1/' | sort -u
+grep -E "Test Case .*failed|: error:" uitests.log | sed -E 's/^.*(UITests\/)/\1/' | sort -u
+"$(dirname "$0")/ruhe.sh" uitests.log
 ls "$out" | wc -l
 # Bei Rot die Ursache ins Protokoll holen. Das Protokoll ist öffentlich, deshalb ohne Rechner- und Nutzernamen.
 if [ $result -ne 0 ]; then

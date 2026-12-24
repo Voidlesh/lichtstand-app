@@ -51,9 +51,12 @@ final class KIServerTests: XCTestCase {
 
     func testVerbindungLoeschen() {
         var user = open("coach", "text")
+        // Das Kontingent kommt nach und schiebt den Knopf nach unten.
+        user.expect("dieser Woche genutzt"); user.settle()
         user.tap("Verbindung zum Server löschen"); user.app.buttons["Löschen"].firstMatch.tap(); user.settle()
         XCTAssertFalse(user.element("Verbindung zu Claude").exists, "Die Verbindung steht noch da")
         user = open("coach", "loeschenOffline")
+        user.expect("Verbindung zu Claude"); user.settle()
         user.tap("Verbindung zum Server löschen"); user.app.buttons["Löschen"].firstMatch.tap()
         user.expect("Die Verbindung besteht noch"); user.settle()
         user.photograph("coach-loeschen-offline", pages: 2, in: self)
@@ -184,10 +187,13 @@ final class KIServerTests: XCTestCase {
         let cases = [("ablehnung", "beantwortet diese Frage nicht"), ("abgeschnitten", "bricht hier ab"), ("schema", "keine brauchbare Antwort"), ("kontingent", "aufgebraucht"),
                      ("pause", "macht gerade Pause"), ("veraltet", "aktualisiere Lichtstand"), ("gesperrt", "Zugang ist gesperrt")]
         for (fall, sentence) in cases {
-            let user = open("assistent", fall)
+            let counts = fall == "kontingent"
+            let user = open("assistent", fall, more: counts ? ["-rollzaehler"] : [])
             ask(question, user); user.expect(sentence, timeout: 20); user.settle(); see(sentence, user)
             user.photograph("ki-fehler-\(fall)", in: self)
+            if counts { user.expectCalm("mit Fehlerkarte") }
             user.tap("Antwort ohne Claude"); user.settle()
+            if counts { user.expectCalm("mit zweiter Antwort") }
             XCTAssertFalse(user.element("Antwort ohne Claude").exists, "\(fall): Es kommt keine Antwort vom iPhone")
             if fall == "kontingent" { user.photograph("ki-ohne-claude", in: self) }
             if fall == "abgeschnitten" { XCTAssertFalse(user.element("300 ml Wasser eingetragen").exists, "Aus einer abgeschnittenen Antwort wurde etwas eingetragen") }
@@ -197,10 +203,11 @@ final class KIServerTests: XCTestCase {
     /// Der Server nimmt den Verlauf nicht mehr an: Ein neues Gespräch, die Frage steht wieder im Feld.
     func testNeuesGespraech() {
         for (fall, sentence) in [("zulang", "lang geworden"), ("verlauf", "nicht fortsetzen")] {
-            let user = open("assistent", fall)
+            let user = open("assistent", fall, more: ["-rollzaehler"])
             ask(question, user); user.expect("geh früher ins Bett", timeout: 20); user.settle()
             ask("Und morgen?", user); user.expect(sentence, timeout: 20); user.settle(); see(sentence, user)
             user.photograph("ki-fehler-\(fall)", in: self)
+            user.expectCalm("mit Fehlerkarte unter der zweiten Frage, \(fall)")
             let buttons = user.app.buttons.matching(identifier: "Neues Gespräch").allElementsBoundByIndex
             buttons.max { $0.frame.minY < $1.frame.minY }?.tap(); user.settle()
             XCTAssertEqual(field(user).value as? String, "Und morgen?", "Im Feld steht nicht genau die Frage")
