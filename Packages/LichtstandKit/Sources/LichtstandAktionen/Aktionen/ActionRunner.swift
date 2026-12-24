@@ -36,7 +36,9 @@ public protocol ActionHost: AnyObject {
 public final class ActionRunner {
     public enum Answer: Equatable, Sendable {
         /// Die Antwort an die KI steht in `reply`.
-        case done(ChangeRecord), waiting(ChangeRecord), failed(String)
+        case done(ChangeRecord), waiting(ChangeRecord)
+        /// Ein Satz für Menschen.
+        case failed(String)
         /// Rückgängig: Der Nutzer hat danach selbst etwas geändert, erst fragen.
         case changedSince
     }
@@ -56,7 +58,7 @@ public final class ActionRunner {
             var record = ChangeRecord(id: callID, date: host.clock, source: source, actionID: id, summary: "", state: .running, arguments: arguments)
             let channel: ActionSpec.Channel = if case .connection = source { .mcp } else { .assistant }
             switch ActionEngine.plan(id, arguments, channel: channel, in: host.editContext(for: callID, from: source)) {
-            case .failure(let failure): return .failed(failure.text)
+            case .failure(let failure): return .failed(failure.userText)
             case .success(let outcome):
                 record.target = outcome.target; record.reply = outcome.reply
                 if !outcome.needsConfirmation {
@@ -143,7 +145,7 @@ public final class ActionRunner {
     /// Eine Rücknahme rechnet hier mit dem ganzen Stand: Ihr Ziel steht fest, und eine KI bekommt davon nichts zu sehen.
     private func plan(_ record: ChangeRecord, skipping: Set<Int> = []) -> Result<ActionOutcome, ActionFailure> {
         if let target = record.target {
-            guard let original = change(target) else { return .failure(.notFound("Diese Änderung gibt es nicht mehr.")) }
+            guard let original = change(target) else { return .failure(.notFound(.both("Diese Änderung gibt es nicht mehr."))) }
             return ActionEngine.undoing(original, in: UndoContext(data: host.editable, completed: host.allCompletedUnits, now: host.clock))
         }
         let channel: ActionSpec.Channel = if case .connection = record.source { .mcp } else { .assistant }
@@ -159,7 +161,7 @@ public final class ActionRunner {
         // Während des Sicherns kann der Nutzer weiter ändern. Dann gilt der neue Stand, also noch einmal rechnen.
         for _ in 0..<3 {
             switch plan(record, skipping: skipping) {
-            case .failure(let failure): discard(record.id, restoring: earlier); return .failed(failure.text)
+            case .failure(let failure): discard(record.id, restoring: earlier); return .failed(failure.userText)
             case .success(let outcome):
                 guard isConfirmed || !outcome.needsConfirmation else { discard(record.id, restoring: earlier); return .changedSince }
                 record.summary = outcome.summary; record.edits = outcome.edits

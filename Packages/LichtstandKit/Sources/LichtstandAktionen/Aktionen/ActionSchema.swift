@@ -1,21 +1,31 @@
 import Foundation
 import LichtstandKit
 
+/// Grund einer Ablehnung in zwei Fassungen. Die für die KI nennt Felder und Kennungen, die App bekommt nur die für Menschen zu sehen.
+public struct Reason: Equatable, Sendable {
+    let model: String
+    public let user: String
+    init(_ model: String, user: String) { self.model = model; self.user = user }
+    /// Ein Satz ohne Feldnamen und Kennungen, der für beide passt.
+    static func both(_ text: String) -> Reason { Reason(text, user: text) }
+}
+
 public enum ActionFailure: Error, Equatable, Sendable {
-    case unknown, invalid(String), notShared, notFound(String), conflict(String), tooOld
+    case unknown, invalid(Reason), notShared, notFound(Reason), conflict(Reason), tooOld
     /// Die eigene Antwort passt nicht zu ihrer Form. Der Server ließe sie nicht durch, und das Gespräch hinge fest.
     case broken
 
-    /// Ein Satz für den Nutzer oder das Modell.
-    public var text: String {
+    private var reason: Reason {
         switch self {
-        case .unknown: "Diese Aktion gibt es nicht."
-        case .invalid(let text), .notFound(let text), .conflict(let text): text
-        case .notShared: "Dieser Bereich ist nicht freigegeben."
-        case .tooOld: "Das ist länger als \(ChangeRecord.undoDays) Tage her und lässt sich nicht mehr zurücknehmen."
-        case .broken: "Diese Werte lassen sich gerade nicht lesen."
+        case .unknown: .both("Diese Aktion gibt es nicht.")
+        case .invalid(let reason), .notFound(let reason), .conflict(let reason): reason
+        case .notShared: .both("Dieser Bereich ist nicht freigegeben.")
+        case .tooOld: .both("Das ist länger als \(ChangeRecord.undoDays) Tage her und lässt sich nicht mehr zurücknehmen.")
+        case .broken: .both("Diese Werte lassen sich gerade nicht lesen.")
         }
     }
+    /// Ein Satz für Menschen. Die KI bekommt `reply`.
+    public var userText: String { reason.user }
     /// Kurze Kennung für die Antwort an ein Modell.
     public var code: String {
         switch self {
@@ -29,10 +39,10 @@ public enum ActionFailure: Error, Equatable, Sendable {
         }
     }
     /// Antwort an das Modell, wenn eine Aktion nicht ging.
-    public var reply: JSONValue { ["error": .string(code), "message": .string(Format.outgoing(text, max: Self.longestText) ?? code)] }
+    public var reply: JSONValue { ["error": .string(code), "message": .string(Format.outgoing(reason.model, max: Self.longestText) ?? code)] }
     static let longestText = 600
     static let form: ActionSchema = {
-        let all: [ActionFailure] = [.unknown, .invalid(""), .notShared, .notFound(""), .conflict(""), .tooOld, .broken]
+        let all: [ActionFailure] = [.unknown, .invalid(.both("")), .notShared, .notFound(.both("")), .conflict(.both("")), .tooOld, .broken]
         return .object([.init("error", .choice(all.map(\.code))), .init("message", .text(max: longestText))])
     }()
 }
@@ -63,48 +73,51 @@ public indirect enum ActionSchema: Sendable, Equatable {
 
     /// Sagt genau, welches Feld falsch ist und was dort stehen darf.
     public func check(_ value: JSONValue, at path: String = "") throws {
-        func fail(_ expected: String) -> ActionFailure { .invalid("\(path.isEmpty ? "Die Argumente" : "Feld \(path)"): erwartet \(expected).") }
+        func fail(_ expected: String, _ user: String) -> ActionFailure {
+            .invalid(.init("\(path.isEmpty ? "Die Argumente" : "Feld \(path)"): erwartet \(expected).", user: "\(FieldName.german(path)): \(user)."))
+        }
         switch self {
         case .text(let limit):
-            guard let text = value.text else { throw fail("Text") }
-            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw fail("Text, nicht leer") }
-            guard limit.map({ text.unicodeScalars.count <= $0 }) ?? true else { throw fail("höchstens \(limit ?? 0) Zeichen, sind \(text.unicodeScalars.count)") }
-            guard !text.unicodeScalars.contains(where: Self.isControl) else { throw fail("Text ohne Steuerzeichen und Zeilenumbrüche") }
-        case .id(let form): guard let text = value.text, form.fits(text) else { throw fail(form.expected) }
+            guard let text = value.text else { throw fail("Text", "Hier fehlt ein Text") }
+            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw fail("Text, nicht leer", "Hier fehlt ein Text") }
+            guard limit.map({ text.unicodeScalars.count <= $0 }) ?? true else { throw fail("höchstens \(limit ?? 0) Zeichen, sind \(text.unicodeScalars.count)", "höchstens \(limit ?? 0) Zeichen") }
+            guard !text.unicodeScalars.contains(where: Self.isControl) else { throw fail("Text ohne Steuerzeichen und Zeilenumbrüche", "Zeilenumbrüche und unsichtbare Zeichen gehen hier nicht") }
+        case .id(let form): guard let text = value.text, form.fits(text) else { throw fail(form.expected, "nicht gefunden") }
         case .choice(let allowed):
-            guard let text = value.text, allowed.contains(text) else { throw fail("eines von \(allowed.joined(separator: ", "))") }
-        case .date: guard value.text.flatMap(DayKey.init(isoText:)) != nil else { throw fail("ein Datum als JJJJ-MM-TT") }
-        case .time: guard value.text.flatMap(ClockTime.init) != nil else { throw fail("eine Uhrzeit als HH:MM") }
-        case .boolean: guard value.flag != nil else { throw fail("true oder false") }
+            guard let text = value.text, allowed.contains(text) else { throw fail("eines von \(allowed.joined(separator: ", "))", "Diese Auswahl gibt es nicht") }
+        case .date: guard value.text.flatMap(DayKey.init(isoText:)) != nil else { throw fail("ein Datum als JJJJ-MM-TT", "Das ist kein gültiger Tag") }
+        case .time: guard value.text.flatMap(ClockTime.init) != nil else { throw fail("eine Uhrzeit als HH:MM", "Das ist keine gültige Uhrzeit") }
+        case .boolean: guard value.flag != nil else { throw fail("true oder false", "Hier geht nur Ja oder Nein") }
         case .number(let low, let high):
-            guard let number = value.double, number.isFinite else { throw fail("eine Zahl") }
-            guard number >= low ?? number, number <= high ?? number else { throw fail(Self.range(low, high) + ", ist \(Format.number(number))") }
+            guard let number = value.double, number.isFinite else { throw fail("eine Zahl", "Hier fehlt eine Zahl") }
+            guard number >= low ?? number, number <= high ?? number else { throw fail(Self.range(low, high) + ", ist \(Format.number(number))", Self.range(low, high)) }
         case .integer(let low, let high):
-            guard let number = value.int else { throw fail("eine ganze Zahl") }
-            guard number >= low ?? number, number <= high ?? number else { throw fail(Self.range(low.map(Double.init), high.map(Double.init)) + ", ist \(number)") }
+            guard let number = value.int else { throw fail("eine ganze Zahl", "Hier fehlt eine ganze Zahl") }
+            let range = Self.range(low.map(Double.init), high.map(Double.init))
+            guard number >= low ?? number, number <= high ?? number else { throw fail(range + ", ist \(number)", range) }
         case .list(let item, let low, let high):
-            guard let items = value.items else { throw fail("eine Liste") }
-            guard items.count >= low else { throw fail("mindestens \(low) \(low == 1 ? "Eintrag" : "Einträge")") }
-            guard items.count <= high ?? items.count else { throw fail("höchstens \(high ?? 0) Einträge, sind \(items.count)") }
+            guard let items = value.items else { throw fail("eine Liste", "Hier fehlen Einträge") }
+            guard items.count >= low else { let least = "mindestens \(low) \(low == 1 ? "Eintrag" : "Einträge")"; throw fail(least, least) }
+            guard items.count <= high ?? items.count else { throw fail("höchstens \(high ?? 0) Einträge, sind \(items.count)", "höchstens \(high ?? 0) Einträge") }
             for (index, element) in items.enumerated() { try item.check(element, at: "\(path)[\(index)]") }
         case .object(let fields): try Self.check(value, fields: fields, at: path, fail: fail)
         case .oneOf(let key, let variants):
             guard let kind = value[key]?.text, let variant = variants.first(where: { $0.name == kind }) else {
-                throw ActionFailure.invalid("Feld \(Self.join(path, key)): erwartet eines von \(variants.map(\.name).joined(separator: ", ")).")
+                throw ActionFailure.invalid(.init("Feld \(Self.join(path, key)): erwartet eines von \(variants.map(\.name).joined(separator: ", ")).", user: "Diese Art der Änderung gibt es nicht."))
             }
             try Self.check(value, fields: [Field(key, .choice([kind]))] + variant.fields, at: path, fail: fail)
         case .nullable(let schema): if value != .null { try schema.check(value, at: path) }
         }
     }
 
-    private static func check(_ value: JSONValue, fields: [Field], at path: String, fail: (String) -> ActionFailure) throws {
-        guard let given = value.fields else { throw fail("ein Objekt") }
+    private static func check(_ value: JSONValue, fields: [Field], at path: String, fail: (String, String) -> ActionFailure) throws {
+        guard let given = value.fields else { throw fail("ein Objekt", "Hier fehlen Angaben") }
         if let extra = given.keys.sorted().first(where: { name in !fields.contains { $0.name == name } }) {
-            throw ActionFailure.invalid("Feld \(join(path, extra)) gibt es nicht. Möglich: \(fields.map(\.name).joined(separator: ", ")).")
+            throw ActionFailure.invalid(.init("Feld \(join(path, extra)) gibt es nicht. Möglich: \(fields.map(\.name).joined(separator: ", ")).", user: "Eine der Angaben kennt Lichtstand nicht."))
         }
         for field in fields {
             guard let value = given[field.name] else {
-                if field.isRequired { throw ActionFailure.invalid("Feld \(join(path, field.name)) fehlt.") }
+                if field.isRequired { throw ActionFailure.invalid(.init("Feld \(join(path, field.name)) fehlt.", user: "\(FieldName.german(field.name)): Die Angabe fehlt.")) }
                 continue
             }
             try field.schema.check(value, at: join(path, field.name))

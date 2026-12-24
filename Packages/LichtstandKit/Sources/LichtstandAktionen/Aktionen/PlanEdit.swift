@@ -59,7 +59,7 @@ enum PlanEditor {
                     changed.routineID = try routine.text.map { try self.routine($0) }
                     parts.append(changed.routineID.flatMap { id in context.data.routines.first { $0.id == id }?.name }.map { "Routine „\($0)“" } ?? "ohne Routine")
                 }
-                guard !parts.isEmpty else { throw ActionFailure.invalid("update braucht title, minutes, kind oder routine_id.") }
+                guard !parts.isEmpty else { throw ActionFailure.invalid(.init("update braucht title, minutes, kind oder routine_id.", user: "Es fehlt, was sich an der Einheit ändern soll.")) }
                 plan.weeks[found.week][found.index] = changed
                 return "\(found.unit.title), \(place(found.week + 1, found.unit.weekday)): \(parts.joined(separator: ", "))"
             case "add":
@@ -73,22 +73,22 @@ enum PlanEditor {
                 plan.weeks[found.week].remove(at: found.index)
                 return "Entfällt: \(found.unit.title), \(place(found.week + 1, found.unit.weekday))"
             case "rename":
-                guard edit["name"] != nil || edit["goal"] != nil else { throw ActionFailure.invalid("rename braucht name oder goal.") }
+                guard edit["name"] != nil || edit["goal"] != nil else { throw ActionFailure.invalid(.init("rename braucht name oder goal.", user: "Der neue Name fehlt.")) }
                 var parts: [String] = []
                 if let name = edit["name"]?.text { parts.append("Name: „\(name)“"); plan.name = name }
                 if let goal = edit["goal"]?.text { parts.append("Ziel: „\(goal)“"); plan.goal = goal }
                 return parts.joined(separator: ", ")
             case "add_week":
-                guard plan.weeks.count < PlanLimits.weeks else { throw ActionFailure.invalid("Ein Plan hat höchstens \(PlanLimits.weeks) Wochen.") }
+                guard plan.weeks.count < PlanLimits.weeks else { throw ActionFailure.invalid(.both("Ein Plan hat höchstens \(PlanLimits.weeks) Wochen.")) }
                 plan.weeks.append([])
                 return "Woche \(plan.weeks.count) kommt dazu"
             case "remove_week":
                 try requireOpen(week)
-                guard plan.weeks.count > 1 else { throw ActionFailure.invalid("Die letzte Woche eines Plans bleibt.") }
-                guard !plan.weeks[week - 1].contains(where: isDone) else { throw ActionFailure.invalid("Woche \(week) enthält erledigte Einheiten und bleibt.") }
+                guard plan.weeks.count > 1 else { throw ActionFailure.invalid(.both("Die letzte Woche eines Plans bleibt.")) }
+                guard !plan.weeks[week - 1].contains(where: isDone) else { throw ActionFailure.invalid(.both("Woche \(week) enthält erledigte Einheiten und bleibt.")) }
                 let count = plan.weeks.remove(at: week - 1).count
                 return "Woche \(week) entfällt" + (count == 0 ? "" : count == 1 ? " mit 1 Einheit" : " mit \(count) Einheiten")
-            default: throw ActionFailure.invalid("Unbekannte Änderung.")
+            default: throw ActionFailure.invalid(.both("Unbekannte Änderung."))
             }
         }
 
@@ -99,11 +99,11 @@ enum PlanEditor {
             let id = try ShortID.find(text, among: original.trainingUnits.map(\.id), what: "Eine Einheit")
             guard let before = original.weeks.enumerated().lazy.compactMap({ week, units in units.first { $0.id == id }.map { (week, $0) } }).first,
                   let week = plan.weeks.firstIndex(where: { $0.contains { $0.id == id } }), let index = plan.weeks[week].firstIndex(where: { $0.id == id })
-            else { throw ActionFailure.notFound("Die Einheit \(text) ist in dieser Liste schon entfernt.") }
-            guard !isDone(before.1) else { throw ActionFailure.invalid("„\(before.1.title)“ ist schon erledigt und bleibt, wie sie ist.") }
-            guard !isPast(before.0 + 1, in: original) else { throw ActionFailure.invalid("Woche \(before.0 + 1) ist vorbei und bleibt, wie sie ist.") }
+            else { throw ActionFailure.notFound(.init("Die Einheit \(text) ist in dieser Liste schon entfernt.", user: "Diese Einheit ist schon entfernt.")) }
+            guard !isDone(before.1) else { throw ActionFailure.invalid(.both("„\(before.1.title)“ ist schon erledigt und bleibt, wie sie ist.")) }
+            guard !isPast(before.0 + 1, in: original) else { throw ActionFailure.invalid(.both("Woche \(before.0 + 1) ist vorbei und bleibt, wie sie ist.")) }
             guard edit["revision"]?.text?.lowercased() == before.1.revision(week: before.0 + 1) else {
-                throw ActionFailure.conflict("„\(before.1.title)“ (\(text)) wurde inzwischen geändert. Lies den Plan neu.")
+                throw ActionFailure.conflict(.init("„\(before.1.title)“ (\(text)) wurde inzwischen geändert. Lies den Plan neu.", user: "„\(before.1.title)“ wurde inzwischen geändert."))
             }
             return (week, index, plan.weeks[week][index])
         }
@@ -111,11 +111,11 @@ enum PlanEditor {
         private func routine(_ text: String) throws -> UUID { try PlanBuilder.routine(text, in: context) }
 
         private func requireOpen(_ week: Int) throws {
-            guard plan.weeks.indices.contains(week - 1) else { throw ActionFailure.invalid("Woche \(week) gibt es nicht, der Plan hat \(plan.weeks.count).") }
-            guard !isPast(week, in: plan) else { throw ActionFailure.invalid("Woche \(week) ist vorbei und bleibt, wie sie ist.") }
+            guard plan.weeks.indices.contains(week - 1) else { throw ActionFailure.invalid(.both("Woche \(week) gibt es nicht, der Plan hat \(plan.weeks.count).")) }
+            guard !isPast(week, in: plan) else { throw ActionFailure.invalid(.both("Woche \(week) ist vorbei und bleibt, wie sie ist.")) }
         }
         private func checkRoom(_ week: Int) throws {
-            guard plan.weeks[week - 1].count <= PlanLimits.unitsPerWeek else { throw ActionFailure.invalid("Woche \(week) hätte mehr als \(PlanLimits.unitsPerWeek) Einheiten.") }
+            guard plan.weeks[week - 1].count <= PlanLimits.unitsPerWeek else { throw ActionFailure.invalid(.both("Woche \(week) hätte mehr als \(PlanLimits.unitsPerWeek) Einheiten.")) }
         }
 
         /// Ein laufender Plan richtet sich nach dem Kalender, ein angehaltener danach, wo es weitergeht. Ein Entwurf hat noch keine Vergangenheit.
@@ -156,24 +156,24 @@ extension ActionFailure {
 enum PlanBuilder {
     static func unit(_ value: JSONValue, id: UUID, in context: EditContext) throws -> PlannedWorkout {
         guard let title = value["title"]?.text, let kind = value["kind"]?.text.flatMap(WorkoutKind.init), let minutes = value["minutes"]?.int,
-              let weekday = value["weekday"]?.int else { throw ActionFailure.invalid("Der Einheit fehlen Angaben.") }
+              let weekday = value["weekday"]?.int else { throw ActionFailure.invalid(.both("Der Einheit fehlen Angaben.")) }
         return PlannedWorkout(id: id, weekday: weekday, title: title, kind: kind, routineID: try value["routine_id"]?.text.map { try routine($0, in: context) }, targetMinutes: minutes)
     }
 
     static func routine(_ text: String, in context: EditContext) throws -> UUID { try ShortID.find(text, among: context.data.routines.map(\.id), what: "Eine Routine") }
 
     static func plan(_ arguments: JSONValue, in context: EditContext) throws -> TrainingPlan {
-        guard let start = arguments["start"]?.text.flatMap(DayKey.init(isoText:)), let name = arguments["name"]?.text else { throw ActionFailure.invalid("name und start fehlen.") }
-        guard start.weekday == 1 else { throw ActionFailure.invalid("Feld start: \(start) ist kein Montag, der Montag davor ist \(start.monday).") }
-        guard start >= context.today.monday else { throw ActionFailure.invalid("Feld start liegt in einer vergangenen Woche. Frühestens \(context.today.monday).") }
-        guard start.number - context.today.number <= 366 else { throw ActionFailure.invalid("Feld start liegt mehr als ein Jahr voraus.") }
+        guard let start = arguments["start"]?.text.flatMap(DayKey.init(isoText:)), let name = arguments["name"]?.text else { throw ActionFailure.invalid(.init("name und start fehlen.", user: "Name oder Beginn fehlt.")) }
+        guard start.weekday == 1 else { throw ActionFailure.invalid(.init("Feld start: \(start) ist kein Montag, der Montag davor ist \(start.monday).", user: "Ein Plan beginnt immer an einem Montag.")) }
+        guard start >= context.today.monday else { throw ActionFailure.invalid(.init("Feld start liegt in einer vergangenen Woche. Frühestens \(context.today.monday).", user: "Der Plan würde in einer vergangenen Woche beginnen.")) }
+        guard start.number - context.today.number <= 366 else { throw ActionFailure.invalid(.init("Feld start liegt mehr als ein Jahr voraus.", user: "Der Plan würde erst in mehr als einem Jahr beginnen.")) }
         let size = arguments.encoded().count
-        guard size <= PlanLimits.characters else { throw ActionFailure.invalid("Der Plan ist zu lang (\(size) Zeichen, höchstens \(PlanLimits.characters)). Fasse gleiche Wochen mit repeat zusammen.") }
+        guard size <= PlanLimits.characters else { throw ActionFailure.invalid(.init("Der Plan ist zu lang (\(size) Zeichen, höchstens \(PlanLimits.characters)). Fasse gleiche Wochen mit repeat zusammen.", user: "Der Plan ist zu lang.")) }
 
         let entries = arguments["weeks"]?.items ?? []
         let distinct = entries.reduce(0) { $0 + ($1["units"]?.items?.count ?? 0) }
         guard distinct <= PlanLimits.unitsPerCall else {
-            throw ActionFailure.invalid("Höchstens \(PlanLimits.unitsPerCall) verschiedene Einheiten, sind \(distinct). Fasse gleiche Wochen mit repeat zusammen.")
+            throw ActionFailure.invalid(.init("Höchstens \(PlanLimits.unitsPerCall) verschiedene Einheiten, sind \(distinct). Fasse gleiche Wochen mit repeat zusammen.", user: "Höchstens \(PlanLimits.unitsPerCall) verschiedene Einheiten gehen, hier sind es \(distinct)."))
         }
         var weeks: [Int: [JSONValue]] = [:]
         for entry in entries {
@@ -182,14 +182,14 @@ enum PlanBuilder {
             while weeks[next] != nil { next += 1 }
             let more = (entry["repeat"]?.items ?? []).compactMap(\.int)
             for number in [next] + more.filter({ $0 != next }) {
-                guard number <= PlanLimits.weeks else { throw ActionFailure.invalid("Ein Plan hat höchstens \(PlanLimits.weeks) Wochen.") }
-                guard weeks[number] == nil else { throw ActionFailure.invalid("Woche \(number) ist doppelt belegt.") }
+                guard number <= PlanLimits.weeks else { throw ActionFailure.invalid(.both("Ein Plan hat höchstens \(PlanLimits.weeks) Wochen.")) }
+                guard weeks[number] == nil else { throw ActionFailure.invalid(.both("Woche \(number) ist doppelt belegt.")) }
                 weeks[number] = entry["units"]?.items ?? []
             }
         }
         let count = weeks.keys.max() ?? 0
-        if let gap = (1...max(count, 1)).first(where: { weeks[$0] == nil }) { throw ActionFailure.invalid("Woche \(gap) fehlt.") }
-        guard weeks.values.contains(where: { !$0.isEmpty }) else { throw ActionFailure.invalid("Der Plan enthält keine Einheit.") }
+        if let gap = (1...max(count, 1)).first(where: { weeks[$0] == nil }) { throw ActionFailure.invalid(.both("Woche \(gap) fehlt.")) }
+        guard weeks.values.contains(where: { !$0.isEmpty }) else { throw ActionFailure.invalid(.both("Der Plan enthält keine Einheit.")) }
         let built = try (1...count).map { week in
             try (weeks[week] ?? []).enumerated().map { index, value in try unit(value, id: Stable.id(context.changeID, "week-\(week)-\(index)"), in: context) }
         }

@@ -29,7 +29,7 @@ struct PlanVorschlag: View {
             case .success(let outcome):
                 if record.target != nil, outcome.needsConfirmation { hint("Du hast das danach selbst geändert. Beim Übernehmen geht das verloren.") }
                 ForEach(consequences(outcome), id: \.self) { Text($0).font(.subheadline).foregroundStyle(Theme.textSoft) }
-            case .failure(let failure): if review.map({ left.count < $0.changes.count }) ?? true { hint(failure.text) }
+            case .failure(let failure): if review.map({ left.count < $0.changes.count }) ?? true { hint(failure.userText) }
             }
             if let problem { hint(problem) }
             Button("Übernehmen") { accept(left) }.buttonStyle(.main).disabled(isBusy || preview.isFailure)
@@ -56,7 +56,7 @@ struct PlanVorschlag: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(change.text).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft)
                     if isBlocked { Text("Inzwischen von dir geändert").font(.footnote.weight(.medium)).foregroundStyle(Theme.attention) }
-                    else if isOn, let issue = change.issue { Text(issue.text).font(.footnote).foregroundStyle(Theme.attention) }
+                    else if isOn, let issue = change.issue { Text(issue.userText).font(.footnote).foregroundStyle(Theme.attention) }
                 }
                 .multilineTextAlignment(.leading).padding(.top, 2)
                 Spacer(minLength: 0)
