@@ -1,6 +1,5 @@
 {
   "as_of" : "2026-06-17T19:00:00+02:00",
-  "guide" : "Fehlende Werte wurden nicht gemessen, sie sind nicht 0. Einheiten stehen im Feldnamen. Heute ist noch nicht vollständig. Einheiten ändern nur mit id und revision. weekday 1 ist Montag. done heißt erledigt.",
   "is_demo" : false,
   "overview" : {
     "active_plan" : "Kraft, Ausdauer, Fußball",
@@ -242,7 +241,7 @@
       "name" : "Ganzkörper B"
     }
   ],
-  "schema" : 1,
+  "schema" : 2,
   "strength" : {
     "exercises" : [
       {

@@ -19,6 +19,12 @@ public enum PrivateWords {
         words.contains { word in reportExact.contains(word) || report.contains { word.hasPrefix($0) } }
     }
 
+    /// Ob ein ganzer Satz etwas Geschütztes nennt. „Regel“ und „Tage“ zählen hier nicht, „an drei Tagen“ ist kein Hinweis.
+    public static func hide(text: String) -> Bool {
+        let words = QuestionTopic.words(text)
+        return mentionPeriod(words) || mentionReport(words) || words.contains { word in nameOnly.contains { word.hasPrefix($0) } }
+    }
+
     /// Ob ein Journal-Eintrag mit diesem Namen nie weitergegeben wird. Bei jeder Ausgabe neu fragen, Namen ändern sich.
     public static func hide(entryNamed name: String) -> Bool {
         let words = QuestionTopic.words(name)

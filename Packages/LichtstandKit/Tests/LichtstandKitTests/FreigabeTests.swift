@@ -272,7 +272,7 @@ import Testing
                     Issue.record("Geschützte Werte ändern das Gespräch: „\(old.dropFirst(at).prefix(160))“ wird „\(new.dropFirst(at).prefix(160))“")
                 }
             case .meal: // Kennt keine eigenen Daten, nur Beschreibung und Foto.
-                #expect(ServerCall.meal("Brot", photo: nil)?.content == ["kind": "meal", "contract": 1, "messages": [["role": "user", "content": [["type": "text", "text": "Schätze diese Mahlzeit: Brot"]]]]])
+                #expect(ServerCall.meal("Brot", photo: nil)?.content == ["kind": "meal", "contract": 3, "messages": [["role": "user", "content": [["type": "text", "text": "Schätze diese Mahlzeit: Brot"]]]]])
             case .account: #expect(ServerCall.account.content == nil && ServerCall.account.path == "/functions/v1/account")
             case .deleteAccount: #expect(ServerCall.deleteAccount.content == nil && ServerCall.deleteAccount.method == "DELETE")
             case .signUp: #expect(ServerCall.signUp(try #require(InviteCode("ABCDEFGH23"))).content == ["data": ["invite": "ABCDEFGH23"]])
@@ -358,6 +358,28 @@ import Testing
         for name in ["Sauna", "Regelmäßig gegessen", "Tagebuch", "Arbeit", "Schlafzyklus App", "Vitamin D", "Eisen", "Menschen getroffen"] { #expect(!PrivateWords.hide(entryNamed: name), "\(name)") }
     }
 
+    /// Fremder Text kann in keinem festen Feld stehen: Die Form lässt nur die Namen der App durch.
+    @Test func festeNamenStattFreitext() throws {
+        for (area, list) in [(ShareArea.body, "markers"), (.recovery, "days")] {
+            let good = AreaExport.data(area, in: world.read), first = try #require(good[list]?.items?.first)
+            let foreign: JSONValue = ["name": "Blutzucker nüchtern", "points": 128]
+            let bad = area == .body ? first.with("name", "Blutzucker nüchtern") : first.with("parts", [foreign])
+            #expect(throws: ActionFailure.self, "\(area)") { try AreaExport.form(area).check(good.with(list, [bad])) }
+        }
+        let training = AreaExport.data(.training, in: world.read), today = try #require(training["overview"])
+        #expect(throws: ActionFailure.self) { try AreaExport.form(.training).check(training.with("overview", today.with("phase", "Zyklustag 14"))) }
+    }
+
+    /// Das Ziel eines Plans ist eigener Text. Nennt es etwas Geschütztes, geht es nicht hinaus, der Plan schon.
+    @Test func planzielOhneGeschuetztes() throws {
+        for (goal, stays) in [("Locker an drei Tagen", true), ("Blutdruck senken", false), ("Training nach Zyklus", false)] {
+            var world = planWorld()
+            world.own.plans[0].goal = goal
+            let plan = try #require(AreaExport.data(.training, in: world.read)["plans"]?.items?.first { $0["name"] == "Laufplan" })
+            #expect((plan["goal"]?.text == goal) == stays, "\(goal)")
+        }
+    }
+
     // MARK: Werte
 
     @Test func fehlendesFehltUndNullBleibtNull() throws {
@@ -399,7 +421,7 @@ import Testing
             let data = AreaExport.data(area, in: world.read), bytes = data.encoded().count
             #expect(bytes < AreaExport.maximumBytes, "\(area): \(bytes) Byte")
             #expect(data["overview"] == overview["areas"]?[area.rawValue], "\(area)")
-            #expect(data["is_demo"] == false && data["as_of"] == "2026-06-17T19:00:00+02:00" && data["schema"] == 1)
+            #expect(data["is_demo"] == false && data["as_of"] == "2026-06-17T19:00:00+02:00" && data["schema"] == 2 && data["guide"] == nil)
         }
         #expect(AreaExport.data(.sleep, in: world.read)["days"]?.items?.count == 90)
         #expect(throws: ActionFailure.self) { try AreaExport.form(.sleep).check(AreaExport.data(.sleep, in: world.read).with("bloodPressure", 120)) }
@@ -421,7 +443,7 @@ import Testing
         let limit = journal.encoded().count * 2 / 3, short = AreaExport.fitted(journal.fields ?? [:], today: lastDay, limit: limit)
         let left = try #require(short["entries"]?.items)
         #expect(short.encoded().count <= limit && !left.isEmpty && left == Array(all.suffix(left.count)) && short["tags"] == journal["tags"])
-        #expect(short["guide"]?.text?.contains("Ältere Einträge fehlen") == true && journal["guide"]?.text?.contains("fehlen, weil") == false)
+        #expect(short["is_shortened"] == true && journal["is_shortened"] == nil)
 
         var world = planWorld()
         for weeks in 1...4 {
@@ -450,7 +472,7 @@ import Testing
 
     /// Je Fassung der Fingerabdruck von Katalog und Bereichen. Liegt eine Fassung auf `main`, bleibt ihre Zeile für immer:
     /// Dann braucht jede Änderung die nächste Nummer und eine neue Zeile. `Scripts/pruefe.sh` vergleicht zusätzlich mit `main`.
-    private static let fingerprints = [1: "2e6d883b"]
+    private static let fingerprints = [1: "2e6d883b", 3: "0261a0e1"]
     @Test func geaenderterVertragBrauchtEineNeueNummer() {
         let print = Stable.short(Contract.actions.string + Contract.areas.string)
         #expect(Self.fingerprints[ActionCatalog.contract] == print,

@@ -3,7 +3,7 @@ import LichtstandKit
 
 /// Inhalt eines freigegebenen Bereichs für die eigene KI. Benutzt dieselben lesenden Aktionen, es gibt keinen zweiten Weg zu den Werten.
 public enum AreaExport {
-    public static let schema = 1, days = 90, maximumBytes = 256 * 1024
+    public static let schema = 2, days = 90, maximumBytes = 256 * 1024
 
     /// `context.shared`: alle freigegebenen Bereiche. Einflüsse aus dem Journal stehen in `body` nur, wenn auch das Journal dabei ist.
     public static func data(_ area: ShareArea, in context: ReadContext) -> JSONValue {
@@ -30,7 +30,7 @@ public enum AreaExport {
             fields["strength"] = .object(read("get_strength"))
         }
         fields["schema"] = .number(Double(schema)); fields["as_of"] = .string(context.now.stamp(context.calendar)); fields["is_demo"] = .bool(context.isDemo)
-        fields["guide"] = .string(guide(area)); fields["today"] = .string(today.description)
+        fields["today"] = .string(today.description)
         fields["overview"] = ActionReader.overview(area, .mcp, context)
         return fitted(fields, today: today)
     }
@@ -40,7 +40,7 @@ public enum AreaExport {
         guard JSONValue.object(fields).encoded().count > limit else { return .object(fields) }
         var fields = fields
         // Ohne den Hinweis hieße eine Lücke „nicht gemessen“.
-        if let guide = fields["guide"]?.text { fields["guide"] = .string(guide + " Ältere Einträge fehlen, weil es sonst zu viel wäre.") }
+        fields["is_shortened"] = true
         func isTooBig() -> Bool { JSONValue.object(fields).encoded().count > limit }
         func drop(_ key: String, oldestBy date: String = "date", where mayGo: (JSONValue) -> Bool = { _ in true }) {
             guard let items = fields[key]?.items else { return }
@@ -58,21 +58,6 @@ public enum AreaExport {
         if isTooBig() { fields["strength"] = nil }
         for key in ["workouts", "entries", "days"] { drop(key) }
         return .object(fields)
-    }
-
-    static func guide(_ area: ShareArea) -> String {
-        let common = "Fehlende Werte wurden nicht gemessen, sie sind nicht 0. Einheiten stehen im Feldnamen. Heute ist noch nicht vollständig. "
-        switch area {
-        case .sleep: return common + "Eine Nacht zählt zu dem Tag, an dem man aufwacht. score 0 bis 100, höher ist besser. need_min ist der persönliche Bedarf, debt_min das gewichtete Defizit der letzten 14 Nächte."
-        case .recovery: return common + "score 0 bis 100, höher ist besser. parts sind die Bestandteile mit ihren Punkten."
-        case .load: return common + "score 0 bis 100 wächst über den Tag, target_low bis target_high ist das Tagesziel. form ist fitness minus fatigue."
-        case .stress: return common + "stress 0 bis 100, niedriger ist ruhiger. energy 0 bis 100, höher ist besser."
-        case .vitals: return common + "usual ist der persönliche übliche Bereich. Keine Diagnose daraus ableiten."
-        case .training: return common + "Einheiten ändern nur mit id und revision. weekday 1 ist Montag. done heißt erledigt."
-        case .nutrition: return common + "Ein Tag ohne kcal wurde nicht eingetragen, er heißt nicht gefastet. goals sind die Tagesziele."
-        case .journal: return common + "value: yes_no 1 oder 0, scale \(Format.range(ActionLimits.scale)), amount Menge. insights zeigen Unterschiede, keine Ursachen. not_shared zählt eigene, nicht freigegebene Einträge."
-        case .body: return common + "Eine Schätzung aus Alltag, Schlaf und Fitness, keine Untersuchung. years negativ macht jünger."
-        }
     }
 
     /// Form eines Bereichs, aus denselben Formen wie die Antworten. Unbekannte Felder sind nicht erlaubt.
@@ -96,8 +81,8 @@ public enum AreaExport {
         case .training: content = fields("get_workouts") + fields("get_plans") + [Field("strength", ActionResults.strength, isRequired: false)]
         }
         return .object([
-            Field("schema", .integer(min: schema, max: schema)), Field("as_of", .text(max: 40)), Field("is_demo", .boolean), Field("guide", .text(max: 600)),
-            Field("today", .date), Field("overview", ActionResults.overview(area)),
+            Field("schema", .integer(min: schema, max: schema)), Field("as_of", .text(max: 40)), Field("is_demo", .boolean),
+            Field("is_shortened", .boolean, isRequired: false, note: "true: Ältere Einträge fehlen, weil es sonst zu viel wäre"), Field("today", .date), Field("overview", ActionResults.overview(area)),
         ] + content)
     }
 }

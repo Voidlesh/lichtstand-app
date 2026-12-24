@@ -36,7 +36,6 @@
       "wake_time" : "06:57"
     }
   ],
-  "guide" : "Fehlende Werte wurden nicht gemessen, sie sind nicht 0. Einheiten stehen im Feldnamen. Heute ist noch nicht vollständig. Eine Nacht zählt zu dem Tag, an dem man aufwacht. score 0 bis 100, höher ist besser. need_min ist der persönliche Bedarf, debt_min das gewichtete Defizit der letzten 14 Nächte.",
   "is_demo" : false,
   "overview" : {
     "asleep_min" : 485,
@@ -55,6 +54,6 @@
     "score" : 94,
     "wake_time" : "06:57"
   },
-  "schema" : 1,
+  "schema" : 2,
   "today" : "2026-06-17"
 }

@@ -202,8 +202,15 @@
                       "additionalProperties" : false,
                       "properties" : {
                         "name" : {
-                          "maxLength" : 80,
-                          "minLength" : 1,
+                          "enum" : [
+                            "Variabilität (HRV)",
+                            "Puls im Schlaf",
+                            "Ruhepuls",
+                            "Schlaf",
+                            "Atemfrequenz",
+                            "Handgelenktemperatur",
+                            "Sauerstoffsättigung"
+                          ],
                           "type" : "string"
                         },
                         "points" : {
@@ -338,9 +345,14 @@
                     "type" : "string"
                   },
                   "phase" : {
-                    "description" : "building, maintaining, peaking, recovering, overreaching oder detraining",
-                    "maxLength" : 80,
-                    "minLength" : 1,
+                    "enum" : [
+                      "building",
+                      "maintaining",
+                      "peaking",
+                      "recovering",
+                      "overreaching",
+                      "detraining"
+                    ],
                     "type" : "string"
                   },
                   "units" : {
@@ -803,7 +815,7 @@
         ],
         "type" : "object"
       },
-      "summary" : "Schlaf je Nacht: Score, Dauer, Bedarf, Defizit, Phasen, Bettzeiten. Eine Nacht zählt zu dem Tag, an dem man aufwacht. Über 31 Tage kommen Wochenmittel.",
+      "summary" : "Schlaf je Nacht: Score, Dauer, Bedarf, Defizit, Phasen, Bettzeiten. Eine Nacht zählt zu dem Tag, an dem man aufwacht.",
       "title" : "Schlaf"
     },
     {
@@ -837,8 +849,15 @@
                     "additionalProperties" : false,
                     "properties" : {
                       "name" : {
-                        "maxLength" : 80,
-                        "minLength" : 1,
+                        "enum" : [
+                          "Variabilität (HRV)",
+                          "Puls im Schlaf",
+                          "Ruhepuls",
+                          "Schlaf",
+                          "Atemfrequenz",
+                          "Handgelenktemperatur",
+                          "Sauerstoffsättigung"
+                        ],
                         "type" : "string"
                       },
                       "points" : {
@@ -1511,8 +1530,20 @@
               "additionalProperties" : false,
               "properties" : {
                 "name" : {
-                  "maxLength" : 80,
-                  "minLength" : 1,
+                  "enum" : [
+                    "Schlafdauer",
+                    "Schlafregelmäßigkeit",
+                    "Schritte",
+                    "Moderate Bewegung",
+                    "Intensive Bewegung",
+                    "Krafttraining",
+                    "VO₂max",
+                    "Ruhepuls",
+                    "Körperfett",
+                    "Magermasse",
+                    "Alkohol",
+                    "Rauchen"
+                  ],
                   "type" : "string"
                 },
                 "target" : {
@@ -3890,7 +3921,7 @@
       "title" : "Änderung zurücknehmen"
     }
   ],
-  "contract" : 1,
+  "contract" : 3,
   "failure" : {
     "additionalProperties" : false,
     "properties" : {

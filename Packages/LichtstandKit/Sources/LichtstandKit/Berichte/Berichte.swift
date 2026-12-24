@@ -43,6 +43,11 @@ public struct TonightPlan: Codable, Sendable {
 }
 
 public struct RecoveryReport: Codable, Sendable {
+    /// Alle Namen der Bestandteile. Sie stehen als Aufzählung im Vertrag, ein neuer braucht dort die nächste Nummer.
+    public enum PartName: String, Sendable, CaseIterable {
+        case hrv = "Variabilität (HRV)", sleepingHeartRate = "Puls im Schlaf", restingHeartRate = "Ruhepuls", sleep = "Schlaf"
+        case respiration = "Atemfrequenz", temperature = "Handgelenktemperatur", oxygen = "Sauerstoffsättigung"
+    }
     public var score: Double, standing: Standing, headline: String
     public var parts: [ScorePart]
     /// 0…1: wie viel der Vergleichsbasis vorhanden ist (volle Basis = 1).
@@ -123,7 +128,7 @@ public struct VitalReport: Codable, Sendable, Identifiable {
 }
 
 public struct TrainingStatusReport: Codable, Sendable {
-    public enum Phase: String, Codable, Sendable { case building, maintaining, peaking, recovering, overreaching, detraining }
+    public enum Phase: String, Codable, Sendable, CaseIterable { case building, maintaining, peaking, recovering, overreaching, detraining }
     public var fitness: Double           // chronische Last, 42 Tage
     public var fatigue: Double           // akute Last, 7 Tage
     public var form: Double              // fitness − fatigue
@@ -137,6 +142,11 @@ public struct TrainingStatusReport: Codable, Sendable {
 public struct BioAgeReport: Codable, Sendable {
     public struct Marker: Codable, Sendable, Identifiable {
         public enum Group: String, Codable, Sendable, CaseIterable { case sleep, activity, fitness, body, habits }
+        /// Alle Namen, die es gibt. Sie stehen als Aufzählung im Vertrag, ein neuer braucht dort die nächste Nummer.
+        public enum Name: String, Sendable, CaseIterable {
+            case sleepDuration = "Schlafdauer", sleepRegularity = "Schlafregelmäßigkeit", steps = "Schritte", moderateMinutes = "Moderate Bewegung", vigorousMinutes = "Intensive Bewegung"
+            case strengthTraining = "Krafttraining", vo2Max = "VO₂max", restingHeartRate = "Ruhepuls", bodyFat = "Körperfett", leanMass = "Magermasse", alcohol = "Alkohol", smoking = "Rauchen"
+        }
         public var id: String, group: Group, name: String, valueText: String, targetText: String
         public var years: Double         // negativ = verjüngt
         public var isMeasured: Bool

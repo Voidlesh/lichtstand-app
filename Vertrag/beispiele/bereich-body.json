@@ -4,7 +4,6 @@
   "biological_age" : 33.2,
   "calculated_on" : "2026-06-15",
   "confidence_pct" : 100,
-  "guide" : "Fehlende Werte wurden nicht gemessen, sie sind nicht 0. Einheiten stehen im Feldnamen. Heute ist noch nicht vollständig. Eine Schätzung aus Alltag, Schlaf und Fitness, keine Untersuchung. years negativ macht jünger.",
   "is_demo" : false,
   "markers" : [
     {
@@ -25,7 +24,7 @@
     "age_years" : 38,
     "biological_age" : 33.2
   },
-  "schema" : 1,
+  "schema" : 2,
   "today" : "2026-06-17",
   "week_change_years" : 0.01
 }

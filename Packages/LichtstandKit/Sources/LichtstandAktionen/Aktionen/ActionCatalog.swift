@@ -28,7 +28,7 @@ public struct ActionSpec: Sendable, Identifiable {
 
 public enum ActionCatalog {
     /// Fassung des Vertrags mit dem Server. Jede Änderung am Katalog braucht die nächste Nummer.
-    public static let contract = 1
+    public static let contract = 3
     public static func find(_ id: String) -> ActionSpec? { all.first { $0.id == id } }
 
     /// Die Stelle, an der später entschieden wird, was ein Gerät benutzen darf. Heute ist alles frei.
@@ -74,7 +74,7 @@ public enum ActionCatalog {
         read("get_overview", "Übersicht von heute", .anyShared, nothing,
              "Heutige Werte aller freigegebenen Bereiche mit Trainingsplan für heute. Zuerst benutzen, wenn es um den Tag insgesamt geht. Fehlende Werte wurden nicht gemessen."),
         read("get_sleep", "Schlaf", .area(.sleep), period,
-             "Schlaf je Nacht: Score, Dauer, Bedarf, Defizit, Phasen, Bettzeiten. Eine Nacht zählt zu dem Tag, an dem man aufwacht. Über 31 Tage kommen Wochenmittel."),
+             "Schlaf je Nacht: Score, Dauer, Bedarf, Defizit, Phasen, Bettzeiten. Eine Nacht zählt zu dem Tag, an dem man aufwacht."),
         read("get_recovery", "Erholung", .area(.recovery), period, "Erholung je Tag: Score mit Bestandteilen, Herzfrequenzvariabilität, Ruhepuls."),
         read("get_load", "Belastung", .area(.load), period, "Belastung je Tag: Score und Ziel, Minuten je Pulszone, Schritte, aktive Kalorien, Fitness und Ermüdung."),
         read("get_stress", "Stress und Energie", .area(.stress), period, "Stress je Tag: Mittel, höchster Wert, Minuten je Stufe, dazu die Energie beim Aufwachen und zuletzt."),

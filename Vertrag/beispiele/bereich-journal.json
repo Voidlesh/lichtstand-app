@@ -12,7 +12,6 @@
       "value" : 3
     }
   ],
-  "guide" : "Fehlende Werte wurden nicht gemessen, sie sind nicht 0. Einheiten stehen im Feldnamen. Heute ist noch nicht vollständig. value: yes_no 1 oder 0, scale 1 bis 5, amount Menge. insights zeigen Unterschiede, keine Ursachen. not_shared zählt eigene, nicht freigegebene Einträge.",
   "insights" : [
     {
       "certainty_pct" : 99,
@@ -57,7 +56,7 @@
       }
     ]
   },
-  "schema" : 1,
+  "schema" : 2,
   "tags" : [
     {
       "id" : "mood",

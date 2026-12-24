@@ -66,7 +66,6 @@
       "score" : 74
     }
   ],
-  "guide" : "Fehlende Werte wurden nicht gemessen, sie sind nicht 0. Einheiten stehen im Feldnamen. Heute ist noch nicht vollständig. score 0 bis 100, höher ist besser. parts sind die Bestandteile mit ihren Punkten.",
   "is_demo" : false,
   "overview" : {
     "date" : "2026-06-17",
@@ -100,6 +99,6 @@
     "resting_hr_bpm" : 52,
     "score" : 74
   },
-  "schema" : 1,
+  "schema" : 2,
   "today" : "2026-06-17"
 }
