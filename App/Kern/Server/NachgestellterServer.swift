@@ -89,8 +89,9 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     }
 
     private static let token: JSONValue = ["access_token": "neu", "refresh_token": "neu", "expires_in": 3600]
+    private static var nextMonday: DayKey { DayKey.today.trainingMonday.adding(7) }
     private static func quota(_ used: Double) -> JSONValue {
-        let monday = DayKey.today.monday.adding(7).start()
+        let monday = nextMonday.start()
         return ["used": .number(used), "resets_at": .string(monday.formatted(.iso8601))]
     }
 
@@ -141,7 +142,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .plan:
             func unit(_ day: Double, _ title: String, _ kind: String, _ minutes: Double) -> JSONValue { ["weekday": .number(day), "title": .string(title), "kind": .string(kind), "minutes": .number(minutes)] }
             let week: JSONValue = ["repeat": [2, 3, 4], "units": [unit(2, "Lockerer Lauf", "running", 30), unit(4, "Intervalle, 6 × 2 Minuten", "running", 40), unit(7, "Langer Lauf", "running", 60)]]
-            return [("create_plan", ["name": "10 km im Frühling", "goal": "Dreimal pro Woche laufen, langsam steigern", "start": .string(today.monday.adding(7).description), "active": true, "weeks": [week]])]
+            return [("create_plan", ["name": "10 km im Frühling", "goal": "Dreimal pro Woche laufen, langsam steigern", "start": .string(nextMonday.description), "active": true, "weeks": [week]])]
         case .aenderung: return [("get_plans", [:])]
         case .routine:
             let blocks: [JSONValue] = ["barbell-back-squat", "barbell-bench-press"].map { ["exercise_id": .string($0), "sets": 3, "reps": 8, "weight_kg": 40, "rest_seconds": 120] }
