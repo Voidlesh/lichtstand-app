@@ -24,6 +24,15 @@ struct ShareableBodyAge: Sendable {
     let markers: [BioAgeReport.Marker], asOf: DayKey, nextUpdate: DayKey
 }
 
+extension ShareableBodyAge {
+    /// Diese Einflüsse stammen aus Antworten im Journal.
+    static let journalMarkers: Set<String> = ["alcohol", "smoking"]
+    var withoutJournal: ShareableBodyAge {
+        ShareableBodyAge(ageYears: ageYears, biological: biological, confidence: confidence, weekChange: weekChange,
+                         markers: markers.filter { !Self.journalMarkers.contains($0.id) }, asOf: asOf, nextUpdate: nextUpdate)
+    }
+}
+
 struct ShareableWorkout: Sendable {
     let id: UUID, kind: WorkoutKind, title: String?, start: Date, minutes: Double
     let energyKcal: Double?, distanceMeters: Double?, averageHeartRate: Double?, maxHeartRate: Double?, effort: Double?, isManual: Bool
@@ -60,6 +69,8 @@ public struct EditContext: Sendable {
     var completed: Set<UUID> = []
     var customExercises: [Exercise] = [], ownFoods: [Food] = []
     var changes: [ChangeRecord] = []
+    /// Wann trainiert wurde, aufgezeichnet oder nachgetragen. Mehr als „da war schon etwas“ erfährt niemand.
+    var recorded: [DateInterval] = []
 
     init(changeID: UUID, source: ChangeRecord.Source, now: Date, calendar: Calendar) {
         self.changeID = changeID; self.source = source; self.now = now; self.calendar = calendar

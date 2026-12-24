@@ -6,7 +6,8 @@ public struct ActionSpec: Sendable, Identifiable {
     public enum Kind: String, Sendable { case read, write }
     public enum Channel: String, Sendable, CaseIterable { case assistant, mcp }
     /// `whenReplacing`: Neues legt sie direkt an, Vorhandenes ändert sie nur mit Bestätigung.
-    public enum Confirmation: String, Sendable { case none, always, whenReplacing = "when_replacing" }
+    /// `byChange`: wartet, wenn die ursprüngliche Änderung eine Mahlzeit, einen Plan oder eine vorhandene Routine betrifft.
+    public enum Confirmation: String, Sendable { case none, always, whenReplacing = "when_replacing", byChange = "by_change" }
     public enum Access: Sendable, Equatable {
         /// Lesen braucht das Leserecht, Ändern das Schreibrecht für diesen Bereich.
         case area(ShareArea)
@@ -172,9 +173,9 @@ public enum ActionCatalog {
         write("set_plan_status", "Trainingsplan starten oder anhalten", .area(.training), .always,
               .object([Field("plan_id", id), Field("status", .choice(["active", "paused", "finished"]))]),
               "Schlägt vor, einen Plan zu starten, zu pausieren oder zu beenden. Startet einer, pausiert der laufende."),
-        write("undo_change", "Änderung zurücknehmen", .originalChange, .none,
+        write("undo_change", "Änderung zurücknehmen", .originalChange, .byChange,
               .object([Field("change_id", id)]),
-              "Nimmt eine eigene Änderung der letzten 30 Tage zurück. Hat die Person danach selbst etwas daran geändert, fragt die App nach."),
+              "Nimmt eine eigene Änderung der letzten 30 Tage zurück. Getränk, Journal, Training und eine neu angelegte Routine gehen sofort. Bei Mahlzeiten, Plänen und geänderten Routinen bestätigt die Person, ebenso, wenn sie danach selbst etwas daran geändert hat."),
     ]
 }
 

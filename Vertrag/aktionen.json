@@ -2192,21 +2192,21 @@
                 "muscles" : {
                   "items" : {
                     "enum" : [
-                      "Brust",
-                      "Oberer Rücken",
-                      "Latissimus",
-                      "Unterer Rücken",
-                      "Schultern",
-                      "Bizeps",
-                      "Trizeps",
-                      "Unterarme",
-                      "Bauch",
-                      "Seitlicher Bauch",
-                      "Gesäß",
-                      "Oberschenkel vorn",
-                      "Oberschenkel hinten",
-                      "Adduktoren",
-                      "Waden"
+                      "chest",
+                      "upperBack",
+                      "lats",
+                      "lowerBack",
+                      "shoulders",
+                      "biceps",
+                      "triceps",
+                      "forearms",
+                      "abs",
+                      "obliques",
+                      "glutes",
+                      "quads",
+                      "hamstrings",
+                      "adductors",
+                      "calves"
                     ],
                     "type" : "string"
                   },
@@ -3064,6 +3064,12 @@
             "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "type" : "string"
           },
+          "hint" : {
+            "description" : "zur selben Zeit gab es schon ein Training",
+            "maxLength" : 300,
+            "minLength" : 1,
+            "type" : "string"
+          },
           "summary" : {
             "description" : "ist ausgeführt",
             "maxLength" : 300,
@@ -3772,7 +3778,7 @@
         "assistant",
         "mcp"
       ],
-      "confirmation" : "none",
+      "confirmation" : "by_change",
       "id" : "undo_change",
       "kind" : "write",
       "result" : {
@@ -3815,7 +3821,7 @@
         ],
         "type" : "object"
       },
-      "summary" : "Nimmt eine eigene Änderung der letzten 30 Tage zurück. Hat die Person danach selbst etwas daran geändert, fragt die App nach.",
+      "summary" : "Nimmt eine eigene Änderung der letzten 30 Tage zurück. Getränk, Journal, Training und eine neu angelegte Routine gehen sofort. Bei Mahlzeiten, Plänen und geänderten Routinen bestätigt die Person, ebenso, wenn sie danach selbst etwas daran geändert hat.",
       "title" : "Änderung zurücknehmen"
     }
   ],

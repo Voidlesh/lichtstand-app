@@ -27,7 +27,7 @@ enum ActionResults {
         case "get_strength": return strength
         case "get_plans": return .object([list("plans", Tables.plan), list("routines", Tables.routine)])
         case "search_exercises":
-            let muscles = ActionSchema.list(.choice(Muscle.allCases.map(\.name)), min: 0, max: nil)
+            let muscles = ActionSchema.list(.choice(Muscle.allCases.map(\.rawValue)), min: 0, max: nil)
             let hit = [Field("id", .id(.exercise)), Field("name", .text(max: 80)), Field("muscles", muscles),
                        Field("equipment", .choice(Equipment.allCases.map(\.rawValue))), Field("is_timed", .boolean)]
             return .object([Field("exercises", .list(.object(hit), min: 0, max: 20)), Field("total", count, note: "alle Treffer, auch die nicht gezeigten")])
@@ -35,7 +35,8 @@ enum ActionResults {
             let mean = ActionSchema.object([Field("tag_id", .id(.tag)), Field("days", count), Field("mean", .number(min: nil, max: nil))])
             return period([list("tags", Tables.tag), list("insights", Tables.insight), Field("not_shared", count), list("entries", Tables.entry, isRequired: false),
                            weeks([Field("tags", .list(mean, min: 0, max: nil))])])
-        case "log_drink", "set_journal_entry", "log_workout": return .object([summary, change])
+        case "log_drink", "set_journal_entry": return .object([summary, change])
+        case "log_workout": return .object([summary, change, Field("hint", .text(max: longestSummary), isRequired: false, note: "zur selben Zeit gab es schon ein Training")])
         case "log_meal": return waiting([Field("kcal", count)])
         case "create_plan": return waiting([Field("plan_id", .id(.object))])
         case "change_plan": return waiting([Field("changes", .list(.text(max: longestSummary), min: 1, max: PlanLimits.unitsPerCall))])

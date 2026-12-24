@@ -22,7 +22,7 @@ public enum ActionReader {
         case "get_stress": return try days(Tables.stress, arguments, channel, context)
         case "get_vitals": return try days(Tables.vitals, arguments, channel, context)
         case "get_nutrition": return try days(Tables.nutrition, arguments, channel, context)
-        case "get_body_age": return context.bodyAge.map(Tables.body.object) ?? .object([:])
+        case "get_body_age": return context.bodyAge.map { Tables.body.object(context.shared.contains(.journal) ? $0 : $0.withoutJournal) } ?? .object([:])
         case "get_workouts": return try workouts(arguments, channel, context)
         case "get_strength": return try strength(arguments, context)
         case "get_plans": return plans(context)
@@ -169,7 +169,7 @@ public enum ActionReader {
         let hits = ExerciseSearch(custom: context.customExercises.filter { IDForm.exercise.fits($0.id) }).matches(arguments["query"]?.text ?? "", muscle: arguments["muscle"]?.text.flatMap(Muscle.init),
                                                                            equipment: arguments["equipment"]?.text.flatMap(Equipment.init))
         let shown = hits.prefix(20).map { exercise -> JSONValue in
-            ["id": .string(exercise.id), "name": .string(Format.outgoing(exercise.name) ?? "Ohne Namen"), "muscles": .array(exercise.primary.map { .string($0.name) }),
+            ["id": .string(exercise.id), "name": .string(Format.outgoing(exercise.name) ?? "Ohne Namen"), "muscles": .array(exercise.primary.map { .string($0.rawValue) }),
              "equipment": .string(exercise.equipment.rawValue), "is_timed": .bool(exercise.isTimed)]
         }
         return ["exercises": .array(Array(shown)), "total": .number(Double(hits.count))]
