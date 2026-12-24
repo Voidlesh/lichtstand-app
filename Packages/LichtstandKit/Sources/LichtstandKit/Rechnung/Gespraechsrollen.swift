@@ -11,22 +11,13 @@ public enum ChatScroll: Equatable, Sendable {
         return .help
     }
 
-    /// Wie das Gespräch dorthin kommt.
-    public enum Move: Equatable, Sendable { case stay, jump, glide }
-
-    /// Bei der ersten Frage füllt das Gespräch genau die Höhe, es gibt nichts zu rollen. Eine Animation ohne Weg endet dort nicht,
-    /// die Rollphase bleibt auf `animating` stehen. Deshalb nie mit Animation, und gar nicht, wenn die Frage schon oben steht.
-    public func move(isFirstQuestion: Bool, isAtTop: Bool) -> Move {
-        guard isFirstQuestion else { return .glide }
-        return self == .question && isAtTop ? .stay : .jump
-    }
-
     /// Gemessene Höhe in ganzen Punkten. Schwankt sie um weniger als einen Punkt, bleibt die alte, sonst gälte 411,99 nach 412 als neue Lage.
     public static func height(_ measured: Double, after old: Double) -> Double {
         abs(measured - old) < 1 ? old : measured.rounded()
     }
 
     /// Wie oft in einer Runde (Frage mit Antwort) gerollt wird. Danach bleibt das Gespräch stehen, auch wenn sich die Lage immer weiter ändert.
+    /// Nur Vorsicht: Beobachtet wurde ein endloses Rollen nie, gemessen wurde immer genau ein Mal.
     public struct Round: Equatable, Sendable {
         public static let limit = 10
         public private(set) var count = 0
