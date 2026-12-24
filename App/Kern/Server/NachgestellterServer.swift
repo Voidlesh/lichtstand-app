@@ -258,7 +258,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         static func answer(_ blocks: [String], _ stop: String) -> [String] {
             [": start\n\n", event("message_start", ["type": "message_start", "message": ["role": "assistant"]])] + blocks
                 + [event("message_delta", ["type": "message_delta", "delta": ["stop_reason": .string(stop)]]), event("message_stop", ["type": "message_stop"]),
-                   event("lichtstand", ["type": "done", "revision": "1.1", "quota": quota(0.42)])]
+                   event("lichtstand", ["type": "done", "revision": "2.1", "quota": quota(0.42)])]
         }
     }
 }

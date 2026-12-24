@@ -64,6 +64,8 @@ public struct ReadContext: Sendable {
     var meals: [MealEntry] = []
     var journal = ShareableJournal(tags: [], entries: [], insights: [])
     var plans: [TrainingPlan] = [], routines: [Routine] = [], completed: Set<UUID> = []
+    /// An welchen Tagen es einen Wert für ein Diagramm gibt, ohne den Wert.
+    var chartDays: [ChartMetric: Set<DayKey>] = [:]
     var customExercises: [Exercise] = [], sessions: [StrengthSession] = [], strength: StrengthReport?
 
     init(now: Date, calendar: Calendar, isDemo: Bool) { self.now = now; self.calendar = calendar; self.isDemo = isDemo }
@@ -83,6 +85,7 @@ public struct EditContext: Sendable {
     var completed: Set<UUID> = []
     var customExercises: [Exercise] = [], ownFoods: [Food] = []
     var changes: [ChangeRecord] = []
+    var usesMemory = true
     /// Wann trainiert wurde, aufgezeichnet oder nachgetragen. Mehr als „da war schon etwas“ erfährt niemand.
     var recorded: [DateInterval] = []
 

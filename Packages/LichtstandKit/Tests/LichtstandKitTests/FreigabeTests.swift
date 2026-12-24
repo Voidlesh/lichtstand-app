@@ -15,8 +15,9 @@ import Testing
             for channel in ActionSpec.Channel.allCases where spec.channels.contains(channel) && spec.id != "get_changes" {
                 let hasPeriod = spec.schema.fields.contains { $0.name == "from" }
                 for days in hasPeriod ? [1, 7, 31, 32, 92] : [0] {
-                    let arguments: JSONValue = hasPeriod ? period(days) : spec.id == "search_exercises" ? ["query": "Kniebeuge"] : [:]
-                    switch ActionReader.run(spec.id, arguments, channel: channel, in: context) {
+                    // Ein Diagramm braucht mindestens zwei Tage.
+                    if spec.id == "show_chart", days < ChartMetric.fewestDays { continue }
+                    switch ActionReader.run(spec.id, question(spec, days: days), channel: channel, in: context) {
                     case .success(let value): result["\(spec.id) \(channel) \(days)"] = value.string
                     case .failure(let failure): Issue.record("\(spec.id): \(failure)")
                     }
@@ -231,10 +232,10 @@ import Testing
         let app = FakeApp(world), file = Self.folder.appendingPathComponent("beispiele/aufrufe.json")
         var calls: [(String, String)] = (try JSONValue(data: Data(contentsOf: file))["calls"]?.items ?? []).map { ($0["name"]?.text ?? "", ($0["input"] ?? [:]).string) }
         for spec in ActionCatalog.all where spec.kind == .read && spec.channels.contains(.assistant) && spec.schema.fields.contains(where: { $0.name == "from" }) {
-            calls += [31, 92].map { (spec.id, period($0).string) }
+            calls += [31, 92].map { (spec.id, question(spec, days: $0).string) }
         }
         let tools = calls.enumerated().map { ("t\($0)", $1.0, $1.1) }, half = tools.count / 2
-        let revised = ServerProblem(["code": "revision_changed", "revision": "1.2"], status: 409)
+        let revised = ServerProblem(["code": "revision_changed", "revision": "2.2"], status: 409)
         let server = ScriptedServer([
             Script.calls(Array(tools.prefix(half))), .problem(ServerProblem(.offline)), .problem(revised), Script.calls(Array(tools.dropFirst(half))), Script.says("Fertig."), Script.says("Gern."),
         ])
@@ -272,7 +273,7 @@ import Testing
                     Issue.record("Geschützte Werte ändern das Gespräch: „\(old.dropFirst(at).prefix(160))“ wird „\(new.dropFirst(at).prefix(160))“")
                 }
             case .meal: // Kennt keine eigenen Daten, nur Beschreibung und Foto.
-                #expect(ServerCall.meal("Brot", photo: nil)?.content == ["kind": "meal", "contract": 1, "messages": [["role": "user", "content": [["type": "text", "text": "Schätze diese Mahlzeit: Brot"]]]]])
+                #expect(ServerCall.meal("Brot", photo: nil)?.content == ["kind": "meal", "contract": .number(Double(ActionCatalog.contract)), "messages": [["role": "user", "content": [["type": "text", "text": "Schätze diese Mahlzeit: Brot"]]]]])
             case .account: #expect(ServerCall.account.content == nil && ServerCall.account.path == "/functions/v1/account")
             case .deleteAccount: #expect(ServerCall.deleteAccount.content == nil && ServerCall.deleteAccount.method == "DELETE")
             case .signUp: #expect(ServerCall.signUp(try #require(InviteCode("ABCDEFGH23"))).content == ["data": ["invite": "ABCDEFGH23"]])
@@ -450,7 +451,7 @@ import Testing
 
     /// Je Fassung der Fingerabdruck von Katalog und Bereichen. Liegt eine Fassung auf `main`, bleibt ihre Zeile für immer:
     /// Dann braucht jede Änderung die nächste Nummer und eine neue Zeile. `Scripts/pruefe.sh` vergleicht zusätzlich mit `main`.
-    private static let fingerprints = [1: "2e6d883b"]
+    private static let fingerprints = [1: "2e6d883b", 2: "65bef429"]
     @Test func geaenderterVertragBrauchtEineNeueNummer() {
         let print = Stable.short(Contract.actions.string + Contract.areas.string)
         #expect(Self.fingerprints[ActionCatalog.contract] == print,

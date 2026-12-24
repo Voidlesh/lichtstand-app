@@ -151,6 +151,12 @@ public final class ActionRunner {
         return try? ActionEngine.review(arguments, skipping: skipping, in: host.editContext(for: record.id, from: record.source)).get()
     }
 
+    /// Die Zeilen eines wartenden Vorschlags fürs Gedächtnis, `nil` bei anderen Aktionen.
+    public func memoryReview(_ record: ChangeRecord, skipping: Set<Int> = []) -> MemoryReview? {
+        guard record.actionID == "remember", let arguments = record.arguments else { return nil }
+        return MemoryReview(arguments, skipping: skipping, in: host.editContext(for: record.id, from: record.source))
+    }
+
     /// Eine Rücknahme rechnet hier mit dem ganzen Stand: Ihr Ziel steht fest, und eine KI bekommt davon nichts zu sehen.
     private func plan(_ record: ChangeRecord, skipping: Set<Int> = []) -> Result<ActionOutcome, ActionFailure> {
         if let target = record.target {

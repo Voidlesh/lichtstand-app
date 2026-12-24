@@ -1,367 +1,508 @@
 {
-  "calls": [
+  "calls" : [
     {
-      "name": "get_overview",
-      "input": {},
-      "valid": true
-    },
-    {
-      "name": "get_sleep",
-      "input": {
-        "from": "2026-06-11",
-        "to": "2026-06-17"
+      "input" : {
+
       },
-      "valid": true
+      "name" : "get_overview",
+      "valid" : true
     },
     {
-      "name": "get_recovery",
-      "input": {
-        "from": "2026-06-11",
-        "to": "2026-06-17"
+      "input" : {
+        "from" : "2026-06-11",
+        "to" : "2026-06-17"
       },
-      "valid": true
+      "name" : "get_sleep",
+      "valid" : true
     },
     {
-      "name": "get_load",
-      "input": {
-        "from": "2026-06-11",
-        "to": "2026-06-17"
+      "input" : {
+        "from" : "2026-06-11",
+        "to" : "2026-06-17"
       },
-      "valid": true
+      "name" : "get_recovery",
+      "valid" : true
     },
     {
-      "name": "get_stress",
-      "input": {
-        "from": "2026-06-11",
-        "to": "2026-06-17"
+      "input" : {
+        "from" : "2026-06-11",
+        "to" : "2026-06-17"
       },
-      "valid": true
+      "name" : "get_load",
+      "valid" : true
     },
     {
-      "name": "get_vitals",
-      "input": {
-        "from": "2026-06-11",
-        "to": "2026-06-17"
+      "input" : {
+        "from" : "2026-06-11",
+        "to" : "2026-06-17"
       },
-      "valid": true
+      "name" : "get_stress",
+      "valid" : true
     },
     {
-      "name": "get_workouts",
-      "input": {
-        "from": "2026-06-11",
-        "to": "2026-06-17"
+      "input" : {
+        "from" : "2026-06-11",
+        "to" : "2026-06-17"
       },
-      "valid": true
+      "name" : "get_vitals",
+      "valid" : true
     },
     {
-      "name": "get_nutrition",
-      "input": {
-        "from": "2026-06-11",
-        "to": "2026-06-17"
+      "input" : {
+        "from" : "2026-06-11",
+        "to" : "2026-06-17"
       },
-      "valid": true
+      "name" : "get_workouts",
+      "valid" : true
     },
     {
-      "name": "get_journal",
-      "input": {
-        "from": "2026-06-11",
-        "to": "2026-06-17"
+      "input" : {
+        "from" : "2026-06-11",
+        "to" : "2026-06-17"
       },
-      "valid": true
+      "name" : "get_nutrition",
+      "valid" : true
     },
     {
-      "name": "get_body_age",
-      "input": {},
-      "valid": true
-    },
-    {
-      "name": "get_strength",
-      "input": {},
-      "valid": true
-    },
-    {
-      "name": "get_strength",
-      "input": {
-        "exercise_id": "barbell-back-squat"
+      "input" : {
+        "from" : "2026-06-11",
+        "to" : "2026-06-17"
       },
-      "valid": true
+      "name" : "get_journal",
+      "valid" : true
     },
     {
-      "name": "get_plans",
-      "input": {},
-      "valid": true
-    },
-    {
-      "name": "search_exercises",
-      "input": {
-        "query": "Kniebeuge",
-        "equipment": "barbell"
+      "input" : {
+
       },
-      "valid": true
+      "name" : "get_body_age",
+      "valid" : true
     },
     {
-      "name": "get_changes",
-      "input": {},
-      "valid": true
-    },
-    {
-      "name": "log_drink",
-      "input": {
-        "kind": "water",
-        "amount": 300
+      "input" : {
+
       },
-      "valid": true
+      "name" : "get_strength",
+      "valid" : true
     },
     {
-      "name": "log_drink",
-      "input": {
-        "kind": "caffeine",
-        "amount": 80,
-        "date": "2026-06-17",
-        "time": "08:15"
+      "input" : {
+        "exercise_id" : "barbell-back-squat"
       },
-      "valid": true
+      "name" : "get_strength",
+      "valid" : true
     },
     {
-      "name": "log_meal",
-      "input": {
-        "items": [
+      "input" : {
+
+      },
+      "name" : "get_plans",
+      "valid" : true
+    },
+    {
+      "input" : {
+        "equipment" : "barbell",
+        "query" : "Kniebeuge"
+      },
+      "name" : "search_exercises",
+      "valid" : true
+    },
+    {
+      "input" : {
+
+      },
+      "name" : "get_changes",
+      "valid" : true
+    },
+    {
+      "input" : {
+        "amount" : 300,
+        "kind" : "water"
+      },
+      "name" : "log_drink",
+      "valid" : true
+    },
+    {
+      "input" : {
+        "amount" : 80,
+        "date" : "2026-06-17",
+        "kind" : "caffeine",
+        "time" : "08:15"
+      },
+      "name" : "log_drink",
+      "valid" : true
+    },
+    {
+      "input" : {
+        "items" : [
           {
-            "name": "Haferbrei",
-            "grams": 300,
-            "kcal": 110,
-            "protein": 4.5,
-            "carbs": 16,
-            "fat": 2.8,
-            "fiber": 2,
-            "sugar": null,
-            "saturatedFat": null,
-            "salt": null
+            "carbs" : 16,
+            "fat" : 2.8,
+            "fiber" : 2,
+            "grams" : 300,
+            "kcal" : 110,
+            "name" : "Haferbrei",
+            "protein" : 4.5,
+            "salt" : null,
+            "saturatedFat" : null,
+            "sugar" : null
           }
         ],
-        "slot": "breakfast",
-        "time": "07:30"
+        "slot" : "breakfast",
+        "time" : "07:30"
       },
-      "valid": true
+      "name" : "log_meal",
+      "valid" : true
     },
     {
-      "name": "set_journal_entry",
-      "input": {
-        "tag_id": "mood",
-        "date": "2026-06-17",
-        "value": 4
+      "input" : {
+        "date" : "2026-06-17",
+        "tag_id" : "mood",
+        "value" : 4
       },
-      "valid": true
+      "name" : "set_journal_entry",
+      "valid" : true
     },
     {
-      "name": "set_journal_entry",
-      "input": {
-        "tag_id": "mood",
-        "date": "2026-06-17",
-        "value": null
+      "input" : {
+        "date" : "2026-06-17",
+        "tag_id" : "mood",
+        "value" : null
       },
-      "valid": true
+      "name" : "set_journal_entry",
+      "valid" : true
     },
     {
-      "name": "log_workout",
-      "input": {
-        "kind": "running",
-        "date": "2026-06-16",
-        "time": "18:00",
-        "minutes": 45,
-        "effort": 6
+      "input" : {
+        "date" : "2026-06-16",
+        "effort" : 6,
+        "kind" : "running",
+        "minutes" : 45,
+        "time" : "18:00"
       },
-      "valid": true
+      "name" : "log_workout",
+      "valid" : true
     },
     {
-      "name": "save_routine",
-      "input": {
-        "name": "Beine kurz",
-        "blocks": [
+      "input" : {
+        "blocks" : [
           {
-            "exercise_id": "barbell-back-squat",
-            "sets": 3,
-            "reps": 5,
-            "weight_kg": 60,
-            "rest_seconds": 150
+            "exercise_id" : "barbell-back-squat",
+            "reps" : 5,
+            "rest_seconds" : 150,
+            "sets" : 3,
+            "weight_kg" : 60
           },
           {
-            "exercise_id": "plank",
-            "sets": 2,
-            "seconds": 40,
-            "rest_seconds": 60
+            "exercise_id" : "plank",
+            "rest_seconds" : 60,
+            "seconds" : 40,
+            "sets" : 2
           }
-        ]
+        ],
+        "name" : "Beine kurz"
       },
-      "valid": true
+      "name" : "save_routine",
+      "valid" : true
     },
     {
-      "name": "create_plan",
-      "input": {
-        "name": "Laufen im Sommer",
-        "goal": "Dreimal pro Woche locker laufen",
-        "start": "2026-06-22",
-        "active": false,
-        "weeks": [
+      "input" : {
+        "active" : false,
+        "goal" : "Dreimal pro Woche locker laufen",
+        "name" : "Laufen im Sommer",
+        "start" : "2026-06-22",
+        "weeks" : [
           {
-            "repeat": [
+            "repeat" : [
               2,
               3
             ],
-            "units": [
+            "units" : [
               {
-                "weekday": 1,
-                "title": "Lockerer Lauf",
-                "kind": "running",
-                "minutes": 30
+                "kind" : "running",
+                "minutes" : 30,
+                "title" : "Lockerer Lauf",
+                "weekday" : 1
               },
               {
-                "weekday": 5,
-                "title": "Kraft",
-                "kind": "strength",
-                "minutes": 45,
-                "routine_id": "1a2b3c4d"
+                "kind" : "strength",
+                "minutes" : 45,
+                "routine_id" : "1a2b3c4d",
+                "title" : "Kraft",
+                "weekday" : 5
               }
             ]
           },
           {
-            "units": [
+            "units" : [
               {
-                "weekday": 3,
-                "title": "Kurzer Lauf",
-                "kind": "running",
-                "minutes": 20
+                "kind" : "running",
+                "minutes" : 20,
+                "title" : "Kurzer Lauf",
+                "weekday" : 3
               }
             ]
           }
         ]
       },
-      "valid": true
+      "name" : "create_plan",
+      "valid" : true
     },
     {
-      "name": "change_plan",
-      "input": {
-        "plan_id": "9f8e7d6c",
-        "edits": [
+      "input" : {
+        "edits" : [
           {
-            "type": "move",
-            "unit_id": "11aa22bb",
-            "revision": "0f1e2d3c",
-            "week": 2,
-            "weekday": 4
+            "revision" : "0f1e2d3c",
+            "type" : "move",
+            "unit_id" : "11aa22bb",
+            "week" : 2,
+            "weekday" : 4
           },
           {
-            "type": "update",
-            "unit_id": "33cc44dd",
-            "revision": "4b5a6978",
-            "minutes": 40,
-            "routine_id": null
+            "minutes" : 40,
+            "revision" : "4b5a6978",
+            "routine_id" : null,
+            "type" : "update",
+            "unit_id" : "33cc44dd"
           },
           {
-            "type": "remove",
-            "unit_id": "55ee66ff",
-            "revision": "8796a5b4"
+            "revision" : "8796a5b4",
+            "type" : "remove",
+            "unit_id" : "55ee66ff"
           },
           {
-            "type": "add",
-            "week": 3,
-            "weekday": 6,
-            "title": "Dehnen",
-            "kind": "mobility",
-            "minutes": 20
+            "kind" : "mobility",
+            "minutes" : 20,
+            "title" : "Dehnen",
+            "type" : "add",
+            "week" : 3,
+            "weekday" : 6
           },
           {
-            "type": "rename",
-            "name": "Laufen im Juli"
+            "name" : "Laufen im Juli",
+            "type" : "rename"
           },
           {
-            "type": "add_week"
+            "type" : "add_week"
           },
           {
-            "type": "remove_week",
-            "week": 4
+            "type" : "remove_week",
+            "week" : 4
           }
+        ],
+        "plan_id" : "9f8e7d6c"
+      },
+      "name" : "change_plan",
+      "valid" : true
+    },
+    {
+      "input" : {
+        "plan_id" : "9f8e7d6c",
+        "status" : "active"
+      },
+      "name" : "set_plan_status",
+      "valid" : true
+    },
+    {
+      "input" : {
+        "change_id" : "77889900"
+      },
+      "name" : "undo_change",
+      "valid" : true
+    },
+    {
+      "input" : {
+        "from" : "2026-06-04",
+        "metric" : "hrv",
+        "to" : "2026-06-17"
+      },
+      "name" : "show_chart",
+      "valid" : true
+    },
+    {
+      "input" : {
+        "from" : "2026-06-04",
+        "metric" : "sleep_score",
+        "to" : "2026-06-17"
+      },
+      "name" : "show_chart",
+      "valid" : true
+    },
+    {
+      "input" : {
+        "entries" : [
+          "Ich trainiere am liebsten morgens."
         ]
       },
-      "valid": true
+      "name" : "remember",
+      "valid" : true
     },
     {
-      "name": "set_plan_status",
-      "input": {
-        "plan_id": "9f8e7d6c",
-        "status": "active"
-      },
-      "valid": true
-    },
-    {
-      "name": "undo_change",
-      "input": {
-        "change_id": "77889900"
-      },
-      "valid": true
-    },
-    {
-      "name": "get_sleep",
-      "input": {
-        "from": "17.06.2026",
-        "to": "2026-06-17"
-      },
-      "valid": false
-    },
-    {
-      "name": "log_drink",
-      "input": {
-        "kind": "water"
-      },
-      "valid": false
-    },
-    {
-      "name": "log_drink",
-      "input": {
-        "kind": "water",
-        "amount": "300"
-      },
-      "valid": false
-    },
-    {
-      "name": "log_drink",
-      "input": {
-        "kind": "water",
-        "amount": 300,
-        "note": "x"
-      },
-      "valid": false
-    },
-    {
-      "name": "log_meal",
-      "input": {
-        "items": [],
-        "slot": "lunch"
-      },
-      "valid": false
-    },
-    {
-      "name": "change_plan",
-      "input": {
-        "plan_id": "9f8e7d6c",
-        "edits": [
-          {
-            "type": "move",
-            "unit_id": "11aa22bb",
-            "week": 2,
-            "weekday": 4
-          }
+      "input" : {
+        "entries" : [
+          "Ich esse vegetarisch.",
+          "Ich möchte im Herbst zehn Kilometer laufen.",
+          "Sonntags habe ich keine Zeit für Sport."
         ]
       },
-      "valid": false
+      "name" : "remember",
+      "valid" : true
     },
     {
-      "name": "set_plan_status",
-      "input": {
-        "plan_id": "9f8e7d6c",
-        "status": "draft"
+      "input" : {
+        "id" : "m1"
       },
-      "valid": false
+      "name" : "forget",
+      "valid" : true
+    },
+    {
+      "input" : {
+        "from" : "17.06.2026",
+        "to" : "2026-06-17"
+      },
+      "name" : "get_sleep",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "kind" : "water"
+      },
+      "name" : "log_drink",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "amount" : "300",
+        "kind" : "water"
+      },
+      "name" : "log_drink",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "amount" : 300,
+        "kind" : "water",
+        "note" : "x"
+      },
+      "name" : "log_drink",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "items" : [
+
+        ],
+        "slot" : "lunch"
+      },
+      "name" : "log_meal",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "edits" : [
+          {
+            "type" : "move",
+            "unit_id" : "11aa22bb",
+            "week" : 2,
+            "weekday" : 4
+          }
+        ],
+        "plan_id" : "9f8e7d6c"
+      },
+      "name" : "change_plan",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "plan_id" : "9f8e7d6c",
+        "status" : "draft"
+      },
+      "name" : "set_plan_status",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "from" : "2026-06-04",
+        "metric" : "unbekannt",
+        "to" : "2026-06-17"
+      },
+      "name" : "show_chart",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "metric" : "hrv"
+      },
+      "name" : "show_chart",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "entries" : [
+
+        ]
+      },
+      "name" : "remember",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "entries" : [
+          "Ich esse vegetarisch.",
+          "Ich esse vegetarisch.",
+          "Ich esse vegetarisch.",
+          "Ich esse vegetarisch.",
+          "Ich esse vegetarisch.",
+          "Ich esse vegetarisch.",
+          "Ich esse vegetarisch.",
+          "Ich esse vegetarisch.",
+          "Ich esse vegetarisch.",
+          "Ich esse vegetarisch.",
+          "Ich esse vegetarisch."
+        ]
+      },
+      "name" : "remember",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "entries" : [
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        ]
+      },
+      "name" : "remember",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "text" : "Ich esse vegetarisch."
+      },
+      "name" : "remember",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "confirmed" : true,
+        "entries" : [
+          "Ich esse vegetarisch."
+        ]
+      },
+      "name" : "remember",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "id" : "7"
+      },
+      "name" : "forget",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "id" : "m0"
+      },
+      "name" : "forget",
+      "valid" : false
     }
   ]
 }

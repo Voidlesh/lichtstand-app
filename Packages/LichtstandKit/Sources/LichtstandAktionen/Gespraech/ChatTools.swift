@@ -26,7 +26,7 @@ public struct ReadActivity: Sendable, Equatable, Identifiable {
 /// Führt aus, was das Modell aufruft. Lesendes läuft gleichzeitig, Änderungen nacheinander in der Reihenfolge der Aufrufe.
 @MainActor
 struct ChatTools {
-    enum Shown: Sendable { case read(ReadActivity), change(UUID) }
+    enum Shown: Sendable { case read(ReadActivity), change(UUID), chart(ChartRequest) }
     struct Result: Sendable { let reply: JSONValue; let shown: Shown? }
 
     /// Der Wirt besitzt das Gespräch. Eine feste Referenz zurück hielte es bis zum Ende der App im Speicher.
@@ -57,6 +57,9 @@ struct ChatTools {
     }
 
     nonisolated private static func read(_ call: ToolCall, in context: ReadContext) -> Result {
+        if call.name == "show_chart", case .success(let value) = ActionReader.run(call.name, call.input, channel: .assistant, in: context), let chart = try? ActionReader.chart(call.input, context) {
+            return Result(reply: OutgoingReply(value).block(for: call), shown: .chart(chart.request))
+        }
         let reply: OutgoingReply = switch ActionReader.run(call.name, call.input, channel: .assistant, in: context) {
         case .success(let value): OutgoingReply(value)
         case .failure(let failure): OutgoingReply(failure.reply, isError: true)
@@ -77,8 +80,10 @@ struct ChatTools {
     private func change(_ call: ToolCall) async -> Result {
         // Wer abbricht, will nichts Weiteres eingetragen haben. Das Modell braucht trotzdem zu jedem Aufruf eine Antwort.
         guard !Task.isCancelled else { return Self.aborted(call) }
+        if ["remember", "forget"].contains(call.name), !host.chatFacts.remembers { return Result(reply: OutgoingReply(ActionEngine.memoryIsOff.reply, isError: true).block(for: call), shown: nil) }
         switch await runner.run(call.name, call.input, from: .assistant, callID: Stable.id(host.chatID, call.id)) {
         case .done(let record), .waiting(let record): return Result(reply: OutgoingReply(record.reply ?? ActionFailure.notSaved.reply, isError: record.reply == nil).block(for: call), shown: .change(record.id))
+        case .failed(let text, .refused(let reply, _)): return Result(reply: OutgoingReply(reply).block(for: call), shown: .read(ReadActivity(refused: call, text)))
         case .failed(_, let failure): return Result(reply: OutgoingReply(failure.reply, isError: true).block(for: call), shown: nil)
         case .changedSince: return Result(reply: OutgoingReply(ActionFailure.notSaved.reply, isError: true).block(for: call), shown: nil)
         }
@@ -101,6 +106,12 @@ extension ReadActivity {
         lines = [Line(title: nil, text: failure.userText)]
     }
 
+    /// Die Person soll sehen, dass etwas nicht gemerkt wurde, auch wenn das Modell es verschweigt.
+    init(refused call: ToolCall, _ reason: String) {
+        id = UUID(); actionID = call.name; isFailed = true; title = "Nicht gemerkt"
+        lines = [Line(title: nil, text: reason)]
+    }
+
     private static func subject(_ call: ToolCall) -> String {
         switch call.name {
         case "get_overview": "Übersicht von heute"
@@ -116,6 +127,7 @@ extension ReadActivity {
         case "get_plans": "Trainingspläne und Routinen"
         case "search_exercises": "Übungen"
         case "get_journal": "Journal"
+        case "show_chart": "Diagramm"
         default: ActionCatalog.find(call.name)?.title ?? "Werte"
         }
     }
@@ -133,7 +145,7 @@ extension ReadActivity {
 /// Macht aus einer Antwort lesbare Zeilen. Jedes Feld im Katalog hat hier einen Namen oder steht bewusst in `technical`.
 enum ReadLabels {
     /// Kennungen und Angaben, die nur das Modell braucht.
-    static let technical: Set<String> = ["id", "revision", "routine_id", "exercise_id", "tag_id", "from", "to", "today", "is_demo", "is_timed", "is_manual", "total", "days", "kinds", "as_of"]
+    static let technical: Set<String> = ["id", "revision", "routine_id", "exercise_id", "tag_id", "from", "to", "today", "is_demo", "is_timed", "is_manual", "total", "days", "kinds", "as_of", "metric", "state", "change_id", "message", "reason"]
     private static let titles = ["date", "name", "title", "time", "week", "tag_id"]
 
     static let names: [String: String] = [

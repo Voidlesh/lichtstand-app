@@ -25,4 +25,15 @@ public enum PrivateWords {
         return mentionPeriod(words) || mentionReport(words)
             || words.contains { word in nameOnlyExact.contains(word) || nameOnly.contains { word.hasPrefix($0) } }
     }
+
+    // Im Gedächtnis stehen ganze Sätze. „Alle zwei Tage“ und „als Regel“ sind dort harmlos, „meine Tage“ und „meine Regel“ nicht.
+    private static let memoryExact: Set<String> = ["mens", "pille", "blutung", "blutungen"]
+    private static let memoryStarts = nameOnly + ["weck", "geweckt", "klingel"]
+    /// Ob das Gedächtnis des Assistenten diese Zeile nie aufnimmt und nie weitergibt.
+    public static func hide(memory text: String) -> Bool {
+        let words = QuestionTopic.words(text)
+        let isOwnPeriod = zip(words, words.dropFirst()).contains { ["meine", "meiner", "meinen"].contains($0) && ["regel", "tage", "tagen"].contains($1) }
+        return isOwnPeriod || mentionPeriod(words) || mentionReport(words)
+            || words.contains { word in memoryExact.contains(word) || memoryStarts.contains { word.hasPrefix($0) } }
+    }
 }

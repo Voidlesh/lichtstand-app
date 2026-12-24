@@ -33,7 +33,7 @@ public protocol ChatServer: Sendable {
 
 /// Eine Antwort, wie sie im Gespräch steht. Text und Aktionen wechseln sich ab.
 public struct ChatReply: Sendable, Equatable {
-    public enum Part: Sendable, Equatable { case text(String), read(ReadActivity), change(UUID) }
+    public enum Part: Sendable, Equatable { case text(String), read(ReadActivity), change(UUID), chart(ChartRequest) }
     public enum State: Sendable, Equatable {
         case thinking, writing
         case done
@@ -145,7 +145,7 @@ public final class ChatEngine {
                 let results = await tools.run(answer.calls)
                 log.take(answer, results: results.map(\.reply))
                 for result in results {
-                    switch result.shown { case .read(let activity): reply.parts.append(.read(activity)); case .change(let id): reply.parts.append(.change(id)); case nil: break }
+                    switch result.shown { case .read(let activity): reply.parts.append(.read(activity)); case .change(let id): reply.parts.append(.change(id)); case .chart(let chart): reply.parts.append(.chart(chart)); case nil: break }
                 }
                 settled = reply.parts; onChange(reply)
                 if Task.isCancelled { return finish(.stopped) }

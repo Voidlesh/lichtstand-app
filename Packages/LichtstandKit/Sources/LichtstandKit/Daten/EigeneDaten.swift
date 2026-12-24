@@ -21,6 +21,7 @@ public struct UserCollections: Sendable {
     public var labResults: [LabResult] = []       // Laborwerte mit Datum und Bereich aus dem Befund
     public var labMarkers: [LabMarker] = []       // nur selbst angelegte Werte
     public var cycle: [CycleEntry] = []           // noch nicht in Apple Health
+    public var memories = MemoryBook()            // was der Assistent sich merkt
     public var changes: [ChangeRecord] = []       // was der Assistent oder eine KI geändert hat
     public init() {}
 }
@@ -28,10 +29,10 @@ public struct UserCollections: Sendable {
 public extension UserCollections {
     /// Der Teil, den Aktionen ändern dürfen.
     var editable: EditableData {
-        get { EditableData(journal: journal, meals: meals, workouts: manualWorkouts, routines: routines, plans: plans, values: localValues) }
+        get { EditableData(journal: journal, meals: meals, workouts: manualWorkouts, routines: routines, plans: plans, values: localValues, memories: memories) }
         set {
             journal = newValue.journal; meals = newValue.meals; manualWorkouts = newValue.workouts
-            routines = newValue.routines; plans = newValue.plans; localValues = newValue.values
+            routines = newValue.routines; plans = newValue.plans; localValues = newValue.values; memories = newValue.memories
         }
     }
 }
@@ -91,6 +92,12 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var coach: CoachProvider = .rules
     /// „Gründlich“ statt „Standard“ im Gespräch mit Claude.
     public var thoroughModel = false
+    /// Ob der Assistent sich etwas merkt und Gemerktes benutzt.
+    public var usesMemory = true
+    /// Gilt ab dem nächsten Gespräch.
+    public var persona: Persona = .calm
+    /// „So sollst du mit mir reden“, höchstens `Persona.longestWish` Zeichen.
+    public var toneWish = ""
     public var cycle = CycleSettings()
 
     public enum CoachProvider: String, Codable, Sendable, CaseIterable { case rules, onDevice, claude }
@@ -107,6 +114,9 @@ public struct AppSettings: Codable, Sendable, Equatable {
         weatherEnabled = try c.decodeIfPresent(Bool.self, forKey: .weatherEnabled) ?? d.weatherEnabled
         coach = (try? c.decodeIfPresent(CoachProvider.self, forKey: .coach)) ?? d.coach
         thoroughModel = try c.decodeIfPresent(Bool.self, forKey: .thoroughModel) ?? Self.wasThorough(decoder, coach)
+        usesMemory = try c.decodeIfPresent(Bool.self, forKey: .usesMemory) ?? d.usesMemory
+        persona = (try? c.decodeIfPresent(Persona.self, forKey: .persona)) ?? d.persona
+        toneWish = try c.decodeIfPresent(String.self, forKey: .toneWish) ?? d.toneWish
         cycle = try c.decodeIfPresent(CycleSettings.self, forKey: .cycle) ?? d.cycle
     }
 

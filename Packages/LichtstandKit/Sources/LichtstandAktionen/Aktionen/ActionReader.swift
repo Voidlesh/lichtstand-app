@@ -28,6 +28,7 @@ public enum ActionReader {
         case "get_plans": return plans(context)
         case "search_exercises": return search(arguments, context)
         case "get_journal": return try journal(arguments, channel, context)
+        case "show_chart": return try chart(arguments, context).reply
         default: throw ActionFailure.unknown      // `get_changes` beantwortet der Server selbst
         }
     }
@@ -103,6 +104,21 @@ public enum ActionReader {
             let sum = lists.reduce(0.0) { $0 + $1[index] }
             return .number(Format.rounded(sum / Double(lists.count), 1))
         })
+    }
+
+    // MARK: Diagramm
+
+    /// Ein Diagramm braucht mindestens zwei Tage, sonst wäre es ein Punkt.
+    static func chart(_ arguments: JSONValue, _ context: ReadContext) throws -> (request: ChartRequest, reply: JSONValue) {
+        let period = try period(arguments, context)
+        guard let metric = arguments["metric"]?.text.flatMap(ChartMetric.init) else { throw ActionFailure.unknown }
+        let last = metric.needsFullDay ? min(period.to, context.today.adding(-1)) : period.to
+        let days = (context.chartDays[metric] ?? []).filter { period.from <= $0 && $0 <= last }.count
+        guard days >= ChartMetric.fewestDays else {
+            throw ActionFailure.notFound(.init("In diesem Zeitraum gibt es dafür nur an \(days) Tagen Werte, das reicht für kein Diagramm. Der laufende Tag zählt bei Tagessummen nicht mit.", user: "Für ein Diagramm gibt es in diesem Zeitraum zu wenige Werte."))
+        }
+        let request = ChartRequest(metric: metric, from: period.from, to: period.to)
+        return (request, ["metric": .string(metric.rawValue), "from": .string(period.from.description), "to": .string(period.to.description), "days": .number(Double(days))])
     }
 
     // MARK: Training

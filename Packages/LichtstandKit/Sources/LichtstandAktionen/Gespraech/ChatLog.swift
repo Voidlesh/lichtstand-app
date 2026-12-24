@@ -18,6 +18,10 @@ public struct ChatFacts: Sendable, Equatable {
     var valuesFrom: Date?
     /// Warum Messwerte aus Apple Health fehlen. `nil`: Sie sind geladen.
     var gap: HealthGap?
+    /// Was der Assistent sich gemerkt hat, und ob er sich in diesem Gespräch etwas merken darf.
+    var memories: [Memory] = [], remembers = true
+    /// „So sollst du mit mir reden“, gilt nur für den Ton.
+    var wish = ""
 
     public enum HealthGap: Sendable {
         case notLoaded, noAccess

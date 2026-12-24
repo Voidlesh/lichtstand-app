@@ -39,6 +39,15 @@ struct World: Sendable {
 
 func period(_ days: Int) -> JSONValue { ["from": .string(lastDay.adding(1 - days).description), "to": .string(lastDay.description)] }
 
+/// Ein gültiger Aufruf einer lesenden Aktion.
+func question(_ spec: ActionSpec, days: Int) -> JSONValue {
+    switch spec.id {
+    case "search_exercises": ["query": "Kniebeuge"]
+    case "show_chart": period(days).with("metric", "recovery")
+    default: spec.schema.fields.contains { $0.name == "from" } ? period(days) : [:]
+    }
+}
+
 /// Ein kleiner Stand mit einem laufenden und einem entworfenen Plan. Die laufende Woche ist die zweite.
 func planWorld() -> World {
     var own = UserCollections()
