@@ -92,7 +92,7 @@ final class AktionenTests: XCTestCase {
         checkScrolling(user, "nach dem Senden")
         user.photograph("aktionen-coach", in: self)
         undoButton(user).tap()
-        user.expect("Zurückgenommen"); user.settle()
+        user.expect(exactly: "Zurückgenommen"); user.settle()
         checkScrolling(user, "nach Rückgängig")
         XCTAssertFalse(undoButton(user).exists, "Nach dem Zurücknehmen bleibt der Knopf stehen")
         user.photograph("aktionen-coach-zurueck", in: self)
@@ -116,7 +116,7 @@ final class AktionenTests: XCTestCase {
             undo.tap()
             user.expect("Wird zurückgenommen")
             user.photograph(prefix + "aktionen-laeuft", in: self)
-            user.expect("Zurückgenommen", timeout: 15)
+            user.expect(exactly: "Zurückgenommen", timeout: 15)
         }
     }
 

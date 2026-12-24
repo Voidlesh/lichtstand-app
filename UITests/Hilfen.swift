@@ -67,7 +67,16 @@ struct Bediener {
     }
 
     func expect(_ text: String, timeout: TimeInterval = 8, file: StaticString = #filePath, line: UInt = #line) {
-        guard !element(text).waitForExistence(timeout: timeout) else { return }
+        expect(element(text), text, timeout, file, line)
+    }
+
+    /// Genau dieser Text. „Wird zurückgenommen“ ist noch nicht „Zurückgenommen“.
+    func expect(exactly text: String, timeout: TimeInterval = 8, file: StaticString = #filePath, line: UInt = #line) {
+        expect(app.staticTexts[text].firstMatch, text, timeout, file, line)
+    }
+
+    private func expect(_ target: XCUIElement, _ text: String, _ timeout: TimeInterval, _ file: StaticString, _ line: UInt) {
+        guard !target.waitForExistence(timeout: timeout) else { return }
         // Das Bild zeigt, was stattdessen da war.
         XCTContext.runActivity(named: "Bild zum Fehler") { step in
             let picture = XCTAttachment(screenshot: app.screenshot())
