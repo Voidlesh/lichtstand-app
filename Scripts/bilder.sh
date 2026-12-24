@@ -35,9 +35,10 @@ fotografiere() {
   xcrun simctl shutdown "$watch"      # sonst bremst sie den iPhone-Simulator aus
 }
 wecker=(wecker weckerleer weckerproblem weckerstumm weckerstellt weckerweit weckerakku weckereinmal weckerlauscht weckerklingelt weckerstopp weckersendet weckeraus weckeroffline weckernoch weckerunklar weckermorgen
-  weckerproblem+unten weckerakku+unten weckerstumm+unten
+  weckerproblem+unten weckerakku+unten weckerstumm+unten weckerlauscht+unten
   # Große Schrift nur für den Wecker: Ihn liest man im Halbschlaf.
-  wecker+gross weckerproblem+gross weckerproblem+gross+unten weckerakku+gross weckerklingelt+gross weckerklingelt+gross+unten weckerunklar+gross)
+  wecker+gross weckerproblem+gross weckerproblem+gross+unten weckerakku+gross weckerklingelt+gross weckerklingelt+gross+unten
+  weckerunklar+gross weckerunklar+gross+unten weckernoch+gross weckernoch+gross+unten weckeroffline+gross weckeroffline+gross+unten)
 normal=$(suche 'Series 11 (42mm)' 'Series 10 (42mm)' 'Series 11' 'Series 10' 'Apple Watch') || exit 1
 fotografiere "$normal" watch leer stand beispiel energie stress nacht training wasser auswahl lauf steuerung beenden satz pause uebungen fertig anstrengung \
   "${wecker[@]}"

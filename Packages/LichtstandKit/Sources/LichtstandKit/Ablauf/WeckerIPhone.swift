@@ -130,10 +130,12 @@ public final class PhoneWaker {
 
     /// Was nach einem gescheiterten Auftrag wirklich gilt.
     private func consequence(isRestored: Bool) -> String {
-        let time = WakeText.digits(record.alarm)
+        let now = clock(), calendar = calendar()
+        func time(_ next: Date) -> String { WakeText.inline(next, now: now, calendar: calendar) }
         switch status {
-        case .armed, .confirmed: return "Dein bisheriger Wecker um \(time) gilt weiter."
-        case .denied, .notArmed: return "Auch dein bisheriger Wecker um \(time) ist nicht sicher gestellt."
+        case .armed(let next), .confirmed(_, let next?): return "Dein bisheriger Wecker gilt weiter, als Nächstes \(time(next))."
+        case .confirmed: return "Dein bisheriger Wecker gilt weiter."
+        case .denied, .notArmed: return "Auch dein bisheriger Wecker\(record.alarm.next(after: now, calendar: calendar).map { " für " + time($0) } ?? "") ist nicht sicher gestellt."
         case .off: return isRestored ? "Es ist kein Wecker gestellt." : "Verlass dich nicht auf ihn. Einzelne Tage können trotzdem klingeln."
         }
     }

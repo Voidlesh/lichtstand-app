@@ -81,9 +81,17 @@ hits=$(grep -rnE 'followsAlarm|(Wecker|[Kk]lingel|[Ww]eckt).*\.wakeTime|\.wakeTi
   | grep -vE '^App/Bereiche/(Assistent/|Wecker/WeckerKanarie\.swift)')
 [ -n "$hits" ] && report "Aussage über den Wecker aus dem Schlafplan. Lösung: WakeDisplay.tonight zeigen, das kennt Demo-Modus, Erlaubnis und Ablauf." "$hits"
 
-# „Klingelt um 07:00“ ist nach „Ich bin wach“ und vor freien Tagen falsch, der Tag muss dabeistehen. Ausnahme: das Schlummern, höchstens neun Minuten vorher.
-hits=$(grep -rnE '([Kk]lingel|[Ww]eckt).*(digits|clock|opens|Text\.time|Format\.time)\(|(digits|clock|opens|Text\.time|Format\.time)\(.*([Kk]lingel|[Ww]eckt )' "${src[@]}" --include='*.swift' | grep -vE '^[^:]*:[0-9]+: *///|func snooze\(')
-[ -n "$hits" ] && report "Satz über das Klingeln nennt eine Uhrzeit ohne Tag. Lösung: WakeText.inline oder WakeText.moment benutzen." "$hits"
+# „Um 07:00“ ist nach „Ich bin wach“ und vor freien Tagen falsch, der Tag muss dabeistehen. Die bloßen Ziffern sind deshalb überall verboten,
+# außer in diesen ganzen Zeilen: große Anzeige in App und Uhr, Titel der Schlafkarte und die Karte „Heute Nacht“, deren Überschrift den Tag nennt.
+erlaubt='^(App/Bereiche/Wecker/WeckerView|Watch/Seiten/WeckerPage)\.swift:[0-9]+: *Text\(WakeText\.bareTime\((display\.)?alarm\)\)\.[^"]*$|/Weckanzeige\.swift:[0-9]+: *guard [^"]* else \{ return WakeText\.bareTime\(alarm\) \}$|/Weckanzeige\.swift:[0-9]+: *let time = WakeText\.bareTime\(plan, calendar: calendar\), planned = "Geplant für \\\(time\)\."$'
+hits=$(grep -rnE 'bareTime' "${src[@]}" --include='*.swift' | grep -vE "$erlaubt|/Rechnung/Wecker\.swift:|^[^:]*:[0-9]+: *///")
+# Kein Umweg über eine andere Uhrzeit: in den Dateien des Weckers gar nicht, sonst nicht zusammen mit „klingelt“ oder „weckt“.
+# Ausnahmen: WakeText selbst (Wecker.swift) und die jetzige Uhrzeit, während die Uhr klingelt.
+umweg='(Text|Format)\.time\(|String\(format:|\.formatted\(|DateFormatter|\\\([^)]*\.(hour|minute)\b'
+hits+=$'\n'$(find "${src[@]}" -name '*Weck*.swift' -print0 | xargs -0 grep -HnE "$umweg" | grep -vE '/WeckerKlingelt\.swift:[0-9]+: *Text\(Format\.time\(now\)\)|/Rechnung/Wecker\.swift:')
+hits+=$'\n'$(grep -rnE "([Kk]lingel|[Ww]eckt).*($umweg)|($umweg).*([Kk]lingel|[Ww]eckt )" "${src[@]}" --include='*.swift' | grep -vE '^[^:]*:[0-9]+: *///')
+hits=$(sort -u <<<"$hits" | sed '/^$/d')
+[ -n "$hits" ] && report "Uhrzeit des Weckers ohne Tag. Lösung: WakeText.inline, moment oder lasting benutzen." "$hits"
 
 # Die Sammeltypen und ihre Dateien enthalten jede Datenart, auch ohne dass ihr Name fällt.
 guarded "Sammlung aller eigenen Daten" \

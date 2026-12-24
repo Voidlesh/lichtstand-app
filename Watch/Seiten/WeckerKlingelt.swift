@@ -12,11 +12,15 @@ struct WeckerKlingelt: View {
                 // Bleibt die Ansicht bis nach dem Termin offen, ändert sich der Satz.
                 TimelineView(.everyMinute) { time in
                     if let note = wake.display.note(now: wake.frozen ?? time.date) {
-                        // „Fertig“ bleibt sichtbar: Auf kleinen Uhren weicht dafür das Symbol.
+                        // „Fertig“ bleibt sichtbar: Auf kleinen Uhren weicht dafür das Symbol, bei großer Schrift scrollt nur der Text.
                         ViewThatFits(in: .vertical) {
-                            inset(after(note))
-                            inset(after(note, showsSymbol: false))
-                            ScrollView { inset(after(note, showsSymbol: false)) }
+                            inset(VStack(spacing: Theme.Space.m) { message(note); doneButton })
+                            inset(VStack(spacing: Theme.Space.m) { message(note, showsSymbol: false); doneButton })
+                            ScrollView { inset(message(note, showsSymbol: false)) }
+                                #if DEBUG
+                                .defaultScrollAnchor(Pruefansicht.startsAtBottom ? .bottom : nil)
+                                #endif
+                                .safeAreaInset(edge: .bottom, spacing: 0) { inset(doneButton).padding(.top, Theme.Space.m).background { bottomFade } }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     }
@@ -56,14 +60,21 @@ struct WeckerKlingelt: View {
         }
     }
 
-    @ViewBuilder private func after(_ note: WatchWakeDisplay.Note, showsSymbol: Bool = true) -> some View {
+    private func message(_ note: WatchWakeDisplay.Note, showsSymbol: Bool = true) -> some View {
         VStack(spacing: Theme.Space.m) {
             if let text = note.text { WatchNote(symbol: showsSymbol ? symbol(note.tone) : nil, title: note.title, text: text, color: note.tone.color) } else {
                 ProgressView().tint(Theme.accent).frame(height: 40)
                 Text(note.title).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
             }
-            Button { wake.closeOutcome() } label: { Text("Fertig").frame(maxWidth: .infinity) }.softButton().staysVisible("Fertig", atLargeType: false)
         }
+    }
+    private var doneButton: some View {
+        Button { wake.closeOutcome() } label: { Text("Fertig").frame(maxWidth: .infinity) }.softButton().staysVisible("Fertig")
+    }
+    /// Unter dem festen Knopf läuft der Text weich aus.
+    private var bottomFade: some View {
+        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.25)], startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
     }
     private func symbol(_ tone: WakeTone) -> String { tone == .good ? "checkmark.circle.fill" : "iphone.radiowaves.left.and.right" }
 }

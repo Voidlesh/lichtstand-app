@@ -111,7 +111,7 @@ final class WeckerTests: XCTestCase {
         user.tap("Ändern")
         user.app.pickerWheels.firstMatch.adjust(toPickerWheelValue: "06")
         confirm(user, closes: false)
-        user.expect("Dein bisheriger Wecker um 07:00 gilt weiter")
+        user.expect("Dein bisheriger Wecker gilt weiter, als Nächstes")
         user.photograph("wecker-nicht-angenommen", in: self)
         user.tap("Schließen")
         expectRinging(user, "07:00")

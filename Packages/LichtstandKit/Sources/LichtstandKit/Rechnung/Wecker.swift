@@ -347,18 +347,20 @@ public enum WakeText {
     public static let dayNames = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
     private static let months = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
 
-    /// Nur die Ziffern „07:00“, für große Anzeigen und als Name eines Weckers. Sätze mit „klingelt“ oder „weckt“ nennen den Tag und nehmen `inline`.
-    public static func digits(_ alarm: WakeAlarm) -> String { String(format: "%02d:%02d", alarm.hour, alarm.minute) }
+    /// Nur die Ziffern „07:00“, für große Anzeigen. Kein Satz darf sie benutzen, das prüft `Scripts/pruefe.sh`. Sätze nehmen `inline` oder `name`.
+    public static func bareTime(_ alarm: WakeAlarm) -> String { String(format: "%02d:%02d", alarm.hour, alarm.minute) }
     /// Ziffern des Schlafplans, dessen Karte den Tag schon in der Überschrift nennt.
-    public static func digits(_ plan: TonightPlan, calendar: Calendar = .current) -> String { clock(plan.wakeTime, calendar) }
+    static func bareTime(_ plan: TonightPlan, calendar: Calendar = .current) -> String { clock(plan.wakeTime, calendar) }
     /// Bleibt privat, sonst fehlt in einem Satz wieder der Tag.
     private static func clock(_ date: Date, _ calendar: Calendar) -> String { Text.time(date, calendar) }
     /// Live-Aktivität beim Schlummern. iOS zeigt sie nur, solange der Wecker wirklich herunterzählt.
     public static func snooze(until date: Date, calendar: Calendar = .current) -> String { "Klingelt wieder um \(clock(date, calendar))" }
-    /// Ab wann die Uhr wecken darf.
-    public static func opens(_ alarm: WakeAlarm) -> String {
+    /// Der Wecker als Einstellung: „07:00, Mo bis Fr“.
+    static func name(_ alarm: WakeAlarm) -> String { bareTime(alarm) + ", " + daysInSentence(alarm.weekdays) }
+    /// Unter dem Weckfenster. Gilt für jeden der Tage, die darüber gewählt sind.
+    public static func window(_ alarm: WakeAlarm) -> String {
         let minutes = (alarm.hour * 60 + alarm.minute - alarm.windowMinutes + 1440) % 1440
-        return String(format: "%02d:%02d", minutes / 60, minutes % 60)
+        return "Die Uhr darf dich ab " + String(format: "%02d:%02d", minutes / 60, minutes % 60) + " wecken."
     }
     public static func shortDay(_ weekday: Int) -> String { short[min(max(weekday, 1), 7) - 1] }
 
@@ -388,6 +390,13 @@ public enum WakeText {
     public static func inline(_ date: Date, _ word: String = "um", now: Date, calendar: Calendar = .current) -> String {
         let text = moment(date, word, now: now, calendar: calendar)
         return text.hasPrefix("Heute") || text.hasPrefix("Morgen") ? text.prefix(1).lowercased() + text.dropFirst() : text
+    }
+
+    /// Für Texte, die liegen bleiben, etwa Mitteilungen: „Freitag um 07:00“ stimmt auch am nächsten Morgen noch, „morgen“ nicht.
+    static func lasting(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
+        let day = DayKey(date, calendar: calendar)
+        guard (0...6).contains(day.days(since: DayKey(now, calendar: calendar), calendar: calendar)) else { return moment(date, now: now, calendar: calendar) }
+        return "\(dayNames[day.weekday - 1]) um \(clock(date, calendar))"
     }
 
     /// Die Uhr ist gestellt. Ein schon offenes Weckfenster kann gestern begonnen haben und nennt deshalb keine Zeit.

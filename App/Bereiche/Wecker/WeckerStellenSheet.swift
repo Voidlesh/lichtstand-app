@@ -30,7 +30,7 @@ struct WeckerStellenSheet: View {
                     if model.wecker.display.hasWatch {
                         CardSection(title: "Weckfenster") {
                             PillPicker(WakeAlarm.windows, selection: bind(\.windowMinutes), wraps: true) { "\($0) Min." }
-                            Text("Die Uhr darf dich ab \(WakeText.opens(alarm)) wecken.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                            WeckerText(WakeText.window(alarm)).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     Toggle(isOn: bind(\.snoozes)) {
@@ -68,10 +68,10 @@ struct WeckerStellenSheet: View {
             if needsPermission { saveButton.buttonStyle(.trainingNebenBreit) } else { saveButton.buttonStyle(.main) }
         }
         .padding(.horizontal, Theme.Space.l).padding(.top, Self.fade).padding(.bottom, Theme.Space.s)
-        // Verdeckt, was darunter durchläuft: ein fester Streifen zum Ausblenden, ab der ersten Karte ganz dicht.
+        // Verdeckt, was darunter durchläuft. Kurz vor der ersten Karte ist der Streifen schon dicht, sonst stünden dort halbe Zeilen.
         .background {
             VStack(spacing: 0) {
-                LinearGradient(colors: [Theme.nightPage.opacity(0), Theme.nightPage], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
+                LinearGradient(stops: [.init(color: Theme.nightPage.opacity(0), location: 0), .init(color: Theme.nightPage, location: 0.7)], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
                 Theme.nightPage
             }
             .ignoresSafeArea(edges: .bottom).allowsHitTesting(false)

@@ -27,7 +27,7 @@ struct WeckerPage: View {
                     if let level = lowLevel(display, now: now) { words("battery.25percent", "Akku \(level)\u{00A0}%. Lade die Uhr auf.", Theme.load).staysVisible("Akkuhinweis") }
                     if let alarm = display.wake?.alarm {
                         HStack(spacing: 6) {
-                            Text(WakeText.digits(alarm)).font(.figure(42)).minimumScaleFactor(0.7).lineLimit(1)
+                            Text(WakeText.bareTime(alarm)).font(.figure(42)).minimumScaleFactor(0.7).lineLimit(1)
                             Spacer(minLength: 0)
                             Image(systemName: "alarm.fill").font(.title2).accessibilityHidden(true)
                         }

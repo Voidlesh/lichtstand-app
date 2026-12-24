@@ -114,7 +114,7 @@ private struct Refused: Error {}
         alarms.failingSchedules = [alarms.schedules + 3]
         #expect(await !waker.set(alarm(6)))
         #expect(alarms.rings(until: at(lastDay, 12)) == [ring] && alarms.entries.count == 5 && waker.status == .armed(next: ring))
-        #expect(waker.problem == "iOS hat den Wecker nicht angenommen. Dein bisheriger Wecker um 07:00 gilt weiter.")
+        #expect(waker.problem == "iOS hat den Wecker nicht angenommen. Dein bisheriger Wecker gilt weiter, als Nächstes morgen um 07:00.")
     }
 
     @Test func alterWeckerWarAusOderKaputt() async {
@@ -128,7 +128,7 @@ private struct Refused: Error {}
         alarms.entries = [:]      // iOS hat sie verloren und nimmt keinen mehr an
         alarms.failingSchedules = Set(1...100)
         #expect(await !waker.set(alarm(6)))
-        #expect(waker.status == .notArmed && waker.problem?.contains("nicht sicher gestellt") == true)
+        #expect(waker.status == .notArmed && waker.problem?.hasSuffix("Auch dein bisheriger Wecker für morgen um 07:00 ist nicht sicher gestellt.") == true)
     }
 
     @Test func loeschenScheitert() async {
@@ -579,7 +579,7 @@ private struct Refused: Error {}
         watch.answer = .reply(WakeReply(isOff: false, next: at(lastDay, 7.5)))
         waker.confirm()
         await watch.advance(1)
-        #expect(note() == "iPhone-Wecker noch an Heute um 07:30. Stell den Wecker dort aus.")
+        #expect(note() == "iPhone-Wecker noch\u{00A0}an Heute um 07:30. Stell den Wecker dort aus.")
         await watch.finish()
     }
 
@@ -812,13 +812,24 @@ private struct Refused: Error {}
         #expect(display.sleepTitle(now: evening, calendar: berlin) == "07:00")
     }
 
+    /// Karte und Hinweis nennen den Tag. Die Mitteilung liest man vielleicht erst am nächsten Morgen, dort steht der Wochentag.
+    @Test func ausfallNenntDenTag() {
+        let friday = at(lastDay.adding(2, calendar: berlin), 21)
+        func text(_ status: WakeStatus, _ now: Date) -> String? { WakeDisplay(alarm: alarm, status: status, watch: .ready).alert(now: now, calendar: berlin)?.text }
+        #expect(text(.denied, evening)?.hasSuffix("sonst bleibt es morgen um 07:00 still.") == true && text(.denied, friday)?.hasSuffix("sonst bleibt es Montag um 07:00 still.") == true)
+        #expect(text(.notArmed, evening)?.hasPrefix("Verlass dich morgen um 07:00 nicht auf ihn.") == true && text(.notArmed, friday)?.hasPrefix("Verlass dich Montag um 07:00 nicht auf ihn.") == true)
+        let notice = WakeReport.notice(WakeDisplay(alarm: alarm, status: .notArmed, watch: .ready), isChecked: true, isBackground: true, told: nil, now: evening, calendar: berlin)
+        guard case .send(let alert) = notice else { Issue.record("keine Mitteilung"); return }
+        #expect(alert.text.hasPrefix("Verlass dich Mittwoch um 07:00 nicht auf ihn."))
+    }
+
     @Test func demoNenntDenEchtenWecker() {
         func text(_ status: WakeStatus) -> String? {
             WakeDisplay(alarm: alarm, status: .armed(next: ring), watch: .ready, own: .init(alarm: alarm, status: status)).demo(now: evening, calendar: berlin)?.text
         }
         let intro = "Du siehst ein Beispiel, es klingelt nicht."
         #expect(text(.off) == intro && text(.armed(next: ring)) == intro + " Dein eigener Wecker klingelt morgen um 07:00.")
-        #expect(text(.denied) == intro + " Dein eigener Wecker um 07:00 ist nicht gestellt." && text(.notArmed) == text(.denied))
+        #expect(text(.denied) == intro + " Dein eigener Wecker für morgen um 07:00 ist nicht gestellt." && text(.notArmed) == text(.denied))
     }
 
     /// Uhr, die sich am Abend für 07:00 gestellt hat.

@@ -55,7 +55,7 @@ struct WeckerView: View {
         let line = display.card(now: now), isSafe = display.rings(now: now) != nil
         return VStack(alignment: .leading, spacing: Theme.Space.m) {
             HStack(spacing: Theme.Space.m) {
-                Text(WakeText.digits(display.alarm)).tracking(-1).scaledFigure(56, relativeTo: .largeTitle).foregroundStyle(isSafe ? Theme.text : Theme.textFaint)
+                Text(WakeText.bareTime(display.alarm)).tracking(-1).scaledFigure(56, relativeTo: .largeTitle).foregroundStyle(isSafe ? Theme.text : Theme.textFaint)
                     .lineLimit(1).minimumScaleFactor(0.6)
                 Spacer(minLength: 0)
                 if isBusy { ProgressView().frame(width: 51, height: 44) }
@@ -116,7 +116,7 @@ struct WeckerView: View {
             if display.hasWatch {
                 step("waveform.path", "In den letzten \(alarm.windowMinutes) Minuten achtet die Uhr auf Bewegung. Im tiefen Schlaf bewegst du dich selten, deshalb ist das meist ein guter Moment.")
                 step("hand.tap.fill", "Vibriert die Uhr, tippe auf „Öffnen“ und dann auf „Ich bin wach“. Nur das schaltet das iPhone für heute aus.")
-                step("moon.zzz.fill", "„Stopp“ und „Weiterschlafen“ halten vor \(WakeText.digits(alarm)) nur die Uhr an.")
+                step("moon.zzz.fill", "„Stopp“ und „Weiterschlafen“ halten vor der Weckzeit nur die Uhr an.")
                 step("applewatch", "Die Uhr stellt sich, wenn du Lichtstand dort öffnest. Nach einem Neustart der Uhr öffne es noch einmal.")
                 if let text = display.emptyWatch(now: now) { step("battery.0percent", text) }
             }

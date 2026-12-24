@@ -8,7 +8,7 @@ public enum WakeReport {
     /// `told`: Titel des zuletzt gemeldeten Ausfalls, damit jeder nur einmal kommt.
     public static func notice(_ display: WakeDisplay, isChecked: Bool, isBackground: Bool, told: String?, now: Date, calendar: Calendar = .current) -> Notice {
         // Vor dem Ablauf der App warnt eine eigene, geplante Mitteilung.
-        guard let alert = display.alert(now: now, calendar: calendar), alert.fix != nil else { return told == nil ? .none : .withdraw }
+        guard let alert = display.alert(now: now, isLasting: true, calendar: calendar), alert.fix != nil else { return told == nil ? .none : .withdraw }
         return isChecked && isBackground && told != alert.title ? .send(alert) : .none
     }
 

@@ -151,6 +151,7 @@ public struct StandingLabel: View {
 public struct PillPicker<Item: Hashable>: View {
     let items: [Item], wraps: Bool, name: (Item) -> String
     @Binding var selection: Item
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// `wraps`: Reicht die Breite nicht, stehen die Kapseln in zwei Reihen, statt seitlich zu laufen.
     public init(_ items: [Item], selection: Binding<Item>, wraps: Bool = false, name: @escaping (Item) -> String) {
         self.items = items; self._selection = selection; self.wraps = wraps; self.name = name
@@ -160,7 +161,7 @@ public struct PillPicker<Item: Hashable>: View {
             if wraps {
                 ViewThatFits(in: .horizontal) {
                     row(items).fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading, spacing: 0) { row(Array(items.prefix((items.count + 1) / 2))); row(Array(items.suffix(items.count / 2))) }
+                    VStack(alignment: .leading, spacing: typeSize.isAccessibilitySize ? Theme.Space.s : 0) { row(Array(items.prefix((items.count + 1) / 2))); row(Array(items.suffix(items.count / 2))) }
                 }
             } else {
                 ScrollView(.horizontal) { row(items) }.scrollIndicators(.hidden).scrollClipDisabled()
@@ -343,15 +344,16 @@ public extension WakeTone {
     var color: Color { switch self { case .good: Theme.good; case .soft: Theme.textSoft; case .hint: Theme.load; case .warn: Theme.attention } }
 }
 
-/// Text zum Wecker, der Namen (App, Menüpunkt) nie trennt und die Uhrzeit bei ihrem „um“ hält.
+/// Text zum Wecker, der Namen (App, Menüpunkt) und kurze Verben nie trennt, die Uhrzeit bei ihrem „um“ und die Einheit bei ihrer Zahl hält.
 public struct WeckerText: View {
     let text: String
     public init(_ text: String) { self.text = text }
     public var body: some View { Text(unbroken).accessibilityLabel(text) }
 
     private var unbroken: String {
-        ["Lichtstand", "Allgemein"].reduce(text) { $0.replacingOccurrences(of: $1, with: $1.map(String.init).joined(separator: "\u{2060}")) }
+        ["Lichtstand", "Allgemein", "klingelt", "öffnen"].reduce(text) { $0.replacingOccurrences(of: $1, with: $1.map(String.init).joined(separator: "\u{2060}")) }
             .replacingOccurrences(of: #"\b(um|ab|für) (\d\d:\d\d)"#, with: "$1\u{00A0}$2", options: .regularExpression)
+            .replacingOccurrences(of: #"(\d) (Std\.|Min\.|Stunden|Minuten|Tage?n?)"#, with: "$1\u{00A0}$2", options: .regularExpression)
     }
 }
 #endif
