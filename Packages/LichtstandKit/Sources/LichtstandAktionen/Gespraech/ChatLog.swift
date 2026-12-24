@@ -48,11 +48,20 @@ public struct AppHint: Sendable, Equatable {
         case "save_routine": "Routine"
         case "log_meal": "Mahlzeit"
         case "undo_change": "Rücknahme"
+        case "remember", "forget": "Änderung am Gedächtnis"
         default: "Eintrag"
         }
+        // Unter welchen Kennungen es jetzt im Gedächtnis steht, erfährt das Modell sonst erst im nächsten Gespräch.
+        let codes: [String] = event == .accepted ? record.edits.compactMap { if case .memory(_, let after?) = $0 { after.code } else { nil } } : []
         let verb = switch event { case .accepted: "übernommen"; case .savedAsDraft: "als Entwurf gesichert"; case .declined: "verworfen"; case .undone: "rückgängig gemacht" }
-        text = "[Hinweis der App: \(subject) \(verb)]"
+        text = "[Hinweis der App: \(subject) \(verb)\(codes.isEmpty ? "" : ", Kennungen " + codes.joined(separator: ", "))]"
     }
+    fileprivate init(saved text: String) { self.text = text }
+}
+
+public extension ChatRecord {
+    /// Das Gespräch ist gerade nicht offen. Das Modell erfährt davon, wenn es weitergeht.
+    mutating func note(_ hint: AppHint?) { if let hint, !wire.isEmpty { hints.append(hint.text) } }
 }
 
 /// Der Verlauf für das Modell. `wire` wird nur verlängert, sonst wären die unterschriebenen Denkblöcke ungültig. Was noch nicht
@@ -67,6 +76,7 @@ struct ChatLog: Sendable {
     private struct Stand: Sendable { let at: Date, reading: ChatReading }
     private(set) var wire: [JSONValue] = []
     private(set) var revision: String?
+    let persona: Persona
     private var draft = Draft(), hints: [AppHint] = []
     /// Letzter Stand im Verlauf und Länge des Verlaufs vor der laufenden Frage.
     private var stand: Stand?, start = 0
@@ -74,6 +84,28 @@ struct ChatLog: Sendable {
     private var openBefore: [JSONValue] = []
 
     static let longestPause: TimeInterval = 3600
+    static let lostPhoto = "[Foto nicht mehr vorhanden]"
+
+    /// Führt ein gespeichertes Gespräch weiter. Ohne `stand` geht vor der nächsten Frage immer ein neuer Stand mit.
+    init(_ record: ChatRecord = ChatRecord(), persona: Persona = .calm) {
+        wire = record.wire; revision = record.revision; hints = record.hints.map(AppHint.init(saved:)); self.persona = persona
+        draft = Draft(results: record.open)
+    }
+
+    /// Bilder bleiben nicht. Fehlt eins, passen die Unterschriften nicht mehr, dann müssen auch alle Denkblöcke weg.
+    var record: ChatRecord {
+        var copy = self
+        let hasPhoto = wire.contains { $0["content"]?.items?.contains { $0["type"]?.text == "image" } ?? false }
+        if hasPhoto {
+            copy.revise(to: revision)
+            copy.wire = copy.wire.map { message in
+                guard let blocks = message["content"]?.items, var fields = message.fields else { return message }
+                fields["content"] = .array(blocks.map { $0["type"]?.text == "image" ? ["type": "text", "text": .string(Self.lostPhoto)] : $0 })
+                return .object(fields)
+            }
+        }
+        return ChatRecord(wire: copy.wire, revision: revision, open: draft.results, hints: hints.map(\.text))
+    }
 
     var messages: [JSONValue] { draft.content.isEmpty ? wire : wire + [["role": "user", "content": .array(draft.content)]] }
 

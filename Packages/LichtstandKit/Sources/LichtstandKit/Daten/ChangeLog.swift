@@ -89,6 +89,15 @@ public extension [ChangeRecord] {
             return closed <= ChangeRecord.keptRows
         }
     }
+    /// Die Person hat Gemerktes selbst gelöscht. Dann steht es auch hier nicht mehr, und „Rückgängig“ holt es nicht zurück.
+    mutating func forget(memories numbers: Set<Int>) {
+        for i in indices {
+            let left = self[i].edits.filter { if case .memory(let before, let after) = $0 { !numbers.contains((after ?? before)?.number ?? 0) } else { true } }
+            guard left.count < self[i].edits.count else { continue }
+            self[i].edits = left
+            self[i].summary = left.isEmpty ? "Gemerktes, das du gelöscht hast" : "Gemerktes, zum Teil von dir gelöscht"
+        }
+    }
     mutating func put(_ record: ChangeRecord) {
         if let i = firstIndex(where: { $0.id == record.id }) { self[i] = record } else { insert(record, at: 0) }
     }

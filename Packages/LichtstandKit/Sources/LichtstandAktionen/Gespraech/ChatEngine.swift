@@ -33,7 +33,7 @@ public protocol ChatServer: Sendable {
 
 /// Eine Antwort, wie sie im Gespräch steht. Text und Aktionen wechseln sich ab.
 public struct ChatReply: Sendable, Equatable {
-    public enum Part: Sendable, Equatable { case text(String), read(ReadActivity), change(UUID), chart(ChartRequest) }
+    public typealias Part = ReplyPart
     public enum State: Sendable, Equatable {
         case thinking, writing
         case done
@@ -44,6 +44,8 @@ public struct ChatReply: Sendable, Equatable {
     }
     public internal(set) var parts: [Part] = []
     public internal(set) var state: State = .thinking
+    /// Aus einem gespeicherten Gespräch zurück kommt nur `done` oder `stopped`.
+    public init(parts: [Part] = [], state: State = .thinking) { self.parts = parts; self.state = state }
     public var isRunning: Bool { state == .thinking || state == .writing }
     /// Was daraus eingetragen ist oder als Vorschlag wartet. Nur wenn das leer ist, darf dieselbe Frage noch einmal gestellt werden.
     public func effects(in changes: [ChangeRecord]) -> [ChangeRecord] {
@@ -60,12 +62,18 @@ public final class ChatEngine {
 
     private let server: any ChatServer, tools: ChatTools, patience: Duration
     private unowned let host: any ChatHost
-    private(set) var log = ChatLog()
+    private(set) var log: ChatLog
+    /// Nach jeder Runde mit Aktionen. Dann steht im Verlauf, was eben eingetragen wurde.
+    public var onStep: () -> Void = {}
+    /// Der Verlauf zum Aufheben. Aus ihm entsteht nach einem Neustart dasselbe Gespräch.
+    public var record: ChatRecord { log.record }
     /// Teile der letzten Antwort, die schon im Verlauf stehen. Ein neuer Versuch setzt dahinter an.
     private var settled: [ChatReply.Part] = [], rounds = 0
     public private(set) var quota: Quota?
 
-    public init(server: any ChatServer, host: any ChatHost, runner: ActionRunner, patience: Duration = .seconds(10)) {
+    /// `persona` gilt für das ganze Gespräch, `record` führt ein gespeichertes weiter.
+    public init(server: any ChatServer, host: any ChatHost, runner: ActionRunner, persona: Persona = .calm, record: ChatRecord = ChatRecord(), patience: Duration = .seconds(10)) {
+        log = ChatLog(record, persona: persona)
         self.server = server; self.host = host; self.patience = patience; tools = ChatTools(host: host, runner: runner, patience: patience)
     }
 
@@ -147,7 +155,7 @@ public final class ChatEngine {
                 for result in results {
                     switch result.shown { case .read(let activity): reply.parts.append(.read(activity)); case .change(let id): reply.parts.append(.change(id)); case .chart(let chart): reply.parts.append(.chart(chart)); case nil: break }
                 }
-                settled = reply.parts; onChange(reply)
+                settled = reply.parts; onChange(reply); onStep()
                 if Task.isCancelled { return finish(.stopped) }
             }
         }

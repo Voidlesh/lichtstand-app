@@ -150,3 +150,188 @@ import Testing
         #expect(reply.parts.contains { if case .read(let read) = $0 { read.title == "Nicht gemerkt" && read.isFailed } else { false } })
     }
 }
+
+/// Aufheben, Ablaufen, Suchen und Weiterführen.
+@Suite struct GespraechsspeicherTests {
+    private let start = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func talk(_ question: String, at date: Date, _ lifetime: Conversation.Lifetime? = nil, provider: AppSettings.CoachProvider = .claude, chat: ChatRecord? = ChatRecord()) -> Conversation {
+        var talk = Conversation(at: date, lifetime: lifetime, usesMemory: lifetime == nil, provider: provider, isThorough: false, persona: .direct, sharing: "a")
+        var answer = Conversation.Item(isQuestion: false, text: "")
+        answer.parts = [.text("Das war die Antwort auf „\(question)“."), .change(UUID())]
+        talk.items = [Conversation.Item(isQuestion: true, text: question), answer]
+        talk.chat = chat
+        return talk
+    }
+
+    @Test func titelIstDieErsteFrage() {
+        var one = talk("Wie habe ich\ngeschlafen?", at: start)
+        #expect(one.shownTitle == "Wie habe ich geschlafen?")
+        one = talk("Warum war meine Erholung am Montag nach dem langen Lauf so niedrig?", at: start)
+        #expect(one.shownTitle == "Warum war meine Erholung am Montag nach…" && one.shownTitle.count <= Conversation.longestTitle)
+        #expect(talk(String(repeating: "x", count: 90), at: start).shownTitle.count == Conversation.longestTitle)
+        one.rename("  Mein   Lauf "); #expect(one.shownTitle == "Mein Lauf")
+        one.rename(" "); #expect(one.shownTitle.hasPrefix("Warum"))
+    }
+
+    /// Mit gestellter Uhr: Es zählt die letzte Nutzung, nicht der Beginn.
+    @Test func vertraulichesLaeuftAb() {
+        var book = UserCollections().talks
+        let secret = talk("Unter uns", at: start, .hour)
+        book.put(secret); book.put(talk("Offen", at: start))
+        #expect(book.confidential.all.count == 1 && book.kept.all.count == 1 && book.nextExpiry == start.addingTimeInterval(3600))
+        #expect(!book.prune(at: start.addingTimeInterval(3599)) && book[secret.id] != nil)
+        book.change(secret.id) { $0.touch(start.addingTimeInterval(3000)) }
+        #expect(!book.prune(at: start.addingTimeInterval(6599)))
+        // Eine zurückgestellte Uhr verlängert nichts.
+        book.change(secret.id) { $0.touch(start) }
+        #expect(book.prune(at: start.addingTimeInterval(6600)) && book[secret.id] == nil && book.kept.all.count == 1 && book.nextExpiry == nil)
+        #expect(!book.prune(at: .distantFuture))
+        #expect(Conversation.Lifetime.allCases.map(\.seconds) == [1800, 3600, 21600, 86400])
+    }
+
+    @Test func exportOhneVertrauliche() throws {
+        var own = UserCollections()
+        own.talks.put(talk("Offene Frage", at: start, chat: ChatRecord(wire: [["role": "Verlaufsprobe"]])))
+        own.talks.put(talk("Geheime Frage", at: start, .day))
+        let text = String(decoding: try UserExport(UserData(own: own)).json(), as: UTF8.self)
+        #expect(text.contains("Offene Frage") && !text.contains("Geheime Frage") && !text.contains("Verlaufsprobe"))
+        // Auf der Platte liegen sie getrennt, und beide kommen zurück.
+        var read = UserCollections()
+        for file in UserCollections.files {
+            let data = try file.encode(own)
+            #expect(String(decoding: data, as: UTF8.self).contains("Geheime") == file.isConfidential, "\(file.file)")
+            try file.decode(data, &read)
+        }
+        #expect(read.talks == own.talks)
+    }
+
+    /// Unverändertes wird nicht noch einmal verschlüsselt, jede Änderung schon.
+    @Test func stempelWechseltMitJederAenderung() throws {
+        var own = UserCollections()
+        func stamps() -> [UUID] { UserCollections.files.compactMap { $0.stamp(own) } }
+        #expect(stamps().count == 2)
+        var before = stamps()
+        own.meals = []; own.talks.remove(UUID()); own.talks.prune(at: start)
+        #expect(stamps() == before)
+        let one = talk("Eins", at: start)
+        own.talks.put(one); #expect(stamps()[0] != before[0] && stamps()[1] == before[1])
+        before = stamps()
+        own.talks.change(one.id) { $0.isPinned = true }; #expect(stamps()[0] != before[0])
+        before = stamps()
+        own.talks.remove(one.id); #expect(stamps()[0] != before[0] && own.talks.isEmpty)
+    }
+
+    @Test func hoechstensZweihundert() {
+        var book = UserCollections().talks
+        var first = talk("Angeheftet", at: start); first.isPinned = true
+        book.put(first)
+        for index in 1...ConversationList.most { book.put(talk("Frage \(index)", at: start.addingTimeInterval(Double(index)))) }
+        #expect(book.kept.all.count == ConversationList.most && book[first.id] != nil)
+        #expect(!book.sorted.contains { $0.shownTitle == "Frage 1" } && book.sorted.first?.id == first.id && book.sorted[1].shownTitle == "Frage 200")
+    }
+
+    /// Für den Verlauf gibt es eine Grenze: Ältere lassen sich dann nur noch lesen.
+    @Test func alteGespraecheGebenDenVerlaufFrei() {
+        var book = UserCollections().talks
+        let big = ChatRecord(wire: [["role": "user", "content": .string(String(repeating: "x", count: 1_900_000))]])
+        let talks = (0..<4).map { talk("Frage \($0)", at: start.addingTimeInterval(Double($0)), chat: big) }
+        for talk in talks { book.put(talk) }
+        #expect(talks.map { book[$0.id]?.chat != nil } == [false, false, true, true])
+        func state(_ index: Int, _ provider: AppSettings.CoachProvider = .claude, _ sharing: String = "a") -> Conversation.Continuation? { book[talks[index].id]?.continuation(provider: provider, sharing: sharing, now: start) }
+        #expect(state(0) == .tooOld && state(3) == .possible && state(3, .rules) == .otherProvider && state(3, .claude, "b") == .otherSharing)
+        let device = talk("Gestern", at: start, provider: .onDevice), rules = talk("Regeln", at: start, provider: .rules, chat: nil)
+        #expect(device.continuation(provider: .onDevice, sharing: "a", now: start.addingTimeInterval(86_400)) == .otherDay)
+        #expect(rules.continuation(provider: .rules, sharing: "b", now: start.addingTimeInterval(9e6)) == .possible)
+    }
+
+    @Test func sucheInTitelUndText() {
+        var book = UserCollections().talks
+        let words = ["Schlaf", "Übung", "Straße", "Ernährung"]
+        for index in 0..<ConversationList.most {
+            var one = talk("Frage \(index) zu \(words[index % 4])", at: start.addingTimeInterval(Double(index)))
+            one.items += (0..<20).map { Conversation.Item(isQuestion: $0 % 2 == 0, text: "Zeile \($0) " + String(repeating: "Wort und noch eins ", count: 25)) }
+            book.put(one)
+        }
+        let search = ConversationSearch(book)
+        #expect(search.find("").count == 200 && search.find("ubung").count == 50 && search.find("STRASSE frage").count == 50 && search.find("Antwort 17 schlaf").isEmpty)
+        #expect(search.find("gibt es nicht").isEmpty && search.filters == [.all])
+        // Beim Tippen: 200 Gespräche mit zusammen rund 2 MB Text je Buchstabe weit unter einem Bild von 16 ms auf dem iPhone, hier großzügig.
+        let time = ContinuousClock().measure { for _ in 0..<10 { _ = search.find("nicht vorhanden") } }
+        #expect(time < .seconds(3), "\(time)")
+        var pinned = talk("Oben", at: start); pinned.isPinned = true
+        book.put(pinned); book.put(talk("Unter uns", at: start, .hour))
+        let filtered = ConversationSearch(book)
+        #expect(filtered.filters == [.all, .pinned, .confidential] && filtered.find("", .pinned).map(\.shownTitle) == ["Oben"] && filtered.find("uns", .confidential).count == 1)
+    }
+
+    /// Ein Neustart mitten im Gespräch: Verlauf, offene Ergebnisse und Stimme bleiben, vor der nächsten Frage steht ein neuer Stand.
+    @MainActor @Test func gehtNachNeustartWeiter() async throws {
+        let app = FakeApp(World.shared)
+        let first = ScriptedServer([Script.calls([("t1", "log_drink", #"{"kind":"water","amount":300}"#)]), .problem(ServerProblem(.offline))])
+        let engine = ChatEngine(server: first, host: app, runner: app.actions, persona: .direct)
+        var steps: [ChatRecord] = []
+        engine.onStep = { [unowned engine] in steps.append(engine.record) }
+        let reply = await engine.ask(try #require(CoachQuestion(typed: "Trag 300 ml Wasser ein").outgoing), model: .standard) { _ in }
+        #expect(reply.parts.count == 1 && steps == [engine.record] && engine.record.open.count == 1 && engine.record.wire.count == 2)
+
+        let saved = try JSONDecoder().decode(ChatRecord.self, from: JSONEncoder().encode(engine.record))
+        #expect(saved == engine.record)
+        let second = ScriptedServer([Script.says("Gern.")]), later = ChatEngine(server: second, host: app, runner: app.actions, persona: .direct, record: saved)
+        _ = await later.ask(try #require(CoachQuestion(typed: "Danke").outgoing), model: .standard) { _ in }
+        let body = try JSONValue(data: try #require(second.calls.first?.body)), messages = body["messages"]?.items ?? []
+        #expect(body["persona"] == "direct" && Array(messages.prefix(2)) == saved.wire && messages.count == 3)
+        let last = messages.last?["content"]?.items ?? []
+        #expect(last.first?["type"] == "tool_result" && last.first?["tool_use_id"] == "t1" && last.last?["text"] == "Danke")
+        #expect(last.count == 3 && last[1]["text"]?.text?.hasPrefix("[") == true)
+        #expect(later.record.open.isEmpty && later.record.wire.count == 4)
+    }
+
+    /// Fotos bleiben nicht. Ohne sie passen die Unterschriften nicht mehr, also fallen auch die Denkblöcke weg, und zwar alle.
+    @Test func ohneFotoAuchOhneDenkbloecke() {
+        let photo: JSONValue = ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": "AAAA"]]
+        let thought: JSONValue = ["type": "thinking", "thinking": "", "signature": "s"], text: JSONValue = ["type": "text", "text": "Ein Teller."]
+        let answer: JSONValue = ["role": "assistant", "content": .array([thought, text])]
+        let plain: [JSONValue] = [["role": "user", "content": .array([text])], answer]
+        #expect(ChatLog(ChatRecord(wire: plain)).record.wire == plain)
+        let kept = ChatLog(ChatRecord(wire: plain + [["role": "user", "content": .array([photo, text])], answer], revision: "2.1")).record
+        #expect(kept.wire.count == 4 && kept.revision == "2.1")
+        let all = JSONValue.array(kept.wire).string
+        #expect(!all.contains("AAAA") && !all.contains("signature") && all.contains(ChatLog.lostPhoto))
+        #expect(kept.wire[2]["content"]?.items?.count == 2)
+    }
+
+    /// Hinweise zu Vorschlägen, auch wenn das Gespräch gerade zu ist: Kennungen ja, Inhalt nie.
+    @Test func hinweisZumGedaechtnisOhneInhalt() throws {
+        let memory = Memory(number: 4, text: "Ich laufe gern.", date: start, isOwn: false)
+        let record = ChangeRecord(id: UUID(), date: start, source: .assistant, actionID: "remember", summary: "„Ich laufe gern.“ gemerkt", edits: [.memory(before: nil, after: memory)], state: .applied)
+        var chat = ChatRecord()
+        chat.note(AppHint(.accepted, record)); #expect(chat.hints.isEmpty)
+        chat.wire = [["role": "user", "content": "x"]]
+        chat.note(AppHint(.accepted, record)); chat.note(AppHint(.undone, record))
+        #expect(chat.hints == ["[Hinweis der App: Änderung am Gedächtnis übernommen, Kennungen m4]", "[Hinweis der App: Änderung am Gedächtnis rückgängig gemacht]"])
+    }
+
+    /// Selbst Gelöschtes steht auch nicht mehr im Verlauf der Änderungen.
+    @Test func geloeschtesVerschwindetAusDemVerlauf() throws {
+        func edit(_ number: Int) -> Edit { .memory(before: nil, after: Memory(number: number, text: "Zeile Nummer \(number)", date: start, isOwn: false)) }
+        func record(_ numbers: [Int]) -> ChangeRecord { ChangeRecord(id: UUID(), date: start, source: .assistant, actionID: "remember", summary: "„Zeile Nummer \(numbers[0])“ gemerkt", edits: numbers.map(edit), state: .applied) }
+        var changes = [record([1]), record([2, 3]), record([4])]
+        changes.forget(memories: [1, 2])
+        let text = String(decoding: try JSONEncoder().encode(changes), as: UTF8.self)
+        #expect(!text.contains("Nummer 1") && !text.contains("Nummer 2") && text.contains("Nummer 3") && text.contains("Nummer 4"))
+        #expect(changes.map { $0.canUndo(at: start) } == [false, true, true])
+    }
+
+    @Test func anschlussfragen() {
+        for spec in ActionCatalog.all {
+            let questions = FollowUp.questions(after: spec.id)
+            #expect(questions.count <= FollowUp.most && (spec.kind == .write || spec.id == "get_changes" || !questions.isEmpty), "\(spec.id)")
+            for question in questions { #expect(!QuestionTopic.needsHint(question, calendarOn: true), "\(question)") }
+        }
+        func read(_ id: String, _ isFailed: Bool = false) -> ReplyPart { .read(ReadActivity(actionID: id, title: "", lines: [], isFailed: isFailed)) }
+        let reply = ChatReply(parts: [read("get_sleep"), read("get_plans"), .text("Fertig."), read("get_load", true)], state: .done)
+        #expect(FollowUp.questions(after: reply, changes: [], asked: ["Was steht heute an?"]) == ["Was steht diese Woche an?"])
+        #expect(FollowUp.questions(after: ChatReply(parts: reply.parts, state: .stopped), changes: [], asked: []).isEmpty && FollowUp.questions(after: ChatReply(parts: [.text("Hallo")], state: .done), changes: [], asked: []).isEmpty)
+    }
+}

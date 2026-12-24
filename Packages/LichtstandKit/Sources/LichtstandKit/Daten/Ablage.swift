@@ -8,16 +8,21 @@ public struct CollectionFile {
     public let encode: (UserCollections) throws -> Data
     public let decode: (Data, inout UserCollections) throws -> Void
     let export: (UserCollections, inout KeyedEncodingContainer<ExportKey>) throws -> Void
+    /// Wechselt mit jeder Änderung. `nil`: Ob sich etwas geändert hat, zeigt erst der Vergleich des Inhalts.
+    public let stamp: (UserCollections) -> UUID?
+    /// Vertraulich: steht nie im Export und in keiner Sicherung, und eine beschädigte Datei wird gelöscht statt aufgehoben.
+    public let isConfidential: Bool
 
-    init<Value: Codable>(_ file: String, _ title: String, _ key: String, _ path: WritableKeyPath<UserCollections, Value>,
-                         export convert: @escaping (Value) -> any Encodable = { $0 }) {
-        self.file = file + ".json"; self.title = title; self.key = key
+    init<Value: Codable>(_ file: String, _ title: String, _ key: String, _ path: WritableKeyPath<UserCollections, Value>, stamp: ((Value) -> UUID)? = nil,
+                         isConfidential: Bool = false, export convert: @escaping (Value) -> any Encodable = { $0 }) {
+        self.file = file + ".json"; self.title = title; self.key = key; self.isConfidential = isConfidential
+        self.stamp = { collections in stamp?(collections[keyPath: path]) }
         encode = { collections in
             let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
             return try encoder.encode(collections[keyPath: path])
         }
         decode = { data, collections in collections[keyPath: path] = try JSONDecoder().decode(Value.self, from: data) }
-        export = { collections, container in try container.encode(convert(collections[keyPath: path]), forKey: ExportKey(key)) }
+        export = { collections, container in if !isConfidential { try container.encode(convert(collections[keyPath: path]), forKey: ExportKey(key)) } }
     }
 }
 
@@ -49,6 +54,8 @@ public extension UserCollections {
             CollectionFile("eigene-laborwerte", "Eigene Laborwerte", "labMarkers", \.labMarkers),
             CollectionFile("zyklus", "Zyklus-Einträge", "cycle", \.cycle),
             CollectionFile("gedaechtnis", "Was der Assistent sich merkt", "memories", \.memories),
+            CollectionFile("gespraeche", "Gespräche mit dem Assistenten", "conversations", \.conversations, stamp: \.stamp) { $0.readable },
+            CollectionFile("vertraulich", "Vertrauliche Gespräche", "confidential", \.confidential, stamp: \.stamp, isConfidential: true),
             // Zuletzt: Bricht das Sichern vorher ab, steht die Änderung noch auf „läuft“ und der nächste Start holt sie nach.
             CollectionFile("aenderungen", "Änderungen durch Assistent und KI", "changes", \.changes),
         ]

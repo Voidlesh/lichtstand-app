@@ -7,10 +7,11 @@ actor LocalStore {
     /// Mindestens eine Sammlung war nicht lesbar. `collections` enthält alle übrigen, damit nichts davon verloren geht.
     struct LoadProblem: LocalizedError {
         var collections: UserCollections
-        var damaged: [String], locked: [String]
+        var damaged: [String], locked: [String], deleted: [String]
         var errorDescription: String? {
             var parts: [String] = []
             if !damaged.isEmpty { parts.append("Beschädigt: \(LocalStore.listed(damaged)). Die alte Datei bleibt aufgehoben.") }
+            if !deleted.isEmpty { parts.append("Beschädigt und deshalb gelöscht: \(LocalStore.listed(deleted)).") }
             if !locked.isEmpty { parts.append("Gerade nicht lesbar: \(LocalStore.listed(locked)). Das wird nicht überschrieben. Schließe die App und öffne sie erneut.") }
             return parts.joined(separator: " ")
         }
@@ -32,6 +33,8 @@ actor LocalStore {
     private let slots = UserCollections.files
     /// Zuletzt gelesener oder geschriebener Inhalt je Datei.
     private var written: [String: Data] = [:]
+    /// Stempel dazu, wo eine Sammlung einen hat. Ist er gleich, spart das Sichern das Verschlüsseln.
+    private var stamps: [String: UUID] = [:]
     /// Dateien, die da sind, aber nicht gelesen werden konnten. Sie werden nie überschrieben.
     private var unread: Set<String> = []
     /// Nummer der letzten Speicherung oder Löschung. Was davor beauftragt wurde und später ankommt, ist überholt.
@@ -41,7 +44,7 @@ actor LocalStore {
 
     func load() async throws -> UserCollections {
         var collections = UserCollections(), damaged: [CollectionFile] = [], locked: [CollectionFile] = []
-        written = [:]; unread = []
+        written = [:]; unread = []; stamps = [:]
         for slot in slots {
             let url = Self.folder.appendingPathComponent(slot.file)
             let data: Data
@@ -49,7 +52,7 @@ actor LocalStore {
                 if Self.isMissing(error) { continue }      // noch nie gespeichert
                 locked.append(slot); unread.insert(slot.file); continue
             }
-            do { try slot.decode(data, &collections); written[slot.file] = data } catch { damaged.append(slot) }
+            do { try slot.decode(data, &collections); written[slot.file] = data; stamps[slot.file] = slot.stamp(collections) } catch { damaged.append(slot) }
         }
         guard !damaged.isEmpty || !locked.isEmpty else { return collections }
 
@@ -59,11 +62,14 @@ actor LocalStore {
             try? copyIntactFiles(to: "sicherung-\(stamp)")
             for slot in damaged {
                 let url = Self.folder.appendingPathComponent(slot.file)
+                // Vertrauliches hebt niemand auf, auch nicht unlesbar.
+                if slot.isConfidential { do { try FileManager.default.removeItem(at: url) } catch { unread.insert(slot.file) }; continue }
                 do { try FileManager.default.moveItem(at: url, to: url.appendingPathExtension("defekt-\(stamp)")) }
                 catch { unread.insert(slot.file) }         // Beiseitelegen misslungen: dann eben nie überschreiben.
             }
         }
-        throw LoadProblem(collections: collections, damaged: damaged.map(\.title), locked: locked.map(\.title))
+        throw LoadProblem(collections: collections, damaged: damaged.filter { !$0.isConfidential }.map(\.title), locked: locked.map(\.title),
+                          deleted: damaged.filter(\.isConfidential).map(\.title))
     }
 
     /// Sichert die eigenen Daten, nie die Beispieldaten.
@@ -76,12 +82,14 @@ actor LocalStore {
         var blocked: [String] = []
         var failure: Error?
         for slot in slots {
+            let stamp = slot.stamp(collections)
+            if let stamp, stamps[slot.file] == stamp { continue }
             do {
                 let data = try slot.encode(collections)
-                guard written[slot.file] != data else { continue }
+                guard written[slot.file] != data else { stamps[slot.file] = stamp; continue }
                 guard !unread.contains(slot.file) else { blocked.append(slot.title); continue }
                 try data.write(to: Self.folder.appendingPathComponent(slot.file), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-                written[slot.file] = data
+                written[slot.file] = data; stamps[slot.file] = stamp
             } catch { failure = failure ?? error }         // Die übrigen Sammlungen trotzdem sichern.
         }
         if let failure { throw failure }
@@ -92,7 +100,7 @@ actor LocalStore {
     func erase(number: Int) async throws {
         latest = max(latest, number)
         if FileManager.default.fileExists(atPath: Self.folder.path) { try FileManager.default.removeItem(at: Self.folder) }
-        written = [:]; unread = []
+        written = [:]; unread = []; stamps = [:]
         if let app = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: app) }
         // Der Wecker zuletzt: Er hängt als Einziges an einem Dienst von iOS, der vielleicht nicht antwortet.
         await Wecker.shared.eraseAll {
@@ -111,7 +119,8 @@ actor LocalStore {
     private func copyIntactFiles(to name: String) throws {
         let target = Self.folder.appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
-        for file in written.keys { try FileManager.default.copyItem(at: Self.folder.appendingPathComponent(file), to: target.appendingPathComponent(file)) }
+        let confidential = Set(slots.filter(\.isConfidential).map(\.file))
+        for file in written.keys where !confidential.contains(file) { try FileManager.default.copyItem(at: Self.folder.appendingPathComponent(file), to: target.appendingPathComponent(file)) }
     }
 
     private static func isMissing(_ error: Error) -> Bool {

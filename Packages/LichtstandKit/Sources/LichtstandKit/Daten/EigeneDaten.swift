@@ -22,6 +22,8 @@ public struct UserCollections: Sendable {
     public var labMarkers: [LabMarker] = []       // nur selbst angelegte Werte
     public var cycle: [CycleEntry] = []           // noch nicht in Apple Health
     public var memories = MemoryBook()            // was der Assistent sich merkt
+    public var conversations = ConversationList() // Gespräche mit dem Assistenten
+    public var confidential = ConversationList()  // vertrauliche, sie laufen ab und werden nie exportiert
     public var changes: [ChangeRecord] = []       // was der Assistent oder eine KI geändert hat
     public init() {}
 }
@@ -34,6 +36,14 @@ public extension UserCollections {
             journal = newValue.journal; meals = newValue.meals; manualWorkouts = newValue.workouts
             routines = newValue.routines; plans = newValue.plans; localValues = newValue.values; memories = newValue.memories
         }
+    }
+}
+
+public extension UserCollections {
+    /// Alle Gespräche zusammen.
+    var talks: ConversationBook {
+        get { ConversationBook(kept: conversations, confidential: confidential) }
+        set { conversations = newValue.kept; confidential = newValue.confidential }
     }
 }
 
@@ -98,6 +108,9 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var persona: Persona = .calm
     /// „So sollst du mit mir reden“, höchstens `Persona.longestWish` Zeichen.
     public var toneWish = ""
+    /// So lange bleibt ein vertrauliches Gespräch ohne Nutzung, und ob es Gemerktes kennt.
+    public var confidentialLifetime: Conversation.Lifetime = .hour
+    public var confidentialUsesMemory = false
     public var cycle = CycleSettings()
 
     public enum CoachProvider: String, Codable, Sendable, CaseIterable { case rules, onDevice, claude }
@@ -117,6 +130,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
         usesMemory = try c.decodeIfPresent(Bool.self, forKey: .usesMemory) ?? d.usesMemory
         persona = (try? c.decodeIfPresent(Persona.self, forKey: .persona)) ?? d.persona
         toneWish = try c.decodeIfPresent(String.self, forKey: .toneWish) ?? d.toneWish
+        confidentialLifetime = (try? c.decodeIfPresent(Conversation.Lifetime.self, forKey: .confidentialLifetime)) ?? d.confidentialLifetime
+        confidentialUsesMemory = try c.decodeIfPresent(Bool.self, forKey: .confidentialUsesMemory) ?? d.confidentialUsesMemory
         cycle = try c.decodeIfPresent(CycleSettings.self, forKey: .cycle) ?? d.cycle
     }
 

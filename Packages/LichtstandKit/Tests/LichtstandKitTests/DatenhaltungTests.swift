@@ -110,7 +110,9 @@ import Testing
         #expect(try files(UserData(own: read)) == files(data)); #expect(read.recipes == data.own.recipes && read.localValues == data.own.localValues)
 
         let json = try #require(try JSONSerialization.jsonObject(with: UserExport(data, records: [lastDay: record(lastDay)]).json()) as? [String: Any])
-        #expect(Set(names).isSubset(of: json.keys)); #expect((json["efforts"] as? [String: Double]) == [id.uuidString: 7])
+        // Vertrauliche Gespräche sind die einzige Ausnahme.
+        #expect(UserCollections.files.filter(\.isConfidential).map(\.key) == ["confidential"] && json["confidential"] == nil)
+        #expect(Set(names).subtracting(["confidential"]).isSubset(of: json.keys)); #expect((json["efforts"] as? [String: Double]) == [id.uuidString: 7])
         #expect((json["days"] as? [Any])?.count == 1 && (json["recipes"] as? [Any])?.count == 1 && (json["localValues"] as? [Any])?.count == 1)
     }
 

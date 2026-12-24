@@ -14,14 +14,6 @@ struct OutgoingReply: Sendable, Equatable {
     }
 }
 
-/// Eine gelesene Stelle, wie sie im Gespräch steht: „Schlaf der letzten 14 Tage gelesen“, aufgeklappt mit den Werten.
-public struct ReadActivity: Sendable, Equatable, Identifiable {
-    public let id: UUID, actionID: String, title: String
-    /// Zeilen zum Aufklappen, genau das, was das Modell bekam.
-    public let lines: [Line]
-    public let isFailed: Bool
-    public struct Line: Sendable, Equatable { public let title: String?, text: String }
-}
 
 /// Führt aus, was das Modell aufruft. Lesendes läuft gleichzeitig, Änderungen nacheinander in der Reihenfolge der Aufrufe.
 @MainActor
@@ -94,22 +86,20 @@ struct ChatTools {
 
 extension ReadActivity {
     init(_ call: ToolCall, _ reply: OutgoingReply, in context: ReadContext) {
-        id = UUID(); actionID = call.name; isFailed = reply.isError
         let subject = Self.subject(call), when = Self.period(call.input, context.today)
-        title = [subject, when, reply.isError ? "nicht gelesen" : call.name == "search_exercises" ? "gesucht" : "gelesen"].compactMap { $0 }.joined(separator: " ")
-        lines = reply.isError ? [Line(title: nil, text: reply.content["message"]?.text ?? "")] : ReadLabels.lines(reply.content, area: call.name.replacingOccurrences(of: "get_", with: ""), today: context.today)
+        let title = [subject, when, reply.isError ? "nicht gelesen" : call.name == "search_exercises" ? "gesucht" : "gelesen"].compactMap { $0 }.joined(separator: " ")
+        let lines = reply.isError ? [Line(title: nil, text: reply.content["message"]?.text ?? "")] : ReadLabels.lines(reply.content, area: call.name.replacingOccurrences(of: "get_", with: ""), today: context.today)
+        self.init(actionID: call.name, title: title, lines: lines, isFailed: reply.isError)
     }
 
     init(_ call: ToolCall, notRead failure: ActionFailure) {
-        id = UUID(); actionID = call.name; isFailed = true
-        title = [Self.subject(call), Self.period(call.input, .today), "nicht gelesen"].compactMap { $0 }.joined(separator: " ")
-        lines = [Line(title: nil, text: failure.userText)]
+        let title = [Self.subject(call), Self.period(call.input, .today), "nicht gelesen"].compactMap { $0 }.joined(separator: " ")
+        self.init(actionID: call.name, title: title, lines: [Line(title: nil, text: failure.userText)], isFailed: true)
     }
 
     /// Die Person soll sehen, dass etwas nicht gemerkt wurde, auch wenn das Modell es verschweigt.
     init(refused call: ToolCall, _ reason: String) {
-        id = UUID(); actionID = call.name; isFailed = true; title = "Nicht gemerkt"
-        lines = [Line(title: nil, text: reason)]
+        self.init(actionID: call.name, title: "Nicht gemerkt", lines: [Line(title: nil, text: reason)], isFailed: true)
     }
 
     private static func subject(_ call: ToolCall) -> String {

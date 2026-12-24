@@ -142,3 +142,11 @@ private extension EnergyReport {
     /// Die Schätzung für den Rest des Tages knickt an der Bettzeit ab und verriete sie.
     var withoutAlarm: EnergyReport { var copy = self; copy.forecast = []; return copy }
 }
+
+/// Fingerabdruck der Freigaben. Ändert er sich, stammen Werte und Verlauf eines Gesprächs noch von vorher.
+public enum ChatSharing {
+    public static func mark(_ tags: [JournalTag]) -> String {
+        let shared = tags.filter(\.isShared).map { "\($0.id)=\($0.name)" }.joined(separator: ",")
+        return String(Stable.hash(shared), radix: 16)
+    }
+}

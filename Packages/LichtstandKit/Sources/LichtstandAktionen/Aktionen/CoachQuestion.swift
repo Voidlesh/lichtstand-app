@@ -30,6 +30,9 @@ public struct CoachQuestion: Sendable, Equatable {
     /// Vom Nutzer selbst geschrieben. Bereitet die App den Text vor, ist es nie dieser Weg.
     public init(typed text: String) { self.text = text; outgoing = OutgoingText(text) }
 
+    /// Aus einem gespeicherten Gespräch. Was damals auf dem iPhone blieb, bleibt es auch jetzt.
+    public init(stored text: String, staysHere: Bool) { self.text = text; outgoing = staysHere ? nil : OutgoingText(text) }
+
     /// Feste Frage der App, ohne Namen und Werte aus eigenen Einträgen.
     public init(fixed text: String) { self.text = text; outgoing = OutgoingText(text) }
 
