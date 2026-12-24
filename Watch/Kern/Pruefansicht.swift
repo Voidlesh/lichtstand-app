@@ -35,7 +35,10 @@ enum Pruefansicht {
     static func sampleState() -> PhoneState {
         let demo = DemoData.make(), now = DemoData.clock(), profile = demo.input.profile
         let snapshot = Snapshot(output: Engine.run(demo.input, now: now), day: .today, record: demo.input.records[.today], profile: profile, now: now, isDemo: isDemo)
-        return PhoneState(snapshot: snapshot, routines: demo.routines.map { StrengthMath.filled($0, from: demo.input.strength) }, exercises: ExerciseLibrary.all, maxHeartRate: 190)
+        let routines = demo.routines.map { StrengthMath.filled($0, from: demo.input.strength) }
+        // Wie vom iPhone: nur die Übungen, die in den Routinen vorkommen.
+        let used = Set(routines.flatMap(\.blocks).map(\.exerciseID))
+        return PhoneState(snapshot: snapshot, routines: routines, exercises: ExerciseLibrary.all.filter { used.contains($0.id) }, maxHeartRate: 190)
     }
 }
 #endif

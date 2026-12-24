@@ -2,11 +2,17 @@ import Foundation
 
 /// Mitgelieferte Übungen. IDs sind stabil und dürfen nie geändert werden, gespeicherte Trainings verweisen darauf.
 public enum ExerciseLibrary {
-    public static let all: [Exercise] = chest + back + shoulders + arms + legs + glutesAndCalves + core + athletic
+    public static let all: [Exercise] = groups.flatMap { $0 }
+    /// Die Grundübungen stehen hier, der große Rest nach Körperbereich in `Uebungskatalog/`.
+    private static let groups: [[Exercise]] = [
+        chest, back, shoulders, arms, legs, glutesAndCalves, core, athletic,
+        chestCatalog1, chestCatalog2, backCatalog1, backCatalog2, shoulderCatalog1, shoulderCatalog2, armCatalog1, armCatalog2, forearmCatalog,
+        legCatalog1, legCatalog2, legCatalog3, gluteCatalog, trunkCatalog1, trunkCatalog2, athleticsCatalog,
+    ]
     private static let index = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
     public static func find(_ id: String) -> Exercise? { index[id] }
 
-    private static func e(_ id: String, _ name: String, _ primary: [Muscle], _ secondary: [Muscle], _ equipment: Equipment, timed: Bool = false, _ hint: String) -> Exercise {
+    static func e(_ id: String, _ name: String, _ primary: [Muscle], _ secondary: [Muscle], _ equipment: Equipment, timed: Bool = false, _ hint: String) -> Exercise {
         Exercise(id: id, name: name, primary: primary, secondary: secondary, equipment: equipment, isTimed: timed, hint: hint)
     }
 
