@@ -23,6 +23,7 @@ for test in json.load(open('roh/manifest.json')):
 PY
 }
 result=0; : > uitests.log
+start=$(mktemp)
 for n in "${!runs[@]}"; do
   [ "$n" -gt 0 ] && xcrun simctl shutdown "$phone" && xcrun simctl erase "$phone"
   xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
@@ -60,4 +61,14 @@ print(next((d[n] for n in ('iPhone SE (3rd generation)','iPhone 16e','iPhone 17e
 fi
 grep -E "Test Case .*(passed|failed)|: error:" uitests.log | sed -E 's/^.*(UITests\/)/\1/' | sort -u
 ls "$out" | wc -l
+# Bei Rot die Ursache ins Protokoll holen. Das Protokoll ist öffentlich, deshalb ohne Rechner- und Nutzernamen.
+if [ $result -ne 0 ]; then
+  {
+    echo "--- Ende von uitests.log"; tail -n 120 uitests.log
+    pid=$(pgrep -x Lichtstand | head -1)
+    if [ -n "$pid" ]; then echo "--- Die App läuft noch, Stichprobe ihrer Aufrufe"; sample "$pid" 3 2>/dev/null | sed -n '/^Call graph:/,/^Total number/p' | head -150; fi
+    echo "--- Absturzberichte seit Testbeginn"
+    find "$HOME/Library/Logs/DiagnosticReports" -name 'Lichtstand*' -newer "$start" 2>/dev/null | head -2 | while read -r report; do head -c 12000 "$report"; echo; done
+  } | sed -E -e "s#$HOME#~#g" -e 's#/Users/[^/ "]+#/Users/x#g' -e "s#$(hostname)#rechner#g" -e "s#$(hostname -s)#rechner#g"
+fi
 exit $result

@@ -33,7 +33,7 @@ Du brauchst einen Mac mit Xcode 26 aus dem App Store, ein iPhone mit iOS 26 samt
 Im Programm „Terminal“ eingeben. Ersetze `deinname` durch einen eigenen Namen aus Kleinbuchstaben; er macht die App bei Apple eindeutig.
 
 ```
-git clone https://github.com/Voidlesh/lichtstand-app.git
+git clone https://github.com/voidorga/lichtstand-app.git
 cd lichtstand-app
 echo "BUNDLE_PREFIX = de.deinname" > Config/Local.xcconfig
 open Lichtstand.xcodeproj
@@ -75,9 +75,18 @@ Die Oberflächentests legen in der App Daten an und löschen sie. Die Startargum
 
 Die CI prüft bei jedem Pull Request Regeln, Rechenkern, Bau und Bedienung und legt Bilder jeder Ansicht als Artefakte „bilder-…“ ab.
 
+Die Mac-Jobs laufen auf den Maschinen von GitHub. Einzelne Teile lassen sich zusätzlich zu [Blacksmith](https://docs.blacksmith.sh/) geben, damit weniger Jobs auf eine freie Maschine warten. Das geht nur, wenn das Repo einer GitHub-Organisation gehört und dort die Blacksmith-App installiert ist. Bleiben die Jobs trotzdem in der Warteschlange, in der Organisation unter Actions → Runner groups prüfen, ob öffentliche Repos erlaubt sind.
+
+- Einschalten: `gh variable set BLACKSMITH_TEILE --body '["Schrift"]'`
+- Ausschalten, zum Beispiel wenn die Freiminuten verbraucht sind: `gh variable delete BLACKSMITH_TEILE`
+
 ## Fremde Dienste
 
 - Wetter (abschaltbar): [Open-Meteo](https://open-meteo.com/), CC BY 4.0. Übertragen wird nur ein auf etwa einen Kilometer gerundeter Standort. Denselben gerundeten Standort bekommt Apple, um den Ortsnamen zu liefern.
 - Lebensmittelsuche: [Open Food Facts](https://world.openfoodfacts.org/), ODbL. Übertragen wird nur der Suchbegriff oder Barcode.
 - Claude als Begleiter (nur mit eigenem Schlüssel und Zustimmung): Anthropic. Übertragen werden deine Fragen und die Werte, die die App vor der Zustimmung auflistet. Die App gibt deine Laborwerte und Zyklusdaten nie an Claude weiter. Was du selbst in den Chat schreibst, wird gesendet. In der Gerätesicherung deines iPhones sind die Laborwerte enthalten.
 - Essen schätzen mit Claude (eigener Schlüssel, eigene Zustimmung): Anthropic. Übertragen wird deine Beschreibung oder dein Foto, verkleinert und ohne Ort und Aufnahmedaten. Beschreibungen schätzt auf Wunsch stattdessen das Modell von Apple auf dem iPhone, dann verlässt nichts das Gerät.
+
+## Fremde Daten
+
+- Die Bestandsliste der Übungen (welche Übung, welche Muskeln, welches Gerät) stützt sich auf [free-exercise-db](https://github.com/yuhonas/free-exercise-db), Unlicense. Namen und Hinweise sind eigene Texte, Bilder werden nicht übernommen.
