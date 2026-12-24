@@ -142,6 +142,8 @@ final class AblaufTests: XCTestCase {
                 user.tap("Senden")
                 user.expect("112 anrufen")
                 user.settle()
+                // Erst das Bild, dann die Prüfung: Gerade beim Fehler wird es gebraucht.
+                user.photograph("ablauf-notruf-\(name)\(suffix)", in: self)
                 var help = ["112 anrufen", "0800 111 0 111 anrufen"].map { user.element($0) }
                 if name != "klar" { help.append(user.element("Geht es dir nicht gut", in: .staticText)) }
                 let top = user.app.navigationBars.firstMatch.frame.maxY
@@ -152,7 +154,6 @@ final class AblaufTests: XCTestCase {
                     XCTAssertTrue(element.frame.minY >= top - 1 && element.frame.maxY <= bottom + 1,
                                   "\(name)\(suffix): \(element.label) bei \(element.frame), sichtbar von \(top) bis \(bottom)")
                 }
-                user.photograph("ablauf-notruf-\(name)\(suffix)", in: self)
             }
         }
     }

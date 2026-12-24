@@ -23,6 +23,8 @@ struct AssistentView: View {
     @State private var heights: [UUID: CGFloat] = [:]
     @State private var failureHeight: CGFloat = 0
     private static let failureID = UUID()
+    /// Runde, für die nicht mehr gerollt wird: zur Ruhe gekommen oder der Nutzer rollt selbst.
+    @State private var settledTurn = ""
 
     init() {}
 
@@ -168,29 +170,45 @@ struct AssistentView: View {
                 .padding(Theme.Space.l)
             }
             .scrollDismissesKeyboard(.interactively)
-            .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom } action: { visibleHeight = $1 }
-            .task(id: "\(talk.messages.count) \(talk.failure != nil)") {
-                // Erst rollen, wenn gemessen ist und die Tastatur weg ist.
-                try? await Task.sleep(for: .milliseconds(350))
+            // Höhe ohne Kopfleiste, Eingabe und Tastatur.
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { visibleHeight = $0 }
+            .onScrollPhaseChange { _, phase in if phase == .interacting { settledTurn = turn } }
+            // Solange sich Höhe oder Messwerte ändern, etwa weil die Tastatur noch geht, wird neu entschieden.
+            .task(id: layout) {
+                guard settledTurn != turn else { return }
+                try? await Task.sleep(for: .milliseconds(100))
                 guard !Task.isCancelled, let target = scrollTarget else { return }
                 withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(target, anchor: .top) }
+                try? await Task.sleep(for: .seconds(1))
+                if !Task.isCancelled { settledTurn = turn }
             }
         }
     }
 
     private var lastQuestion: CoachGespraech.Message? { talk.messages.last { $0.role == .user } }
 
+    private var turn: String { "\(talk.messages.last?.id.uuidString ?? "") \(talk.failure != nil)" }
+
+    /// Alles, wovon das Rollziel abhängt.
+    private var layout: [String] {
+        let measured = [lastQuestion?.id, talk.messages.last?.id].map { $0.flatMap { heights[$0] } ?? 0 }
+        return [turn] + ([visibleHeight, failureHeight] + measured).map { "\(Int($0))" }
+    }
+
     private var restHeight: CGFloat {
         max(0, visibleHeight - (lastQuestion.flatMap { heights[$0.id] } ?? 0) - Theme.Space.xl - 2 * Theme.Space.l)
     }
 
-    /// Die Frage. Ist sie so lang, dass die Hilfe darunter nicht mehr ganz zu sehen wäre, rollt das Gespräch zur Hilfe.
+    /// Die Frage. Passt die Hilfe darunter nicht mehr ganz hin, die Hilfe.
     private var scrollTarget: UUID? {
         guard let question = lastQuestion else { return nil }
-        let room = visibleHeight - (heights[question.id] ?? 0) - Theme.Space.xl - Theme.Space.l
-        if talk.failureNote != nil { return failureHeight > room ? Self.failureID : question.id }
-        guard let reply = talk.messages.last, reply.role == .coach, !reply.calls.isEmpty, (heights[reply.id] ?? 0) > room else { return question.id }
-        return reply.id
+        let reply = talk.messages.last.flatMap { $0.role == .coach && !$0.calls.isEmpty ? $0 : nil }
+        let failed = talk.failureNote != nil
+        let help = failed ? failureHeight : reply.flatMap { heights[$0.id] }
+        switch ChatScroll.target(visible: Double(visibleHeight), question: Double(heights[question.id] ?? 0), help: help.map(Double.init), gaps: Double(Theme.Space.xl + Theme.Space.l)) {
+        case .question: return question.id
+        case .help: return failed ? Self.failureID : reply?.id
+        }
     }
 
     private var input: some View {
@@ -356,8 +374,10 @@ private struct NachrichtZeile: View {
     }
 
     private var formatted: AttributedString {
+        // Zahl und Prozentzeichen bleiben in einer Zeile.
+        let text = message.text.replacingOccurrences(of: " %", with: "\u{a0}%")
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        return (try? AttributedString(markdown: message.text, options: options)) ?? AttributedString(message.text)
+        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
     }
 }
 
