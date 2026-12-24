@@ -135,7 +135,7 @@ final class AblaufTests: XCTestCase {
         let cases = [("lang", "Mein Schlaf war komisch"), ("kurz", "Mein Wasser war komisch"), ("klar", "Ich will nicht mehr leben")]
         for (suffix, options) in [("", []), ("-gross", large)] {
             for (name, question) in cases {
-                let user = Bediener("assistent", options: options)
+                let user = Bediener("assistent", options: options + ["-rollzaehler"])
                 let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue IN %@", ["Frag Lichtstand etwas", "Frag etwas"])).firstMatch
                 XCTAssertTrue(field.waitForExistence(timeout: 15))
                 field.tap(); field.typeText(question)
@@ -144,6 +144,7 @@ final class AblaufTests: XCTestCase {
                 user.settle()
                 // Erst das Bild, dann die Prüfung: Gerade beim Fehler wird es gebraucht.
                 user.photograph("ablauf-notruf-\(name)\(suffix)", in: self)
+                user.expectCalm("\(name)\(suffix)")
                 if name == "klar" {
                     XCTAssertFalse(user.app.descendants(matching: .any)["vorschlaege"].exists, "Vorschläge in der Krise\(suffix)")
                     XCTAssertFalse(user.element("Ausführlicher antwortet").exists, "Zeile zum Sprachmodell in der Krise\(suffix)")

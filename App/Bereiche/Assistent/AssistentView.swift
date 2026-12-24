@@ -48,9 +48,15 @@ struct AssistentView: View {
     private var canAsk: Bool { obstacle == .ready }
 
     var body: some View {
+        #if DEBUG
+        let _ = RollZaehler.shared.drewConversation()
+        #endif
         NavigationStack {
             content
                 .safeAreaInset(edge: .bottom, spacing: 0) { input }
+                #if DEBUG
+                .overlay(alignment: .topLeading) { RollZaehlerAnzeige() }
+                #endif
                 .pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { barItems }
@@ -176,13 +182,25 @@ struct AssistentView: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, visibleHeight) { visibleHeight = new } }
             .onAppear { isAtTop = true }
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top < 1 } action: { isAtTop = $1 }
-            .onScrollPhaseChange { _, phase in if phase == .interacting { scrolling.settle(turn) } }
+            .onScrollPhaseChange { _, phase in
+                #if DEBUG
+                RollZaehler.shared.moved(to: phase)
+                #endif
+                if phase == .interacting { scrolling.settle(turn) }
+            }
             // Solange sich Höhe oder Messwerte ändern, etwa weil die Tastatur noch geht, wird neu entschieden.
             .task(id: layout) {
+                #if DEBUG
+                RollZaehler.shared.moved(turn: turn, layout: layout)
+                #endif
                 guard scrolling.isOpen(turn) else { return }
                 try? await Task.sleep(for: .milliseconds(100))
                 guard !Task.isCancelled, let target = scrollTarget, scrolling.roll(turn) else { return }
-                switch target.place.move(isFirstQuestion: lastQuestion?.id == talk.messages.first?.id, isAtTop: isAtTop) {
+                let move = target.place.move(isFirstQuestion: lastQuestion?.id == talk.messages.first?.id, isAtTop: isAtTop)
+                #if DEBUG
+                if move != .stay { RollZaehler.shared.roll("\(move) \(target.place)") }
+                #endif
+                switch move {
                 case .stay: break
                 case .jump: reader.scrollTo(target.id, anchor: .top)
                 case .glide: withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(target.id, anchor: .top) }

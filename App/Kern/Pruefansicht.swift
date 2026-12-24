@@ -33,6 +33,9 @@ enum Pruefansicht: String, CaseIterable {
     /// `-wetter`: Wetter eingeschaltet, mit festen Werten.
     static let hasWeather = arguments.contains("-wetter")
 
+    /// `-rollzaehler`: zählt mit, wie oft das Gespräch neu entscheidet, wohin es rollt, und wie lange es rollt.
+    static let countsScrolling = arguments.contains("-rollzaehler")
+
     /// `-zyklus` oder eine Zyklus-Ansicht: Zykluskalender eingeschaltet.
     static let hasCycle = arguments.contains("-zyklus") || current.map { [.zyklus, .zyklusEintrag, .zyklusEinstellungen, .zyklusFaelle, .zyklusLadefehler].contains($0) } == true
 
