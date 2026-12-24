@@ -7,6 +7,7 @@ import SwiftUI
 struct ClaudeEinrichtung: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Nach einer erfolgreichen Anmeldung.
     var done: () -> Void = {}
     @State private var server = ServerZugang.shared
@@ -15,15 +16,24 @@ struct ClaudeEinrichtung: View {
     @State private var problem: ServerProblem?
     @State private var isFinished = false
     @FocusState private var isTyping: Bool
+    private static let connectID = "verbinden"
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: Theme.Space.xl) {
-                    LightOrb(isMoving: true).frame(width: 84, height: 84).padding(.top, Theme.Space.s).accessibilityHidden(true)
-                    if isFinished { finished } else if !server.hasConsent { consent } else { invitation }
+            ScrollViewReader { reader in
+                ScrollView {
+                    VStack(spacing: Theme.Space.xl) {
+                        LightOrb(isMoving: true).frame(width: 84, height: 84).padding(.top, Theme.Space.s).accessibilityHidden(true)
+                        if isFinished { finished } else if !server.hasConsent { consent } else { invitation }
+                    }
+                    .padding(Theme.Space.l)
                 }
-                .padding(Theme.Space.l)
+                // Auf einem kleinen iPhone lägen Meldung und Knopf sonst hinter der Tastatur.
+                .task(id: "\(isTyping) \(problem?.text() ?? "")") {
+                    guard isTyping || problem != nil else { return }
+                    try? await Task.sleep(for: .milliseconds(400))      // bis die Tastatur steht
+                    if !Task.isCancelled { withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(Self.connectID) } }
+                }
             }
             .scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize)
             .pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
@@ -106,7 +116,7 @@ struct ClaudeEinrichtung: View {
             }
         }
         Button(action: send) { if isSending { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird geprüft") } else { Text("Verbinden") } }
-            .buttonStyle(.main).disabled(isSending || InviteCode(code) == nil)
+            .buttonStyle(.main).disabled(isSending || InviteCode(code) == nil).id(Self.connectID)
             .onAppear { isTyping = true }
     }
 

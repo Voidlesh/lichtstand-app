@@ -11,17 +11,10 @@ final class RollZaehler {
     /// Wie oft das Gespräch und die Aktionszeilen gezeichnet wurden, seit die App läuft.
     private(set) var conversation = 0, line = 0
     private var turn = "", layouts = 0, last: [String] = [], steps: [String] = [], start = Date()
-    private var phase = ScrollPhase.idle, phaseStart = Date()
 
     func drewConversation() { conversation += 1 }
     func drewLine() { line += 1 }
-    func roll(_ how: String) { rolled += 1; note(how) }
-
-    /// Bleibt die Phase lange `animating`, endet eine Animation nicht.
-    func moved(to new: ScrollPhase) {
-        if phase != .idle { note("\(name) \(seconds(since: phaseStart))") }
-        phase = new; phaseStart = Date()
-    }
+    func roll() { rolled += 1; note("gerollt") }
 
     /// Eine neue Lage. Auch nach dem Rollen, sonst bliebe eine Schleife danach unbemerkt.
     func moved(turn: String, layout: [String]) {
@@ -35,20 +28,10 @@ final class RollZaehler {
     }
 
     func report() -> String {
-        "gerollt=\(rolled) lagen=\(layouts) gespraech=\(conversation) zeile=\(line) phase=\(name) seit=\(seconds(since: phaseStart)) | " + steps.joined(separator: " | ")
+        "gerollt=\(rolled) lagen=\(layouts) gespraech=\(conversation) zeile=\(line) | " + steps.joined(separator: " | ")
     }
 
-    private var name: String {
-        switch phase {
-        case .idle: "idle"
-        case .tracking: "tracking"
-        case .interacting: "interacting"
-        case .decelerating: "decelerating"
-        case .animating: "animating"
-        }
-    }
-    private func note(_ text: String) { steps = (steps + ["\(seconds(since: start)) \(text)"]).suffix(12) }
-    private func seconds(since date: Date) -> String { String(format: "%.1fs", Date().timeIntervalSince(date)) }
+    private func note(_ text: String) { steps = (steps + [String(format: "%.1fs ", Date().timeIntervalSince(start)) + text]).suffix(12) }
 }
 
 /// Unsichtbar und nur für den Test zu lesen.

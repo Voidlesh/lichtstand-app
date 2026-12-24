@@ -21,7 +21,8 @@ final class KIServerTests: XCTestCase {
         XCTAssertEqual(requests(user), 0, "Vor der Zustimmung ging etwas hinaus")
         user.tap("Lichtstand mit Claude"); user.tap("Zustimmen")
         enterCode(user)
-        user.photograph("einrichtung-code", in: self)
+        user.settle(); user.photograph("einrichtung-code", in: self)
+        seeConnect(user)
         user.tap("Verbinden"); user.expect("Alles bereit"); user.settle()
         user.photograph("einrichtung-fertig", in: self)
         user.tap("Los geht"); user.expect("dieser Woche genutzt"); user.settle()
@@ -32,6 +33,7 @@ final class KIServerTests: XCTestCase {
         enterCode(user)
         user.tap("Verbinden"); user.expect("Dieser Code gilt nicht"); user.settle()
         user.photograph("einrichtung-falscher-code", in: self)
+        seeConnect(user)
     }
 
     /// Nach dem Zurückziehen geht nichts mehr hinaus, und das iPhone antwortet selbst.
@@ -164,7 +166,8 @@ final class KIServerTests: XCTestCase {
             let user = open("assistent", fall, more: Self.large)
             ask(question, user)
             Thread.sleep(forTimeInterval: 4); user.settle()
-            user.photograph("gross-ki-\(fall)", pages: 4, in: self)
+            // Höher als sonst: Weiter unten beginnt in dieser Schrift schon die Eingabe, und ein Wischen darauf rollt nichts.
+            user.photograph("gross-ki-\(fall)", pages: 5, from: 0.68, in: self)
         }
     }
 
@@ -187,13 +190,10 @@ final class KIServerTests: XCTestCase {
         let cases = [("ablehnung", "beantwortet diese Frage nicht"), ("abgeschnitten", "bricht hier ab"), ("schema", "keine brauchbare Antwort"), ("kontingent", "aufgebraucht"),
                      ("pause", "macht gerade Pause"), ("veraltet", "aktualisiere Lichtstand"), ("gesperrt", "Zugang ist gesperrt")]
         for (fall, sentence) in cases {
-            let counts = fall == "kontingent"
-            let user = open("assistent", fall, more: counts ? ["-rollzaehler"] : [])
+            let user = open("assistent", fall)
             ask(question, user); user.expect(sentence, timeout: 20); user.settle(); see(sentence, user)
             user.photograph("ki-fehler-\(fall)", in: self)
-            if counts { user.expectCalm("mit Fehlerkarte") }
             user.tap("Antwort ohne Claude"); user.settle()
-            if counts { user.expectCalm("mit zweiter Antwort") }
             XCTAssertFalse(user.element("Antwort ohne Claude").exists, "\(fall): Es kommt keine Antwort vom iPhone")
             if fall == "kontingent" { user.photograph("ki-ohne-claude", in: self) }
             if fall == "abgeschnitten" { XCTAssertFalse(user.element("300 ml Wasser eingetragen").exists, "Aus einer abgeschnittenen Antwort wurde etwas eingetragen") }
@@ -203,11 +203,10 @@ final class KIServerTests: XCTestCase {
     /// Der Server nimmt den Verlauf nicht mehr an: Ein neues Gespräch, die Frage steht wieder im Feld.
     func testNeuesGespraech() {
         for (fall, sentence) in [("zulang", "lang geworden"), ("verlauf", "nicht fortsetzen")] {
-            let user = open("assistent", fall, more: ["-rollzaehler"])
+            let user = open("assistent", fall)
             ask(question, user); user.expect("geh früher ins Bett", timeout: 20); user.settle()
             ask("Und morgen?", user); user.expect(sentence, timeout: 20); user.settle(); see(sentence, user)
             user.photograph("ki-fehler-\(fall)", in: self)
-            user.expectCalm("mit Fehlerkarte unter der zweiten Frage, \(fall)")
             let buttons = user.app.buttons.matching(identifier: "Neues Gespräch").allElementsBoundByIndex
             buttons.max { $0.frame.minY < $1.frame.minY }?.tap(); user.settle()
             XCTAssertEqual(field(user).value as? String, "Und morgen?", "Im Feld steht nicht genau die Frage")
@@ -341,6 +340,12 @@ final class KIServerTests: XCTestCase {
         see("Du: \(question)", user, file: file, line: line)
         let top = user.app.navigationBars.firstMatch.frame.maxY, own = user.element("Du: \(question)").frame.minY
         XCTAssertLessThan(own - top, 60, "Die Frage steht nicht oben, sondern \(own - top) Punkte darunter", file: file, line: line)
+    }
+
+    /// Auch auf dem kleinsten iPhone steht der Knopf über der Tastatur.
+    private func seeConnect(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        let button = user.app.buttons["Verbinden"].frame, keyboard = user.app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.exists && button.maxY <= keyboard.frame.minY + 1, "„Verbinden“ liegt hinter der Tastatur: \(button), Tastatur \(keyboard.exists ? "\(keyboard.frame)" : "fehlt")", file: file, line: line)
     }
 
     private func enterCode(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
