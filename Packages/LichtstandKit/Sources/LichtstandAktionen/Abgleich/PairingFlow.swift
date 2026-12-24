@@ -39,7 +39,9 @@ public final class PairingFlow {
     /// Zählt die Codes. Eine Antwort zu einem früheren gilt nicht mehr.
     @ObservationIgnored private var round = 0
     /// Schon erledigte Schritte des Erlaubens. Die Zahl lässt sich nur einmal schicken.
-    @ObservationIgnored private var hasSentNumber = false, authorization: String?, redirect: String?
+    @ObservationIgnored private var hasSentNumber = false
+    @ObservationIgnored private var authorization: String?
+    @ObservationIgnored private var redirect: String?
 
     public init(engine: SyncEngine, now: @escaping @Sendable () -> Date = { Date() }) { self.engine = engine; self.now = now }
 

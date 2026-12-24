@@ -32,12 +32,15 @@ public final class SyncEngine {
 
     @ObservationIgnored let session: ServerSession
     @ObservationIgnored private let host: SyncHost
-    @ObservationIgnored private var wanted = 0, finished = 0, failures = 0
+    @ObservationIgnored private var wanted = 0
+    @ObservationIgnored private var finished = 0
+    @ObservationIgnored private var failures = 0
     /// Zählt „Alles löschen“. Was davor begann, schreibt danach nichts mehr.
     @ObservationIgnored private var round = 0
     /// Zählt getrennte Verbindungen und entfernte Bereiche.
     @ObservationIgnored private var removals = 0
-    @ObservationIgnored private var current: Task<Void, Never>?, pause: Task<Void, Never>?
+    @ObservationIgnored private var current: Task<Void, Never>?
+    @ObservationIgnored private var pause: Task<Void, Never>?
     @ObservationIgnored private var upload: Task<Void, any Error>?
     /// Freigaben, mit denen der gerade gesendete Inhalt entstand. Ändern sie sich, geht er nicht mehr hinaus.
     @ObservationIgnored private var basis: [ShareArea] = []

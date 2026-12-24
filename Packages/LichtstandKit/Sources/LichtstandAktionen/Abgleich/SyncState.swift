@@ -28,6 +28,16 @@ public struct SyncState: Codable, Sendable, Equatable {
     var revocations: Set<String> = []
 
     public init() {}
+    /// Fehlt etwas, etwa nach einem Update, bleibt der Rest erhalten. Eine offene Löschung darf nie verloren gehen.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        hasConsent = try c.decodeIfPresent(Bool.self, forKey: .hasConsent) ?? false
+        areas = try c.decodeIfPresent([String: Area].self, forKey: .areas) ?? [:]
+        isStopping = try c.decodeIfPresent(Bool.self, forKey: .isStopping) ?? false
+        connections = try? c.decodeIfPresent([AIConnection].self, forKey: .connections)
+        leaving = try c.decodeIfPresent(Set<String>.self, forKey: .leaving) ?? []
+        revocations = try c.decodeIfPresent(Set<String>.self, forKey: .revocations) ?? []
+    }
 
     public internal(set) subscript(area: ShareArea) -> Area? { get { areas[area.rawValue] } set { areas[area.rawValue] = newValue } }
     /// Freigegeben, in der Reihenfolge der Oberfläche.
