@@ -36,9 +36,9 @@ for path in "${src[@]}" UITests; do [ -d "$path" ] || report "Ordner fehlt. Lös
 # In den Einstiegsdateien zählen nur diese Ausdrücke nicht, alles andere darin wird geprüft.
 entries='^App/Bereiche/(Einstellungen/(EinstellungenView|RechnungView)|Heute/(ErholungView|HeuteView|Vitaldiagramm)|Koerper/KoerperView|Tagebuch/(TagebuchVerwalten|TagebuchView)|Assistent/FreieAntwort)\.swift:'
 fixed='Zyklus(Einstieg|Zeile|Hinweis|Blatt|EinstellungenView)\(|ZyklusText\.exportNote|settings\.cycle\.(isOn|onToday)|userData\.own\.cycle\.isEmpty'
-# Die beiden Symbolnamen werden vor der Suche entfernt, der Rest der Zeile zählt.
+# Die beiden Symbolnamen und die Übungs-ID des Fahrrad-Crunch werden vor der Suche entfernt, der Rest der Zeile zählt.
 code=$(find . -name '*.swift' -not -path '*/.*' -not -path '*/Tests/*' -not -path './UITests/*' -not -path './build/*' -print0 \
-  | xargs -0 grep -HnE '' | sed -E -e 's#^\./##' -e 's/figure\.(outdoor|indoor)\.cycle//g' -e "\\#$entries# s#$fixed##g")
+  | xargs -0 grep -HnE '' | sed -E -e 's#^\./##' -e 's/figure\.(outdoor|indoor)\.cycle//g' -e 's/"bicycle-crunch"//g' -e "\\#$entries# s#$fixed##g")
 
 # Aufruf: guarded <Name> <Muster> <Lösung> <erlaubte Datei oder Ordner/> …
 guarded() {
