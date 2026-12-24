@@ -23,13 +23,15 @@ struct WeckerPage: View {
                 if display.hasAlarm(now: now) {
                     // Ein Ausfall am iPhone steht vor der Uhrzeit.
                     if let phone, phone.tone == .warn { line(phone) }
+                    // Auch der Akku: Unter der Uhrzeit läge er am unteren Rand.
+                    if let level = lowLevel(display, now: now) { words("battery.25percent", "Akku \(level)\u{00A0}%. Lade die Uhr auf.", Theme.load).staysVisible("Akkuhinweis") }
                     if let alarm = display.wake?.alarm {
                         HStack(spacing: 6) {
                             Text(WakeText.time(alarm)).font(.figure(42)).minimumScaleFactor(0.7).lineLimit(1)
                             Spacer(minLength: 0)
                             Image(systemName: "alarm.fill").font(.title2).accessibilityHidden(true)
                         }
-                        .foregroundStyle(phone?.tone == .warn ? Theme.textFaint : Theme.sleep).accessibilityElement(children: .combine)
+                        .foregroundStyle(display.isExpected(now: now) ? Theme.sleep : Theme.textFaint).accessibilityElement(children: .combine)
                     }
                     // Das Beruhigende zuerst, dann die Uhr.
                     if let phone, phone.tone != .warn { line(phone) }
@@ -41,6 +43,14 @@ struct WeckerPage: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .pageInset()
         }
+        #if DEBUG
+        .defaultScrollAnchor(Pruefansicht.startsAtBottom ? .bottom : nil)
+        #endif
+    }
+
+    private func lowLevel(_ display: WatchWakeDisplay, now: Date) -> Int? {
+        guard let level = wake.frozenBattery ?? battery, level < Self.lowBattery, display.machine.isReady, display.action(now: now) == .none else { return nil }
+        return level
     }
 
     @ViewBuilder private func state(_ display: WatchWakeDisplay, now: Date) -> some View {
@@ -52,10 +62,7 @@ struct WeckerPage: View {
             Button { wake.confirm() } label: { Text("Ich bin wach").frame(maxWidth: .infinity) }
                 .mainButton().padding(.top, 4).accessibilityHint("Schaltet auch den Wecker am iPhone für heute aus.")
         case .retry: Button { wake.activate() } label: { Text("Noch einmal stellen").frame(maxWidth: .infinity) }.softButton().padding(.top, 4)
-        case .none:
-            if let battery = wake.frozenBattery ?? battery, battery < Self.lowBattery, display.machine.isReady {
-                words("battery.25percent", "Akku \(battery) %. Lade die Uhr vorher auf.", Theme.load)
-            }
+        case .none: EmptyView()
         }
     }
 

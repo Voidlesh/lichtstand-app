@@ -8,14 +8,38 @@ final class WeckerTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
-    /// Bei „bereit“ die ganze Seite, sonst reicht der obere Teil.
+    /// Je Zustand der obere Teil, „bereit“ steht in `testHauptseiten`.
     func testBilder() {
         continueAfterFailure = true
-        for state in ["bereit", "leer", "uhroffen", "uhrfehlt", "uhrapp", "uhrproblem", "uhrerlaubnis", "uhrhaengt", "uhrfehler", "abgelehnt", "fehler", "bestaetigt", "einmalig", "wochenende", "ablauf", "aus"] {
-            showScreens(["wecker"], pages: state == "bereit" ? 3 : 1, prefix: "\(state)-", options: ["-weckerprobe", state])
+        for state in ["leer", "uhroffen", "uhrfehlt", "uhrapp", "uhrproblem", "uhrerlaubnis", "uhrhaengt", "uhrfehler", "fehler", "bestaetigt", "einmalig", "wochenende", "ablauf", "aus"] {
+            showScreens(["wecker"], pages: 1, prefix: "\(state)-", options: ["-weckerprobe", state])
         }
+    }
+
+    /// Läuft auch auf dem kleinsten iPhone, siehe `Scripts/uitests.sh`.
+    func testHauptseiten() {
+        continueAfterFailure = true
+        showScreens(["wecker"], pages: 3, prefix: "bereit-", options: ["-weckerprobe", "bereit"])
+        showScreens(["wecker"], pages: 1, prefix: "abgelehnt-", options: ["-weckerprobe", "abgelehnt"])
         showScreens(["wecker", "weckerStellen"], pages: 2, prefix: "demo-")
         showScreens(["weckerStellen"], pages: 2, options: ["-weckerprobe", "bereit"])
+    }
+
+    /// Die Karte „Heute Nacht“ nennt den Wecker nur dann als Weg aus dem Bett, wenn er klingelt.
+    func testHeuteNacht() {
+        continueAfterFailure = true
+        let promise = "Aufstehen mit deinem Wecker"
+        let sentences = [("bereit", promise), ("abgelehnt", "Dein Wecker klingelt nicht, die Erlaubnis fehlt"), ("fehler", "Dein Wecker ist nicht gestellt"),
+                         ("ablauf", "die App läuft vorher ab"), ("aus", "Dein Wecker ist aus"), ("demo", "er klingelt nicht")]
+        for (state, sentence) in sentences {
+            let user = Bediener("schlaf", options: state == "demo" ? [] : ["-weckerprobe", state])
+            XCTAssertTrue(user.app.staticTexts.firstMatch.waitForExistence(timeout: 20), "Die Schlafseite bleibt leer")
+            // Der Satz steht am Ende der Karte, die Überschrift ist dann mit im Bild.
+            let line = user.app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", sentence, "07:00")).firstMatch
+            XCTAssertTrue(user.scroll(to: line), "\(state): „\(sentence)“ fehlt")
+            if state != "bereit" { XCTAssertFalse(user.element(promise).exists, "\(state): Der Wecker klingelt nicht, die Karte verspricht es aber") }
+            user.photograph("\(state)-heute-nacht", in: self)
+        }
     }
 
     /// Schlafseite, Einstellungen und Übersicht müssen dasselbe sagen wie die Wecker-Seite.
@@ -25,7 +49,7 @@ final class WeckerTests: XCTestCase {
             showScreens(["schlaf", "einstellungen"], pages: 1, prefix: "\(state)-", options: ["-weckerprobe", state])
         }
         for state in ["abgelehnt", "fehler", "ablauf"] { showScreens(["heute"], pages: 1, prefix: "\(state)-", options: ["-weckerprobe", state]) }
-        showScreens(["schlaf"], pages: 4, prefix: "demo-")
+        showScreens(["schlaf", "einstellungen"], pages: 1, prefix: "demo-")
     }
 
     func testGrosseSchrift() {
@@ -67,7 +91,7 @@ final class WeckerTests: XCTestCase {
         user.tap("Wecker stellen")
         confirm(user, closes: false)
         user.expect("Lichtstand braucht deine Erlaubnis")
-        user.expect("iPhone-Einstellungen öffnen")
+        user.expect("Einstellungen öffnen")
         user.photograph("wecker-ohne-erlaubnis", in: self)
         user.tap("Schließen")
         user.expect("Noch kein Wecker")

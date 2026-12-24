@@ -28,6 +28,8 @@ enum Pruefansicht {
     static let page = isDemo ? WatchModel.Page.stand : name.flatMap(WatchModel.Page.init)
     static let training = name.flatMap(Training.init)
     static let wecker = name.flatMap(Wecker.init)
+    /// `-unten`: Die Wecker-Seite beginnt am Ende, für Bilder des unteren Teils.
+    static let startsAtBottom = name != nil && ProcessInfo.processInfo.arguments.contains("-unten")
     static let isOpen = page != nil || training != nil || wecker != nil
 
     static func sampleState() -> PhoneState {

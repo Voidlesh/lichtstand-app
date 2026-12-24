@@ -420,6 +420,7 @@ import Testing
 
     @Test func texte() {
         #expect([[], [1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6], [6, 7], [1, 2], [5, 1, 3]].map(WakeText.days) == ["Einmalig", "Jeden Tag", "Mo bis Fr", "Mo bis Sa", "Sa und So", "Mo, Di", "Mo, Mi, Fr"])
+        #expect([[], [1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 5]].map(WakeText.daysInSentence) == ["einmalig", "jeden Tag", "Mo bis Fr"])
         let now = at(lastDay, 6)
         func moment(_ days: Int) -> String { WakeText.moment(at(lastDay.adding(days, calendar: berlin), 7), now: now, calendar: berlin) }
         #expect(moment(0) == "Heute um 07:00" && moment(1) == "Morgen um 07:00")

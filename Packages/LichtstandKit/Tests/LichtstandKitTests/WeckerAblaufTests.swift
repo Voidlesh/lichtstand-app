@@ -569,7 +569,7 @@ private struct Refused: Error {}
         watch.answer = .notSent
         waker.confirm()
         await watch.advance(1)
-        #expect(note() == "iPhone nicht erreicht Es klingelt um 07:00. Stell es dort aus." && phone() == "Das iPhone klingelt um 07:00.")
+        #expect(note() == "iPhone nicht erreicht Es klingelt um 07:00. Stell den Wecker dort aus." && phone() == "Das iPhone klingelt um 07:00.")
         await watch.finish()
     }
 
@@ -579,7 +579,7 @@ private struct Refused: Error {}
         watch.answer = .reply(WakeReply(isOff: false, next: at(lastDay, 7.5)))
         waker.confirm()
         await watch.advance(1)
-        #expect(note() == "Das iPhone klingelt noch Heute um 07:30. Stell es dort aus.")
+        #expect(note() == "Der iPhone-Wecker ist noch an Heute um 07:30. Stell den Wecker dort aus.")
         await watch.finish()
     }
 
@@ -589,6 +589,8 @@ private struct Refused: Error {}
         waker.confirm()
         await watch.advance(1)
         #expect(display.hasAlarm(now: watch.now, calendar: berlin) && phone() == "Für heute aus." && display.action(now: watch.now, calendar: berlin) == .none)
+        // Die Uhrzeit steht dann grau da.
+        #expect(!display.isExpected(now: watch.now, calendar: berlin))
         #expect(!display.hasAlarm(now: ring + 60, calendar: berlin))
         await watch.finish()
     }
@@ -692,7 +694,42 @@ private struct Refused: Error {}
 
     /// „klingelt“ als Zusage. Verneinungen, Zweifel und Bedingungen zählen nicht.
     private func promises(_ text: String) -> Bool {
-        text.components(separatedBy: ". ").contains { $0.lowercased().contains("klingelt") && !["nicht", "Unklar", "Klingelt das iPhone noch"].contains(where: $0.contains) } || text.contains("iPhone gestellt")
+        text.components(separatedBy: ". ").contains { $0.lowercased().contains("klingelt") && !["nicht", "Unklar", "Klingelt das iPhone noch"].contains(where: $0.contains) } || text.contains("iPhone gestellt") || text.contains("mit deinem Wecker")
+    }
+    private func plan(_ wakeTime: Date, followsAlarm: Bool = true) -> TonightPlan {
+        TonightPlan(needMinutes: 480, bedtime: wakeTime - 8.5 * 3600, wakeTime: wakeTime, reasons: [], followsAlarm: followsAlarm)
+    }
+
+    /// Karte „Heute Nacht“: Nur ein Wecker, der zur geplanten Zeit wirklich klingelt, darf „Aufstehen mit deinem Wecker“ heißen.
+    @Test func heuteNacht() {
+        func text(_ status: WakeStatus, expiry: Date? = nil, own: WakeDisplay.Own? = nil, now: Date? = nil, wakeTime: Date? = nil) -> String? {
+            WakeDisplay(alarm: alarm, status: status, watch: .ready, expiry: expiry, own: own).tonight(plan(wakeTime ?? ring), now: now ?? evening, calendar: berlin)?.text
+        }
+        let rings = "Aufstehen mit deinem Wecker um 07:00", tomorrow = at(lastDay.adding(1, calendar: berlin), 7)
+        #expect(text(.armed(next: ring)) == rings)
+        #expect(text(.off) == "Geplant für 07:00. Dein Wecker ist aus.")
+        #expect(text(.denied) == "Geplant für 07:00. Dein Wecker klingelt nicht, die Erlaubnis fehlt.")
+        #expect(text(.notArmed) == "Geplant für 07:00. Dein Wecker ist nicht gestellt.")
+        #expect(text(.armed(next: ring), own: .init(alarm: alarm, status: .armed(next: ring))) == "Beispielwecker um 07:00, er klingelt nicht")
+        let runsOut = "Geplant für 07:00. Dein Wecker klingelt vielleicht nicht, die App läuft vorher ab."
+        #expect(text(.armed(next: ring), expiry: ring - 60) == runsOut && text(.armed(next: ring), expiry: ring + 60) == rings)
+        // Kurz nach Mitternacht klingelt er heute noch, der Plan gilt aber morgen.
+        #expect(text(.armed(next: ring), expiry: ring + 60, now: ring - 3600, wakeTime: tomorrow) == runsOut)
+        // Heute bestätigt: Der Termin von morgen bleibt.
+        #expect(text(.confirmed(ring, next: tomorrow), now: ring - 900) == "Geplant für 07:00. Dein Wecker ist für heute aus.")
+        #expect(text(.confirmed(ring, next: tomorrow), now: ring - 900, wakeTime: tomorrow) == rings)
+        // Der Plan ist älter als der Wecker.
+        #expect(text(.armed(next: ring), wakeTime: ring + 1800) == "Geplant für 07:30.")
+        #expect(WakeDisplay(alarm: alarm, status: .armed(next: ring), watch: .ready).tonight(plan(ring, followsAlarm: false), now: evening, calendar: berlin) == nil)
+    }
+
+    @Test func leereUhr() {
+        func text(_ status: WakeStatus, watch: WatchStatus = .ready, expiry: Date? = nil) -> String? {
+            WakeDisplay(alarm: alarm, status: status, watch: watch, expiry: expiry).emptyWatch(now: evening, calendar: berlin)
+        }
+        #expect(text(.armed(next: ring)) == "Ist deine Uhr leer, klingelt das iPhone um 07:00.")
+        #expect(text(.armed(next: ring), watch: .noWatch) == nil && text(.armed(next: ring), expiry: ring - 60) == nil)
+        #expect(text(.off) == nil && text(.denied) == nil && text(.notArmed) == nil)
     }
 
     @Test func nieKlingeltOhneGefuehrtenWecker() {
@@ -707,6 +744,7 @@ private struct Refused: Error {}
             let state = display.state(now: evening, calendar: berlin)
             let places: [String?] = [display.card(now: evening, calendar: berlin).text, display.phone(now: evening, calendar: berlin)?.text, display.watchLine(now: evening, calendar: berlin)?.text,
                                      display.reassurance(now: evening, calendar: berlin), display.sleep(now: evening, calendar: berlin).text, display.settings(now: evening, calendar: berlin),
+                                     display.tonight(plan(ring), now: evening, calendar: berlin)?.text, display.emptyWatch(now: evening, calendar: berlin),
                                      display.alert(now: evening, calendar: berlin).map { $0.title + ". " + $0.text }]
             if display.rings(now: evening, calendar: berlin) == nil {
                 for text in places.compactMap({ $0 }) { #expect(!promises(text), "\(state): \(text)") }
@@ -737,7 +775,7 @@ private struct Refused: Error {}
         #expect(texts(.armed(next: ring)) == ["Morgen um 07:00, in 9 Std.", "Klingelt spätestens morgen um 07:00", "iPhone gestellt, Uhr bereit", "07:00, Mo bis Fr"])
         #expect(texts(.denied) == ["Klingelt nicht. Die Erlaubnis fehlt.", "Darf nicht klingeln. Erlaube Lichtstand Wecker in den iPhone-Einstellungen.", "Klingelt nicht, Erlaubnis fehlt", "Erlaubnis fehlt"])
         #expect(texts(.notArmed) == ["Nicht gestellt. Verlass dich nicht auf ihn.", backup, "Nicht gestellt", "Nicht gestellt"])
-        #expect(texts(.armed(next: ring), expiry: ring - 60) == ["Klingelt vielleicht nicht. Lichtstand läuft vorher ab.", backup, "Lichtstand läuft vorher ab", "App läuft ab"])
+        #expect(texts(.armed(next: ring), expiry: ring - 60) == ["Klingelt vielleicht nicht. Lichtstand läuft vorher ab.", backup, "Klingelt vielleicht nicht, App läuft ab", "Klingelt vielleicht nicht, App läuft ab"])
         #expect(texts(.armed(next: ring), own: .init(alarm: alarm, status: .off)) == ["Nur ein Beispiel. Er klingelt nicht.", nil, "Beispiel, klingelt nicht", "Beispiel"])
         #expect(texts(.confirmed(ring, next: nil), now: ring - 900) == ["Für heute aus. Nächster Termin: morgen um 07:00.", "Für heute aus, du bist schon wach. Nächster Termin: morgen um 07:00.", "Für heute aus", "07:00, Mo bis Fr"])
         // Nach dem Termin, bevor neu abgeglichen wurde.
@@ -779,7 +817,8 @@ private struct Refused: Error {}
                 for text in [display.phone(now: now, calendar: berlin)?.text, display.note(now: now, calendar: berlin).map { "\($0.title). \($0.text ?? "")" }, display.watch(now: now, calendar: berlin)?.text] {
                     if !isSafe { #expect(!promises(text ?? ""), "\(String(describing: outcome?.result)): \(text ?? "")") }
                 }
-                if outcome == nil, !isArmed { #expect(display.phone(now: now, calendar: berlin)?.tone == .warn) }
+                if outcome == nil, !isArmed { #expect(display.phone(now: now, calendar: berlin)?.tone == .warn && !display.isExpected(now: now, calendar: berlin)) }
+                if outcome == nil, isArmed { #expect(display.isExpected(now: now, calendar: berlin)) }
             }
         } }
     }

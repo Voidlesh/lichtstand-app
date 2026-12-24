@@ -32,10 +32,11 @@ for n in "${!runs[@]}"; do
     ${runs[$n]} -resultBundlePath ergebnis.xcresult >> uitests.log 2>&1 || result=1
   export_pictures
 done
-# Zyklus- und Laborseiten zusätzlich auf dem kleinsten vorhandenen iPhone, nur für Bilder.
+# Zyklus-, Labor- und Weckerseiten zusätzlich auf dem kleinsten vorhandenen iPhone, nur für Bilder.
 case "${3:-}" in
   LichtstandUITests/ZyklusTests) pages=(-only-testing:LichtstandUITests/ZyklusTests/testBilder -only-testing:LichtstandUITests/ZyklusTests/testEinstiege) ;;
   LichtstandUITests/LaborTests) pages=(-only-testing:LichtstandUITests/LaborTests/testSeiten) ;;
+  LichtstandUITests/WeckerTests) pages=(-only-testing:LichtstandUITests/WeckerTests/testHauptseiten -only-testing:LichtstandUITests/WeckerTests/testAbgelehnt -only-testing:LichtstandUITests/WeckerTests/testFehler) ;;
   *) pages=() ;;
 esac
 if [ ${#pages[@]} -gt 0 ]; then

@@ -17,7 +17,12 @@ struct WeckerKlingelt: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .ignoresSafeArea(.container, edges: .bottom)
-            } else if case .ringing(let ticket) = wake.phase { ScrollView { inset(ringing(ticket)) } }
+            } else if case .ringing(let ticket) = wake.phase {
+                ScrollView { inset(ringing(ticket)) }
+                    #if DEBUG
+                    .defaultScrollAnchor(Pruefansicht.startsAtBottom ? .bottom : nil)
+                    #endif
+            }
         }
         .background { NightGlow(color: Theme.sleep) }
     }
@@ -30,18 +35,18 @@ struct WeckerKlingelt: View {
         TimelineView(.everyMinute) { time in
             let now = wake.frozen ?? time.date
             VStack(spacing: Theme.Space.m) {
-                VStack(spacing: -2) {
+                VStack(spacing: -4) {
                     Text("Guten Morgen").font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
                     Text(Format.time(now)).font(.figure(30)).foregroundStyle(Theme.sleep).lineLimit(1).minimumScaleFactor(0.7)
                 }
-                .padding(.bottom, -6).accessibilityElement(children: .combine)
+                .padding(.bottom, -10).accessibilityElement(children: .combine)
                 Button { wake.confirm() } label: { Text("Ich bin wach").frame(maxWidth: .infinity) }
                     .mainButton().accessibilityHint("Schaltet auch den Wecker am iPhone für heute aus.")
                 Button { wake.sleepOn() } label: {
                     Text(ticket.occurrence.timeIntervalSince(now) >= 120 ? "Weiterschlafen" : "Stopp")
                         .font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity)
                 }
-                .softButton().accessibilityHint("Hält nur die Uhr an.")
+                .softButton().accessibilityHint("Hält nur die Uhr an.").staysVisible("Unterer Knopf", atLargeType: false)
             }
         }
     }

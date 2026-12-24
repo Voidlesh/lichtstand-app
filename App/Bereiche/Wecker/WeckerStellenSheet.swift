@@ -6,20 +6,23 @@ import SwiftUI
 struct WeckerStellenSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var draft: WakeAlarm?
     @State private var isBusy = false
     @State private var failure: String?
+    /// Fehlt die Erlaubnis, ist der Weg in die Einstellungen der eine Hauptknopf.
+    @State private var needsPermission = false
 
     private var alarm: WakeAlarm { draft ?? model.wecker.alarm }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Abstand.section) {
+                VStack(alignment: .leading, spacing: Theme.Space.l) {
                     if let demo = model.wecker.display.demo(now: Date()) { WeckerText(demo.text).font(.subheadline).foregroundStyle(demo.tone.color).fixedSize(horizontal: false, vertical: true) }
                     DatePicker("Weckzeit", selection: time, displayedComponents: .hourAndMinute)
                         .datePickerStyle(.wheel).labelsHidden().environment(\.locale, HeuteText.locale)
-                        .frame(maxWidth: .infinity).frame(height: 150).clipped().glassCard(padding: Theme.Space.s)
+                        .frame(maxWidth: .infinity).frame(height: 150).mask { wheelFade }.glassCard(padding: Theme.Space.s)
                     CardSection(title: "Tage") {
                         WeckerTage(selection: bind(\.weekdays))
                         Text(daysText).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
@@ -47,17 +50,37 @@ struct WeckerStellenSheet: View {
         }
         .interactiveDismissDisabled(isBusy)
         .onAppear { if draft == nil { draft = model.wecker.alarm } }
+        // Zurück aus den iPhone-Einstellungen kann die Erlaubnis da sein.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, needsPermission, !Wecker.shared.isDenied { needsPermission = false; failure = nil }
+        }
+    }
+
+    /// Oben und unten läuft das Rad weich aus, ohne Reste der nächsten Zahlen.
+    private var wheelFade: some View {
+        LinearGradient(stops: [.init(color: .clear, location: 0.04), .init(color: .black, location: 0.2), .init(color: .black, location: 0.8), .init(color: .clear, location: 0.96)],
+                       startPoint: .top, endPoint: .bottom)
     }
 
     private var footer: some View {
         VStack(spacing: Theme.Space.m) {
             if let failure { WeckerFehler(text: failure).glassCard() }
-            Button(action: save) { if isBusy { ProgressView().tint(Theme.onAccent) } else { Text("Wecker stellen") } }
-                .buttonStyle(.main).disabled(isBusy)
+            if needsPermission { saveButton.buttonStyle(.trainingNebenBreit) } else { saveButton.buttonStyle(.main) }
         }
-        .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.xl).padding(.bottom, Theme.Space.s)
-        // Verdeckt, was darunter durchläuft.
-        .background { LinearGradient(stops: [.init(color: Theme.nightPage.opacity(0), location: 0), .init(color: Theme.nightPage, location: 0.3)], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false) }
+        .padding(.horizontal, Theme.Space.l).padding(.top, Self.fade).padding(.bottom, Theme.Space.s)
+        // Verdeckt, was darunter durchläuft: ein fester Streifen zum Ausblenden, ab der ersten Karte ganz dicht.
+        .background {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [Theme.nightPage.opacity(0), Theme.nightPage], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
+                Theme.nightPage
+            }
+            .ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
+        }
+    }
+    private static let fade = 28.0
+
+    private var saveButton: some View {
+        Button(action: save) { if isBusy { ProgressView().tint(Theme.onAccent) } else { Text("Wecker stellen") } }.disabled(isBusy)
     }
 
     private var daysText: String {
@@ -81,12 +104,12 @@ struct WeckerStellenSheet: View {
     }
 
     private func save() {
-        isBusy = true; failure = nil
+        isBusy = true; failure = nil; needsPermission = false
         let wanted = alarm
         Task {
             let isDone = await model.setWakeAlarm(wanted.armed(at: Date()))
             isBusy = false
-            if isDone { dismiss() } else { failure = Wecker.shared.problem }
+            if isDone { dismiss() } else { failure = Wecker.shared.problem; needsPermission = Wecker.shared.isDenied }
         }
     }
 }

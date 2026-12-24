@@ -76,6 +76,10 @@ guarded "Zyklusdaten" \
 hits=$(grep -rnE 'wakeAlarm|WakeAlarm|WakeText|WeckerLage|Wecker\.shared|model\.wecker' App/Bereiche/Assistent)
 [ -n "$hits" ] && report "Wecker im Assistenten. Lösung: weglassen, er bleibt auf der Wecker- und der Schlafseite." "$hits"
 
+# Der Plan kennt nur die Weckzeit, nicht ob der Wecker klingelt. Das weiß allein `WakeDisplay`.
+hits=$(grep -rn 'followsAlarm' App Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten KomplikationAnsichten --include='*.swift' | grep -vE '^App/Bereiche/(Assistent/|Wecker/WeckerKanarie\.swift)')
+[ -n "$hits" ] && report "Aussage über den Wecker aus dem Schlafplan. Lösung: WakeDisplay.tonight zeigen, das kennt Demo-Modus, Erlaubnis und Ablauf." "$hits"
+
 # Die Sammeltypen und ihre Dateien enthalten jede Datenart, auch ohne dass ihr Name fällt.
 guarded "Sammlung aller eigenen Daten" \
   'UserCollections|CollectionFile|userData|zyklus\.json|(^|[^A-Za-z0-9_])(model|m|appModel)\.data([^A-Za-z0-9_.?!]|$)' \

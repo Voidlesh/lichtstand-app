@@ -38,14 +38,14 @@ struct WeckerView: View {
                 VStack(spacing: Theme.Space.m) {
                     EmptyNote(symbol: "alarm", title: "Noch kein Wecker",
                               text: display.hasWatch ? "Die Uhr weckt dich kurz vor deiner Zeit, sobald du dich bewegst. Das iPhone ist zur eingestellten Zeit die Absicherung."
-                                                     : "Stell deine Zeit. Der Wecker ist auch stumm und im Fokus zu hören.")
+                                                     : "Stell deine Zeit. Der Wecker klingelt auch, wenn das iPhone stumm ist oder ein Fokus läuft.")
                     Button("Wecker stellen") { isEditing = true }.buttonStyle(.main)
                 }
             } else {
                 timeCard(display, now: now)
                 readiness(display, now: now)
             }
-            explanation(display)
+            explanation(display, now: now)
         }
     }
 
@@ -110,7 +110,7 @@ struct WeckerView: View {
 
     // MARK: Erklärung
 
-    private func explanation(_ display: WakeDisplay) -> some View {
+    private func explanation(_ display: WakeDisplay, now: Date) -> some View {
         let alarm = display.alarm
         return CardSection(title: display.hasWatch ? "So wirst du geweckt" : "Vor der ersten Nacht") {
             if display.hasWatch {
@@ -118,6 +118,7 @@ struct WeckerView: View {
                 step("hand.tap.fill", "Vibriert die Uhr, tippe auf „Öffnen“ und dann auf „Ich bin wach“. Nur das schaltet das iPhone für heute aus.")
                 step("moon.zzz.fill", "„Stopp“ und „Weiterschlafen“ halten vor \(WakeText.time(alarm)) nur die Uhr an.")
                 step("applewatch", "Die Uhr stellt sich, wenn du Lichtstand dort öffnest. Nach einem Neustart der Uhr öffne es noch einmal.")
+                if let text = display.emptyWatch(now: now) { step("battery.0percent", text) }
             }
             step("checkmark.shield.fill", "Mach einen Probelauf, bevor du dich zum ersten Mal auf den Wecker verlässt. Stell in den ersten Nächten einen zweiten Wecker in der iPhone-App „Uhr“.")
         }

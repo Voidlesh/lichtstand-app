@@ -343,12 +343,15 @@ public extension WakeTone {
     var color: Color { switch self { case .good: Theme.good; case .soft: Theme.textSoft; case .hint: Theme.load; case .warn: Theme.attention } }
 }
 
-/// Text zum Wecker, der den Namen der App nie trennt.
+/// Text zum Wecker, der Namen (App, Menüpunkt) nie trennt und die Uhrzeit bei ihrem „um“ hält.
 public struct WeckerText: View {
     let text: String
     public init(_ text: String) { self.text = text }
-    public var body: some View {
-        Text(text.replacingOccurrences(of: "Lichtstand", with: "Lichtstand".map(String.init).joined(separator: "\u{2060}"))).accessibilityLabel(text)
+    public var body: some View { Text(unbroken).accessibilityLabel(text) }
+
+    private var unbroken: String {
+        ["Lichtstand", "Allgemein"].reduce(text) { $0.replacingOccurrences(of: $1, with: $1.map(String.init).joined(separator: "\u{2060}")) }
+            .replacingOccurrences(of: #"\b(um|ab|für) (\d\d:\d\d)"#, with: "$1\u{00A0}$2", options: .regularExpression)
     }
 }
 #endif

@@ -95,6 +95,7 @@ public struct WakeDisplay: Equatable, Sendable {
         case .done(let next): return WakeLine("Für heute aus, du bist schon wach." + following(next, now, calendar), .good)
         }
     }
+    private static let runsOutShort = "Klingelt vielleicht nicht, App läuft ab"
     private static let backup = "Stell dir zur Sicherheit einen Wecker in der iPhone-App „Uhr“."
 
     /// Zeile „Apple Watch“.
@@ -124,6 +125,12 @@ public struct WakeDisplay: Equatable, Sendable {
         return "Das iPhone klingelt trotzdem."
     }
 
+    /// Was bei leerer Uhr passiert. Nur, wenn das iPhone wirklich klingelt.
+    public func emptyWatch(now: Date, calendar: Calendar = .current) -> String? {
+        guard hasWatch, let next = rings(now: now, calendar: calendar) else { return nil }
+        return "Ist deine Uhr leer, klingelt das iPhone um \(WakeText.clock(next, calendar: calendar))."
+    }
+
     /// Ablauf der App in den nächsten zwei Tagen oder vor dem nächsten Termin.
     public func expiryNote(now: Date, calendar: Calendar = .current) -> String? {
         guard isOn, !isDemo, let expiry, expiry < now.addingTimeInterval(48 * 3600) || target(now, calendar).map({ expiry < $0 }) == true else { return nil }
@@ -145,7 +152,7 @@ public struct WakeDisplay: Equatable, Sendable {
         case .example: return WakeLine("Beispiel, klingelt nicht", .hint)
         case .denied: return WakeLine("Klingelt nicht, Erlaubnis fehlt", .warn)
         case .notArmed: return WakeLine("Nicht gestellt", .warn)
-        case .expiring: return WakeLine("Lichtstand läuft vorher ab", .warn)
+        case .expiring: return WakeLine(Self.runsOutShort, .warn)
         case .done: return WakeLine("Für heute aus", .good)
         case .rings: break
         }
@@ -158,6 +165,24 @@ public struct WakeDisplay: Equatable, Sendable {
         }
     }
 
+    /// Karte „Heute Nacht“, wenn sich der Plan nach dem Wecker richtet: ob er zur geplanten Zeit auch klingelt.
+    public func tonight(_ plan: TonightPlan, now: Date, calendar: Calendar = .current) -> WakeLine? {
+        guard plan.followsAlarm else { return nil }
+        let time = WakeText.clock(plan.wakeTime, calendar: calendar), planned = "Geplant für \(time)."
+        switch state(now: now, calendar: calendar) {
+        case .off: return WakeLine("\(planned) Dein Wecker ist aus.", .soft)
+        case .example: return WakeLine("Beispielwecker um \(time), er klingelt nicht", .hint)
+        case .denied: return WakeLine("\(planned) Dein Wecker klingelt nicht, die Erlaubnis fehlt.", .warn)
+        case .notArmed: return WakeLine("\(planned) Dein Wecker ist nicht gestellt.", .warn)
+        case .expiring, .rings, .done:
+            // Der Plan gilt dem nächsten Morgen, der nächste Termin kann noch davor liegen.
+            if runsOut(before: plan.wakeTime) { return WakeLine("\(planned) Dein Wecker klingelt vielleicht nicht, die App läuft vorher ab.", .warn) }
+            if case .confirmed(let date, _) = status, abs(date.timeIntervalSince(plan.wakeTime)) <= 60 { return WakeLine("\(planned) Dein Wecker ist für heute aus.", .soft) }
+            guard alarm.day(ringingAt: plan.wakeTime, calendar: calendar) != nil else { return WakeLine(planned, .soft) }
+            return WakeLine("Aufstehen mit deinem Wecker um \(time)", .soft)
+        }
+    }
+
     /// Zeile in den Einstellungen.
     public func settings(now: Date, calendar: Calendar = .current) -> String {
         switch state(now: now, calendar: calendar) {
@@ -165,8 +190,8 @@ public struct WakeDisplay: Equatable, Sendable {
         case .example: "Beispiel"
         case .denied: "Erlaubnis fehlt"
         case .notArmed: "Nicht gestellt"
-        case .expiring: "App läuft ab"
-        case .rings, .done: "\(WakeText.time(alarm)), \(WakeText.days(alarm.weekdays))"
+        case .expiring: Self.runsOutShort
+        case .rings, .done: "\(WakeText.time(alarm)), \(WakeText.daysInSentence(alarm.weekdays))"
         }
     }
 
@@ -254,6 +279,11 @@ public struct WatchWakeDisplay: Equatable, Sendable {
     }
     private var isWaking: Bool { switch machine.phase { case .listening, .ringing: true; case .idle, .planned: false } }
 
+    /// Ob noch ein Termin bevorsteht, für den das iPhone nicht ausfällt. Sonst steht die Uhrzeit grau da.
+    public func isExpected(now: Date, calendar: Calendar = .current) -> Bool {
+        next(now, calendar) != nil && phone(now: now, calendar: calendar)?.tone != .warn
+    }
+
     /// Was über das iPhone sicher ist.
     public func phone(now: Date, calendar: Calendar = .current) -> WakeLine? {
         guard let wake, wake.alarm.isOn else { return nil }
@@ -313,12 +343,12 @@ public struct WatchWakeDisplay: Equatable, Sendable {
         switch outcome.result {
         case .sending: return Note(title: "iPhone wird benachrichtigt", text: nil, tone: .soft)
         case .off: return Note(title: "Guten Morgen", text: "Der iPhone-Wecker ist für heute aus.", tone: .good)
-        case .stays(let next?): return Note(title: "Das iPhone klingelt noch", text: "\(WakeText.moment(next, now: now, calendar: calendar)). Stell es dort aus.", tone: .hint)
+        case .stays(let next?): return Note(title: "Der iPhone-Wecker ist noch an", text: "\(WakeText.moment(next, now: now, calendar: calendar)). Stell den Wecker dort aus.", tone: .hint)
         case .stays(nil): return Note(title: "Nicht abgesagt", text: "Sieh am iPhone nach, ob ein Wecker gestellt ist.", tone: .hint)
-        case .notSent where wake?.isArmed == true: return Note(title: "iPhone nicht erreicht", text: "Es klingelt um \(time). Stell es dort aus.", tone: .hint)
+        case .notSent where wake?.isArmed == true: return Note(title: "iPhone nicht erreicht", text: "Es klingelt um \(time). Stell den Wecker dort aus.", tone: .hint)
         case .notSent: return Note(title: "iPhone nicht erreicht", text: "Sieh dort nach, ob ein Wecker gestellt ist.", tone: .hint)
         case .unclear: return Note(title: "Keine Antwort", text: "Unklar, ob das iPhone um \(time) klingelt. Sieh dort nach.", tone: .hint)
-        case .morning: return Note(title: "Guten Morgen", text: "Klingelt das iPhone noch, stoppe es dort.", tone: .good)
+        case .morning: return Note(title: "Guten Morgen", text: "Klingelt das iPhone noch, stoppe den Wecker dort.", tone: .good)
         }
     }
 }

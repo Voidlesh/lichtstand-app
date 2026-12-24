@@ -294,6 +294,7 @@ struct VitalColumn: View {
 
 struct TonightSection: View {
     let plan: TonightPlan?
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         VStack(alignment: .leading, spacing: Abstand.header) {
@@ -310,14 +311,16 @@ struct TonightSection: View {
                 HStack(alignment: .top, spacing: Theme.Space.m) { bed(plan).fixedSize(); Spacer(minLength: 0); wake(plan).fixedSize(); Spacer(minLength: 0); need(plan).fixedSize() }
                 VStack(alignment: .leading, spacing: Theme.Space.m) { bed(plan); wake(plan); need(plan) }
             }
-            let reasons = plan.reasons + (plan.followsAlarm ? ["Aufstehen mit deinem Wecker um \(Format.time(plan.wakeTime))"] : [])
+            // Ob der Wecker zur geplanten Zeit klingelt, weiß nur `WakeDisplay`.
+            let lage = model.wecker
+            let reasons = plan.reasons.map { WakeLine($0, .soft) } + [lage.display.tonight(plan, now: lage.now())].compactMap { $0 }
             if !reasons.isEmpty {
                 Rectangle().fill(Theme.textFaint.opacity(0.25)).frame(height: 1)
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(reasons, id: \.self) { (reason: String) in
+                    ForEach(reasons, id: \.text) { (reason: WakeLine) in
                         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                             Circle().fill(Theme.sleep).frame(width: 5, height: 5).offset(y: -2).accessibilityHidden(true)
-                            Text(reason).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                            WeckerText(reason.text).font(.footnote).foregroundStyle(reason.tone.color).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }

@@ -371,6 +371,11 @@ public enum WakeText {
             return list.map(shortDay).joined(separator: ", ")
         }
     }
+    /// Mitten im Satz: „jeden Tag“, „einmalig“, aber „Mo bis Fr“.
+    public static func daysInSentence(_ weekdays: [Int]) -> String {
+        let text = days(weekdays)
+        return [0, 7].contains(Set(weekdays).count) ? text.prefix(1).lowercased() + text.dropFirst() : text
+    }
 
     /// „Heute um 07:00“, „Montag um 07:00“, ab einer Woche mit Datum.
     public static func moment(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
