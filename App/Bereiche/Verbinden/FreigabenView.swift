@@ -113,7 +113,7 @@ struct EigeneKIEinrichtung: View {
             .listRowBackground(Theme.card)
             Section {
                 Button("Weiter") { step = .consent }.buttonStyle(.main).disabled(chosen.isEmpty)
-            } footer: { if chosen.isEmpty { Text("Schalte mindestens einen Bereich ein.") } }
+            } footer: { if chosen.isEmpty { Text("Schalte mindestens einen Bereich ein.").padding(.horizontal, Theme.Space.l) } }
             .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
         }
         .lichtForm(Theme.sleep).umbruchwache()

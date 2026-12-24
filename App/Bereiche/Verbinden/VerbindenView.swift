@@ -33,6 +33,8 @@ struct VerbindenView: View {
                 }
                 .padding(Theme.Space.l)
             }
+            // Jeder Schritt beginnt oben: Wer es ist und die Warnung stehen zuerst da, auch wenn die Anleitung gerollt war.
+            .id(step)
             .scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize).umbruchwache()
             .pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
             .navigationTitle("KI verbinden").navigationBarTitleDisplayMode(.inline)
@@ -47,6 +49,14 @@ struct VerbindenView: View {
 
     /// Fertig und abgelehnt sind erledigt. Ein offener Code läuft weiter, damit man kurz woanders nachsehen kann.
     private func close() { if !flow.isOpen { flow.reset() }; dismiss() }
+
+    private var step: Int {
+        switch flow.phase {
+        case .idle, .loading, .waiting: 0
+        case .asking, .approving: 1
+        case .connected, .ended, .failed: 2
+        }
+    }
 
     private var heading: String {
         switch flow.phase {

@@ -46,12 +46,15 @@ struct Bediener {
     }
 
     /// Legt einen Schalter in einer Liste um. Getippt wird rechts auf den Schalter, die Beschriftung daneben reagiert nicht.
-    func toggle(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+    /// `isLarge`: In sehr großer Schrift steht der Schalter unten rechts unter dem Text.
+    func toggle(_ text: String, isLarge: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         let target = element(text, in: .switch)
         guard target.waitForExistence(timeout: 8) || scroll(to: target), isFree(target) || scroll(to: target) else {
             XCTFail("Schalter „\(text)“ fehlt", file: file, line: line); return
         }
-        target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        if isLarge { target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 1)).withOffset(CGVector(dx: 0, dy: -24)).tap() } else {
+            target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        }
     }
 
     /// So lange darf iOS für seinen Rechte-Dialog brauchen. Auf einem frisch gestarteten Simulator waren 21 Sekunden schon zu wenig.

@@ -32,9 +32,10 @@ final class EigeneKITests: XCTestCase {
         field.tap(); field.typeText(number); user.settle()
     }
     /// Einrichten bis zur Zustimmung, mit zwei Bereichen.
-    private func choose(_ user: Bediener) {
+    private func choose(_ user: Bediener, isLarge: Bool = false) {
         user.tap("Einrichten"); user.expect("Was darf deine KI sehen?")
-        user.toggle("Schlafwert, Dauer"); user.toggle("Erholungswert")
+        user.toggle("Schlafwert, Dauer", isLarge: isLarge); user.toggle("Erholungswert", isLarge: isLarge); user.settle()
+        XCTAssertTrue(isOn("Erholungswert", user), "Der Schalter ging nicht an")
         user.tap("Weiter"); user.expect("Bist du einverstanden?"); user.settle()
     }
 
@@ -54,6 +55,8 @@ final class EigeneKITests: XCTestCase {
         user.expect("K7QM-4XRT".map { $0 == "-" ? "Strich" : String($0) }.joined(separator: ", "), timeout: 20)
         user.photograph("eigene-ki-code", pages: 3, in: self)
         user.expect("Claude möchte zugreifen", timeout: 30); user.settle()
+        // Die Anleitung war gerollt, die Frage beginnt trotzdem oben.
+        XCTAssertGreaterThan(user.element("Claude möchte zugreifen").frame.minY, user.app.navigationBars.firstMatch.frame.maxY - 1, "Die Überschrift liegt unter der Kopfleiste")
         let allow = user.app.buttons["Erlauben"].firstMatch
         XCTAssertTrue(allow.exists && !allow.isEnabled, "„Erlauben“ geht ohne Zahl")
         show("eigene-ki-erlauben", user, pages: 3)
@@ -154,7 +157,8 @@ final class EigeneKITests: XCTestCase {
         user.expect("Macht gerade Pause", timeout: 30); show("eigene-ki-pause", user)
         user.tap("KI verbinden"); user.expect("Gerade kein Code"); show("eigene-ki-pause-verbinden", user)
         user = open("kiAbgelaufen")
-        user.expect("Deine Anmeldung ist abgelaufen", timeout: 30); show("eigene-ki-abgelaufen", user)
+        user.expect("Deine Anmeldung ist abgelaufen", timeout: 30); user.expect("Neuen Code eingeben"); show("eigene-ki-abgelaufen", user)
+        user.tap("Neuen Code eingeben"); user.expect("Einladungscode")
         user = open("kiBeendet")
         user.expect("Schalte sie bitte neu ein", timeout: 20); user.tap("Freigaben"); user.expect("Freigabe beendet, bitte neu einschalten")
         show("eigene-ki-freigabe-beendet", user, pages: 3)
@@ -188,7 +192,7 @@ final class EigeneKITests: XCTestCase {
     func testGrosseSchrift() {
         var user = open("ki", more: Self.large)
         user.expect("Verbinde Claude"); show("gross-eigene-ki-anfang", user, pages: 2)
-        choose(user); user.photograph("gross-eigene-ki-zustimmung", pages: 3, in: self); user.tap("Zustimmen")
+        choose(user, isLarge: true); user.photograph("gross-eigene-ki-zustimmung", pages: 3, in: self); user.tap("Zustimmen")
         user.expect("Claude möchte zugreifen", timeout: 40); show("gross-eigene-ki-erlauben", user, pages: 4)
         type("42", user); user.tap("Erlauben"); user.expect("Claude ist verbunden", timeout: 20); show("gross-eigene-ki-verbunden", user, pages: 2)
         user = open("kiVerbunden", more: Self.large)

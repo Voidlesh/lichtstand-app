@@ -51,6 +51,8 @@ private struct EigeneKIInhalt: View {
                 await engine.loadConnections()
                 await engine.run()
             }
+            // Dass die Anmeldung abgelaufen ist, zeigt sich oft erst an einer Antwort.
+            .onChange(of: [engine.problem, engine.connectionProblem]) { Task { await server.refreshAccess() } }
             .onChange(of: state.isStopping) { was, now in if was, !now { isDeleted = true } }
             .sheet(isPresented: $showsSetup, onDismiss: { if connectsNext { connectsNext = false; showsConnect = true } }) {
                 EigeneKIEinrichtung(engine: engine) { isDeleted = false; connectsNext = true }
