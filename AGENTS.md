@@ -13,6 +13,8 @@
 | Formeln haben Tests | `Scripts/kern.sh` |
 | Jede gelesene Messgröße (`DayRecord`) wird angezeigt oder verrechnet | `Scripts/pruefe.sh` |
 | Jede eigene Sammlung wird gespeichert, geladen und exportiert | Test zu `UserCollections.files` |
+| Jede Schnittstelle, für die Apple einen Grund verlangt (z. B. `UserDefaults`), steht im `PrivacyInfo.xcprivacy` ihres Targets | `Scripts/pruefe.sh` |
+| Der Release-Build ist bereit für TestFlight (Kennungen, Berechtigungen, Build-Nummer) | CI-Job „Archiv“ (`Scripts/archiv_pruefen.py`) |
 | Beispieldaten überschreiben nie eigene Daten | Typ `UserData`, Test und UI-Test |
 
 Neue Swift-Dateien einfach in den passenden Ordner legen. Die Ordner sind im Xcode-Projekt synchronisiert, `project.yml` muss dafür nicht geändert werden.

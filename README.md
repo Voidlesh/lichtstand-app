@@ -20,7 +20,7 @@ Wie jeder Wert entsteht, steht in [docs/BERECHNUNG.md](docs/BERECHNUNG.md), der 
 
 ## Auf dein iPhone bringen
 
-Du brauchst einen Mac mit Xcode 26 aus dem App Store, ein iPhone mit iOS 26 samt Kabel und eine Apple-ID. Eine Apple Watch mit watchOS 26 ist optional, ein bezahltes Entwicklerkonto nicht nötig.
+Du brauchst einen Mac mit Xcode 26 aus dem App Store, ein iPhone mit iOS 26 samt Kabel und eine Apple-ID. Eine Apple Watch mit watchOS 26 ist optional, ein bezahltes Entwicklerkonto nicht nötig. Mit bezahltem Konto geht es ohne Mac und Kabel über TestFlight: [docs/TESTFLIGHT.md](docs/TESTFLIGHT.md).
 
 **1. Xcode vorbereiten**
 
@@ -68,11 +68,13 @@ Ohne eigene Daten: beim ersten Start „Mit Beispieldaten ansehen“ wählen ode
 | Rechenkern testen (Mac oder Linux) | `Scripts/kern.sh` |
 | App bauen | `xcodebuild build -project Lichtstand.xcodeproj -scheme Lichtstand -destination 'generic/platform=iOS Simulator'` |
 | Oberfläche testen, nur im Simulator | in Xcode ⌘U mit dem Schema „Lichtstand“ |
+| Archiv für TestFlight bauen und prüfen (Mac, ohne Apple-Konto) | `Scripts/testflight.sh archiv` |
+| Zu TestFlight hochladen | `gh workflow run testflight.yml --ref main` |
 | Projektdatei neu erzeugen (nur nach Änderungen an `project.yml`) | `xcodegen generate` |
 
 Die Oberflächentests legen in der App Daten an und löschen sie. Die Startargumente dafür wirken deshalb nur im Simulator, auf einem echten iPhone bricht der Testlauf ab, ohne deine Daten anzufassen.
 
-Die CI prüft bei jedem Pull Request Regeln, Rechenkern, Bau und Bedienung und legt Bilder jeder Ansicht als Artefakte „bilder-…“ ab.
+Die CI prüft bei jedem Pull Request Regeln, Rechenkern, Bau, Bedienung und das Archiv für TestFlight und legt Bilder jeder Ansicht als Artefakte „bilder-…“ ab.
 
 Die Mac-Jobs laufen auf den Maschinen von GitHub. Einzelne Teile lassen sich zusätzlich zu [Blacksmith](https://docs.blacksmith.sh/) geben, damit weniger Jobs auf eine freie Maschine warten. Das geht nur, wenn das Repo einer GitHub-Organisation gehört und dort die Blacksmith-App installiert ist. Bleiben die Jobs trotzdem in der Warteschlange, in der Organisation unter Actions → Runner groups prüfen, ob öffentliche Repos erlaubt sind.
 

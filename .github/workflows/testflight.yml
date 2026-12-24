@@ -1,0 +1,34 @@
+name: TestFlight
+# Nur von Hand: baut den gewählten Branch und lädt ihn zu TestFlight hoch. Einrichtung: docs/TESTFLIGHT.md
+on:
+  workflow_dispatch:
+    inputs:
+      mac: { description: "Mac-Art. macos-15 ist der Ersatz, wenn für macos-26 keiner frei ist", type: choice, options: [macos-26, macos-15], default: macos-26 }
+concurrency: { group: testflight }
+permissions: { contents: read }
+jobs:
+  hochladen:
+    name: Bauen und hochladen
+    runs-on: ${{ inputs.mac }}
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: "${{ inputs.mac == 'macos-15' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode.app/Contents/Developer' }}"
+      APPLE_TEAM_ID: "${{ secrets.APPLE_TEAM_ID }}"
+      BUNDLE_PREFIX: "${{ vars.BUNDLE_PREFIX || 'de.voidlesh' }}"
+      BUILD_NUMBER: "${{ github.run_number }}.${{ github.run_attempt }}"      # steigt mit jedem Lauf, das verlangt App Store Connect
+    steps:
+      - uses: actions/checkout@v5
+      - name: Zugangsdaten da?
+        env: { VORHANDEN: "${{ secrets.APPLE_TEAM_ID != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' }}" }
+        run: '[ "$VORHANDEN" = true ] || { echo "::error::Zugangsdaten fehlen. Lösung: docs/TESTFLIGHT.md, Schritt 4."; exit 1; }'
+      - name: Archiv bauen und prüfen
+        run: Scripts/testflight.sh archiv
+      - name: Signieren und hochladen
+        env:
+          ASC_KEY_ID: "${{ secrets.ASC_KEY_ID }}"
+          ASC_ISSUER_ID: "${{ secrets.ASC_ISSUER_ID }}"
+          ASC_KEY_P8: "${{ secrets.ASC_KEY_P8 }}"
+        run: Scripts/testflight.sh hochladen
+      - if: failure()      # verschlüsselt, weil jeder die Artefakte eines öffentlichen Repos laden kann
+        uses: actions/upload-artifact@v5
+        with: { name: protokoll, path: build/protokoll.enc, retention-days: 7, if-no-files-found: ignore }
