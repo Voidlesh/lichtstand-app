@@ -17,6 +17,16 @@ struct GespraechsrollenTests {
     @Test func genauPassend() { #expect(target(240, 40, 160) == .question) }
     @Test func ohneHilfe() { #expect(target(100, 300, nil) == .question) }
 
+    /// Die erste Frage steht schon oben. Rollte das Gespräch vorher zur Hilfe, muss es ohne Animation zurück.
+    @Test func ersteFrageNieMitAnimation() {
+        #expect(ChatScroll.question.move(isFirstQuestion: true, isAtTop: true) == .stay)
+        #expect(ChatScroll.question.move(isFirstQuestion: true, isAtTop: false) == .jump)
+        for isAtTop in [true, false] {
+            #expect(ChatScroll.help.move(isFirstQuestion: true, isAtTop: isAtTop) == .jump)
+            for target in [ChatScroll.question, .help] { #expect(target.move(isFirstQuestion: false, isAtTop: isAtTop) == .glide) }
+        }
+    }
+
     @Test func schwankungIstKeineNeueLage() {
         #expect(ChatScroll.height(411.6, after: 0) == 412)
         var height = 412.0
