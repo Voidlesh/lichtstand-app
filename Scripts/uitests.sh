@@ -33,11 +33,12 @@ for n in "${!runs[@]}"; do
     ${runs[$n]} -resultBundlePath ergebnis.xcresult >> uitests.log 2>&1 || result=1
   export_pictures
 done
-# Zyklus- und Laborseiten und der Notrufhinweis zusätzlich auf dem kleinsten vorhandenen iPhone.
+# Zyklus-, Labor- und Weckerseiten und der Notrufhinweis zusätzlich auf dem kleinsten vorhandenen iPhone.
 case "${3:-}" in
   LichtstandUITests/ZyklusTests) pages=(-only-testing:LichtstandUITests/ZyklusTests/testBilder -only-testing:LichtstandUITests/ZyklusTests/testEinstiege) ;;
   LichtstandUITests/LaborTests) pages=(-only-testing:LichtstandUITests/LaborTests/testSeiten) ;;
   LichtstandUITests/AblaufTests) pages=(-only-testing:LichtstandUITests/AblaufTests/testHinweisSichtbar) ;;
+  LichtstandUITests/WeckerTests) pages=(-only-testing:LichtstandUITests/WeckerTests/testHauptseiten -only-testing:LichtstandUITests/WeckerTests/testAbgelehnt -only-testing:LichtstandUITests/WeckerTests/testFehler) ;;
   *) pages=() ;;
 esac
 if [ ${#pages[@]} -gt 0 ]; then

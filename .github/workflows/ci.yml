@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       mac: { description: "Mac-Art. macos-15 ist der Ersatz, wenn für macos-26 keiner frei ist", type: choice, options: [macos-26, macos-15], default: macos-26 }
-      teile: { description: "Welche Teile, als JSON-Liste", default: '["Ablauf", "Bilder", "Schrift", "Unterseiten", "Uebungen", "Labor", "Zyklus"]' }
+      teile: { description: "Welche Teile, als JSON-Liste", default: '["Ablauf", "Bilder", "Schrift", "Unterseiten", "Uebungen", "Labor", "Zyklus", "Wecker"]' }
 concurrency: { group: "ci-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       # Nebeneinander, sonst dauert die Bedienung im Simulator eine halbe Stunde.
-      matrix: { teil: "${{ fromJSON(inputs.teile || '[\"Ablauf\", \"Bilder\", \"Schrift\", \"Unterseiten\", \"Uebungen\", \"Labor\", \"Zyklus\"]') }}" }
+      matrix: { teil: "${{ fromJSON(inputs.teile || '[\"Ablauf\", \"Bilder\", \"Schrift\", \"Unterseiten\", \"Uebungen\", \"Labor\", \"Zyklus\", \"Wecker\"]') }}" }
     env: { DEVELOPER_DIR: "${{ inputs.mac == 'macos-15' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode.app/Contents/Developer' }}" }
     steps:
       - uses: actions/checkout@v5
@@ -39,8 +39,8 @@ jobs:
           tail -3 xcodebuild.log
           grep -E "\.swift:[0-9]+:[0-9]+: warning:" xcodebuild.log | sed "s#$PWD/##" | sort -u | head -60 || true
       - name: Watch-Bilder
-        if: "matrix.teil == 'Ablauf' && !cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
-        run: Scripts/bilder.sh build/Build/Products bilder
+        if: "(matrix.teil == 'Ablauf' || matrix.teil == 'Wecker') && !cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
+        run: Scripts/bilder.sh build/Build/Products bilder ${{ matrix.teil == 'Wecker' && 'wecker' || '' }}
       - name: Oberfläche bedienen
         if: "!cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
         run: Scripts/uitests.sh build bilder "LichtstandUITests/${{ matrix.teil }}Tests"

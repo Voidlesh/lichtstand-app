@@ -71,12 +71,16 @@ final class AppModel {
         #if DEBUG
         if Pruefansicht.isFresh { saveNumber += 1; try? await store.erase(number: saveNumber) }
         #endif
-        do { userData = UserData(own: try await store.load()); isLoaded = true }
+        // Der Wecker richtet sich nur nach einer Sammlung, die wirklich gelesen wurde.
+        var isComplete = false
+        do { userData = UserData(own: try await store.load()); isLoaded = true; isComplete = true }
         catch let problem as LocalStore.LoadProblem {
             // Gesperrte Dateien liest der nächste Start noch einmal.
             userData = UserData(own: problem.collections); isLoaded = problem.locked.isEmpty; notice = problem.localizedDescription
         }
         catch { notice = "Gespeicherte Einträge konnten nicht gelesen werden: \(error.localizedDescription)" }
+        let own = userData.own.wakeAlarm
+        if let ownAlarm = Wecker.shared.follow(isComplete || !own.isUntouched ? own : nil), ownAlarm != own { userData.adopt(ownAlarm); if isLoaded { save() } }
         #if DEBUG
         if Pruefansicht.current != nil {
             userData.change(\.settings) { $0.onboardingDone = true; $0.demoMode = true; $0.weatherEnabled = Pruefansicht.hasWeather; $0.cycle.isOn = Pruefansicht.hasCycle }
@@ -183,7 +187,7 @@ final class AppModel {
         }
         let input = EngineInput(
             records: merged, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
-            journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises)
+            journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises, wakeAlarm: data.wakeAlarm)
         let isDemo = userData.isDemo, now = clock
         let result = await Task.detached(priority: .userInitiated) { Engine.run(input, now: now) }.value
         guard run == computeRun else { return }

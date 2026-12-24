@@ -14,6 +14,7 @@ Eine iPhone- und Apple-Watch-App, die aus deinen Apple-Health-Daten jeden Tag Sc
 | Biologie | biologisches Alter mit Verlauf, alle Werte und ihr üblicher Bereich, Laborwerte aus deinem Befund mit Verlauf und Alter aus Blutwerten |
 | Lichtstand fragen | beantwortet Fragen zu deinen Werten (Regeln auf dem Gerät, Apple Intelligence oder dein eigener Claude-Schlüssel) |
 | Apple Watch | Stand, Energie, Stress, Nacht, Training mit Puls und Sätzen, Wasser, Komplikationen |
+| Wecker | Die Apple Watch weckt dich kurz vor deiner Zeit, sobald du dich bewegst. Spätestens zur eingestellten Zeit klingelt das iPhone, auch stumm und im Fokus. Mach einen Probelauf, bevor du dich zum ersten Mal darauf verlässt, und stell in den ersten Nächten einen zweiten Wecker |
 | Widgets | Home-Bildschirm und Sperrbildschirm, darunter die drei Ringe |
 | Zyklus (freiwillig) | Kalender für die Periode, geschätzte Spanne der nächsten, eigene Werte je Zyklushälfte. Nicht zur Verhütung geeignet |
 
@@ -57,7 +58,7 @@ Links oben das blaue Projektsymbol „Lichtstand“ anklicken, dann den Reiter �
 - Meldet das iPhone einen nicht vertrauenswürdigen Entwickler: „Einstellungen › Allgemein › VPN & Geräteverwaltung“ öffnen, deine Apple-ID antippen und vertrauen. Danach noch einmal ▶.
 - Die Watch-App kommt mit. Fehlt sie, das Schema „LichtstandWatch“ und deine Uhr wählen und ▶ drücken.
 
-Mit einer kostenlosen Apple-ID läuft die App nach 7 Tagen ab. Dann iPhone anschließen und wieder ▶ drücken, die Daten bleiben erhalten. Lösche die App vorher nicht.
+Mit einer kostenlosen Apple-ID läuft die App nach 7 Tagen ab. Dann iPhone anschließen und wieder ▶ drücken, die Daten bleiben erhalten. Lösche die App vorher nicht. Verlass dich nach dem Ablauf nicht auf den Wecker: Installiere die App vorher neu.
 
 Ohne eigene Daten: beim ersten Start „Mit Beispieldaten ansehen“ wählen oder später in den Einstellungen den Demo-Modus einschalten. Beispielwerte sind auch in Widgets und auf der Uhr als „Beispiel“ gekennzeichnet, deine eigenen Einträge bleiben unberührt.
 

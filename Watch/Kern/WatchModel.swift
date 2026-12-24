@@ -7,7 +7,7 @@ import WidgetKit
 /// Zustand der Uhr: letzter Stand vom iPhone, Ausgang zum iPhone, Wasser.
 @MainActor @Observable
 final class WatchModel {
-    enum Page: String, Hashable { case stand, energie, stress, nacht, training, wasser }
+    enum Page: String, Hashable { case stand, energie, stress, nacht, wecker, training, wasser }
 
     private(set) var state: PhoneState?
     /// Wird beim Öffnen und beim Tageswechsel erneuert, damit veraltete Stände auffallen.
@@ -16,6 +16,8 @@ final class WatchModel {
     private var waterMemo: WaterMemo?
     var page: Page = .stand
     var notice: String?
+    /// Der Wecker des iPhones, auch im Demo-Modus der echte.
+    @ObservationIgnored var onWake: @MainActor (PhoneWake) -> Void = { _ in }
 
     /// Auf der Uhr eingetragenes Wasser, bis das iPhone es mitzählt.
     private struct WaterMemo: Codable { var day: DayKey, totalMl: Double, written: Date }
@@ -45,10 +47,10 @@ final class WatchModel {
     func start() {
         guard link == nil else { return }
         #if DEBUG
-        if let page = Pruefansicht.page ?? (Pruefansicht.training == nil ? nil : .training) { state = Pruefansicht.sampleState(); self.page = page; return }
+        if let page = Pruefansicht.page ?? (Pruefansicht.training != nil ? .training : Pruefansicht.wecker != nil ? .wecker : nil) { state = Pruefansicht.sampleState(); self.page = page; return }
         #endif
         state = stateFile.load(); outbox = outboxFile.load() ?? []; waterMemo = waterFile.load()
-        let link = PhoneLink(onState: { [weak self] in self?.receive($0) }, onActive: { [weak self] in self?.flush() })
+        let link = PhoneLink(onState: { [weak self] in self?.receive($0) }, onWake: { [weak self] in self?.onWake($0) }, onActive: { [weak self] in self?.flush() })
         self.link = link
         link.activate()
     }
@@ -69,6 +71,7 @@ final class WatchModel {
 
     private func receive(_ new: PhoneState) {
         if let state, state.sent > new.sent { return }
+        if let wake = new.wake { onWake(wake) }
         if new.snapshot.isDemo != isDemo { waterMemo = nil }      // Beispiel und eigenes Wasser nicht mischen
         state = new
         refreshDay()
@@ -90,6 +93,9 @@ final class WatchModel {
         outbox.append(event)
         flush()
     }
+
+    /// Fragt das iPhone direkt. Ohne Verbindung wird nichts nachgereicht.
+    func ask(_ event: WatchEvent) async -> WakeAnswer { await link?.ask(event) ?? .notSent }
 
     private func flush() {
         if let link, link.isActive {

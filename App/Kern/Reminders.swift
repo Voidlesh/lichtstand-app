@@ -52,10 +52,13 @@ enum Reminders {
     private static func planBedtime() async {
         guard let bed = defaults.object(forKey: Key.bed) as? Date else { return }
         let need = defaults.double(forKey: Key.need)
+        // Bewusst ohne Zustand: Die Mitteilung entsteht Tage im Voraus.
+        let watchHint = Wecker.shared.alarm.next(after: Date()) != nil && PhoneLink.shared.watch != .none
         for bedtime in upcoming(bed, lead: -bedtimeLead) {
             let content = UNMutableNotificationContent()
             content.title = "In 30 Minuten ist Schlafenszeit"
             content.body = need > 0 ? "Gegen \(Format.time(bedtime)) ins Bett, dann passen \(Format.duration(need)) Schlaf in deine Nacht." : "Gegen \(Format.time(bedtime)) ist heute ein guter Zeitpunkt."
+            if watchHint { content.body += " Öffne dabei kurz Lichtstand auf der Uhr, dort siehst du, ob dein Wecker bereit ist." }
             content.sound = .default
             await add(content, .bedtime, day: DayKey(bedtime.addingTimeInterval(-bedtimeLead)), at: bedtime.addingTimeInterval(-bedtimeLead))
         }

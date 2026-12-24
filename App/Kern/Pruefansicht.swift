@@ -9,6 +9,7 @@ enum Pruefansicht: String, CaseIterable {
     case schlaf, erholung, belastung, stress, energie, vitalwerte, ernaehrung, einblicke, verlauf, trainingsdetail, essen, nachtragen
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
     case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
+    case wecker, weckerStellen
     case labor, laborwert, laborwechsel, blutalter, laborEintrag, laborlang, laborpunkt, laborgeburt
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
 
@@ -33,6 +34,11 @@ enum Pruefansicht: String, CaseIterable {
     /// `-wetter`: Wetter eingeschaltet, mit festen Werten.
     static let hasWeather = arguments.contains("-wetter")
 
+    /// `-weckerprobe <zustand>`: ersetzt die Wecker des Systems, siehe `WeckerProbe`.
+    static let alarmProbe: String? = {
+        guard let i = arguments.firstIndex(of: "-weckerprobe"), arguments.indices.contains(i + 1) else { return nil }
+        return arguments[i + 1]
+    }()
     /// `-zyklus` oder eine Zyklus-Ansicht: Zykluskalender eingeschaltet.
     static let hasCycle = arguments.contains("-zyklus") || current.map { [.zyklus, .zyklusEintrag, .zyklusEinstellungen, .zyklusFaelle, .zyklusLadefehler].contains($0) } == true
 
@@ -62,6 +68,7 @@ enum Pruefansicht: String, CaseIterable {
         case .schaetzung: EssenSchaetzungView(slot: .lunch, day: .today) { _ in }
         case .scheiben: ScheibenRechner(weight: 92.5)
         case .barcode: EssenBarcodeView { _ in }
+        case .weckerStellen: WeckerStellenSheet()
         case .laborEintrag: LaborEintragView()
         case .kanarie: KanarienView()
         default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }.environment(TrainingAblauf())
@@ -90,6 +97,7 @@ enum Pruefansicht: String, CaseIterable {
         case .katalog: UebungenView()
         case .puls: PulsView()
         case .altersverlauf: if let report = model.output.bioAge { AltersVerlaufView(report: report) }
+        case .wecker: WeckerView()
         case .zyklus: ZyklusView()
         case .zyklusEinstellungen, .zyklusWillkommen: ZyklusEinstellungenView()
         case .zyklusLadefehler: ZyklusView().task { model.cycle.show(problem: "Die Zyklusdaten aus Apple Health ließen sich nicht lesen.") }

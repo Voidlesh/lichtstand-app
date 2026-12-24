@@ -52,6 +52,20 @@ Nach Apple Health reicht `CycleHandover` (`Rechnung/ZyklusSchreiben.swift`) die 
 
 Aus Text oder Foto entsteht ein `MealEstimate`, von Claude (eigener Schlüssel, eigene Zustimmung) oder nur aus Text vom Modell auf dem iPhone. `EstimateCheck` verwirft unmögliche Werte und nimmt, wo es passt, Nährwerte aus eigenen Lebensmitteln und der Grundliste. Eingetragen wird erst, was der Nutzer geprüft hat. Eigene Gerichte sind `Recipe`; eingetragen werden sie als normales `Food`.
 
+## Wecker
+
+Das iPhone ist die Absicherung. Der ganze Ablauf liegt im Rechenkern und ist dort mit nachgestellten Fehlern getestet: `PhoneWaker` gleicht die AlarmKit-Wecker mit `PhoneAlarm.wanted` ab, erst stellen, dann absagen. `WatchWaker` folgt auf der Uhr `WakeMachine`. `Wecker`, `AlarmKitDienst` und `WeckerUhr` verbinden sie nur mit iOS und watchOS.
+
+- **Absagen:** Ein Termin fällt nur nach „Ich bin wach“ in der Uhr-App weg. Die Bestätigung geht einmal als direkte Nachricht hinaus und wird nie nachgereicht. Das iPhone ignoriert sie, wenn sie älter als 15 Sekunden ist oder nicht zum Termin gehört, und stoppt nie einen schlummernden Wecker. Bleibt die Antwort aus, sagt die Uhr „unklar“, weil auch nur die Antwort fehlen kann.
+- **Ersatz:** Bis der bestätigte Termin vorbei ist, hält ein wöchentlicher Ersatzwecker den Wochentag besetzt.
+- **Texte:** Jede Stelle zeigt nur, was `WakeDisplay` (iPhone) und `WatchWakeDisplay` (Uhr) sagen. „Klingelt“ steht dort nur, wenn iOS alle Wecker führt und die App vorher nicht abläuft. Ein Test geht dafür alle Zustände durch. Das gilt auch für die Karte „Heute Nacht“ (`WakeDisplay.tonight`): Der Schlafplan kennt nur die Weckzeit, `Scripts/pruefe.sh` lässt ihn deshalb nichts über den Wecker sagen. Wann es klingelt, steht immer mit Tag da (`WakeText.inline`). Die Ziffern ohne Tag liefert nur `WakeText.bareTime`. `Scripts/pruefe.sh` lässt sie nur in vier festen Zeilen zu und verbietet in den Dateien des Weckers die üblichen anderen Wege zu einer Uhrzeit (`Text.time`, `String(format:)`, `.formatted`, `DateFormatter`, `style: .time`, `.dateTime`, eingesetzte Stunden und Minuten). Texte, die über Mitternacht stehen bleiben können (Mitteilung, Warnkarte, Hinweis beim Start, Fehler nach dem Stellen), nennen den Wochentag statt „heute“ oder „morgen“ (`WakeText.lasting`). Alle anderen rechnen in `TimelineView(.everyMinute)`, auch das prüft `Scripts/pruefe.sh`.
+- **Ausfall melden:** `WakeReport` entscheidet, wann eine Mitteilung hinausgeht und was die Uhr bekommt. Einen Ausfall melden beide erst nach einem Abgleich mit iOS, auch wenn er scheitert oder iOS 10 Sekunden lang nicht antwortet.
+- **Start der App:** wartet nie auf AlarmKit. `PhoneWaker.follow` ist deshalb nicht `async`, der Abgleich läuft danach für sich.
+- **Alles löschen:** wartet ebenfalls nie auf AlarmKit. `PhoneWaker.eraseAll` sichert einen leeren Stand, leert Widgets und Uhr und sagt erst dann die Wecker ab. Der leere Stand bleibt, bis iOS keinen Wecker mehr führt, so fällt auch ein verspätet gestellter weg.
+- **Assistent:** Die Weckzeit bleibt ihm verborgen, auch der Umweg über die Bettzeit. Folgt der Plan dem Wecker (`TonightPlan.followsAlarm`), nennt er nur den Schlafbedarf und verweist auf die Schlafseite. Gesichert durch `Scripts/pruefe.sh` und die Probe `weckzeit` in `testKanarie`.
+- **Stand:** Er liegt zusätzlich in `wecker-stand.json`, weil iOS die App für die Uhr ohne Oberfläche weckt. Im Demo-Modus bleibt der echte Wecker, wie er ist.
+- **Bilder:** `-weckerprobe <zustand>` ersetzt AlarmKit im Simulator, die Zustände stehen in `WeckerProbe`. Was auf der Uhr ohne Scrollen zu sehen sein muss, trägt `staysVisible`: Liegt es außerhalb des Bildschirms, scheitert `Scripts/bilder.sh`.
+
 ## Prüfen im Simulator
 
 `-pruefansicht <name>` öffnet eine Ansicht mit Beispieldaten, `-frisch` startet ohne Daten. Beides gibt es nur im Debug-Build und nur im Simulator. Eine neue Ansicht bekommt einen Fall in `Pruefansicht` und steht in den UI-Tests.

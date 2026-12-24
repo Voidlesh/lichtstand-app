@@ -5,9 +5,9 @@ import XCTest
 struct Bediener {
     let app = XCUIApplication()
 
-    /// `screen`: Ansicht aus `Pruefansicht` mit Beispieldaten. `nil`: ganz neu, wie nach der Installation.
-    init(_ screen: String? = nil, options: [String] = []) {
-        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + (screen.map { ["-pruefansicht", $0] } ?? ["-frisch"]) + options
+    /// `screen`: Ansicht aus `Pruefansicht` mit Beispieldaten. `nil`: ganz neu, wie nach der Installation, oder mit `keepsData` wie beim nächsten Öffnen.
+    init(_ screen: String? = nil, keepsData: Bool = false, options: [String] = []) {
+        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + (screen.map { ["-pruefansicht", $0] } ?? (keepsData ? [] : ["-frisch"])) + options
         #if targetEnvironment(simulator)
         app.launch()
         #else
