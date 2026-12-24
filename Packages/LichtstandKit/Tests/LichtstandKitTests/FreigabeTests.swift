@@ -98,6 +98,18 @@ import Testing
         #expect(before.count > 60 && before.keys.sorted() == after.keys.sorted())
         for (name, text) in after where text != before[name] { Issue.record("\(name) ändert sich durch die Weckzeit") }
 
+        // Mit Wecker fehlen die Zeiten der kommenden Nacht, ohne ihn sind es die des Berichts.
+        func coming(_ world: World) -> [ShareableSleep.Tonight?] {
+            let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
+            return [world.read.days[lastDay]?.sleep?.tonight, coach.days[lastDay]?.sleep?.tonight]
+        }
+        for plan in coming(early) { #expect(plan != nil && plan?.times == nil) }
+        var off = world
+        off.own.wakeAlarm.isOn = false
+        off.compute()
+        let usual = try #require(off.output.days[lastDay]?.sleep?.tonight)
+        for plan in coming(off) { #expect(plan?.times?.bedtime == usual.bedtime && plan?.times?.wakeTime == usual.wakeTime && plan?.needMinutes == usual.needMinutes) }
+
         // Auch was noch in keinem Text steht: Kein Feld der Tage, aus denen Aktionen und Assistent lesen, hängt an der Weckzeit.
         func fields(_ world: World) -> (actions: String, coach: String) {
             let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)

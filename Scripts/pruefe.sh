@@ -120,9 +120,9 @@ for path in "$actions" App/Kern/{ActionHost.swift,Server} App/Bereiche/Verbinden
 hits=$(grep -rnE 'bloodGlucose|systolic|diastolic|bloodPressure' "${outside[@]}")
 [ -n "$hits" ] && report "Blutzucker oder Blutdruck an einer Stelle, die nach außen geht. Lösung: weglassen, diese Werte verlassen die App nie." "$hits"
 # Dort ist auch jeder Name mit Wecker oder Weckzeit verboten, und der Plan für die Nacht samt Energie danach: Beides folgt dem Wecker.
-# Erlaubt ist der Plan nur in Fuellung.swift, das die Uhrzeiten entfernt, und in CoachKontext.swift für den Schlafbedarf.
+# Erlaubt ist der Plan nur in Fuellung.swift, das die Uhrzeiten entfernt, in ActionContext.swift, wo sie deshalb fehlen dürfen, und in CoachKontext.swift.
 hits=$(grep -rnE "$alarm" "${outside[@]}"; grep -rniE 'alarm|wecker|weckzeit' "${outside[@]}" --include='*.swift' | grep -vE '/(Fuellung|CoachKontext)\.swift:'
-  grep -rnE '(^|[^A-Za-z])(tonight|TonightPlan|forecast)([^A-Za-z]|$)' "${outside[@]}" --include='*.swift' | grep -vE '/(Fuellung|CoachKontext)\.swift:')
+  grep -rnE '(^|[^A-Za-z])(tonight|TonightPlan|forecast)([^A-Za-z]|$)' "${outside[@]}" --include='*.swift' | grep -vE '/(Fuellung|ActionContext|CoachKontext)\.swift:')
 hits=$(sed '/^$/d' <<<"$hits" | sort -u)
 [ -n "$hits" ] && report "Wecker an einer Stelle, die nach außen geht. Lösung: weglassen, die Weckzeit bleibt auf iPhone und Uhr." "$hits"
 hits=$(grep -rniE 'weck(er|zeit|ruf|t\b)|\balarm|alarm_|_alarm|klingel|schlummer|snooze|tonight|(heute|kommende|nächste) nacht|wake_?up|forecast' Vertrag)
@@ -147,6 +147,33 @@ for item in aktionen.json:contract:ActionCatalog.swift bereiche.json:schema:Area
   [ "$(number <<<"$old")" = "$(number <"Vertrag/$file")" ] && [ "$old" != "$(<"Vertrag/$file")" ] \
     && report "Vertrag geändert, Nummer nicht. Lösung: \"$key\" in $place erhöhen, dann Scripts/vertrag.sh." "Vertrag/$file"
 done
+
+# Swift findet Typnamen nur über die Importe derselben Datei, LichtstandKit reicht Foundation nicht weiter. Das zeigt sonst erst der Bau in Xcode.
+# Kommentare und Zeichenketten zählen nicht. Bringt ein weiteres Framework von Apple Foundation mit, kommt es in `bringt`.
+hits=$(find . -name '*.swift' -not -path '*/.*' -not -path './build/*' -print0 | xargs -0 awk '
+  BEGIN {
+    bringt = " Foundation SwiftUI UIKit WatchKit WidgetKit XCTest HealthKit UserNotifications ActivityKit AlarmKit AppIntents AVFoundation WatchConnectivity CoreLocation CoreMotion Vision VisionKit PhotosUI FoundationModels "
+    typen = "Date|DateInterval|DateComponents|DateFormatter|Calendar|TimeZone|TimeInterval|Locale|URL|URLComponents|URLRequest|URLSession|Data|UUID|FileManager|JSONEncoder|JSONDecoder|JSONSerialization|UserDefaults|Bundle|ProcessInfo|NotificationCenter|Decimal|CharacterSet|IndexSet|NumberFormatter|LocalizedError|NSError|NSRegularExpression|NSLock"
+  }
+  function melde() { if (typ != "" && !ok) print datei ":" zeile ": " typ }
+  FNR == 1 { melde(); datei = FILENAME; sub(/^\.\//, "", datei); typ = ""; ok = 0; text = 0; block = 0 }
+  {
+    s = $0
+    # Mehrzeilige Zeichenketten: Nur was davor oder dahinter steht, ist Code.
+    n = split(s, stueck, "\"\"\""); s = ""
+    for (i = 1; i <= n; i++) { if (i > 1) text = !text; if (!text) s = s " " stueck[i] }
+    gsub(/"([^"\\]|\\.)*"/, " ", s)
+    if (block) { if (!match(s, /\*\//)) next; s = substr(s, RSTART + 2); block = 0 }
+    gsub(/\/\*([^*]|\*+[^*\/])*\*+\//, " ", s)
+    sub(/\/\/.*/, "", s)
+    if (match(s, /\/\*/)) { s = substr(s, 1, RSTART - 1); block = 1 }
+    if (s ~ /^ *(@[A-Za-z_]+(\([a-z]+\))? +)*((public|package|internal|private|fileprivate) +)?import /) {
+      sub(/.*import +((struct|class|enum|protocol|func|typealias|var|let) +)?/, "", s); sub(/[^A-Za-z_].*/, "", s)
+      if (index(bringt, " " s " ")) ok = 1
+    } else if (typ == "" && match(" " s " ", "[^A-Za-z0-9_.](" typen ")[^A-Za-z0-9_]")) { typ = substr(" " s " ", RSTART + 1, RLENGTH - 2); zeile = FNR }
+  }
+  END { melde() }')
+[ -n "$hits" ] && report "Typ aus Foundation ohne Import. Lösung: „import Foundation“ in die genannte Datei schreiben." "$hits"
 
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.

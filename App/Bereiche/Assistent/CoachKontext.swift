@@ -54,7 +54,7 @@ enum CoachKontext {
         var lines: [String] = []
         if let sleep = report.sleep {
             let tonight = sleep.tonight
-            let times = tonight.followsAlarm ? "" : ", ins Bett um \(Format.time(tonight.bedtime)), aufstehen um \(Format.time(tonight.wakeTime)) Uhr"
+            let times = tonight.times.map { ", ins Bett um \(Format.time($0.bedtime)), aufstehen um \(Format.time($0.wakeTime)) Uhr" } ?? ""
             lines.append("""
             Schlaf letzte Nacht: \(whole(sleep.score)) von 100. \(KoerperText.sentence(sleep.headline))
             Geschlafen \(Format.duration(sleep.asleepMinutes)), Bedarf \(Format.duration(sleep.needMinutes)), Schlafdefizit \(Format.duration(sleep.debtMinutes)), von \(Format.time(sleep.bedtime)) bis \(Format.time(sleep.wakeTime)) Uhr.

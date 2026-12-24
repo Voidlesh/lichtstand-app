@@ -1,4 +1,5 @@
 #if DEBUG
+import Foundation
 import LichtstandKit
 
 /// Probe für `Kanarienprobe`: die Weckzeit, auch auf dem Umweg über die empfohlene Schlafenszeit.
