@@ -55,7 +55,7 @@ struct EinstellungenView: View {
     private var personal: some View {
         Section {
             NavigationLink { HealthEinstellungenView() } label: { FarbLabel("Apple Health", "heart.fill", Theme.food, detail: healthText) }
-            NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Coach", "bubble.left.and.text.bubble.right.fill", Theme.sleep, detail: model.data.settings.coach.coachName) }
+            NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Coach", "bubble.left.and.text.bubble.right.fill", Theme.sleep, detail: model.coach.coachName) }
             NavigationLink { ZyklusEinstellungenView() } label: { FarbLabel("Zyklus", "calendar", Theme.food, detail: model.data.settings.cycle.isOn ? "An" : "Aus") }
         }
         .listRowBackground(Theme.card)
@@ -238,7 +238,7 @@ private struct DatenAbschnitt: View {
                     Button("Abbrechen", role: .cancel) { asksToErase = false }
                 } message: { Text("\(eraseList.dropLast(2)) und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
         } footer: {
-            Text("Löscht alles, was Lichtstand gespeichert hat, auch den Claude-Schlüssel. Was in Apple Health steht, bleibt dort.")
+            Text("Löscht alles, was Lichtstand gespeichert hat\(ServerZugang.shared.access == .none ? "" : ", auch deinen Zugang auf dem Server"). Was in Apple Health steht, bleibt dort.")
         }
         .listRowBackground(Theme.card)
     }
@@ -250,7 +250,7 @@ private struct DatenAbschnitt: View {
 
     private var exportNote: String {
         if model.data.settings.demoMode { return "Im Demo-Modus gesperrt. Schalte ihn aus, um deine eigenen Daten zu sichern." }
-        let note = "Enthält alles, was du in Lichtstand eingetragen hast, und deine Einstellungen. Die Datei ist nicht verschlüsselt. Dein Claude-Schlüssel ist nie dabei."
+        let note = "Enthält alles, was du in Lichtstand eingetragen hast, und deine Einstellungen. Die Datei ist nicht verschlüsselt."
         return hasPeriodData ? "\(note) \(ZyklusText.exportNote)" : note
     }
 
@@ -285,11 +285,16 @@ private struct DatenAbschnitt: View {
 
     private func erase() {
         let app = model
-        do { try SchluesselTresor.delete() } catch { message = error.localizedDescription; return }
         CoachGespraech.shared.reset()
         router.sheet = nil; router.section = .heute
         Reminders.cancelAll()
         KraftMitteilung.cancel(); KraftAnzeige.end(except: nil)
-        Task { await app.eraseAll() }
+        Task {
+            let server = ServerZugang.shared
+            server.setConsent(false)
+            await app.eraseAll()
+            // Ohne Netz bleibt das Konto auf dem Server. Der Zugang bleibt dann hier, damit es sich später noch löschen lässt.
+            do { try await server.deleteAccount() } catch { app.notice = "Deine Daten auf diesem iPhone sind gelöscht. Dein Zugang auf dem Server besteht noch, weil er gerade nicht erreichbar ist. Lösche ihn später in den Einstellungen unter „Coach“." }
+        }
     }
 }

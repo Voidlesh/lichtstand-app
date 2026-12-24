@@ -1,3 +1,4 @@
+import LichtstandAktionen
 import LichtstandKit
 import LichtstandUI
 import PhotosUI
@@ -10,14 +11,31 @@ private struct SchaetzAnfrage: Equatable {
     static func == (a: Self, b: Self) -> Bool { a.id == b.id }
 }
 
-/// Essen beschreiben oder fotografieren, Schätzung prüfen, eintragen. Ohne Bestätigung wird nichts gespeichert.
+private enum SchaetzBlatt: Identifiable {
+    case search, barcode, own, setup, edit(EstimatedFood)
+    var id: String {
+        switch self {
+        case .search: "search"
+        case .barcode: "barcode"
+        case .own: "own"
+        case .setup: "setup"
+        case .edit(let item): item.id.uuidString
+        }
+    }
+}
+
+/// Essen beschreiben oder fotografieren, Schätzung prüfen, eintragen. Dieselbe Prüfseite zeigt auch eine Mahlzeit, die im Gespräch
+/// geschätzt wurde. Ohne Bestätigung wird nichts gespeichert.
 struct EssenSchaetzungView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    @AppStorage(ClaudeCoach.mealConsentKey) private var hasConsent = false
     let day: DayKey
     let done: (Int) -> Void
+    /// Mahlzeit aus dem Gespräch, die auf „Eintragen“ wartet.
+    private let record: ChangeRecord?
+    /// Ihr Zeitpunkt. Er bleibt, solange die Mahlzeit dieselbe ist.
+    private let planned: (slot: MealSlot, date: Date)?
     @State private var slot: MealSlot
     @State private var text = ""
     @State private var photo: EssenFoto?
@@ -27,44 +45,51 @@ struct EssenSchaetzungView: View {
     @State private var dropped = 0
     @State private var isReviewing = false
     @State private var failure: CoachFehler?
-    @State private var hasKey = false
     @State private var cameraDenied = false
     @State private var showCamera = false
     @State private var showSettings = false
-    @State private var showSearch = false
-    @State private var edited: EstimatedFood?
+    @State private var isSaving = false
+    @State private var sheet: SchaetzBlatt?
+    @State private var server = ServerZugang.shared
 
     init(slot: MealSlot, day: DayKey, done: @escaping (Int) -> Void) {
         self.day = day
         self.done = done
+        record = nil; planned = nil
         _slot = State(initialValue: slot)
     }
 
-    private var provider: AppSettings.CoachProvider { model.data.settings.coach }
-    private var claude: ClaudeModell { .find(model.data.settings.claudeModel) }
+    init(checking record: ChangeRecord, meals: [MealEntry]) {
+        let slot = meals.first?.slot ?? .snack
+        day = meals.first.map { DayKey($0.date) } ?? .today
+        done = { _ in }
+        self.record = record
+        planned = meals.first.map { ($0.slot, $0.date) }
+        _slot = State(initialValue: slot)
+        _items = State(initialValue: meals.map { EstimatedFood(food: $0.food, grams: $0.grams, source: Self.source($0.food)) })
+        _isReviewing = State(initialValue: true)
+    }
+
+    private static func source(_ food: Food) -> EstimatedFood.Source {
+        if food.origin == .own || food.origin == .recipe { return .own }
+        return food.brand == EstimateCheck.label ? .estimate : .basic
+    }
+
+    private var provider: AppSettings.CoachProvider { model.coach }
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var isWorking: Bool { request != nil }
 
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle(isReviewing ? "Schätzung" : "Essen schätzen")
+                .navigationTitle(!isReviewing ? "Essen schätzen" : isEstimated ? "Schätzung" : "Zutaten")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { barItems }
                 .navigationDestination(isPresented: $showSettings) { CoachEinstellungenView() }
         }
-        .onAppear { refreshKey() }
-        .onChange(of: showSettings) { refreshKey() }
         .task(id: request) { await estimate() }
         .task(id: picked) { await loadPicked() }
-        .sheet(isPresented: $showSearch) {
-            EssenEintragenView(ingredient: { food, grams in
-                items.append(EstimatedFood(food: food, grams: grams, source: .own))
-            })
-        }
-        .sheet(item: $edited) { item in
-            EssenEigenesView(food: item.food, title: "Nährwerte") { changed in replace(item.id, with: changed) }
-        }
+        .sheet(item: $sheet) { destination($0) }
         .fullScreenCover(isPresented: $showCamera) {
             EssenFotoKamera { image in
                 showCamera = false
@@ -72,12 +97,12 @@ struct EssenSchaetzungView: View {
             }
             .ignoresSafeArea()
         }
-        .interactiveDismissDisabled(isWorking || !items.isEmpty)
+        .interactiveDismissDisabled(isWorking || isSaving || !items.isEmpty)
     }
 
     @ToolbarContentBuilder private var barItems: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            if isReviewing { Button("Zurück") { isReviewing = false } } else { Button("Abbrechen") { dismiss() } }
+            if isReviewing, record == nil { Button("Zurück") { isReviewing = false } } else { Button("Abbrechen") { dismiss() } }
         }
         if isReviewing {
             ToolbarItem(placement: .confirmationAction) { Button("Eintragen") { add() }.disabled(!canAdd) }
@@ -88,29 +113,58 @@ struct EssenSchaetzungView: View {
         if isReviewing { review } else if isWorking { working } else { entrance }
     }
 
-    private func refreshKey() { hasKey = SchluesselTresor.read() != nil }
-
-    // MARK: Eingabe
-
-    /// Zeigt das Formular oder, was dafür noch fehlt.
-    @ViewBuilder private var entrance: some View {
-        switch provider {
-        case .rules:
-            blocked("text.bubble", "Dafür braucht es ein Sprachmodell",
-                    "Wähle in den Coach-Einstellungen „Auf dem iPhone“ für Beschreibungen oder „Claude“ für Beschreibungen und Fotos.", "Coach einstellen")
-        case .onDevice:
-            if let reason = GeraeteCoach.unavailableReason { blocked("iphone.slash", "Modell nicht verfügbar", reason, "Anderen Anbieter wählen") } else { form }
-        case .claude:
-            if !hasKey {
-                blocked("key", "Claude-Schlüssel fehlt", "Für Schätzungen von Claude brauchst du einen eigenen Schlüssel von Anthropic.", "Schlüssel eintragen")
-            } else if !hasConsent {
-                page { EssenZustimmung(model: claude, accept: { hasConsent = true }, decline: { showSettings = true }) }
-            } else { form }
+    @ViewBuilder private func destination(_ sheet: SchaetzBlatt) -> some View {
+        switch sheet {
+        case .search: EssenEintragenView(ingredient: { food, grams in take(food, grams: grams) })
+        case .barcode:
+            EssenBarcodeView { food in
+                take(food, grams: food.servingGrams ?? 100)
+                self.sheet = nil
+            }
+        case .own:
+            EssenEigenesView(name: trimmed.count <= 40 ? trimmed : "") { food in
+                model.saveFood(food)
+                take(food, grams: food.servingGrams ?? 100)
+            }
+        case .setup: ClaudeEinrichtung { failure = nil }
+        case .edit(let item): EssenEigenesView(food: item.food, title: "Nährwerte") { changed in replace(item.id, with: changed) }
         }
     }
 
-    private func blocked(_ symbol: String, _ title: String, _ text: String, _ action: String) -> some View {
-        page { EmptyNote(symbol: symbol, title: title, text: text, actionTitle: action) { showSettings = true } }
+    /// Von Hand gewählt. Danach steht es auf der Prüfseite.
+    private func take(_ food: Food, grams: Double) {
+        items.append(EstimatedFood(food: food, grams: grams, source: .own))
+        failure = nil; isReviewing = true
+    }
+
+    // MARK: Eingabe
+
+    /// Zeigt das Formular. Fehlt dafür etwas, bleiben Suche, Barcode und Handeingabe.
+    @ViewBuilder private var entrance: some View {
+        switch provider {
+        case .rules: byHand("Lichtstand schätzt Mengen und Nährwerte nur mit einem Sprachmodell. So trägst du dein Essen selbst ein:", "Sprachmodell wählen") { showSettings = true }
+        case .onDevice:
+            if let reason = GeraeteCoach.unavailableReason { byHand(reason, "Coach einstellen") { showSettings = true } } else { form }
+        case .claude:
+            if server.isReady { form }
+            else if !server.hasConsent { byHand("Zum Schätzen gehen deine Beschreibung und dein Foto an Claude. Dafür fehlt deine Zustimmung.", "Claude einrichten") { sheet = .setup } }
+            else { byHand("Deine Anmeldung bei Claude fehlt oder ist abgelaufen. Mit einem Einladungscode geht es weiter.", "Code eingeben") { sheet = .setup } }
+        }
+    }
+
+    private func byHand(_ text: String, _ action: String, open: @escaping () -> Void) -> some View {
+        page {
+            VStack(spacing: Theme.Space.l) {
+                Text(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                if !items.isEmpty { Button("Zurück zu deinen Zutaten") { isReviewing = true }.buttonStyle(.main(Theme.food)) }
+                TagebuchRaster(columns: 2) {
+                    Button { sheet = .search } label: { TagebuchKachel("Suchen", note: "Lebensmittel", symbol: "magnifyingglass", color: Theme.food) }
+                    Button { sheet = .barcode } label: { TagebuchKachel("Barcode", note: "Scannen", symbol: "barcode.viewfinder", color: Theme.today) }
+                    Button { sheet = .own } label: { TagebuchKachel("Von Hand", note: "Selbst anlegen", symbol: "square.and.pencil", color: Theme.accent) }
+                }
+                Button(action: open) { Text(action).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text) }.buttonStyle(TextButtonStyle())
+            }
+        }
     }
 
     private func page<Inner: View>(@ViewBuilder _ inner: () -> Inner) -> some View {
@@ -127,7 +181,7 @@ struct EssenSchaetzungView: View {
             Section {
                 TextField(leise: "Zum Beispiel: zwei Brötchen mit Käse und ein Ei", text: $text, axis: .vertical)
                     .lineLimit(3...8)
-                    .onChange(of: text) { if text.count > EssensFrage.maximumLength { text = String(text.prefix(EssensFrage.maximumLength)) } }
+                    .onChange(of: text) { if text.count > ServerCall.longestDescription { text = String(text.prefix(ServerCall.longestDescription)) } }
                     .accessibilityLabel("Beschreibung")
             } header: {
                 Text("Was hast du gegessen?")
@@ -144,18 +198,10 @@ struct EssenSchaetzungView: View {
                     .listRowBackground(Color.clear)
             } footer: {
                 Text(provider == .claude
-                    ? "\(claude.name) schätzt über das Internet, die Kosten rechnet Anthropic über deinen Schlüssel ab. Du prüfst das Ergebnis, bevor etwas eingetragen wird."
+                    ? "Claude schätzt über unseren Server. Du prüfst das Ergebnis, bevor etwas eingetragen wird."
                     : "Apples Modell schätzt auf deinem iPhone, nichts wird übertragen. Du prüfst das Ergebnis, bevor etwas eingetragen wird.")
             }
             .listRowBackground(Theme.card)
-            if provider == .claude {
-                Section {
-                    Button("Zustimmung zurücknehmen", role: .destructive) { hasConsent = false }.formularZeile()
-                } footer: {
-                    Text("Danach sendet Lichtstand keine Beschreibungen und Fotos mehr an Anthropic, bis du wieder zustimmst.")
-                }
-                .listRowBackground(Theme.card)
-            }
         }
         .lichtForm(Theme.food)
     }
@@ -163,21 +209,23 @@ struct EssenSchaetzungView: View {
     private func failureSection(_ failure: CoachFehler) -> some View {
         Section {
             Label(failure.message, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.text)
-            switch failure.remedy {
-            case .retry: Button("Erneut versuchen") { start() }.disabled(trimmed.isEmpty && photo == nil).formularZeile()
-            case .settings: Button("Coach einstellen") { showSettings = true }.formularZeile()
-            case .none: EmptyView()
+            ForEach(failure.remedies.indices, id: \.self) { index in
+                switch failure.remedies[index] {
+                case .retry: Button("Nochmal versuchen") { start() }.disabled(trimmed.isEmpty && photo == nil).formularZeile()
+                case .signIn: Button("Code eingeben") { sheet = .setup }.formularZeile()
+                case .settings: Button("Coach einstellen") { showSettings = true }.formularZeile()
+                case .newChat, .withoutClaude: EmptyView()
+                }
             }
+            Button("Von Hand eintragen") { isReviewing = true; sheet = .search }.formularZeile()
         }
         .listRowBackground(Theme.card)
     }
 
+    /// Fotos wertet nur Claude aus. Ist es nicht gewählt, steht davon nichts da.
     @ViewBuilder private var photoSection: some View {
-        Section {
-            if provider != .claude {
-                Text("Fotos kann nur Claude auswerten.").foregroundStyle(Theme.textSoft)
-                Button("Coach einstellen", systemImage: "slider.horizontal.3") { showSettings = true }.formularZeile()
-            } else {
+        if provider == .claude {
+            Section {
                 if let photo { preview(photo) }
                 if EssenFotoKamera.isAvailable {
                     Button("Foto aufnehmen", systemImage: "camera") { openCamera() }.formularZeile()
@@ -190,13 +238,13 @@ struct EssenSchaetzungView: View {
                     .formularZeile()
                 }
                 PhotosPicker(selection: $picked, matching: .images) { Label("Foto auswählen", systemImage: "photo") }.formularZeile()
+            } header: {
+                Text("Foto")
+            } footer: {
+                Text("Lichtstand verkleinert das Foto, entfernt Ort und Aufnahmedaten und speichert es nicht. Achte darauf, was sonst darauf zu sehen ist.")
             }
-        } header: {
-            Text("Foto")
-        } footer: {
-            if provider == .claude { Text("Lichtstand verkleinert das Foto, entfernt Ort und Aufnahmedaten und speichert es nicht.") }
+            .listRowBackground(Theme.card)
         }
-        .listRowBackground(Theme.card)
     }
 
     @ViewBuilder private func preview(_ photo: EssenFoto) -> some View {
@@ -229,7 +277,7 @@ struct EssenSchaetzungView: View {
 
     private func take(_ new: EssenFoto?) {
         photo = new
-        failure = new == nil ? CoachFehler(message: "Das Foto ließ sich nicht lesen. Nimm ein anderes.", remedy: .none) : nil
+        failure = new == nil ? CoachFehler(message: "Das Foto ließ sich nicht lesen. Nimm ein anderes.", remedy: nil) : nil
     }
 
     // MARK: Schätzen
@@ -252,8 +300,8 @@ struct EssenSchaetzungView: View {
         guard let request else { return }
         do {
             let raw: MealEstimate
-            if provider == .claude { raw = try await ClaudeCoach.estimate(request.text, jpeg: request.jpeg, model: claude) }
-            else if request.text.isEmpty { throw CoachFehler(message: "Beschreibe dein Essen. Fotos kann nur Claude auswerten.", remedy: .none) }
+            if provider == .claude { raw = try await askClaude(request) }
+            else if request.text.isEmpty { throw CoachFehler(message: "Beschreibe zuerst dein Essen.", remedy: nil) }
             else { raw = try await GeraeteCoach.estimate(request.text) }
             guard !Task.isCancelled else { return }
             show(raw, hadPhoto: request.jpeg != nil)
@@ -264,15 +312,24 @@ struct EssenSchaetzungView: View {
         self.request = nil
     }
 
+    private func askClaude(_ request: SchaetzAnfrage) async throws -> MealEstimate {
+        let photo = request.jpeg.flatMap(OutgoingPhoto.init)
+        if request.jpeg != nil, photo == nil { throw CoachFehler(message: "Dieses Foto lässt sich nicht senden. Nimm ein anderes.", remedy: nil) }
+        guard let session = server.session, let call = ServerCall.meal(request.text, photo: photo) else { throw ServerProblem(.unavailable) }
+        let answer = try await MealServer.estimate(call, on: session)
+        server.note(answer.quota)
+        return answer.estimate
+    }
+
     private func show(_ raw: MealEstimate, hadPhoto: Bool) {
         let result = EstimateCheck.review(raw, own: ownFoods)
         guard raw.isFood else {
             failure = CoachFehler(message: hadPhoto ? "Auf dem Foto ist kein Essen zu erkennen. Nimm ein anderes oder beschreibe die Mahlzeit."
-                : "In der Beschreibung kommt kein Essen vor. Nenne, was du gegessen oder getrunken hast.", remedy: .none)
+                : "In der Beschreibung kommt kein Essen vor. Nenne, was du gegessen oder getrunken hast.", remedy: nil)
             return
         }
         guard !result.items.isEmpty else {
-            failure = CoachFehler(message: "Es ließ sich nichts Brauchbares schätzen. Beschreibe die Mahlzeit genauer.", remedy: .none)
+            failure = CoachFehler(message: "Es ließ sich nichts Brauchbares schätzen. Beschreibe die Mahlzeit genauer.", remedy: nil)
             return
         }
         items = result.items
@@ -284,29 +341,42 @@ struct EssenSchaetzungView: View {
     private var ownFoods: [Food] { model.data.foods.filter { $0.origin == .own } + model.data.recipes.compactMap(\.food) }
 
     private static func readable(_ error: Error) -> CoachFehler {
+        if let problem = error as? ServerProblem {
+            if problem.code == .unauthorized { Task { await ServerZugang.shared.refreshAccess() } }
+            switch problem.code {
+            case .refused: return CoachFehler(message: "Claude schätzt diese Mahlzeit nicht. Beschreibe sie anders.", remedy: nil)
+            case .invalidRequest, .conversationTooLong: return CoachFehler(message: "Diese Anfrage ging nicht durch. Kürze die Beschreibung oder nimm ein anderes Foto.", remedy: nil)
+            case .blocked: return CoachFehler(message: "Dein Zugang ist gesperrt. Trag dein Essen von Hand ein.", remedy: nil)
+            default: return CoachFehler(problem)
+            }
+        }
         guard let problem = error as? CoachFehler else { return CoachFehler(message: error.localizedDescription, remedy: .retry) }
-        return problem == .declined ? CoachFehler(message: "Das Modell hat diese Schätzung abgelehnt. Beschreibe die Mahlzeit anders.", remedy: .none) : problem
+        return problem == .declined ? CoachFehler(message: "Das Modell hat diese Schätzung abgelehnt. Beschreibe die Mahlzeit anders.", remedy: nil) : problem
     }
 
     // MARK: Prüfen
 
-    private var canAdd: Bool { !items.isEmpty && items.allSatisfy { $0.grams > 0 } }
+    private var canAdd: Bool { !items.isEmpty && items.allSatisfy { $0.grams > 0 } && !isSaving }
+    private var isEstimated: Bool { items.contains { $0.source == .estimate } }
     private var total: Nutrients { items.reduce(Nutrients()) { $0 + $1.food.per100g * ($1.grams / 100) } }
 
     private var review: some View {
         Form {
+            if let failure {
+                Section { Label(failure.message, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.text) }.listRowBackground(Theme.card)
+            }
             Section {
                 ForEach($items) { $item in
                     EssenZutatZeile(food: item.food, note: Self.note(item), grams: $item.grams) {
-                        Button("Nährwerte ändern", systemImage: "pencil") { edited = item }
+                        Button("Nährwerte ändern", systemImage: "pencil") { sheet = .edit(item) }
                         Button("Entfernen", systemImage: "trash", role: .destructive) { remove(item.id) }
                     }
                     .id("\(item.id)-\(item.food.id)")
                 }
-                if items.isEmpty { Text("Keine Zutaten mehr übrig.").foregroundStyle(Theme.textSoft) }
-                Button("Zutat hinzufügen", systemImage: "plus") { showSearch = true }.formularZeile()
+                if items.isEmpty { Text("Noch keine Zutaten.").foregroundStyle(Theme.textSoft) }
+                Button("Zutat hinzufügen", systemImage: "plus") { sheet = .search }.formularZeile()
             } footer: {
-                Text(reviewNote)
+                if isEstimated || dropped > 0 { Text(reviewNote) }
             }
             .listRowBackground(Theme.card)
             Section("Zusammen") { EssenWerteListe(values: total) }.listRowBackground(Theme.card)
@@ -343,38 +413,20 @@ struct EssenSchaetzungView: View {
     }
 
     private func add() {
-        let date = TagebuchDatum.moment(on: day, hour: TagebuchDatum.hour(for: slot))
-        for item in items { model.addMeal(MealEntry(date: date, slot: slot, food: item.food, grams: item.grams)) }
-        done(items.count)
-        dismiss()
-    }
-}
-
-/// Aufklärung vor der ersten Übertragung einer Beschreibung oder eines Fotos.
-private struct EssenZustimmung: View {
-    let model: ClaudeModell, accept: () -> Void, decline: () -> Void
-
-    private static let items = [
-        "deine Beschreibung der Mahlzeit",
-        "dein Foto, falls du eines aufnimmst oder auswählst, verkleinert und ohne Ort und Aufnahmedaten"
-    ]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.l) {
-            Text("Essen an Anthropic senden?").font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            Text("Damit Claude deine Mahlzeit schätzen kann, schickt Lichtstand bei jeder Schätzung diese Daten verschlüsselt an Anthropic (USA):").foregroundStyle(Theme.textSoft)
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                ForEach(Self.items, id: \.self) { item in
-                    Label { Text(item) } icon: { Image(systemName: "arrow.up.right").foregroundStyle(Theme.accent) }
-                }
-            }
-            .foregroundStyle(Theme.text)
-            Text("Gesundheitswerte, Journal und Profil werden dabei nicht gesendet. Achte darauf, was sonst auf dem Foto zu sehen ist. Lichtstand speichert das Foto nicht. Anthropic kann Anfragen speichern, bei Opus 5.6 sind 30 Tage vorgeschrieben. Die Kosten rechnet Anthropic über deinen Schlüssel ab, eingestellt ist \(model.name). Du kannst die Zustimmung auf dieser Seite jederzeit zurücknehmen.")
-                .foregroundStyle(Theme.textSoft)
-            Link("Datenschutz bei Anthropic", destination: URL(string: "https://www.anthropic.com/legal/privacy")!).tint(Theme.accent)
-            Button(action: accept) { Text("Zustimmen") }.buttonStyle(.main)
-            Button(action: decline) { Text("Anderen Anbieter wählen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity) }.buttonStyle(TextButtonStyle())
+        let date = planned.flatMap { $0.slot == slot ? $0.date : nil } ?? TagebuchDatum.moment(on: day, hour: TagebuchDatum.hour(for: slot))
+        let meals = items.map { MealEntry(date: date, slot: slot, food: $0.food, grams: $0.grams) }
+        guard let record else {
+            for meal in meals { model.addMeal(meal) }
+            done(meals.count)
+            dismiss()
+            return
         }
-        .font(.subheadline).fixedSize(horizontal: false, vertical: true).glassCard(padding: Theme.Space.xl)
+        isSaving = true; failure = nil
+        Task {
+            defer { isSaving = false }
+            if case .failed(let text, _) = await model.actions.accept(record.id, meals: meals) { failure = CoachFehler(message: text, remedy: nil); return }
+            CoachGespraech.shared.noted(.accepted, record)
+            dismiss()
+        }
     }
 }

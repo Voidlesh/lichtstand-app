@@ -43,6 +43,8 @@ final class AppModel {
     @ObservationIgnored private var computeRun = 0
     /// Im Demo-Modus eingetragene Getränke; nur sie lassen sich dort zurücknehmen.
     @ObservationIgnored private var demoDrinks: [LocalValue] = []
+    /// Zuletzt gezeigte Seite, damit „Warum ist der Wert so?“ im Gespräch zur Seite passt.
+    @ObservationIgnored var lastPage: ShownPage?
 
     init(health: HealthGateway = HealthGateway(), store: LocalStore = LocalStore()) { self.health = health; self.store = store }
 
@@ -87,9 +89,46 @@ final class AppModel {
         #endif
         forgetValues()
         connectWatch()
+        await connectServer()
         await actions.recover()
         await refresh()
         observeHealth()
+    }
+
+    // MARK: Assistent
+
+    /// Beispieldaten gehen nie an den Server.
+    var isServerBlocked: Bool {
+        #if DEBUG
+        if NachgestellterServer.isOn { return false }
+        #endif
+        return data.settings.demoMode
+    }
+
+    /// Wer im Gespräch wirklich antwortet. Ohne Server und mit Beispieldaten ist Claude nie dabei.
+    var coach: AppSettings.CoachProvider {
+        data.settings.coach == .claude && (isServerBlocked || !ServerZugang.shared.isConfigured) ? .rules : data.settings.coach
+    }
+
+    private func connectServer() async {
+        // Gesperrte Dateien heißt meist auch gesperrter Schlüsselbund. Dann entscheidet der nächste Start.
+        guard isLoaded else { return }
+        let server = ServerZugang.shared
+        ZugangsTresor.removeOldKey()
+        await server.connect { [weak self] in self?.isServerBlocked ?? true }
+        #if DEBUG
+        if NachgestellterServer.isSignedIn { userData.change(\.settings) { $0.coach = .claude } }
+        #endif
+        guard userData.own.settings.coach == .claude, server.access == .none else { return }
+        // Bis Fassung 1.0 fragte die App mit dem eigenen Schlüssel des Nutzers.
+        changeUserData { $0.change(\.settings) { $0.coach = .rules } }
+        notice = "Lichtstand antwortet wieder ohne Sprachmodell. Ändern kannst du das in den Einstellungen unter „Coach“."
+    }
+
+    /// Wartet, bis nach der letzten Eingabe fertig gerechnet ist.
+    func settle() async {
+        var seen: Task<Void, Never>?
+        while let task = computeTask, task != seen { await task.value; seen = task }
     }
 
     func observeHealth() {

@@ -1,6 +1,6 @@
 # Architektur
 
-Lichtstand ist eine eigenständige iPhone- und Apple-Watch-App (iOS 26, watchOS 26, Swift, SwiftUI). Sie liest Apple Health, rechnet alles auf dem Gerät und braucht weder Konto noch Server noch bezahltes Entwicklerkonto.
+Lichtstand ist eine eigenständige iPhone- und Apple-Watch-App (iOS 26, watchOS 26, Swift, SwiftUI). Sie liest Apple Health, rechnet alles auf dem Gerät und braucht weder Konto noch Server noch bezahltes Entwicklerkonto. Nur der Assistent mit Claude, den der Nutzer selbst einschaltet, fragt über unseren Server.
 
 ## Schichten
 
@@ -25,7 +25,7 @@ Zugriff auf Apple Health: `AppModel.needsHealthAccess` ist wahr, solange iOS noc
 - `UserData` trennt eigene Daten und Beispieldaten. Oberflächen lesen `AppModel.data`, gespeichert und exportiert werden nur die eigenen.
 - `RecordCache` hält die Messwerte. Jeder Ladevorgang bekommt ein Ticket: Wurde währenddessen etwas eingetragen oder umgeschaltet, wird sein Ergebnis verworfen und neu geladen.
 - Im Demo-Modus schreibt die App nichts nach Apple Health. `Snapshot.isDemo` sagt es Widgets und Uhr, die „Beispiel“ dazuschreiben. Wasser zählt die Uhr dann nur bei sich; Trainings zeichnet sie nach einer Rückfrage echt auf.
-- Kleine Merker wie Zustimmungen liegen in `UserDefaults.standard`. „Alle eigenen Daten löschen“ leert sie mit, der Claude-Schlüssel liegt im Schlüsselbund und wird ebenfalls gelöscht.
+- Kleine Merker wie Zustimmungen liegen in `UserDefaults.standard`. „Alle eigenen Daten löschen“ leert sie mit und löscht auch den Zugang zum Server. Ohne Netz bleibt er im Schlüsselbund, damit er sich später noch löschen lässt.
 
 Fehler und Hinweise gehen an `AppModel.notice`. Offene Journal-Blätter zeigen sie selbst, sonst erscheint `HinweisFenster` über allem, auch über Blättern und dem laufenden Training.
 
@@ -55,17 +55,28 @@ Ausgeführt wird nur über `ActionRunner` im Modul `LichtstandAktionen`. Er kenn
 
 `Vertrag/` hält fest, was App und Server voneinander wissen: Katalog, Bereiche, Übungen und Beispiele mit erfundenen Werten. `Scripts/vertrag.sh` erzeugt ihn, ein Test vergleicht ihn mit dem Code. Zu jeder Aktion steht dort auch die Form ihrer Antwort (`result`), der Server lässt nichts anderes durch. `ActionReader` prüft jede Antwort selbst dagegen und meldet sonst einen Fehler, damit kein Gespräch daran hängen bleibt. Grenzen für Mengen, Skalen und Tage stehen nur in `ActionLimits` und `PlanLimits`. Von dort kommen sie in die Ausführung, in das Schema und in den Vertrag (`variants` je Aktion, `value` je Journal-Eintrag, `limits` für alles, was vom Datum oder vom ganzen Aufruf abhängt), damit der Server sofort dasselbe ablehnt. Welche unsichtbaren Zeichen gesperrt sind, sagt `HiddenText`, der Server prüft dieselbe Regel. Die erste Nachricht eines Gesprächs baut `ChatOpening`: Stand, Übersicht als JSON, zuletzt die Frage.
 
+## Server
+
+Claude antwortet nur über unseren eigenen Server. Adresse und öffentlicher Schlüssel kommen aus `SERVER_HOST` und `SERVER_KEY` (`Config/Local.xcconfig`). Sind sie leer, gibt es Claude in der App nicht. Was beide Seiten voneinander wissen, steht in `Vertrag/`.
+
+- **Ausgänge:** `ServerCall` kennt genau sechs Anfragen: Anmelden, Zugang erneuern, Konto lesen, Konto löschen, Gespräch, Essen schätzen. Eine andere lässt sich nicht bauen. Der Text darin entsteht nur aus `OutgoingText` (vom Nutzer geschrieben oder aus Freigegebenem), `OutgoingReply` (Antwort einer Aktion), `ChatFacts` und `OutgoingPhoto` (JPEG ohne Zusatzangaben). Der Test `jederAusgangZumServer` schickt jede mit Markierwerten durch.
+- **Zustimmung:** `ServerSession` fragt sie direkt vor jedem Senden ab, auch nach einer Erneuerung des Zugangs. Ohne Zustimmung und mit Beispieldaten geht nichts hinaus. Nur das Löschen des Kontos geht auch danach noch.
+- **Zugang:** im Schlüsselbund, nur auf diesem iPhone. Jede Erneuerung macht die alte ungültig, deshalb läuft höchstens eine gleichzeitig, und das neue Token ist gesichert, bevor es benutzt wird.
+- **Gespräch:** `ChatEngine` liest den Strom (`AnswerReader`), führt Aktionen aus (`ChatTools`) und schickt die Ergebnisse zurück, höchstens 8 Runden je Frage. Der Verlauf (`ChatLog`) wird nur verlängert, sonst wären die unterschriebenen Denkblöcke ungültig. Eine abgerissene Antwort kommt nicht hinein, eine abgelehnte Frage wird wieder herausgenommen. Alles davon läuft unter Linux im Test.
+- **Fehler:** `ServerProblem` hat zu jedem Fall einen Satz und das, was hilft. Fremde Fehlertexte zeigt die App nie.
+- **Notfälle:** `RegelCoach.route` prüft jede Frage vor der Wahl des Anbieters. Klare Fälle beantwortet die App selbst, sonst hängt sie den Hinweis unter die Antwort, bei Claude einmal je Gespräch und Tag (`HintMemory`). Antworten von Claude werden nie verändert.
+
 ## Übungskatalog
 
 `ExerciseLibrary` liegt im Paket: die Grundübungen in `Daten/Uebungen.swift`, der Rest als Swift-Listen in `Daten/Uebungskatalog/`. IDs sind englisch und ändern sich nie. `ExerciseSearch` bereitet den Suchtext je Übung einmal vor und sucht in Name, Muskel, Gerät und ID, auch über Trennzeichen hinweg, in der Einzahl und über wenige Zweitnamen. Treffer am Wortanfang gehen vor Treffern mitten im Wort. Zur Uhr gehen nur die Übungen aus Routinen.
 
 ## Essen schätzen
 
-Aus Text oder Foto entsteht ein `MealEstimate`, von Claude (eigener Schlüssel, eigene Zustimmung) oder nur aus Text vom Modell auf dem iPhone. `EstimateCheck` verwirft unmögliche Werte und nimmt, wo es passt, Nährwerte aus eigenen Lebensmitteln und der Grundliste. Eingetragen wird erst, was der Nutzer geprüft hat. Eigene Gerichte sind `Recipe`; eingetragen werden sie als normales `Food`.
+Aus Text oder Foto entsteht ein `MealEstimate`, von Claude über den Server oder nur aus Text vom Modell auf dem iPhone. `EstimateCheck` verwirft unmögliche Werte und nimmt, wo es passt, Nährwerte aus eigenen Lebensmitteln und der Grundliste. Eingetragen wird erst, was der Nutzer geprüft hat. Eigene Gerichte sind `Recipe`; eingetragen werden sie als normales `Food`.
 
 ## Prüfen im Simulator
 
-`-pruefansicht <name>` öffnet eine Ansicht mit Beispieldaten, `-frisch` startet ohne Daten. Beides gibt es nur im Debug-Build und nur im Simulator. Eine neue Ansicht bekommt einen Fall in `Pruefansicht` und steht in den UI-Tests.
+`-pruefansicht <name>` öffnet eine Ansicht mit Beispieldaten, `-frisch` startet ohne Daten. Beides gibt es nur im Debug-Build und nur im Simulator. `-server-nachgestellt <Fall>` antwortet an Stelle des Servers (`NachgestellterServer`), ohne Netz und schon angemeldet, mit `-server-neu` noch nicht. Eine neue Ansicht bekommt einen Fall in `Pruefansicht` und steht in den UI-Tests.
 
 ## Eigene Gestaltung
 

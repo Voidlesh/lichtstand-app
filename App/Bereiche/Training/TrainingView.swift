@@ -19,6 +19,7 @@ struct TrainingView: View {
             TrainingSeite { content }
                 .refreshable { await model.refresh() }
                 .trainingScreen()
+                .shownPage(.training)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { bar }
                 .navigationDestination(item: $page) { page in destination(page) }

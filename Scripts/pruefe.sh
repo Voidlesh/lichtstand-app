@@ -92,6 +92,14 @@ hits=$(grep -rniE 'zyklus|menstru|periode\b|eisprung|schwanger|verhütung|\b(cyc
 hits=$(grep -rnE 'CoachQuestion\((typed|fixed):' App --include='*.swift' | grep -vE '^App/Bereiche/Assistent/(AssistentView|CoachGespraech|Kanarie)\.swift:')
 [ -n "$hits" ] && report "Vorbereiteter Text als eigene Frage. Lösung: CoachQuestion(about:dated:tags:) benutzen, dann bleiben nicht freigegebene Einträge auf dem iPhone." "$hits"
 
+# Claude antwortet nur über unseren Server, dessen Adresse aus der Bau-Einstellung kommt. Ins Netz für Claude geht nur ServerClient.swift.
+hits=$(grep -rnE 'api\.anthropic\.com|x-api-key|anthropic-version|sk-ant-' "${src[@]}" Vertrag Config --include='*' | grep -v 'https://www.anthropic.com/legal')
+[ -n "$hits" ] && report "Direkter Weg zu Anthropic. Lösung: ServerCall benutzen, die App kennt keinen Schlüssel." "$hits"
+hits=$(grep -rnE '[a-z0-9]{8,}\.supabase\.(co|in)|sb_(publishable|secret)_|eyJhbGciOi' . --include='*.swift' --include='*.xcconfig' --include='*.plist' --include='*.yml' --include='*.md' --include='*.json' --exclude='Local.xcconfig' --exclude-dir=build --exclude-dir=.build)
+[ -n "$hits" ] && report "Adresse oder Schlüssel des Servers im Repo. Lösung: nach Config/Local.xcconfig (SERVER_HOST, SERVER_KEY)." "$hits"
+hits=$(grep -rnE 'ServerTransport|URLSession|URLRequest' App/Kern/Server App/Bereiche/Assistent App/Bereiche/Tagebuch/EssenSchaetzung.swift "$actions" --include='*.swift' | grep -vE '^(App/Kern/Server/(ServerClient|NachgestellterServer)|Packages/LichtstandKit/Sources/LichtstandAktionen/Gespraech/ServerSession)\.swift:')
+[ -n "$hits" ] && report "Netzzugriff am Server vorbei. Lösung: über ServerZugang.shared.session, dort wird die Zustimmung geprüft." "$hits"
+
 # Eine Fassung des Vertrags, die auf main liegt, ändert sich nie mehr: Ein Server kennt sie schon. Ohne main (Kopie, erster Klon) entfällt das.
 for item in aktionen.json:contract:ActionCatalog.swift bereiche.json:schema:AreaExport.swift; do
   IFS=: read -r file key place <<<"$item"

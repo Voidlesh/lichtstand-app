@@ -1,5 +1,6 @@
 import Charts
 import Combine
+import LichtstandAktionen
 import LichtstandKit
 import LichtstandUI
 import SwiftUI
@@ -268,6 +269,7 @@ struct DetailPage<Content: View>: View {
         }
         .modifier(PageLookBackground(look: look))
         .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+        .shownPage(ShownPage(rawValue: title))
         .toolbar {
             if !about.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {

@@ -15,6 +15,9 @@ struct RootView: View {
         content
             .tint(Theme.text)
             .preferredColorScheme(.dark)
+            #if DEBUG
+            .overlay(alignment: .topLeading) { AnfragenZaehler() }
+            #endif
             .task { await model.start() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {

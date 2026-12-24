@@ -20,6 +20,7 @@ struct TagebuchView: View {
                 }
             }
             .pageBackground()
+            .shownPage(.diary)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { barItems }
             .sheet(isPresented: $showManage) { TagebuchVerwaltenView() }

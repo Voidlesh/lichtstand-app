@@ -34,6 +34,7 @@ struct ErnaehrungView: View {
             .padding(Theme.Space.l)
         }
         .pageBackground(Theme.food)
+        .shownPage(.nutrition)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

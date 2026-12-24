@@ -16,6 +16,7 @@ struct KoerperView: View {
         NavigationStack {
             ScrollView { content.padding(.bottom, Theme.Space.xxl) }
                 .background { BioHimmel().ignoresSafeArea() }
+                .shownPage(.body)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { barItems }
                 .refreshable { await model.refresh() }

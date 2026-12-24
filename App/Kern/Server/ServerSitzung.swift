@@ -1,0 +1,132 @@
+import Foundation
+import LichtstandAktionen
+import Observation
+import Security
+
+/// Zugang im Schlüsselbund: nur auf diesem iPhone, nach dem ersten Entsperren auch im Hintergrund lesbar.
+struct ZugangsTresor: TokenStore {
+    struct Failure: Error { let status: OSStatus }
+
+    private static let query: [String: any Sendable] = [
+        kSecClass as String: kSecClassGenericPassword as String, kSecAttrService as String: "lichtstand.server", kSecAttrAccount as String: "zugang",
+    ]
+
+    func read() throws -> ServerToken? {
+        var request: [String: Any] = Self.query
+        request[kSecReturnData as String] = true
+        request[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(request as CFDictionary, &item)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = item as? Data else { throw Failure(status: status) }
+        // Unlesbar gilt als nicht da: Dann hilft ein neuer Code.
+        return try? JSONDecoder().decode(ServerToken.self, from: data)
+    }
+
+    /// Überschreibt an Ort und Stelle. Zwischen Löschen und Anlegen könnte der Zugang sonst verloren gehen.
+    func save(_ token: ServerToken) throws {
+        let data = try JSONEncoder().encode(token)
+        let values: [String: Any] = [kSecValueData as String: data, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+        var status = SecItemUpdate(Self.query as CFDictionary, values as CFDictionary)
+        if status == errSecItemNotFound {
+            let item: [String: Any] = (Self.query as [String: Any]).merging(values) { _, new in new }
+            status = SecItemAdd(item as CFDictionary, nil)
+        }
+        guard status == errSecSuccess else { throw Failure(status: status) }
+    }
+
+    func delete() throws { try Self.remove(Self.query) }
+
+    /// Bis Fassung 1.0 lag hier der eigene Claude-Schlüssel des Nutzers. Ihn braucht nichts mehr.
+    static func removeOldKey() {
+        try? remove([kSecClass as String: kSecClassGenericPassword as String, kSecAttrService as String: "lichtstand.coach", kSecAttrAccount as String: "claude-api-key"])
+    }
+
+    private static func remove(_ query: [String: any Sendable]) throws {
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw Failure(status: status) }
+    }
+}
+
+/// Zustand der Verbindung zum Server für die Oberfläche: Zustimmung, Anmeldung, Kontingent. Gefragt wird immer über `session`.
+@MainActor @Observable
+final class ServerZugang {
+    static let shared = ServerZugang()
+    /// Ändert sich, was übertragen wird, bekommt der Schlüssel eine neue Nummer, und die App fragt erneut.
+    private static let consentKey = "ki.server.zustimmung.1"
+
+    /// `nil`, wenn die App ohne Server gebaut ist.
+    @ObservationIgnored let session: ServerSession?
+    /// Beispieldaten gehen nie an den Server.
+    @ObservationIgnored private var isDemo: () -> Bool = { true }
+    private(set) var hasConsent = false
+    private(set) var access = ServerSession.Access.none
+    private(set) var account: AccountState?
+    private(set) var quota: Quota?
+    private(set) var problem: ServerProblem?
+    private(set) var isLoading = false
+
+    var isConfigured: Bool { session != nil }
+    /// Alles da, um Claude zu fragen.
+    var isReady: Bool { isConfigured && hasConsent && access == .ready }
+    /// Zustimmung und keine Beispieldaten. `ServerSession` fragt das direkt vor jeder Anfrage.
+    private var mayAsk: Bool { hasConsent && !isDemo() }
+
+    private init() {
+        var store: any TokenStore = ZugangsTresor()
+        #if DEBUG
+        if NachgestellterServer.isOn { store = NachgestellterServer.store }
+        #endif
+        session = ServerAdresse.current.map { ServerSession(transport: ServerClient($0), store: store, isAllowed: { await ServerZugang.shared.mayAsk }) }
+        hasConsent = UserDefaults.standard.bool(forKey: Self.consentKey)
+        #if DEBUG
+        if NachgestellterServer.isOn { hasConsent = NachgestellterServer.isSignedIn }
+        #endif
+    }
+
+    /// Beim Start der App.
+    func connect(isDemo: @escaping () -> Bool) async {
+        self.isDemo = isDemo
+        await refreshAccess()
+    }
+
+    func refreshAccess() async { access = await session?.access() ?? ServerSession.Access.none }
+
+    func setConsent(_ isGiven: Bool) {
+        hasConsent = isGiven
+        #if DEBUG
+        if NachgestellterServer.isOn { return }      // Kein Test hinterlässt eine Zustimmung.
+        #endif
+        if isGiven { UserDefaults.standard.set(true, forKey: Self.consentKey) } else { UserDefaults.standard.removeObject(forKey: Self.consentKey) }
+    }
+
+    func signUp(_ code: InviteCode) async throws {
+        guard let session else { throw ServerProblem(.unavailable) }
+        try await session.signUp(code)
+        await refreshAccess()
+        await loadAccount()
+    }
+
+    /// Kontingent und Fotos von heute. Ohne Zustimmung fragt es nicht.
+    func loadAccount() async {
+        guard let session, isReady, !isLoading else { return }
+        isLoading = true; defer { isLoading = false }
+        do {
+            let state = try await session.account()
+            account = state; quota = state.quota; problem = nil
+        } catch { problem = error as? ServerProblem }
+        await refreshAccess()
+    }
+
+    /// Stand aus der letzten Antwort.
+    func note(_ new: Quota?) { if let new { quota = new } }
+
+    /// Löscht das Konto. Ohne Netz bleibt die Verbindung bestehen.
+    func deleteAccount() async throws {
+        guard let session, access != .none else { return }
+        // Ein abgelaufener Zugang kann nichts mehr löschen und nichts mehr lesen.
+        if access == .expired { try await session.forget() } else { try await session.deleteAccount() }
+        account = nil; quota = nil; problem = nil
+        await refreshAccess()
+    }
+}

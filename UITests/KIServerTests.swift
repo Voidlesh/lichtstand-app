@@ -1,0 +1,252 @@
+import XCTest
+
+/// Gespräch mit Claude gegen den nachgestellten Server: Einrichtung, Karten, jeder Fehlerfall, Essen schätzen und die App ohne Server.
+@MainActor
+final class KIServerTests: XCTestCase {
+    private static let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+    private let question = "Wie war mein Training?"
+
+    override func setUp() { continueAfterFailure = true }
+
+    // MARK: Einrichtung und Einstellungen
+
+    /// „Nicht jetzt“ lässt alles, wie es ist. Danach Zustimmung, falscher Code, richtiger Code, Kontingent.
+    func testEinrichtung() {
+        var user = open("coach", "text", more: ["-server-neu"])
+        user.expect("Lichtstand mit Claude"); user.settle()
+        user.photograph("coach-neu", in: self)
+        user.tap("Lichtstand mit Claude"); user.expect("Darf Claude mitlesen?"); user.settle()
+        user.photograph("einrichtung-zustimmung", pages: 3, in: self)
+        user.tap("Nicht jetzt"); user.settle()
+        XCTAssertEqual(requests(user), 0, "Vor der Zustimmung ging etwas hinaus")
+        user.tap("Lichtstand mit Claude"); user.tap("Zustimmen")
+        enterCode(user)
+        user.photograph("einrichtung-code", in: self)
+        user.tap("Verbinden"); user.expect("Alles bereit"); user.settle()
+        user.photograph("einrichtung-fertig", in: self)
+        user.tap("Los geht"); user.expect("dieser Woche genutzt"); user.settle()
+        user.photograph("coach-verbunden", pages: 2, in: self)
+
+        user = open("coach", "falscherCode", more: ["-server-neu"])
+        user.tap("Lichtstand mit Claude"); user.tap("Zustimmen")
+        enterCode(user)
+        user.tap("Verbinden"); user.expect("Dieser Code gilt nicht"); user.settle()
+        user.photograph("einrichtung-falscher-code", in: self)
+    }
+
+    /// Nach dem Zurückziehen geht nichts mehr hinaus, und das iPhone antwortet selbst.
+    func testZustimmungZurueckziehen() {
+        let user = open("assistent", "text")
+        ask(question, user); user.expect("geh früher ins Bett", timeout: 15)
+        user.tap("Coach einstellen"); user.expect("dieser Woche genutzt"); user.settle()
+        user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap()
+        user.expect("Zustimmung zurückgezogen"); user.settle()
+        user.photograph("coach-zurueckgezogen", pages: 2, in: self)
+        user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
+        let before = requests(user)
+        XCTAssertGreaterThan(before, 0, "Der Zähler zählt nicht")
+        ask("Warum schlafe ich schlecht?", user); user.expect("Schlafwert"); user.settle()
+        XCTAssertEqual(requests(user), before, "Nach dem Zurückziehen ging etwas hinaus")
+    }
+
+    func testVerbindungLoeschen() {
+        var user = open("coach", "text")
+        user.tap("Verbindung zum Server löschen"); user.app.buttons["Löschen"].firstMatch.tap(); user.settle()
+        XCTAssertFalse(user.element("Verbindung zu Claude").exists, "Die Verbindung steht noch da")
+        user = open("coach", "loeschenOffline")
+        user.tap("Verbindung zum Server löschen"); user.app.buttons["Löschen"].firstMatch.tap()
+        user.expect("Die Verbindung besteht noch"); user.settle()
+        user.photograph("coach-loeschen-offline", pages: 2, in: self)
+    }
+
+    // MARK: Karten
+
+    func testKarten() {
+        var user = open("assistent", "werkzeug")
+        ask("Wie schlafe ich zurzeit?", user); user.expect("eine halbe Stunde früher", timeout: 20); user.settle()
+        user.photograph("ki-gelesen", in: self)
+        user.tap("Schlaf der letzten 14 Tage gelesen"); user.settle()
+        user.photograph("ki-gelesen-offen", pages: 2, in: self)
+
+        user = open("assistent", "eintragen")
+        ask("Trag 300 ml Wasser und gute Laune ein", user); user.expect("Beides steht drin", timeout: 20); user.settle()
+        user.photograph("ki-eingetragen", in: self)
+
+        user = open("assistent", "plan")
+        ask("Mach mir einen Laufplan", user); user.expect("steigert sich langsam", timeout: 20); user.settle()
+        user.photograph("ki-plan", pages: 2, in: self)
+        user.tap("Übernehmen"); user.settle()
+        XCTAssertTrue(user.element("Öffnen").exists, "Der neue Plan lässt sich nicht öffnen")
+        user.photograph("ki-plan-uebernommen", in: self)
+
+        user = open("assistent", "aenderung")
+        ask("Mach die nächste Woche leichter", user); user.expect("jede Zeile einzeln", timeout: 20); user.settle()
+        user.photograph("ki-aenderung", pages: 2, in: self)
+
+        user = open("assistent", "routine")
+        ask("Bau mir eine kurze Routine", user); user.expect("unter Fitness", timeout: 20); user.settle()
+        user.photograph("ki-routine", in: self)
+    }
+
+    /// Eine Mahlzeit aus dem Gespräch steht erst nach „Eintragen“ auf der Prüfseite im Tagebuch.
+    func testMahlzeitPruefen() {
+        let user = open("assistent", "mahlzeit")
+        ask("Ich hatte Haferbrei und Joghurt", user); user.expect("Mengen geschätzt", timeout: 20); user.settle()
+        user.photograph("ki-mahlzeit", pages: 2, in: self)
+        XCTAssertFalse(user.app.buttons["Übernehmen"].exists, "Eine Mahlzeit lässt sich ungeprüft übernehmen")
+        user.tap("Prüfen"); user.expect("Naturjoghurt mit Honig"); user.settle()
+        user.photograph("ki-mahlzeit-pruefen", pages: 2, in: self)
+        user.tap("Eintragen"); user.settle()
+        XCTAssertFalse(user.app.buttons["Prüfen"].exists, "Die Karte wartet nach dem Eintragen noch")
+        user.photograph("ki-mahlzeit-eingetragen", in: self)
+    }
+
+    func testGrosseSchrift() {
+        showScreens(["coach"], pages: 3, prefix: "gross-ki-", options: Self.server("text") + Self.large)
+        showScreens(["einrichtung"], pages: 5, prefix: "gross-ki-", options: Self.server("text") + ["-server-neu"] + Self.large)
+        showScreens(["schaetzung"], pages: 3, prefix: "gross-ki-", options: Self.server("text") + Self.large)
+        for fall in ["werkzeug", "plan", "aenderung", "mahlzeit", "routine", "kontingent"] {
+            let user = open("assistent", fall, more: Self.large)
+            ask(question, user, placeholder: "Frag etwas")
+            Thread.sleep(forTimeInterval: 4); user.settle()
+            user.photograph("gross-ki-\(fall)", pages: 4, in: self)
+        }
+    }
+
+    // MARK: Fehlerfälle
+
+    /// Scheitern nur beim ersten Mal: „Nochmal versuchen“ bringt die Antwort.
+    func testVoruebergehendeFehler() {
+        for (fall, sentence) in [("abgerissen", "mitten in der Antwort abgebrochen"), ("ueberlastet", "überlastet"), ("zeitlimit", "zu lange gedauert"), ("offline", "Keine Internetverbindung")] {
+            let user = open("assistent", fall)
+            ask(question, user); user.expect(sentence, timeout: 20); user.settle()
+            user.photograph("ki-fehler-\(fall)", in: self)
+            if fall == "offline" { XCTAssertEqual(field(user).value as? String, question, "Ohne Netz ist die Frage nicht im Feld") }
+            user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20)
+            XCTAssertFalse(user.element(sentence).exists, "\(fall): Der Fehler steht nach der Antwort noch da")
+        }
+    }
+
+    /// Bleiben bestehen: Das iPhone antwortet auf Wunsch selbst.
+    func testBleibendeFehler() {
+        let cases = [("ablehnung", "beantwortet diese Frage nicht"), ("abgeschnitten", "bricht hier ab"), ("schema", "keine brauchbare Antwort"), ("kontingent", "aufgebraucht"),
+                     ("pause", "macht gerade Pause"), ("veraltet", "aktualisiere Lichtstand"), ("gesperrt", "Zugang ist gesperrt")]
+        for (fall, sentence) in cases {
+            let user = open("assistent", fall)
+            ask(question, user); user.expect(sentence, timeout: 20); user.settle()
+            user.photograph("ki-fehler-\(fall)", in: self)
+            user.tap("Antwort ohne Claude"); user.settle()
+            XCTAssertFalse(user.element("Antwort ohne Claude").exists, "\(fall): Es kommt keine Antwort vom iPhone")
+            if fall == "kontingent" { user.photograph("ki-ohne-claude", in: self) }
+            if fall == "abgeschnitten" { XCTAssertFalse(user.element("300 ml Wasser eingetragen").exists, "Aus einer abgeschnittenen Antwort wurde etwas eingetragen") }
+        }
+    }
+
+    /// Der Server nimmt den Verlauf nicht mehr an: Ein neues Gespräch, die Frage steht wieder im Feld.
+    func testNeuesGespraech() {
+        for (fall, sentence) in [("zulang", "lang geworden"), ("verlauf", "nicht fortsetzen")] {
+            let user = open("assistent", fall)
+            ask(question, user); user.expect("geh früher ins Bett", timeout: 20); user.settle()
+            ask("Und morgen?", user); user.expect(sentence, timeout: 20); user.settle()
+            user.photograph("ki-fehler-\(fall)", in: self)
+            let buttons = user.app.buttons.matching(identifier: "Neues Gespräch").allElementsBoundByIndex
+            buttons.max { $0.frame.minY < $1.frame.minY }?.tap(); user.settle()
+            XCTAssertTrue((field(user).value as? String ?? "").contains("Und morgen?"), "Die Frage fehlt im Feld")
+            user.photograph("ki-neu-nach-\(fall)", in: self)
+        }
+    }
+
+    func testAnmeldungAbgelaufen() {
+        let user = open("assistent", "abgelaufen")
+        ask(question, user); user.expect("Anmeldung ist abgelaufen", timeout: 20); user.settle()
+        user.photograph("ki-fehler-abgelaufen", in: self)
+        user.tap("Neuen Code eingeben"); user.expect("Anmeldung abgelaufen")
+        enterCode(user); user.tap("Verbinden"); user.tap("Los geht")
+        user.expect("wieder angemeldet"); user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20)
+    }
+
+    func testAbbrechen() {
+        let user = open("assistent", "haengt")
+        ask(question, user); user.expect("denkt nach"); user.settle()
+        user.photograph("ki-denkt-nach", in: self)
+        user.tap("Antwort abbrechen"); user.expect("Abgebrochen"); user.settle()
+        user.photograph("ki-abgebrochen", in: self)
+    }
+
+    // MARK: Essen schätzen
+
+    func testEssenSchaetzen() {
+        let user = open("schaetzung", "text")
+        user.expect("Was hast du gegessen?"); user.settle()
+        user.photograph("essen-eingabe", pages: 2, in: self)
+        estimate(user); user.expect("Bergkäse", timeout: 20); user.settle()
+        user.photograph("essen-geschaetzt", pages: 2, in: self)
+        XCTAssertEqual(requests(user), 1, "Für eine Schätzung ging nicht genau eine Anfrage hinaus")
+    }
+
+    /// Jeder Fehler führt auch zu „Von Hand“.
+    func testEssenFehler() {
+        let cases = [("ueberlastet", "überlastet"), ("offline", "Keine Internetverbindung"), ("ablehnung", "schätzt diese Mahlzeit nicht"), ("schema", "keine brauchbare Schätzung"),
+                     ("kontingent", "aufgebraucht"), ("pause", "macht gerade Pause"), ("abgelaufen", "Anmeldung")]
+        for (fall, sentence) in cases {
+            let user = open("schaetzung", fall)
+            estimate(user); user.expect(sentence, timeout: 20); user.settle()
+            user.photograph("essen-fehler-\(fall)", in: self)
+            user.expect("Von Hand")
+            guard fall == "kontingent" else { continue }
+            user.tap("Von Hand eintragen"); user.expect("Zutat hinzufügen"); user.settle()
+            user.photograph("essen-von-hand", in: self)
+        }
+    }
+
+    // MARK: Ohne Server
+
+    func testOhneServerKeinClaude() {
+        for screen in ["coach", "assistent", "schaetzung", "einstellungen", "start"] {
+            let user = Bediener(screen)
+            XCTAssertTrue(user.app.staticTexts.firstMatch.waitForExistence(timeout: 20), "\(screen) bleibt leer")
+            user.settle()
+            for word in ["Claude", "Anthropic", "Einladungscode"] { XCTAssertFalse(user.element(word).exists, "\(screen) nennt „\(word)“, obwohl die App ohne Server gebaut ist") }
+            user.photograph("ohne-server-\(screen)", in: self)
+        }
+    }
+
+    // MARK: Hilfen
+
+    private static func server(_ fall: String) -> [String] { ["-server-nachgestellt", fall] }
+
+    private func open(_ screen: String, _ fall: String, more: [String] = []) -> Bediener { Bediener(screen, options: Self.server(fall) + more) }
+
+    private func field(_ user: Bediener, _ placeholder: String = "Frag Lichtstand etwas") -> XCUIElement {
+        user.app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", placeholder)).firstMatch
+    }
+
+    private func ask(_ text: String, _ user: Bediener, placeholder: String = "Frag Lichtstand etwas", file: StaticString = #filePath, line: UInt = #line) {
+        let target = field(user, placeholder)
+        guard target.waitForExistence(timeout: 20) else { XCTFail("Das Eingabefeld fehlt", file: file, line: line); return }
+        target.tap(); target.typeText(text)
+        user.tap("Senden", file: file, line: line)
+    }
+
+    private func enterCode(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        let target = user.app.textFields["Einladungscode"]
+        guard target.waitForExistence(timeout: 10) else { XCTFail("Das Feld für den Code fehlt", file: file, line: line); return }
+        target.tap(); target.typeText("ABCDEFGH23")
+        XCTAssertEqual(target.value as? String, "ABCDE-FGH23", file: file, line: line)
+    }
+
+    private func estimate(_ user: Bediener) {
+        let target = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Beschreibung' AND elementType IN {49, 52}")).firstMatch
+        guard target.waitForExistence(timeout: 20) else { XCTFail("Das Feld für die Beschreibung fehlt"); return }
+        target.tap(); target.typeText("Zwei Brötchen mit Bergkäse")
+        user.app.swipeUp()
+        user.app.buttons["Schätzen"].firstMatch.tap()
+    }
+
+    /// Wie viele Anfragen der nachgestellte Server bisher bekam.
+    private func requests(_ user: Bediener) -> Int {
+        let counter = user.element("Anfragen an den Server:")
+        guard counter.waitForExistence(timeout: 5) else { return -1 }
+        return Int(counter.label.filter(\.isNumber)) ?? -1
+    }
+}

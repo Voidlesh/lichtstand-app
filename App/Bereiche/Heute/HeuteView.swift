@@ -26,6 +26,7 @@ struct HeuteView: View {
             .refreshable { await reload() }
             .scrollingBackdrop { SkyBackdrop(weather: weather?.symbol, daytime: .at(model.clock)) }
             .navigationTitle("Übersicht").navigationBarTitleDisplayMode(.inline)
+            .shownPage(.today)
             .toolbar(removing: .title)
             .toolbar { bar }
             .navigationDestination(item: $openScore) { (score: DayScore) in score.page.modifier(GentleZoom(id: score.rawValue, space: space)) }

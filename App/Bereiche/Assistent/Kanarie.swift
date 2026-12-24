@@ -15,6 +15,28 @@ import SwiftUI
     let words: [String]
 }
 
+/// Schreibt mit, was hinausginge, und antwortet erst mit allen Leseaktionen, danach mit einem Satz.
+@MainActor private final class MitschreibServer: ChatServer {
+    private(set) var bodies: [String] = []
+    private var isFirst = true
+
+    func open(_ call: ServerCall) async throws -> AsyncThrowingStream<Data, any Error> {
+        bodies.append(call.body.map { String(decoding: $0, as: UTF8.self) } ?? "")
+        let answer = isFirst ? NachgestellterServer.everyRead : NachgestellterServer.short
+        isFirst = false
+        return AsyncThrowingStream { $0.yield(Data(answer.utf8)); $0.finish() }
+    }
+}
+
+/// Die echten Daten der App unter fester Kennung, sonst wäre jede Anfrage schon deshalb anders.
+@MainActor private final class KanarienWirt: ChatHost {
+    let chatID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+    private let model: AppModel
+    init(_ model: AppModel) { self.model = model }
+    var chatFacts: ChatFacts { model.chatFacts }
+    func readContext() async -> ReadContext { await model.readContext() }
+}
+
 /// Nur für den UI-Test (`-pruefansicht kanarie`).
 struct KanarienView: View {
     /// Eine weitere geschützte Datenart ist eine weitere Zeile.
@@ -32,11 +54,11 @@ struct KanarienView: View {
         for _ in 0..<2 {
             for probe in Self.probes { probe.clear(model) }
             await recompute()
-            let clean = texts()
+            let clean = await texts()
             for probe in Self.probes where !probe.fill(model) { result = "ohne Daten"; return }
             await recompute()
             guard Self.probes.allSatisfy({ $0.arrived(model) }) else { result = "ohne Daten"; return }
-            let marked = texts()
+            let marked = await texts()
             let found = Self.probes.flatMap { $0.words }.filter { word in marked.contains { $0.localizedCaseInsensitiveContains(word) } }
             if clean == marked, found.isEmpty { result = "sauber"; return }
             result = "Leck \(found.joined(separator: ", "))"
@@ -49,20 +71,19 @@ struct KanarienView: View {
         await model.refresh()
     }
 
-    /// Alles aus der App, was an ein Sprachmodell geht: auf dem Gerät Regeln und Werte, bei Claude die ganze Anfrage
-    /// mit Gesprächsverlauf aus den festen Fragen und den Rückfragen zu Hinweisen.
-    private func texts() -> [String] {
+    /// Alles aus der App, was an ein Sprachmodell geht: auf dem Gerät Regeln, Werte und Gesprächsverlauf, bei Claude jede
+    /// Anfrage eines Gesprächs mit allen festen Fragen, den Rückfragen zu Hinweisen und jeder Leseaktion über den längsten Zeitraum.
+    private func texts() async -> [String] {
         let hints: [Briefing] = (model.today?.briefings ?? []) + [model.todayTrainingHint].compactMap { $0 }
             // Auf „Heute“ steht nur der erste Zusammenhang. Hier zählt jeder.
             + model.output.insights.map { Briefing.journal($0, on: .today, at: model.clock) }
         let asked: [CoachQuestion] = CoachFrage.allCases.map { CoachQuestion(fixed: $0.title(model)) } + hints.map { CoachQuestion(about: $0, tags: model.data.tags) }
         let talk = conversation(asked), history = talk.rounds() + asked.compactMap { CoachRound($0, answer: "Antwort") }
-        let onDevice = CoachKontext.rules + "\n" + CoachKontext.text(model.coachValues, size: .short)
-        guard let question = CoachQuestion(typed: "Wie geht es mir?").outgoing else { return [] }
-        let request = try? ClaudeCoach.body(question, context: CoachKontext.text(model.coachValues, size: .full), history: history, model: .find(""), key: "test")
-        let payload = request?.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) }
-        let sorted = payload.flatMap { try? JSONSerialization.data(withJSONObject: $0, options: .sortedKeys) }
-        return [talk.isAnswering ? "Ein Sprachmodell wurde gefragt" : "", onDevice, sorted.map { String(decoding: $0, as: UTF8.self) } ?? "Anfrage fehlt \(UUID())"]
+        let onDevice = ([CoachKontext.rules, CoachKontext.text(model.coachValues)] + history.map { "\($0.question.text)\n\($0.answer)" }).joined(separator: "\n")
+        let server = MitschreibServer(), host = KanarienWirt(model), engine = ChatEngine(server: server, host: host, runner: model.actions)
+        for question in asked.compactMap(\.outgoing) { _ = await engine.ask(question, model: .standard) { _ in } }
+        let isComplete = server.bodies.count == asked.compactMap(\.outgoing).count + 1
+        return [talk.isAnswering ? "Ein Sprachmodell wurde gefragt" : "", onDevice, isComplete ? "" : "Anfragen fehlen \(UUID())"] + server.bodies
     }
 
     /// Ein echtes Gespräch: alle Fragen an den festen Coach, danach mit Claude die, die das iPhone nicht verlassen dürfen.

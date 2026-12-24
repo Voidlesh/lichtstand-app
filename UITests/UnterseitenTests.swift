@@ -41,7 +41,7 @@ final class UnterseitenTests: XCTestCase {
         user = Bediener("verwalten")
         user.tap("Eigenen Eintrag anlegen"); user.settle(); user.photograph("eintrag-neu", in: self)
         user = Bediener("einstellungen")
-        user.tap("Coach"); user.tap("Claude"); user.settle(); user.photograph("coach-claude", pages: 2, in: self)
+        user.tap("Coach"); user.expect("Ohne Sprachmodell"); user.settle(); user.photograph("coach", in: self)
     }
 
     /// Zeichnet die Widgets in echter Größe, ohne sie auf einen Home-Bildschirm zu legen.

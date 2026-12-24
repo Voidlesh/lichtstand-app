@@ -1,6 +1,6 @@
 # Lichtstand
 
-Eine iPhone- und Apple-Watch-App, die aus deinen Apple-Health-Daten jeden Tag Schlaf, Erholung, Belastung, Stress und Energie berechnet. Gerechnet wird auf dem Gerät: kein Konto, kein eigener Server, keine Werbung.
+Eine iPhone- und Apple-Watch-App, die aus deinen Apple-Health-Daten jeden Tag Schlaf, Erholung, Belastung, Stress und Energie berechnet. Lichtstand rechnet auf deinem iPhone, ohne Konto und ohne Werbung. Nur wenn du es einschaltest, gehen die Werte, die der Assistent für deine Frage braucht, über unseren Server an Claude.
 
 **Stand:** Version 1.0, iOS 26 und watchOS 26, Oberfläche auf Deutsch. Lichtstand ist kein Medizinprodukt.
 
@@ -12,7 +12,7 @@ Eine iPhone- und Apple-Watch-App, die aus deinen Apple-Health-Daten jeden Tag Sc
 | Journal | Einträge wie Alkohol, Koffein oder Stimmung, Essen mit Suche, Barcode, eigenen Gerichten und Schätzung aus Text oder Foto, Wasser und Koffein, Einblicke in Zusammenhänge |
 | Fitness | Trainingsstand, Krafttraining mit Pausentimer und Live-Aktivität auf dem Sperrbildschirm, Routinen, Pläne, Übungen, Muskelverteilung |
 | Biologie | biologisches Alter mit Verlauf, alle Werte und ihr üblicher Bereich, Laborwerte aus deinem Befund mit Verlauf und Alter aus Blutwerten |
-| Lichtstand fragen | beantwortet Fragen zu deinen Werten (Regeln auf dem Gerät, Apple Intelligence oder dein eigener Claude-Schlüssel). Ohne Sprachmodell trägt „300 ml Wasser“ das Getränk ein. Alle Änderungen stehen in den Einstellungen und lassen sich zurücknehmen |
+| Lichtstand fragen | beantwortet Fragen zu deinen Werten (Regeln auf dem Gerät, Apple Intelligence oder Claude). Claude trägt auch ein und schlägt Trainingspläne, Routinen und Mahlzeiten vor, übernommen werden Pläne und Mahlzeiten nur von dir. Ohne Sprachmodell trägt „300 ml Wasser“ das Getränk ein. Alle Änderungen stehen in den Einstellungen und lassen sich zurücknehmen |
 | Apple Watch | Stand, Energie, Stress, Nacht, Training mit Puls und Sätzen, Wasser, Komplikationen |
 | Widgets | Home-Bildschirm und Sperrbildschirm, darunter die drei Ringe |
 | Zyklus (freiwillig) | Kalender für die Periode, geschätzte Spanne der nächsten, eigene Werte je Zyklushälfte. Nicht zur Verhütung geeignet |
@@ -79,8 +79,8 @@ Die CI prüft bei jedem Pull Request Regeln, Rechenkern, Bau und Bedienung und l
 
 - Wetter (abschaltbar): [Open-Meteo](https://open-meteo.com/), CC BY 4.0. Übertragen wird nur ein auf etwa einen Kilometer gerundeter Standort. Denselben gerundeten Standort bekommt Apple, um den Ortsnamen zu liefern.
 - Lebensmittelsuche: [Open Food Facts](https://world.openfoodfacts.org/), ODbL. Übertragen wird nur der Suchbegriff oder Barcode.
-- Claude als Begleiter (nur mit eigenem Schlüssel und Zustimmung): Anthropic. Übertragen werden deine Fragen und die Werte, die die App vor der Zustimmung auflistet. Die App gibt deine Laborwerte und Zyklusdaten nie an Claude weiter. Was du selbst in den Chat schreibst, wird gesendet. In der Gerätesicherung deines iPhones sind die Laborwerte enthalten.
-- Essen schätzen mit Claude (eigener Schlüssel, eigene Zustimmung): Anthropic. Übertragen wird deine Beschreibung oder dein Foto, verkleinert und ohne Ort und Aufnahmedaten. Beschreibungen schätzt auf Wunsch stattdessen das Modell von Apple auf dem iPhone, dann verlässt nichts das Gerät.
+- Claude im Gespräch und beim Schätzen von Essen (nur mit Zustimmung und Einladungscode, und nur, wenn die App mit einer Serveradresse gebaut ist): Anthropic, über unseren Server. Übertragen werden deine Fragen, die Werte, die der Assistent dafür nachliest, Alter und Geschlecht und beim Schätzen deine Beschreibung oder dein Foto, verkleinert und ohne Ort und Aufnahmedaten. Laborwerte, Zyklus, Blutzucker, Blutdruck, Name und Geburtsdatum sind nie dabei, eigene Journal-Einträge nur, wenn du sie freigibst. Was du selbst in den Chat schreibst, wird gesendet. Unser Server speichert keine Inhalte. Beschreibungen schätzt auf Wunsch stattdessen das Modell von Apple auf dem iPhone, dann verlässt nichts das Gerät.
+- In der Gerätesicherung deines iPhones sind alle eigenen Daten enthalten, auch die Laborwerte.
 
 ## Fremde Daten
 

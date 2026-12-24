@@ -6,7 +6,10 @@ import SwiftUI
 struct Aktionszeile: View {
     @Environment(AppModel.self) private var model
     let record: ChangeRecord
+    /// Im Gespräch steht unter einer neuen Routine, was darin ist.
+    var showsContent = false
     @State private var isBusy = false
+    @State private var opened: Geoeffnet?
     @State private var asksToReset = false
     @State private var problem: String?
 
@@ -17,9 +20,10 @@ struct Aktionszeile: View {
                 Text(record.displaySummary).font(.subheadline.weight(.semibold)).foregroundStyle(isPast ? Theme.textSoft : Theme.text)
                     .padding(.top, 2)
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Theme.Space.s) { origin; Spacer(minLength: Theme.Space.s); undoButton }.padding(.vertical, undoInset)
-                    VStack(alignment: .leading, spacing: 0) { origin; undoButton }
+                    HStack(spacing: Theme.Space.m) { origin; Spacer(minLength: 0); openButton; undoButton }.padding(.vertical, undoInset)
+                    VStack(alignment: .leading, spacing: 0) { origin; HStack(spacing: Theme.Space.l) { openButton; undoButton } }
                 }
+                if showsContent, record.state == .applied, record.actionID == "save_routine" { Vorschlagsinhalt(edits: record.edits).padding(.vertical, Theme.Space.xs) }
                 if let state = record.stateText { Text(state).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
                 if let note = record.note {
                     Label { Text(note).foregroundStyle(Theme.textSoft) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
@@ -28,6 +32,7 @@ struct Aktionszeile: View {
             }
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
+        .sheet(item: $opened) { $0.view { opened = nil } }
         .alert("Du hast das danach selbst geändert. Trotzdem zurücksetzen?", isPresented: $asksToReset) {
             Button("Zurücksetzen", role: .destructive) { undo(force: true) }
             Button("Abbrechen", role: .cancel) { asksToReset = false }
@@ -39,6 +44,26 @@ struct Aktionszeile: View {
 
     private var origin: some View {
         Text("\(record.source.name) · \(Format.time(record.date))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint)
+    }
+
+    /// Führt zum Plan oder zur Routine, solange es sie gibt.
+    private var target: Geoeffnet? {
+        guard record.state == .applied else { return nil }
+        for edit in record.edits {
+            switch edit {
+            case .plan(_, let plan?) where model.data.plans.contains(where: { $0.id == plan.id }): return .plan(plan.id)
+            case .routine(_, let routine?): return model.data.routines.first { $0.id == routine.id }.map(Geoeffnet.routine)
+            default: break
+            }
+        }
+        return nil
+    }
+
+    @ViewBuilder private var openButton: some View {
+        if let target {
+            Button { opened = target } label: { Text("Öffnen").font(.footnote.weight(.semibold)).underline().foregroundStyle(Theme.text) }
+                .buttonStyle(TextButtonStyle(alignment: .trailing)).accessibilityLabel("Öffnen: \(record.summary)")
+        }
     }
 
     @ViewBuilder private var undoButton: some View {
@@ -61,10 +86,26 @@ struct Aktionszeile: View {
         Task {
             defer { isBusy = false }
             switch await model.actions.undo(record.id, force: force) {
-            case .done, .waiting: break
+            case .done: CoachGespraech.shared.noted(.undone, record)
+            case .waiting: break
             case .changedSince: asksToReset = true
             case .failed(let text, _): problem = text
             }
+        }
+    }
+}
+
+private enum Geoeffnet: Identifiable {
+    case plan(UUID), routine(Routine)
+    var id: UUID { switch self { case .plan(let id): id; case .routine(let routine): routine.id } }
+
+    @MainActor @ViewBuilder func view(close: @escaping () -> Void) -> some View {
+        switch self {
+        case .plan(let id):
+            NavigationStack {
+                PlanDetailView(planID: id).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark", action: close) } }
+            }
+        case .routine(let routine): RoutineEditor(routine: routine)
         }
     }
 }
@@ -100,7 +141,7 @@ extension ChangeRecord {
         switch state {
         case .applied, .waiting: nil
         case .running: "Wird ausgeführt"
-        case .declined: "Abgelehnt"
+        case .declined: "Verworfen"
         case .undone: "Zurückgenommen"
         case .failed: "Nicht ausgeführt"
         case .expired: "Nach \(Self.waitingDays) Tagen verfallen"

@@ -3,13 +3,15 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Eine wartende Änderung: was sie täte, „Übernehmen“ und „Ablehnen“. Bei Planänderungen lässt sich jede Zeile abwählen.
+/// Eine wartende Änderung: was sie täte, „Übernehmen“ und „Verwerfen“. Bei Planänderungen lässt sich jede Zeile abwählen, eine Mahlzeit
+/// geht erst auf die Prüfseite. Gezeigt wird immer das Ergebnis der App, nie der Text eines Modells.
 struct PlanVorschlag: View {
     @Environment(AppModel.self) private var model
     let record: ChangeRecord
     @State private var skipped: Set<Int> = []
     @State private var isBusy = false
     @State private var problem: String?
+    @State private var isChecking = false
 
     var body: some View {
         let review = model.actions.review(record, skipping: skipped), left = ignored(review)
@@ -28,19 +30,33 @@ struct PlanVorschlag: View {
             switch preview {
             case .success(let outcome):
                 if record.target != nil, outcome.needsConfirmation { hint("Du hast das danach selbst geändert. Beim Übernehmen geht das verloren.") }
-                ForEach(consequences(outcome), id: \.self) { Text($0).font(.subheadline).foregroundStyle(Theme.textSoft) }
+                Vorschlagsinhalt(edits: outcome.edits)
             case .failure(let failure): if review.map({ left.count < $0.changes.count }) ?? true { hint(failure.text) }
             }
             if let problem { hint(problem) }
-            Button("Übernehmen") { accept(left) }.buttonStyle(.main).disabled(isBusy || preview.isFailure)
-            Button { decline() } label: { Text("Ablehnen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }
-                .buttonStyle(TextButtonStyle()).disabled(isBusy).padding(.vertical, -Theme.Space.xs)
+            if isMeal {
+                Button("Prüfen") { isChecking = true }.buttonStyle(.main).disabled(isBusy || preview.isFailure)
+            } else {
+                Button("Übernehmen") { accept(left) }.buttonStyle(.main).disabled(isBusy || preview.isFailure)
+                if startsNewPlan { second("Als Entwurf sichern") { accept(left, asDraft: true) }.disabled(isBusy || preview.isFailure) }
+            }
+            second("Verwerfen") { decline() }.disabled(isBusy)
         }
         .fixedSize(horizontal: false, vertical: true)
         .glassCard(featured: true)
+        .sheet(isPresented: $isChecking) { EssenSchaetzungView(checking: record, meals: preview.meals) }
     }
 
+    private var isMeal: Bool { record.actionID == "log_meal" }
+    /// Ein neuer Plan, der gleich starten soll. Nur dann ist „Als Entwurf sichern“ etwas anderes als „Übernehmen“.
+    private var startsNewPlan: Bool { record.actionID == "create_plan" && record.arguments?["active"]?.flag == true }
+
     private func title(_ review: PlanReview?) -> String { review.map { "Plan „\($0.before.name)“ ändern" } ?? record.displaySummary }
+
+    private func second(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }
+            .buttonStyle(TextButtonStyle()).padding(.vertical, -Theme.Space.xs)
+    }
 
     /// Was der Nutzer inzwischen selbst geändert hat, ist nie angehakt.
     private func ignored(_ review: PlanReview?) -> Set<Int> {
@@ -71,37 +87,156 @@ struct PlanVorschlag: View {
         Label { Text(text).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }.font(.subheadline)
     }
 
-    /// Was neben dem Gewünschten passiert oder in der Überschrift fehlt.
-    private func consequences(_ outcome: ActionOutcome) -> [String] {
-        outcome.edits.compactMap { edit in
-            switch edit {
-            case .plan(let before?, let after?) where before.status == .active && after.status == .paused && outcome.edits.count > 1:
-                return "„\(before.name)“ pausiert dann."
-            case .meal(nil, let meal?): // Bei nur einem Lebensmittel stehen Name und Kalorien schon in der Überschrift.
-                let grams = "\(Format.number(meal.grams))\u{A0}g"
-                return outcome.edits.count == 1 ? "Menge: \(grams)" : "\(meal.food.name): \(grams), \(Format.number(meal.nutrients.kcal))\u{A0}kcal"
-            default: return nil
-            }
-        }
-    }
-
-    private func accept(_ left: Set<Int>) {
+    private func accept(_ left: Set<Int>, asDraft: Bool = false) {
         isBusy = true; problem = nil
         Task {
             defer { isBusy = false }
-            if case .failed(let text, _) = await model.actions.accept(record.id, skipping: left) { problem = text }
+            switch await model.actions.accept(record.id, skipping: left, asDraft: asDraft) {
+            case .failed(let text, _): problem = text
+            case .done: CoachGespraech.shared.noted(asDraft ? .savedAsDraft : .accepted, record)
+            case .waiting, .changedSince: break
+            }
         }
     }
 
     private func decline() {
         isBusy = true
-        Task { await model.actions.decline(record.id); isBusy = false }
+        Task {
+            await model.actions.decline(record.id)
+            CoachGespraech.shared.noted(.declined, record)
+            isBusy = false
+        }
     }
 }
 
 private extension ActionFailure {
     var isUserConflict: Bool { if case .conflict = self { true } else { false } }
 }
-private extension Result {
+private extension Result where Success == ActionOutcome {
     var isFailure: Bool { if case .failure = self { true } else { false } }
+    var meals: [MealEntry] { (try? get())?.edits.compactMap { if case .meal(nil, let meal) = $0 { meal } else { nil } } ?? [] }
+}
+
+// MARK: Inhalt
+
+/// Was in einer Änderung steckt, so ausführlich, dass man ihr zustimmen kann.
+struct Vorschlagsinhalt: View {
+    let edits: [Edit]
+
+    var body: some View {
+        ForEach(edits.indices, id: \.self) { index in
+            switch edits[index] {
+            case .plan(nil, let plan?): Planinhalt(plan: plan)
+            case .plan(let before?, let after?) where before.status == .active && after.status == .paused && edits.count > 1:
+                Text("„\(before.name)“ pausiert dann.").font(.subheadline).foregroundStyle(Theme.textSoft)
+            case .routine(_, let routine?): Routineninhalt(routine: routine)
+            default: EmptyView()
+            }
+        }
+        let meals = edits.compactMap { edit -> MealEntry? in if case .meal(nil, let meal) = edit { meal } else { nil } }
+        if !meals.isEmpty { Mahlzeitinhalt(meals: meals) }
+    }
+}
+
+/// Ziel, Beginn und die Einheiten der gewählten Woche.
+private struct Planinhalt: View {
+    @Environment(AppModel.self) private var model
+    let plan: TrainingPlan
+    @State private var shown = 0
+
+    var body: some View {
+        let week = plan.weeks.indices.contains(shown) ? plan.weeks[shown] : []
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            VStack(alignment: .leading, spacing: 2) {
+                if !plan.goal.isEmpty { Text(plan.goal).font(.subheadline).foregroundStyle(Theme.text) }
+                Text("\(TrainingText.count(plan.weeks.count, "Woche", "Wochen")) ab \(TrainingText.shortDay(plan.start))").font(.footnote).foregroundStyle(Theme.textSoft)
+            }
+            if plan.weeks.count > 1 { weeks }
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                Text(TrainingText.week(shown, of: plan)).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
+                if week.isEmpty { Text("Ruhewoche ohne Einheiten").font(.subheadline).foregroundStyle(Theme.textSoft) }
+                ForEach(week.sorted { $0.weekday < $1.weekday }) { unit in
+                    TrainingZeile(symbol: unit.kind.trainingSymbol, title: unit.title, detail: detail(unit), color: unit.kind.trainingColor).accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    private var weeks: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: Theme.Space.s) {
+                ForEach(plan.weeks.indices, id: \.self) { index in
+                    let isOn = index == shown
+                    Button { shown = index } label: {
+                        Text("\(index + 1)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
+                            .frame(width: 44, height: 44).background(isOn ? Theme.selected : Theme.cardStrong, in: .circle)
+                    }
+                    .buttonStyle(.plain).accessibilityLabel("Woche \(index + 1)").accessibilityAddTraits(isOn ? .isSelected : [])
+                }
+            }
+        }
+        .scrollIndicators(.hidden).frame(height: 44).dynamicTypeSize(...DynamicTypeSize.xxLarge).sensoryFeedback(.selection, trigger: shown)
+    }
+
+    private func detail(_ unit: PlannedWorkout) -> String {
+        let routine = unit.routineID.flatMap { id in model.data.routines.first { $0.id == id }?.name }
+        return TrainingText.joined([TrainingText.weekday(unit.weekday), Format.duration(Double(unit.targetMinutes))] + (routine.map { ["Routine \($0)"] } ?? []))
+    }
+}
+
+/// Alle Übungen mit Sätzen, Gewicht und Pause.
+private struct Routineninhalt: View {
+    @Environment(AppModel.self) private var model
+    let routine: Routine
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            ForEach(routine.blocks) { block in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.exercise(block.exerciseID)?.name ?? TrainingText.unknownExercise).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
+                    Text(detail(block)).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func detail(_ block: ExerciseBlock) -> String {
+        let work = block.sets.filter { $0.kind != .warmup }, warmups = block.sets.count - work.count
+        let amounts = work.map { set in set.seconds.map { "\($0) Sek." } ?? "\(set.reps)" }, weights = work.map(\.weightKg)
+        var parts: [String] = []
+        if let first = amounts.first { parts.append(Set(amounts).count == 1 ? "\(work.count) × \(first)" : amounts.joined(separator: ", ")) }
+        if let low = weights.min(), let high = weights.max(), high > 0 { parts.append((low == high ? "" : "\(TrainingText.weight(low)) bis ") + "\(TrainingText.weight(high)) kg") }
+        if warmups > 0 { parts.append(TrainingText.count(warmups, "Aufwärmsatz", "Aufwärmsätze")) }
+        parts.append(TrainingText.rest(block.restSeconds))
+        return TrainingText.joined(parts)
+    }
+}
+
+/// Jedes Lebensmittel mit Menge und Energie, darunter die Summe.
+private struct Mahlzeitinhalt: View {
+    let meals: [MealEntry]
+
+    var body: some View {
+        let total = meals.reduce(Nutrients()) { $0 + $1.nutrients }
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            ForEach(meals) { meal in row(meal.food.name, "\(Format.number(meal.grams))\u{A0}g · \(Format.number(meal.nutrients.kcal))\u{A0}kcal", isStrong: false) }
+            if meals.count > 1 {
+                Divider().overlay(Theme.line)
+                row("Zusammen", "\(Format.number(total.kcal))\u{A0}kcal", isStrong: true)
+            }
+            Text("Protein \(Format.number(total.protein))\u{A0}g, Kohlenhydrate \(Format.number(total.carbs))\u{A0}g, Fett \(Format.number(total.fat))\u{A0}g. Alle Werte sind geschätzt.")
+                .font(.footnote).foregroundStyle(Theme.textSoft)
+        }
+    }
+
+    private func row(_ name: String, _ value: String, isStrong: Bool) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline) { label(name, isStrong); Spacer(minLength: Theme.Space.m); amount(value) }
+            VStack(alignment: .leading, spacing: 2) { label(name, isStrong); amount(value) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+    private func label(_ text: String, _ isStrong: Bool) -> some View { Text(text).font(.subheadline.weight(isStrong ? .semibold : .regular)).foregroundStyle(Theme.text) }
+    private func amount(_ text: String) -> some View { Text(text).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.textSoft) }
 }
