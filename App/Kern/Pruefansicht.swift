@@ -10,7 +10,7 @@ enum Pruefansicht: String, CaseIterable {
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
     case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
     case wecker, weckerStellen
-    case labor, laborwert, laborwechsel, blutalter, laborEintrag
+    case labor, laborwert, laborwechsel, blutalter, laborEintrag, laborlang, laborpunkt, laborgeburt
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
 
     /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch den Demo-Modus einschalten.
@@ -110,6 +110,9 @@ enum Pruefansicht: String, CaseIterable {
         case .laborwert: LaborWertView("ldl")
         case .laborwechsel: LaborWertView("ferritin")
         case .blutalter: BlutalterView()
+        case .laborlang: LaborWertView("crp")
+        case .laborpunkt: LaborWertView("ferritin", preselects: true)
+        case .laborgeburt: BlutalterView().task { model.update(\.profile) { $0.birthDate = nil } }
         default: EmptyView()
         }
     }

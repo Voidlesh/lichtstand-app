@@ -3,7 +3,7 @@ import XCTest
 /// Laborwerte: Bilder aller Seiten und die Wege zum Eintragen.
 @MainActor
 final class LaborTests: XCTestCase {
-    private let pages = ["labor", "laborwert", "laborwechsel", "blutalter", "laborEintrag"]
+    private let pages = ["labor", "laborwert", "laborwechsel", "blutalter", "laborEintrag", "laborlang", "laborpunkt", "laborgeburt"]
 
     override func setUp() { continueAfterFailure = false }
 
@@ -120,6 +120,23 @@ final class LaborTests: XCTestCase {
         user.expect("Das kann nicht stimmen")
         XCTAssertFalse(user.app.navigationBars.buttons["Sichern (1)"].isEnabled, "Sichern ist trotz unmöglichem Wert frei")
         user.photograph("labor-unmoeglich", in: self)
+        // Liegt die Zeile außerhalb des Filters, führt ein Knopf zu ihr.
+        clearSearch(user)
+        user.tap("Weiße Blutkörperchen")
+        user.expect("prüfen")
+        user.photograph("labor-pruefen", in: self)
+    }
+
+    /// „<10“ bei einem Bereich bis 5 lässt sich nicht einordnen.
+    func testNichtEindeutig() {
+        let user = start()
+        openSheet(user)
+        enter("crp", "10", search: "CRP", user)
+        user.tap("kleiner als")
+        type("5", into: "labor-crp-bis", user)
+        user.tap("Fertig")
+        user.expect("Nicht eindeutig")
+        user.photograph("labor-nicht-eindeutig", in: self)
     }
 
     func testEigenerWert() {

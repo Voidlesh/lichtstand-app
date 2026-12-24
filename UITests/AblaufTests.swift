@@ -129,16 +129,31 @@ final class AblaufTests: XCTestCase {
         user.photograph("ablauf-frage", in: self)
     }
 
-    /// Unter einer Aussage stehen die Notrufnummern, auch in sehr großer Schrift.
-    func testHinweisUnterAussage() {
-        for (name, options) in [("ablauf-notruf", []), ("ablauf-notruf-gross", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])] {
-            let user = Bediener("assistent", options: options)
-            let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue IN %@", ["Frag Lichtstand etwas", "Frag etwas"])).firstMatch
-            XCTAssertTrue(field.waitForExistence(timeout: 15))
-            field.tap(); field.typeText("Mein Schlaf war komisch")
-            user.tap("Senden")
-            user.expect("TelefonSeelsorge")
-            user.settle(); user.photograph(name, in: self)
+    /// Die Hilfe ist ohne Rollen zu sehen: im Fenster und über der Eingabe, nicht nur irgendwo im Elementbaum.
+    func testHinweisSichtbar() {
+        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        let cases = [("lang", "Mein Schlaf war komisch"), ("kurz", "Mein Wasser war komisch"), ("klar", "Ich will nicht mehr leben")]
+        for (suffix, options) in [("", []), ("-gross", large)] {
+            for (name, question) in cases {
+                let user = Bediener("assistent", options: options)
+                let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue IN %@", ["Frag Lichtstand etwas", "Frag etwas"])).firstMatch
+                XCTAssertTrue(field.waitForExistence(timeout: 15))
+                field.tap(); field.typeText(question)
+                user.tap("Senden")
+                user.expect("112 anrufen")
+                user.settle()
+                var help = ["112 anrufen", "0800 111 0 111 anrufen"].map { user.element($0) }
+                if name != "klar" { help.append(user.element("Geht es dir nicht gut", in: .staticText)) }
+                let top = user.app.navigationBars.firstMatch.frame.maxY
+                let bottom = user.app.descendants(matching: .any)["eingabe"].firstMatch.frame.minY
+                // In sehr großer Schrift passt auf kleinen iPhones nicht immer beides; dann geht die Hilfe vor.
+                for element in suffix.isEmpty ? help + [user.element("Du: \(question)")] : help {
+                    XCTAssertTrue(element.exists, "\(name)\(suffix): \(element)")
+                    XCTAssertTrue(element.frame.minY >= top - 1 && element.frame.maxY <= bottom + 1,
+                                  "\(name)\(suffix): \(element.label) bei \(element.frame), sichtbar von \(top) bis \(bottom)")
+                }
+                user.photograph("ablauf-notruf-\(name)\(suffix)", in: self)
+            }
         }
     }
 

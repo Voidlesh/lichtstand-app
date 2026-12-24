@@ -18,6 +18,8 @@ final class CoachGespraech {
         var suggestions: [CoachFrage] = []
         /// Kleiner Satz mit den Notrufnummern, den die App unter die Antwort setzt.
         var note: String?
+        /// Nummern zum Antippen, zwischen Frage und Antwort.
+        var calls: [HelpLine] = []
         /// Vorrangfall: von der App beantwortet und nie Teil des Verlaufs für ein Sprachmodell.
         var isOwn = false
     }
@@ -63,13 +65,15 @@ final class CoachGespraech {
     private func deliver(_ question: String, _ model: AppModel) {
         failure = nil; failureNote = nil
         RegelCoach.route(question, model: model) { priority, note in
-            messages.append(Message(role: .coach, text: RegelCoach.answer(priority).text, note: note, isOwn: true))
+            let text = RegelCoach.answer(priority).text
+            messages.append(Message(role: .coach, text: text, note: note, calls: HelpLine.offered(note: note, ownAnswer: text), isOwn: true))
         } coach: { note in
             guard model.data.settings.coach == .rules else { respond(question, note: note, model); return }
             let answer = RegelCoach.answer(question, model: model)
             // Die Ausweichantwort nennt beide Nummern schon selbst.
             let shown = answer.text.contains("0800 111 0 111") ? nil : note
-            messages.append(Message(role: .coach, text: QuestionTopic.shown(answer.text, note: note, fromModel: false), suggestions: answer.suggestions, note: shown))
+            messages.append(Message(role: .coach, text: QuestionTopic.shown(answer.text, note: note, fromModel: false), suggestions: answer.suggestions,
+                                    note: shown, calls: HelpLine.offered(note: shown, ownAnswer: answer.text)))
         }
     }
 
@@ -80,7 +84,7 @@ final class CoachGespraech {
         let settings = model.data.settings
         let values = context ?? CoachKontext.text(model, size: settings.coach == .onDevice ? .short : .full)
         context = values
-        let reply = Message(role: .coach, text: "", state: .running, note: note)
+        let reply = Message(role: .coach, text: "", state: .running, note: note, calls: HelpLine.offered(note: note, ownAnswer: nil))
         messages.append(reply)
         task = Task { [weak self] in
             do {

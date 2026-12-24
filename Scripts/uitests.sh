@@ -32,15 +32,19 @@ for n in "${!runs[@]}"; do
     ${runs[$n]} -resultBundlePath ergebnis.xcresult >> uitests.log 2>&1 || result=1
   export_pictures
 done
-# Zyklus-, Labor- und Weckerseiten zusätzlich auf dem kleinsten vorhandenen iPhone, nur für Bilder.
+# Zyklus-, Labor- und Weckerseiten und der Notrufhinweis zusätzlich auf dem kleinsten vorhandenen iPhone.
 case "${3:-}" in
   LichtstandUITests/ZyklusTests) pages=(-only-testing:LichtstandUITests/ZyklusTests/testBilder -only-testing:LichtstandUITests/ZyklusTests/testEinstiege) ;;
   LichtstandUITests/LaborTests) pages=(-only-testing:LichtstandUITests/LaborTests/testSeiten) ;;
+  LichtstandUITests/AblaufTests) pages=(-only-testing:LichtstandUITests/AblaufTests/testHinweisSichtbar) ;;
   LichtstandUITests/WeckerTests) pages=(-only-testing:LichtstandUITests/WeckerTests/testHauptseiten -only-testing:LichtstandUITests/WeckerTests/testAbgelehnt -only-testing:LichtstandUITests/WeckerTests/testFehler) ;;
   *) pages=() ;;
 esac
 if [ ${#pages[@]} -gt 0 ]; then
-  small=$(xcrun simctl list devices available -j | python3 -c "
+  small=""
+  # Labor und Notrufhinweis auf 375 Punkt Breite; fehlt das Gerät im Simulator, wird es angelegt.
+  [ "${3:-}" != LichtstandUITests/ZyklusTests ] && small=$(xcrun simctl create Lichtstand-375 "iPhone SE (3rd generation)" 2>/dev/null)
+  [ -n "$small" ] || small=$(xcrun simctl list devices available -j | python3 -c "
 import json,sys
 d={x['name']:x['udid'] for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for x in l}
 print(next((d[n] for n in ('iPhone SE (3rd generation)','iPhone 16e','iPhone 17e','iPhone 13 mini') if n in d), ''))")

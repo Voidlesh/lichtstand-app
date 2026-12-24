@@ -1,5 +1,19 @@
 import Foundation
 
+/// Nummern, die die App als Knopf unter die Frage setzt.
+public enum HelpLine: String, CaseIterable, Sendable {
+    case emergency = "112", counseling = "0800 111 0 111"
+
+    public var url: URL { URL(string: "tel:" + rawValue.filter(\.isNumber))! }
+
+    /// Mit Hinweis beide. Sonst die, die eine eigene feste Antwort der App selbst nennt (`ownAnswer`), nie die eines Modells.
+    public static func offered(note: String?, ownAnswer: String?) -> [HelpLine] {
+        if note != nil { return allCases }
+        let text = ownAnswer ?? ""
+        return allCases.filter { text.contains($0 == .emergency ? "die 112" : $0.rawValue) }
+    }
+}
+
 /// Was vor jeder anderen festen Antwort kommt. Die einzige Stelle, die die Reihenfolge festlegt.
 public enum Priority: Sendable, Equatable { case suicide, symptoms, period, report }
 

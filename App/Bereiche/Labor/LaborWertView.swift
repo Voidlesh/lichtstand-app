@@ -6,9 +6,12 @@ import SwiftUI
 /// Ein Laborwert: letzter Stand, Verlauf mit dem Bereich je Befund und alle Einträge.
 struct LaborWertView: View {
     let markerID: String
+    /// Nur für Bilder: der vorletzte Punkt ist schon gewählt, als läge ein Finger darauf.
+    private var preselects = false
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var edited: LabResult?
     @State private var asksDelete = false
     @State private var isRenaming = false
@@ -16,7 +19,7 @@ struct LaborWertView: View {
     @State private var isChangingUnit = false
     @State private var newUnit = ""
 
-    init(_ markerID: String) { self.markerID = markerID }
+    init(_ markerID: String, preselects: Bool = false) { self.markerID = markerID; self.preselects = preselects }
 
     var body: some View {
         let entry = model.labEntries.first { $0.id == markerID }
@@ -31,7 +34,7 @@ struct LaborWertView: View {
             .padding(Theme.Space.l)
         }
         .pageBackground(Theme.accent)
-        .navigationTitle(entry?.marker.name ?? "Laborwert").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(entry?.marker.name ?? "Laborwert").navigationSubtitle(entry?.marker.printedCode ?? "").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let entry, entry.marker.isOwn {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -80,7 +83,7 @@ struct LaborWertView: View {
     }
 
     @ViewBuilder private func content(_ entry: LabEntry) -> some View {
-        LaborDiagramm(entry: entry)
+        LaborDiagramm(entry: entry, touched: preselects ? entry.points.dropLast().last?.date : nil)
         if let position = entry.latest.position, position != .within {
             HStack(alignment: .top, spacing: Theme.Space.m) {
                 Image(systemName: "stethoscope").font(.title3).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
@@ -105,7 +108,7 @@ struct LaborWertView: View {
         HStack(spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(LaborFormat.dayWithYear(result.day)).font(.footnote).foregroundStyle(Theme.textSoft)
-                Text("\(LabText.value(result)) \(result.unit)").font(.headline.monospacedDigit()).foregroundStyle(Theme.text)
+                Text("\(LabText.value(result))\(typeSize.isAccessibilitySize ? "\u{a0}" : " ")\(result.unit)").font(.headline.monospacedDigit()).foregroundStyle(Theme.text)
                 if let other = entry.marker.convert(result.value, from: result.unit, to: entry.latest.unit), other != result.value {
                     Text("= \(result.bound.sign)\(LabText.converted(other)) \(entry.latest.unit)").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
@@ -127,10 +130,12 @@ private struct LaborDiagramm: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var touched: Date?
 
+    init(entry: LabEntry, touched: Date?) { self.entry = entry; _touched = State(initialValue: touched) }
+
     private var unit: String { entry.latest.unit }
     private var selected: LabPoint? {
         guard let touched else { return nil }
-        return entry.points.min { abs(date($0).timeIntervalSince(touched)) < abs(date($1).timeIntervalSince(touched)) }
+        return entry.points.min { abs($0.date.timeIntervalSince(touched)) < abs($1.date.timeIntervalSince(touched)) }
     }
 
     var body: some View {
@@ -188,14 +193,12 @@ private struct LaborDiagramm: View {
 
     // MARK: Diagramm
 
-    private func date(_ point: LabPoint) -> Date { point.day.start().addingTimeInterval(43_200) }
-
-    /// Erster bis letzter Eintrag, mindestens 30 Tage.
+    /// Erster bis letzter Eintrag, mindestens 30 Tage, rechts etwas Luft vor der Achse.
     private var period: ClosedRange<Date> {
-        let dates = entry.points.map(date)
+        let dates = entry.points.map(\.date)
         let end = dates.last ?? Date()
         let start = min(dates.first ?? end, end.addingTimeInterval(-30 * 86_400))
-        return start...end
+        return start...end.addingTimeInterval(end.timeIntervalSince(start) * 0.05)
     }
 
     private var bounds: ClosedRange<Double> {
@@ -205,40 +208,29 @@ private struct LaborDiagramm: View {
         return max(0, low - room)...(high + room)
     }
 
-    /// `edges`: die Grenzen, die im Befund stehen. Nur sie bekommen eine Linie.
-    private struct Band: Identifiable { let id: UUID, from: Date, to: Date, low: Double, high: Double, edges: [Double] }
-
-    /// Der Bereich eines Befunds gilt von seinem Datum bis zum nächsten, offene Seiten bis zum Rand.
-    private var bands: [Band] {
-        let points = entry.points, edges = bounds
-        return points.indices.compactMap { i in
-            let point = points[i]
-            guard point.low != nil || point.high != nil else { return nil }
-            return Band(id: point.id, from: i == 0 ? period.lowerBound : date(point), to: i == points.count - 1 ? period.upperBound : date(points[i + 1]),
-                        low: point.low ?? edges.lowerBound, high: point.high ?? edges.upperBound, edges: [point.low, point.high].compactMap { $0 })
-        }
-    }
+    /// Offene Seiten reichen bis zum Rand, eine Linie bekommt nur, was im Befund steht.
+    private var bands: [LabBand] { LabHistory.bands(entry.points, in: period) }
 
     private var chart: some View {
         Chart {
             ForEach(bands) { band in
-                RectangleMark(xStart: .value("Von", band.from), xEnd: .value("Bis", band.to), yStart: .value("Unten", band.low), yEnd: .value("Oben", band.high))
+                RectangleMark(xStart: .value("Von", band.from), xEnd: .value("Bis", band.to), yStart: .value("Unten", band.low ?? bounds.lowerBound), yEnd: .value("Oben", band.high ?? bounds.upperBound))
                     .foregroundStyle(Theme.accent.opacity(0.12))
-                ForEach(band.edges, id: \.self) { edge in
+                ForEach([band.low, band.high].compactMap { $0 }, id: \.self) { edge in
                     RuleMark(xStart: .value("Von", band.from), xEnd: .value("Bis", band.to), y: .value("Grenze", edge))
                         .lineStyle(StrokeStyle(lineWidth: 1)).foregroundStyle(Theme.accent.opacity(0.75))
                 }
             }
             ForEach(entry.points) { point in
-                LineMark(x: .value("Tag", date(point)), y: .value(entry.marker.name, point.value))
+                LineMark(x: .value("Tag", point.date), y: .value(entry.marker.name, point.value))
                     .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round)).foregroundStyle(Theme.accent)
             }
             ForEach(entry.points) { point in
-                PointMark(x: .value("Tag", date(point)), y: .value(entry.marker.name, point.value)).symbol { HohlerPunkt(color: Theme.accent) }
+                PointMark(x: .value("Tag", point.date), y: .value(entry.marker.name, point.value)).symbol { HohlerPunkt(color: Theme.accent) }
             }
             if let selected {
-                RuleMark(x: .value("Auswahl", date(selected))).lineStyle(StrokeStyle(lineWidth: 1)).foregroundStyle(Theme.textSoft)
-                PointMark(x: .value("Auswahl", date(selected)), y: .value("Wert", selected.value)).symbolSize(70).foregroundStyle(Theme.text)
+                RuleMark(x: .value("Auswahl", selected.date)).lineStyle(StrokeStyle(lineWidth: 1)).foregroundStyle(Theme.textSoft)
+                PointMark(x: .value("Auswahl", selected.date), y: .value("Wert", selected.value)).symbolSize(70).foregroundStyle(Theme.text)
             }
         }
         .chartYScale(domain: bounds)
