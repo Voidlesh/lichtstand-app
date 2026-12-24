@@ -23,8 +23,10 @@ public struct ChatRecord: Codable, Sendable, Equatable {
     public var wire: [JSONValue], revision: String?
     /// Ergebnisse von Aktionen, die das Modell noch nicht gesehen hat, und was die Person seitdem mit Vorschlägen gemacht hat.
     public var open: [JSONValue], hints: [String]
-    public init(wire: [JSONValue] = [], revision: String? = nil, open: [JSONValue] = [], hints: [String] = []) {
-        self.wire = wire; self.revision = revision; self.open = open; self.hints = hints
+    /// Eine Frage mit fremdem Text ist noch nicht zu Ende beantwortet.
+    public var asksFirst: Bool
+    public init(wire: [JSONValue] = [], revision: String? = nil, open: [JSONValue] = [], hints: [String] = [], asksFirst: Bool = false) {
+        self.wire = wire; self.revision = revision; self.open = open; self.hints = hints; self.asksFirst = asksFirst
     }
     var weight: Int { (wire + open).reduce(0) { $0 + $1.weight } }
 }
@@ -58,6 +60,8 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
         public var text: String
         /// Diese Frage darf an kein Sprachmodell, auch später nicht.
         public var staysHere = false
+        /// Enthält Text aus einer anderen KI.
+        public var isForeign = false
         /// Eine Antwort von Claude, `nil` bei allen anderen.
         public var parts: [ReplyPart]?
         /// Hinweis der App mit den Nummern dazu.
@@ -126,7 +130,8 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
         let text = Memory.tidied(typed)
         guard text.count > longestTitle else { return text }
         let cut = text.prefix(longestTitle - 1)
-        let word = cut.lastIndex(of: " ").map { cut[..<$0] } ?? cut
+        // Endet es zufällig genau mit einem Wort, bleibt das stehen.
+        let word = text[cut.endIndex] == " " ? cut : cut.lastIndex(of: " ").map { cut[..<$0] } ?? cut
         return (word.count > longestTitle / 2 ? word : cut).trimmingCharacters(in: .whitespaces) + "…"
     }
 

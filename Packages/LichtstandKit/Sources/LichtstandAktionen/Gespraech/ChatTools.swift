@@ -25,11 +25,11 @@ struct ChatTools {
     unowned let host: any ChatHost
     let runner: ActionRunner, patience: Duration
 
-    func run(_ calls: [ToolCall]) async -> [Result] {
+    func run(_ calls: [ToolCall], asksFirst: Bool) async -> [Result] {
         var results: [Result] = [], index = 0
         while index < calls.count {
             let reads = calls[index...].prefix { ActionCatalog.find($0.name)?.kind != .write }
-            if reads.isEmpty { results.append(await change(calls[index])); index += 1; continue }
+            if reads.isEmpty { results.append(await change(calls[index], asksFirst)); index += 1; continue }
             // Erst nach den Änderungen davor lesen, sonst fehlten sie in den Werten.
             let context: ReadContext
             switch await host.freshValues(within: patience) {
@@ -69,11 +69,11 @@ struct ChatTools {
         Result(reply: OutgoingReply(ActionFailure.conflict(.both("Abgebrochen, bevor es ausgeführt wurde.")).reply, isError: true).block(for: call), shown: nil)
     }
 
-    private func change(_ call: ToolCall) async -> Result {
+    private func change(_ call: ToolCall, _ asksFirst: Bool) async -> Result {
         // Wer abbricht, will nichts Weiteres eingetragen haben. Das Modell braucht trotzdem zu jedem Aufruf eine Antwort.
         guard !Task.isCancelled else { return Self.aborted(call) }
         if ["remember", "forget"].contains(call.name), !host.chatFacts.remembers { return Result(reply: OutgoingReply(ActionEngine.memoryIsOff.reply, isError: true).block(for: call), shown: nil) }
-        switch await runner.run(call.name, call.input, from: .assistant, callID: Stable.id(host.chatID, call.id)) {
+        switch await runner.run(call.name, call.input, from: .assistant, callID: Stable.id(host.chatID, call.id), asksFirst: asksFirst) {
         case .done(let record), .waiting(let record): return Result(reply: OutgoingReply(record.reply ?? ActionFailure.notSaved.reply, isError: record.reply == nil).block(for: call), shown: .change(record.id))
         case .failed(let text, .refused(let reply, _)): return Result(reply: OutgoingReply(reply).block(for: call), shown: .read(ReadActivity(refused: call, text)))
         case .failed(_, let failure): return Result(reply: OutgoingReply(failure.reply, isError: true).block(for: call), shown: nil)

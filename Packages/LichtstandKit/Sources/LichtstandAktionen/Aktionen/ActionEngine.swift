@@ -260,10 +260,10 @@ public enum ActionEngine {
 
     // MARK: Gedächtnis
 
-    /// Ein Eintrag wirkt gleich, mehrere sind ein Vorschlag. Das entscheidet die App, das Modell kann es nicht verlangen.
+    /// Ein Eintrag wirkt gleich, mehrere sind ein Vorschlag, und aus fremdem Text auch ein einzelner. Das entscheidet die App, das Modell kann es nicht verlangen.
     private static func remember(_ arguments: JSONValue, _ skipping: Set<Int>, _ context: EditContext) throws -> ActionOutcome {
         guard context.usesMemory else { throw memoryIsOff }
-        let review = MemoryReview(arguments, skipping: skipping, in: context), isProposal = review.rows.count > 1
+        let review = MemoryReview(arguments, skipping: skipping, in: context), isProposal = review.rows.count > 1 || context.asksFirst
         let entries = review.rows.map { row -> JSONValue in
             switch row.outcome {
             case .success(let memory): isProposal ? ["status": "shown_to_user"] : ["status": "remembered", "id": .string(memory.code)]

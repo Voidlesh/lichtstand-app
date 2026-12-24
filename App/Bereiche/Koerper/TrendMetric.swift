@@ -396,8 +396,9 @@ struct TrendSeries {
     /// Mindestzahl an Werten, damit ein Vergleich etwas aussagt.
     static let minimumForComparison = 3
 
-    @MainActor init(_ metric: TrendMetric, days: Int, model: AppModel) {
-        let last = metric.needsFullDay ? DayKey.today.adding(-1) : DayKey.today
+    /// `until`: letzter Tag des Zeitraums, sonst heute oder bei Tagessummen gestern.
+    @MainActor init(_ metric: TrendMetric, days: Int, until: DayKey? = nil, model: AppModel) {
+        let last = until ?? (metric.needsFullDay ? DayKey.today.adding(-1) : DayKey.today)
         var raw: [(day: DayKey, value: Double, lower: Double?)] = []
         for offset in (0..<(days + 6)).reversed() {
             let day = last.adding(-offset)

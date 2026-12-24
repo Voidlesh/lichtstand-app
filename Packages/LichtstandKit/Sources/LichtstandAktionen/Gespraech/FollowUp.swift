@@ -35,7 +35,7 @@ public enum FollowUp {
         case "get_plans", "save_routine", "create_plan", "change_plan", "set_plan_status": ["Was steht diese Woche an?", "Was steht heute an?"]
         case "search_exercises": ["Welche Übung ist für heute gut?"]
         case "get_journal": ["Was verbessert meine Erholung?", "Was verbessert meinen Schlaf?"]
-        case "show_chart": ["Wie sieht der Trend aus?", "Was beeinflusst die Werte?"]
+        case "show_chart": ["Wie war das diese Woche?", "Was beeinflusst die Werte?"]
         case "log_drink": ["Wie viel Wasser soll ich heute trinken?"]
         // Nach Journal, Rücknahme und Gedächtnis gibt es nichts, was naheliegt.
         default: []

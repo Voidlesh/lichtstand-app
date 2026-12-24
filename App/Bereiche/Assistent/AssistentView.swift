@@ -15,6 +15,8 @@ struct AssistentView: View {
     @State private var showsSettings = false
     @State private var showsSetup = false
     @State private var draft = ""
+    /// Die Frage, die die App ins Eingabefeld zurückgelegt hat. Gilt, bis das Feld leer ist.
+    @State private var origin: CoachQuestion?
     /// Mitgebrachte Frage, die auf das Ende einer laufenden Antwort wartet.
     @State private var pending: CoachQuestion?
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -43,7 +45,7 @@ struct AssistentView: View {
                 #if DEBUG
                 .overlay(alignment: .topLeading) { RollZaehlerAnzeige() }
                 #endif
-                .pageBackground(isConfidential ? Theme.neutral : Theme.sleep, trailing: isConfidential ? Theme.textFaint : Theme.load, strength: isConfidential ? 0.34 : 0.26)
+                .pageBackground(isConfidential ? Theme.textSoft : Theme.sleep, trailing: isConfidential ? Theme.textFaint : Theme.load, strength: isConfidential ? 0.3 : 0.26)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { barItems }
                 .navigationDestination(isPresented: $showsSettings) { CoachEinstellungenView() }
@@ -60,7 +62,8 @@ struct AssistentView: View {
         }
         .onChange(of: router.question) { takeQuestion() }
         .onChange(of: showsSettings) { talks.prepare(for: model); askPending() }
-        .onChange(of: talk.returned) { if let question = talk.returned, trimmed.isEmpty { draft = question.text } }
+        .onChange(of: talk.returned) { if let question = talk.returned, trimmed.isEmpty { fill(question) } }
+        .onChange(of: trimmed.isEmpty) { _, isEmpty in if isEmpty { origin = nil } }
         .onChange(of: talk.isAnswering) { _, answering in
             guard !answering else { return }
             if let last = talk.messages.last, last.role == .coach { announce(last.spoken) }
@@ -99,9 +102,10 @@ struct AssistentView: View {
         talks.ask(question, model)
     }
 
+    private func fill(_ question: CoachQuestion?) { origin = question; draft = question?.text ?? "" }
+
     private func send() {
-        // Unverändert zurückgekommen bleibt sie, was sie war.
-        let question = talk.returned.flatMap { $0.text == trimmed ? $0 : nil } ?? CoachQuestion(typed: trimmed)
+        let question = CoachQuestion(typed: trimmed, over: origin)
         draft = ""
         // Die Tastatur gäbe sonst zu wenig Höhe für Frage und Hilfe.
         isTyping = false
@@ -112,7 +116,7 @@ struct AssistentView: View {
     private func help(_ remedy: ServerProblem.Remedy) {
         switch remedy {
         case .retry: if let question = talk.returned { if trimmed == question.text { draft = "" }; talks.ask(question, model) } else { talk.retry(model) }
-        case .newChat: draft = talks.restart(model)
+        case .newChat: fill(talks.restart(model))
         case .withoutClaude:
             if trimmed == talk.returned?.text { draft = "" }
             talk.answerWithoutClaude(model)

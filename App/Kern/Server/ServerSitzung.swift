@@ -54,12 +54,15 @@ final class ServerZugang {
     static let shared = ServerZugang()
     /// Ändert sich, was übertragen wird, bekommt der Schlüssel eine neue Nummer, und die App fragt erneut.
     private static let consentKey = "ki.server.zustimmung.2"
+    private static let olderKeys = ["ki.server.zustimmung.1"]
 
     /// `nil`, wenn die App ohne Server gebaut ist.
     @ObservationIgnored let session: ServerSession?
     /// Beispieldaten gehen nie an den Server.
     @ObservationIgnored private var isDemo: () -> Bool = { true }
     private(set) var hasConsent = false
+    /// Hat schon einmal zugestimmt, seitdem geht mehr hinaus. Die Zustimmung sagt dann, was neu ist.
+    private(set) var hadOlderConsent = false
     private(set) var access = ServerSession.Access.none
     private(set) var account: AccountState?
     private(set) var quota: Quota?
@@ -79,8 +82,9 @@ final class ServerZugang {
         #endif
         session = ServerAdresse.current.map { ServerSession(transport: ServerClient($0), store: store, isAllowed: { await ServerZugang.shared.mayAsk }) }
         hasConsent = UserDefaults.standard.bool(forKey: Self.consentKey)
+        hadOlderConsent = Self.olderKeys.contains(where: UserDefaults.standard.bool)
         #if DEBUG
-        if NachgestellterServer.isOn { hasConsent = NachgestellterServer.isSignedIn }
+        if NachgestellterServer.isOn { hasConsent = NachgestellterServer.isSignedIn; hadOlderConsent = Pruefansicht.arguments.contains("-zustimmung-alt") }
         #endif
     }
 
@@ -93,10 +97,11 @@ final class ServerZugang {
     func refreshAccess() async { access = await session?.access() ?? ServerSession.Access.none }
 
     func setConsent(_ isGiven: Bool) {
-        hasConsent = isGiven
+        hasConsent = isGiven; hadOlderConsent = false
         #if DEBUG
         if NachgestellterServer.isOn { return }      // Kein Test hinterlässt eine Zustimmung.
         #endif
+        for key in Self.olderKeys { UserDefaults.standard.removeObject(forKey: key) }
         if isGiven { UserDefaults.standard.set(true, forKey: Self.consentKey) } else { UserDefaults.standard.removeObject(forKey: Self.consentKey) }
     }
 

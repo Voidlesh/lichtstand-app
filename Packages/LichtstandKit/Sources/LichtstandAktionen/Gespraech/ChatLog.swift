@@ -82,6 +82,9 @@ struct ChatLog: Sendable {
     private var stand: Stand?, start = 0
     /// Ergebnisse, die schon vor der laufenden Frage offen waren.
     private var openBefore: [JSONValue] = []
+    /// Die Frage enthält fremden Text: Bis zur fertigen Antwort merkt sich der Assistent nichts ohne Zustimmung, auch nicht nach einem
+    /// Abbruch, einem neuen Versuch, einer Nachfrage wie „Mach weiter“ oder einem Neustart.
+    private(set) var asksFirst = false
 
     static let longestPause: TimeInterval = 3600
     static let lostPhoto = "[Foto nicht mehr vorhanden]"
@@ -89,7 +92,7 @@ struct ChatLog: Sendable {
     /// Führt ein gespeichertes Gespräch weiter. Ohne `stand` geht vor der nächsten Frage immer ein neuer Stand mit.
     init(_ record: ChatRecord = ChatRecord(), persona: Persona = .calm) {
         wire = record.wire; revision = record.revision; hints = record.hints.map(AppHint.init(saved:)); self.persona = persona
-        draft = Draft(results: record.open)
+        draft = Draft(results: record.open); asksFirst = record.asksFirst
     }
 
     /// Bilder bleiben nicht. Fehlt eins, passen die Unterschriften nicht mehr, dann müssen auch alle Denkblöcke weg.
@@ -104,7 +107,7 @@ struct ChatLog: Sendable {
                 return .object(fields)
             }
         }
-        return ChatRecord(wire: copy.wire, revision: revision, open: draft.results, hints: hints.map(\.text))
+        return ChatRecord(wire: copy.wire, revision: revision, open: draft.results, hints: hints.map(\.text), asksFirst: asksFirst)
     }
 
     var messages: [JSONValue] { draft.content.isEmpty ? wire : wire + [["role": "user", "content": .array(draft.content)]] }
@@ -112,6 +115,7 @@ struct ChatLog: Sendable {
     /// Eine neue Frage. Ergebnisse, die das Modell noch nicht gesehen hat, bleiben davor stehen.
     mutating func ask(_ question: OutgoingText, facts: ChatFacts, in context: ReadContext) {
         start = wire.count
+        asksFirst = asksFirst || question.isForeign
         openBefore = wire.isEmpty ? [] : draft.results
         var texts: [String] = []
         if wire.isEmpty {
@@ -149,6 +153,9 @@ struct ChatLog: Sendable {
 
     mutating func note(_ hint: AppHint) { hints.append(hint) }
 
+    /// Die Antwort ist fertig.
+    mutating func finish() { asksFirst = false }
+
     /// Übernimmt Frage und Antwort. `results`: was die aufgerufenen Aktionen lieferten, sie warten auf die nächste Anfrage.
     mutating func take(_ answer: ServerAnswer, results: [JSONValue] = []) {
         wire = messages + [["role": "assistant", "content": .array(answer.content)]]
@@ -164,6 +171,7 @@ struct ChatLog: Sendable {
         if wire.count > start { stand = nil }
         wire.removeSubrange(start...)
         draft = Draft(results: openBefore)
+        asksFirst = false
     }
 
     /// Neue Regeln auf dem Server: Alle Denkblöcke müssen weg, der Rest bleibt.

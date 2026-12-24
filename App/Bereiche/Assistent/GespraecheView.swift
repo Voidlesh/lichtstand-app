@@ -1,0 +1,132 @@
+import LichtstandKit
+import LichtstandUI
+import SwiftUI
+
+/// Alle Gespräche mit Suche und Filter. Gedrückt halten oder wischen: anheften, umbenennen, löschen.
+struct GespraecheView: View {
+    @Environment(AppModel.self) private var model
+    let open: (UUID) -> Void
+    @State private var search: ConversationSearch?
+    @State private var typed = ""
+    @State private var filter = ConversationSearch.Filter.all
+    @State private var renamed: Conversation?
+    @State private var name = ""
+    @State private var doomed: Conversation?
+
+    private var stamps: [UUID] { [model.data.conversations.stamp, model.data.confidential.stamp] }
+
+    var body: some View {
+        let filters = search?.filters ?? [], found = search?.find(typed, filters.contains(filter) ? filter : .all) ?? []
+        List {
+            if model.data.talks.isEmpty {
+                note(EmptyNote(symbol: "bubble.left.and.bubble.right", title: "Noch keine Gespräche", text: "Sobald du den Assistenten etwas fragst, findest du das Gespräch hier wieder."))
+            } else {
+                if filters.count > 1 {
+                    PillPicker(filters, selection: $filter) { $0.rawValue }.listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
+                }
+                if found.isEmpty { note(EmptyNote(symbol: "magnifyingglass", title: "Nichts gefunden", text: "Gesucht wird in Titeln, Fragen und Antworten.")) }
+                ForEach(Abschnitt.all(found)) { section in
+                    Section { ForEach(section.talks) { row($0) } } header: { Text(section.title) }
+                }
+            }
+        }
+        .lichtForm()
+        .searchable(text: $typed, placement: .navigationBarDrawer(displayMode: .always), prompt: "Gespräche durchsuchen")
+        .navigationTitle("Gespräche").navigationBarTitleDisplayMode(.inline)
+        .onAppear { Gespraeche.shared.prune(model) }
+        .onChange(of: stamps, initial: true) { search = ConversationSearch(model.data.talks) }
+        .alert("Gespräch umbenennen", isPresented: shown($renamed), presenting: renamed) { talk in
+            TextField(leise: "Name", text: $name)
+            Button("Sichern") { let new = name; change(talk) { $0.rename(new) } }
+            Button("Abbrechen", role: .cancel) { renamed = nil }
+        } message: { _ in Text("Höchstens \(Conversation.longestTitle) Zeichen. Leer steht wieder die erste Frage da.") }
+        .alert("Gespräch löschen?", isPresented: shown($doomed), presenting: doomed) { talk in
+            Button("Löschen", role: .destructive) { Gespraeche.shared.delete(talk.id, model) }
+            Button("Abbrechen", role: .cancel) { doomed = nil }
+        } message: { talk in Text("„\(talk.shownTitle)“ wird auf diesem iPhone gelöscht. Was der Assistent eingetragen oder sich gemerkt hat, bleibt.") }
+    }
+
+    private func note(_ note: EmptyNote) -> some View { note.listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden) }
+
+    private func shown(_ item: Binding<Conversation?>) -> Binding<Bool> { Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } }) }
+
+    private func change(_ talk: Conversation, _ edit: @escaping (inout Conversation) -> Void) { model.update(\.talks, recompute: false) { $0.change(talk.id, edit) } }
+
+    // MARK: Zeile
+
+    private func row(_ talk: Conversation) -> some View {
+        Button { open(talk.id) } label: { GespraechZeile(talk: talk) }
+            .buttonStyle(.plain).formularZeile().listRowBackground(Theme.card)
+            .contextMenu {
+                Button(talk.isPinned ? "Lösen" : "Anheften", systemImage: talk.isPinned ? "pin.slash" : "pin") { pin(talk) }
+                Button("Umbenennen", systemImage: "pencil") { rename(talk) }
+                Button("Löschen", systemImage: "trash", role: .destructive) { doomed = talk }
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                // Ohne die Rolle: Sonst verschwände die Zeile schon vor der Rückfrage.
+                Button("Löschen", systemImage: "trash") { doomed = talk }.tint(Theme.alert)
+                Button("Umbenennen", systemImage: "pencil") { rename(talk) }.tint(Theme.cardStrong)
+            }
+            .swipeActions(edge: .leading) { Button(talk.isPinned ? "Lösen" : "Anheften", systemImage: talk.isPinned ? "pin.slash" : "pin") { pin(talk) }.tint(Theme.accent) }
+    }
+
+    private func pin(_ talk: Conversation) { change(talk) { $0.isPinned.toggle() } }
+    private func rename(_ talk: Conversation) { name = talk.shownTitle; renamed = talk }
+
+    /// Angeheftet, Heute, Gestern, Letzte 7 Tage, Früher.
+    private struct Abschnitt: Identifiable {
+        let title: String, talks: [Conversation]
+        var id: String { title }
+
+        @MainActor static func all(_ talks: [Conversation]) -> [Abschnitt] {
+            let titles = ["Angeheftet", "Heute", "Gestern", "Letzte 7 Tage", "Früher"], today = DayKey(Gespraeche.now)
+            let groups = Dictionary(grouping: talks) { talk -> String in
+                if talk.isPinned { return titles[0] }
+                let day = DayKey(talk.updated)
+                return day >= today ? titles[1] : day == today.adding(-1) ? titles[2] : day > today.adding(-7) ? titles[3] : titles[4]
+            }
+            return titles.compactMap { title in groups[title].map { Abschnitt(title: title, talks: $0) } }
+        }
+    }
+}
+
+private struct GespraechZeile: View {
+    let talk: Conversation
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Theme.Space.m) {
+            FarbSymbol(symbol: symbol, color: talk.isConfidential ? Theme.textFaint : Theme.sleep)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(talk.shownTitle).font(.body.weight(talk.isUnread ? .semibold : .regular)).foregroundStyle(Theme.text)
+                Text(detail).font(.footnote).foregroundStyle(Theme.textSoft)
+            }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            if talk.isUnread { Circle().fill(Theme.accent).frame(width: 10, height: 10).accessibilityHidden(true) }
+        }
+        .padding(.vertical, Theme.Space.xs).contentShape(.rect)
+        .accessibilityElement(children: .combine).accessibilityValue(talk.isUnread ? "Ungelesen" : "")
+    }
+
+    private var symbol: String {
+        if talk.isConfidential { return "eye.slash.fill" }
+        if case .checkIn = talk.origin { return "sunrise.fill" }
+        return "bubble.left.fill"
+    }
+
+    private var detail: String {
+        let day = DayKey(talk.updated), time = "\(Format.time(talk.updated)) Uhr"
+        let when = day == DayKey(Gespraeche.now) ? time : KoerperText.date(day)
+        guard let end = talk.expires else { return when }
+        let left = max(1, Int((end.timeIntervalSince(Gespraeche.now) / 60).rounded(.up)))
+        return "\(when) · verschwindet in \(left > 90 ? "\(Int((Double(left) / 60).rounded())) Stunden" : left == 1 ? "1 Minute" : "\(left) Minuten")"
+    }
+}
+
+extension View {
+    /// Punkt oben rechts: Eine Antwort ist noch ungelesen. Für VoiceOver sagt es die Beschriftung daneben.
+    func ungelesen(_ isOn: Bool) -> some View {
+        overlay(alignment: .topTrailing) {
+            if isOn { Circle().fill(Theme.accent).frame(width: 10, height: 10).overlay { Circle().stroke(Theme.page, lineWidth: 2) }.offset(x: 3, y: -3).accessibilityHidden(true) }
+        }
+    }
+}

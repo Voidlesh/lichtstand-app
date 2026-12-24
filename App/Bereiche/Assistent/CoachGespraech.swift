@@ -283,7 +283,7 @@ final class CoachGespraech {
         save(model)
     }
 
-    static func stored(_ item: Conversation.Item) -> CoachQuestion { CoachQuestion(stored: item.text, staysHere: item.staysHere) }
+    nonisolated static func stored(_ item: Conversation.Item) -> CoachQuestion { CoachQuestion(stored: item.text, staysHere: item.staysHere, isForeign: item.isForeign) }
 
     /// Was in ein neues Gespräch mitgeht: die offene Frage, wenn sie noch nichts bewirkt hat, und das Ende der letzten Antwort.
     func rest(_ model: AppModel) -> ChatRestart {

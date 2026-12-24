@@ -16,6 +16,10 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case text, werkzeug, eintragen, mahlzeit, plan, aenderung, routine
         case ablehnung, abgeschnitten, schema, kontingent, pause, veraltet, zulang, eintragZulang, verlauf, abgelaufen, gesperrt, haengt
         case loeschenOffline, falscherCode, eintragSchema, eintragAbgerissen, keinEssen
+        /// `merken`: eine Zeile, `vorschlagen`: mehrere, eine davon geschützt.
+        case diagramm, merken, vorschlagen
+        /// Die Antwort braucht einige Sekunden, lang genug, um das Blatt zu schließen.
+        case gemaechlich
         var isOnce: Bool { [.abgerissen, .ueberlastet, .zeitlimit, .offline].contains(self) }
     }
 
@@ -134,6 +138,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             if isMeal { await stream(Strom.answer([Strom.text(0, Self.meal.json)], "end_turn")); return }
             if results.isEmpty, messages.count < 3, fall != .eintragZulang || number == 1, let calls = Self.calls(fall) { await stream(Strom.answer([Strom.thinking(0)] + calls.enumerated().map { Strom.tool($0 + 1, "t\($0)", $1.0, $1.1) }, "tool_use")); return }
             if fall == .aenderung, results.count == 1, messages.count == 3, let plan = Self.planChange(results[0]) { await stream(Strom.answer([Strom.tool(0, "p1", "change_plan", plan)], "tool_use")); return }
+            if fall == .merken, results.first?["content"]?.text?.contains("shown_to_user") == true { await stream(Strom.answer([Strom.thinking(0), Strom.text(1, Self.closing(.vorschlagen))], "end_turn")); return }
             await stream(Strom.answer([Strom.thinking(0), Strom.text(1, messages.count > 3 && ![.aenderung, .lang].contains(fall) ? "Gern geschehen." : Self.closing(fall))], "end_turn"))
         }
     }
@@ -154,6 +159,9 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             let week: JSONValue = ["repeat": [2, 3, 4], "units": [unit(2, "Lockerer Lauf", "running", 30), unit(4, "Intervalle, 6 × 2 Minuten", "running", 40), unit(7, "Langer Lauf", "running", 60)]]
             return [("create_plan", ["name": "10 km im Frühling", "goal": "Dreimal pro Woche laufen, langsam steigern", "start": .string(nextMonday.description), "active": true, "weeks": [week]])]
         case .aenderung: return [("get_plans", [:])]
+        case .diagramm: return [("show_chart", .object(["metric": "sleep_duration", "from": .string(today.adding(-13).description), "to": .string(today.description)]))]
+        case .merken: return [("remember", ["entries": ["Trainiert am liebsten morgens."]])]
+        case .vorschlagen: return [("remember", ["entries": ["Trainiert am liebsten morgens.", "Isst kein Fleisch.", "Der Ferritinwert ist niedrig.", "Will im Herbst eine Radtour machen."]])]
         case .routine:
             let blocks: [JSONValue] = ["barbell-back-squat", "barbell-bench-press"].map { ["exercise_id": .string($0), "sets": 3, "reps": 8, "weight_kg": 40, "rest_seconds": 120] }
             return [("save_routine", ["name": "Kurz und schwer", "blocks": .array(blocks)])]
@@ -184,6 +192,9 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .plan: "Der Plan steigert sich langsam und lässt dir zwischen den Läufen einen Tag Pause."
         case .aenderung: "So hast du nach dem Wochenende mehr Luft. Du kannst jede Zeile einzeln abwählen."
         case .routine: "Die Routine findest du jetzt unter Fitness."
+        case .diagramm: "Du schläfst recht gleichmäßig. Nur am Wochenende wird es etwas länger."
+        case .merken: "Gemerkt. Ich plane deine Einheiten eher morgens."
+        case .vorschlagen: "Das würde ich mir merken. Wähl ab, was nicht stimmt."
         default: "Dein Schlaf war gestern **etwas kürzer** als sonst. Mach heute eher etwas Lockeres und geh früher ins Bett."
         }
     }
@@ -202,9 +213,16 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         for spec in ActionCatalog.all where spec.kind == .read && spec.channels.contains(.assistant) {
             var hasPeriod = false
             if case .object(let fields) = spec.schema { hasPeriod = fields.contains { $0.name == "from" } }
+            // Jedes Diagramm einmal, seine Antwort nennt keine Werte.
+            if spec.id == "show_chart" {
+                for metric in ChartMetric.allCases { calls.append((spec.id, ["metric": .string(metric.rawValue), "from": .string(DayKey.today.adding(-30).description), "to": .string(DayKey.today.description)])) }
+                continue
+            }
             let inputs: [JSONValue] = hasPeriod ? [period(31), period(ActionLimits.longestPeriod)] : [[:]]
             for input in inputs { calls.append((spec.id, input)) }
         }
+        calls.append(("remember", ["entries": ["Trainiert am liebsten morgens.", "Isst kein Fleisch."]]))
+        calls.append(("forget", ["id": "m999"]))
         calls += (NachgestellterServer.calls(.mahlzeit) ?? []) + (NachgestellterServer.calls(.plan) ?? [])
         let unknownPlan: JSONValue = ["plan_id": "00000000", "edits": [["type": "add_week"]]]
         calls.append(("get_sleep", period(ActionLimits.longestPeriod + 1)))
@@ -223,7 +241,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     private func stream(_ events: [String], isFinished: Bool = true) async {
         begin(200, "text/event-stream")
         for event in events.joined().components(separatedBy: "\n\n") where !event.isEmpty {
-            try? await Task.sleep(for: .milliseconds(25))
+            try? await Task.sleep(for: .milliseconds(Self.fall == .gemaechlich ? 250 : 25))
             guard !Self.lock.withLock({ isStopped }) else { return }
             client?.urlProtocol(self, didLoad: Data((event + "\n\n").utf8))
         }

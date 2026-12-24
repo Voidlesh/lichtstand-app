@@ -27,6 +27,9 @@
 | Die 112 steht im Gespräch und beim Schätzen immer da, auch wenn die App im Satz nichts erkennt | `Notrufzeile` hängt an der Ansicht, nicht an einem Zustand, Test `testNotrufSteht`. Die Wortlisten in `Einnahme.swift` verstärken nur, weitere Wörter sind keine Pflicht |
 | Unter Uhrzeit und Kopfleiste des Gesprächs scheint nichts durch, auch beim Rollen | `unterLeisteAusblenden()` in `AssistentView`, Test `testLangerVerlauf` misst die Helligkeit im Bild |
 | Kein Text endet wegen der Silbentrennung mit „…“ | `ohneSilbentrennung()` in `RootView`, `umbruchwache()` an Gespräch, Einrichtung und Schätzen (`Bediener.photograph` schlägt an), Gegenprobe `testUmbruchwache` |
+| Vertrauliche Gespräche stehen in keinem Export und keiner Sicherung und laufen ab | eigene Datei (`CollectionFile.isConfidential`), Tests `exportOhneVertrauliche`, `vertraulichesLaeuftAb` und `testNeustartUndAblauf` |
+| Geschütztes kommt nicht ins Gedächtnis und nicht wieder heraus | `MemoryBook.checked` und `shareable`, Tests `grenzen`, `verborgeneZeileBleibtHier`, `privatesBleibtHier` und `testKanarie` |
+| Text aus einer anderen KI schreibt nie von selbst ins Gedächtnis, auch nicht mit einem einzelnen Eintrag | `CoachQuestion(foreign:)` ist der einzige Weg aus `MemoryImport`, Kennzeichen an Frage, `Conversation.Item` und `ChatRecord`, Tests `fremderTextFragtImmer` und `testFremderTextFragtImmer` |
 | `Vertrag/` passt zum Code | Test `vertragIstGleichDemCode`, neu erzeugen mit `Scripts/vertrag.sh` |
 
 Neue Swift-Dateien einfach in den passenden Ordner legen. Die Ordner sind im Xcode-Projekt synchronisiert, `project.yml` muss dafür nicht geändert werden.

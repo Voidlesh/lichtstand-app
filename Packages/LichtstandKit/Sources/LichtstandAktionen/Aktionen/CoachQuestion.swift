@@ -4,7 +4,9 @@ import LichtstandKit
 /// Text einer Frage, der an ein Sprachmodell gehen darf. Entsteht nur in `CoachQuestion`, die Anbieter nehmen nichts anderes.
 public struct OutgoingText: Sendable, Equatable {
     public let text: String
-    fileprivate init(_ text: String) { self.text = text }
+    /// Enthält Text, den die Person nicht selbst geschrieben hat. Was der Assistent sich daraus merken will, legt die App immer erst vor.
+    public let isForeign: Bool
+    fileprivate init(_ text: String, isForeign: Bool = false) { self.text = text; self.isForeign = isForeign }
 }
 
 /// Das Ende der letzten Antwort von Claude, das ein neues Gespräch mitbekommt. Es steht nie im Text der Frage: Die Notfallprüfung
@@ -18,7 +20,7 @@ public struct ChatCarry: Sendable, Equatable {
     }
 }
 extension OutgoingText {
-    public func following(_ carry: ChatCarry?) -> OutgoingText { carry.map { OutgoingText("Zuletzt hast du geschrieben: „\($0.text)“\n\(text)") } ?? self }
+    public func following(_ carry: ChatCarry?) -> OutgoingText { carry.map { OutgoingText("Zuletzt hast du geschrieben: „\($0.text)“\n\(text)", isForeign: isForeign) } ?? self }
 }
 
 /// Eine Frage an den Assistenten. Sie weiß, ob sie das iPhone verlassen darf.
@@ -31,7 +33,16 @@ public struct CoachQuestion: Sendable, Equatable {
     public init(typed text: String) { self.text = text; outgoing = OutgoingText(text) }
 
     /// Aus einem gespeicherten Gespräch. Was damals auf dem iPhone blieb, bleibt es auch jetzt.
-    public init(stored text: String, staysHere: Bool) { self.text = text; outgoing = staysHere ? nil : OutgoingText(text) }
+    public init(stored text: String, staysHere: Bool, isForeign: Bool) { self.text = text; outgoing = staysHere ? nil : OutgoingText(text, isForeign: isForeign) }
+
+    /// Was im Eingabefeld steht, nachdem die App `old` dorthin zurückgelegt hat. Unverändert bleibt es dieselbe Frage, überarbeitet bleibt es fremder Text.
+    public init(typed text: String, over old: CoachQuestion?) {
+        if let old, old.text == text { self = old } else { self.text = text; outgoing = OutgoingText(text, isForeign: old?.isForeign ?? false) }
+    }
+
+    /// Von einer anderen KI geschrieben, nur für `MemoryImport`.
+    init(foreign text: String) { self.text = text; outgoing = OutgoingText(text, isForeign: true) }
+    public var isForeign: Bool { outgoing?.isForeign ?? false }
 
     /// Feste Frage der App, ohne Namen und Werte aus eigenen Einträgen.
     public init(fixed text: String) { self.text = text; outgoing = OutgoingText(text) }

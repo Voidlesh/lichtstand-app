@@ -59,12 +59,12 @@ final class Gespraeche {
     }
 
     /// Beginnt neu und liefert, was dafür ins Eingabefeld gehört. Ein vertrauliches Gespräch bleibt vertraulich.
-    func restart(_ model: AppModel) -> String {
-        let old = current, next = old.rest(model)
+    func restart(_ model: AppModel) -> CoachQuestion? {
+        let old = current, next = old.rest(model), question = old.messages.last { $0.role == .user }?.question
         startNew()
         current.lifetime = old.lifetime; current.usesMemory = old.usesMemory
         current.begin(after: next)
-        return next.draft
+        return next.draft.isEmpty ? nil : question
     }
 
     // MARK: Fragen
@@ -78,7 +78,13 @@ final class Gespraeche {
     func ask(_ question: CoachQuestion, _ model: AppModel) { room(model); current.ask(question, model: model) }
     func ask(_ question: CoachFrage, _ model: AppModel) { room(model); current.ask(question, model: model) }
     func ask(following question: String, _ model: AppModel) { room(model); current.ask(following: question, model: model) }
-    private func room(_ model: AppModel) { if continuation(model) != .possible { startNew() } }
+    /// Passt das offene nicht mehr, beginnt ein neues. War es vertraulich, ist es das neue auch.
+    private func room(_ model: AppModel) {
+        guard continuation(model) != .possible else { return }
+        let old = current
+        startNew()
+        current.lifetime = old.lifetime; current.usesMemory = old.usesMemory
+    }
 
     /// Eine Antwort ist fertig oder abgebrochen.
     func ended(_ talk: CoachGespraech, _ model: AppModel) {
@@ -142,7 +148,7 @@ extension CoachGespraech.Message {
     /// Was davon bleibt. Fragekarten und Fehlerkarten gehören nur zum Augenblick.
     var item: Conversation.Item {
         var item = Conversation.Item(id: id, isQuestion: role == .user, text: text)
-        item.staysHere = role == .user && question?.outgoing == nil
+        item.staysHere = role == .user && question?.outgoing == nil; item.isForeign = question?.isForeign ?? false
         item.parts = reply?.parts; item.note = note; item.calls = calls.map(\.rawValue); item.reason = reason; item.change = change
         item.isOwn = isOwn; item.isEmergency = isEmergency
         let hasFailed = if case .failed = reply?.state { true } else { false }

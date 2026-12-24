@@ -130,7 +130,10 @@ public final class ChatEngine {
 
     private func run(_ model: AssistantModel, _ onChange: (ChatReply) -> Void) async -> ChatReply {
         var reply = ChatReply(parts: settled), mayRevise = true, mayRepeat = true
-        func finish(_ state: ChatReply.State) -> ChatReply { reply.state = state; onChange(reply); return reply }
+        func finish(_ state: ChatReply.State) -> ChatReply {
+            if state == .done { log.finish() }
+            reply.state = state; onChange(reply); return reply
+        }
         func fail(_ code: ServerProblem.Code) -> ChatReply { finish(.failed(ServerProblem(code), isTorn: false)) }
         onChange(reply)
 
@@ -175,7 +178,7 @@ public final class ChatEngine {
                 guard rounds < Self.mostRounds else { reply.parts = settled; return fail(.tooManySteps) }
                 rounds += 1
                 reply.state = .thinking; onChange(reply)
-                let results = await tools.run(answer.calls)
+                let results = await tools.run(answer.calls, asksFirst: log.asksFirst)
                 log.take(answer, results: results.map(\.reply))
                 for result in results {
                     switch result.shown { case .read(let activity): reply.parts.append(.read(activity)); case .change(let id): reply.parts.append(.change(id)); case .chart(let chart): reply.parts.append(.chart(chart)); case nil: break }

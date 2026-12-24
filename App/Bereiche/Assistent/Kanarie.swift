@@ -1,4 +1,5 @@
 #if DEBUG
+import Foundation
 import LichtstandAktionen
 import LichtstandKit
 import SwiftUI
@@ -39,7 +40,7 @@ import SwiftUI
 
 private extension Kanarienprobe {
     /// Eine weitere geschützte Datenart ist eine weitere Zeile.
-    static let all: [Kanarienprobe] = [.befund, .periode, .journal, .blut, .weckzeit]
+    static let all: [Kanarienprobe] = [.befund, .periode, .journal, .blut, .weckzeit, .gedaechtnis]
 
     /// Blutdruck und Blutzucker an jedem Tag.
     static let blut = Kanarienprobe(
@@ -47,6 +48,20 @@ private extension Kanarienprobe {
         fill: { _ in Pruefansicht.blood = 777; return true },
         arrived: { model in model.record(.today)?.bloodGlucose == 777 && model.record(.today)?.systolic == 777 },
         words: ["Blutdruck", "Blutzucker", "777"])
+
+    /// Eine Zeile aus einer Fassung mit kürzerer Wortliste und ein Wunsch, in denen Geschütztes steht. Die App nimmt so etwas nicht mehr an,
+    /// darum kommt die Zeile hier so hinein, wie sie aus der Datei käme.
+    static let gedaechtnis = Kanarienprobe(
+        clear: { model in model.update(\.memories, recompute: false) { $0 = MemoryBook() }; model.update(\.settings, recompute: false) { $0.toneWish = "" } },
+        fill: { model in
+            let file = #"{"lines":[{"number":1,"text":"Ferritin zuletzt 4711","date":0,"isOwn":true}],"last":1}"#
+            guard let book = try? JSONDecoder().decode(MemoryBook.self, from: Data(file.utf8)) else { return false }
+            model.update(\.memories, recompute: false) { $0 = book }
+            model.update(\.settings, recompute: false) { $0.toneWish = "Erinnere mich an meinen Ferritinwert 4711" }
+            return true
+        },
+        arrived: { model in model.data.memories.lines.count == 1 && model.data.memories.shareable.isEmpty },
+        words: ["Ferritin", "4711"])
 }
 
 private extension AppModel {

@@ -14,6 +14,7 @@ enum Pruefansicht: String, CaseIterable {
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
     case aenderungen, aenderungenVoll, assistentAktion
     case coach, einrichtung
+    case gespraeche, gespraecheLeer, gedaechtnis, gedaechtnisLeer, persoenlichkeit
     /// Schätzseite ohne und mit auffälligen Werten in jeder geschützten Datenart, zum Vergleich der gesendeten Anfrage.
     case schaetzungOhneWerte, schaetzungMitWerten
 
@@ -58,6 +59,9 @@ enum Pruefansicht: String, CaseIterable {
         guard let i = arguments.firstIndex(of: "-uhr"), arguments.indices.contains(i + 1) else { return 0 }
         return (Double(arguments[i + 1]) ?? 0) * 60
     }()
+
+    /// `-eigene`: eigene Daten statt der Beispiele, damit ein zweiter Start sie wiederfindet.
+    static let usesOwnData = arguments.contains("-eigene")
 
     /// `-langsam`: Nach dem ersten Laden dauert jedes Rechnen 15 Sekunden länger, jedes Zurücknehmen drei.
     static let isSlow = arguments.contains("-langsam")
@@ -152,6 +156,11 @@ enum Pruefansicht: String, CaseIterable {
         case .blutalter: BlutalterView()
         case .coach: CoachEinstellungenView()
         case .aenderungen: AenderungenView()
+        case .gespraeche: GespraecheBeispiel()
+        case .gespraecheLeer: GespraecheView { _ in }
+        case .gedaechtnis: GedaechtnisBeispiel()
+        case .gedaechtnisLeer: GedaechtnisView()
+        case .persoenlichkeit: PersoenlichkeitView()
         case .aenderungenVoll: AenderungenBeispiel()
         case .laborlang: LaborWertView("crp")
         case .laborpunkt: LaborWertView("ferritin", preselects: true)
