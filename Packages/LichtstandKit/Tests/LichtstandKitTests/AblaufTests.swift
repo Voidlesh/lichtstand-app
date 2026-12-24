@@ -23,6 +23,36 @@ import Testing
     }
     private func text(_ answer: ActionRunner.Answer) -> String? { if case .failed(let text, _) = answer { text } else { nil } }
 
+    /// Der Tag steht beim Vorschlagen fest: Wer erst zwei Tage später zustimmt, trägt die Mahlzeit trotzdem für damals ein.
+    @Test func mahlzeitBleibtAmTagDesVorschlags() async throws {
+        let app = FakeApp()
+        guard case .waiting(let record) = await app.actions.run("log_meal", meal, from: .assistant) else { Issue.record("wartet nicht"); return }
+        #expect(record.arguments?["date"] == today && record.arguments?["time"] == "19:00")
+        app.world.now += 2 * 86_400
+        #expect(try app.actions.preview(record).get().edits.allSatisfy { if case .meal(nil, let meal?) = $0 { DayKey(meal.date, calendar: berlin) == lastDay } else { false } })
+        guard case .done = await app.actions.accept(record.id) else { Issue.record("Zustimmen scheitert"); return }
+        #expect(app.editable.meals.count == 2 && app.editable.meals.allSatisfy { DayKey($0.date, calendar: berlin) == lastDay })
+    }
+
+    /// Jede Zeile einer Planänderung sagt vorher → nachher.
+    @Test func planzeilenZeigenVorherUndNachher() async throws {
+        let world = planWorld(), app = FakeApp(world), plan = world.own.plans[0], week = try #require(plan.weekIndex(for: lastDay)) + 1
+        let unit = try #require(plan.weeks[week].first), id: JSONValue = .string(unit.id.uuidString), revision: JSONValue = .string(unit.revision(week: week + 1)), number: JSONValue = .number(Double(week + 1))
+        let to = unit.weekday == 7 ? 6 : 7
+        let edits: JSONValue = [
+            ["type": "move", "unit_id": id, "revision": revision, "week": number, "weekday": .number(Double(to))],
+            ["type": "update", "unit_id": id, "revision": revision, "minutes": 95, "kind": "yoga"], ["type": "rename", "name": "Anders"],
+            ["type": "update", "unit_id": id, "revision": "000000", "minutes": 30],
+        ]
+        guard case .waiting(let record) = await app.actions.run("change_plan", ["plan_id": .string(plan.id.uuidString), "edits": .array(Array((edits.items ?? []).prefix(3)))], from: .assistant) else { Issue.record("wartet nicht"); return }
+        let rows = try #require(app.actions.review(record)).changes
+        #expect(rows[0].text == "\(unit.title), Woche \(week + 1): \(Format.weekday(unit.weekday)) → \(Format.weekday(to))")
+        #expect(rows[1].text.contains("\(unit.targetMinutes) → 95 Min.") && rows[1].text.contains(" → Yoga"), "\(rows[1].text)")
+        #expect(rows.map(\.isUnit) == [true, true, false])
+        let stale = PlanEditor.review(edits.items ?? [], of: plan, in: world.edit())
+        #expect(stale.changes[3].text == "\(unit.title): 30 Min." && stale.changes[3].issue?.isConflict == true)
+    }
+
     // MARK: Rückgängig
 
     /// Der Nutzer hat das Objekt schon selbst entfernt: Nach seiner Bestätigung ist die Zeile abgeschlossen.

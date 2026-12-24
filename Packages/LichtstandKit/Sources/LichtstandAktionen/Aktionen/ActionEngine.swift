@@ -108,6 +108,14 @@ public enum ActionEngine {
         return meals(foods.map { MealEntry(date: date, slot: slot, food: $0.food, grams: $0.grams) }, in: context)
     }
 
+    /// Schreibt Tag und Uhrzeit einer Mahlzeit fest. Wer erst morgen zustimmt, trägt sie trotzdem für den Tag des Vorschlags ein.
+    static func dated(_ arguments: JSONValue, _ outcome: ActionOutcome, in context: EditContext) -> JSONValue {
+        guard case .meal(before: nil, after: let meal?) = outcome.edits.first, var fields = arguments.fields else { return arguments }
+        fields["date"] = .string(DayKey(meal.date, calendar: context.calendar).description)
+        fields["time"] = .string(meal.date.clock(context.calendar))
+        return .object(fields)
+    }
+
     /// Die Lebensmittel einer Mahlzeit, wie sie vorgeschlagen oder vom Nutzer berichtigt sind.
     static func meals(_ foods: [MealEntry], in context: EditContext) -> ActionOutcome {
         var meals = foods

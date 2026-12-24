@@ -95,7 +95,7 @@ struct AssistentView: View {
         ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } }
         ToolbarItemGroup(placement: .topBarTrailing) {
             Button("Neues Gespräch", systemImage: "square.and.pencil") { talk.reset() }.disabled(talk.messages.isEmpty)
-            Button("Coach einstellen", systemImage: "slider.horizontal.3") { showsSettings = true }
+            Button("Assistent einstellen", systemImage: "slider.horizontal.3") { showsSettings = true }
         }
     }
 
@@ -325,6 +325,8 @@ private struct ClaudeAntwort: View {
     var body: some View {
         let parts = message.reply?.parts ?? [], first = parts.firstIndex { if case .change = $0 { false } else { true } }
         VStack(alignment: .leading, spacing: Theme.Space.m) {
+            // Über der Antwort bleibt der Hinweis stehen, während sie darunter wächst.
+            if let note = message.note { Text(note).font(.footnote).foregroundStyle(Theme.text) }
             ForEach(parts.indices, id: \.self) { index in
                 switch parts[index] {
                 case .text(let text): beside(index == first) { AntwortText(text, isTorn: isTorn && index == parts.count - 1) }
@@ -354,14 +356,13 @@ private struct ClaudeAntwort: View {
         else { Aktionszeile(record: record, showsContent: true).padding(Theme.Space.m).glassCard(padding: 0, radius: 22) }
     }
 
-    private func hasFooter(_ parts: [ChatReply.Part]) -> Bool { isThinking || isTorn || message.note != nil || message.state == .stopped }
+    private func hasFooter(_ parts: [ChatReply.Part]) -> Bool { isThinking || isTorn || message.state == .stopped }
 
     private func footer(_ parts: [ChatReply.Part]) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             if isThinking { Text("Lichtstand denkt nach").font(.subheadline).foregroundStyle(Theme.textSoft).padding(.top, 4) }
             if isTorn { Text("Unterbrochen").font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
             if message.state == .stopped { Text("Abgebrochen").font(.footnote).foregroundStyle(Theme.textFaint) }
-            if let note = message.note { Text(note).font(.caption).foregroundStyle(Theme.textSoft) }
         }
     }
 }
@@ -424,7 +425,7 @@ extension ServerProblem.Remedy {
         case .newChat: "Neues Gespräch"
         case .withoutClaude: "Antwort ohne Claude"
         case .signIn: "Neuen Code eingeben"
-        case .settings: "Coach einstellen"
+        case .settings: "Assistent einstellen"
         }
     }
 }

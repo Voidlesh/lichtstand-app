@@ -55,7 +55,7 @@ struct EinstellungenView: View {
     private var personal: some View {
         Section {
             NavigationLink { HealthEinstellungenView() } label: { FarbLabel("Apple Health", "heart.fill", Theme.food, detail: healthText) }
-            NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Coach", "bubble.left.and.text.bubble.right.fill", Theme.sleep, detail: model.coach.coachName) }
+            NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Assistent", "bubble.left.and.text.bubble.right.fill", Theme.sleep, detail: model.coach.coachName) }
             NavigationLink { ZyklusEinstellungenView() } label: { FarbLabel("Zyklus", "calendar", Theme.food, detail: model.data.settings.cycle.isOn ? "An" : "Aus") }
         }
         .listRowBackground(Theme.card)
@@ -294,7 +294,7 @@ private struct DatenAbschnitt: View {
             server.setConsent(false)
             await app.eraseAll()
             // Ohne Netz bleibt das Konto auf dem Server. Der Zugang bleibt dann hier, damit es sich später noch löschen lässt.
-            do { try await server.deleteAccount() } catch { app.notice = "Deine Daten auf diesem iPhone sind gelöscht. Dein Zugang auf dem Server besteht noch, weil er gerade nicht erreichbar ist. Lösche ihn später in den Einstellungen unter „Coach“." }
+            do { try await server.deleteAccount() } catch { app.notice = "Deine Daten auf diesem iPhone sind gelöscht. Dein Zugang auf dem Server besteht noch, weil er gerade nicht erreichbar ist. Lösche ihn später in den Einstellungen unter „Assistent“." }
         }
     }
 }

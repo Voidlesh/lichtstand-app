@@ -57,7 +57,8 @@ public final class ActionRunner {
             if let earlier = change(callID) { return repeated(earlier, id, source) }
             var record = ChangeRecord(id: callID, date: host.clock, source: source, actionID: id, summary: "", state: .running, arguments: arguments)
             let channel: ActionSpec.Channel = if case .connection = source { .mcp } else { .assistant }
-            switch ActionEngine.plan(id, arguments, channel: channel, in: host.editContext(for: callID, from: source)) {
+            let context = host.editContext(for: callID, from: source)
+            switch ActionEngine.plan(id, arguments, channel: channel, in: context) {
             case .failure(let failure): return .failed(failure.text, failure)
             case .success(let outcome):
                 record.target = outcome.target; record.reply = outcome.reply
@@ -65,6 +66,7 @@ public final class ActionRunner {
                     let answer = await execute(record, isConfirmed: false)
                     guard answer == .changedSince else { return answer }
                 }
+                record.arguments = ActionEngine.dated(arguments, outcome, in: context)
                 record.state = .waiting; record.summary = outcome.proposal; record.reply = ActionEngine.waiting(outcome.reply)
                 put(record)
                 do { try await host.saveNow() } catch { discard(record.id, restoring: nil); return .failed(Self.unsaved(error), .notSaved) }

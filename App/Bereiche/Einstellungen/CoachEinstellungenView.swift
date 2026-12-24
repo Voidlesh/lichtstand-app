@@ -23,7 +23,7 @@ struct CoachEinstellungenView: View {
             if server.isConfigured, server.hasConsent || server.access != .none { connectionSection }
         }
         .lichtForm()
-        .navigationTitle("Coach").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Assistent").navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showsSetup) { ClaudeEinrichtung() }
         .task { await server.refreshAccess(); await server.loadAccount() }
     }

@@ -38,7 +38,7 @@ final class KIServerTests: XCTestCase {
     func testZustimmungZurueckziehen() {
         let user = open("assistent", "text")
         ask(question, user); user.expect("geh früher ins Bett", timeout: 15)
-        user.tap("Coach einstellen"); user.expect("dieser Woche genutzt"); user.settle()
+        user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt"); user.settle()
         user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap()
         user.expect("Zustimmung zurückgezogen"); user.settle()
         user.photograph("coach-zurueckgezogen", pages: 2, in: self)
@@ -69,7 +69,7 @@ final class KIServerTests: XCTestCase {
         user.photograph("ki-gelesen-offen", pages: 2, in: self)
 
         user = open("assistent", "eintragen")
-        ask("Trag 300 ml Wasser und gute Laune ein", user); user.expect("Beides steht drin", timeout: 20); user.settle()
+        ask("Trag 300 ml Wasser und gute Laune ein", user); user.expect("Beides steht drin", timeout: 20); user.settle(); see("Beides steht drin", user); see("300 ml Wasser eingetragen", user)
         user.photograph("ki-eingetragen", in: self)
 
         user = open("assistent", "plan")
@@ -92,6 +92,7 @@ final class KIServerTests: XCTestCase {
     func testMahlzeitPruefen() {
         let user = open("assistent", "mahlzeit")
         ask("Ich hatte Haferbrei und Joghurt", user); user.expect("Mengen geschätzt", timeout: 20); user.settle()
+        user.expect("Eintrag für heute")
         user.photograph("ki-mahlzeit", pages: 2, in: self)
         XCTAssertFalse(user.app.buttons["Übernehmen"].exists, "Eine Mahlzeit lässt sich ungeprüft übernehmen")
         user.tap("Prüfen"); user.expect("Naturjoghurt mit Honig"); user.settle()
@@ -119,7 +120,7 @@ final class KIServerTests: XCTestCase {
     func testVoruebergehendeFehler() {
         for (fall, sentence) in [("abgerissen", "mitten in der Antwort abgebrochen"), ("ueberlastet", "überlastet"), ("zeitlimit", "zu lange gedauert"), ("offline", "Keine Internetverbindung")] {
             let user = open("assistent", fall)
-            ask(question, user); user.expect(sentence, timeout: 20); user.settle()
+            ask(question, user); user.expect(sentence, timeout: 20); user.settle(); see(sentence, user)
             user.photograph("ki-fehler-\(fall)", in: self)
             if fall == "offline" { XCTAssertEqual(field(user).value as? String, question, "Ohne Netz ist die Frage nicht im Feld") }
             user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20)
@@ -133,7 +134,7 @@ final class KIServerTests: XCTestCase {
                      ("pause", "macht gerade Pause"), ("veraltet", "aktualisiere Lichtstand"), ("gesperrt", "Zugang ist gesperrt")]
         for (fall, sentence) in cases {
             let user = open("assistent", fall)
-            ask(question, user); user.expect(sentence, timeout: 20); user.settle()
+            ask(question, user); user.expect(sentence, timeout: 20); user.settle(); see(sentence, user)
             user.photograph("ki-fehler-\(fall)", in: self)
             user.tap("Antwort ohne Claude"); user.settle()
             XCTAssertFalse(user.element("Antwort ohne Claude").exists, "\(fall): Es kommt keine Antwort vom iPhone")
@@ -147,7 +148,7 @@ final class KIServerTests: XCTestCase {
         for (fall, sentence) in [("zulang", "lang geworden"), ("verlauf", "nicht fortsetzen")] {
             let user = open("assistent", fall)
             ask(question, user); user.expect("geh früher ins Bett", timeout: 20); user.settle()
-            ask("Und morgen?", user); user.expect(sentence, timeout: 20); user.settle()
+            ask("Und morgen?", user); user.expect(sentence, timeout: 20); user.settle(); see(sentence, user)
             user.photograph("ki-fehler-\(fall)", in: self)
             let buttons = user.app.buttons.matching(identifier: "Neues Gespräch").allElementsBoundByIndex
             buttons.max { $0.frame.minY < $1.frame.minY }?.tap(); user.settle()
@@ -158,7 +159,7 @@ final class KIServerTests: XCTestCase {
 
     func testAnmeldungAbgelaufen() {
         let user = open("assistent", "abgelaufen")
-        ask(question, user); user.expect("Anmeldung ist abgelaufen", timeout: 20); user.settle()
+        ask(question, user); user.expect("Anmeldung ist abgelaufen", timeout: 20); user.settle(); see("Anmeldung ist abgelaufen", user)
         user.photograph("ki-fehler-abgelaufen", in: self)
         user.tap("Neuen Code eingeben"); user.expect("Anmeldung abgelaufen")
         enterCode(user); user.tap("Verbinden"); user.tap("Los geht")
@@ -226,6 +227,13 @@ final class KIServerTests: XCTestCase {
         guard target.waitForExistence(timeout: 20) else { XCTFail("Das Eingabefeld fehlt", file: file, line: line); return }
         target.tap(); target.typeText(text)
         user.tap("Senden", file: file, line: line)
+    }
+
+    /// Steht ganz zwischen Titelleiste und Eingabefeld, ist also ohne Rollen zu lesen.
+    private func see(_ text: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        let target = user.element(text), top = user.app.navigationBars.firstMatch.frame.maxY, bottom = field(user).frame.minY
+        XCTAssertTrue(target.exists && target.frame.minY >= top && target.frame.maxY <= bottom,
+                      "„\(text)“ liegt nicht im sichtbaren Bereich: \(target.exists ? "\(target.frame)" : "fehlt"), frei von \(top) bis \(bottom)", file: file, line: line)
     }
 
     private func enterCode(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {

@@ -74,7 +74,7 @@ final class AktionenTests: XCTestCase {
         user.tap("Wartet"); user.settle()
         XCTAssertTrue(user.scroll(to: user.element("Inzwischen von dir geändert")), "Die strittige Zeile ist nicht gekennzeichnet")
         user.photograph("aktionen-vorschlag", in: self)
-        XCTAssertEqual(user.app.buttons.matching(identifier: "Übernehmen").count, 1, "Die Mahlzeit darf sich nicht ungeprüft übernehmen lassen")
+        XCTAssertEqual(user.app.buttons.matching(NSPredicate(format: "label ENDSWITH[c] %@", "übernehmen")).count, 1, "Die Mahlzeit darf sich nicht ungeprüft übernehmen lassen")
         user.tap("Übernehmen"); user.settle()
         user.tap("Prüfen"); user.expect("Haferbrei mit Beeren"); user.settle()
         user.photograph("aktionen-mahlzeit-pruefen", in: self)

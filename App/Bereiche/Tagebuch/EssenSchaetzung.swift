@@ -144,7 +144,7 @@ struct EssenSchaetzungView: View {
         switch provider {
         case .rules: byHand("Lichtstand schätzt Mengen und Nährwerte nur mit einem Sprachmodell. So trägst du dein Essen selbst ein:", "Sprachmodell wählen") { showSettings = true }
         case .onDevice:
-            if let reason = GeraeteCoach.unavailableReason { byHand(reason, "Coach einstellen") { showSettings = true } } else { form }
+            if let reason = GeraeteCoach.unavailableReason { byHand(reason, "Assistent einstellen") { showSettings = true } } else { form }
         case .claude:
             if server.isReady { form }
             else if !server.hasConsent { byHand("Zum Schätzen gehen deine Beschreibung und dein Foto an Claude. Dafür fehlt deine Zustimmung.", "Claude einrichten") { sheet = .setup } }
@@ -213,7 +213,7 @@ struct EssenSchaetzungView: View {
                 switch failure.remedies[index] {
                 case .retry: Button("Nochmal versuchen") { start() }.disabled(trimmed.isEmpty && photo == nil).formularZeile()
                 case .signIn: Button("Code eingeben") { sheet = .setup }.formularZeile()
-                case .settings: Button("Coach einstellen") { showSettings = true }.formularZeile()
+                case .settings: Button("Assistent einstellen") { showSettings = true }.formularZeile()
                 case .newChat, .withoutClaude: EmptyView()
                 }
             }

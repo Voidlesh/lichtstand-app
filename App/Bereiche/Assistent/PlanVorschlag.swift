@@ -20,8 +20,8 @@ struct PlanVorschlag: View {
             HStack(alignment: .top, spacing: Theme.Space.m) {
                 Aktionssymbol(record: record)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title(review)).font(.headline).foregroundStyle(Theme.text)
-                    Text("Vorschlag: \(record.source.name), \(Format.time(record.date)) Uhr").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text(title(review, preview)).font(.headline).foregroundStyle(Theme.text)
+                    Text("Vorschlag: \(record.source.name), \(TagebuchDatum.title(DayKey(record.date))), \(Format.time(record.date)) Uhr").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -37,7 +37,7 @@ struct PlanVorschlag: View {
             if isMeal {
                 Button("Prüfen") { isChecking = true }.buttonStyle(.main).disabled(isBusy || preview.isFailure)
             } else {
-                Button("Übernehmen") { accept(left) }.buttonStyle(.main).disabled(isBusy || preview.isFailure)
+                Button(acceptTitle(review, left)) { accept(left) }.buttonStyle(.main).disabled(isBusy || preview.isFailure)
                 if startsNewPlan { second("Als Entwurf sichern") { accept(left, asDraft: true) }.disabled(isBusy || preview.isFailure) }
             }
             second("Verwerfen") { decline() }.disabled(isBusy)
@@ -51,7 +51,18 @@ struct PlanVorschlag: View {
     /// Ein neuer Plan, der gleich starten soll. Nur dann ist „Als Entwurf sichern“ etwas anderes als „Übernehmen“.
     private var startsNewPlan: Bool { record.actionID == "create_plan" && record.arguments?["active"]?.flag == true }
 
-    private func title(_ review: PlanReview?) -> String { review.map { "Plan „\($0.before.name)“ ändern" } ?? record.displaySummary }
+    /// Von jetzt, denn „gestern“ von vorgestern stimmt nicht mehr.
+    private func title(_ review: PlanReview?, _ preview: Result<ActionOutcome, ActionFailure>) -> String {
+        if let review { return "Plan „\(review.before.name)“ ändern" }
+        return ((try? preview.get())?.proposal ?? record.summary).tidyUnits
+    }
+
+    /// „3 Einheiten übernehmen“, die Zahl folgt den Haken.
+    private func acceptTitle(_ review: PlanReview?, _ left: Set<Int>) -> String {
+        guard let taken = review?.changes.filter({ !left.contains($0.id) }), !taken.isEmpty else { return "Übernehmen" }
+        let isUnits = taken.allSatisfy(\.isUnit)
+        return "\(taken.count) " + (isUnits ? taken.count == 1 ? "Einheit" : "Einheiten" : taken.count == 1 ? "Änderung" : "Änderungen") + " übernehmen"
+    }
 
     private func second(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) { Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }
@@ -71,7 +82,7 @@ struct PlanVorschlag: View {
                     .foregroundStyle(isOn ? Theme.accent : Theme.textFaint)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(change.text).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft)
-                    if isBlocked { Text("Inzwischen von dir geändert").font(.footnote.weight(.medium)).foregroundStyle(Theme.attention) }
+                    if isBlocked { Text("Inzwischen von dir geändert. Deine Fassung bleibt.").font(.footnote.weight(.medium)).foregroundStyle(Theme.attention) }
                     else if isOn, let issue = change.issue { Text(issue.text).font(.footnote).foregroundStyle(Theme.attention) }
                 }
                 .multilineTextAlignment(.leading).padding(.top, 2)
@@ -134,7 +145,10 @@ struct Vorschlagsinhalt: View {
             }
         }
         let meals = edits.compactMap { edit -> MealEntry? in if case .meal(nil, let meal) = edit { meal } else { nil } }
-        if !meals.isEmpty { Mahlzeitinhalt(meals: meals) }
+        if let first = meals.first {
+            Label("Eintrag für \(TagebuchDatum.inSentence(DayKey(first.date))), \(Format.time(first.date)) Uhr", systemImage: "calendar").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
+            Mahlzeitinhalt(meals: meals)
+        }
     }
 }
 

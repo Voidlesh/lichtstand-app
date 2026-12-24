@@ -26,7 +26,7 @@ struct LaborwerteView: View {
                 } else {
                     content(entries)
                 }
-                Text("Verglichen wird nur mit dem Bereich, den du aus deinem Befund einträgst. Lichtstand stellt keine Diagnose. Was ein Wert für dich bedeutet, sagt dir deine Ärztin oder dein Arzt.\n\nDeine Laborwerte liegen auf deinem iPhone und in dessen Sicherung. Die App gibt sie nicht an den Coach. Was du ihm selbst schreibst, wird gesendet.")
+                Text("Verglichen wird nur mit dem Bereich, den du aus deinem Befund einträgst. Lichtstand stellt keine Diagnose. Was ein Wert für dich bedeutet, sagt dir deine Ärztin oder dein Arzt.\n\nDeine Laborwerte liegen auf deinem iPhone und in dessen Sicherung. Die App gibt sie nicht an den Assistenten. Was du ihm selbst schreibst, wird gesendet.")
                     .font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Theme.Space.xs).padding(.top, Theme.Space.s)
             }

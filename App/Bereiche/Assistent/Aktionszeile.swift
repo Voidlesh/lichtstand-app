@@ -151,12 +151,16 @@ extension ChangeRecord {
 
 extension ChangeRecord.Source {
     var name: String {
-        switch self { case .assistant: "Assistent"; case .rules: "Coach"; case .connection(_, let name): name }
+        switch self { case .assistant: "Assistent"; case .rules: "Assistent"; case .connection(_, let name): name }
     }
     var isOwnAI: Bool { if case .connection = self { true } else { false } }
 }
 
 extension ChangeRecord {
     /// Zahl und Einheit bleiben in einer Zeile.
-    var displaySummary: String { summary.replacingOccurrences(of: " kcal", with: "\u{A0}kcal") }
+    var displaySummary: String { summary.tidyUnits }
+}
+
+extension String {
+    var tidyUnits: String { replacingOccurrences(of: " kcal", with: "\u{A0}kcal") }
 }

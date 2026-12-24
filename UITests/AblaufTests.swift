@@ -157,7 +157,7 @@ final class AblaufTests: XCTestCase {
 
     func testEinstellungenUnterseiten() {
         let user = Bediener("einstellungen")
-        for (row, name) in [("Profil", "profil"), ("Apple Health", "health"), ("Coach", "coach"), ("Wie wird gerechnet", "rechnung"), ("Datenquellen", "quellen")] {
+        for (row, name) in [("Profil", "profil"), ("Apple Health", "health"), ("Assistent", "coach"), ("Wie wird gerechnet", "rechnung"), ("Datenquellen", "quellen")] {
             user.tap(row)
             Thread.sleep(forTimeInterval: 0.8)
             user.photograph("einstellungen-\(name)", pages: name == "rechnung" ? 6 : 2, in: self)

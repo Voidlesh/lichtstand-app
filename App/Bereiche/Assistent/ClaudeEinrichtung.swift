@@ -63,7 +63,7 @@ struct ClaudeEinrichtung: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             Text("Der Weg führt verschlüsselt über unseren Server in Frankfurt zu Anthropic in den USA. Unser Server speichert keine Inhalte. Anthropic löscht sie in der Regel nach 30 Tagen, nur bei einem Verstoß gegen die Nutzungsregeln später.")
             Text("Claude ist eine KI und kann sich irren. Kein Ersatz für ärztlichen Rat.").foregroundStyle(Theme.text)
-            Text("Du kannst die Zustimmung jederzeit in den Einstellungen unter „Coach“ zurückziehen.")
+            Text("Du kannst die Zustimmung jederzeit in den Einstellungen unter „Assistent“ zurückziehen.")
             Link(destination: URL(string: "https://www.anthropic.com/legal/privacy")!) {
                 Text("Datenschutz bei Anthropic").underline().foregroundStyle(Theme.text).frame(minHeight: 44)
             }

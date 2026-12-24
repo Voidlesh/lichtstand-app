@@ -6,6 +6,8 @@ public struct PlanChange: Sendable, Identifiable, Equatable {
     /// Stelle in der Liste `edits`.
     public let id: Int
     public let text: String
+    /// Eine Trainingseinheit, nicht Name oder Woche des Plans.
+    public let isUnit: Bool
     /// Warum sie nicht geht. `conflict`: Der Nutzer hat die Einheit inzwischen selbst geändert.
     public let issue: ActionFailure?
 }
@@ -26,7 +28,7 @@ enum PlanEditor {
             do { text = try attempt.apply(edit, index: index) }
             catch { text = editor.describe(edit); issue = error as? ActionFailure ?? .unknown }
             if issue == nil, !skipping.contains(index) { editor = attempt }
-            changes.append(PlanChange(id: index, text: text, issue: skipping.contains(index) && issue?.isConflict != true ? nil : issue))
+            changes.append(PlanChange(id: index, text: text, isUnit: edit["type"]?.text.map { ["move", "update", "add", "remove"].contains($0) } ?? false, issue: skipping.contains(index) && issue?.isConflict != true ? nil : issue))
         }
         return PlanReview(before: plan, after: editor.plan, changes: changes)
     }
@@ -48,16 +50,17 @@ enum PlanEditor {
                 moved.weekday = weekday
                 plan.weeks[week - 1].append(moved)
                 try checkRoom(week)
-                return "\(moved.title): \(place(found.week + 1, found.unit.weekday)) → \(place(week, weekday))"
+                return "\(moved.title), \(route(found.week + 1, found.unit.weekday, week, weekday))"
             case "update":
                 let found = try unit(edit)
                 var changed = found.unit, parts: [String] = []
-                if let title = edit["title"]?.text { parts.append("heißt jetzt „\(title)“"); changed.title = title }
+                if let title = edit["title"]?.text { parts.append("Name → „\(title)“"); changed.title = title }
                 if let minutes = edit["minutes"]?.int { parts.append("\(changed.targetMinutes) → \(minutes) Min."); changed.targetMinutes = minutes }
-                if let kind = edit["kind"]?.text.flatMap(WorkoutKind.init) { parts.append(kind.name); changed.kind = kind }
+                if let kind = edit["kind"]?.text.flatMap(WorkoutKind.init) { parts.append("\(changed.kind.name) → \(kind.name)"); changed.kind = kind }
                 if let routine = edit["routine_id"] {
+                    let old = routineName(changed.routineID)
                     changed.routineID = try routine.text.map { try self.routine($0) }
-                    parts.append(changed.routineID.flatMap { id in context.data.routines.first { $0.id == id }?.name }.map { "Routine „\($0)“" } ?? "ohne Routine")
+                    parts.append("\(old) → \(routineName(changed.routineID))")
                 }
                 guard !parts.isEmpty else { throw ActionFailure.invalid("update braucht title, minutes, kind oder routine_id.") }
                 plan.weeks[found.week][found.index] = changed
@@ -108,6 +111,7 @@ enum PlanEditor {
             return (week, index, plan.weeks[week][index])
         }
 
+        private func routineName(_ id: UUID?) -> String { id.flatMap { id in context.data.routines.first { $0.id == id }?.name }.map { "Routine „\($0)“" } ?? "ohne Routine" }
         private func routine(_ text: String) throws -> UUID { try PlanBuilder.routine(text, in: context) }
 
         private func requireOpen(_ week: Int) throws {
@@ -127,6 +131,10 @@ enum PlanEditor {
             }
         }
 
+        /// „Woche 4: Montag → Sonntag“, bei anderer Woche steht sie auf beiden Seiten.
+        private func route(_ oldWeek: Int, _ oldDay: Int, _ week: Int, _ weekday: Int) -> String {
+            oldWeek == week ? "Woche \(week): \(Format.weekday(oldDay)) → \(Format.weekday(weekday))" : "\(place(oldWeek, oldDay)) → \(place(week, weekday))"
+        }
         private func place(_ week: Int, _ weekday: Int) -> String { "Woche \(week), \(Format.weekday(weekday))" }
 
         /// Text einer Zeile, die sich nicht anwenden lässt.
@@ -137,7 +145,9 @@ enum PlanEditor {
             let target = [week, day].compactMap { $0 }.joined(separator: ", ")
             switch edit["type"]?.text {
             case "move": return "\(title ?? "Einheit") verschieben auf \(target)"
-            case "update": return "\(title ?? "Einheit") ändern"
+            case "update":
+                let parts = [edit["title"]?.text.map { "„\($0)“" }, edit["minutes"]?.int.map { "\($0) Min." }, edit["kind"]?.text.flatMap(WorkoutKind.init)?.name, edit["routine_id"] == nil ? nil : "andere Routine"]
+                return "\(title ?? "Einheit"): \(parts.compactMap { $0 }.joined(separator: ", "))"
             case "add": return "\(title ?? "Einheit") ergänzen, \(target)"
             case "remove": return "\(title ?? "Einheit") entfernen"
             case "add_week": return "Eine Woche anhängen"
