@@ -262,7 +262,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
 
     private static func closing(_ fall: Fall) -> String {
         switch fall {
-        case .werkzeug, .lang: "Du hast in den letzten 14 Tagen **recht gleichmäßig** geschlafen. Zwei Dinge fallen auf:\n\n- An Tagen mit spätem Zubettgehen ist deine Erholung niedriger.\n- Dein Tiefschlaf ist stabil.\n\nGeh heute eine halbe Stunde früher ins Bett, dann holst du etwas auf."
+        case .werkzeug, .lang: "Du hast in den letzten 14 Tagen **recht gleichmäßig** geschlafen. Zwei Dinge fallen auf:\n\n- An Tagen mit spätem Zubettgehen ist deine Erholung niedriger.\n- Dein Tiefschlaf ist *stabil*, um `80 min`. Mehr dazu unter [Schlaf](https://example.com/schlaf).\n\nGeh heute eine halbe Stunde früher ins Bett, dann holst du etwas auf."
         case .eintragen: "Beides steht drin. Trink ruhig noch ein Glas."
         case .mahlzeit: "Ich habe die Mengen geschätzt. Prüf sie kurz, dann trägst du die Mahlzeit ein."
         case .plan: "Der Plan steigert sich langsam und lässt dir zwischen den Läufen einen Tag Pause."

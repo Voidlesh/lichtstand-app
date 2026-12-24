@@ -123,7 +123,8 @@ public extension QuestionTopic {
 }
 
 /// Im Gespräch mit einem Modell steht der Hinweis nicht unter jeder Antwort, sondern beim ersten Anlass und danach erst wieder nach
-/// einem klaren Fall oder an einem neuen Tag. Hat jemand ein Mittel eingenommen, steht er jedes Mal da.
+/// einem klaren Fall oder an einem neuen Tag. Hat jemand ein Mittel eingenommen, steht er jedes Mal da,
+/// und ebenso, wenn Claude eine Frage ablehnt (`CoachGespraech.finish`).
 public struct HintMemory: Sendable {
     private var shownOn: DayKey?
     public init() {}

@@ -201,6 +201,28 @@ enum Script {
         }
     }
 
+    /// „Geschrieben, bevor du das zurückgenommen hast“ stimmt nur, wenn es der Nutzer war und der Text davor entstand.
+    @Test func ueberholterText() async throws {
+        for (isByUser, expected) in [(true, ChatReply.Outdated.undone), (false, .undoneByAssistant)] {
+            let app = FakeApp()
+            guard case .done(let entry) = await app.actions.run("log_drink", ["kind": "water", "amount": 300], from: .assistant) else { Issue.record("nicht eingetragen"); return }
+            #expect(ChatReply.outdated([.change(entry.id), .text("Steht drin.")], at: 1, changes: app.changes) == nil)
+            let answer = isByUser ? await app.actions.undo(entry.id) : await app.actions.run("undo_change", ["change_id": .string(entry.id.uuidString)], from: .assistant)
+            guard case .done(let undo) = answer else { Issue.record("nicht zurückgenommen"); return }
+            // Eingetragen, geschrieben, zurückgenommen, wieder geschrieben: Nur der erste Text ist überholt.
+            let parts: [ChatReply.Part] = [.change(entry.id), .text("Steht drin."), .change(undo.id), .text("Ich habe es korrigiert.")]
+            #expect(ChatReply.outdated(parts, at: 1, changes: app.changes) == expected)
+            #expect(ChatReply.outdated(parts, at: 3, changes: app.changes) == (isByUser ? .undone : nil))
+            #expect(ChatReply.outdated([.text("Moment."), .change(entry.id)], at: 0, changes: app.changes) == nil)
+        }
+        let app = FakeApp()
+        guard case .waiting(let plan) = await app.actions.run("set_plan_status", ["plan_id": .string(app.world.own.plans[0].id.uuidString), "status": "paused"], from: .assistant) else { Issue.record("wartet nicht"); return }
+        let parts: [ChatReply.Part] = [.change(plan.id), .text("Schau ihn dir an.")]
+        #expect(ChatReply.outdated(parts, at: 1, changes: app.changes) == nil)
+        await app.actions.decline(plan.id)
+        #expect(ChatReply.outdated(parts, at: 1, changes: app.changes) == .decided)
+    }
+
     /// Wird ein Eintrag abgelehnt, liest Claude Feldnamen und Grenzen, ein Mensch den Satz ohne sie.
     @Test func ablehnungInZweiFassungen() async throws {
         let (engine, server, app) = engine([Script.calls([("t1", "log_drink", #"{"kind":"water","amount":300,"date":"2099-01-01"}"#)]), Script.says("Das liegt in der Zukunft.")])

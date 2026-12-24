@@ -36,7 +36,7 @@ final class CoachGespraech {
         var isEmergency = false
 
         /// Was VoiceOver nach der Antwort vorliest, in der Reihenfolge auf der Seite.
-        var spoken: String { [note, reply?.text ?? text, reason].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ") }
+        var spoken: String { [note, AntwortText.spoken(reply?.text ?? text), reason].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ") }
     }
 
     private(set) var messages: [Message] = []
@@ -132,6 +132,7 @@ final class CoachGespraech {
             }
             switch coach {
             // Mit Claude kommen viele Fragen. Der Hinweis steht dort nur beim ersten Anlass im Gespräch, am nächsten Tag und nach einem klaren Fall wieder, bei eingenommenen Mitteln immer.
+            // Lehnt Claude ab, setzt ihn `finish` auf jeden Fall.
             case .claude: askClaude(outgoing, note: hints.next(note, for: question.text, on: .today), model)
             default: askDevice(outgoing, note: note, model)
             }
@@ -210,6 +211,10 @@ final class CoachGespraech {
         guard case .failed(let problem, _) = reply.state else { carry = nil; messages[index].state = reply.state == .stopped ? .stopped : .done; return }
         messages[index].state = .done
         failure = CoachFehler(problem, effects: effects)
+        // Eine Ablehnung ist selten und kann gerade bei etwas Ernstem kommen, das die App nicht erkennt: Der große Hinweis steht dann immer da, auch wenn er heute schon stand.
+        if problem.code == .refused, messages[index].note == nil {
+            messages[index].note = QuestionTopic.hint; messages[index].calls = HelpLine.offered(note: QuestionTopic.hint, ownAnswer: nil)
+        }
         if problem.code == .unauthorized { Task { await ServerZugang.shared.refreshAccess() } }
         // Ohne Netz oder ohne Werte ging nichts hinaus. Dann steht die Frage wieder im Feld statt unbeantwortet im Gespräch.
         if [.offline, .notLoaded].contains(problem.code), reply.parts.isEmpty, index > 0, let question = messages[index - 1].question {

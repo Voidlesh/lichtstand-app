@@ -52,7 +52,7 @@ struct Bediener {
         guard target.waitForExistence(timeout: 8) || scroll(to: target), isFree(target) || scroll(to: target) else {
             XCTFail("Schalter „\(text)“ fehlt", file: file, line: line); return
         }
-        if isLarge { target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 1)).withOffset(CGVector(dx: 0, dy: -24)).tap() } else {
+        if isLarge { target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 1)).withOffset(CGVector(dx: 0, dy: -22)).tap() } else {
             target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         }
     }
