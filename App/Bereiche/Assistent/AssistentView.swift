@@ -99,7 +99,7 @@ struct AssistentView: View {
         ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } }
         ToolbarItemGroup(placement: .topBarTrailing) {
             Button("Neues Gespräch", systemImage: "square.and.pencil") { talk.reset() }.disabled(talk.messages.isEmpty)
-            Button("Coach einstellen", systemImage: "slider.horizontal.3") { showsSettings = true }
+            Button("Assistent einstellen", systemImage: "slider.horizontal.3") { showsSettings = true }
         }
     }
 
@@ -328,7 +328,7 @@ private struct FehlerKarte: View {
                 .fixedSize(horizontal: false, vertical: true)
             switch failure.remedy {
             case .retry: Button("Erneut versuchen", action: retry).buttonStyle(.main)
-            case .settings: Button("Coach einstellen", action: settings).buttonStyle(.main)
+            case .settings: Button("Assistent einstellen", action: settings).buttonStyle(.main)
             case .none: EmptyView()
             }
         }

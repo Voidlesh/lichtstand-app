@@ -82,7 +82,7 @@ final class ZyklusTests: XCTestCase {
     func testEinschaltenEintragenLoeschen() {
         let user = start()
         enable(user)
-        user.tapFirst(["Turn On All", "Alle aktivieren", "Alles aktivieren"])
+        user.tapFirst(["Turn On All", "Alle aktivieren", "Alles aktivieren"], timeout: Bediener.healthDialog)
         user.tapFirst(["Allow", "Erlauben"])
         user.expect("Periode schätzen", timeout: 20)
         user.photograph("zyklus-eingeschaltet", in: self)
@@ -144,7 +144,7 @@ final class ZyklusAblehnenTests: XCTestCase {
     func testDialogAbgelehnt() {
         let user = start()
         enable(user)
-        user.tapFirst(["Don’t Allow", "Don't Allow", "Nicht erlauben"])
+        user.tapFirst(["Don’t Allow", "Don't Allow", "Nicht erlauben"], timeout: Bediener.healthDialog)
         user.expect("Periode schätzen", timeout: 20)
         close(user)
         user.open(tab: "Journal")

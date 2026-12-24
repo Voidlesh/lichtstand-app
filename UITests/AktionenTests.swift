@@ -1,6 +1,6 @@
 import XCTest
 
-/// Einträge durch den Coach, „Rückgängig“ und die Seite „Änderungen“.
+/// Einträge durch den Assistenten, „Rückgängig“ und die Seite „Änderungen“.
 @MainActor
 final class AktionenTests: XCTestCase {
     private static let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
@@ -10,11 +10,13 @@ final class AktionenTests: XCTestCase {
     func testSeiten() {
         showScreens(["aenderungen"], pages: 1)
         filledPage(prefix: "")
+        showScreens(["einstellungen"], pages: 3)
     }
 
     func testGrosseSchrift() {
         showScreens(["aenderungen"], pages: 1, prefix: "gross-", options: Self.large)
         filledPage(prefix: "gross-", options: Self.large)
+        questionAndFailure(prefix: "gross-", options: Self.large)
     }
 
     private func filledPage(prefix: String, options: [String] = []) {
@@ -23,6 +25,24 @@ final class AktionenTests: XCTestCase {
         let small = user.smallTargets()
         XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe: \(small.joined(separator: ", "))")
         user.photograph(prefix + "aenderungen-voll", pages: options.isEmpty ? 4 : 7, in: self)
+    }
+
+    func testRueckfrageUndFehler() { questionAndFailure(prefix: "") }
+
+    /// Eine Zeile meldet, dass Apple Health nichts löscht. Eine andere hat der Nutzer danach selbst geändert: Zurückgesetzt wird erst nach einer Rückfrage.
+    private func questionAndFailure(prefix: String, options: [String] = []) {
+        let user = Bediener("aenderungenVoll", options: options)
+        user.expect("Haferbrei", timeout: 25); user.settle()
+        XCTAssertTrue(user.scroll(to: user.element("in Apple Health nicht löschen")), "Der Fehlertext fehlt")
+        user.photograph(prefix + "aenderungen-fehler", in: self)
+        let mood = "Rückgängig: Stimmung"
+        user.tap(mood)
+        user.expect("Trotzdem zurücksetzen"); user.settle()
+        user.photograph(prefix + "aenderungen-rueckfrage", in: self)
+        user.tap("Abbrechen"); user.settle()
+        XCTAssertFalse(user.element("Zurückgenommen: Stimmung").exists, "Abbrechen hat trotzdem zurückgesetzt")
+        user.tap(mood); user.tap("Zurücksetzen")
+        XCTAssertTrue(user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", mood)).firstMatch.waitForNonExistence(timeout: 8), "Nach dem Zurücksetzen bleibt der Knopf stehen")
     }
 
     func testCoachTraegtEin() {
@@ -56,11 +76,14 @@ final class AktionenTests: XCTestCase {
         user.app.terminate()
         user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"])
         user.open(tab: "Eintragen"); user.expect("Heute 550 ml", timeout: 20); user.tap("Fertig")
-        user.tap("Einstellungen"); user.tap("Änderungen")
+        user.tap("Einstellungen")
+        XCTAssertTrue(user.scroll(to: user.element("Änderungen", in: .button)), "Die Zeile „Änderungen“ fehlt")
+        user.photograph("einstellungen-aenderungen", in: self)
+        user.tap("Änderungen")
         user.expect("300 ml Wasser eingetragen"); user.settle()
         user.photograph("aenderungen-eigene", in: self)
         undoButton(user).tap()
-        user.expect("Zurückgenommen: 300 ml Wasser"); user.settle()
+        user.expect("Zurückgenommen: 300 ml Wasser"); user.expect("Von dir ·"); user.settle()
         user.photograph("aenderungen-eigene-zurueck", in: self)
         user.app.navigationBars.buttons.firstMatch.tap()
         user.app.navigationBars["Einstellungen"].buttons["Schließen"].tap()

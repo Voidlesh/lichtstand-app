@@ -36,15 +36,18 @@ done
 case "${3:-}" in
   LichtstandUITests/ZyklusTests) pages=(-only-testing:LichtstandUITests/ZyklusTests/testBilder -only-testing:LichtstandUITests/ZyklusTests/testEinstiege) ;;
   LichtstandUITests/LaborTests) pages=(-only-testing:LichtstandUITests/LaborTests/testSeiten) ;;
-  LichtstandUITests/AktionenTests) pages=(-only-testing:LichtstandUITests/AktionenTests/testSeiten -only-testing:LichtstandUITests/AktionenTests/testCoachTraegtEin) ;;
+  LichtstandUITests/AktionenTests) pages=(-only-testing:LichtstandUITests/AktionenTests/testSeiten -only-testing:LichtstandUITests/AktionenTests/testCoachTraegtEin -only-testing:LichtstandUITests/AktionenTests/testRueckfrageUndFehler)
+    # Das schmalste iPhone mit iOS 26 (375 Punkt) legt der Mac der CI nicht von selbst an.
+    small=$(xcrun simctl create 'Lichtstand schmal' com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation 2>/dev/null) || small="" ;;
   *) pages=() ;;
 esac
 if [ ${#pages[@]} -gt 0 ]; then
-  small=$(xcrun simctl list devices available -j | python3 -c "
+  [ -n "${small:-}" ] || small=$(xcrun simctl list devices available -j | python3 -c "
 import json,sys
 d={x['name']:x['udid'] for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for x in l}
 print(next((d[n] for n in ('iPhone SE (3rd generation)','iPhone 16e','iPhone 17e','iPhone 13 mini') if n in d), ''))")
   if [ -n "$small" ]; then
+    echo "Kleines iPhone: $(xcrun simctl list devices | grep "$small" | sed -E 's/ *\(.*//; s/^ *//')"
     xcrun simctl shutdown "$phone"; phone=$small
     xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
     xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100

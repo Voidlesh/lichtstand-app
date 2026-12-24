@@ -147,7 +147,7 @@ struct QuellenView: View {
                    links: [("Open-Meteo.com", "https://open-meteo.com/"), ("Lizenz CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.de")])
             source("Open Food Facts", "Lebensmittel und Nährwerte von den Beitragenden zu Open Food Facts. Die Datenbank steht unter der Open Database License (ODbL). Übertragen werden nur Suchbegriff oder Strichcode. Angaben können Fehler enthalten.",
                    links: [("Open Food Facts", "https://world.openfoodfacts.org/"), ("Lizenz ODbL 1.0", "https://opendatacommons.org/licenses/odbl/1-0/")])
-            source("Claude von Anthropic", "Nur mit deinem eigenen Schlüssel und deiner Zustimmung. Als Coach bekommt Claude deine Fragen und die Werte, die vor der Zustimmung aufgelistet sind. Beim Schätzen von Essen, mit eigener Zustimmung, deine Beschreibung oder dein verkleinertes Foto.", links: [("Datenschutz bei Anthropic", "https://www.anthropic.com/legal/privacy")])
+            source("Claude von Anthropic", "Nur mit deinem eigenen Schlüssel und deiner Zustimmung. Als Assistent bekommt Claude deine Fragen und die Werte, die vor der Zustimmung aufgelistet sind. Beim Schätzen von Essen, mit eigener Zustimmung, deine Beschreibung oder dein verkleinertes Foto.", links: [("Datenschutz bei Anthropic", "https://www.anthropic.com/legal/privacy")])
         }
         .lichtForm()
         .navigationTitle("Datenquellen").navigationBarTitleDisplayMode(.inline)

@@ -159,7 +159,7 @@ public struct PillPicker<Item: Hashable>: View {
                     let isSelected = item == selection
                     Button { withAnimation(.smooth(duration: 0.25)) { selection = item } } label: {
                         Text(name(item)).font(.footnote.weight(.semibold)).foregroundStyle(isSelected ? Theme.onAccent : Theme.textSoft)
-                            .padding(.horizontal, 14).frame(minHeight: 33).background(isSelected ? Theme.selected : Theme.card, in: .capsule)
+                            .padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 33).background(isSelected ? Theme.selected : Theme.card, in: .capsule)
                             .frame(minHeight: 44).contentShape(.rect)
                     }
                     .buttonStyle(.plain).accessibilityAddTraits(isSelected ? [.isSelected] : [])
@@ -246,7 +246,7 @@ public struct EmptyNote: View {
     }
     public var body: some View {
         VStack(spacing: Theme.Space.s) {
-            Image(systemName: symbol).font(.title3).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
+            Image(systemName: symbol).font(.system(size: 20)).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
             Text(title).font(.headline).foregroundStyle(Theme.text)
             Text(text).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             if let actionTitle, let action { Button(actionTitle, action: action).buttonStyle(.glass).controlSize(.large).padding(.top, Theme.Space.xs) }

@@ -69,6 +69,26 @@ private final class FakeApp: ActionHost {
 
     // MARK: Rückgängig
 
+    /// Wer zurücknimmt, steht dabei: der Nutzer am Knopf, sonst die KI, die darum bat. Auch wenn er deren Bitte nur zustimmt.
+    @Test func ruecknahmeNenntDenUrheber() async throws {
+        let own = ChangeRecord.Source.connection(id: UUID(), name: "Meine KI")
+        for (source, name) in [(ChangeRecord.Source.assistant, "Assistent"), (.rules, "Assistent"), (own, "Meine KI")] {
+            for isByUser in [true, false] {
+                let app = FakeApp()
+                guard case .done(let entry) = await app.actions.run("log_drink", ["kind": "water", "amount": 300], from: source) else { Issue.record("\(name) trägt nichts ein"); continue }
+                #expect(entry.authorName == name && entry.isByUser == nil)
+                let answer = isByUser ? await app.actions.undo(entry.id) : await app.actions.run("undo_change", ["change_id": .string(entry.id.uuidString)], from: source)
+                guard case .done(let undo) = answer else { Issue.record("\(name): \(answer)"); continue }
+                #expect(undo.authorName == (isByUser ? "Von dir" : name) && undo.source == source && undo.summary == "Zurückgenommen: 300 ml Wasser")
+                #expect(try JSONDecoder().decode(ChangeRecord.self, from: JSONEncoder().encode(undo)).authorName == undo.authorName)
+            }
+        }
+        let app = FakeApp(), dinner = try await finished("log_meal", meal, app)
+        guard case .waiting(let asked) = await app.actions.run("undo_change", ["change_id": .string(dinner.id.uuidString)], from: .assistant),
+              case .done(let undo) = await app.actions.accept(asked.id) else { Issue.record("Die Rücknahme wartet nicht"); return }
+        #expect(undo.authorName == "Assistent")
+    }
+
     /// Der Nutzer hat das Objekt schon selbst entfernt: Nach seiner Bestätigung ist die Zeile abgeschlossen.
     @Test func zuruecknehmenNachEigenemLoeschen() async throws {
         let calls: [(String, JSONValue)] = [

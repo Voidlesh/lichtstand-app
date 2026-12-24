@@ -38,7 +38,7 @@ struct Aktionszeile: View {
     }
 
     private var origin: some View {
-        Text("\(record.source.name) · \(Format.time(record.date))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint)
+        Text("\(record.authorName) · \(Format.time(record.date))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint)
     }
 
     @ViewBuilder private var undoButton: some View {
@@ -54,7 +54,7 @@ struct Aktionszeile: View {
     /// Der Knopf ist zum Tippen 44 Punkte hoch, die Zeile soll dadurch nicht auseinanderfallen.
     private var undoInset: CGFloat { record.canUndo(at: model.clock) ? -Theme.Space.m : 0 }
 
-    private var isPast: Bool { record.state != .applied }
+    private var isPast: Bool { record.state != .applied || record.target != nil }
 
     private func undo(force: Bool) {
         isBusy = true
@@ -109,9 +109,6 @@ extension ChangeRecord {
 }
 
 extension ChangeRecord.Source {
-    var name: String {
-        switch self { case .assistant: "Assistent"; case .rules: "Coach"; case .connection(_, let name): name }
-    }
     var isOwnAI: Bool { if case .connection = self { true } else { false } }
 }
 

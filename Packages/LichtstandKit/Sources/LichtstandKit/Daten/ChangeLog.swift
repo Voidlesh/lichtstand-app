@@ -52,11 +52,19 @@ public struct ChangeRecord: Codable, Sendable, Identifiable, Equatable {
     public var reply: JSONValue?
     /// Angelegte Mahlzeiten, die in Apple Health liegen oder dort liegen könnten. `nil`: nicht bekannt.
     public var mealsInHealth: [UUID]?
+    /// Der Nutzer hat selbst auf „Rückgängig“ getippt. `source` bleibt dann die Quelle der ursprünglichen Änderung, daran hängt, was eine KI sieht.
+    public var isByUser: Bool?
 
     public init(id: UUID, date: Date, source: Source, actionID: String, summary: String, edits: [Edit] = [], state: State, note: String? = nil,
                 arguments: JSONValue? = nil, target: UUID? = nil) {
         self.id = id; self.date = date; self.source = source; self.actionID = actionID; self.summary = summary; self.edits = edits
         self.state = state; self.note = note; self.arguments = arguments; self.target = target
+    }
+
+    /// Wer das getan hat, für die Zeile im Verlauf.
+    public var authorName: String {
+        if isByUser == true { return "Von dir" }
+        return switch source { case .assistant, .rules: "Assistent"; case .connection(_, let name): name }
     }
 
     public static let undoDays = 30, waitingDays = 7, keptDays = 180, keptRows = 500
