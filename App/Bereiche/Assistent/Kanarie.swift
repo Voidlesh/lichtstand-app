@@ -37,10 +37,51 @@ import SwiftUI
     func readContext() async -> ReadContext { await model.readContext() }
 }
 
+private extension Kanarienprobe {
+    /// Eine weitere geschützte Datenart ist eine weitere Zeile.
+    static let all: [Kanarienprobe] = [.befund, .periode, .journal, .blut]
+
+    /// Blutdruck und Blutzucker an jedem Tag.
+    static let blut = Kanarienprobe(
+        clear: { _ in Pruefansicht.blood = .some(nil) },
+        fill: { _ in Pruefansicht.blood = 777; return true },
+        arrived: { model in model.record(.today)?.bloodGlucose == 777 && model.record(.today)?.systolic == 777 },
+        words: ["Blutdruck", "Blutzucker", "777"])
+}
+
+private extension AppModel {
+    /// Auch Berechnetes muss neue Werte gesehen haben, sonst bliebe ein Weg über `output` unbemerkt.
+    func recomputeForProbe() async {
+        while isRefreshing { try? await Task.sleep(for: .milliseconds(50)) }
+        await refresh()
+    }
+}
+
+/// Die echte Schätzseite, vorher ohne oder mit auffälligen Werten. Der UI-Test vergleicht, was sie sendet, Byte für Byte.
+struct KanarienSchaetzung: View {
+    let isMarked: Bool
+    @Environment(AppModel.self) private var model
+    @State private var isReady = false
+    @State private var hasData = true
+
+    var body: some View {
+        if isReady { EssenSchaetzungView(slot: .lunch, day: .today) { _ in } } else {
+            Text(hasData ? "Kanarie: läuft" : "Kanarie: ohne Daten").padding().task(id: model.phase == .ready) {
+                guard model.phase == .ready else { return }
+                for probe in Kanarienprobe.all { probe.clear(model) }
+                await model.recomputeForProbe()
+                guard isMarked else { isReady = true; return }
+                for probe in Kanarienprobe.all where !probe.fill(model) { hasData = false; return }
+                await model.recomputeForProbe()
+                hasData = Kanarienprobe.all.allSatisfy { $0.arrived(model) }
+                isReady = hasData
+            }
+        }
+    }
+}
+
 /// Nur für den UI-Test (`-pruefansicht kanarie`).
 struct KanarienView: View {
-    /// Eine weitere geschützte Datenart ist eine weitere Zeile.
-    private static let probes: [Kanarienprobe] = [.befund, .periode, .journal]
     @Environment(AppModel.self) private var model
     @State private var result = "läuft"
 
@@ -52,23 +93,17 @@ struct KanarienView: View {
         guard model.phase == .ready, model.today != nil else { return }
         // Zwei Anläufe: Springt zwischen den Texten die Minute, ändert sich ein Wert auch ohne Leck.
         for _ in 0..<2 {
-            for probe in Self.probes { probe.clear(model) }
-            await recompute()
+            for probe in Kanarienprobe.all { probe.clear(model) }
+            await model.recomputeForProbe()
             let clean = await texts()
-            for probe in Self.probes where !probe.fill(model) { result = "ohne Daten"; return }
-            await recompute()
-            guard Self.probes.allSatisfy({ $0.arrived(model) }) else { result = "ohne Daten"; return }
+            for probe in Kanarienprobe.all where !probe.fill(model) { result = "ohne Daten"; return }
+            await model.recomputeForProbe()
+            guard Kanarienprobe.all.allSatisfy({ $0.arrived(model) }) else { result = "ohne Daten"; return }
             let marked = await texts()
-            let found = Self.probes.flatMap { $0.words }.filter { word in marked.contains { $0.localizedCaseInsensitiveContains(word) } }
+            let found = Kanarienprobe.all.flatMap { $0.words }.filter { word in marked.contains { $0.localizedCaseInsensitiveContains(word) } }
             if clean == marked, found.isEmpty { result = "sauber"; return }
             result = "Leck \(found.joined(separator: ", "))"
         }
-    }
-
-    /// Auch Berechnetes muss die neuen Werte gesehen haben, sonst bliebe ein Weg über `model.output` unbemerkt.
-    private func recompute() async {
-        while model.isRefreshing { try? await Task.sleep(for: .milliseconds(50)) }
-        await model.refresh()
     }
 
     /// Alles aus der App, was an ein Sprachmodell geht: auf dem Gerät Regeln, Werte und Gesprächsverlauf, bei Claude jede

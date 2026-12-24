@@ -185,6 +185,18 @@ final class KIServerTests: XCTestCase {
         XCTAssertEqual(requests(user), 1, "Für eine Schätzung ging nicht genau eine Anfrage hinaus")
     }
 
+    /// Laborwerte, Zyklus, Blutzucker, Blutdruck und nicht freigegebene Einträge ändern an der gesendeten Schätzung kein Byte.
+    func testEssenKanarie() {
+        let bodies = ["schaetzungOhneWerte", "schaetzungMitWerten"].map { screen in
+            let user = open(screen, "text")
+            user.expect("Was hast du gegessen?", timeout: 40)
+            estimate(user); user.expect("Bergkäse", timeout: 20)
+            return user.element("Anfragen an den Server:").value as? String ?? ""
+        }
+        XCTAssertTrue(bodies[0].contains("Zwei Brötchen mit Bergkäse"), "Die Anfrage fehlt: \(bodies[0])")
+        XCTAssertEqual(bodies[0], bodies[1], "Geschützte Werte ändern die Anfrage")
+    }
+
     /// Jeder Fehler führt auch zu „Von Hand“.
     func testEssenFehler() {
         let cases = [("ueberlastet", "überlastet"), ("offline", "Keine Internetverbindung"), ("ablehnung", "schätzt diese Mahlzeit nicht"), ("schema", "keine brauchbare Schätzung"),

@@ -45,6 +45,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     @MainActor @Observable final class Zaehler {
         static let shared = Zaehler()
         fileprivate(set) var count = 0
+        /// Der letzte Anfragekörper im Wortlaut.
+        fileprivate(set) var lastBody = ""
     }
 
     // MARK: Anfrage annehmen
@@ -59,7 +61,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         let path = request.url?.path() ?? "", method = request.httpMethod ?? "GET", body = Self.body(of: request)
-        Task { @MainActor in Zaehler.shared.count += 1 }
+        Task { @MainActor in Zaehler.shared.count += 1; Zaehler.shared.lastBody = body.text }
         Task.detached { [self] in await answer(path, method, body) }
     }
 
@@ -255,7 +257,7 @@ private extension JSONValue {
 struct AnfragenZaehler: View {
     @State private var counter = NachgestellterServer.Zaehler.shared
     var body: some View {
-        if NachgestellterServer.isOn { Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityLabel("Anfragen an den Server: \(counter.count)").allowsHitTesting(false) }
+        if NachgestellterServer.isOn { Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityLabel("Anfragen an den Server: \(counter.count)").accessibilityValue(counter.lastBody).allowsHitTesting(false) }
     }
 }
 #endif

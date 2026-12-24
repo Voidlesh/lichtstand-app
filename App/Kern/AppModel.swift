@@ -213,6 +213,9 @@ final class AppModel {
         computeRun += 1
         let run = computeRun
         var merged = cache.records
+        #if DEBUG
+        Pruefansicht.markBlood(&merged)
+        #endif
         for workout in data.manualWorkouts {
             let day = DayKey(workout.start)
             merged[day, default: DayRecord(day: day)].workouts.append(workout)

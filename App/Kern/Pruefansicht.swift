@@ -13,6 +13,8 @@ enum Pruefansicht: String, CaseIterable {
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
     case aenderungen, aenderungenVoll
     case coach, einrichtung
+    /// Schätzseite ohne und mit auffälligen Werten in jeder geschützten Datenart, zum Vergleich der gesendeten Anfrage.
+    case schaetzungOhneWerte, schaetzungMitWerten
 
     /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch den Demo-Modus einschalten.
     static let arguments: [String] = {
@@ -37,6 +39,14 @@ enum Pruefansicht: String, CaseIterable {
 
     /// `-zyklus` oder eine Zyklus-Ansicht: Zykluskalender eingeschaltet.
     static let hasCycle = arguments.contains("-zyklus") || current.map { [.zyklus, .zyklusEintrag, .zyklusEinstellungen, .zyklusFaelle, .zyklusLadefehler].contains($0) } == true
+
+    /// Für die Kanarienprobe: Blutdruck und Blutzucker aller Beispieltage, `.some(nil)` heißt keine Messung.
+    @MainActor static var blood: Double??
+
+    @MainActor static func markBlood(_ records: inout [DayKey: DayRecord]) {
+        guard let value = blood else { return }
+        for day in records.keys { records[day]?.systolic = value; records[day]?.diastolic = value; records[day]?.bloodGlucose = value }
+    }
 
     var section: AppRouter.Section? {
         switch self { case .heute: .heute; case .tagebuch: .tagebuch; case .training: .training; case .koerper: .koerper; default: nil }
@@ -65,6 +75,8 @@ enum Pruefansicht: String, CaseIterable {
         case .scheiben: ScheibenRechner(weight: 92.5)
         case .barcode: EssenBarcodeView { _ in }
         case .einrichtung: ClaudeEinrichtung()
+        case .schaetzungOhneWerte: KanarienSchaetzung(isMarked: false)
+        case .schaetzungMitWerten: KanarienSchaetzung(isMarked: true)
         case .laborEintrag: LaborEintragView()
         case .kanarie: KanarienView()
         default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }.environment(TrainingAblauf())
