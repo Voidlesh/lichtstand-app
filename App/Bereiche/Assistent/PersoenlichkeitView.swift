@@ -34,7 +34,7 @@ struct PersoenlichkeitView: View {
         }
         .scrollDismissesKeyboard(.interactively).pageBackground(Theme.sleep, strength: 0.14).tint(Theme.accent)
         .navigationTitle("Persönlichkeit").navigationBarTitleDisplayMode(.inline)
-        .onAppear { if !isLoaded { wish = model.data.settings.toneWish; shown = chosen; isLoaded = true } }
+        .onAppear { if !isLoaded { wish = model.data.settings.toneWish; isLoaded = true } }
         // Nicht bei jedem Buchstaben sichern.
         .task(id: wish) { try? await Task.sleep(for: .milliseconds(500)); if !Task.isCancelled { save() } }
         .onDisappear(perform: save)
@@ -57,6 +57,8 @@ struct PersoenlichkeitView: View {
             .fixedSize(horizontal: false, vertical: true).scrollTargetLayout()
         }
         .contentMargins(.horizontal, Theme.Space.l, for: .scrollContent).scrollTargetBehavior(.viewAligned).scrollPosition(id: $shown, anchor: .center).scrollIndicators(.hidden)
+        // Erst nach dem ersten Aufbau: Vorher kennt iOS die Karten noch nicht und bliebe bei der ersten stehen.
+        .task { try? await Task.sleep(for: .milliseconds(50)); shown = chosen }
         .sensoryFeedback(.selection, trigger: chosen)
     }
 }

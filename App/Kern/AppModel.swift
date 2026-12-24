@@ -54,7 +54,12 @@ final class AppModel {
 
     var today: DayReport? { output.days[.today] }
     /// Uhrzeit, zu der die gezeigten Werte gehören. Die Beispieldaten reichen immer bis zum Abend.
-    var clock: Date { userData.isDemo ? DemoData.clock() : Date() }
+    var clock: Date {
+        #if DEBUG
+        if let fixed = Pruefansicht.fixedClock { return fixed }
+        #endif
+        return userData.isDemo ? DemoData.clock() : Date()
+    }
     var selected: DayReport? { output.days[selectedDay] }
     func report(_ day: DayKey) -> DayReport? { output.days[day] }
     func record(_ day: DayKey) -> DayRecord? { records[day] }

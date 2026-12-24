@@ -140,10 +140,10 @@ struct AssistentView: View {
         announce(isConfidential ? "Vertrauliches Gespräch" : "Normales Gespräch")
     }
 
-    /// Steht im Gespräch die ganze Zeit oben, damit niemand ein vertrauliches für ein normales hält.
+    /// Steht im Gespräch die ganze Zeit über dem Eingabefeld, damit niemand ein vertrauliches für ein normales hält.
     @ViewBuilder private var confidentialLine: some View {
-        if let lifetime = talk.lifetime {
-            Label { Text("Vertraulich, verschwindet nach \(lifetime.title) ohne Nutzung") } icon: { Image(systemName: "eye.slash.fill") }
+        if let lifetime = talk.lifetime, !talk.messages.isEmpty {
+            Label { Text(hidesExtras ? "Vertraulich" : "Vertraulich, verschwindet nach \(lifetime.title) ohne Nutzung") } icon: { Image(systemName: "eye.slash.fill") }
                 .font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
         }
     }
@@ -217,7 +217,6 @@ struct AssistentView: View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                    confidentialLine
                     ForEach(talk.messages) { message in
                         let isLast = message.id == talk.messages.last?.id
                         VStack(alignment: .leading, spacing: Theme.Space.xl) {
@@ -321,6 +320,7 @@ struct AssistentView: View {
                 Label { Text(reason) } icon: { Image(systemName: "info.circle") }.font(.footnote).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.l)
             }
+            confidentialLine.padding(.horizontal, Theme.Space.l)
             AssistentEingabe(draft: $draft, isTyping: $isTyping, isAnswering: talk.isAnswering, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
             // Immer allein in der Zeile: Daneben läse sich jeder andere Text in sie hinein.
             Notrufzeile.talk.padding(.top, -Theme.Space.m)

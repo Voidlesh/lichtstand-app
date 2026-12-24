@@ -10,6 +10,13 @@ final class GespraecheTests: XCTestCase {
 
     func testSeiten() { showScreens(Self.pages, pages: 2, options: ["-umbruch"] + server("text")) }
 
+    /// Die gewählte Art ist gleich zu sehen, auch wenn sie nicht vorn steht.
+    func testPersoenlichkeit() {
+        let user = Bediener("persoenlichkeit", options: ["-umbruch"] + server("text")); user.settle()
+        let chosen = user.app.buttons.matching(NSPredicate(format: "isSelected == true AND label CONTAINS 'Ruhig'")).firstMatch
+        XCTAssertTrue(chosen.exists && chosen.isHittable && chosen.frame.midX < user.app.frame.maxX, "Die gewählte Karte ist nicht zu sehen")
+    }
+
     func testGrosseSchrift() {
         showScreens(Self.pages, pages: 3, prefix: "gross-", options: ["-umbruch"] + server("text") + Self.large)
         let user = open("vorschlagen", more: Self.large)
@@ -91,6 +98,7 @@ final class GespraecheTests: XCTestCase {
         XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt")
         user.tap("Verschwindet nach"); user.app.buttons["6 Stunden"].firstMatch.tap(); user.settle()
         ask("Wie war mein Training?", user); user.expect("geh früher ins Bett", timeout: 20); user.expect("verschwindet nach 6 Stunden"); user.settle()
+        XCTAssertTrue(user.element("verschwindet nach 6 Stunden").isHittable, "Im Gespräch ist nicht zu sehen, dass es vertraulich ist")
         XCTAssertFalse(user.element("Vertraulich ausschalten").exists, "Mitten im Gespräch lässt es sich noch umschalten")
         XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt im Gespräch")
         user.photograph("vertraulich-antwort", in: self)
@@ -191,12 +199,19 @@ final class GespraecheTests: XCTestCase {
     }
 
     /// Geschütztes im Gedächtnis und im Wunsch, dazu die Antworten auf `remember`, `forget` und jedes Diagramm.
+    /// Als wäre es 20 Uhr: Ab 19 Uhr läuft die Uhr der Beispieldaten mit, daran scheiterte die Probe früher jeden Abend.
     func testKanarie() {
-        let user = Bediener("kanarie", options: server("text"))
+        let user = Bediener("kanarie", options: server("text"), environment: evening)
         XCTAssertTrue(user.app.staticTexts["Kanarie: sauber"].waitForExistence(timeout: 90), user.element("Kanarie:").label)
     }
 
     // MARK: Hilfen
+
+    /// Zeitzone, in der es jetzt kurz nach 20 Uhr ist.
+    private var evening: [String: String] {
+        let hour = Int(Date().timeIntervalSince1970 / 3600) % 24, ahead = (20 - hour + 24) % 24, offset = ahead > 14 ? ahead - 24 : ahead
+        return ["TZ": offset == 0 ? "GMT" : "Etc/GMT\(offset > 0 ? "-" : "+")\(abs(offset))"]
+    }
 
     /// Was zuletzt an den nachgestellten Server ging.
     private func sent(_ user: Bediener) -> String { user.element("Anfragen an den Server:").value as? String ?? "" }
