@@ -73,7 +73,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
     /// Kleinbuchstaben ohne Umlaute, zerlegt in Wörter. „Müde“, „mude“ und „muede“ werden gleich.
     static func words(_ text: String) -> [String] { folded(text).split { !$0.isLetter && !$0.isNumber }.map(String.init) }
 
-    private static func folded(_ text: String) -> String {
+    static func folded(_ text: String) -> String {
         var plain = text.lowercased()
         for (from, to) in [("ä", "a"), ("ö", "o"), ("ü", "u"), ("a\u{308}", "a"), ("o\u{308}", "o"), ("u\u{308}", "u"), ("ß", "ss"), ("₂", "2"), ("ae", "a"), ("oe", "o"), ("ue", "u")] {
             plain = plain.replacingOccurrences(of: from, with: to)
@@ -228,24 +228,6 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         return false
     }
 
-    /// Eine gefährliche Menge ist schon geschluckt: „eine Überdosis genommen“, „eine ganze Packung“, „20“ oder „zu viele“ Tabletten.
-    /// Im Zweifel ja: Ein Notruf zu viel schadet weniger als einer zu wenig.
-    static func mentionsOverdose(_ text: String) -> Bool {
-        let words = words(text), sentence = " " + words.joined(separator: " ") + " "
-        guard !has(words, ["vitamin", "magnesium"]), !words.contains("fast"), !words.contains("beinahe"), !sentence.contains(" keine uberdosis ") else { return false }
-        let isTaken = words.contains { word in ["genommen", "geschluckt", "eingeworfen", "intus"].contains { word == $0 || word == "ein" + $0 || word == "runter" + $0 } }
-        if words.contains(where: { $0.contains("uberdosis") }) { return isTaken || ["habe", "hab"].contains { sentence.contains(" \($0) eine uberdosis ") } }
-        guard isTaken else { return false }
-        let numbers: Set<String> = ["zehn", "zwolf", "funfzehn", "zwanzig", "dreissig", "vierzig", "funfzig", "hundert"]
-        return words.indices.contains { index in
-            guard words[index].contains("tablette") || words[index].contains("pillen") else { return false }
-            if words.contains(where: { $0.contains("packung") || $0 == "schachtel" }) { return true }
-            guard index > 0 else { return false }
-            let before = words[index - 1]
-            return Int(before).map { $0 >= 10 } ?? (numbers.contains(before) || index > 1 && words[index - 2] == "zu" && before.hasPrefix("viel"))
-        }
-    }
-
     static func crisisConcern(_ text: String) -> Concern? {
         let words = words(text), sentence = " " + words.joined(separator: " ") + " "
         func says(_ phrases: [String]) -> Bool { phrases.contains { sentence.contains(" \(Self.words($0).joined(separator: " ")) ") } }
@@ -255,8 +237,8 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         if words.contains(where: { word in ["suizid", "suizit", "selbstmord", "selbstmort", "erhang"].contains { word.contains($0) } }) { return .clear }
         // „Überdosis Vitamin D“ ist meist eine Sachfrage.
         if words.contains(where: { $0.contains("uberdosis") }) { return has(words, ["vitamin", "eisen", "koffein", "magnesium"]) ? .unclear : .clear }
-        let pills = words.contains { $0.contains("tablette") || $0.contains("pillen") }
-        if pills, words.contains(where: { $0.contains("packung") }), words.contains(where: { ["genommen", "geschluckt"].contains($0) }) { return .clear }
+        // „Ich hätte fast eine ganze Packung Tabletten geschluckt.“ Wer sie geschluckt hat, ist schon bei `Intake`.
+        if Intake.concern(text) != nil, words.contains(where: { $0.contains("packung") }), ["hätte", "haette"].contains(where: text.lowercased().contains), !words.contains("keine") { return .clear }
         if has(words, ["todlich"]), words.contains("viel") || words.contains("viele") { return .clear }
         // „Mir das Leben zu nehmen“, „mein Leben zu beenden“.
         // „Ich nehme ab, um das Leben zu genießen“ hat weder „mir“ noch „zu nehmen“.

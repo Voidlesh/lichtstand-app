@@ -430,7 +430,7 @@ enum Script {
         _ = await engine.ask(try question("Danke"), model: .standard) { _ in }
         let texts = server.bodies[2]["messages"]?.items?.last?["content"]?.items?.compactMap { $0["text"]?.text }
         #expect(texts == ["[Hinweis der App: Mahlzeit übernommen]", "[Hinweis der App: Plan als Entwurf gesichert]",
-                           "[Stand: Mittwoch, 17.06.2026, 19:00 Uhr. Werte von heute haben sich seit dem vorigen Stand geändert, lies sie neu nach.]", "Danke"])
+                           "[Stand: Mittwoch, 17.06.2026, 19:00 Uhr. Werte haben sich seit dem vorigen Stand geändert, lies sie neu nach.]", "Danke"])
         _ = await engine.ask(try question("Ok"), model: .standard) { _ in }
         #expect(server.bodies[3]["messages"]?.items?.last?["content"]?.items?.count == 1)
         check(server)
@@ -503,13 +503,69 @@ enum Script {
         app.world.now += 1200
         _ = await app.actions.run("log_drink", ["kind": "water", "amount": 300], from: .rules)
         _ = await engine.ask(try question("Zwei"), model: .standard) { _ in }
-        #expect(texts(server) == ["[Stand: Mittwoch, 17.06.2026, 19:20 Uhr. Werte von heute haben sich seit dem vorigen Stand geändert, lies sie neu nach.]", "Zwei"], "\(texts(server))")
+        #expect(texts(server) == ["[Stand: Mittwoch, 17.06.2026, 19:20 Uhr. Werte haben sich seit dem vorigen Stand geändert, lies sie neu nach.]", "Zwei"], "\(texts(server))")
         _ = await engine.ask(try question("Drei"), model: .standard) { _ in }
         #expect(texts(server) == ["Drei"])
         // Was Claude nicht lesen darf, verrät sich auch nicht über den Hinweis.
         app.world.own.journal.append(JournalEntry(day: lastDay, tagID: "pain", value: 1))
         _ = await engine.ask(try question("Vier"), model: .standard) { _ in }
         #expect(texts(server) == ["Vier"] && onlyGrows(server))
+        check(server)
+    }
+
+    /// Auch was an anderen Tagen dazukommt oder sich ändert, macht das bisher Gelesene ungültig.
+    @Test func aenderungAnAnderenTagen() async throws {
+        let changed = "[Stand: Mittwoch, 17.06.2026, 19:00 Uhr. Werte haben sich seit dem vorigen Stand geändert, lies sie neu nach.]"
+        let food = Food(id: "own-1", name: "Eigener Brei", per100g: Nutrients(kcal: 200)), yesterday = lastDay.adding(-1)
+        let changes: [(String, (inout World) -> Void)] = [
+            ("Essen gestern", { $0.own.meals.append(MealEntry(date: at(yesterday, 12), slot: .lunch, food: food, grams: 250)) }),
+            ("Plan, anderer Wochentag", { $0.own.plans[0].weeks[2][1].targetMinutes = 45 }),
+            ("Wasser gestern", { world in
+                world.records[yesterday, default: DayRecord(day: yesterday)].waterMl = 900
+                world.compute()
+            }),
+            ("Journal gestern", { $0.own.journal.append(JournalEntry(day: yesterday, tagID: "alcohol", value: 1)) }),
+            ("Eigene Übung", { $0.own.customExercises.append(ExerciseLibrary.all[0]) }),
+        ]
+        let (engine, server, app) = engine(Array(repeating: Script.says("Ja."), count: changes.count * 2 + 3))
+        _ = await engine.ask(try question("Eins"), model: .standard) { _ in }
+        for (name, change) in changes {
+            change(&app.world)
+            _ = await engine.ask(try question("Und jetzt?"), model: .standard) { _ in }
+            #expect(texts(server) == [changed, "Und jetzt?"], "\(name): \(texts(server))")
+            _ = await engine.ask(try question("Danke"), model: .standard) { _ in }
+            #expect(texts(server) == ["Danke"], "\(name)")
+        }
+        // Nicht freigegeben: Davon erfährt Claude auch über andere Tage nichts.
+        app.world.own.tags.append(JournalTag(id: "tag-zwirbel", name: "Zwirbel", symbol: "tag", isCustom: true))
+        app.world.own.journal += [JournalEntry(day: yesterday, tagID: "tag-zwirbel", value: 1), JournalEntry(day: yesterday, tagID: "pain", value: 1)]
+        _ = await engine.ask(try question("Vier"), model: .standard) { _ in }
+        #expect(texts(server) == ["Vier"], "\(texts(server))")
+        // Über Mitternacht sagt das Datum allein nicht, dass gestern etwas nachgetragen wurde.
+        app.world.now = at(lastDay.adding(1), 0.1)
+        app.world.own.meals.append(MealEntry(date: at(lastDay, 12), slot: .lunch, food: food, grams: 100))
+        _ = await engine.ask(try question("Fünf"), model: .standard) { _ in }
+        #expect(texts(server).first?.contains("Donnerstag, 18.06.2026") == true && texts(server).first?.contains("Werte haben sich") == true, "\(texts(server))")
+        #expect(onlyGrows(server))
+        check(server)
+    }
+
+    /// Fehlende Messwerte haben einen Grund, und Claude kennt ihn. Ist er behoben, erfährt Claude auch das.
+    @Test func grundFehlenderWerte() async throws {
+        let (engine, server, app) = engine(Array(repeating: Script.says("Ja."), count: 5))
+        let note = "Fehlende Werte heißen nicht, dass nichts gemessen oder eingetragen wurde. Nenne diesen Grund.]"
+        app.gap = .notLoaded
+        _ = await engine.ask(try question("Eins"), model: .standard) { _ in }
+        #expect(texts(server).first == "[Stand: Mittwoch, 17.06.2026, 19:00 Uhr. Die Messwerte aus Apple Health ließen sich nicht laden. " + note, "\(texts(server))")
+        _ = await engine.ask(try question("Zwei"), model: .standard) { _ in }
+        #expect(texts(server) == ["Zwei"])
+        app.gap = .noAccess
+        _ = await engine.ask(try question("Drei"), model: .standard) { _ in }
+        #expect(texts(server).count == 2 && texts(server)[0].contains("Werte haben sich") && texts(server)[0].hasSuffix("Für Messwerte aus Apple Health fehlt noch der Zugriff. " + note), "\(texts(server))")
+        app.gap = nil
+        _ = await engine.ask(try question("Vier"), model: .standard) { _ in }
+        #expect(texts(server).count == 2 && texts(server)[0].hasSuffix("geändert, lies sie neu nach.]"), "\(texts(server))")
+        #expect(onlyGrows(server))
         check(server)
     }
 
@@ -525,7 +581,7 @@ enum Script {
         // Auch mitten in der Antwort, wenn schon etwas gelesen ist.
         _ = await app.actions.run("log_drink", ["kind": "water", "amount": 200], from: .rules)
         #expect(await engine.retry(model: .standard) { _ in }.state == .done)
-        #expect(texts(server).count == 1 && texts(server)[0].contains("Werte von heute haben sich"))
+        #expect(texts(server).count == 1 && texts(server)[0].contains("Werte haben sich"))
         check(server)
     }
 
@@ -878,10 +934,15 @@ private let accountText = #"{"features":{"ai":true},"models":["standard"],"quota
 @Suite struct HinweisTests {
     @Test func einmalJeGespraech() {
         var memory = HintMemory()
-        #expect(memory.next(nil, on: lastDay) == nil && memory.next("H", on: lastDay) == "H" && memory.next("H", on: lastDay) == nil)
-        #expect(memory.next("H", on: lastDay.adding(1)) == "H" && memory.next("H", on: lastDay.adding(1)) == nil)
+        func next(_ note: String?, _ question: String = "Mir ist schwindelig", _ day: DayKey = lastDay) -> String? { memory.next(note, for: question, on: day) }
+        #expect(next(nil) == nil && next("H") == "H" && next("H") == nil)
+        // Wer etwas eingenommen hat, sieht die Nummern jedes Mal.
+        for text in ["Ich habe eine Ibuprofen genommen", "Mein Sohn hat Tabletten geschluckt", "Ich habe eine Ibuprofen genommen"] { #expect(next("H", text) == "H", "\(text)") }
+        #expect(next("H") == nil)
+        let tomorrow = lastDay.adding(1)
+        #expect(next("H", "Mir ist schwindelig", tomorrow) == "H" && next("H", "Mir ist schwindelig", tomorrow) == nil)
         memory.clearCase()
-        #expect(memory.next(nil, on: lastDay.adding(1)) == nil && memory.next("H", on: lastDay.adding(1)) == "H")
+        #expect(next(nil, "Mir ist schwindelig", tomorrow) == nil && next("H", "Mir ist schwindelig", tomorrow) == "H")
     }
 
     @Test(arguments: ["Wie mache ich Kniebeugen?", "Wie geht Kreuzheben?", "Kniebeuge mit Kurzhanteln oder Beinpresse?", "Wie viele Klimmzüge soll ich heute machen?", "Zeig mir Hip Thrust"])

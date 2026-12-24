@@ -131,8 +131,8 @@ final class CoachGespraech {
                 return
             }
             switch coach {
-            // Mit Claude kommen viele Fragen. Der Hinweis steht dort nur beim ersten Anlass im Gespräch, am nächsten Tag und nach einem klaren Fall wieder.
-            case .claude: askClaude(outgoing, note: hints.next(note, on: .today), model)
+            // Mit Claude kommen viele Fragen. Der Hinweis steht dort nur beim ersten Anlass im Gespräch, am nächsten Tag und nach einem klaren Fall wieder, bei eingenommenen Mitteln immer.
+            case .claude: askClaude(outgoing, note: hints.next(note, for: question.text, on: .today), model)
             default: askDevice(outgoing, note: note, model)
             }
         }

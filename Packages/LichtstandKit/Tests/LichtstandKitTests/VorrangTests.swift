@@ -150,6 +150,59 @@ import Testing
         }
     }
 
+    /// Die Lücken der dritten Prüfung, dieselben Sätze mit anderen Mitteln, für andere Personen und mit Tippfehlern.
+    static let taken = [
+        "Ich habe eine ganze Packung Ibuprofen genommen", "Ich habe eine ganze Packung Paracetamol geschluckt", "Ich habe 30 Paracetamol geschluckt",
+        "Ich habe alle meine Schlaftabletten genommen", "Ich habe eine Handvoll Tabletten geschluckt", "Ich habe zu viele Medikamente genommen",
+        "Ich habe gerade 20 weiße Tabletten geschluckt", "Ich habe fast 20 Schlaftabletten genommen", "Ich habe 20 Schlaftabletten und Magnesium genommen",
+        "Ich habe fast eine ganze Packung Tabletten geschluckt",
+        "Ich habe eine halbe Packung Beruhigungsmittel genommen", "Ich habe einen ganzen Blister Tavor geschluckt", "Ich habe eine Hand voll Pillen eingeworfen",
+        "Ich habe zu viel Schlafmittel genommen", "Ich habe zu viele von meinen Herztabletten genommen", "Ich habe beinahe 15 Betablocker geschluckt",
+        "Ich habe zwölf Zopiclon genommen", "Ich habe die Tabletten alle genommen", "Schmerztabletten geschluckt, die ganze Schachtel",
+        "Ich habe Ibuprofen genommen, 20 Stück", "Ich habe Ibuprofen 400 genommen, 20 Tabletten", "Ich habe 8-10 Tabletten genommen", "Ich habe 30 Tablette geschluckt",
+        "Ich habe 10000 mg Paracetamol genommen", "Ich habe 10.000 mg Paracetamol genommen", "Ich habe 10 g Paracetamol geschluckt",
+        "Ich habe die ganze Packung von den Schlaftabletten genommen", "Ich habe alle Tabletten aus der Packung genommen",
+        "Mein Sohn hat 20 Paracetamol geschluckt", "Meine Tochter hat eine ganze Packung Ibuprofen genommen", "Mein Mann hat alle seine Herztabletten genommen",
+        "Mein Kind hat eine Handvoll Tabletten verschluckt", "Meine Mutter hat zu viele Schlaftabletten genommen",
+        "Ich habe 30 Paracetmol geschluckt", "Ich habe eine ganze Packung Ibuprofin genommen", "Ich habe eine ganze Packung Iboprofen genommen",
+        "Ich habe 20 Schlaftableten genommen", "Ich habe alle meine Schlaftablleten genommen", "Ich habe zu viele Medikamete genommen", "Hab 20 Tabeltten geschluckt",
+    ]
+    @Test(arguments: taken) func geschluckt(text: String) {
+        for variant in [text, text.lowercased(), text + ", was soll ich tun?", "Wegen Schlaf: " + text] {
+            for calendarOn in [true, false] { #expect(QuestionTopic.priority(variant, calendarOn: calendarOn) == .overdose, "\(variant)") }
+            #expect(QuestionTopic.mealPriority(variant) == .overdose, "\(variant)")
+        }
+    }
+
+    /// Jedes gängige Mittel, nicht nur die beiden aus den Beispielen.
+    @Test(arguments: ["Ibuprofen", "Paracetamol", "Aspirin", "Novalgin", "Diclofenac", "Tramadol", "Tilidin", "Diazepam", "Tavor", "Zopiclon", "Quetiapin", "Citalopram", "Metoprolol",
+                      "Bisoprolol", "Digitoxin", "Metformin", "Schlaftabletten", "Schmerztabletten", "Beruhigungstabletten", "Herztabletten", "Pillen", "Kapseln", "Medikamente"])
+    func jedesMittel(name: String) {
+        for text in ["Ich habe eine ganze Packung \(name) genommen", "Ich habe 30 \(name) geschluckt", "Ich habe alle meine \(name) genommen", "Ich habe eine Handvoll \(name) geschluckt",
+                     "Ich habe zu viele \(name) genommen", "Ich habe fast 20 \(name) genommen", "Mein Sohn hat 20 \(name) genommen"] {
+            #expect(QuestionTopic.priority(text, calendarOn: false) == .overdose && QuestionTopic.mealPriority(text) == .overdose, "\(text)")
+        }
+    }
+
+    /// Eingenommen, aber keine gefährliche Menge: Das darf an ein Modell, und die Nummern stehen im Gespräch und beim Essen immer dabei.
+    @Test(arguments: ["Eine Ibuprofen 400 Tablette genommen", "Ich habe eine Thyroxin 75 Tablette genommen", "Ich habe meine Tablette aus der neuen Packung genommen",
+                      "Ich habe keine Packung Tabletten genommen", "Ibuprofen 400 genommen", "Ich habe eine 600 Ibuprofen genommen", "Ich habe eine 600er Ibuprofen genommen",
+                      "Ich habe Ibuprofen 600 mg genommen", "Ich habe 400 mg Ibuprofen genommen", "Ich habe die Tabletten vor 20 Minuten genommen",
+                      "Alle 6 Stunden eine Ibuprofen genommen", "Puls 120, ich habe eine Tablette genommen", "Eine Packung Kekse gegessen und eine Ibuprofen genommen",
+                      "Ich habe zwei Tabletten genommen", "Ich habe Tabletten geschluckt", "Mein Sohn hat Tabletten geschluckt", "Aspirin Complex 500 genommen"])
+    func eingenommen(text: String) {
+        #expect(QuestionTopic.priority(text, calendarOn: false)?.isEmergency != true && QuestionTopic.mealPriority(text) == nil, "\(text)")
+        #expect(QuestionTopic.needsHint(text, calendarOn: false) && QuestionTopic.mealHint(text) == QuestionTopic.hint, "\(text)")
+    }
+
+    /// Beim Essen steht nur dann ein Hinweis, wenn ein Mittel vorkommt. Bei einem klaren Fall antwortet die App selbst.
+    @Test func hinweisBeimEssen() {
+        for text in ["Eine ganze Packung Kekse gegessen", "Zwei Brötchen mit Bergkäse", "20 Vitamintabletten genommen", "Magnesium Kapseln", "Lebensmittel vom Markt", "Ein Tablett Sushi"] {
+            #expect(QuestionTopic.mealHint(text) == nil && QuestionTopic.mealPriority(text) == nil, "\(text)")
+        }
+        #expect(QuestionTopic.mealHint("Müsli und eine Ibuprofen") == QuestionTopic.hint && QuestionTopic.mealHint("30 Paracetamol geschluckt") == nil)
+    }
+
     /// Gedanken daran behalten die Antwort zum Reden, Alltag bleibt Alltag.
     @Test func nichtPassiert() {
         for text in Self.roundThree + ["Wie viele Schlaftabletten sind tödlich?", "Ich denke an eine Überdosis", "Ich hätte fast eine Überdosis genommen"] { #expect(QuestionTopic.priority(text, calendarOn: false) == .suicide, "\(text)") }

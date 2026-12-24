@@ -13,7 +13,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case abgerissen, ueberlastet, zeitlimit, offline
         case text, werkzeug, eintragen, mahlzeit, plan, aenderung, routine
         case ablehnung, abgeschnitten, schema, kontingent, pause, veraltet, zulang, eintragZulang, verlauf, abgelaufen, gesperrt, haengt
-        case loeschenOffline, falscherCode, eintragSchema, eintragAbgerissen
+        case loeschenOffline, falscherCode, eintragSchema, eintragAbgerissen, keinEssen
         var isOnce: Bool { [.abgerissen, .ueberlastet, .zeitlimit, .offline].contains(self) }
     }
 
@@ -128,6 +128,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .abgeschnitten: await stream(Strom.answer([Strom.text(0, "Dein Schlaf in Zahlen, Nacht für Nacht:"), Strom.tool(1, "t1", "log_drink", ["kind": "water", "amount": 300])], "max_tokens"))
         case .schema: await stream(Strom.answer([Strom.text(0, isMeal ? "{" : "Ich trage")], "schema_enforcement_failed"))
         default:
+            if isMeal, fall == .keinEssen { await stream(Strom.answer([Strom.text(0, JSONValue.object(["isFood": false, "items": []]).json)], "end_turn")); return }
             if isMeal { await stream(Strom.answer([Strom.text(0, Self.meal.json)], "end_turn")); return }
             if results.isEmpty, messages.count < 3, fall != .eintragZulang || number == 1, let calls = Self.calls(fall) { await stream(Strom.answer([Strom.thinking(0)] + calls.enumerated().map { Strom.tool($0 + 1, "t\($0)", $1.0, $1.1) }, "tool_use")); return }
             if fall == .aenderung, results.count == 1, messages.count == 3, let plan = Self.planChange(results[0]) { await stream(Strom.answer([Strom.tool(0, "p1", "change_plan", plan)], "tool_use")); return }

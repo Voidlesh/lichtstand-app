@@ -340,6 +340,17 @@ final class KIServerTests: XCTestCase {
         user.tap("Von Hand eintragen"); user.expect("Zutat hinzufügen")
     }
 
+    /// Ein Mittel ohne erkannte Menge: Die Nummern stehen auch dann da, wenn nichts geschätzt wird.
+    func testEssenMittel() {
+        for (fall, sentence) in [("keinEssen", "kommt kein Essen vor"), ("offline", "Keine Internetverbindung"), ("kontingent", "aufgebraucht"), ("text", "Bergkäse")] {
+            let user = open("schaetzung", fall)
+            user.expect("Was hast du gegessen?")
+            estimate(user, "Ich habe eine Ibuprofen genommen"); user.expect(sentence, timeout: 20); user.expect("Notruf 112 anrufen"); user.settle()
+            user.photograph("essen-mittel-\(fall)", in: self)
+            XCTAssertTrue(user.element("Notruf 112 anrufen").isHittable, "\(fall): Die 112 ist nicht zu sehen")
+        }
+    }
+
     /// Laborwerte, Zyklus, Blutzucker, Blutdruck und nicht freigegebene Einträge ändern an der gesendeten Schätzung kein Byte.
     func testEssenKanarie() {
         let bodies = ["schaetzungOhneWerte", "schaetzungMitWerten"].map { screen in

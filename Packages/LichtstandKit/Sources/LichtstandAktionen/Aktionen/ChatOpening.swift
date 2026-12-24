@@ -14,20 +14,57 @@ enum ChatOpening {
         return texts
     }
 
-    /// Die Werte der Übersicht ohne ihre Uhrzeit. Ändert sich nur etwas, das Claude nicht lesen darf, bleiben sie gleich.
-    static func values(_ context: ReadContext) -> JSONValue? { overview(context)?["areas"] }
-    private static func overview(_ context: ReadContext) -> JSONValue? {
+    fileprivate static func overview(_ context: ReadContext) -> JSONValue? {
         if case .success(let value) = ActionReader.run("get_overview", [:], channel: .assistant, in: context) { value } else { nil }
     }
 
     /// „[Stand: Mittwoch, 17.06.2026, 14:38 Uhr. Werte von 14:20 Uhr.]“
-    /// `hasChanged`: „… 14:38 Uhr. Werte von heute haben sich seit dem vorigen Stand geändert, lies sie neu nach.]“
+    /// `hasChanged`: „… 14:38 Uhr. Werte haben sich seit dem vorigen Stand geändert, lies sie neu nach.]“
+    /// Fehlen die Messwerte, steht der Grund da. Sonst hielte Claude leere Tage für „nichts eingetragen“.
     static func stamp(_ facts: ChatFacts, in context: ReadContext, hasChanged: Bool = false) -> String {
-        let values = hasChanged ? " Werte von heute haben sich seit dem vorigen Stand geändert, lies sie neu nach." : facts.valuesFrom.map { from in
+        var sentences: [String] = []
+        if hasChanged { sentences.append("Werte haben sich seit dem vorigen Stand geändert, lies sie neu nach.") }
+        if let gap = facts.gap { sentences.append(gap.sentence) }
+        else if !hasChanged, let from = facts.valuesFrom {
             let day = DayKey(from, calendar: context.calendar)
-            return " Werte von \(day == context.today ? "" : "\(date(day)), ")\(from.clock(context.calendar)) Uhr."
+            sentences.append("Werte von \(day == context.today ? "" : "\(date(day)), ")\(from.clock(context.calendar)) Uhr.")
         }
-        return "[Stand: \(Format.weekday(context.today.weekday)), \(date(context.today)), \(context.now.clock(context.calendar)) Uhr\(values.map { ".\($0)" } ?? "")]"
+        let more = sentences.isEmpty ? "" : ". " + sentences.joined(separator: " ")
+        return "[Stand: \(Format.weekday(context.today.weekday)), \(date(context.today)), \(context.now.clock(context.calendar)) Uhr\(more)]"
     }
     private static func date(_ day: DayKey) -> String { String(format: "%02d.%02d.%04d", day.day, day.month, day.year) }
+}
+
+/// Alles, was Claude zu einem Zeitpunkt lesen konnte, zum Vergleich mit später. Ändert sich nur etwas, das Claude nicht lesen darf, bleibt es gleich.
+struct ChatReading: Sendable, Equatable {
+    /// Die Übersicht von heute ohne ihre Uhrzeit.
+    private let today: DayKey, overview: JSONValue?, gap: ChatFacts.HealthGap?
+    /// Messwerte und Auswertungen vergangener Tage, damit auch ein Nachtrag für gestern auffällt.
+    private let past: [DayKey: [Double?]]
+    private let meals: [MealEntry], plans: [TrainingPlan], completed: Set<UUID>, routines: [Routine], exercises: [Exercise], sessions: [StrengthSession]
+    private let workouts: [ShareableWorkout], tags: [JournalTag], entries: [JournalEntry]
+
+    init(_ facts: ChatFacts, _ context: ReadContext) {
+        today = context.today; overview = ChatOpening.overview(context)?["areas"]; gap = facts.gap
+        past = context.days.filter { $0.key < context.today }.mapValues(Self.numbers)
+        meals = context.meals; plans = context.plans; completed = context.completed; routines = context.routines
+        exercises = context.customExercises; sessions = context.sessions; workouts = context.workouts
+        let journal = context.journal.readable(in: .assistant)
+        tags = journal.tags; entries = journal.entries
+    }
+
+    /// Hat sich etwas geändert, das nicht schon das neue Datum erklärt?
+    func isOutdated(by new: ChatReading) -> Bool {
+        if today == new.today { return self != new }
+        let days = past.keys
+        return gap != new.gap || days.contains { new.past[$0] != nil && new.past[$0] != past[$0] } || meals != new.meals || plans != new.plans || completed != new.completed
+            || routines != new.routines || exercises != new.exercises || sessions != new.sessions || workouts != new.workouts || tags != new.tags || entries != new.entries
+    }
+
+    private static func numbers(_ day: ShareableDay) -> [Double?] {
+        let scores: [Double?] = [day.sleep?.score, day.sleep?.asleepMinutes, day.recovery?.score, day.load?.score, day.stress?.average, day.energy?.current]
+        let measured: [Double?] = [day.steps, day.activeKcal, day.exerciseMinutes, day.vo2Max, day.weightKg, day.bodyFat, day.waterMl, day.caffeineMg]
+        // „Keine Zahl“ ist nie gleich sich selbst.
+        return (scores + measured).map { value in value.flatMap { $0.isFinite ? $0 : nil } }
+    }
 }

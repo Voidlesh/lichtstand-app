@@ -15,7 +15,10 @@ extension AppModel: ActionHost {
     }
 
     // Für das Gespräch mit Claude.
-    var chatFacts: ChatFacts { ChatFacts(data, page: lastPage, valuesFrom: data.settings.demoMode ? clock : lastRefresh) }
+    var chatFacts: ChatFacts {
+        let isDemo = data.settings.demoMode
+        return ChatFacts(data, page: lastPage, valuesFrom: isDemo ? clock : lastRefresh, gap: isDemo ? nil : needsHealthAccess ? .noAccess : cache.loaded == nil ? .notLoaded : nil)
+    }
 
     /// Die Werte von jetzt, samt allem, was eben erst eingetragen wurde.
     func readContext() async throws -> ReadContext {

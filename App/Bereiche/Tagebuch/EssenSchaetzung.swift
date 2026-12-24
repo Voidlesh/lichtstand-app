@@ -47,6 +47,8 @@ struct EssenSchaetzungView: View {
     @State private var failure: CoachFehler?
     /// Klarer Notfall in der Beschreibung. Dann schätzt niemand, und die App antwortet selbst.
     @State private var urgent: Priority?
+    /// Ein Mittel ist eingenommen, ohne erkannte gefährliche Menge: Die Nummern stehen dabei, gleich wie die Schätzung ausgeht.
+    @State private var hint: String?
     @State private var cameraDenied = false
     @State private var showCamera = false
     @State private var showSettings = false
@@ -154,6 +156,13 @@ struct EssenSchaetzungView: View {
         }
     }
 
+    @ViewBuilder private var hintBlock: some View {
+        if let hint { Notrufblock(note: hint, calls: HelpLine.offered(note: hint, ownAnswer: nil)) }
+    }
+    @ViewBuilder private var hintSection: some View {
+        if hint != nil { Section { hintBlock }.listRowBackground(Theme.card) }
+    }
+
     private func addByHand() { urgent = nil; isReviewing = true; sheet = .search }
 
     // MARK: Eingabe
@@ -174,6 +183,7 @@ struct EssenSchaetzungView: View {
     private func byHand(_ text: String, _ action: String, open: @escaping () -> Void) -> some View {
         page {
             VStack(spacing: Theme.Space.l) {
+                hintBlock
                 Text(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 if !items.isEmpty { Button("Zurück zu deinen Zutaten") { isReviewing = true }.buttonStyle(.main(Theme.food)) }
                 TagebuchRaster(columns: 2) {
@@ -192,6 +202,7 @@ struct EssenSchaetzungView: View {
 
     private var form: some View {
         Form {
+            hintSection
             if let failure { failureSection(failure) }
             if !items.isEmpty {
                 Section { Button("Zurück zur letzten Schätzung", systemImage: "arrow.uturn.forward") { isReviewing = true }.formularZeile() }
@@ -313,6 +324,7 @@ struct EssenSchaetzungView: View {
 
     private var working: some View {
         VStack(spacing: Theme.Space.l) {
+            hintBlock.padding(.horizontal, Theme.Space.l)
             ProgressView("Schätzung läuft")
             Button("Schätzung abbrechen") { request = nil }.buttonStyle(TextButtonStyle()).font(.headline).foregroundStyle(Theme.text)
         }
@@ -323,7 +335,7 @@ struct EssenSchaetzungView: View {
     /// Der einzige Weg zu einer Schätzung: erst die Notfallprüfung, dann das Modell, auch das auf dem iPhone.
     private func start() {
         failure = nil
-        urgent = QuestionTopic.mealPriority(trimmed)
+        urgent = QuestionTopic.mealPriority(trimmed); hint = QuestionTopic.mealHint(trimmed)
         guard urgent == nil else { return }
         request = SchaetzAnfrage(text: trimmed, jpeg: provider == .claude ? photo?.jpeg : nil)
     }
@@ -394,6 +406,7 @@ struct EssenSchaetzungView: View {
 
     private var review: some View {
         Form {
+            hintSection
             if let failure {
                 Section { Label(failure.message, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.text) }.listRowBackground(Theme.card)
             }

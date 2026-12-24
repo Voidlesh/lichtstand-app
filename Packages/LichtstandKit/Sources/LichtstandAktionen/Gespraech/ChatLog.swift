@@ -16,7 +16,20 @@ public struct ChatFacts: Sendable, Equatable {
     var page: ShownPage?
     /// Wann die Werte zuletzt aus Apple Health kamen.
     var valuesFrom: Date?
-    init(ageYears: Int?, sex: String?, page: ShownPage?, valuesFrom: Date?) { self.ageYears = ageYears; self.sex = sex; self.page = page; self.valuesFrom = valuesFrom }
+    /// Warum Messwerte aus Apple Health fehlen. `nil`: Sie sind geladen.
+    var gap: HealthGap?
+
+    public enum HealthGap: Sendable {
+        case notLoaded, noAccess
+        var sentence: String {
+            let reason = self == .notLoaded ? "Die Messwerte aus Apple Health ließen sich nicht laden." : "Für Messwerte aus Apple Health fehlt noch der Zugriff."
+            return reason + " Fehlende Werte heißen nicht, dass nichts gemessen oder eingetragen wurde. Nenne diesen Grund."
+        }
+    }
+
+    init(ageYears: Int?, sex: String?, page: ShownPage?, valuesFrom: Date?, gap: HealthGap? = nil) {
+        self.ageYears = ageYears; self.sex = sex; self.page = page; self.valuesFrom = valuesFrom; self.gap = gap
+    }
 }
 
 /// Was die Person mit einem Vorschlag gemacht hat. Fester Text je Aktion, nie der Inhalt.
@@ -46,8 +59,8 @@ struct ChatLog: Sendable {
         var results: [JSONValue] = [], texts: [JSONValue] = [], stand: Stand?, hints = 0
         var content: [JSONValue] { results + texts }
     }
-    /// Was das Modell zuletzt über den Tag erfahren hat: wann, und welche Werte die Übersicht da hatte.
-    private struct Stand: Sendable { let at: Date, values: JSONValue? }
+    /// Was das Modell zuletzt erfahren hat: wann, und was es da lesen konnte.
+    private struct Stand: Sendable { let at: Date, reading: ChatReading }
     private(set) var wire: [JSONValue] = []
     private(set) var revision: String?
     private var draft = Draft(), hints: [AppHint] = []
@@ -68,7 +81,7 @@ struct ChatLog: Sendable {
         if wire.isEmpty {
             draft = Draft()
             texts = ChatOpening.texts(facts, in: context)
-            draft.stand = Stand(at: context.now, values: ChatOpening.values(context))
+            draft.stand = Stand(at: context.now, reading: ChatReading(facts, context))
         } else {
             draft.stand = nil
             texts = newStand(facts, context)
@@ -82,7 +95,7 @@ struct ChatLog: Sendable {
 
     /// Vor einem neuen Versuch: Hat sich seit der offenen Frage etwas geändert, gehen die neuen Werte mit. Sonst bleibt alles gleich.
     mutating func renew(facts: ChatFacts, in context: ReadContext) {
-        guard !draft.content.isEmpty, hasChanged(since: draft.stand ?? stand, context) else { return }
+        guard !draft.content.isEmpty, hasChanged(since: draft.stand ?? stand, facts, context) else { return }
         if let question = draft.question { ask(question, facts: facts, in: context) }
         else { draft.texts = newStand(facts, context).map { ["type": "text", "text": .string($0)] } }
     }
@@ -90,15 +103,13 @@ struct ChatLog: Sendable {
     /// Ein Satz zum Stand, wenn der letzte zu alt ist oder jemand inzwischen etwas eingetragen hat. Die Übersicht vom Anfang gilt dann nicht mehr.
     private mutating func newStand(_ facts: ChatFacts, _ context: ReadContext) -> [String] {
         let isLongAgo = stand.map { context.now.timeIntervalSince($0.at) > Self.longestPause } ?? true
-        guard isLongAgo || hasChanged(since: stand, context) else { return [] }
-        let isSameDay = stand.map { DayKey($0.at, calendar: context.calendar) == context.today } ?? false, values = ChatOpening.values(context)
-        draft.stand = Stand(at: context.now, values: values)
-        return [ChatOpening.stamp(facts, in: context, hasChanged: isSameDay && stand?.values != values)]
+        guard isLongAgo || hasChanged(since: stand, facts, context) else { return [] }
+        let reading = ChatReading(facts, context)
+        draft.stand = Stand(at: context.now, reading: reading)
+        // Ohne vorigen Stand (nach einer abgelehnten Frage) weiß niemand, was noch gilt.
+        return [ChatOpening.stamp(facts, in: context, hasChanged: stand?.reading.isOutdated(by: reading) ?? true)]
     }
-    private func hasChanged(since old: Stand?, _ context: ReadContext) -> Bool {
-        guard let old else { return true }
-        return DayKey(old.at, calendar: context.calendar) != context.today || old.values != ChatOpening.values(context)
-    }
+    private func hasChanged(since old: Stand?, _ facts: ChatFacts, _ context: ReadContext) -> Bool { old?.reading != ChatReading(facts, context) }
 
     mutating func note(_ hint: AppHint) { hints.append(hint) }
 

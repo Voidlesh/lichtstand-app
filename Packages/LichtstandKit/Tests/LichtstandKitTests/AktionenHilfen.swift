@@ -148,7 +148,8 @@ final class FakeApp: ActionHost, ChatHost {
     }
     /// Immer gleich, damit zwei Gespräche mit denselben Aufrufen dieselben Kennungen ergeben.
     let chatID = UUID(uuidString: "10000000-0000-4000-8000-000000000001")!
-    var chatFacts: ChatFacts { ChatFacts(world.own, page: .sleep, valuesFrom: world.now.addingTimeInterval(-1080)) }
+    var gap: ChatFacts.HealthGap?
+    var chatFacts: ChatFacts { ChatFacts(world.own, page: .sleep, valuesFrom: world.now.addingTimeInterval(-1080), gap: gap) }
     /// Wie in der App: erst einrechnen lassen, dann lesen.
     func readContext() async throws -> ReadContext {
         _ = try await recalculation.settled()
