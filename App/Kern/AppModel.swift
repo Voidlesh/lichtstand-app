@@ -128,7 +128,7 @@ final class AppModel {
                 guard accept(demo.input.records, for: ticket) else { return }
                 userData.show(sample: UserCollections(demo: demo), for: day)
             }
-            await compute()
+            await recalculation.calculateNow()
         } else if data.settings.onboardingDone {
             let needsAccess = await health.needsAuthorization()
             guard cache.isCurrent(ticket) else { return }
@@ -147,21 +147,21 @@ final class AppModel {
                 let loaded = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile)
                 guard accept(loaded, for: ticket) else { return }
                 takeCycle(cycleValues, for: cycleTicket)
-                await compute()
+                await recalculation.calculateNow()
             } catch {
                 // Die eigenen Einträge sind trotzdem da. Ohne sie stünde „Heute noch nichts“, und man trüge alles doppelt ein.
                 if phase == .loading {
                     var counted: [LocalValue]
-                    repeat { counted = data.localValues; await compute() } while counted != data.localValues      // kam beim Rechnen etwas dazu?
+                    repeat { counted = data.localValues; await recalculation.calculateNow() } while counted != data.localValues      // kam beim Rechnen etwas dazu?
                 }
                 guard cache.isCurrent(ticket) else { return }
-                phase = .failed(error.localizedDescription); takeCycle(cycleValues, for: cycleTicket)
+                takeCycle(cycleValues, for: cycleTicket); finishLoading(.failed(error.localizedDescription))
                 if cache.loaded == nil { SnapshotPublisher.clearSample() }
                 return
             }
         }
         guard cache.isCurrent(ticket) else { return }
-        lastRefresh = Date(); phase = .ready
+        lastRefresh = Date(); finishLoading(.ready)
         await Reminders.reschedule(settings: data.settings, today: today)
     }
 
@@ -226,15 +226,15 @@ final class AppModel {
                                   maxHeartRate: HeartZones.maxHeartRate(profile: done.input.profile, workouts: allWorkouts, on: done.now))
     }
 
-    private func compute() async { recalculation.request(); _ = await recalculation.settled() }
-
-    /// Wartet, bis alles Eingetragene in den Berichten steckt. Ohne diesen Beleg liest der Assistent keine Werte.
-    func settled() async -> Settled { await recalculation.settled() }
-    /// Beleg ohne zu warten, `nil`, solange noch gerechnet wird.
+    /// Wartet, bis geladen ist und alles Eingetragene in den Berichten steckt. Ohne diesen Beleg liest der Assistent keine Werte.
+    func settled() async throws -> Settled { try await recalculation.settled() }
+    /// Beleg ohne zu warten, `nil`, solange noch geladen oder gerechnet wird.
     var settledNow: Settled? { recalculation.settledNow }
 
-    /// Vor dem ersten Laden fehlen die Messwerte. Dann rechnet erst das Laden, sonst sähen Widgets kurz leere Werte.
-    func recalculate() { if phase != .loading { recalculation.request() } }
+    func recalculate() { recalculation.request() }
+
+    /// Jedes Ende des Ladens geht hier durch, sonst wartete `settled()` für immer.
+    private func finishLoading(_ result: Phase) { phase = result; recalculation.finishLoading() }
 
     /// Einziger Weg, eigene Daten zu ändern: ändern, sichern, neu rechnen.
     func update<Value>(_ path: WritableKeyPath<UserCollections, Value>, recompute: Bool = true, _ change: (inout Value) -> Void) {
@@ -412,6 +412,7 @@ final class AppModel {
     func finishOnboarding(profile: UserProfile, demo: Bool, weather: Bool) async {
         update(\.profile, recompute: false) { $0 = profile }
         update(\.settings, recompute: false) { $0.onboardingDone = true; $0.demoMode = demo; $0.weatherEnabled = weather }
+        recalculation.discard()      // bis zum Ende des ersten Ladens gibt es keinen Beleg
         if demo { phase = .loading }
         await refresh()
     }
@@ -424,12 +425,12 @@ final class AppModel {
     }
     func eraseAll() async {
         let before = userData
-        userData = UserData(); forgetValues(); needsHealthAccess = false; phase = .ready
+        userData = UserData(); forgetValues(); needsHealthAccess = false; finishLoading(.ready)
         observeHealth()      // ohne die Zyklusdaten weiter beobachten
         saveNumber += 1
         do { try await store.erase(number: saveNumber); WeatherService.shared.stop() }
         catch {
-            userData = before; save()
+            userData = before; save(); recalculation.discard()
             await refresh()
             notice = "Löschen fehlgeschlagen: \(error.localizedDescription)"
         }

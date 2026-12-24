@@ -23,17 +23,17 @@ struct KanarienView: View {
     @State private var result = "läuft"
 
     var body: some View {
-        Text("Kanarie: \(result)").padding().task(id: model.phase == .ready) { await check() }
+        Text("Kanarie: \(result)").padding().task(id: model.phase == .ready) { try? await check() }
     }
 
-    private func check() async {
+    private func check() async throws {
         guard model.phase == .ready, model.today != nil else { return }
         // Zwei Anläufe: Springt zwischen den Texten die Minute, ändert sich ein Wert auch ohne Leck.
         for _ in 0..<2 {
             for probe in Self.probes { probe.clear(model) }
-            let clean = texts(await recompute())
+            let clean = texts(try await recompute())
             for probe in Self.probes where !probe.fill(model) { result = "ohne Daten"; return }
-            let settled = await recompute()
+            let settled = try await recompute()
             guard Self.probes.allSatisfy({ $0.arrived(model) }) else { result = "ohne Daten"; return }
             let marked = texts(settled)
             let found = Self.probes.flatMap { $0.words }.filter { word in marked.contains { $0.localizedCaseInsensitiveContains(word) } }
@@ -43,10 +43,10 @@ struct KanarienView: View {
     }
 
     /// Auch Berechnetes muss die neuen Werte gesehen haben, sonst bliebe ein Weg über `model.output` unbemerkt.
-    private func recompute() async -> Settled {
+    private func recompute() async throws -> Settled {
         while model.isRefreshing { try? await Task.sleep(for: .milliseconds(50)) }
         await model.refresh()
-        return await model.settled()
+        return try await model.settled()
     }
 
     /// Alles aus der App, was an ein Sprachmodell geht: auf dem Gerät Regeln und Werte, bei Claude die ganze Anfrage

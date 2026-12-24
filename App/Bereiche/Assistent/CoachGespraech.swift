@@ -125,9 +125,9 @@ final class CoachGespraech {
         messages.append(reply)
         let id = reply.id
         task = Task { [weak self] in
-            let settled = await model.settled()
+            let settled = try? await model.settled()      // „Stopp“ bricht auch das Warten ab
             guard let self else { return }
-            guard !Task.isCancelled else { finish(id, state: .stopped, failure: nil); return }
+            guard let settled, !Task.isCancelled else { finish(id, state: .stopped, failure: nil); return }
             if let index = messages.firstIndex(where: { $0.id == id }) { fill(&messages[index], settled) }
         }
     }
@@ -141,8 +141,7 @@ final class CoachGespraech {
         messages.append(reply)
         task = Task { [weak self] in
             do {
-                let settled = await model.settled()
-                try Task.checkCancellation()
+                let settled = try await model.settled()
                 let values = self?.context ?? CoachKontext.text(model.coachValues(settled), size: settings.coach == .onDevice ? .short : .full)
                 self?.context = values
                 let show: (String) -> Void = { text in self?.show(text, in: reply.id) }
