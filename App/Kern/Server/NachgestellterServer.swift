@@ -197,10 +197,13 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         for spec in ActionCatalog.all where spec.kind == .read && spec.channels.contains(.assistant) {
             var hasPeriod = false
             if case .object(let fields) = spec.schema { hasPeriod = fields.contains { $0.name == "from" } }
-            calls += hasPeriod ? [(spec.id, period(31)), (spec.id, period(ActionLimits.longestPeriod))] : [(spec.id, [:])]
+            let inputs: [JSONValue] = hasPeriod ? [period(31), period(ActionLimits.longestPeriod)] : [[:]]
+            for input in inputs { calls.append((spec.id, input)) }
         }
         calls += (Self.calls(.mahlzeit) ?? []) + (Self.calls(.plan) ?? [])
-        calls += [("get_sleep", period(ActionLimits.longestPeriod + 1)), ("change_plan", ["plan_id": "00000000", "edits": [["type": "add_week"]]])]
+        let unknownPlan: JSONValue = ["plan_id": "00000000", "edits": [["type": "add_week"]]]
+        calls.append(("get_sleep", period(ActionLimits.longestPeriod + 1)))
+        calls.append(("change_plan", unknownPlan))
         return Strom.answer(calls.enumerated().map { Strom.tool($0, "t\($0)", $1.0, $1.1) }, "tool_use").joined()
     }()
     static let short = Strom.answer([Strom.text(0, "Antwort")], "end_turn").joined()
