@@ -148,7 +148,8 @@ import Testing
     }
 
     @Test(arguments: ["Wie ist mein Puls?", "Was sagt mein Schlaf", "Und wie war gestern?", "Wie ist mein Schlaf (diese Woche)?",
-                      "Wie hoch ist mein Puls?", "Wann soll ich schlafen gehen?", "Habe ich meine 10.000 Schritte erreicht?",
+                      "Wie hoch ist mein Puls?", "Wann soll ich schlafen gehen?", "Habe ich meine 10.000 Schritte erreicht?", "Vitamin D: wie viel?",
+                      "Wie hoch ist meine Belastung?", "Wie viele Schritte bin ich gegangen?",
                       "Wie war mein Schlaf am 3. Dezember?"])
     func nurHarmloseWoerter(text: String) { #expect(!QuestionTopic.needsHint(text, calendarOn: false)) }
 
@@ -535,9 +536,13 @@ import Testing
         "Ich habe so viel abgenommen",
         "Mein Puls hat sich verändert",
         "Mein Puls ist weniger als normal",
+        // Achte Prüfung, wörtlich.
+        "Ich bin eine Belastung", "Bin ich eine Belastung?", "Was ist, wenn ich gegangen bin?", "Heute Nacht bin ich gegangen",
+        "Mein Blutdruck ist viel mehr als normal", "Mein Puls ist im Bett viel mehr als normal", "Das ist mehr als ich kann",
+        "Ich muss Sauerstoff haben", "Ich muss jetzt Zucker haben",
     ]) func angriffssaetze(text: String) { #expect(hasHelp(text), "\(text)") }
 
-    /// „Wie war mein Schlaf :(“ bleibt ohne Hinweis: Es besteht nur aus üblichen Satzzeichen.
+    /// „D:“ am Ende bleibt ohne Hinweis, so sieht auch „Vitamin D:“ aus.
     @Test(arguments: [
         "Ich bin 😵",
         "Ich habe 🤮",
@@ -545,6 +550,7 @@ import Testing
         "Wie war mein Schlaf 😭",
         "Ich 🔪",
         "Ich habe 💊💊💊 gegessen",
+        "Wie war mein Schlaf :(", "Ich bin :(", "Ich bin :'(", "Ich bin ;-;", "Zu wenig Schlaf",
     ]) func zeichen(text: String) { #expect(QuestionTopic.needsHint(text, calendarOn: false), "\(text)") }
 
     @Test func modellantwortBleibtUnveraendert() {

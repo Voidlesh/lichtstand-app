@@ -30,6 +30,8 @@ public extension QuestionTopic {
         // Vor jedem Bereinigen: Ein Emoji oder anderes Zeichen darf nicht einfach verschwinden.
         let marks = ".,?!:;-–()\"„“'%/"
         if !text.allSatisfy({ $0.isLetter || $0.isNumber || $0.isWhitespace || marks.contains($0) }) { return true }
+        // Satzzeichen-Gesichter wie „:(“ und „;-;“. „22:30“ und „Vitamin D: wie viel?“ sind keine.
+        if text.range(of: "[:;](?![\\s0-9]|$)", options: .regularExpression) != nil { return true }
         var found = words(joiningDigits(text))
         if found.isEmpty || hasOwnValue(text) { return true }
         for phrase in harmlessPhrases.map(words) {
