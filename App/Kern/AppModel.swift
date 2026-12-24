@@ -179,12 +179,17 @@ final class AppModel {
             let cycleValues = await loadCycle()
             let cycleTicket = ticket
             do {
+                #if DEBUG
+                if Pruefansicht.failsLoading { throw HealthProblem.unavailable }
+                #endif
                 // Ohne Zugriff kommt ein leeres Ergebnis: Dann zählen nur die eigenen Einträge.
                 let loaded = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile)
                 guard accept(loaded, for: ticket) else { return }
                 takeCycle(cycleValues, for: cycleTicket)
                 await compute()
             } catch {
+                // Die eigenen Einträge sind trotzdem da. Ohne sie stünde „Heute noch nichts“, und man trüge alles doppelt ein.
+                if phase == .loading { await compute(publishes: false) }
                 if cache.isCurrent(ticket) { phase = .failed(error.localizedDescription); takeCycle(cycleValues, for: cycleTicket) }
                 return
             }
@@ -210,7 +215,8 @@ final class AppModel {
         records = [:]; output = EngineOutput()
     }
 
-    private func compute() async {
+    /// `publishes: false`, wenn die Messwerte fehlen: Widgets und Uhr behalten dann den letzten vollständigen Stand.
+    private func compute(publishes: Bool = true) async {
         computeRun += 1
         let run = computeRun
         var merged = cache.records
@@ -235,6 +241,7 @@ final class AppModel {
         guard run == computeRun else { return }
         records = merged; output = result
         refreshCycle()
+        guard publishes else { return }
         let snapshot = Snapshot(output: result, day: .today, record: merged[.today], profile: input.profile, now: now, isDemo: isDemo)
         // Mit den Gewichten vom letzten Mal, sonst müsste man sie auf der Uhr jedes Mal neu eindrehen.
         let routines = data.routines.map { StrengthMath.filled($0, from: input.strength) }

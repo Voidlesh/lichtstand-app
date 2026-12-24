@@ -67,7 +67,14 @@ struct Bediener {
     }
 
     func expect(_ text: String, timeout: TimeInterval = 8, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(element(text).waitForExistence(timeout: timeout), "„\(text)“ erscheint nicht", file: file, line: line)
+        guard !element(text).waitForExistence(timeout: timeout) else { return }
+        // Das Bild zeigt, was stattdessen da war.
+        XCTContext.runActivity(named: "Bild zum Fehler") { step in
+            let picture = XCTAttachment(screenshot: app.screenshot())
+            picture.name = "fehler-zeile-\(line)"; picture.lifetime = .keepAlways
+            step.add(picture)
+        }
+        XCTFail("„\(text)“ erscheint nicht", file: file, line: line)
     }
 
     /// Eigene Knöpfe, die kleiner als 44 × 44 Punkt sind. Bedienelemente von iOS legen ihre Trefferfläche selbst fest.

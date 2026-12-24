@@ -195,10 +195,10 @@ enum ShortID {
     }
     static func find(_ text: String, among all: [UUID], what: String) throws -> UUID {
         let wanted = text.lowercased()
-        guard wanted.count >= 8 else { throw ActionFailure.invalid("Kennung \(text): mindestens 8 Zeichen angeben.") }
+        guard wanted.count >= 8 else { throw ActionFailure.invalid(.init("Kennung \(text): mindestens 8 Zeichen angeben.", user: "Das ließ sich nicht zuordnen.")) }
         let hits = Set(all.filter { $0.uuidString.lowercased().hasPrefix(wanted) })
-        guard hits.count <= 1 else { throw ActionFailure.invalid("Kennung \(text) ist mehrdeutig. Gib die ganze Kennung an.") }
-        guard let hit = hits.first else { throw ActionFailure.notFound("\(what) mit der Kennung \(text) gibt es nicht.") }
+        guard hits.count <= 1 else { throw ActionFailure.invalid(.init("Kennung \(text) ist mehrdeutig. Gib die ganze Kennung an.", user: "Das ließ sich nicht zuordnen.")) }
+        guard let hit = hits.first else { throw ActionFailure.notFound(.init("\(what) mit der Kennung \(text) gibt es nicht.", user: "Das gibt es nicht mehr.")) }
         return hit
     }
 }

@@ -240,8 +240,8 @@ import Testing
         world.own.tags[world.own.tags.count - 1].name = "Periode"
         #expect(!world.get("get_journal", period(3), .mcp).string.contains("custom-aaaa"))
         let write = ActionEngine.plan("set_journal_entry", ["tag_id": "custom-aaaaaaaa-0000-4000-8000-000000000000", "date": .string(lastDay.description), "value": 1], channel: .assistant, in: world.edit())
-        guard case .notFound(let text) = write.failure else { Issue.record("Schreiben auf Verborgenes"); return }
-        #expect(!text.contains("Periode"))
+        guard case .notFound(let reason) = write.failure else { Issue.record("Schreiben auf Verborgenes"); return }
+        #expect(!reason.model.contains("Periode") && !reason.user.contains("Periode"))
         // Auch ein umbenannter mitgelieferter Eintrag.
         world.own.tags[0].name = "Zyklus"
         #expect(!world.get("get_journal", period(3), .mcp).string.contains("\"\(world.own.tags[0].id)\""))

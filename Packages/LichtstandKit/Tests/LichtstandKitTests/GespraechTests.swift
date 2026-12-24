@@ -201,6 +201,17 @@ enum Script {
         }
     }
 
+    /// Wird ein Eintrag abgelehnt, liest Claude Feldnamen und Grenzen, ein Mensch den Satz ohne sie.
+    @Test func ablehnungInZweiFassungen() async throws {
+        let (engine, server, app) = engine([Script.calls([("t1", "log_drink", #"{"kind":"water","amount":300,"date":"2099-01-01"}"#)]), Script.says("Das liegt in der Zukunft.")])
+        let reply = await engine.ask(try question("Trag für 2099 Wasser ein"), model: .standard) { _ in }
+        #expect(reply.state == .done && reply.effects(in: app.changes).isEmpty && app.drinks.isEmpty)
+        let sent = server.bodies.last?.string ?? "", human = "Der Tag liegt in der Zukunft."
+        #expect(sent.contains("Feld date liegt in der Zukunft") && !sent.contains(human), "\(sent)")
+        guard case .failed(let shown, let failure) = await app.actions.run("log_drink", ["kind": "water", "amount": 300, "date": "2099-01-01"], from: .rules) else { Issue.record("nicht abgelehnt"); return }
+        #expect(shown == human && failure.reply.string.contains("Feld date"))
+    }
+
     // MARK: Neues Gespräch
 
     /// Eingetragen, dann endet das Gespräch: Die Frage kommt nicht zurück ins Feld, sonst stünde das Wasser doppelt da.

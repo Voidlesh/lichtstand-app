@@ -61,7 +61,7 @@ struct ChatTools {
 
     private func change(_ call: ToolCall) async -> Result {
         // Wer abbricht, will nichts Weiteres eingetragen haben. Das Modell braucht trotzdem zu jedem Aufruf eine Antwort.
-        guard !Task.isCancelled else { return Result(reply: OutgoingReply(ActionFailure.conflict("Abgebrochen, bevor es ausgeführt wurde.").reply, isError: true).block(for: call), shown: nil) }
+        guard !Task.isCancelled else { return Result(reply: OutgoingReply(ActionFailure.conflict(.both("Abgebrochen, bevor es ausgeführt wurde.")).reply, isError: true).block(for: call), shown: nil) }
         switch await runner.run(call.name, call.input, from: .assistant, callID: Stable.id(host.chatID, call.id)) {
         case .done(let record), .waiting(let record): return Result(reply: OutgoingReply(record.reply ?? ActionFailure.notSaved.reply, isError: record.reply == nil).block(for: call), shown: .change(record.id))
         case .failed(_, let failure): return Result(reply: OutgoingReply(failure.reply, isError: true).block(for: call), shown: nil)

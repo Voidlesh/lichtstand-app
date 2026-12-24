@@ -52,7 +52,7 @@ final class AktionenTests: XCTestCase {
         }
     }
 
-    /// Hier kommt der Hinweis erst nach der Ablehnung dazu.
+    /// Zu viel auf einmal: Die Ablehnung ist für Menschen geschrieben, und der Hinweis steht darüber.
     func testHinweisBeiAblehnung() {
         for (prefix, options) in [("", []), ("gross-", Self.large)] {
             let user = Bediener("assistent", options: options)
@@ -86,11 +86,13 @@ final class AktionenTests: XCTestCase {
     }
 
     func testCoachTraegtEin() {
-        let user = Bediener("assistent")
+        let user = Bediener("assistent", options: ["-rollzaehler"])
         write("300 ml Wasser", user)
         user.expect("300 ml Wasser eingetragen", timeout: 15); user.settle()
+        checkScrolling(user, "nach dem Senden")
         user.photograph("aktionen-coach", in: self)
         undoButton(user).tap()
+        checkScrolling(user, "nach Rückgängig")
         user.expect("Zurückgenommen"); user.settle()
         XCTAssertFalse(undoButton(user).exists, "Nach dem Zurücknehmen bleibt der Knopf stehen")
         user.photograph("aktionen-coach-zurueck", in: self)
@@ -130,6 +132,19 @@ final class AktionenTests: XCTestCase {
         user.open(tab: "Eintragen"); user.expect("Heute 250 ml", timeout: 20)
     }
 
+    /// Meldet Apple Health beim Start einen Fehler, stehen die eigenen Einträge trotzdem da.
+    func testEigeneWerteTrotzLadefehler() {
+        var user = Bediener()
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.open(tab: "Eintragen"); user.tap("250 ml"); user.expect("Heute 250 ml"); user.tap("Fertig"); user.settle()
+        user.app.terminate()
+        user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-ladefehler"])
+        user.expect("Laden hat nicht geklappt", timeout: 20); user.settle()
+        user.photograph("ladefehler-uebersicht", in: self)
+        user.open(tab: "Eintragen"); user.expect("Heute 250 ml", timeout: 20); user.settle()
+        user.photograph("ladefehler-eintragen", in: self)
+    }
+
     /// Eine Planänderung wartet, die strittige Zeile ist abgewählt. Nach dem Übernehmen lässt sie sich zurücknehmen.
     func testVorschlagUebernehmenUndZuruecknehmen() {
         let user = Bediener("aenderungenVoll")
@@ -149,6 +164,16 @@ final class AktionenTests: XCTestCase {
     }
 
     // MARK: Hilfen
+
+    /// Das Gespräch muss zur Ruhe kommen. Der Bericht steht auch bei Erfolg im Protokoll.
+    private func checkScrolling(_ user: Bediener, _ moment: String) {
+        let counter = user.app.descendants(matching: .any)["rollzaehler"]
+        XCTAssertTrue(counter.waitForExistence(timeout: 8), "Der Rollzähler fehlt")
+        let report = counter.label
+        XCTContext.runActivity(named: "Rollen \(moment): \(report)") { _ in }
+        let count = report.split(separator: " ").first.flatMap { Int($0) } ?? .max
+        XCTAssertTrue((1...10).contains(count), "Das Gespräch rollt \(moment) nicht zur Ruhe: \(report)")
+    }
 
     private func undoButton(_ user: Bediener) -> XCUIElement {
         user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Rückgängig")).firstMatch

@@ -72,7 +72,7 @@ import Testing
 
     @Test func fehlerPassenZurForm() throws {
         let long = String(repeating: "lang ", count: 400)
-        for failure in [ActionFailure.unknown, .invalid(long), .invalid(" \n"), .notShared, .notFound(long), .conflict("x\ny"), .tooOld, .broken] {
+        for failure in [ActionFailure.unknown, .invalid(.both(long)), .invalid(.both(" \n")), .notShared, .notFound(.both(long)), .conflict(.both("x\ny")), .tooOld, .broken] {
             try ActionFailure.form.check(failure.reply)
         }
     }

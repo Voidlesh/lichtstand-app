@@ -34,6 +34,9 @@ struct AssistentView: View {
         NavigationStack {
             content
                 .safeAreaInset(edge: .bottom, spacing: 0) { input }
+                #if DEBUG
+                .overlay(alignment: .topLeading) { RollZaehlerAnzeige() }
+                #endif
                 .pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { barItems }
@@ -169,6 +172,9 @@ struct AssistentView: View {
             // Solange sich Höhe oder Messwerte ändern, etwa weil die Tastatur noch geht, wird neu entschieden.
             .task(id: layout) {
                 guard settledTurn != turn else { return }
+                #if DEBUG
+                RollZaehler.shared.note(turn: turn, layout: layout)
+                #endif
                 try? await Task.sleep(for: .milliseconds(100))
                 // Wer in dieser Zeit selbst rollt, wird nicht mehr bewegt.
                 guard !Task.isCancelled, settledTurn != turn, let target = scrollTarget else { return }

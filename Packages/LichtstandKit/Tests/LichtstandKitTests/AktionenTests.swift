@@ -45,10 +45,10 @@ import Testing
             }
             #expect(run(good) == nil, "\(spec.id): \(String(describing: run(good)))")
             guard case .invalid(let extra) = run(good.with("fremd", 1)) else { Issue.record("\(spec.id) nimmt ein unbekanntes Feld"); continue }
-            #expect(extra.contains("fremd"))
+            #expect(extra.model.contains("fremd"))
             for field in spec.schema.fields {
-                guard case .invalid(let text) = run(good.with(field.name, ["falsch": true])) else { Issue.record("\(spec.id).\(field.name) nimmt einen falschen Typ"); continue }
-                #expect(text.contains(field.name), "\(spec.id): \(text)")
+                guard case .invalid(let reason) = run(good.with(field.name, ["falsch": true])) else { Issue.record("\(spec.id).\(field.name) nimmt einen falschen Typ"); continue }
+                #expect(reason.model.contains(field.name), "\(spec.id): \(reason.model)")
                 if field.isRequired { #expect(run(good.with(field.name, nil)) != nil, "\(spec.id).\(field.name) darf fehlen") }
             }
             #expect(run(.string("Text")) != nil)
@@ -297,7 +297,15 @@ import Testing
                      "nicht 300 ml Wasser", "300 Wasser", "300 ml", "Wasser", "300 ml Wasser und Schwindel", "1,2,3 l Wasser", ""] {
             #expect(DrinkSentence.arguments(text) == nil, "\(text)")
         }
-        #expect(plan("log_drink", DrinkSentence.arguments("5 l Wasser")!).isInvalid)
+    }
+
+    /// Bei zu viel oder zu wenig nennt der Satz die Grenze des Getränks, nicht die der Form.
+    @Test func getraenkZuVielFuerMenschen() {
+        let water = "Auf einmal gehen 10 bis 3000 ml Wasser.", caffeine = "Auf einmal gehen 1 bis 600 mg Koffein."
+        for (text, answer) in [("9000 ml Wasser", water), ("5 l Wasser", water), ("5 ml Wasser", water), ("0 ml Wasser", water), ("900 mg Koffein", caffeine), ("5000 mg Koffein", caffeine),
+                               ("3000 ml Wasser", nil), ("10 ml Wasser", nil), ("600 mg Koffein", nil)] as [(String, String?)] {
+            #expect(plan("log_drink", DrinkSentence.arguments(text) ?? [:]).failure?.userText == answer, "\(text)")
+        }
     }
 
     /// Ein Getränk wird nie eingetragen, wenn im Satz noch etwas anderes steht, egal an welcher Stelle.

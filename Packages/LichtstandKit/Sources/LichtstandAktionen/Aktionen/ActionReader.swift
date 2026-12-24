@@ -44,13 +44,13 @@ public enum ActionReader {
 
     private static func period(_ arguments: JSONValue, _ context: ReadContext) throws -> Period {
         guard let from = arguments["from"]?.text.flatMap(DayKey.init(isoText:)), let to = arguments["to"]?.text.flatMap(DayKey.init(isoText:)) else {
-            throw ActionFailure.invalid("Felder from und to: erwartet ein Datum als JJJJ-MM-TT.")
+            throw ActionFailure.invalid(.init("Felder from und to: erwartet ein Datum als JJJJ-MM-TT.", user: "Der Zeitraum lässt sich nicht lesen."))
         }
-        guard from <= to else { throw ActionFailure.invalid("Feld from liegt nach to.") }
-        guard from <= context.today else { throw ActionFailure.invalid("Feld from liegt in der Zukunft, heute ist \(context.today).") }
+        guard from <= to else { throw ActionFailure.invalid(.init("Feld from liegt nach to.", user: "Der Zeitraum endet vor seinem Anfang.")) }
+        guard from <= context.today else { throw ActionFailure.invalid(.init("Feld from liegt in der Zukunft, heute ist \(context.today).", user: "Der Zeitraum liegt in der Zukunft.")) }
         // „Diese Woche“ endet am Sonntag: Kommende Tage haben noch keine Werte.
         let period = Period(from: from, to: min(to, context.today))
-        guard period.count <= longestPeriod else { throw ActionFailure.invalid("Höchstens \(longestPeriod) Tage auf einmal, das sind \(period.count).") }
+        guard period.count <= longestPeriod else { throw ActionFailure.invalid(.both("Höchstens \(longestPeriod) Tage auf einmal, das sind \(period.count).")) }
         return period
     }
 
@@ -138,7 +138,7 @@ public enum ActionReader {
     }
     private static func strength(_ arguments: JSONValue, _ context: ReadContext) throws -> JSONValue {
         guard let id = arguments["exercise_id"]?.text else { return .object(strengthSummary(context)) }
-        guard context.exercise(id) != nil else { throw ActionFailure.notFound("Die Übung \(id) gibt es nicht. Suche sie mit search_exercises.") }
+        guard context.exercise(id) != nil else { throw ActionFailure.notFound(.init("Die Übung \(id) gibt es nicht. Suche sie mit search_exercises.", user: "Diese Übung gibt es nicht.")) }
         let row = lift(id, context)
         return ["exercises": .array(row.progress.lastSets.isEmpty ? [] : [Tables.lift.object(row)])]
     }
