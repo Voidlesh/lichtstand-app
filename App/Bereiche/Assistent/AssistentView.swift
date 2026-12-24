@@ -27,6 +27,8 @@ struct AssistentView: View {
     private static let failureID = UUID()
     /// Zählt mit, wie oft in dieser Runde gerollt wurde und ob sie zur Ruhe gekommen ist.
     @State private var scrolling = ChatScroll.Round()
+    /// Das Gespräch steht ganz oben.
+    @State private var isAtTop = true
 
     init() {}
 
@@ -183,7 +185,14 @@ struct AssistentView: View {
             .scrollDismissesKeyboard(.interactively)
             // Höhe ohne Kopfleiste, Eingabe und Tastatur.
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, visibleHeight) { visibleHeight = new } }
-            .onScrollPhaseChange { _, phase in if phase == .interacting { scrolling.settle(turn) } }
+            .onAppear { isAtTop = true }
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top < 1 } action: { isAtTop = $1 }
+            .onScrollPhaseChange { _, phase in
+                #if DEBUG
+                RollZaehler.shared.moved(to: phase)
+                #endif
+                if phase == .interacting { scrolling.settle(turn) }
+            }
             // Solange sich Höhe oder Messwerte ändern, etwa weil die Tastatur noch geht, wird neu entschieden.
             .task(id: layout) {
                 #if DEBUG
@@ -192,10 +201,15 @@ struct AssistentView: View {
                 guard scrolling.isOpen(turn) else { return }
                 try? await Task.sleep(for: .milliseconds(100))
                 guard !Task.isCancelled, let target = scrollTarget, scrolling.roll(turn) else { return }
+                let move = target.place.move(isFirstQuestion: lastQuestion?.id == talk.messages.first?.id, isAtTop: isAtTop)
                 #if DEBUG
-                RollZaehler.shared.rolled = scrolling.count
+                if move != .stay { RollZaehler.shared.roll("\(move) \(target.place)") }
                 #endif
-                withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(target, anchor: .top) }
+                switch move {
+                case .stay: break
+                case .jump: reader.scrollTo(target.id, anchor: .top)
+                case .glide: withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(target.id, anchor: .top) }
+                }
                 try? await Task.sleep(for: .seconds(1))
                 if !Task.isCancelled { scrolling.settle(turn) }
             }
@@ -224,15 +238,14 @@ struct AssistentView: View {
     }
 
     /// Die Frage. Passt die Hilfe darunter nicht mehr ganz hin, die Hilfe.
-    private var scrollTarget: UUID? {
+    private var scrollTarget: (place: ChatScroll, id: UUID)? {
         guard let question = lastQuestion else { return nil }
         let reply = talk.messages.last.flatMap { $0.role == .coach && !$0.calls.isEmpty ? $0 : nil }
         let failed = talk.failureNote != nil
         let help = failed ? failureHeight : reply.flatMap { heights[$0.id] }
-        switch ChatScroll.target(visible: Double(visibleHeight), question: Double(heights[question.id] ?? 0), help: help.map(Double.init), gaps: Double(Theme.Space.xl + Theme.Space.l)) {
-        case .question: return question.id
-        case .help: return failed ? Self.failureID : reply?.id
-        }
+        let place = ChatScroll.target(visible: Double(visibleHeight), question: Double(heights[question.id] ?? 0), help: help.map(Double.init), gaps: Double(Theme.Space.xl + Theme.Space.l))
+        let id = place == .question ? question.id : failed ? Self.failureID : reply?.id
+        return id.map { (place, $0) }
     }
 
     private var input: some View {
