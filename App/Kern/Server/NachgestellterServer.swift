@@ -11,6 +11,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     /// Fälle bis `offline` scheitern nur beim ersten Mal, damit „Nochmal versuchen“ etwas findet.
     enum Fall: String {
         case abgerissen, ueberlastet, zeitlimit, offline
+        /// `lang`: jede Antwort ist lang, für einen Verlauf zum Rollen.
+        case lang
         case text, werkzeug, eintragen, mahlzeit, plan, aenderung, routine
         case ablehnung, abgeschnitten, schema, kontingent, pause, veraltet, zulang, eintragZulang, verlauf, abgelaufen, gesperrt, haengt
         case loeschenOffline, falscherCode, eintragSchema, eintragAbgerissen, keinEssen
@@ -132,7 +134,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             if isMeal { await stream(Strom.answer([Strom.text(0, Self.meal.json)], "end_turn")); return }
             if results.isEmpty, messages.count < 3, fall != .eintragZulang || number == 1, let calls = Self.calls(fall) { await stream(Strom.answer([Strom.thinking(0)] + calls.enumerated().map { Strom.tool($0 + 1, "t\($0)", $1.0, $1.1) }, "tool_use")); return }
             if fall == .aenderung, results.count == 1, messages.count == 3, let plan = Self.planChange(results[0]) { await stream(Strom.answer([Strom.tool(0, "p1", "change_plan", plan)], "tool_use")); return }
-            await stream(Strom.answer([Strom.thinking(0), Strom.text(1, messages.count > 3 && fall != .aenderung ? "Gern geschehen." : Self.closing(fall))], "end_turn"))
+            await stream(Strom.answer([Strom.thinking(0), Strom.text(1, messages.count > 3 && ![.aenderung, .lang].contains(fall) ? "Gern geschehen." : Self.closing(fall))], "end_turn"))
         }
     }
 
@@ -146,7 +148,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             func food(_ name: String, _ grams: Double, _ kcal: Double, _ protein: Double, _ carbs: Double, _ fat: Double) -> JSONValue {
                 ["name": .string(name), "grams": .number(grams), "kcal": .number(kcal), "protein": .number(protein), "carbs": .number(carbs), "fat": .number(fat)]
             }
-            return [("log_meal", ["items": [food("Haferbrei mit Beeren", 320, 110, 4.5, 16, 2.8), food("Naturjoghurt mit Honig", 150, 90, 4.8, 9, 3.6)], "slot": "breakfast"])]
+            return [("log_meal", ["items": [food("Haferbrei mit Beeren", 320, 110, 4.5, 16, 2.8), food("Naturjoghurt mit Honig", 150, 90, 4.8, 9, 3.6)], "slot": .string(TagebuchDatum.currentSlot().rawValue)])]
         case .plan:
             func unit(_ day: Double, _ title: String, _ kind: String, _ minutes: Double) -> JSONValue { ["weekday": .number(day), "title": .string(title), "kind": .string(kind), "minutes": .number(minutes)] }
             let week: JSONValue = ["repeat": [2, 3, 4], "units": [unit(2, "Lockerer Lauf", "running", 30), unit(4, "Intervalle, 6 × 2 Minuten", "running", 40), unit(7, "Langer Lauf", "running", 60)]]
@@ -176,8 +178,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
 
     private static func closing(_ fall: Fall) -> String {
         switch fall {
-        case .werkzeug: "Du hast in den letzten 14 Tagen **recht gleichmäßig** geschlafen. Zwei Dinge fallen auf:\n\n- An Tagen mit spätem Zubettgehen ist deine Erholung niedriger.\n- Dein Tiefschlaf ist stabil.\n\nGeh heute eine halbe Stunde früher ins Bett, dann holst du etwas auf."
-        case .eintragen: "Beides steht drin. Trink über den Nachmittag ruhig noch ein Glas."
+        case .werkzeug, .lang: "Du hast in den letzten 14 Tagen **recht gleichmäßig** geschlafen. Zwei Dinge fallen auf:\n\n- An Tagen mit spätem Zubettgehen ist deine Erholung niedriger.\n- Dein Tiefschlaf ist stabil.\n\nGeh heute eine halbe Stunde früher ins Bett, dann holst du etwas auf."
+        case .eintragen: "Beides steht drin. Trink ruhig noch ein Glas."
         case .mahlzeit: "Ich habe die Mengen geschätzt. Prüf sie kurz, dann trägst du die Mahlzeit ein."
         case .plan: "Der Plan steigert sich langsam und lässt dir zwischen den Läufen einen Tag Pause."
         case .aenderung: "So hast du nach dem Wochenende mehr Luft. Du kannst jede Zeile einzeln abwählen."

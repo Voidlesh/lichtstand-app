@@ -22,6 +22,7 @@
 | Jeder Block einer Anfrage an Claude steht in der Zustimmung | Typ `SharedWithClaude`, Test `zustimmungNenntJedenBlock` |
 | Wer für Assistent oder eigene KI Werte liest, wartet auf das Laden und auf alles bis dahin Eingetragene, auch mitten im Gespräch; eine Bestätigung wartet nicht auf die Berichte | Typ `Settled` (nur `Recalculation` stellt ihn aus), `ActionHost.recalculate()` ohne `async`, Tests `frageGleichNachDemEintrag`, `belegErstNachDemLaden`, `lesenGleichNachDemEintrag`, `eintragNebenDemGespraech`, `modellAufDemIPhoneBekommtNeueWerte` und `bestaetigungWartetNichtAufDasRechnen` |
 | Die 112 steht im Gespräch und beim Schätzen immer da, auch wenn die App im Satz nichts erkennt | `Notrufzeile` hängt an der Ansicht, nicht an einem Zustand, Test `testNotrufSteht`. Die Wortlisten in `Einnahme.swift` verstärken nur, weitere Wörter sind keine Pflicht |
+| Unter Uhrzeit und Kopfleiste des Gesprächs scheint nichts durch, auch beim Rollen | `unterLeisteAusblenden()` in `AssistentView`, Test `testLangerVerlauf` misst die Helligkeit im Bild |
 | Kein Text endet wegen der Silbentrennung mit „…“ | `ohneSilbentrennung()` in `RootView`, `umbruchwache()` an Gespräch, Einrichtung und Schätzen (`Bediener.photograph` schlägt an), Gegenprobe `testUmbruchwache` |
 | `Vertrag/` passt zum Code | Test `vertragIstGleichDemCode`, neu erzeugen mit `Scripts/vertrag.sh` |
 

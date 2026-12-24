@@ -145,14 +145,15 @@ public enum ActionEngine {
         switch tag.input {
         case .yesNo:
             guard value == 0 || value == 1 else { throw ActionFailure.invalid(.init("Feld value: „\(tag.name)“ erwartet 1 für ja oder 0 für nein.", user: "Bei „\(tag.name)“ geht nur Ja oder Nein.")) }
-            text = value == 1 ? "ja" : "nein"
+            text = value == 1 ? "mit „Ja“" : "mit „Nein“"
         case .scale:
             guard ActionLimits.scale.contains(value), value.rounded() == value else { throw ActionFailure.invalid(.init("Feld value: „\(tag.name)“ erwartet eine ganze Zahl von \(Format.range(ActionLimits.scale)).", user: "Bei „\(tag.name)“ gehen nur ganze Zahlen von \(Format.range(ActionLimits.scale)).")) }
             text = "\(Format.number(value)) von \(Format.number(ActionLimits.scale.upperBound))"
         case .amount(let unit, _): text = "\(Format.number(value)) \(unit)"
         }
         let after = JournalEntry(day: day, tagID: id, value: value, updated: context.now)
-        return result("\(tag.name)\(on): \(text) eingetragen", [.journal(day: day, tagID: id, before: before, after: after)], in: context)
+        // Ohne Doppelpunkt: „Stimmung: 4 von 5 eingetragen“ klänge, als wären vier von fünf Einträgen erledigt.
+        return result("\(tag.name) \(text)\(on) eingetragen", [.journal(day: day, tagID: id, before: before, after: after)], in: context)
     }
 
     private static func workout(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {

@@ -153,6 +153,11 @@ import Testing
         #expect(set("sauna", 1).failure == nil && set("sauna", 0).failure == nil && set("sauna", 2).isInvalid)
         #expect(set("alcohol", 0).failure == nil && set("alcohol", -1).isInvalid)
         #expect(set("illness", 1).failure == nil, "Eintragen darf der Assistent Beschwerden")
+        // „Stimmung: 4 von 5 eingetragen“ klänge, als wären vier von fünf Einträgen erledigt.
+        #expect((try? set("mood", 4).get())?.summary == "Stimmung 4 von 5 eingetragen")
+        #expect((try? set("sauna", 0).get())?.summary.hasSuffix(" mit „Nein“ eingetragen") == true)
+        let before = lastDay.adding(-1), earlier = plan("set_journal_entry", ["tag_id": "mood", "date": .string(before.description), "value": 2])
+        #expect((try? earlier.get())?.summary == "Stimmung 2 von 5 am \(before.day).\(before.month). eingetragen")
         guard case .notFound = set("custom-dddddddd-0000-4000-8000-000000000000", 1).failure, set("gibt-es-nicht", 1).isInvalid, case .notFound = set("mood", .null).failure else { Issue.record("falscher Fehler"); return }
     }
 

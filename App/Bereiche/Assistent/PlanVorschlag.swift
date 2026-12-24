@@ -20,7 +20,7 @@ struct PlanVorschlag: View {
             HStack(alignment: .top, spacing: Theme.Space.m) {
                 Aktionssymbol(record: record)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title(review, preview)).font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    Text.tidy(title(review, preview)).font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     Text("Vorschlag: \(record.authorName), \(TagebuchDatum.inSentence(DayKey(record.date))), \(Format.time(record.date)) Uhr").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -54,7 +54,7 @@ struct PlanVorschlag: View {
     /// Von jetzt, denn „gestern“ von vorgestern stimmt nicht mehr.
     private func title(_ review: PlanReview?, _ preview: Result<ActionOutcome, ActionFailure>) -> String {
         if let review { return "Plan „\(review.before.name)“ ändern" }
-        return ((try? preview.get())?.proposal ?? record.summary).tidyUnits
+        return (try? preview.get())?.proposal ?? record.summary
     }
 
     /// „3 Einheiten übernehmen“, die Zahl folgt den Haken.
@@ -81,7 +81,7 @@ struct PlanVorschlag: View {
                 Image(systemName: isOn ? "checkmark.circle.fill" : isBlocked ? "minus.circle" : "circle").font(.title3)
                     .foregroundStyle(isOn ? Theme.accent : Theme.textFaint)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(change.shown.replacingOccurrences(of: " →", with: "\u{00A0}→").replacingOccurrences(of: "Woche ", with: "Woche\u{00A0}")).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(change.shown.tidyUnits.replacingOccurrences(of: " →", with: "\u{00A0}→").replacingOccurrences(of: "Woche ", with: "Woche\u{00A0}")).accessibilityLabel(change.shown).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     if isBlocked { Text("Inzwischen von dir geändert. Deine Fassung bleibt.").font(.footnote.weight(.medium)).foregroundStyle(Theme.attention) }
                     else if isOn, let issue = change.issue { Text(issue.userText).font(.footnote).foregroundStyle(Theme.attention) }
                 }
@@ -161,15 +161,15 @@ private struct Planinhalt: View {
         let week = plan.weeks.indices.contains(shown) ? plan.weeks[shown] : []
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 2) {
-                if !plan.goal.isEmpty { Text(plan.goal).font(.subheadline).foregroundStyle(Theme.text) }
-                Text("\(TrainingText.count(plan.weeks.count, "Woche", "Wochen")) ab \(TrainingText.shortDay(plan.start))").font(.footnote).foregroundStyle(Theme.textSoft)
+                if !plan.goal.isEmpty { Text.tidy(plan.goal).font(.subheadline).foregroundStyle(Theme.text) }
+                Text.tidy("\(TrainingText.count(plan.weeks.count, "Woche", "Wochen")) ab \(TrainingText.shortDay(plan.start))").font(.footnote).foregroundStyle(Theme.textSoft)
             }
             if plan.weeks.count > 1 { weeks }
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                Text(TrainingText.week(shown, of: plan)).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
+                Text.tidy(TrainingText.week(shown, of: plan)).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
                 if week.isEmpty { Text("Ruhewoche ohne Einheiten").font(.subheadline).foregroundStyle(Theme.textSoft) }
                 ForEach(week.sorted { $0.weekday < $1.weekday }) { unit in
-                    TrainingZeile(symbol: unit.kind.trainingSymbol, title: unit.title, detail: detail(unit), color: unit.kind.trainingColor).accessibilityElement(children: .combine)
+                    TrainingZeile(symbol: unit.kind.trainingSymbol, title: unit.title.tidyUnits, detail: detail(unit).tidyUnits, color: unit.kind.trainingColor).accessibilityElement(children: .combine)
                 }
             }
         }
@@ -207,7 +207,7 @@ private struct Routineninhalt: View {
             ForEach(routine.blocks) { block in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(model.exercise(block.exerciseID)?.name ?? TrainingText.unknownExercise).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
-                    Text(detail(block)).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
+                    Text.tidy(detail(block)).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
                 }
                 .accessibilityElement(children: .combine)
             }

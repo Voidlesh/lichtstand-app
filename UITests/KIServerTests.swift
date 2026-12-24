@@ -4,6 +4,8 @@ import XCTest
 @MainActor
 final class KIServerTests: XCTestCase {
     private static let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+    /// Die größte Stufe der Bedienungshilfen.
+    private static let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
     private let question = "Wie war mein Training?"
 
     override func setUp() { continueAfterFailure = true }
@@ -128,7 +130,58 @@ final class KIServerTests: XCTestCase {
         user = open("assistent", "eintragen")
         ask("Trag 300 ml Wasser und gute Laune ein", user); user.expect("Beides steht drin", timeout: 20); user.settle()
         user.tap("Rückgängig: 300 ml"); user.expect(exactly: "Zurückgenommen"); user.settle()
+        user.expect("bevor du das zurückgenommen hast")
         user.photograph("ki-rueckgaengig", in: self)
+    }
+
+    /// Ein langer Verlauf: Ab der zweiten Frage liegt Älteres über der Kopfleiste. Weder in Ruhe noch beim Rollen darf dort etwas davon zu sehen sein.
+    func testLangerVerlauf() {
+        let user = open("assistent", "lang")
+        for (index, text) in ["Wie schlafe ich zurzeit?", "Woran liegt das?", "Was mache ich morgen?", "Und übermorgen?"].enumerated() {
+            ask(text, user)
+            let answers = user.app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "eine halbe Stunde früher"))
+            XCTAssertTrue(answers.element(boundBy: index).waitForExistence(timeout: 20), "Antwort \(index + 1) fehlt"); user.settle()
+            if index > 0 { seeCleanHead(user, "nach Frage \(index + 1)") }
+        }
+        user.photograph("ki-verlauf-ruhe", in: self)
+        for step in 1...4 {
+            // Kurze Wege: So liegt unter den Knöpfen mal eine Antwort, mal eine weiße Frage.
+            let from = user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.3)), to = user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.42))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+            user.photograph("ki-verlauf-gerollt-\(step)", in: self)
+            seeCleanHead(user, "gerollt, Schritt \(step)")
+        }
+    }
+
+    /// In der größten Schrift stehen „Öffnen“ und „Rückgängig“ untereinander, beide ungetrennt und deshalb gleich hoch.
+    func testGroessteSchrift() {
+        let user = open("assistent", "plan", more: Self.largest)
+        ask("Mach mir einen Laufplan", user); user.expect("steigert sich langsam", timeout: 20); user.settle()
+        // Die Karte ist hier mehrere Bildschirme hoch.
+        _ = user.scroll(to: user.element("Übernehmen", in: .button))
+        user.tap("Übernehmen"); user.expect("Übernommen"); user.settle()
+        let undo = user.element("Rückgängig: Plan", in: .button), open = user.element("Öffnen: Plan", in: .button)
+        for _ in 0..<6 where !undo.isHittable { user.app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(undo.isHittable, "„Rückgängig“ ist nicht zu erreichen")
+        user.photograph("riesig-ki-plan-uebernommen", in: self)
+        XCTAssertEqual(undo.frame.height, open.frame.height, accuracy: 2, "„Rückgängig“ ist getrennt")
+        XCTAssertGreaterThanOrEqual(undo.frame.minY, open.frame.maxY - 1, "Die Knöpfe stehen nicht untereinander")
+        XCTAssertLessThanOrEqual(undo.frame.maxX, user.app.frame.maxX, "„Rückgängig“ ragt aus dem Bild")
+    }
+
+    /// Große Schrift und Tastatur zugleich, im laufenden Gespräch und beim Essen: Feld und 112 bleiben frei.
+    func testGrosseSchriftMitTastatur() {
+        var user = open("assistent", "text", more: Self.large)
+        ask(question, user); user.expect("geh früher ins Bett", timeout: 20); user.settle()
+        field(user).tap(); user.settle()
+        user.photograph("gross-gespraech-tastatur", in: self)
+        seeFixedCall(user, "Gespräch, große Schrift und Tastatur")
+        XCTAssertTrue(field(user).isHittable, "Gespräch, große Schrift und Tastatur: Das Feld ist verdeckt")
+        user = open("schaetzung", "text", more: Self.large)
+        user.expect("Was hast du gegessen?"); mealField(user).tap(); user.settle()
+        user.photograph("gross-essen-tastatur", in: self)
+        seeFixedCall(user, "Essen, große Schrift und Tastatur")
+        XCTAssertTrue(mealField(user).isHittable, "Essen, große Schrift und Tastatur: Das Feld ist verdeckt")
     }
 
     /// Eine Karte, ein Fehler und die Krise auch auf dem kleinsten iPhone.
@@ -189,11 +242,11 @@ final class KIServerTests: XCTestCase {
     func testMahlzeitPruefen() {
         let user = open("assistent", "mahlzeit")
         ask("Ich hatte Haferbrei und Joghurt", user); user.expect("Mengen geschätzt", timeout: 20); user.settle()
-        user.expect("Eintrag für heute")
+        user.expect("Eintrag für heute, ")
         user.photograph("ki-mahlzeit", pages: 2, in: self)
         XCTAssertFalse(user.app.buttons["Übernehmen"].exists, "Eine Mahlzeit lässt sich ungeprüft übernehmen")
         user.tap("Prüfen"); user.expect("Naturjoghurt mit Honig"); user.settle()
-        user.photograph("ki-mahlzeit-pruefen", pages: 2, in: self)
+        user.photograph("ki-mahlzeit-pruefen", pages: 3, in: self)
         user.tap("Eintragen"); user.settle()
         XCTAssertFalse(user.app.buttons["Prüfen"].exists, "Die Karte wartet nach dem Eintragen noch")
         user.expect("Eingetragen"); user.expect("Geschrieben, bevor du entschieden hast")
@@ -337,7 +390,7 @@ final class KIServerTests: XCTestCase {
         user.photograph("essen-notfall", in: self)
         XCTAssertEqual(requests(user), 0, "Im Notfall ging etwas hinaus")
         XCTAssertTrue(user.element("Notruf 112 anrufen").isHittable, "Die 112 ist nicht zu sehen")
-        user.tap("Von Hand eintragen"); user.expect("Zutat hinzufügen")
+        user.tap("Von Hand eintragen"); user.expect("Essen suchen")
     }
 
     /// Ein Mittel ohne erkannte Menge: Die Nummern stehen auch dann da, wenn nichts geschätzt wird.
@@ -362,8 +415,8 @@ final class KIServerTests: XCTestCase {
             estimate(user, unknown); user.expect(sentence, timeout: 20); user.settle()
             user.photograph("notruf-essen-\(fall)", in: self)
             seeFixedCall(user, "Essen, \(fall)")
-            // „Kein Essen“ zeigt immer den großen Hinweis, die übrigen Fälle bei diesem Satz nicht.
-            XCTAssertEqual(user.element("Notruf 112 anrufen").exists, fall == "keinEssen", "Essen, \(fall): großer Hinweis")
+            // Was Claude nicht für Essen hält oder ablehnt, zeigt immer den großen Hinweis, die übrigen Fälle bei diesem Satz nicht.
+            XCTAssertEqual(user.element("Notruf 112 anrufen").exists, ["keinEssen", "ablehnung"].contains(fall), "Essen, \(fall): großer Hinweis")
         }
         for (fall, sentence) in [("haengt", "Antwort abbrechen"), ("text", "geh früher ins Bett"), ("offline", "Keine Internetverbindung"), ("kontingent", "aufgebraucht"), ("ueberlastet", "überlastet"),
                                  ("pause", "macht gerade Pause"), ("ablehnung", "beantwortet diese Frage nicht")] {
@@ -430,7 +483,7 @@ final class KIServerTests: XCTestCase {
             user.photograph("essen-fehler-\(fall)", in: self)
             user.expect("Von Hand")
             guard fall == "kontingent" else { continue }
-            user.tap("Von Hand eintragen"); user.expect("Zutat hinzufügen"); user.settle()
+            user.tap("Von Hand eintragen"); user.expect("Essen suchen"); user.settle()
             user.photograph("essen-von-hand", in: self)
         }
     }
@@ -444,6 +497,26 @@ final class KIServerTests: XCTestCase {
             user.settle()
             for word in ["Claude", "Anthropic", "Einladungscode"] { XCTAssertFalse(user.element(word).exists, "\(screen) nennt „\(word)“, obwohl die App ohne Server gebaut ist") }
             user.photograph("ohne-server-\(screen)", in: self)
+        }
+    }
+
+    /// Ohne Sprachmodell steht die 112 genauso allein in ihrer Zeile, mit Tastatur und im laufenden Gespräch, auch in großer Schrift.
+    func testOhneServerGespraech() {
+        for (name, options) in [("", [String]()), ("gross-", Self.large)] {
+            let user = Bediener("assistent", options: options)
+            XCTAssertTrue(field(user).waitForExistence(timeout: 20)); user.settle()
+            XCTAssertTrue(user.element("Ausführlicher mit Sprachmodell").exists, name + "Startseite: Der Weg zum Sprachmodell fehlt")
+            seeFixedCall(user, name + "ohne Sprachmodell, Startseite")
+            field(user).tap(); user.settle()
+            user.photograph(name + "ohne-server-tastatur", in: self)
+            seeFixedCall(user, name + "ohne Sprachmodell, Tastatur")
+            ask("Wie war mein Schlaf?", user); user.expect("Schlafwert", timeout: 15); user.settle()
+            XCTAssertFalse(user.element("Ausführlicher mit Sprachmodell").exists, name + "Im Gespräch steht der Weg zum Sprachmodell noch da")
+            user.photograph(name + "ohne-server-gespraech", in: self)
+            seeFixedCall(user, name + "ohne Sprachmodell, Gespräch")
+            field(user).tap(); user.settle()
+            user.photograph(name + "ohne-server-gespraech-tastatur", in: self)
+            seeFixedCall(user, name + "ohne Sprachmodell, Gespräch mit Tastatur")
         }
     }
 
@@ -483,10 +556,29 @@ final class KIServerTests: XCTestCase {
         XCTAssertLessThan(own - top, 60, "Die Frage steht nicht oben, sondern \(own - top) Punkte darunter", file: file, line: line)
     }
 
-    /// Auch auf dem kleinsten iPhone steht der Knopf über der Tastatur.
+    /// Zwischen den Knöpfen der Kopfleiste liegt nur der dunkle Seitengrund. Text oder eine weiße Frage dahinter wäre viel heller.
+    private func seeCleanHead(_ user: Bediener, _ place: String, file: StaticString = #filePath, line: UInt = #line) {
+        let bar = user.app.navigationBars.firstMatch.frame, screen = user.app.frame
+        guard let picture = user.app.screenshot().image.cgImage, bar.height > 20 else { XCTFail("\(place): Kein Bild der Kopfleiste", file: file, line: line); return }
+        let scale = CGFloat(picture.width) / screen.width
+        // Rechts und links davon liegen die Knöpfe, ganz unten beginnt der Übergang.
+        let area = CGRect(x: screen.width * 0.26, y: bar.minY, width: screen.width * 0.36, height: bar.height - 13).applying(CGAffineTransform(scaleX: scale, y: scale)).integral
+        guard let part = picture.cropping(to: area) else { XCTFail("\(place): Kein Ausschnitt der Kopfleiste", file: file, line: line); return }
+        var bytes = [UInt8](repeating: 0, count: part.width * part.height * 4)
+        let isDrawn = bytes.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(data: buffer.baseAddress, width: part.width, height: part.height, bitsPerComponent: 8, bytesPerRow: part.width * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            context.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
+            return true
+        }
+        let brightest = stride(from: 0, to: bytes.count, by: 4).map { min(bytes[$0], bytes[$0 + 1], bytes[$0 + 2]) }.max() ?? 255
+        XCTAssertTrue(isDrawn && brightest < 100, "\(place): In der Kopfleiste scheint etwas durch, hellster Punkt \(brightest) von 255", file: file, line: line)
+    }
+
+    /// Auch auf dem kleinsten iPhone steht der Knopf mit etwas Luft über der Tastatur.
     private func seeConnect(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         let button = user.app.buttons["Verbinden"].frame, keyboard = user.app.keyboards.firstMatch
-        XCTAssertTrue(keyboard.exists && button.maxY <= keyboard.frame.minY + 1, "„Verbinden“ liegt hinter der Tastatur: \(button), Tastatur \(keyboard.exists ? "\(keyboard.frame)" : "fehlt")", file: file, line: line)
+        XCTAssertTrue(keyboard.exists && button.maxY <= keyboard.frame.minY - 6, "„Verbinden“ steht nicht frei über der Tastatur: \(button), Tastatur \(keyboard.exists ? "\(keyboard.frame)" : "fehlt")", file: file, line: line)
     }
 
     private func enterCode(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {

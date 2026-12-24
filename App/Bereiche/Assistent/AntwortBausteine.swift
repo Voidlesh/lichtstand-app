@@ -36,27 +36,51 @@ struct Notrufblock: View {
 
 /// Die 112, fest in der Ansicht. Sie hängt an keinem Zustand und an keiner Erkennung: Wer etwas schreibt, das die App nicht versteht, sieht sie trotzdem.
 struct Notrufzeile: View {
-    let text: String, action: String
-    static let talk = Notrufzeile(text: "Kein Ersatz für ärztlichen Rat. Im Notfall", action: "112")
-    static let meal = Notrufzeile(text: "Giftiges oder zu viele Tabletten geschluckt?", action: "Ruf die 112")
+    /// `lead` gehört zum Knopf und steht mit der Nummer immer in einer Zeile, sonst läse man „Im 112 Notfall“.
+    let text: String, lead: String, action: String
+    static let talk = Notrufzeile(text: "Kein Ersatz für ärztlichen Rat.", lead: "Im\u{A0}Notfall\u{A0}", action: "112")
+    static let meal = Notrufzeile(text: "Giftiges oder zu viele Tabletten geschluckt?", lead: "", action: "Ruf\u{A0}die\u{A0}112")
 
     var body: some View {
-        HStack(spacing: 0) {
-            // Der Abstand zählt erst bei zwei Zeilen, eine ist mit ihm niedriger als der Knopf.
-            Text(text).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).padding(.vertical, Theme.Space.xs)
-            Link(destination: HelpLine.emergency.url) {
-                Text(action).fontWeight(.semibold).underline().foregroundStyle(Theme.text).fixedSize().padding(.horizontal, Theme.Space.xs).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
-            }
-            .buttonStyle(.borderless).accessibilityLabel("112 anrufen").accessibilityInputLabels(["112", "Ruf die 112", "112 anrufen"]).accessibilityIdentifier("notruf-fest")
-            .accessibilityShowsLargeContentViewer { Label("Notruf 112", systemImage: "phone.fill") }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Theme.Space.xs) { sentence.lineLimit(1); call }
+            // Die Nummer als eigene Zeile darunter. Ihre Tippfläche ist höher als ihre Schrift und darf unter den Satz ragen.
+            VStack(spacing: -Theme.Space.m) { sentence.multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, Theme.Space.xs); call }
         }
         .font(.caption).frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.l)
         // Größer nähme die Zeile auf kleinen iPhones dem Eingabefeld und den Antworten den Platz.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
+
+    private var sentence: some View { Text(text).foregroundStyle(Theme.textSoft) }
+
+    private var call: some View {
+        Link(destination: HelpLine.emergency.url) {
+            HStack(spacing: 0) {
+                if !lead.isEmpty { Text(lead).foregroundStyle(Theme.textSoft) }
+                Text(action).fontWeight(.semibold).underline().foregroundStyle(Theme.text)
+            }
+            .fixedSize().frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+        }
+        .buttonStyle(.borderless).accessibilityLabel(lead.isEmpty ? "112 anrufen" : "Im Notfall 112 anrufen").accessibilityInputLabels(["112", "Ruf die 112", "112 anrufen"]).accessibilityIdentifier("notruf-fest")
+        .accessibilityShowsLargeContentViewer { Label("Notruf 112", systemImage: "phone.fill") }
+    }
 }
 
 extension View {
+    /// Lässt den Inhalt enden, bevor er unter Uhrzeit und Kopfleiste rollt. Ausgeblendet statt zugedeckt: So bleibt der farbige Seitengrund, wie er ist.
+    /// Der Übergang liegt in der Lücke unter den Knöpfen und nimmt der Seite keine Höhe.
+    func unterLeisteAusblenden() -> some View {
+        mask {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Theme.Space.m)
+                Color.black
+            }
+            // Unten reicht die Maske weit über den Rand: Hinter der Eingabe blendet deren eigener Grund aus.
+            .padding(.top, -Theme.Space.m).padding(.bottom, -1000).padding(.horizontal, -100)
+        }
+    }
+
     /// Grund für eine Leiste am unteren Rand. Ohne ihn läge ihre Schrift auf dem, was dahinter rollt.
     func leistenGrund() -> some View {
         background {
@@ -95,7 +119,7 @@ struct AntwortText: View {
     private func styled(_ text: String) -> Text {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         let shown = text.withGluedNumbers
-        return Text((try? AttributedString(markdown: shown, options: options)) ?? AttributedString(shown))
+        return Text((try? AttributedString(markdown: shown, options: options)) ?? AttributedString(shown)).accessibilityLabel(text.replacingOccurrences(of: "**", with: ""))
     }
 }
 
@@ -103,7 +127,18 @@ extension String {
     /// Nur für die Anzeige: Zahl und Einheit und die Nummer der TelefonSeelsorge bleiben in einer Zeile.
     var withGluedNumbers: String {
         let number = HelpLine.counseling.rawValue
-        return replacingOccurrences(of: number, with: number.replacingOccurrences(of: " ", with: "\u{A0}"))
-            .replacingOccurrences(of: " %", with: "\u{A0}%").replacingOccurrences(of: " Min.", with: "\u{A0}Min.")
+        return replacingOccurrences(of: number, with: number.replacingOccurrences(of: " ", with: "\u{A0}")).tidyUnits
     }
+
+    /// Eine Zahl bleibt bei dem kurzen Wort danach: „4 Wochen“, „30 Min.“, „28. Dez.“, „4 von 5“, „110 kcal“. Lange Wörter dürfen in die nächste Zeile.
+    var tidyUnits: String {
+        replacing(#/(\d) von (\d)/#) { "\($0.1)\u{A0}von\u{A0}\($0.2)" }
+            .replacing(#/(\d\.) (Jan|Feb|März|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez)/#) { "\($0.1)\u{A0}\($0.2)" }
+            .replacing(#/(\d) (%|°|\p{L}{1,10}(?!\p{L}))/#) { "\($0.1)\u{A0}\($0.2)" }
+    }
+}
+
+extension Text {
+    /// Mit geschützten Leerzeichen gezeichnet, vorgelesen und gefunden wird der Text selbst.
+    static func tidy(_ text: String) -> Text { Text(text.tidyUnits).accessibilityLabel(text) }
 }

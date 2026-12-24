@@ -719,7 +719,10 @@ enum Script {
         let lines = ReadLabels.lines(World.shared.get("get_sleep", period(2)), area: "sleep", today: lastDay)
         #expect(ReadLabels.lines(["awakenings": 0], today: lastDay).first?.text == "0-mal\u{A0}aufgewacht")
         #expect(ReadLabels.lines(World.shared.get("get_overview"), today: lastDay).contains { $0.title?.hasPrefix("Schlaf") == true && $0.text.hasPrefix("Schlafwert ") })
-        #expect(lines.count == 2 && lines[0].title == "Di, 16.6." && lines[0].text.hasPrefix("Schlafwert ") && lines[0].text.hasSuffix("weitere") && lines[0].text.components(separatedBy: "· ").count == ReadLabels.mostValues + 1 && lines[0].text.contains("geschlafen") && !lines[0].text.contains("_"), "\(lines)")
+        #expect(lines.count == 3 && lines[0].title == "Di, 16.6." && lines[0].text.hasPrefix("Schlafwert ") && lines[0].text.contains("geschlafen") && !lines[0].text.contains("_"), "\(lines)")
+        // Zwei feste Zeilen je Tag, keine endet mit einem losen Punkt, und der Rest steht einmal am Schluss.
+        for line in lines.dropLast() { #expect(line.text.components(separatedBy: "\n").map { $0.components(separatedBy: " ·\u{A0}").count } == [2, 2] && !line.text.contains("weitere"), "\(line)") }
+        #expect(lines.last?.title == nil && lines.last?.text.hasPrefix("Je Tag ") == true && lines.last?.text.hasSuffix("weitere Werte") == true, "\(lines)")
         for id in ["get_overview", "get_plans", "get_strength", "get_body_age"] {
             for line in ReadLabels.lines(World.shared.get(id), today: lastDay) { #expect(!(line.text + (line.title ?? "")).contains("_"), "\(id): \(line)") }
         }

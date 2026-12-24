@@ -116,7 +116,9 @@ struct ClaudeEinrichtung: View {
             }
         }
         Button(action: send) { if isSending { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird geprüft") } else { Text("Verbinden") } }
-            .buttonStyle(.main).disabled(isSending || InviteCode(code) == nil).id(Self.connectID)
+            .buttonStyle(.main).disabled(isSending || InviteCode(code) == nil)
+            // Beim Rollen bleibt so etwas Luft zur Tastatur.
+            .padding(.bottom, Theme.Space.m).id(Self.connectID)
             .onAppear { isTyping = true }
     }
 

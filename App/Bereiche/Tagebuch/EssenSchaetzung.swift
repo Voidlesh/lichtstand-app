@@ -122,7 +122,7 @@ struct EssenSchaetzungView: View {
 
     @ViewBuilder private func destination(_ sheet: SchaetzBlatt) -> some View {
         switch sheet {
-        case .search: EssenEintragenView(ingredient: { food, grams in take(food, grams: grams) })
+        case .search: EssenEintragenView(title: items.isEmpty ? "Essen suchen" : "Zutat hinzufügen") { food, grams in take(food, grams: grams) }
         case .barcode:
             EssenBarcodeView { food in
                 take(food, grams: food.servingGrams ?? 100)
@@ -152,8 +152,7 @@ struct EssenSchaetzungView: View {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 Notrufblock(note: nil, calls: HelpLine.offered(note: nil, ownAnswer: answer))
                 AntwortText(answer)
-                Button { urgent = nil } label: { Text("Beschreibung ändern").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text) }.buttonStyle(TextButtonStyle(alignment: .leading))
-                Button(action: addByHand) { Text("Von Hand eintragen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text) }.buttonStyle(TextButtonStyle(alignment: .leading))
+                Knopfkarte([("Beschreibung ändern", { urgent = nil }), ("Von Hand eintragen", addByHand)])
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -179,22 +178,26 @@ struct EssenSchaetzungView: View {
         case .claude:
             if server.isReady { form }
             else if !server.hasConsent { byHand("Zum Schätzen gehen deine Beschreibung und dein Foto an Claude. Dafür fehlt deine Zustimmung.", "Claude einrichten") { sheet = .setup } }
-            else { byHand("Deine Anmeldung bei Claude fehlt oder ist abgelaufen. Mit einem Einladungscode geht es weiter.", "Code eingeben") { sheet = .setup } }
+            else { byHand("Deine Anmeldung bei Claude fehlt oder ist abgelaufen. Mit einem Einladungscode geht es weiter.", "Code eingeben", isMain: true) { sheet = .setup } }
         }
     }
 
-    private func byHand(_ text: String, _ action: String, open: @escaping () -> Void) -> some View {
+    /// `isMain`: Der Knopf ist der nächste Schritt und steht als Hauptknopf gleich unter dem Satz.
+    private func byHand(_ text: String, _ action: String, isMain: Bool = false, open: @escaping () -> Void) -> some View {
         page {
             VStack(spacing: Theme.Space.l) {
                 hintBlock
                 Text(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                if !items.isEmpty { Button("Zurück zu deinen Zutaten") { isReviewing = true }.buttonStyle(.main(Theme.food)) }
+                if isMain { Button(action, action: open).buttonStyle(.main(Theme.food)) }
+                if !items.isEmpty {
+                    if isMain { Knopfkarte([("Zurück zu deinen Zutaten", { isReviewing = true })]) } else { Button("Zurück zu deinen Zutaten") { isReviewing = true }.buttonStyle(.main(Theme.food)) }
+                }
                 TagebuchRaster(columns: 2) {
                     Button { sheet = .search } label: { TagebuchKachel("Suchen", note: "Lebensmittel", symbol: "magnifyingglass", color: Theme.food) }
                     Button { sheet = .barcode } label: { TagebuchKachel("Barcode", note: "Scannen", symbol: "barcode.viewfinder", color: Theme.today) }
                     Button { sheet = .own } label: { TagebuchKachel("Von Hand", note: "Selbst anlegen", symbol: "square.and.pencil", color: Theme.accent) }
                 }
-                Button(action: open) { Text(action).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text) }.buttonStyle(TextButtonStyle())
+                if !isMain { Knopfkarte([(action, open)]) }
             }
         }
     }
@@ -329,7 +332,7 @@ struct EssenSchaetzungView: View {
         VStack(spacing: Theme.Space.l) {
             hintBlock.padding(.horizontal, Theme.Space.l)
             ProgressView("Schätzung läuft")
-            Button("Schätzung abbrechen") { request = nil }.buttonStyle(TextButtonStyle()).font(.headline).foregroundStyle(Theme.text)
+            Knopfkarte([("Schätzung abbrechen", { request = nil })]).padding(.horizontal, Theme.Space.l)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .pageBackground(Theme.food, strength: 0.14)
@@ -355,6 +358,8 @@ struct EssenSchaetzungView: View {
         } catch {
             guard !Task.isCancelled else { return }
             if !(error is CancellationError) { failure = Self.readable(error) }
+            // Wie bei „kein Essen“: Was ein Modell nicht schätzen will, hat vielleicht jemand geschluckt.
+            if Self.isRefusal(error) { hint = QuestionTopic.hint }
         }
         self.request = nil
     }
@@ -388,6 +393,8 @@ struct EssenSchaetzungView: View {
 
     /// Eigene Lebensmittel und Gerichte, deren Werte vor jeder Schätzung gehen.
     private var ownFoods: [Food] { model.data.foods.filter { $0.origin == .own } + model.data.recipes.compactMap(\.food) }
+
+    private static func isRefusal(_ error: Error) -> Bool { (error as? ServerProblem)?.code == .refused || (error as? CoachFehler) == .declined }
 
     private static func readable(_ error: Error) -> CoachFehler {
         if let problem = error as? ServerProblem {
@@ -433,7 +440,7 @@ struct EssenSchaetzungView: View {
             Section {
                 MenueFeld(title: "Mahlzeit", selection: $slot, options: MealSlot.allCases.map { ($0, $0.name) })
             } footer: {
-                Text("Eintrag für \(TagebuchDatum.inSentence(day))")
+                Text("Eintrag für \(TagebuchDatum.inSentence(day)), \(Format.time(date))\u{A0}Uhr")
             }
             .listRowBackground(Theme.card)
         }
@@ -462,9 +469,11 @@ struct EssenSchaetzungView: View {
         if let index = items.firstIndex(where: { $0.id == id }) { items[index].replace(with: food) }
     }
 
+    /// Wer eine andere Mahlzeit wählt, bekommt deren übliche Zeit. Die Seite nennt sie.
+    private var date: Date { planned.flatMap { $0.slot == slot ? $0.date : nil } ?? TagebuchDatum.moment(on: day, hour: TagebuchDatum.hour(for: slot)) }
+
     private func add() {
-        let date = planned.flatMap { $0.slot == slot ? $0.date : nil } ?? TagebuchDatum.moment(on: day, hour: TagebuchDatum.hour(for: slot))
-        let meals = items.map { MealEntry(date: date, slot: slot, food: $0.food, grams: $0.grams) }
+        let date = self.date, meals = items.map { MealEntry(date: date, slot: slot, food: $0.food, grams: $0.grams) }
         guard let record else {
             for meal in meals { model.addMeal(meal) }
             done(meals.count)
@@ -478,5 +487,25 @@ struct EssenSchaetzungView: View {
             CoachGespraech.shared.noted(.accepted, record)
             dismiss()
         }
+    }
+}
+
+/// Weitere Wege als Kartenzeilen, wie die Knöpfe in den Formularen der App.
+private struct Knopfkarte: View {
+    let rows: [(title: String, action: @MainActor () -> Void)]
+    init(_ rows: [(title: String, action: @MainActor () -> Void)]) { self.rows = rows }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(rows.indices, id: \.self) { index in
+                if index > 0 { Divider().overlay(Theme.line).padding(.leading, Theme.Space.l) }
+                Button(action: rows[index].action) {
+                    Text(rows[index].title).foregroundStyle(Theme.accent).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        .padding(.vertical, Theme.Space.s).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading).padding(.horizontal, Theme.Space.l).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
     }
 }

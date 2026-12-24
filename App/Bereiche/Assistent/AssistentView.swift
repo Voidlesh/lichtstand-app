@@ -35,7 +35,7 @@ struct AssistentView: View {
         let _ = RollZaehler.shared.drewConversation()
         #endif
         NavigationStack {
-            content
+            content.unterLeisteAusblenden()
                 .safeAreaInset(edge: .bottom, spacing: 0) { input }
                 .umbruchwache()
                 #if DEBUG
@@ -137,7 +137,11 @@ struct AssistentView: View {
                 VStack(spacing: Theme.Space.xl) {
                     Spacer(minLength: 0)
                     // Mit Tastatur kleiner, sonst verdeckt das Eingabefeld auf dem kleinen iPhone die Begrüßung.
-                    AssistentKopf(size: isTyping ? 72 : 136, note: provider.answerNote).padding(.horizontal, Theme.Space.xl)
+                    VStack(spacing: 0) {
+                        AssistentKopf(size: isTyping ? 72 : 136, note: provider.answerNote)
+                        if provider == .rules, !isTyping { modelLine }
+                    }
+                    .padding(.horizontal, Theme.Space.xl)
                     Spacer(minLength: 0)
                     AssistentFragen { talk.ask($0, model: model) }
                     if model.needsHealthAccess {
@@ -158,7 +162,8 @@ struct AssistentView: View {
                     ForEach(talk.messages) { message in
                         let isLast = message.id == talk.messages.last?.id
                         VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                            NachrichtZeile(message: message) { if let new = changed($0, heights[message.id]) { heights[message.id] = new } }
+                            // Von einer gescheiterten Antwort ohne Inhalt bliebe nur eine Lücke vor der Fehlerkarte.
+                            if !message.isBlank { NachrichtZeile(message: message) { if let new = changed($0, heights[message.id]) { heights[message.id] = new } } }
                             if isLast, talk.failure == nil, !message.isEmergency, !message.suggestions.isEmpty {
                                 AssistentFragen(questions: message.suggestions) { talk.ask($0, model: model) }.padding(.horizontal, -Theme.Space.l)
                             }
@@ -254,19 +259,15 @@ struct AssistentView: View {
             }
             if talk.restartNote != nil || talk.carry != nil, !hidesExtras, !talk.isAnswering { restartLine }
             AssistentEingabe(draft: $draft, isTyping: $isTyping, isAnswering: talk.isAnswering, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
-            // Beides in einer Zeile: Auf dem kleinen iPhone zählt jeder Punkt Höhe.
-            HStack(spacing: 0) {
-                if provider == .rules, !hidesExtras { modelLine }
-                Notrufzeile.talk
-            }
-            .padding(.top, -Theme.Space.m)
+            // Immer allein in der Zeile: Daneben läse sich jeder andere Text in sie hinein.
+            Notrufzeile.talk.padding(.top, -Theme.Space.m)
         }
         .padding(.top, Theme.Space.m)
         .accessibilityElement(children: .contain).accessibilityIdentifier("eingabe")
         .leistenGrund()
     }
 
-    /// Vorschläge und Zeile zum Sprachmodell weichen im Notfall immer, sonst bei sehr großer Schrift, wenn die Hilfe den Platz braucht.
+    /// Vorschläge weichen im Notfall immer, sonst bei sehr großer Schrift, wenn die Hilfe den Platz braucht.
     private var hidesExtras: Bool {
         guard let last = talk.messages.last else { return false }
         return last.isEmergency || typeSize.isAccessibilitySize && !last.calls.isEmpty
@@ -292,12 +293,20 @@ struct AssistentView: View {
         .font(.footnote).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.l)
     }
 
+    /// Nur auf der Startseite. Im Gespräch führt der Regler oben rechts dorthin.
     private var modelLine: some View {
         Button { showsSettings = true } label: {
-            Text("Ausführlicher mit Sprachmodell").font(.caption).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+            Text("Ausführlicher mit Sprachmodell").font(.footnote.weight(.semibold)).underline().foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
         }
-        .buttonStyle(TextButtonStyle(alignment: .leading)).frame(maxWidth: 120, alignment: .leading).padding(.leading, Theme.Space.l)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityShowsLargeContentViewer().accessibilityHint("Öffnet die Auswahl")
+        .buttonStyle(TextButtonStyle()).accessibilityHint("Öffnet die Auswahl")
+    }
+}
+
+private extension CoachGespraech.Message {
+    /// Claude ist gescheitert, bevor etwas dastand.
+    var isBlank: Bool {
+        guard calls.isEmpty, let reply, reply.parts.isEmpty, case .failed(_, false) = reply.state else { return false }
+        return true
     }
 }
 
@@ -455,7 +464,7 @@ private struct ClaudeAntwort: View {
                 case .text(let text): beside(index == first) {
                     VStack(alignment: .leading, spacing: 2) {
                         // „Prüf sie kurz“ klänge nach dem Eintragen wie ein offener Schritt. Der Text selbst bleibt, wie er ist.
-                        if followsDecision(index, parts) { Text("Geschrieben, bevor du entschieden hast").font(.caption).foregroundStyle(Theme.textSoft) }
+                        if let note = outdated(index, parts) { Text(note).font(.caption).foregroundStyle(Theme.textSoft) }
                         AntwortText(text, isTorn: isTorn && index == parts.count - 1)
                     }
                 }
@@ -480,12 +489,11 @@ private struct ClaudeAntwort: View {
         }
     }
 
-    /// Davor steht ein Vorschlag, über den der Nutzer inzwischen entschieden hat.
-    private func followsDecision(_ index: Int, _ parts: [ChatReply.Part]) -> Bool {
-        parts[..<index].contains { part in
-            guard case .change(let id) = part, let record = model.data.changes.first(where: { $0.id == id }) else { return false }
-            return record.isProposal && record.state != .waiting
-        }
+    /// Davor steht ein Eintrag, den der Nutzer inzwischen zurückgenommen hat, oder ein Vorschlag, über den er entschieden hat.
+    private func outdated(_ index: Int, _ parts: [ChatReply.Part]) -> String? {
+        let before = parts[..<index].compactMap { part in if case .change(let id) = part { model.data.changes.first { $0.id == id } } else { nil } }
+        if before.contains(where: { !$0.isProposal && $0.state == .undone }) { return "Geschrieben, bevor du das zurückgenommen hast" }
+        return before.contains { $0.isProposal && $0.state != .waiting } ? "Geschrieben, bevor du entschieden hast" : nil
     }
 
     @ViewBuilder private func change(_ record: ChangeRecord) -> some View {
@@ -515,7 +523,7 @@ private struct Lesezeile: View {
             Button { withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { isOpen.toggle() } } label: {
                 HStack(spacing: Theme.Space.s) {
                     Image(systemName: activity.isFailed ? "exclamationmark.circle" : "checkmark.circle").foregroundStyle(activity.isFailed ? Theme.attention : Theme.textFaint).accessibilityHidden(true)
-                    Text(activity.title).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).padding(.vertical, Theme.Space.s)      // sonst stoßen zweizeilige aneinander
+                    Text.tidy(activity.title).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).padding(.vertical, Theme.Space.s)      // sonst stoßen zweizeilige aneinander
                     Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(Theme.textFaint).rotationEffect(.degrees(isOpen ? 180 : 0)).accessibilityHidden(true)
                 }
                 .font(.footnote)

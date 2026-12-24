@@ -237,7 +237,7 @@ private struct DatenAbschnitt: View {
         .listRowBackground(Theme.card)
 
         Section {
-            Toggle(isOn: $includesHealth) { FarbLabel("Mit Tageswerten aus Apple Health", "heart.fill", Theme.food) }
+            Toggle(isOn: $includesHealth) { FarbLabel("Mit Tageswerten aus Apple\u{A0}Health", "heart.fill", Theme.food) }
             Button(action: export) { HStack { FarbLabel("Daten als JSON sichern", "square.and.arrow.down", Theme.accent); Spacer(); if isPreparing { ProgressView() } } }
                 .disabled(isPreparing || model.data.settings.demoMode)
                 .fileExporter(isPresented: $isExporting, document: document, contentType: .json, defaultFilename: "Lichtstand-\(DayKey.today)") { result in

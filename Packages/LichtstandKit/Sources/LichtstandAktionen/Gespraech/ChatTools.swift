@@ -160,21 +160,36 @@ enum ReadLabels {
     /// Das Wichtigste zuerst, alles andere danach nach Namen.
     private static let first = ["score", "asleep_min", "bedtime", "wake_time", "hrv_ms", "resting_hr_bpm", "steps", "active_kcal", "exercise_min", "stress_avg", "stress_high", "energy_wake", "energy_now",
                                 "kcal", "protein_g", "carbs_g", "fat_g", "weight_kg", "minutes", "distance_km", "avg_hr_bpm", "biological_age", "age_years", "difference"]
-    /// Mehr einfache Angaben stehen nicht in einer Zeile, der Rest wird gezählt.
+    /// Mehr einfache Angaben stehen nicht unter einem Eintrag, der Rest wird gezählt.
     static let mostValues = 4
 
     static func lines(_ value: JSONValue, area: String? = nil, today: DayKey) -> [ReadActivity.Line] {
         let found = rows(value["areas"] ?? value, area: area)
-        return found.isEmpty ? [.init(title: nil, text: "Dafür gibt es noch keine Werte.")] : found
+        if found.isEmpty { return [.init(title: nil, text: "Dafür gibt es noch keine Werte.")] }
+        var lines = found.map(\.line)
+        if let more = rest(found) { lines.append(.init(title: nil, text: more)) }
+        return lines
     }
 
-    /// Erst die einfachen Werte eines Objekts in einer Zeile, dann seine Listen und Teile.
-    private static func rows(_ value: JSONValue, title: String? = nil, area: String? = nil) -> [ReadActivity.Line] {
+    /// Eine Zeile und wie viele Werte dazu nicht gezeigt sind.
+    private struct Row { let line: ReadActivity.Line; var hidden = 0; var isDay = false }
+
+    /// „Je Tag 10 weitere Werte“, einmal am Schluss statt unter jedem Eintrag.
+    private static func rest(_ rows: [Row]) -> String? {
+        let cut = rows.filter { $0.hidden > 0 }
+        guard let most = cut.map(\.hidden).max() else { return nil }
+        let values = most == 1 ? "1\u{00A0}weiterer Wert" : "\(most)\u{00A0}weitere Werte"
+        if rows.count == 1 { return "Dazu \(values)" }
+        return (cut.allSatisfy(\.isDay) ? "Je Tag " : "Je Abschnitt ") + (cut.allSatisfy { $0.hidden == most } && cut.count == rows.count ? "" : "bis zu ") + values
+    }
+
+    /// Erst die einfachen Werte eines Objekts, zwei je Zeile, dann seine Listen und Teile.
+    private static func rows(_ value: JSONValue, title: String? = nil, area: String? = nil) -> [Row] {
         if let items = value.items { return items.flatMap { rows($0, title: title, area: area) } }
-        guard let fields = value.fields else { return [.init(title: title, text: text(value, ""))] }
+        guard let fields = value.fields else { return [Row(line: .init(title: title, text: text(value, "")))] }
         let lead = titles.lazy.compactMap { key in fields[key].map { (key, $0) } }.first { $0.0 != "tag_id" || fields["name"] == nil }
         let own = lead.map { key, value in key == "week" ? "Woche \(text(value, key))" : text(value, key) } ?? weekTitle(fields)
-        var simple: [String] = [], parts: [ReadActivity.Line] = []
+        var simple: [String] = [], parts: [Row] = []
         for key in fields.keys.sorted(by: { order($0) < order($1) }) where key != lead?.0 {
             guard let value = fields[key] else { continue }
             // Eine reine Hülle wie `days` hat keinen Namen, ihr Inhalt zählt trotzdem.
@@ -185,9 +200,11 @@ enum ReadLabels {
             if value.fields != nil || value.items?.contains(where: { $0.fields != nil }) == true { parts += rows(value, title: name, area: key) }
             else if value.items?.isEmpty != true { simple.append(phrase(key == "score" ? area.flatMap { scores[$0] } ?? name : name, value, key)) }
         }
-        if simple.count > mostValues { simple = simple.prefix(mostValues) + ["\(simple.count - mostValues)\u{00A0}weitere"] }
+        let shown = simple.prefix(mostValues), hidden = simple.count - shown.count
+        // Der Punkt bleibt beim Wert danach: Bricht eine Zeile in großer Schrift um, endet sie nicht mit ihm.
+        let body = stride(from: 0, to: shown.count, by: 2).map { shown[$0..<min($0 + 2, shown.count)].joined(separator: " ·\u{00A0}") }.joined(separator: "\n")
         let heading = [title, own].compactMap { $0 }.joined(separator: ", ")
-        return (simple.isEmpty && own == nil ? [] : [.init(title: heading.isEmpty ? nil : heading, text: simple.joined(separator: "\u{00A0}· "))]) + parts
+        return (simple.isEmpty && own == nil ? [] : [Row(line: .init(title: heading.isEmpty ? nil : heading, text: body), hidden: hidden, isDay: lead?.0 == "date")]) + parts
     }
     private static func order(_ key: String) -> String { first.firstIndex(of: key).map { String(format: "0%02d", $0) } ?? key }
     private static func phrase(_ name: String, _ value: JSONValue, _ key: String) -> String {

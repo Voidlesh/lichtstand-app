@@ -136,15 +136,16 @@ final class AblaufTests: XCTestCase {
                 let user = Bediener("assistent", options: options)
                 let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue IN %@", ["Frag Lichtstand etwas", "Frag etwas"])).firstMatch
                 XCTAssertTrue(field.waitForExistence(timeout: 15))
+                XCTAssertTrue(user.element("Ausführlicher mit Sprachmodell").exists, "Zeile zum Sprachmodell auf der Startseite\(suffix)")
                 field.tap(); field.typeText(question)
                 user.tap("Senden")
                 user.expect("Notruf 112 anrufen")
                 user.settle()
                 // Erst das Bild, dann die Prüfung: Gerade beim Fehler wird es gebraucht.
                 user.photograph("ablauf-notruf-\(name)\(suffix)", in: self)
+                XCTAssertFalse(user.element("Ausführlicher mit Sprachmodell").exists, "Zeile zum Sprachmodell im Gespräch, \(name)\(suffix)")
                 if name == "klar" {
                     XCTAssertFalse(user.app.descendants(matching: .any)["vorschlaege"].exists, "Vorschläge in der Krise\(suffix)")
-                    XCTAssertFalse(user.element("Ausführlicher mit Sprachmodell").exists, "Zeile zum Sprachmodell in der Krise\(suffix)")
                     XCTAssertFalse(user.element("trainieren").exists, "Trainingsfrage in der Krise\(suffix)")
                 }
                 var help = ["Notruf 112 anrufen", "TelefonSeelsorge anrufen, 0800 111 0 111"].map { user.element($0) }

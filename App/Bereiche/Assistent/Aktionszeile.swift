@@ -22,7 +22,7 @@ struct Aktionszeile: View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
             Aktionssymbol(record: record)
             VStack(alignment: .leading, spacing: 2) {
-                Text(record.displaySummary).font(.subheadline.weight(.semibold)).foregroundStyle(isPast ? Theme.textSoft : Theme.text)
+                Text.tidy(record.summary).font(.subheadline.weight(.semibold)).foregroundStyle(isPast ? Theme.textSoft : Theme.text)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Theme.Space.m) {
@@ -31,7 +31,14 @@ struct Aktionszeile: View {
                         HStack(spacing: Theme.Space.xl) { openButton; undoButton(spinner: .leading) }.fixedSize(horizontal: true, vertical: false)
                     }
                     .padding(.vertical, undoInset)
-                    VStack(alignment: .leading, spacing: 0) { origin; HStack(spacing: Theme.Space.l) { openButton; undoButton(spinner: .trailing) } }
+                    VStack(alignment: .leading, spacing: 0) {
+                        origin
+                        // Auch hier feste Breite. In den größten Schriften passen beide nicht nebeneinander.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: Theme.Space.l) { openButton; undoButton(spinner: .trailing) }.fixedSize(horizontal: true, vertical: false)
+                            VStack(alignment: .leading, spacing: 0) { openButton; undoButton(spinner: .trailing) }
+                        }
+                    }
                 }
                 if showsContent, record.state == .applied, record.actionID == "save_routine" { Vorschlagsinhalt(edits: record.edits).padding(.vertical, Theme.Space.xs) }
                 if let done = record.doneText {
@@ -191,13 +198,4 @@ extension ChangeRecord {
 
 extension ChangeRecord.Source {
     var isOwnAI: Bool { if case .connection = self { true } else { false } }
-}
-
-extension ChangeRecord {
-    /// Zahl und Einheit bleiben in einer Zeile.
-    var displaySummary: String { summary.tidyUnits }
-}
-
-extension String {
-    var tidyUnits: String { replacingOccurrences(of: " kcal", with: "\u{A0}kcal").replacing(#/(\d) von (\d)/#) { "\($0.1)\u{A0}von\u{A0}\($0.2)" } }
 }

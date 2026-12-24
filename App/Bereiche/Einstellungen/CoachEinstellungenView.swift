@@ -12,6 +12,7 @@ struct CoachEinstellungenView: View {
     @State private var asksToDelete = false
     @State private var isDeleting = false
     @State private var message: String?
+    @ScaledMetric private var symbolWidth = 24.0
 
     var body: some View {
         Form {
@@ -80,7 +81,7 @@ struct CoachEinstellungenView: View {
                     Text("Neu ab \(quota.resetText())").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .padding(.vertical, Theme.Space.xs).accessibilityElement(children: .combine)
-                if let account = server.account { Text(photos(account.photosLeft)).font(.subheadline).foregroundStyle(Theme.textSoft) }
+                if let account = server.account { Text.tidy(photos(account.photosLeft)).font(.subheadline).foregroundStyle(Theme.textSoft) }
             } else if let problem = server.problem {
                 Text(problem.text()).foregroundStyle(Theme.textSoft)
                 Button("Erneut laden") { Task { await server.loadAccount() } }.formularZeile()
@@ -117,7 +118,8 @@ struct CoachEinstellungenView: View {
     private func warned(_ title: String, _ symbol: String) -> some View {
         // Kein `Label`: Das rückt in großer Schrift die zweite Zeile unter das Zeichen.
         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
-            Image(systemName: symbol).foregroundStyle(Theme.alert).accessibilityHidden(true)
+            // Gleiche Breite für jedes Zeichen, sonst beginnen die Texte versetzt.
+            Image(systemName: symbol).foregroundStyle(Theme.alert).frame(width: symbolWidth).accessibilityHidden(true)
             Text(title).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
         }
     }
