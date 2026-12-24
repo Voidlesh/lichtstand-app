@@ -108,7 +108,7 @@ final class AppModel {
     /// Beispieldaten gehen nie an den Server.
     var isServerBlocked: Bool {
         #if DEBUG
-        if NachgestellterServer.isOn { return false }
+        if NachgestellterServer.isOn { return NachgestellterServer.isDemo }
         #endif
         return data.settings.demoMode
     }
@@ -124,6 +124,7 @@ final class AppModel {
         let server = ServerZugang.shared
         ZugangsTresor.removeOldKey()
         await server.connect { [weak self] in self?.isServerBlocked ?? true }
+        Abgleich.shared.connect(self)
         #if DEBUG
         // Die Einstellung eines früheren Tests bleibt auf dem Simulator liegen.
         if NachgestellterServer.isOn { userData.change(\.settings) { $0.coach = NachgestellterServer.isSignedIn ? .claude : .rules } }
@@ -279,6 +280,7 @@ final class AppModel {
         let routines = data.routines.map { StrengthMath.filled($0, from: done.input.strength) }
         SnapshotPublisher.publish(snapshot, from: loaded, routines: routines, exercises: exercises,
                                   maxHeartRate: HeartZones.maxHeartRate(profile: done.input.profile, workouts: allWorkouts, on: done.now))
+        Abgleich.shared.changed()
     }
 
     /// Wartet, bis geladen ist und alles Eingetragene in den Berichten steckt. Ohne diesen Beleg liest der Assistent keine Werte.
@@ -303,6 +305,7 @@ final class AppModel {
 
     func save() {
         saveNumber += 1
+        Abgleich.shared.changed()      // Pläne und Freigaben im Journal ändern sich, ohne dass neu gerechnet wird.
         let copy = userData, number = saveNumber
         Task {
             do { try await store.save(copy, number: number) } catch { notice = "Sichern fehlgeschlagen: \(error.localizedDescription)" }

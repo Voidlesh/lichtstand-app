@@ -77,7 +77,8 @@ final class ServerZugang {
         #if DEBUG
         if NachgestellterServer.isOn { store = NachgestellterServer.store }
         #endif
-        session = ServerAdresse.current.map { ServerSession(transport: ServerClient($0), store: store, isAllowed: { await ServerZugang.shared.mayAsk }) }
+        session = ServerAdresse.current.map { ServerSession(transport: ServerClient($0), store: store, isAllowed: { await ServerZugang.shared.mayAsk },
+                                                              mayCopy: { await Abgleich.shared.engine?.allows($0) ?? false }) }
         hasConsent = UserDefaults.standard.bool(forKey: Self.consentKey)
         #if DEBUG
         if NachgestellterServer.isOn { hasConsent = NachgestellterServer.isSignedIn }
@@ -104,6 +105,8 @@ final class ServerZugang {
         guard let session else { throw ServerProblem(.unavailable) }
         try await session.signUp(code)
         await refreshAccess()
+        // Nummern und Verbindungen gehörten zum alten Konto.
+        Abgleich.shared.engine?.startOver()
         await loadAccount()
     }
 
@@ -126,7 +129,7 @@ final class ServerZugang {
 
     /// Löscht das Konto. Ohne Netz bleibt die Verbindung bestehen. `false`: Nur dieses iPhone hat den Zugang vergessen.
     func deleteAccount() async throws -> Bool {
-        guard let session, access != .none else { return true }
+        guard let session, access != .none else { Abgleich.shared.engine?.forget(); return true }
         var isDeleted = false
         if access != .expired {
             do { try await session.deleteAccount(); isDeleted = true } catch {
@@ -137,6 +140,8 @@ final class ServerZugang {
         }
         if !isDeleted { try await session.forget() }
         account = nil; quota = nil; problem = nil
+        // Mit dem Konto sind auch die Kopie und alle Verbindungen gelöscht.
+        Abgleich.shared.engine?.forget(); Abgleich.shared.pairing?.reset()
         await refreshAccess()
         return isDeleted
     }

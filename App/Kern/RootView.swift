@@ -27,6 +27,9 @@ struct RootView: View {
                     // Vielleicht wurde der Standort gerade in den iOS-Einstellungen erlaubt.
                     if model.data.settings.weatherEnabled { Task { await WeatherService.shared.refresh() } }
                 }
+                // Noch offene Löschungen nachholen und vor dem Weglegen den letzten Stand übertragen.
+                if phase == .active { Abgleich.shared.changed() }
+                if phase == .background { Task { await ClaudeLeitung.finishing { await Abgleich.shared.run() } } }
                 guard phase == .active, let last = model.lastRefresh, Date().timeIntervalSince(last) > 300 else { return }
                 Task { await model.refresh() }
             }

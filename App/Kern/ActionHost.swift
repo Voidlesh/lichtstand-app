@@ -23,7 +23,7 @@ extension AppModel: ActionHost {
     /// Die Werte von jetzt, samt allem, was eben erst eingetragen wurde.
     func readContext() async throws -> ReadContext {
         let settled = try await settled()
-        return ReadContext(data, settled, records: records, output: output, workouts: allWorkouts, completed: allCompletedUnits, now: clock, isDemo: data.settings.demoMode)
+        return ReadContext(data, settled, records: records, output: output, workouts: allWorkouts, completed: allCompletedUnits, now: clock, isDemo: isServerBlocked)
     }
 
     func updateChanges(_ change: (inout [ChangeRecord]) -> Void) { update(\.changes, recompute: false, change) }

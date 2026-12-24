@@ -106,7 +106,7 @@ struct CoachEinstellungenView: View {
             if server.access != .none {
                 Button { asksToDelete = true } label: { warned("Verbindung zum Server löschen", "trash.fill") }.disabled(isDeleting).padding(.vertical, Theme.Space.s).formularZeile()
                     .confirmationDialog("Verbindung löschen?", isPresented: $asksToDelete, titleVisibility: .visible) { Button("Löschen", role: .destructive, action: disconnect) } message: {
-                        Text(server.access == .expired ? "Die Verbindung wird auf diesem iPhone gelöscht. \(ServerZugang.accountRemains)" : "Dein Zugang auf dem Server wird gelöscht. Für einen neuen brauchst du wieder einen Einladungscode.")
+                        Text(server.access == .expired ? "Die Verbindung wird auf diesem iPhone gelöscht. \(ServerZugang.accountRemains)" : "Dein Zugang auf dem Server wird gelöscht\(Abgleich.shared.engine?.state.hasCopy == true ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : ""). Für einen neuen brauchst du wieder einen Einladungscode.")
                     }
             }
             if let message { Text(message).font(.footnote).foregroundStyle(Theme.text) }

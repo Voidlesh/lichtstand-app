@@ -7,16 +7,11 @@ import SwiftUI
 struct ClaudeEinrichtung: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Nach einer erfolgreichen Anmeldung.
     var done: () -> Void = {}
     @State private var server = ServerZugang.shared
-    @State private var code = ""
     @State private var isSending = false
-    @State private var problem: ServerProblem?
     @State private var isFinished = false
-    @FocusState private var isTyping: Bool
-    private static let connectID = "verbinden"
 
     var body: some View {
         NavigationStack {
@@ -24,15 +19,12 @@ struct ClaudeEinrichtung: View {
                 ScrollView {
                     VStack(spacing: Theme.Space.xl) {
                         LightOrb(isMoving: true).frame(width: 84, height: 84).padding(.top, Theme.Space.s).accessibilityHidden(true)
-                        if isFinished { finished } else if !server.hasConsent { consent } else { invitation }
+                        if isFinished { finished } else if !server.hasConsent { consent } else {
+                            heading(server.access == .expired ? "Anmeldung abgelaufen" : "Einladungscode", EinladungsCode.note)
+                            EinladungsCode(reader: reader, isSending: $isSending, done: finish)
+                        }
                     }
                     .padding(Theme.Space.l)
-                }
-                // Auf einem kleinen iPhone lägen Meldung und Knopf sonst hinter der Tastatur.
-                .task(id: "\(isTyping) \(problem?.text() ?? "")") {
-                    guard isTyping || problem != nil else { return }
-                    try? await Task.sleep(for: .milliseconds(400))      // bis die Tastatur steht
-                    if !Task.isCancelled { withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(Self.connectID) } }
                 }
             }
             .scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize).umbruchwache()
@@ -96,10 +88,35 @@ struct ClaudeEinrichtung: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: Code
+    // MARK: Fertig
 
-    @ViewBuilder private var invitation: some View {
-        heading(server.access == .expired ? "Anmeldung abgelaufen" : "Einladungscode", "Gib den Code mit 10 Zeichen ein, den du bekommen hast. Er gilt für dieses iPhone.")
+    private func finish() {
+        guard !isFinished else { return }
+        model.update(\.settings, recompute: false) { $0.coach = .claude }
+        isFinished = true
+        done()
+    }
+
+    @ViewBuilder private var finished: some View {
+        heading("Alles bereit", "Frag, was du wissen willst, lass etwas eintragen oder einen Trainingsplan vorschlagen. Pläne und Mahlzeiten übernimmst immer du.")
+        Button("Los geht’s") { dismiss() }.buttonStyle(.main)
+    }
+}
+
+/// Feld für den Einladungscode mit „Verbinden“. Meldet das iPhone beim Server an, für den Assistenten und für die eigene KI.
+struct EinladungsCode: View {
+    static let note = "Gib den Code mit 10 Zeichen ein, den du bekommen hast. Er gilt für dieses iPhone."
+    /// Der Verlauf, in dem das Feld liegt.
+    let reader: ScrollViewProxy
+    @Binding var isSending: Bool
+    let done: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var code = ""
+    @State private var problem: ServerProblem?
+    @FocusState private var isTyping: Bool
+    private static let connectID = "verbinden"
+
+    var body: some View {
         VStack(spacing: Theme.Space.m) {
             TextField(leise: "XXXXX-XXXXX", text: $code)
                 .font(.system(.title2, design: .monospaced).weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
@@ -115,6 +132,12 @@ struct ClaudeEinrichtung: View {
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        // Auf einem kleinen iPhone lägen Meldung und Knopf sonst hinter der Tastatur.
+        .task(id: "\(isTyping) \(problem?.text() ?? "")") {
+            guard isTyping || problem != nil else { return }
+            try? await Task.sleep(for: .milliseconds(400))      // bis die Tastatur steht
+            if !Task.isCancelled { withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(Self.connectID) } }
+        }
         Button(action: send) { if isSending { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird geprüft") } else { Text("Verbinden") } }
             .buttonStyle(.main).disabled(isSending || InviteCode(code) == nil)
             // Beim Rollen bleibt so etwas Luft zur Tastatur.
@@ -127,28 +150,13 @@ struct ClaudeEinrichtung: View {
         isSending = true; problem = nil
         Task {
             defer { isSending = false }
-            do { try await server.signUp(invite); finish() } catch { problem = error as? ServerProblem ?? ServerProblem(.unavailable) }
+            do { try await ServerZugang.shared.signUp(invite); isTyping = false; done() } catch { problem = error as? ServerProblem ?? ServerProblem(.unavailable) }
         }
-    }
-
-    private func finish() {
-        guard !isFinished else { return }
-        isTyping = false
-        model.update(\.settings, recompute: false) { $0.coach = .claude }
-        isFinished = true
-        done()
-    }
-
-    // MARK: Fertig
-
-    @ViewBuilder private var finished: some View {
-        heading("Alles bereit", "Frag, was du wissen willst, lass etwas eintragen oder einen Trainingsplan vorschlagen. Pläne und Mahlzeiten übernimmst immer du.")
-        Button("Los geht’s") { dismiss() }.buttonStyle(.main)
     }
 }
 
 /// So groß wie der Hauptknopf daneben, nur ohne Farbe.
-private struct GleicherKnopf: ButtonStyle {
+struct GleicherKnopf: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.center)
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)

@@ -56,6 +56,9 @@ struct EinstellungenView: View {
         Section {
             NavigationLink { HealthEinstellungenView() } label: { FarbLabel("Apple Health", "heart.fill", Theme.food, detail: healthText) }
             NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Assistent", "bubble.left.and.text.bubble.right.fill", Theme.sleep, detail: model.coach.coachName) }
+            if Abgleich.shared.engine != nil {
+                NavigationLink { EigeneKIView() } label: { FarbLabel("Deine eigene KI", "point.3.connected.trianglepath.dotted", Theme.accent, detail: Abgleich.shared.summary) }
+            }
             NavigationLink { WeckerView() } label: { FarbLabel("Wecker", "alarm.fill", Theme.load, detail: model.wecker.display.settings(now: model.wecker.now(Date()))) }
             NavigationLink { ZyklusEinstellungenView() } label: { FarbLabel("Zyklus", "calendar", Theme.food, detail: model.data.settings.cycle.isOn ? "An" : "Aus") }
         }
@@ -220,6 +223,9 @@ private struct DatenAbschnitt: View {
     @State private var document: JSONDokument?
     @State private var isExporting = false
     @State private var asksToErase = false
+    @State private var isErasing = false
+    /// Der Server ließ sich nicht erreichen: später oder nur hier löschen?
+    @State private var asksForPhoneOnly = false
     @State private var message: String?
 
     var body: some View {
@@ -256,14 +262,21 @@ private struct DatenAbschnitt: View {
 
         Section {
             Button(role: .destructive) { asksToErase = true } label: {
-                FarbLabel("Alle eigenen Daten löschen", "trash.fill", Theme.alert, titleColor: Theme.alert)
+                HStack { FarbLabel("Alle eigenen Daten löschen", "trash.fill", Theme.alert, titleColor: Theme.alert); Spacer(minLength: 0); if isErasing { ProgressView().accessibilityLabel("Wird gelöscht") } }
             }
+                .disabled(isErasing)
                 .alert("Alle eigenen Daten löschen?", isPresented: $asksToErase) {
-                    Button("Löschen", role: .destructive, action: erase)
+                    Button("Löschen", role: .destructive) { Task { await erase() } }
                     Button("Abbrechen", role: .cancel) { asksToErase = false }
                 } message: { Text("\(eraseList.dropLast(2)) und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
+                .alert(hasCopy ? "Deine Kopie auf dem Server lässt sich gerade nicht löschen." : "Dein Zugang auf dem Server lässt sich gerade nicht löschen.", isPresented: $asksForPhoneOnly) {
+                    Button("Nur hier löschen", role: .destructive) { Task { await erase(onlyHere: true) } }
+                    Button("Später nochmal", role: .cancel) { asksForPhoneOnly = false }
+                } message: {
+                    Text(hasCopy ? "Bisher ist nichts gelöscht. Löschst du nur hier, holt Lichtstand den Server nach, sobald er erreichbar ist. \(SyncText.expiry)" : "Bisher ist nichts gelöscht. Löschst du nur hier, besteht der Zugang weiter, bis du ihn unter „Assistent“ löschst.")
+                }
         } footer: {
-            Text("Löscht alles, was Lichtstand gespeichert hat\(ServerZugang.shared.access == .ready ? ", auch deinen Zugang auf dem Server" : ""). Was in Apple Health steht, bleibt dort.")
+            Text("Löscht alles, was Lichtstand gespeichert hat\(ServerZugang.shared.access == .ready ? ", auch deinen Zugang\(hasCopy ? " und die Kopie deiner Werte" : "") auf dem Server" : ""). Was in Apple Health steht, bleibt dort.")
         }
         .listRowBackground(Theme.card)
     }
@@ -308,20 +321,27 @@ private struct DatenAbschnitt: View {
         }
     }
 
-    private func erase() {
-        let app = model
-        CoachGespraech.shared.reset()
+    private var hasCopy: Bool { Abgleich.shared.engine?.state.hasCopy == true }
+
+    /// Zuerst der Server, dann das iPhone. Andersherum bliebe die Kopie dort liegen, ohne dass hier noch jemand davon weiß.
+    private func erase(onlyHere: Bool = false) async {
+        guard !isErasing else { return }
+        isErasing = true; defer { isErasing = false }
+        let app = model, server = ServerZugang.shared, hadCopy = hasCopy
+        var rest: String?
+        if onlyHere {
+            rest = hadCopy ? "Die Kopie auf dem Server löscht Lichtstand, sobald er erreichbar ist. \(SyncText.expiry)" : "Dein Zugang auf dem Server besteht noch. Lösche ihn später in den Einstellungen unter „Assistent“."
+        } else {
+            do { if try await !server.deleteAccount() { rest = hadCopy ? "\(ServerZugang.accountRemains) \(SyncText.expiry)" : ServerZugang.accountRemains } } catch { asksForPhoneOnly = true; return }
+        }
+        CoachGespraech.shared.reset(); Abgleich.shared.pairing?.reset()
         router.sheet = nil; router.section = .heute
         Reminders.cancelAll()
         KraftMitteilung.cancel(); KraftAnzeige.end(except: nil)
-        Task {
-            let server = ServerZugang.shared
-            server.setConsent(false)
-            await app.eraseAll()
-            // Ohne Netz bleibt das Konto auf dem Server. Der Zugang bleibt dann hier, damit es sich später noch löschen lässt.
-            do {
-                if try await !server.deleteAccount() { app.notice = "Deine Daten auf diesem iPhone sind gelöscht. \(ServerZugang.accountRemains)" }
-            } catch { app.notice = "Deine Daten auf diesem iPhone sind gelöscht. Dein Zugang auf dem Server besteht noch, weil er gerade nicht erreichbar ist. Lösche ihn später in den Einstellungen unter „Assistent“." }
-        }
+        server.setConsent(false)
+        await app.eraseAll()
+        // Erst danach, denn das Löschen leert auch den gemerkten Stand.
+        if onlyHere, hadCopy { Abgleich.shared.engine?.stopEverything() }
+        if let rest { app.notice = "Deine Daten auf diesem iPhone sind gelöscht. \(rest)" }
     }
 }

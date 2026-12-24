@@ -72,7 +72,7 @@ import Testing
 
     /// Was der Coach an ein Sprachmodell gibt, auf dem Gerät oder bei Claude.
     @Test func kanarieImCoach() {
-        let other = marked()
+        let marked = marked()
         let values = CoachValues(marked.own, Settled(), records: marked.records, output: marked.output, completed: [], needsHealthAccess: false)
         #expect(values.days.count > 100 && !values.insights.isEmpty && values.training != nil && values.biologicalAge != nil)
         let text = String(reflecting: values.days.values.sorted { $0.day < $1.day }.suffix(3)) + String(reflecting: values.insights) + String(reflecting: values.training)
@@ -278,7 +278,7 @@ import Testing
             case .signUp: #expect(ServerCall.signUp(try #require(InviteCode("ABCDEFGH23"))).content == ["data": ["invite": "ABCDEFGH23"]])
             case .refresh: #expect(ServerCall.refresh("r").content == ["refresh_token": "r"])
             case .putArea: // Alle Bereiche im Wortlaut, samt dem Kennzeichen für den Vergleich.
-                let other = marked()
+                let marked = marked()
                 for area in ShareArea.allCases {
                     let old = AreaExport.data(area, in: clean.read), new = AreaExport.data(area, in: other.read)
                     #expect(ServerCall.putArea(area, old, sharing: 3) == ServerCall.putArea(area, new, sharing: 3) && SyncState.mark(old) == SyncState.mark(new), "\(area)")
