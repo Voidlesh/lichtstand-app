@@ -347,12 +347,14 @@ public enum WakeText {
     public static let dayNames = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
     private static let months = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
 
-    /// Uhrzeit des Weckers, zweistellig: „07:00“.
-    public static func time(_ alarm: WakeAlarm) -> String { String(format: "%02d:%02d", alarm.hour, alarm.minute) }
-    /// Uhrzeit eines Termins.
-    public static func clock(_ date: Date, calendar: Calendar = .current) -> String { Text.time(date, calendar) }
+    /// Nur die Ziffern „07:00“, für große Anzeigen und als Name eines Weckers. Sätze mit „klingelt“ oder „weckt“ nennen den Tag und nehmen `inline`.
+    public static func digits(_ alarm: WakeAlarm) -> String { String(format: "%02d:%02d", alarm.hour, alarm.minute) }
+    /// Ziffern des Schlafplans, dessen Karte den Tag schon in der Überschrift nennt.
+    public static func digits(_ plan: TonightPlan, calendar: Calendar = .current) -> String { clock(plan.wakeTime, calendar) }
+    /// Bleibt privat, sonst fehlt in einem Satz wieder der Tag.
+    private static func clock(_ date: Date, _ calendar: Calendar) -> String { Text.time(date, calendar) }
     /// Live-Aktivität beim Schlummern. iOS zeigt sie nur, solange der Wecker wirklich herunterzählt.
-    public static func snooze(until date: Date, calendar: Calendar = .current) -> String { "Klingelt wieder um \(clock(date, calendar: calendar))" }
+    public static func snooze(until date: Date, calendar: Calendar = .current) -> String { "Klingelt wieder um \(clock(date, calendar))" }
     /// Ab wann die Uhr wecken darf.
     public static func opens(_ alarm: WakeAlarm) -> String {
         let minutes = (alarm.hour * 60 + alarm.minute - alarm.windowMinutes + 1440) % 1440
@@ -378,13 +380,13 @@ public enum WakeText {
     }
 
     /// „Heute um 07:00“, „Montag um 07:00“, ab einer Woche mit Datum.
-    public static func moment(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
-        "\(day(date, now: now, calendar: calendar)) um \(Text.time(date, calendar))"
+    public static func moment(_ date: Date, _ word: String = "um", now: Date, calendar: Calendar = .current) -> String {
+        "\(day(date, now: now, calendar: calendar)) \(word) \(clock(date, calendar))"
     }
 
-    /// Dasselbe mitten im Satz: „morgen um 07:00“.
-    public static func inline(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
-        let text = moment(date, now: now, calendar: calendar)
+    /// Dasselbe mitten im Satz: „morgen um 07:00“, für ein Weckfenster „morgen ab 06:40“.
+    public static func inline(_ date: Date, _ word: String = "um", now: Date, calendar: Calendar = .current) -> String {
+        let text = moment(date, word, now: now, calendar: calendar)
         return text.hasPrefix("Heute") || text.hasPrefix("Morgen") ? text.prefix(1).lowercased() + text.dropFirst() : text
     }
 
@@ -413,7 +415,7 @@ public enum WakeText {
     public static func fullDate(_ day: DayKey) -> String { "\(day.day). \(months[min(max(day.month, 1), 12) - 1])" }
 
     public static func expiry(_ date: Date, calendar: Calendar = .current) -> String {
-        "Lichtstand läuft am \(fullDate(DayKey(date, calendar: calendar))) um \(clock(date, calendar: calendar)) ab. Danach ist der Wecker nicht mehr sicher. Installiere die App vorher neu über Xcode."
+        "Lichtstand läuft am \(fullDate(DayKey(date, calendar: calendar))) um \(clock(date, calendar)) ab. Danach ist der Wecker nicht mehr sicher. Installiere die App vorher neu über Xcode."
     }
 
     /// „in 8 Std. 20 Min.“, angebrochene Minuten zählen voll.

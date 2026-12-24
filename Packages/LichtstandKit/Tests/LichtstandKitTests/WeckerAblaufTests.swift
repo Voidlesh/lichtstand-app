@@ -556,7 +556,7 @@ private struct Refused: Error {}
         waker.confirm()
         await watch.advance(11)
         #expect(waker.record.outcome?.result == .unclear && watch.asked.count == 1)
-        #expect(note()?.contains("Unklar, ob das iPhone um 07:00 klingelt") == true && phone()?.hasPrefix("Unklar") == true)
+        #expect(note()?.contains("Unklar, ob das iPhone heute um 07:00 klingelt") == true && phone()?.hasPrefix("Unklar") == true)
         // Später zeigt der Stand des iPhones, dass es doch abgesagt hat.
         var new = waker.record.wake ?? wake(); new.skipped = ring; new.at = watch.now
         waker.receive(new)
@@ -569,7 +569,7 @@ private struct Refused: Error {}
         watch.answer = .notSent
         waker.confirm()
         await watch.advance(1)
-        #expect(note() == "iPhone nicht erreicht Es klingelt um 07:00. Stell den Wecker dort aus." && phone() == "Das iPhone klingelt um 07:00.")
+        #expect(note() == "iPhone nicht erreicht Es klingelt heute um 07:00. Stell den Wecker dort aus." && phone() == "Das iPhone klingelt heute um 07:00.")
         await watch.finish()
     }
 
@@ -592,6 +592,17 @@ private struct Refused: Error {}
         // Die Uhrzeit steht dann grau da.
         #expect(!display.isExpected(now: watch.now, calendar: berlin))
         #expect(!display.hasAlarm(now: ring + 60, calendar: berlin))
+        await watch.finish()
+    }
+
+    /// Einmalig und auf der Uhr bestätigt, aber das iPhone klingelt trotzdem: Die Uhrzeit bleibt farbig, passend zum Satz darunter.
+    @Test(arguments: [true, false]) func einmaligBestaetigtIPhoneKlingelt(isReached: Bool) async {
+        await untilRinging(wake(days: []))
+        watch.answer = isReached ? .reply(WakeReply(isOff: false, next: ring)) : .notSent
+        waker.confirm()
+        await watch.advance(1)
+        #expect(phone() == "Das iPhone klingelt heute um 07:00." && display.isExpected(now: watch.now, calendar: berlin))
+        #expect(!display.isExpected(now: ring + 60, calendar: berlin))
         await watch.finish()
     }
 
@@ -692,9 +703,9 @@ private struct Refused: Error {}
     private let evening = at(lastDay.adding(-1, calendar: berlin), 22), ring = at(lastDay, 7)
     private var alarm: WakeAlarm { var alarm = WakeAlarm(); alarm.weekdays = [1, 2, 3, 4, 5]; return alarm.armed(at: evening, calendar: berlin) }
 
-    /// „klingelt“ als Zusage. Verneinungen, Zweifel und Bedingungen zählen nicht.
+    /// „klingelt“ oder „weckt dich“ als Zusage. Verneinungen, Zweifel und Bedingungen zählen nicht.
     private func promises(_ text: String) -> Bool {
-        text.components(separatedBy: ". ").contains { $0.lowercased().contains("klingelt") && !["nicht", "Unklar", "Klingelt das iPhone noch"].contains(where: $0.contains) } || text.contains("iPhone gestellt") || text.contains("mit deinem Wecker")
+        text.components(separatedBy: ". ").contains { part in ["klingelt", "weckt dich"].contains(where: part.lowercased().contains) && !["nicht", "Unklar", "Klingelt das iPhone noch"].contains(where: part.contains) } || text.contains("iPhone gestellt") || text.contains("mit deinem Wecker")
     }
     private func plan(_ wakeTime: Date, followsAlarm: Bool = true) -> TonightPlan {
         TonightPlan(needMinutes: 480, bedtime: wakeTime - 8.5 * 3600, wakeTime: wakeTime, reasons: [], followsAlarm: followsAlarm)
@@ -724,10 +735,13 @@ private struct Refused: Error {}
     }
 
     @Test func leereUhr() {
-        func text(_ status: WakeStatus, watch: WatchStatus = .ready, expiry: Date? = nil) -> String? {
-            WakeDisplay(alarm: alarm, status: status, watch: watch, expiry: expiry).emptyWatch(now: evening, calendar: berlin)
+        func text(_ status: WakeStatus, watch: WatchStatus = .ready, expiry: Date? = nil, now: Date? = nil) -> String? {
+            WakeDisplay(alarm: alarm, status: status, watch: watch, expiry: expiry).emptyWatch(now: now ?? evening, calendar: berlin)
         }
-        #expect(text(.armed(next: ring)) == "Ist deine Uhr leer, klingelt das iPhone um 07:00.")
+        #expect(text(.armed(next: ring)) == "Ist deine Uhr leer, klingelt das iPhone morgen um 07:00.")
+        // Nach „Ich bin wach“ und vor freien Tagen klingelt es am nächsten Morgen um 07:00 gerade nicht.
+        #expect(text(.confirmed(ring, next: ring + 86_400), now: ring - 720) == "Ist deine Uhr leer, klingelt das iPhone morgen um 07:00.")
+        #expect(text(.armed(next: ring + 5 * 86_400), now: at(lastDay.adding(2, calendar: berlin), 21)) == "Ist deine Uhr leer, klingelt das iPhone Montag um 07:00.")
         #expect(text(.armed(next: ring), watch: .noWatch) == nil && text(.armed(next: ring), expiry: ring - 60) == nil)
         #expect(text(.off) == nil && text(.denied) == nil && text(.notArmed) == nil)
     }
@@ -742,13 +756,15 @@ private struct Refused: Error {}
         for alarm in [alarm, once] { for watch in watches { for status in states { for expiry in [nil, soon, later] { for own in owns {
             let display = WakeDisplay(alarm: alarm, status: status, watch: watch, expiry: expiry, own: own)
             let state = display.state(now: evening, calendar: berlin)
-            let places: [String?] = [display.card(now: evening, calendar: berlin).text, display.phone(now: evening, calendar: berlin)?.text, display.watchLine(now: evening, calendar: berlin)?.text,
+            let places: [String?] = [display.card(now: evening, calendar: berlin).text, display.phone(now: evening, calendar: berlin)?.text,
                                      display.reassurance(now: evening, calendar: berlin), display.sleep(now: evening, calendar: berlin).text, display.settings(now: evening, calendar: berlin),
                                      display.tonight(plan(ring), now: evening, calendar: berlin)?.text, display.emptyWatch(now: evening, calendar: berlin),
                                      display.alert(now: evening, calendar: berlin).map { $0.title + ". " + $0.text }]
             if display.rings(now: evening, calendar: berlin) == nil {
                 for text in places.compactMap({ $0 }) { #expect(!promises(text), "\(state): \(text)") }
             }
+            // Die Uhr weckt auch dann, wenn dem iPhone die Erlaubnis fehlt. Läuft die App vorher ab, verspricht sie nichts.
+            if let line = display.watchLine(now: evening, calendar: berlin) { #expect(promises(line.text) == (watch == .ready && expiry != soon), "\(state): \(line.text)") }
             let isBroken = [.denied, .notArmed, .expiring(ring)].contains(state)
             if own == nil { #expect((display.alert(now: evening, calendar: berlin) != nil) == isBroken) }
             if isBroken { #expect(display.card(now: evening, calendar: berlin).tone == .warn && display.sleep(now: evening, calendar: berlin).tone == .warn) }

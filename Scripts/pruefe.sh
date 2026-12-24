@@ -77,8 +77,13 @@ hits=$(grep -rnE 'wakeAlarm|WakeAlarm|WakeText|WeckerLage|Wecker\.shared|model\.
 [ -n "$hits" ] && report "Wecker im Assistenten. Lösung: weglassen, er bleibt auf der Wecker- und der Schlafseite." "$hits"
 
 # Der Plan kennt nur die Weckzeit, nicht ob der Wecker klingelt. Das weiß allein `WakeDisplay`.
-hits=$(grep -rn 'followsAlarm' App Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten KomplikationAnsichten --include='*.swift' | grep -vE '^App/Bereiche/(Assistent/|Wecker/WeckerKanarie\.swift)')
+hits=$(grep -rnE 'followsAlarm|(Wecker|[Kk]lingel|[Ww]eckt).*\.wakeTime|\.wakeTime.*(Wecker|[Kk]lingel|[Ww]eckt)' App Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten KomplikationAnsichten Packages/LichtstandKit/Sources/LichtstandUI --include='*.swift' \
+  | grep -vE '^App/Bereiche/(Assistent/|Wecker/WeckerKanarie\.swift)')
 [ -n "$hits" ] && report "Aussage über den Wecker aus dem Schlafplan. Lösung: WakeDisplay.tonight zeigen, das kennt Demo-Modus, Erlaubnis und Ablauf." "$hits"
+
+# „Klingelt um 07:00“ ist nach „Ich bin wach“ und vor freien Tagen falsch, der Tag muss dabeistehen. Ausnahme: das Schlummern, höchstens neun Minuten vorher.
+hits=$(grep -rnE '([Kk]lingel|[Ww]eckt).*(digits|clock|opens|Text\.time|Format\.time)\(|(digits|clock|opens|Text\.time|Format\.time)\(.*([Kk]lingel|[Ww]eckt )' "${src[@]}" --include='*.swift' | grep -vE '^[^:]*:[0-9]+: *///|func snooze\(')
+[ -n "$hits" ] && report "Satz über das Klingeln nennt eine Uhrzeit ohne Tag. Lösung: WakeText.inline oder WakeText.moment benutzen." "$hits"
 
 # Die Sammeltypen und ihre Dateien enthalten jede Datenart, auch ohne dass ihr Name fällt.
 guarded "Sammlung aller eigenen Daten" \

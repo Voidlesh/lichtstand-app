@@ -431,6 +431,6 @@ import Testing
         #expect(WakeText.distance(to: now.addingTimeInterval(61), now: now) == "in 2 Min.")
         #expect(WakeText.distance(to: now.addingTimeInterval(86_400), now: now) == "in 1 Tag")
         #expect(WakeText.distance(to: now.addingTimeInterval(2 * 86_400 + 3 * 3600), now: now) == "in 2 Tagen 3 Std.")
-        #expect(WakeText.time(alarm(6, 5)) == "06:05")
+        #expect(WakeText.digits(alarm(6, 5)) == "06:05")
     }
 }

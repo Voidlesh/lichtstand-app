@@ -130,7 +130,7 @@ public final class PhoneWaker {
 
     /// Was nach einem gescheiterten Auftrag wirklich gilt.
     private func consequence(isRestored: Bool) -> String {
-        let time = WakeText.time(record.alarm)
+        let time = WakeText.digits(record.alarm)
         switch status {
         case .armed, .confirmed: return "Dein bisheriger Wecker um \(time) gilt weiter."
         case .denied, .notArmed: return "Auch dein bisheriger Wecker um \(time) ist nicht sicher gestellt."

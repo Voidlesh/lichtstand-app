@@ -87,7 +87,7 @@ struct WeckerStellenSheet: View {
         guard alarm.weekdays.isEmpty else { return WakeText.days(alarm.weekdays) }
         let now = Date()
         guard let next = alarm.armed(at: now).next(after: now) else { return "Einmalig" }
-        return "Einmalig, \(DayKey(next) == .today ? "heute" : "morgen") um \(WakeText.time(alarm))"
+        return "Einmalig, \(WakeText.inline(next, now: now))"
     }
 
     private func bind<Value>(_ path: WritableKeyPath<WakeAlarm, Value>) -> Binding<Value> {
