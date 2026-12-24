@@ -81,7 +81,7 @@ struct PlanVorschlag: View {
                 Image(systemName: isOn ? "checkmark.circle.fill" : isBlocked ? "minus.circle" : "circle").font(.title3)
                     .foregroundStyle(isOn ? Theme.accent : Theme.textFaint)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(change.shown.replacingOccurrences(of: " →", with: "\u{00A0}→")).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(change.shown.replacingOccurrences(of: " →", with: "\u{00A0}→").replacingOccurrences(of: "Woche ", with: "Woche\u{00A0}")).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     if isBlocked { Text("Inzwischen von dir geändert. Deine Fassung bleibt.").font(.footnote.weight(.medium)).foregroundStyle(Theme.attention) }
                     else if isOn, let issue = change.issue { Text(issue.userText).font(.footnote).foregroundStyle(Theme.attention) }
                 }

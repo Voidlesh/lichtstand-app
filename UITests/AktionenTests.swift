@@ -197,6 +197,8 @@ final class AktionenTests: XCTestCase {
         user.tap("Eintragen"); user.settle()
         // Es wartet nichts mehr, also verschwindet der Filter, und alles steht wieder da.
         user.expect("geändert, 2 Änderungen")
+        // Neben „Öffnen“ bleibt „Rückgängig“ ein Wort. Getrennt ist der Knopf nur so breit wie seine Mindestgröße.
+        XCTAssertGreaterThan(user.element("Rückgängig: Plan", in: .button).frame.width, 60, "„Rückgängig“ ist getrennt")
         XCTAssertFalse(user.app.buttons["Wartet"].exists, "Der Filter „Wartet“ bleibt ohne wartende Zeile stehen")
         user.photograph("aktionen-uebernommen", pages: 3, in: self)
     }

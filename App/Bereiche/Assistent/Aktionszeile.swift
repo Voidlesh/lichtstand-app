@@ -25,7 +25,12 @@ struct Aktionszeile: View {
                 Text(record.displaySummary).font(.subheadline.weight(.semibold)).foregroundStyle(isPast ? Theme.textSoft : Theme.text)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Theme.Space.m) { origin; Spacer(minLength: 0); HStack(spacing: Theme.Space.xl) { openButton; undoButton(spinner: .leading) } }.padding(.vertical, undoInset)
+                    HStack(spacing: Theme.Space.m) {
+                        origin; Spacer(minLength: 0)
+                        // Feste Breite: Sonst nimmt der Zwischenraum ihnen Platz weg und „Rückgängig“ trennt sich.
+                        HStack(spacing: Theme.Space.xl) { openButton; undoButton(spinner: .leading) }.fixedSize(horizontal: true, vertical: false)
+                    }
+                    .padding(.vertical, undoInset)
                     VStack(alignment: .leading, spacing: 0) { origin; HStack(spacing: Theme.Space.l) { openButton; undoButton(spinner: .trailing) } }
                 }
                 if showsContent, record.state == .applied, record.actionID == "save_routine" { Vorschlagsinhalt(edits: record.edits).padding(.vertical, Theme.Space.xs) }
