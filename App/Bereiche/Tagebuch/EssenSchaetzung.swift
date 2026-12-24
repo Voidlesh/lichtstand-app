@@ -85,7 +85,10 @@ struct EssenSchaetzungView: View {
 
     var body: some View {
         NavigationStack {
-            content.umbruchwache()
+            content
+                // Außerhalb von `content`: Sie steht bei Eingabe, Schätzung, Prüfung und jedem Fehler da.
+                .safeAreaInset(edge: .bottom, spacing: 0) { Notrufzeile.meal.leistenGrund() }
+                .umbruchwache()
                 .navigationTitle(!isReviewing ? "Essen schätzen" : isEstimated ? "Schätzung" : "Zutaten")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { barItems }
@@ -368,6 +371,8 @@ struct EssenSchaetzungView: View {
     private func show(_ raw: MealEstimate, hadPhoto: Bool) {
         let result = EstimateCheck.review(raw, own: ownFoods)
         guard raw.isFood else {
+            // Wer etwas beschreibt, das kein Essen ist, hat vielleicht genau das geschluckt.
+            hint = QuestionTopic.hint
             failure = CoachFehler(message: hadPhoto ? "Auf dem Foto ist kein Essen zu erkennen. Nimm ein anderes oder beschreibe die Mahlzeit."
                 : "In der Beschreibung kommt kein Essen vor. Nenne, was du gegessen oder getrunken hast.", remedy: nil)
             return

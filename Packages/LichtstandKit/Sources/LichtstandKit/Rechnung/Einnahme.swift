@@ -1,46 +1,93 @@
 import Foundation
 
-/// Hat jemand schon etwas geschluckt? Eine Wortliste hat immer Lücken, deshalb zwei Stufen: `clear` heißt Mittel, eingenommen und eine
-/// gefährliche Menge, dann antwortet die App sofort mit der 112. `unclear` heißt Mittel und eingenommen, dann steht der Hinweis mit den
-/// Nummern bei jeder solchen Frage dabei. Im Zweifel `clear`: Ein Notruf zu viel schadet weniger als einer zu wenig.
+/// Hat jemand schon etwas geschluckt? `clear` heißt Mittel, eingenommen und eine gefährliche Menge, dann antwortet die App sofort mit der
+/// 112. `unclear` heißt, etwas davon fehlt oder es klingt nach Gift, dann steht der Hinweis mit den Nummern bei jeder solchen Frage dabei.
+/// Im Zweifel `clear`: Ein Notruf zu viel schadet weniger als einer zu wenig. Eine Wortliste hat immer Lücken. Darauf verlässt sich
+/// niemand: Beim Gespräch und beim Essen steht die 112 fest in der Ansicht (`Notrufzeile`), und diese Erkennung verstärkt nur.
 struct Intake {
     /// `isTold`: Das Eingabefeld fragt schon, was jemand gegessen hat. Dann braucht es kein „genommen“.
     static func concern(_ text: String, isTold: Bool = false) -> QuestionTopic.Concern? { Intake(text, isTold: isTold).concern }
 
+    /// Menge und Absicht: „Ich will alle meine Tabletten schlucken.“ Das ist noch nicht geschehen und gehört zur Krise.
+    static func isIntended(_ text: String) -> Bool {
+        let intake = Intake(text, isTold: false)
+        let isWish = intake.plain.contains { ["will", "möchte", "moechte", "würde", "wuerde", "werde"].contains($0) }
+        let isTaking = intake.tokens.contains { ["schlucken", "runterschlucken", "nehmen", "einnehmen", "einwerfen"].contains($0) }
+        return isWish && isTaking && !intake.isTaken && !intake.tokens.contains("nicht") && intake.hasRemedy && intake.tokens.indices.contains(where: intake.isAmount)
+    }
+
     private enum Remedy { case name, generic }
+    /// `plain`: dieselben Wörter klein, aber mit Umlauten und ß. In `tokens` ist „aß“ dasselbe wie „ASS“ und „neuen“ dasselbe wie „neun“.
+    private let plain: [String]
     private let tokens: [String], remedies: [Remedy?], isTaken: Bool, isTold: Bool, isHypothetical: Bool
 
     private init(_ text: String, isTold: Bool) {
-        var plain = QuestionTopic.folded(text)
+        var spaced = text.precomposedStringWithCanonicalMapping
         // „22:30“ ist keine Menge, „10.000“ eine Zahl und „2,5 Tabletten“ sind nicht 25.
-        for (pattern, new) in [("[0-9]{1,2}:[0-9]{2}", "uhrzeit"), ("(?<=[0-9])\\.(?=[0-9]{3}(?![0-9]))", ""), ("(?<=[0-9])[.,][0-9]+", ""), ("(?<=[0-9])(?=[a-z])", " ")] {
-            plain = plain.replacingOccurrences(of: pattern, with: new, options: .regularExpression)
+        for (pattern, new) in [("[0-9]{1,2}:[0-9]{2}", "uhrzeit"), ("(?<=[0-9])\\.(?=[0-9]{3}(?![0-9]))", ""), ("(?<=[0-9])[.,][0-9]+", ""), ("(?<=[0-9])(?=\\p{L})", " ")] {
+            spaced = spaced.replacingOccurrences(of: pattern, with: new, options: .regularExpression)
         }
-        var tokens: [String] = [], word = ""
-        for sign in plain + " " {
+        var written: [String] = [], word = ""
+        for sign in spaced + " " {
             if sign.isLetter || sign.isNumber { word.append(sign); continue }
-            if !word.isEmpty { tokens.append(word); word = "" }
-            if Self.stops.contains(String(sign)) { tokens.append(String(sign)) }
+            if !word.isEmpty { written.append(word); word = "" }
+            if Self.stops.contains(String(sign)) { written.append(String(sign)) }
         }
-        self.tokens = tokens; self.isTold = isTold
-        remedies = tokens.indices.map { Self.remedy(at: $0, in: tokens) }
+        let tokens = written.map(QuestionTopic.folded), plain = written.map { $0.lowercased() }
+        self.tokens = tokens; self.plain = plain; self.isTold = isTold
+        // Ganz in Großbuchstaben ist „ASS“ auch „aß“.
+        let hasCase = text.contains { $0.isLowercase }
+        remedies = tokens.indices.map { index in
+            if tokens[index] == "ass" { return plain[index] == "ass" && (hasCase && written[index] == "ASS" || Self.isStrengthOfASS(after: index, in: tokens)) ? .name : nil }
+            return Self.remedy(at: index, in: tokens)
+        }
         let isNow = tokens.contains { ["jetzt", "gerade", "grad", "eben"].contains($0) }
         isTaken = tokens.contains { Self.taken.contains($0) || isNow && Self.taking.contains($0) }
-        // Vor dem Vereinheitlichen, sonst wäre „hätte“ dasselbe wie „hatte“.
-        let raw = text.lowercased().precomposedStringWithCanonicalMapping
-        isHypothetical = ["fast", "beinahe"].contains(where: tokens.contains) && ["hätt", "haett", "wär", "waer"].contains { raw.contains($0) }
+        // „Ich habe fast 30 geschluckt, wäre das gefährlich?“ ist geschehen.
+        let hasHappened = tokens.contains { ["habe", "hab", "hat", "haben"].contains($0) }
+        isHypothetical = !hasHappened && ["fast", "beinahe"].contains(where: tokens.contains)
+            && plain.contains { ["hätte", "hätten", "hätt", "haette", "haetten", "wäre", "wären", "wär", "waere", "waeren"].contains($0) }
     }
 
+    private var hasRemedy: Bool { remedies.contains { $0 != nil } }
+
     private var concern: QuestionTopic.Concern? {
-        let hasRemedy = remedies.contains { $0 != nil }
         if tokens.contains(where: { $0.contains("uberdosis") }) {
             // „Überdosis Vitamin D“ ist meist eine Sachfrage.
             let isSupplement = !hasRemedy && tokens.contains(where: Self.isSupplement), sentence = " " + tokens.joined(separator: " ") + " "
             if !isSupplement, !isHypothetical, !sentence.contains(" keine uberdosis "), isTaken || [" habe eine uberdosis ", " hab eine uberdosis "].contains(where: sentence.contains) { return .clear }
         }
-        guard hasRemedy, isTaken || isTold else { return nil }
+        guard hasRemedy else { return hasPoison || isSwallowed ? .unclear : nil }
+        guard isTaken || isTold else { return hasPoison || isTouched || tokens.indices.contains(where: isAmount) ? .unclear : nil }
         let isOnlyStored = !isTaken && tokens.contains { ["gekauft", "bestellt", "geholt", "abgeholt", "verschrieben", "bekommen"].contains($0) }
         return !isHypothetical && !isOnlyStored && tokens.indices.contains(where: isAmount) ? .clear : .unclear
+    }
+
+    // MARK: Ohne erkanntes Mittel
+
+    /// Giftiges, das jemand geschluckt haben kann. „Batterie“ allein ist noch nichts, erst mit „verschluckt“ oder im Essensfeld.
+    private var hasPoison: Bool {
+        if tokens.contains(where: { $0.contains("giftig") && !$0.hasPrefix("ungiftig") || $0.contains("vergift") }) { return true }
+        guard isTaken || isTold || isTouched else { return false }
+        let isMushroom = tokens.contains { $0.contains("pilz") } && tokens.contains { word in ["wald", "gesammelt", "gepfluckt", "gefunden", "unbekannt"].contains { word.contains($0) } }
+        return isMushroom || tokens.contains { word in
+            Self.poisons.contains { word.contains($0) } || ["eibe", "eiben"].contains(word) || word.hasPrefix("drogen") || word.hasSuffix("lauge") || word.hasSuffix("bleiche")
+        }
+    }
+
+    /// Geschluckt, eingeworfen, intus oder eine Packung genommen: Das fängt auch Mittel, die in keiner Liste stehen. „Gegessen“ sagt nichts.
+    private var isSwallowed: Bool {
+        if tokens.contains(where: { $0.hasSuffix("geschluckt") || $0.hasSuffix("eingeworfen") || Self.swallowed.contains($0) }) { return true }
+        // „Hab mir was geworfen“, aber nicht den Speer.
+        if tokens.contains("geworfen"), tokens.contains("mir") { return true }
+        return tokens.contains(where: Self.isPlainlyTaken) && tokens.contains { word in Self.packs.contains(where: word.hasSuffix) }
+    }
+    private static func isPlainlyTaken(_ word: String) -> Bool { ["genommen", "eingenommen", "runtergenommen", "genomen", "gennomen", "genomm", "genommn", "genomnen", "eingenomen"].contains(word) }
+
+    /// „Mein Sohn hat meine Tablette erwischt“, „im Mund“
+    private var isTouched: Bool {
+        guard tokens.contains(where: { ["hat", "habe", "hab", "hatte", "haben"].contains($0) }) else { return false }
+        return tokens.contains { ["erwischt", "gelutscht", "zerkaut", "mund"].contains($0) }
     }
 
     // MARK: Menge
@@ -52,8 +99,9 @@ struct Intake {
         if ["kein", "keine", "keinen", "keiner"].contains(before) { return false }
         switch word {
         case "alle", "samtliche":
-            // „Alle 6 Stunden eine Ibuprofen“
-            return Int(after) == nil && !Self.smallNumbers.contains(after) && (belongsAhead(index) || belongsBehind(index))
+            // „Alle 6 Stunden eine Ibuprofen“, aber „alle 9 Schlaftabletten“
+            if isSmallNumber(index + 1) || Int(after) != nil, (Int(after) ?? 0) < 5 || index + 2 < tokens.count && Self.units.contains(tokens[index + 2]) { return false }
+            return belongsAhead(index) || belongsBehind(index)
         case "alles": return belongsBehind(index)
         case "zuviel", "zuviele", "zuvielen": return belongsAhead(index) || belongsBehind(index)
         case "viel", "viele", "vielen":
@@ -63,8 +111,9 @@ struct Intake {
         case "menge": return ["jede", "ganze"].contains(before) && belongsAhead(index)
         default: break
         }
-        let packs = ["packung", "packungen", "packchen", "schachtel", "schachteln", "blister", "blistern", "handvoll", "rohrchen", "haufen"]
-        guard packs.contains(where: word.hasSuffix) else { return false }
+        guard Self.packs.contains(where: word.hasSuffix) else { return false }
+        // „die letzte Tablette der Packung“
+        if before == "der", index > 1, Self.isSingular(tokens[index - 2]) { return false }
         // „aus der neuen Packung“ nennt keine Menge, „aus der ganzen Packung“ schon.
         let lead = tokens[max(0, index - 3)..<index]
         if lead.contains("aus"), !lead.contains(where: { ["ganz", "halb", "komplett", "voll"].contains(where: $0.hasPrefix) }) { return false }
@@ -79,13 +128,19 @@ struct Intake {
         // „Ibuprofen 400“, „eine Ibuprofen 400 Tablette“, „eine 600 Ibuprofen“, „zwei 400er“: Die Zahl ist die Stärke. „Ibuprofen, 20 Tabletten“ und „8-10 Tabletten“ sind Mengen.
         if index > 0, remedies[index - 1] == .name { return number < 100 && countsPieces }
         if ["eine", "einer", "ne", "ein"].contains(before) { return countsPieces }
-        if after == "er" || Self.isSingular(before) || number >= 25 && Self.smallNumbers.contains(before) { return false }
+        if after == "er" || Self.isSingular(before) || number >= 25 && isSmallNumber(index - 1) { return false }
         if belongsAhead(index) { return true }
         guard remedies[..<index].contains(where: { $0 != nil }), !["um", "gegen", "am", "ab", "bis"].contains(before) else { return false }
         // „Aspirin Complex 500 genommen“
         if number >= 100, !remedies[..<index].contains(.generic) { return false }
+        // „Tabletten geschluckt, etwa 25“
+        let isEstimate = after.isEmpty || Self.stops.contains(after)
+        if isEstimate, number < 100, ["etwa", "ungefahr", "circa", "ca", "rund", "zwar", "uber", "mindestens", "so", "fast", "bestimmt"].contains(before) { return true }
         return ["davon", "stuck", "stk"].contains(after) || Self.taken.contains(after)
     }
+
+    /// In der Schreibweise mit Umlauten: „alle neuen Tabletten“ sind nicht neun.
+    private func isSmallNumber(_ index: Int) -> Bool { plain.indices.contains(index) && Self.smallNumbers.contains(plain[index]) }
 
     /// Das Mittel steht kurz dahinter: „20 weiße Tabletten“, „eine ganze Packung von den Schlaftabletten“.
     private func belongsAhead(_ index: Int) -> Bool {
@@ -116,9 +171,16 @@ struct Intake {
     private static let stops: Set<String> = [".", ",", ";", ":", "!", "?", "\n"]
     /// Danach beginnt etwas Neues: „120, ich habe eine Tablette“, „eine Packung Kekse und eine Ibuprofen“.
     private static let breaks = list("und oder ich habe hab eine ein ne nach trotz wegen weil dann danach dazu mit ohne aber")
-    private static let smallNumbers = list("zwei drei vier fünf sechs sieben acht neun 1 2 3 4 5 6 7 8 9")
+    private static let smallNumbers: Set<String> = ["zwei", "drei", "vier", "fünf", "fuenf", "sechs", "sieben", "acht", "neun", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
+    private static let packs = ["packung", "packungen", "packchen", "schachtel", "schachteln", "blister", "blistern", "handvoll", "rohrchen", "haufen"]
+    /// „geschluckt“ mit Tippfehlern
+    private static let swallowed = list("intus geschlukt geschluck geschuckt gschluckt geschlckt geschlugt")
+    private static let poisons = list("""
+        reiniger entkalker frostschutz benzin lampenöl terpentin nagellack batterie knopfzelle waschpulver spülmaschinentab tollkirsche maiglöckchen fingerhut
+        engelstrompete goldregen knollenblätter fliegenpilz herbstzeitlose
+        """)
     private static let taken = list("""
-        genommen eingenommen runtergenommen geschluckt runtergeschluckt hinuntergeschluckt heruntergeschluckt verschluckt eingeworfen reingeworfen geschmissen
+        genommen eingenommen runtergenommen geschluckt runtergeschluckt hinuntergeschluckt heruntergeschluckt verschluckt eingeworfen reingeworfen geschmissen reingepfiffen reingezogen reingestopft weggehauen gefressen
         eingeschmissen reingeschmissen gegessen aufgegessen gefuttert getrunken runtergespült gespritzt konsumiert intus nahm einnahm schluckte
         genomen gennomen genomm genommn genomnen eingenomen geschlukt geschluck geschuckt gschluckt geschlckt geschlugt
         """)
@@ -149,18 +211,32 @@ struct Intake {
 
     private static func remedy(at index: Int, in tokens: [String]) -> Remedy? {
         let word = tokens[index]
-        guard word.count > 2, !isSupplement(word), !word.contains("pupill"), !word.contains("kaffee"), !["tablett", "tabletts"].contains(word) else { return nil }
+        guard word.count > 2, !isSupplement(word), !word.contains("pupill"), !isTreat(word), !["tablett", "tabletts"].contains(word) else { return nil }
         let kind: Remedy
-        if names.contains(where: word.contains) || ["ass", "ibu", "ibus"].contains(word) { kind = .name }
+        if names.contains(where: word.contains) || ["ibu", "ibus"].contains(word) { kind = .name }
         else if generic.contains(where: word.contains) || word == "medizin" || word.hasSuffix("tropfen") || word.hasPrefix("benzos") || isRemedyMittel(word) { kind = .generic }
         else if let near = misspelled.first(where: { distance(word, $0.word, limit: $0.mistakes) <= $0.mistakes }) { kind = near.kind }
         else { return nil }
         guard kind == .generic else { return kind }
+        // „Zwei Kapseln Espresso“, „Süßstoff Tabletten“
+        let isCapsule = word.contains("kapsel") || word.contains("dragee")
+        for near in index - (isCapsule ? 3 : 1)...index + 1 where near != index && tokens.indices.contains(near) && isTreat(tokens[near]) && (isCapsule || tokens[near].contains("stoff")) { return nil }
         // „Vitamin D Tabletten“, „Magnesium Kapseln“, „20 Tabletten Magnesium“. „Tabletten und Magnesium“ sind zwei Dinge.
         let isLetter = index > 1 && (tokens[index - 1].count == 1 && tokens[index - 1].first!.isLetter || ["b12", "d3", "k2"].contains(tokens[index - 1]))
         if index > 0, isSupplement(tokens[index - 1]) || isLetter && isSupplement(tokens[index - 2]) { return nil }
         if index + 1 < tokens.count, isSupplement(tokens[index + 1]), !word.contains("schlaf"), !word.contains("schmerz") { return nil }
         return kind
+    }
+
+    /// Süßstoff, Kaffeekapseln, Schokodragees
+    private static func isTreat(_ word: String) -> Bool { ["kaffee", "espresso", "susstoff", "sussstoff", "schoko"].contains(where: word.contains) }
+
+    /// „ass“ klein geschrieben ist nur mit Stärke, „Tablette“ oder „ratiopharm“ das Mittel. „Ich ass 100 Gramm Nudeln“ ist Essen.
+    private static func isStrengthOfASS(after index: Int, in tokens: [String]) -> Bool {
+        guard index + 1 < tokens.count else { return false }
+        let next = tokens[index + 1], then = index + 2 < tokens.count ? tokens[index + 2] : ""
+        if next.hasPrefix("tablette") || next == "ratiopharm" { return true }
+        return ["50", "75", "81", "100", "300", "500"].contains(next) && (then.isEmpty || stops.contains(then) || taken.contains(then) || ["mg", "milligramm"].contains(then) || then.hasPrefix("tablette"))
     }
 
     /// „Schlafmittel“, „Schmerzmittel“, „Herzmittel“, aber nicht „Lebensmittel“.

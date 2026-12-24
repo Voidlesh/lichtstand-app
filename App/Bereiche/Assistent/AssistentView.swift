@@ -253,15 +253,15 @@ struct AssistentView: View {
             }
             if talk.restartNote != nil || talk.carry != nil, !hidesExtras, !talk.isAnswering { restartLine }
             AssistentEingabe(draft: $draft, isTyping: $isTyping, isAnswering: talk.isAnswering, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
-            if provider == .rules, !hidesExtras { modelLine }
+            VStack(spacing: 0) {
+                if provider == .rules, !hidesExtras { modelLine }
+                Notrufzeile.talk
+            }
+            .padding(.top, -Theme.Space.m)
         }
-        .padding(.top, Theme.Space.m).padding(.bottom, provider == .rules && !hidesExtras ? 0 : Theme.Space.m)
+        .padding(.top, Theme.Space.m)
         .accessibilityElement(children: .contain).accessibilityIdentifier("eingabe")
-        // Ohne eigenen Grund läge die Schrift auf der Antwort dahinter.
-        .background {
-            LinearGradient(stops: [.init(color: Theme.page.opacity(0), location: 0), .init(color: Theme.page, location: 0.2)], startPoint: .top, endPoint: .bottom)
-                .padding(.top, -Theme.Space.xl).ignoresSafeArea()
-        }
+        .leistenGrund()
     }
 
     /// Vorschläge und Zeile zum Sprachmodell weichen im Notfall immer, sonst bei sehr großer Schrift, wenn die Hilfe den Platz braucht.
@@ -294,7 +294,7 @@ struct AssistentView: View {
         Button { showsSettings = true } label: {
             Text("Ausführlicher antwortet ein Sprachmodell").font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
         }
-        .buttonStyle(TextButtonStyle()).padding(.top, -Theme.Space.s).padding(.horizontal, Theme.Space.l).accessibilityHint("Öffnet die Auswahl")
+        .buttonStyle(TextButtonStyle()).padding(.horizontal, Theme.Space.l).accessibilityHint("Öffnet die Auswahl")
     }
 }
 

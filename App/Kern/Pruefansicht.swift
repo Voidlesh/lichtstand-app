@@ -40,6 +40,9 @@ enum Pruefansicht: String, CaseIterable {
     /// `-ladefehler`: Apple Health liefert nichts, sondern meldet einen Fehler.
     static let failsLoading = arguments.contains("-ladefehler")
 
+    /// `-zugriffgefragt`: Der Dialog von Apple Health gilt als beantwortet.
+    static let hasAskedForHealth = arguments.contains("-zugriffgefragt")
+
     /// `-rollzaehler`: zählt mit, wie oft das Gespräch neu entscheidet, wohin es rollt.
     static let countsScrolling = arguments.contains("-rollzaehler")
 

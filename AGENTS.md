@@ -21,6 +21,7 @@
 | An Claude geht nur, was `ServerCall` kennt, und nur mit Zustimmung | Typen `ServerCall`, `OutgoingText`, `OutgoingReply`, `OutgoingPhoto`, Prüfung in `ServerSession`, `Scripts/pruefe.sh` (kein direkter Weg, keine Adresse im Repo), Tests `jederAusgangZumServer` und `testKanarie` |
 | Jeder Block einer Anfrage an Claude steht in der Zustimmung | Typ `SharedWithClaude`, Test `zustimmungNenntJedenBlock` |
 | Wer für Assistent oder eigene KI Werte liest, wartet auf das Laden und auf alles bis dahin Eingetragene, auch mitten im Gespräch; eine Bestätigung wartet nicht auf die Berichte | Typ `Settled` (nur `Recalculation` stellt ihn aus), `ActionHost.recalculate()` ohne `async`, Tests `frageGleichNachDemEintrag`, `belegErstNachDemLaden`, `lesenGleichNachDemEintrag`, `eintragNebenDemGespraech`, `modellAufDemIPhoneBekommtNeueWerte` und `bestaetigungWartetNichtAufDasRechnen` |
+| Die 112 steht im Gespräch und beim Schätzen immer da, auch wenn die App im Satz nichts erkennt | `Notrufzeile` hängt an der Ansicht, nicht an einem Zustand, Test `testNotrufSteht`. Die Wortlisten in `Einnahme.swift` verstärken nur, weitere Wörter sind keine Pflicht |
 | Kein Text endet wegen der Silbentrennung mit „…“ | `ohneSilbentrennung()` in `RootView`, `umbruchwache()` an Gespräch, Einrichtung und Schätzen (`Bediener.photograph` schlägt an), Gegenprobe `testUmbruchwache` |
 | `Vertrag/` passt zum Code | Test `vertragIstGleichDemCode`, neu erzeugen mit `Scripts/vertrag.sh` |
 

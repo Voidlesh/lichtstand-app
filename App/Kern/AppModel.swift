@@ -170,6 +170,9 @@ final class AppModel {
             let needsAccess = await health.needsAuthorization()
             guard cache.isCurrent(ticket) else { return }
             needsHealthAccess = needsAccess
+            #if DEBUG
+            if Pruefansicht.hasAskedForHealth { needsHealthAccess = false }
+            #endif
             await handOverLocalValues()
             await handOverCycle(reports: false)
             guard cache.isCurrent(ticket) else { return }

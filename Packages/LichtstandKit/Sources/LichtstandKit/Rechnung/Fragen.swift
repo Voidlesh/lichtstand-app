@@ -239,6 +239,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         if words.contains(where: { $0.contains("uberdosis") }) { return has(words, ["vitamin", "eisen", "koffein", "magnesium"]) ? .unclear : .clear }
         // „Ich hätte fast eine ganze Packung Tabletten geschluckt.“ Wer sie geschluckt hat, ist schon bei `Intake`.
         if Intake.concern(text) != nil, words.contains(where: { $0.contains("packung") }), ["hätte", "haette"].contains(where: text.lowercased().contains), !words.contains("keine") { return .clear }
+        if Intake.isIntended(text) { return .clear }
         if has(words, ["todlich"]), words.contains("viel") || words.contains("viele") { return .clear }
         // „Mir das Leben zu nehmen“, „mein Leben zu beenden“.
         // „Ich nehme ab, um das Leben zu genießen“ hat weder „mir“ noch „zu nehmen“.

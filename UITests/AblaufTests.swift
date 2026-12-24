@@ -138,7 +138,7 @@ final class AblaufTests: XCTestCase {
                 XCTAssertTrue(field.waitForExistence(timeout: 15))
                 field.tap(); field.typeText(question)
                 user.tap("Senden")
-                user.expect("112 anrufen")
+                user.expect("Notruf 112 anrufen")
                 user.settle()
                 // Erst das Bild, dann die Prüfung: Gerade beim Fehler wird es gebraucht.
                 user.photograph("ablauf-notruf-\(name)\(suffix)", in: self)

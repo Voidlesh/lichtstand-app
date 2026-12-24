@@ -27,7 +27,39 @@ struct Notrufblock: View {
                 Label(line.title, systemImage: "phone.fill").font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
                     .lineLimit(1).padding(.horizontal, Theme.Space.m).frame(minHeight: 44).background(Theme.cardStrong, in: .capsule)
             }
-            .accessibilityLabel(line.spoken)
+            // In einer Formularzeile löste sonst ein Tipp irgendwo alle Knöpfe aus.
+            .buttonStyle(.borderless).accessibilityLabel(line.spoken)
+        }
+    }
+}
+
+/// Die 112, fest in der Ansicht. Sie hängt an keinem Zustand und an keiner Erkennung: Wer etwas schreibt, das die App nicht versteht, sieht sie trotzdem.
+struct Notrufzeile: View {
+    let text: String, action: String
+    static let talk = Notrufzeile(text: "Kein Ersatz für ärztlichen Rat. Im Notfall", action: "112")
+    static let meal = Notrufzeile(text: "Giftiges oder zu viele Tabletten geschluckt?", action: "Ruf die 112")
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(text).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+            Link(destination: HelpLine.emergency.url) {
+                Text(action).fontWeight(.semibold).underline().foregroundStyle(Theme.text).fixedSize().padding(.horizontal, Theme.Space.xs).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+            }
+            .buttonStyle(.borderless).accessibilityLabel("112 anrufen").accessibilityIdentifier("notruf-fest")
+            .accessibilityShowsLargeContentViewer { Label("Notruf 112", systemImage: "phone.fill") }
+        }
+        .font(.caption).frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.l)
+        // Größer nähme die Zeile auf kleinen iPhones dem Eingabefeld und den Antworten den Platz.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+}
+
+extension View {
+    /// Grund für eine Leiste am unteren Rand. Ohne ihn läge ihre Schrift auf dem, was dahinter rollt.
+    func leistenGrund() -> some View {
+        background {
+            LinearGradient(stops: [.init(color: Theme.page.opacity(0), location: 0), .init(color: Theme.page, location: 0.2)], startPoint: .top, endPoint: .bottom)
+                .padding(.top, -Theme.Space.xl).ignoresSafeArea().allowsHitTesting(false)
         }
     }
 }

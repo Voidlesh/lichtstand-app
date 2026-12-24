@@ -351,6 +351,60 @@ final class KIServerTests: XCTestCase {
         }
     }
 
+    /// Die 112 hängt an der Ansicht, nicht an der Erkennung: Sie steht auch bei einem Satz da, den keine Liste kennt, in jedem Zustand.
+    func testNotrufSteht() {
+        let unknown = "Mein Kind hat Seidelbast genascht"
+        for (fall, sentence) in [("haengt", "Schätzung läuft"), ("text", "Bergkäse"), ("keinEssen", "kommt kein Essen vor"), ("offline", "Keine Internetverbindung"), ("kontingent", "aufgebraucht"),
+                                 ("pause", "macht gerade Pause"), ("ablehnung", "schätzt diese Mahlzeit nicht")] {
+            let user = open("schaetzung", fall)
+            user.expect("Was hast du gegessen?"); seeFixedCall(user, "Essen, Eingabe")
+            estimate(user, unknown); user.expect(sentence, timeout: 20); user.settle()
+            user.photograph("notruf-essen-\(fall)", in: self)
+            seeFixedCall(user, "Essen, \(fall)")
+            // „Kein Essen“ zeigt immer den großen Hinweis, die übrigen Fälle bei diesem Satz nicht.
+            XCTAssertEqual(user.element("Notruf 112 anrufen").exists, fall == "keinEssen", "Essen, \(fall): großer Hinweis")
+        }
+        for (fall, sentence) in [("haengt", "Antwort abbrechen"), ("text", "geh früher ins Bett"), ("offline", "Keine Internetverbindung"), ("kontingent", "aufgebraucht"), ("ueberlastet", "überlastet"),
+                                 ("pause", "macht gerade Pause"), ("ablehnung", "beantwortet diese Frage nicht")] {
+            let user = open("assistent", fall)
+            XCTAssertTrue(field(user).waitForExistence(timeout: 20)); seeFixedCall(user, "Gespräch, Anfang")
+            ask(unknown, user); user.expect(sentence, timeout: 20); user.settle()
+            user.photograph("notruf-gespraech-\(fall)", in: self)
+            seeFixedCall(user, "Gespräch, \(fall)")
+        }
+        // Mit Tastatur und in großer Schrift bleiben Feld und Zeile frei.
+        for (name, options) in [("", [String]()), ("gross-", Self.large)] {
+            let user = open("assistent", "text", more: options)
+            XCTAssertTrue(field(user).waitForExistence(timeout: 20)); field(user).tap(); user.settle()
+            user.photograph(name + "notruf-tastatur", in: self)
+            seeFixedCall(user, name + "Tastatur")
+            XCTAssertTrue(field(user).isHittable, name + "Tastatur: Das Feld ist verdeckt")
+        }
+    }
+
+    private func seeFixedCall(_ user: Bediener, _ place: String, file: StaticString = #filePath, line: UInt = #line) {
+        let call = user.app.descendants(matching: .any).matching(identifier: "notruf-fest").firstMatch
+        XCTAssertTrue(call.waitForExistence(timeout: 5) && call.isHittable, "\(place): Die feste 112 fehlt oder ist verdeckt", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(min(call.frame.width, call.frame.height), 43.5, "\(place): Die feste 112 ist zu klein zum Tippen", file: file, line: line)
+    }
+
+    /// Ohne Zugriff und nach einem gescheiterten Laden kennt schon die erste Frage den Grund, warum Messwerte fehlen.
+    func testGrundFehlenderWerte() {
+        var user = Bediener(options: Self.server("text"))
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        XCTAssertTrue(firstBody(user).contains("fehlt noch der Zugriff"), "Claude erfährt nicht, dass der Zugriff fehlt")
+        user.app.terminate()
+        user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-ladefehler", "-zugriffgefragt"] + Self.server("text"))
+        XCTAssertTrue(firstBody(user).contains("ließen sich nicht laden"), "Claude erfährt nicht, dass die Werte nicht geladen sind")
+    }
+
+    /// Stellt eine Frage aus der Übersicht und liest, was hinausging. Der Zähler liegt unter dem Gespräch.
+    private func firstBody(_ user: Bediener) -> String {
+        user.tap("Frag Lichtstand"); ask(question, user); user.expect("geh früher ins Bett", timeout: 30)
+        user.tap("Schließen"); user.settle()
+        return user.element("Anfragen an den Server:").value as? String ?? ""
+    }
+
     /// Laborwerte, Zyklus, Blutzucker, Blutdruck und nicht freigegebene Einträge ändern an der gesendeten Schätzung kein Byte.
     func testEssenKanarie() {
         let bodies = ["schaetzungOhneWerte", "schaetzungMitWerten"].map { screen in
