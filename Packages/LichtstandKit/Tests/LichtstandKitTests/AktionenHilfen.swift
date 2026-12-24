@@ -21,7 +21,7 @@ struct World: Sendable {
     }
 
     var read: ReadContext {
-        ReadContext(own, records: records, output: output, completed: Set(own.plans.flatMap { Array($0.doneUnits) }), now: now, calendar: berlin, isDemo: false)
+        ReadContext(own, Settled(), records: records, output: output, completed: Set(own.plans.flatMap { Array($0.doneUnits) }), now: now, calendar: berlin, isDemo: false)
     }
     func edit(_ id: UUID = UUID(), source: ChangeRecord.Source = .assistant, completed: Set<UUID> = []) -> EditContext {
         EditContext(own, completed: completed, changeID: id, source: source, now: now, calendar: berlin)

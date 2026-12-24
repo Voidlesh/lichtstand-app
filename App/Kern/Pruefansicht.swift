@@ -40,6 +40,9 @@ enum Pruefansicht: String, CaseIterable {
     /// `-rollzaehler`: zählt mit, wie oft das Gespräch neu entscheidet, wohin es rollt.
     static let countsScrolling = arguments.contains("-rollzaehler")
 
+    /// `-langsam`: Rechnen und Zurücknehmen dauern je drei Sekunden länger.
+    static let isSlow = arguments.contains("-langsam")
+
     /// `-zyklus` oder eine Zyklus-Ansicht: Zykluskalender eingeschaltet.
     static let hasCycle = arguments.contains("-zyklus") || current.map { [.zyklus, .zyklusEintrag, .zyklusEinstellungen, .zyklusFaelle, .zyklusLadefehler].contains($0) } == true
 

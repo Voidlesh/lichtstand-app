@@ -100,6 +100,36 @@ final class AktionenTests: XCTestCase {
         user.expect("Schlafwert")
     }
 
+    /// Rechnen und Zurücknehmen dauern hier je drei Sekunden länger: Die Bestätigung wartet nicht darauf, eine Frage gleich danach schon,
+    /// und der Knopf sagt, dass etwas läuft.
+    func testLangsamesRechnen() {
+        for (prefix, options) in [("", [String]()), ("gross-", Self.large)] {
+            let user = Bediener("assistent", options: ["-langsam"] + options), place = options.isEmpty ? "Frag Lichtstand etwas" : "Frag etwas"
+            let before = askWater(user, place, answers: 1)
+            write("300 ml Wasser", user, placeholder: place)
+            user.expect("300 ml Wasser eingetragen", timeout: 15)
+            let after = askWater(user, place, answers: 2)
+            XCTAssertEqual(after - before, 0.3, accuracy: 0.11, "Gleich nach dem Eintrag stehen alte Werte da: erst \(before) l, dann \(after) l")
+            write("200 ml Wasser", user, placeholder: place)
+            let undo = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Rückgängig: 200 ml")).firstMatch
+            XCTAssertTrue(undo.waitForExistence(timeout: 15) && user.scroll(to: undo), "Der Knopf „Rückgängig“ fehlt")
+            undo.tap()
+            user.expect("Wird zurückgenommen")
+            user.photograph(prefix + "aktionen-laeuft", in: self)
+            user.expect("Zurückgenommen", timeout: 15)
+        }
+    }
+
+    /// Fragt nach dem Wasser von heute und liest die Liter aus der neuesten Antwort.
+    private func askWater(_ user: Bediener, _ place: String, answers: Int) -> Double {
+        write("Wie viel Wasser habe ich heute getrunken?", user, placeholder: place)
+        let found = user.app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Wasser eingetragen, dein Ziel"))
+        let newest = found.element(boundBy: answers - 1)
+        XCTAssertTrue(newest.waitForExistence(timeout: 20), "Die Antwort zum Wasser fehlt")
+        let number = newest.label.components(separatedBy: "sind ").dropFirst().first?.components(separatedBy: " l").first ?? ""
+        return Double(number.replacingOccurrences(of: ",", with: ".")) ?? .nan
+    }
+
     func testCoachGrosseSchrift() {
         let user = Bediener("assistent", options: Self.large)
         write("80 mg Koffein", user, placeholder: "Frag etwas")

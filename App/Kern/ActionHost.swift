@@ -15,7 +15,7 @@ extension AppModel: ActionHost {
     }
 
     func updateChanges(_ change: (inout [ChangeRecord]) -> Void) { update(\.changes, recompute: false, change) }
-    func apply(_ edits: [Edit]) { update(\.editable, recompute: phase != .loading) { data in for edit in edits { data.apply(edit) } } }
+    func apply(_ edits: [Edit]) { update(\.editable, recompute: false) { data in for edit in edits { data.apply(edit) } } }
     func report(_ problem: String) { notice = problem }
 
     func writeMealToHealth(_ meal: MealEntry) async -> Bool {

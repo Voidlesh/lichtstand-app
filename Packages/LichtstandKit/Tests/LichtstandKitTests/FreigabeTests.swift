@@ -73,7 +73,7 @@ import Testing
     /// Was der Coach an ein Sprachmodell gibt, auf dem Gerät oder bei Claude.
     @Test func kanarieImCoach() {
         let marked = marked()
-        let values = CoachValues(marked.own, records: marked.records, output: marked.output, completed: [], needsHealthAccess: false)
+        let values = CoachValues(marked.own, Settled(), records: marked.records, output: marked.output, completed: [], needsHealthAccess: false)
         #expect(values.days.count > 100 && !values.insights.isEmpty && values.training != nil && values.biologicalAge != nil)
         let text = String(reflecting: values.days.values.sorted { $0.day < $1.day }.suffix(3)) + String(reflecting: values.insights) + String(reflecting: values.training)
         for word in (7771...7775).map({ "\($0).0" }) + ["Kanarie", "kanarie"] + hiddenNames { #expect(!text.contains(word), "\(word)") }
@@ -86,7 +86,7 @@ import Testing
         for name in names { world.own.tags.append(JournalTag(id: "custom-" + UUID().uuidString, name: name, symbol: "book", isCustom: true, isShared: name == "Lesen")) }
         #expect(!PrivateWords.hide(entryNamed: "Regelbeschwerden") && !PrivateWords.hide(entryNamed: "Insulin"))
         world.output.insights += world.own.tags.suffix(names.count).map(insight)
-        let coach = CoachValues(world.own, records: world.records, output: world.output, completed: [], needsHealthAccess: false)
+        let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
         #expect(coach.insights.map(\.tagName).filter(names.contains) == ["Lesen"])
         #expect(Set(coach.insights.map(\.tagID)) == Set(world.read.journal.readable(in: .assistant).insights.map(\.tagID)))
     }
@@ -198,7 +198,7 @@ import Testing
         // Jede lesende Aktion des Assistenten, dazu der Text für ein Sprachmodell. Der Export geht nur an die eigene KI.
         let assistant = outputs(world).filter { $0.key.contains(" assistant ") }
         #expect(assistant.count > 20)
-        let coach = CoachValues(world.own, records: world.records, output: world.output, completed: [], needsHealthAccess: false)
+        let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
         for (name, text) in assistant.merging(["Coach": String(reflecting: coach.insights)], uniquingKeysWith: { $1 }) {
             for word in ["illness", "\"pain\"", "Krank", "Schmerz"] { #expect(!text.contains(word), "\(name): \(word)") }
         }

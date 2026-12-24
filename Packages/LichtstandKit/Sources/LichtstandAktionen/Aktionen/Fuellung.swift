@@ -6,7 +6,8 @@ import LichtstandKit
 
 public extension ReadContext {
     /// `workouts`: alle Trainings samt der Krafteinheiten, die nur in der App liegen. `completed`: erledigte Einheiten aller Pläne.
-    init(_ own: UserCollections, records: [DayKey: DayRecord], output: EngineOutput, workouts: [Workout]? = nil, completed: Set<UUID>,
+    /// Der Beleg `Settled` heißt: Alles Eingetragene ist eingerechnet.
+    init(_ own: UserCollections, _: Settled, records: [DayKey: DayRecord], output: EngineOutput, workouts: [Workout]? = nil, completed: Set<UUID>,
          now: Date, calendar: Calendar = .current, isDemo: Bool) {
         self.init(now: now, calendar: calendar, isDemo: isDemo)
         for (key, report) in output.days { days[key] = Self.day(key, report, records[key]) }
@@ -44,8 +45,8 @@ public extension ReadContext {
 }
 
 public extension CoachValues {
-    /// `completed`: erledigte Einheiten des laufenden Plans.
-    init(_ own: UserCollections, records: [DayKey: DayRecord], output: EngineOutput, completed: Set<UUID>, needsHealthAccess: Bool) {
+    /// `completed`: erledigte Einheiten des laufenden Plans. `Settled` wie oben.
+    init(_ own: UserCollections, _: Settled, records: [DayKey: DayRecord], output: EngineOutput, completed: Set<UUID>, needsHealthAccess: Bool) {
         self.init(isDemo: own.settings.demoMode, needsHealthAccess: needsHealthAccess, age: own.profile.age(), sex: own.profile.sex)
         for (key, report) in output.days {
             func vital(_ kind: VitalReport.Kind) -> Double? { report.vitals.first { $0.kind == kind }?.value }

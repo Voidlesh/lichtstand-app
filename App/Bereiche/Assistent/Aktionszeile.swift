@@ -7,6 +7,8 @@ struct Aktionszeile: View {
     @Environment(AppModel.self) private var model
     let record: ChangeRecord
     @State private var isBusy = false
+    /// Das Zurücknehmen dauert so lange, dass der Knopf es sagen muss.
+    @State private var isSlow = false
     @State private var asksToReset = false
     @State private var problem: String?
 
@@ -47,10 +49,10 @@ struct Aktionszeile: View {
     @ViewBuilder private var undoButton: some View {
         if record.canUndo(at: model.clock) {
             Button { undo(force: false) } label: {
-                Text("Rückgängig").font(.footnote.weight(.semibold)).underline().foregroundStyle(Theme.text)
+                Text(isSlow ? "Wird zurückgenommen …" : "Rückgängig").font(.footnote.weight(.semibold)).underline(!isSlow).foregroundStyle(isSlow ? Theme.textSoft : Theme.text)
             }
             .buttonStyle(TextButtonStyle(alignment: .trailing)).disabled(isBusy)
-            .accessibilityLabel("Rückgängig: \(record.summary)")
+            .accessibilityLabel("\(isSlow ? "Wird zurückgenommen" : "Rückgängig"): \(record.summary)")
         }
     }
 
@@ -61,8 +63,14 @@ struct Aktionszeile: View {
 
     private func undo(force: Bool) {
         isBusy = true
+        let hint = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            isSlow = true
+            AccessibilityNotification.Announcement("Wird zurückgenommen").post()
+        }
         Task {
-            defer { isBusy = false }
+            defer { hint.cancel(); isBusy = false; isSlow = false }
             switch await model.actions.undo(record.id, force: force) {
             case .done, .waiting: break
             case .changedSince: asksToReset = true

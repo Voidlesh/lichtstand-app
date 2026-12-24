@@ -105,11 +105,30 @@ final class CoachGespraech {
             let isRules = model.data.settings.coach == .rules
             if !isRules, let outgoing = question.outgoing { respond(outgoing, note: note, model); return }
             if isRules, let drink = DrinkSentence.arguments(question.text) { enter(drink, note: note, model); return }
-            let answer = RegelCoach.answer(question.text, model: model)
+            answerByRules(question.text, note: note, model)
+        }
+    }
+
+    /// Meist ist alles eingerechnet, dann steht die Antwort sofort da. Gleich nach einem Eintrag wartet sie auf die neuen Werte.
+    private func answerByRules(_ question: String, note: String?, _ model: AppModel) {
+        var reply = Message(role: .coach, text: "", isOwn: true)
+        func fill(_ message: inout Message, _ settled: Settled) {
+            let answer = RegelCoach.answer(question, model: model, settled)
             // Die Ausweichantwort nennt beide Nummern schon selbst.
-            let shown = answer.text.contains("0800 111 0 111") ? nil : note
-            messages.append(Message(role: .coach, text: QuestionTopic.shown(answer.text, note: note, fromModel: false), suggestions: answer.suggestions,
-                                    note: shown, calls: HelpLine.offered(note: shown, ownAnswer: answer.text), isOwn: true))
+            message.note = answer.text.contains("0800 111 0 111") ? nil : note
+            message.text = QuestionTopic.shown(answer.text, note: note, fromModel: false); message.suggestions = answer.suggestions
+            message.calls = HelpLine.offered(note: message.note, ownAnswer: answer.text); message.state = .done
+        }
+        if let settled = model.settledNow { fill(&reply, settled); messages.append(reply); return }
+        // Die Hilfe wartet nicht mit.
+        reply.state = .running; reply.note = note; reply.calls = HelpLine.offered(note: note, ownAnswer: nil)
+        messages.append(reply)
+        let id = reply.id
+        task = Task { [weak self] in
+            let settled = await model.settled()
+            guard let self else { return }
+            guard !Task.isCancelled else { finish(id, state: .stopped, failure: nil); return }
+            if let index = messages.firstIndex(where: { $0.id == id }) { fill(&messages[index], settled) }
         }
     }
 
@@ -118,12 +137,14 @@ final class CoachGespraech {
     private func respond(_ question: OutgoingText, note: String?, _ model: AppModel) {
         let history = rounds()
         let settings = model.data.settings
-        let values = context ?? CoachKontext.text(model.coachValues, size: settings.coach == .onDevice ? .short : .full)
-        context = values
         let reply = Message(role: .coach, text: "", state: .running, note: note, calls: HelpLine.offered(note: note, ownAnswer: nil))
         messages.append(reply)
         task = Task { [weak self] in
             do {
+                let settled = await model.settled()
+                try Task.checkCancellation()
+                let values = self?.context ?? CoachKontext.text(model.coachValues(settled), size: settings.coach == .onDevice ? .short : .full)
+                self?.context = values
                 let show: (String) -> Void = { text in self?.show(text, in: reply.id) }
                 switch settings.coach {
                 case .onDevice: try await GeraeteCoach.answer(question, context: values, history: history, onText: show)
