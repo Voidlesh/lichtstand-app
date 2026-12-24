@@ -315,7 +315,7 @@ public enum Format {
     }
     public static func number(_ v: Double, digits: Int = 0) -> String { v.formatted(.number.precision(.fractionLength(digits)).locale(Locale(identifier: "de_DE"))) }
     public static func signed(_ v: Double, digits: Int = 1) -> String { (v > 0 ? "+" : v < 0 ? "−" : "±") + number(abs(v), digits: digits) }
-    public static func percent(_ fraction: Double) -> String { "\(Int((fraction * 100).rounded())) %" }
+    public static func percent(_ fraction: Double) -> String { "\(Int((fraction * 100).rounded()))\u{a0}%" }
     /// Uhrzeit immer mit zwei Stellen je Teil: „07:00“. Das Systemformat kürzte volle Stunden zu „07:0“.
     public static func time(_ d: Date) -> String {
         let parts = Calendar.current.dateComponents([.hour, .minute], from: d)
