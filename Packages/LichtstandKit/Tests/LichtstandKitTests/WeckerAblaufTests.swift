@@ -821,6 +821,38 @@ private struct Refused: Error {}
         #expect(text(.denied) == intro + " Dein eigener Wecker um 07:00 ist nicht gestellt." && text(.notArmed) == text(.denied))
     }
 
+    /// Uhr, die sich am Abend für 07:00 gestellt hat.
+    private var readyMachine: WakeMachine {
+        var machine = WakeMachine()
+        _ = machine.handle(.appActive, alarm: alarm, isActive: true, now: evening, calendar: berlin)
+        _ = machine.handle(.scheduled, alarm: alarm, isActive: true, now: evening, calendar: berlin)
+        return machine
+    }
+
+    /// Kurz nach Mitternacht hat das Fenster gestern begonnen. Dann steht dort kein Datum mehr.
+    @Test func offenesWeckfenster() {
+        var early = WakeAlarm(); early.weekdays = Array(1...7); early.hour = 0; early.minute = 5; early.windowMinutes = 20
+        early = early.armed(at: evening, calendar: berlin)
+        let display = WakeDisplay(alarm: early, status: .armed(next: at(lastDay, 5.0 / 60)), watch: .ready), open = "Bereit. Weckt dich, sobald du dich bewegst."
+        #expect(display.watchLine(now: evening, calendar: berlin)?.text == "Bereit. Weckt dich heute ab 23:45, wenn du dich bewegst.")
+        #expect(display.watchLine(now: at(lastDay, 1.0 / 60), calendar: berlin)?.text == open)
+        let watch = WatchWakeDisplay(wake: PhoneWake(alarm: alarm, isArmed: true, at: evening), machine: readyMachine)
+        #expect(watch.watch(now: evening, calendar: berlin)?.text.hasPrefix("Bereit. Weckt dich morgen ab ") == true && watch.watch(now: ring - 180, calendar: berlin)?.text == open)
+    }
+
+    /// Die Rückmeldung bleibt offen, bis der Termin vorbei ist.
+    @Test func nichtErreichtNachDemTermin() {
+        let display = WatchWakeDisplay(wake: PhoneWake(alarm: alarm, isArmed: true, at: evening), machine: WakeMachine(), outcome: WakeOutcome(WakeConfirmation(occurrence: ring, at: ring - 720), .notSent))
+        #expect(display.note(now: ring - 60, calendar: berlin)?.text == "Es klingelt heute um 07:00. Stell den Wecker dort aus.")
+        #expect(display.note(now: ring, calendar: berlin)?.text == "Klingelt das iPhone noch, stoppe den Wecker dort.")
+    }
+
+    @Test func gestellteUhrOhneIPhone() {
+        func line(isArmed: Bool) -> WakeLine? { WatchWakeDisplay(wake: PhoneWake(alarm: alarm, isArmed: isArmed, at: evening), machine: readyMachine).watch(now: evening, calendar: berlin) }
+        #expect(line(isArmed: true)?.tone == .good && promises(line(isArmed: true)?.text ?? ""))
+        #expect(line(isArmed: false) == WakeLine("Die Uhr ist gestellt. Verlass dich nicht auf sie allein.", .hint))
+    }
+
     @Test func uhrVersprichtNichtsOhneIPhone() {
         for isArmed in [true, false] { for skipped in [nil, ring] {
             var outcomes: [WakeOutcome?] = [nil]

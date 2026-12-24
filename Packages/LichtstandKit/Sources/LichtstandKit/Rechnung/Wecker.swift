@@ -390,6 +390,11 @@ public enum WakeText {
         return text.hasPrefix("Heute") || text.hasPrefix("Morgen") ? text.prefix(1).lowercased() + text.dropFirst() : text
     }
 
+    /// Die Uhr ist gestellt. Ein schon offenes Weckfenster kann gestern begonnen haben und nennt deshalb keine Zeit.
+    static func ready(opens: Date, now: Date, calendar: Calendar) -> String {
+        opens <= now ? "Bereit. Weckt dich, sobald du dich bewegst." : "Bereit. Weckt dich \(inline(opens, "ab", now: now, calendar: calendar)), wenn du dich bewegst."
+    }
+
     public static func day(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
         let day = DayKey(date, calendar: calendar)
         switch day.days(since: DayKey(now, calendar: calendar), calendar: calendar) {

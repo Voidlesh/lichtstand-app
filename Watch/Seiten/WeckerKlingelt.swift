@@ -8,14 +8,19 @@ struct WeckerKlingelt: View {
 
     var body: some View {
         Group {
-            if wake.showsOutcome, let note = wake.display.note(now: wake.now) {
-                // „Fertig“ bleibt sichtbar: Auf kleinen Uhren weicht dafür das Symbol.
-                ViewThatFits(in: .vertical) {
-                    inset(after(note))
-                    inset(after(note, showsSymbol: false))
-                    ScrollView { inset(after(note)) }
+            if wake.showsOutcome, wake.display.outcome != nil {
+                // Bleibt die Ansicht bis nach dem Termin offen, ändert sich der Satz.
+                TimelineView(.everyMinute) { time in
+                    if let note = wake.display.note(now: wake.frozen ?? time.date) {
+                        // „Fertig“ bleibt sichtbar: Auf kleinen Uhren weicht dafür das Symbol.
+                        ViewThatFits(in: .vertical) {
+                            inset(after(note))
+                            inset(after(note, showsSymbol: false))
+                            ScrollView { inset(after(note)) }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .ignoresSafeArea(.container, edges: .bottom)
             } else if case .ringing(let ticket) = wake.phase {
                 ScrollView { inset(ringing(ticket)) }

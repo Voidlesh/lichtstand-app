@@ -107,7 +107,7 @@ public struct WakeDisplay: Equatable, Sendable {
         case .ready where runsOut(before: next): return WakeLine("Weckt dich vielleicht nicht, die App läuft vorher ab.", .warn)
         case .ready:
             let opens = next.addingTimeInterval(-Double(alarm.windowMinutes) * 60)
-            return WakeLine("Bereit. Weckt dich \(WakeText.inline(opens, "ab", now: now, calendar: calendar)), wenn du dich bewegst.", .good)
+            return WakeLine(WakeText.ready(opens: opens, now: now, calendar: calendar), .good)
         case .notOpened: return WakeLine("Noch nicht bereit. Öffne vor dem Schlafen kurz Lichtstand auf der Uhr.", .hint)
         case .appMissing: return WakeLine("Installiere Lichtstand in der Watch-App auf deiner Uhr.", .soft)
         case .noWatch: return WakeLine("Keine Uhr gekoppelt. Der Wecker läuft nur am iPhone.", .soft)
@@ -304,15 +304,17 @@ public struct WatchWakeDisplay: Equatable, Sendable {
     }
     private static let unsafe = "Das iPhone ist nicht gestellt. Öffne dort Lichtstand."
 
-
     /// Was die Uhr selbst tut. `nil`: Sie stellt sich gerade.
     public func watch(now: Date, calendar: Calendar = .current) -> WakeLine? {
+        // Ohne die Absicherung am iPhone verspricht auch die Uhr nichts.
+        let isAlone = phone(now: now, calendar: calendar)?.tone == .warn
         switch machine.phase {
-        case .listening, .ringing: return WakeLine("Achtet auf Bewegung", .good)
+        case .listening, .ringing: return WakeLine("Achtet auf Bewegung", isAlone ? .hint : .good)
         case .planned(let ticket):
             guard machine.isReady else { return nil }
+            if isAlone { return WakeLine("Die Uhr ist gestellt. Verlass dich nicht auf sie allein.", .hint) }
             if ticket.windowMinutes == 0 { return WakeLine("Bereit. Weckt dich \(WakeText.inline(ticket.occurrence, now: now, calendar: calendar)).", .good) }
-            return WakeLine("Bereit. Weckt dich \(WakeText.inline(ticket.opens, "ab", now: now, calendar: calendar)), wenn du dich bewegst.", .good)
+            return WakeLine(WakeText.ready(opens: ticket.opens, now: now, calendar: calendar), .good)
         case .idle:
             guard let next = next(now, calendar) else { return WakeLine("Kein weiterer Termin", .soft) }
             switch machine.problem {
@@ -342,6 +344,7 @@ public struct WatchWakeDisplay: Equatable, Sendable {
         case .off: return Note(title: "Guten Morgen", text: "Der iPhone-Wecker ist für heute aus.", tone: .good)
         case .stays(let next?): return Note(title: "Der iPhone-Wecker ist noch an", text: "\(WakeText.moment(next, now: now, calendar: calendar)). Stell den Wecker dort aus.", tone: .hint)
         case .stays(nil): return Note(title: "Nicht abgesagt", text: "Sieh am iPhone nach, ob ein Wecker gestellt ist.", tone: .hint)
+        case .notSent where outcome.occurrence <= now: return Note(title: "iPhone nicht erreicht", text: "Klingelt das iPhone noch, stoppe den Wecker dort.", tone: .hint)
         case .notSent where wake?.isArmed == true: return Note(title: "iPhone nicht erreicht", text: "Es klingelt \(time). Stell den Wecker dort aus.", tone: .hint)
         case .notSent: return Note(title: "iPhone nicht erreicht", text: "Sieh dort nach, ob ein Wecker gestellt ist.", tone: .hint)
         case .unclear: return Note(title: "Keine Antwort", text: "Unklar, ob das iPhone \(time) klingelt. Sieh dort nach.", tone: .hint)
