@@ -48,6 +48,10 @@ public struct ChangeRecord: Codable, Sendable, Identifiable, Equatable {
     public var arguments: JSONValue?
     /// Bei einer Rücknahme: die zurückgenommene Änderung.
     public var target: UUID?
+    /// Was die KI als Antwort bekam. Wiederholt sie denselben Aufruf, bekommt sie es noch einmal.
+    public var reply: JSONValue?
+    /// Angelegte Mahlzeiten, die in Apple Health liegen oder dort liegen könnten. `nil`: nicht bekannt.
+    public var mealsInHealth: [UUID]?
 
     public init(id: UUID, date: Date, source: Source, actionID: String, summary: String, edits: [Edit] = [], state: State, note: String? = nil,
                 arguments: JSONValue? = nil, target: UUID? = nil) {
@@ -57,6 +61,7 @@ public struct ChangeRecord: Codable, Sendable, Identifiable, Equatable {
 
     public static let undoDays = 30, waitingDays = 7, keptDays = 180, keptRows = 500
     public func isOlder(than days: Int, at now: Date) -> Bool { now.timeIntervalSince(date) > Double(days) * 86_400 }
+    public func created(meal id: UUID) -> Bool { edits.contains { if case .meal(nil, let meal?) = $0 { meal.id == id } else { false } } }
     public var isOpen: Bool { state == .waiting || state == .running }
     /// Ob die Zeile einen Knopf „Rückgängig“ bekommt.
     public func canUndo(at now: Date) -> Bool { state == .applied && target == nil && !edits.isEmpty && !isOlder(than: Self.undoDays, at: now) }
@@ -168,9 +173,15 @@ public struct EditableData: Sendable, Equatable {
 
     /// Hat der Nutzer eines der Objekte danach selbst geändert? Getränke kann er nur löschen, das stört nicht.
     public func isChanged(since record: ChangeRecord) -> Bool {
-        if record.edits.contains(where: { edit in if case .drink = edit { return false } else { return !isApplied(edit) } }) { return true }
+        if record.edits.contains(where: { edit in if case .drink = edit { return false } else { return !isApplied(edit) || losesDoneUnits(edit) } }) { return true }
         // Ein anderer Plan läuft inzwischen: Zwei aktive Pläne gibt es nicht.
         return !otherActivePlans(than: record).isEmpty
+    }
+
+    /// Seitdem abgehakte Einheiten, die es vorher nicht gab: Mit der Rücknahme verschwänden auch die Haken.
+    private func losesDoneUnits(_ edit: Edit) -> Bool {
+        guard case .plan(let before, let after?) = edit, let now = plans.first(where: { $0.id == after.id }) else { return false }
+        return !now.doneUnits.subtracting(after.doneUnits).isSubset(of: (before?.trainingUnits ?? []).map(\.id))
     }
 
     private func otherActivePlans(than record: ChangeRecord) -> [TrainingPlan] {
@@ -181,10 +192,11 @@ public struct EditableData: Sendable, Equatable {
     }
 
     /// Die Änderungen, die jedes Objekt auf seinen Stand vor `record` bringen. Seitdem erledigte Einheiten bleiben erledigt.
-    public func undoing(_ record: ChangeRecord) -> [Edit] {
+    /// `completed`: wie bei `save`, für einen Plan, der dadurch anhält.
+    public func undoing(_ record: ChangeRecord, completed: Set<UUID> = []) -> [Edit] {
         let others = otherActivePlans(than: record).map { plan -> Edit in
             var paused = plan
-            paused.status = .paused
+            paused.status = .paused; paused.markDone(completed)
             return .plan(before: plan, after: paused)
         }
         return others + record.edits.compactMap { edit -> Edit? in

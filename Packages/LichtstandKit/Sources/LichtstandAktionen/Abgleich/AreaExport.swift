@@ -5,12 +5,13 @@ import LichtstandKit
 public enum AreaExport {
     public static let schema = 1, days = 90, maximumBytes = 256 * 1024
 
+    /// `context.shared`: alle freigegebenen Bereiche. Einflüsse aus dem Journal stehen in `body` nur, wenn auch das Journal dabei ist.
     public static func data(_ area: ShareArea, in context: ReadContext) -> JSONValue {
         let today = context.today
         let period: JSONValue = ["from": .string(today.adding(1 - days, calendar: context.calendar).description), "to": .string(today.description)]
         func read(_ id: String, _ arguments: JSONValue = [:]) -> [String: JSONValue] {
             var all = context
-            all.shared = [area]
+            all.shared.insert(area)
             guard case .success(let value) = ActionReader.run(id, arguments, channel: .mcp, in: all) else { return [:] }
             return (value.fields ?? [:]).filter { !["from", "to", "today"].contains($0.key) }
         }
@@ -34,19 +35,28 @@ public enum AreaExport {
         return fitted(fields, today: today)
     }
 
-    /// Zu groß: zuerst fallen Mahlzeiten weg, die älter als 30 Tage sind, dann die Kraftwerte.
+    /// Kürzt, was über `limit` liegt, das Älteste zuerst. Der laufende Plan bleibt immer ganz.
     static func fitted(_ fields: [String: JSONValue], today: DayKey, limit: Int = maximumBytes) -> JSONValue {
+        guard JSONValue.object(fields).encoded().count > limit else { return .object(fields) }
         var fields = fields
+        // Ohne den Hinweis hieße eine Lücke „nicht gemessen“.
+        if let guide = fields["guide"]?.text { fields["guide"] = .string(guide + " Ältere Einträge fehlen, weil es sonst zu viel wäre.") }
         func isTooBig() -> Bool { JSONValue.object(fields).encoded().count > limit }
-        if isTooBig(), let days = fields["days"]?.items {
-            let oldest = DayKey(number: today.number - 30).description
-            fields["days"] = .array(days.map { day in
-                guard var values = day.fields, (values["date"]?.text ?? "") < oldest else { return day }
-                values["meals"] = nil
-                return .object(values)
-            })
+        func drop(_ key: String, oldestBy date: String = "date", where mayGo: (JSONValue) -> Bool = { _ in true }) {
+            guard let items = fields[key]?.items else { return }
+            var excess = JSONValue.object(fields).encoded().count - limit, gone: Set<Int> = []
+            let oldest = items.indices.filter { mayGo(items[$0]) }.sorted { (items[$0][date]?.text ?? "", $0) < (items[$1][date]?.text ?? "", $1) }
+            for index in oldest where excess > 0 { excess -= items[index].encoded().count; gone.insert(index) }
+            if !gone.isEmpty { fields[key] = .array(items.enumerated().filter { !gone.contains($0.offset) }.map(\.element)) }
         }
+        let month = DayKey(number: today.number - 30).description
+        if let days = fields["days"]?.items {
+            fields["days"] = .array(days.map { day in (day["date"]?.text ?? "") < month ? day.without("meals") : day })
+        }
+        drop("plans", oldestBy: "start") { $0["status"]?.text != TrainingPlan.Status.active.rawValue }
+        drop("workouts") { ($0["date"]?.text ?? "") < month }
         if isTooBig() { fields["strength"] = nil }
+        for key in ["workouts", "entries", "days"] { drop(key) }
         return .object(fields)
     }
 
@@ -89,6 +99,14 @@ public enum AreaExport {
             Field("schema", .integer(min: schema, max: schema)), Field("as_of", .text(max: 40)), Field("is_demo", .boolean), Field("guide", .text(max: 600)),
             Field("today", .date), Field("overview", ActionResults.overview(area)),
         ] + content)
+    }
+}
+
+private extension JSONValue {
+    func without(_ key: String) -> JSONValue {
+        guard var fields else { return self }
+        fields[key] = nil
+        return .object(fields)
     }
 }
 

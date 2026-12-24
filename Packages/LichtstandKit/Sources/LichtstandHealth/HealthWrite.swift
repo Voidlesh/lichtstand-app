@@ -69,8 +69,9 @@ extension HealthGateway {
 
     /// Mahlzeit als zusammengehörige Nährwerte. Die eigene ID steht in den Metadaten, damit Löschen auch in Apple Health wirkt.
     /// Wurde nie nach Rechten gefragt, bleibt die Mahlzeit ohne Fehler nur in der App.
-    /// `isRepeatable`: Ein zweiter Aufruf mit derselben Mahlzeit ändert nichts, für Aktionen nach einem Abbruch.
-    public func saveMeal(_ meal: MealEntry, isRepeatable: Bool = false) async throws {
+    /// Liefert, ob dort etwas eingetragen wurde. `isRepeatable`: Ein zweiter Aufruf mit derselben Mahlzeit ändert nichts, für Aktionen nach einem Abbruch.
+    @discardableResult
+    public func saveMeal(_ meal: MealEntry, isRepeatable: Bool = false) async throws -> Bool {
         guard Self.isAvailable else { throw HealthProblem.unavailable }
         let metadata: [String: Any] = [HKMetadataKeyExternalUUID: meal.id.uuidString, HKMetadataKeyFoodType: meal.food.name, HKMetadataKeyWasUserEntered: true]
         let nutrients = meal.nutrients
@@ -85,18 +86,20 @@ extension HealthGateway {
             if isRepeatable { own.merge(Self.syncMetadata("\(meal.id.uuidString)-\(id.rawValue)")) { $1 } }
             samples.insert(HKQuantitySample(type: type, quantity: HKQuantity(unit: unit, doubleValue: amount), start: meal.date, end: meal.date, metadata: own))
         }
-        guard anyAsked else { return }
+        guard anyAsked else { return false }
         guard anyAllowed else { throw HealthProblem.writeDenied("Mahlzeiten") }
-        guard !samples.isEmpty else { return }      // z. B. Wasser: nichts, was Health als Nährwert kennt
+        guard !samples.isEmpty else { return false }      // z. B. Wasser: nichts, was Health als Nährwert kennt
         var own = metadata
         if isRepeatable { own.merge(Self.syncMetadata(meal.id.uuidString)) { $1 } }
         let correlation = HKCorrelation(type: HKCorrelationType(.food), start: meal.date, end: meal.date, objects: samples, metadata: own)
         try await finish { self.store.save(correlation, withCompletion: $0) }
+        return true
     }
 
-    public func deleteMeal(_ id: UUID) async throws {
+    /// Mehrere auf einmal: Sonst bliebe nach einem Fehler von einer Mahlzeit aus mehreren Lebensmitteln nur ein Teil stehen.
+    public func deleteMeals(_ ids: [UUID]) async throws {
         guard Self.isAvailable else { throw HealthProblem.unavailable }
-        let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [id.uuidString])
+        let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: ids.map(\.uuidString))
         // Beim Löschen der Klammer bleiben die Einzelwerte sonst liegen.
         let asked: [HKObjectType] = HealthTypes.meal.map { HKQuantityType($0.0) }.filter(wasAsked), allowed = asked.filter(mayWrite)
         guard !asked.isEmpty else { return }        // Ohne Rechte hat diese App dort nie etwas eingetragen.

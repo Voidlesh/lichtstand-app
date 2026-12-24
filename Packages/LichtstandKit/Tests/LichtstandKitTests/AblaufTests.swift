@@ -1,0 +1,253 @@
+import Foundation
+import Testing
+@testable import LichtstandAktionen
+@testable import LichtstandKit
+
+/// Nachgebildete App: eigene Daten im Speicher, eine Platte und ein Apple Health mit Schreibrecht zum Umschalten.
+@MainActor
+private final class FakeApp: ActionHost {
+    struct Denied: LocalizedError { var errorDescription: String? { "Kein Recht." } }
+
+    var world: World
+    var clock: Date { world.now }
+    var isFullyLoaded = true, mayWrite = true, notices: [String] = []
+    /// Apple Health: Mahlzeiten und Getränke nach Kennung. `deletions`: je Löschen die Kennungen.
+    var meals: [UUID: MealEntry] = [:], drinks: [UUID: LocalValue] = [:], deletions: [[UUID]] = []
+    /// Läuft während des nächsten Sicherns, als tippte der Nutzer gerade.
+    var duringSave: ((FakeApp) -> Void)?
+    var failsToSave = false
+    lazy var actions = ActionRunner(host: self)
+
+    init(_ world: World = planWorld()) { self.world = world }
+
+    var changes: [ChangeRecord] { world.own.changes }
+    var editable: EditableData { world.own.editable }
+    var allCompletedUnits: Set<UUID> = []
+    func editContext(for changeID: UUID, from source: ChangeRecord.Source) -> EditContext { world.edit(changeID, source: source, completed: allCompletedUnits) }
+    func updateChanges(_ change: (inout [ChangeRecord]) -> Void) { change(&world.own.changes) }
+    func apply(_ edits: [Edit]) { for edit in edits { world.own.editable.apply(edit) } }
+    func saveNow() async throws {
+        if failsToSave { throw Denied() }
+        let work = duringSave
+        duringSave = nil
+        work?(self)
+    }
+    func report(_ problem: String) { notices.append(problem) }
+    func enter(_ drink: LocalValue) async { drinks[drink.id] = drink }
+    func remove(_ drink: LocalValue) async throws { drinks[drink.id] = nil }
+    func writeMealToHealth(_ meal: MealEntry) async -> Bool {
+        if mayWrite { meals[meal.id] = meal }
+        return mayWrite
+    }
+    func deleteMealsFromHealth(_ ids: [UUID]) async throws {
+        guard mayWrite else { throw Denied() }
+        deletions.append(ids)
+        for id in ids { meals[id] = nil }
+    }
+    func state(_ id: UUID) -> ChangeRecord.State? { changes.first { $0.id == id }?.state }
+}
+
+/// Der ganze Weg einer Aktion: aufrufen, zustimmen, zurücknehmen, abbrechen.
+@MainActor @Suite struct AblaufTests {
+    private let today: JSONValue = .string(lastDay.description)
+    private let block: JSONValue = ["exercise_id": "plank", "sets": 2, "seconds": 30, "rest_seconds": 30]
+    private var meal: JSONValue {
+        ["items": [["name": "Brei", "grams": 250, "kcal": 120, "protein": 5, "carbs": 18, "fat": 3], ["name": "Mus", "grams": 90, "kcal": 60, "protein": 0, "carbs": 14, "fat": 0]], "slot": "snack"]
+    }
+    private var newPlan: JSONValue {
+        ["name": "Neu", "start": .string(lastDay.monday.description), "weeks": [["units": [["weekday": 1, "title": "Lauf", "kind": "running", "minutes": 30]]]]]
+    }
+
+    /// Führt aus und stimmt zu, falls es wartet.
+    private func finished(_ id: String, _ arguments: JSONValue, _ app: FakeApp) async throws -> ChangeRecord {
+        var answer = await app.actions.run(id, arguments, from: .assistant)
+        if case .waiting(let record) = answer { answer = await app.actions.accept(record.id) }
+        guard case .done(let record) = answer else { Issue.record("\(id): \(answer)"); throw ActionFailure.unknown }
+        return record
+    }
+    private func text(_ answer: ActionRunner.Answer) -> String? { if case .failed(let text) = answer { text } else { nil } }
+
+    // MARK: Rückgängig
+
+    /// Der Nutzer hat das Objekt schon selbst entfernt: Nach seiner Bestätigung ist die Zeile abgeschlossen.
+    @Test func zuruecknehmenNachEigenemLoeschen() async throws {
+        let calls: [(String, JSONValue)] = [
+            ("set_journal_entry", ["tag_id": "sauna", "date": today, "value": 1]), ("log_workout", ["kind": "yoga", "date": today, "time": "08:00", "minutes": 30]),
+            ("save_routine", ["name": "Neu", "blocks": [block]]), ("create_plan", newPlan), ("log_meal", meal),
+        ]
+        for (id, arguments) in calls {
+            let app = FakeApp(), before = app.editable, record = try await finished(id, arguments, app)
+            app.world.own.editable = before
+            #expect(await app.actions.undo(record.id) == .changedSince, "\(id)")
+            guard case .done = await app.actions.undo(record.id, force: true) else { Issue.record("\(id) lässt sich nicht abschließen"); continue }
+            #expect(app.state(record.id) == .undone && app.editable == before && app.changes.allSatisfy { !$0.isOpen }, "\(id)")
+        }
+    }
+
+    /// Der Eintrag ist nicht mehr freigegeben oder heißt anders. Der Knopf des Nutzers geht trotzdem, ohne falsche Rückfrage.
+    @Test func zuruecknehmenOhneFreigabe() async throws {
+        for change in [{ (tag: inout JournalTag) in tag.isShared = false }, { $0.name = "Etwas anderes"; $0.isShared = false }, { $0.name = "Periode" }] {
+            var world = planWorld()
+            let id = "custom-" + UUID().uuidString
+            world.own.tags.append(JournalTag(id: id, name: "Lesen", symbol: "book", isCustom: true, isShared: true))
+            let app = FakeApp(world), record = try await finished("set_journal_entry", ["tag_id": .string(id), "date": today, "value": 1], app)
+            #expect(app.editable.journal.count == 1)
+            change(&app.world.own.tags[app.world.own.tags.count - 1])
+            guard case .done = await app.actions.undo(record.id) else { Issue.record("Rückgängig fragt oder scheitert"); continue }
+            #expect(app.editable.journal.isEmpty && app.state(record.id) == .undone)
+        }
+    }
+
+    /// Apple Health hat die Mahlzeit nie angenommen: Dort muss auch nichts weg.
+    @Test func mahlzeitOhneSchreibrecht() async throws {
+        let app = FakeApp()
+        app.mayWrite = false
+        let record = try await finished("log_meal", meal, app)
+        #expect(app.editable.meals.count == 2 && record.mealsInHealth == [])
+        guard case .done = await app.actions.undo(record.id) else { Issue.record("Rückgängig scheitert an Apple Health"); return }
+        #expect(app.editable.meals.isEmpty && app.deletions.isEmpty)
+    }
+
+    /// Liegt dort etwas und das Recht fehlt inzwischen, bleibt alles stehen, mit Meldung. Mit Recht geht es danach.
+    @Test func mahlzeitMitEntzogenemSchreibrecht() async throws {
+        let app = FakeApp(), record = try await finished("log_meal", meal, app)
+        #expect(app.meals.count == 2 && record.mealsInHealth?.count == 2)
+        app.mayWrite = false
+        let answer1 = await app.actions.undo(record.id)
+        #expect(text(answer1)?.contains("Apple Health") == true)
+        #expect(app.editable.meals.count == 2 && app.state(record.id) == .applied && app.changes.count == 1 && app.changes[0].note != nil)
+        app.mayWrite = true
+        guard case .done = await app.actions.undo(record.id) else { Issue.record("Rückgängig scheitert"); return }
+        #expect(app.meals.isEmpty && app.editable.meals.isEmpty && app.deletions.map(\.count) == [2], "Beide Teile verschwinden mit einem Aufruf")
+    }
+
+    @Test func getraenkHinUndZurueck() async throws {
+        let app = FakeApp(), record = try await finished("log_drink", ["kind": "water", "amount": 300], app)
+        #expect(app.drinks[record.id]?.amount == 300 && record.reply?["change_id"] != nil)
+        guard case .done = await app.actions.undo(record.id) else { Issue.record("Rückgängig scheitert"); return }
+        #expect(app.drinks.isEmpty && app.state(record.id) == .undone)
+        let answer2 = await app.actions.undo(record.id)
+        #expect(text(answer2)?.contains("schon zurückgenommen") == true)
+    }
+
+    /// Mit der Rücknahme verschwänden auch Haken, die der Nutzer gesetzt hat: vorher fragen.
+    @Test func verloreneHakenFragenNach() async throws {
+        let app = FakeApp(), record = try await finished("create_plan", newPlan, app)
+        app.world.own.plans[0].markDone(Set(app.world.own.plans[0].trainingUnits.map(\.id)))
+        #expect(await app.actions.undo(record.id) == .changedSince)
+        #expect(app.editable.plans.count == 3)
+    }
+
+    /// Ein anderer Plan hält dadurch an: Was ein Training belegt hat, wird fest abgehakt, sonst wäre es danach wieder offen.
+    @Test func angehaltenerPlanBehaeltErkannteEinheiten() async throws {
+        let app = FakeApp(), old = app.world.own.plans[0].id
+        let record = try await finished("set_plan_status", ["plan_id": .string(old.uuidString), "status": "paused"], app)
+        app.world.own.plans[1].status = .active
+        let matched = app.world.own.plans[1].weeks[0][0].id
+        app.allCompletedUnits = [matched]
+        #expect(await app.actions.undo(record.id) == .changedSince)
+        guard case .done = await app.actions.undo(record.id, force: true) else { Issue.record("Rückgängig scheitert"); return }
+        #expect(app.editable.plans.map(\.status) == [.active, .paused] && app.editable.plans[1].doneUnits == [matched])
+    }
+
+    // MARK: Zustimmung
+
+    /// Eine KI nimmt Mahlzeiten, Pläne und vorhandene Routinen nie ohne Zustimmung zurück. Der Knopf des Nutzers wirkt sofort.
+    @Test func ruecknahmeDurchEineKI() async throws {
+        let world = planWorld(), planID: JSONValue = .string(world.own.plans[0].id.uuidString)
+        let calls: [(id: String, arguments: JSONValue, waits: Bool)] = [
+            ("log_meal", meal, true), ("create_plan", newPlan, true), ("set_plan_status", ["plan_id": planID, "status": "paused"], true),
+            ("change_plan", ["plan_id": planID, "edits": [["type": "rename", "name": "Anders"]]], true),
+            ("save_routine", ["id": .string(StarterRoutines.fullBodyA.uuidString), "name": "Anders", "blocks": [block]], true),
+            ("save_routine", ["name": "Neu", "blocks": [block]], false), ("log_drink", ["kind": "water", "amount": 300], false),
+            ("set_journal_entry", ["tag_id": "sauna", "date": today, "value": 1], false), ("log_workout", ["kind": "yoga", "date": today, "time": "08:00", "minutes": 30], false),
+        ]
+        for call in calls {
+            let app = FakeApp(world), before = app.editable, record = try await finished(call.id, call.arguments, app), after = app.editable
+            let answer = await app.actions.run("undo_change", ["change_id": .string(record.id.uuidString)], from: .assistant)
+            switch answer {
+            case .waiting(let undo):
+                #expect(call.waits && app.editable == after && app.state(record.id) == .applied && undo.reply == ["state": "shown_to_user"] && undo.summary.hasPrefix("Zurücknehmen"), "\(call.id)")
+                guard case .done = await app.actions.accept(undo.id) else { Issue.record("\(call.id): Zustimmen scheitert"); continue }
+            case .done(let undo): #expect(!call.waits && undo.reply?["change_id"] != nil, "\(call.id)")
+            default: Issue.record("\(call.id): \(answer)")
+            }
+            #expect(app.editable == before && app.drinks.isEmpty && app.meals.isEmpty && app.state(record.id) == .undone, "\(call.id)")
+
+            let own = FakeApp(world), mine = try await finished(call.id, call.arguments, own)
+            guard case .done = await own.actions.undo(mine.id) else { Issue.record("\(call.id): Der Knopf wirkt nicht sofort"); continue }
+            #expect(own.editable == before, "\(call.id)")
+        }
+    }
+
+    /// Ändert der Nutzer genau während des Sicherns etwas, überschreibt eine Rücknahme das nicht ungefragt.
+    @Test func eigeneAenderungWaehrendDesSicherns() async throws {
+        for isAI in [true, false] {
+            let app = FakeApp(), record = try await finished("set_journal_entry", ["tag_id": "sauna", "date": today, "value": 1], app)
+            app.duringSave = { $0.world.own.journal[0].value = 0 }
+            let answer = isAI ? await app.actions.run("undo_change", ["change_id": .string(record.id.uuidString)], from: .assistant) : await app.actions.undo(record.id)
+            if isAI { guard case .waiting = answer else { Issue.record("\(answer)"); continue } } else { #expect(answer == .changedSince) }
+            #expect(app.editable.journal.map(\.value) == [0] && app.state(record.id) == .applied && !app.changes.contains { $0.state == .running })
+        }
+    }
+
+    @Test func ablehnenUndGescheitertesSichern() async throws {
+        let app = FakeApp(), before = app.editable
+        guard case .waiting(let record) = await app.actions.run("log_meal", meal, from: .assistant) else { Issue.record("wartet nicht"); return }
+        app.failsToSave = true
+        let answer3 = await app.actions.accept(record.id)
+        #expect(text(answer3) != nil && app.state(record.id) == .waiting && app.editable == before)
+        let answer4 = await app.actions.run("log_drink", ["kind": "water", "amount": 300], from: .assistant)
+        #expect(text(answer4) != nil && app.changes.count == 1 && app.drinks.isEmpty)
+        app.failsToSave = false
+        await app.actions.decline(record.id)
+        let answer5 = await app.actions.accept(record.id)
+        #expect(app.state(record.id) == .declined && text(answer5) != nil && app.editable == before)
+    }
+
+    // MARK: Wiederholen und Neustart
+
+    /// Derselbe Aufruf kommt nach einem Abbruch noch einmal an: Es bleibt bei einer Änderung und derselben Antwort.
+    @Test func derselbeAufrufLaeuftNurEinmal() async throws {
+        let app = FakeApp(), water: JSONValue = ["kind": "water", "amount": 300], id = UUID(), proposal = UUID()
+        async let first = app.actions.run("log_drink", water, from: .assistant, callID: id)
+        async let second = app.actions.run("log_drink", water, from: .assistant, callID: id)
+        let (one, two) = await (first, second)
+        #expect(one == two && app.drinks.count == 1 && app.changes.count == 1 && app.drinks[id] != nil)
+        // Eine andere Quelle oder Aktion mit derselben Kennung ist ein Fehler, keine Wiederholung.
+        let answer6 = await app.actions.run("log_drink", water, from: .rules, callID: id)
+        #expect(text(answer6) != nil)
+        let answer7 = await app.actions.run("log_meal", meal, from: .assistant, callID: id)
+        #expect(text(answer7) != nil)
+        let waiting = await app.actions.run("log_meal", meal, from: .assistant, callID: proposal)
+        #expect(await app.actions.run("log_meal", meal, from: .assistant, callID: proposal) == waiting && app.changes.count == 2)
+        await app.actions.decline(proposal)
+        let answer8 = await app.actions.run("log_meal", meal, from: .assistant, callID: proposal)
+        #expect(text(answer8)?.contains("abgelehnt") == true && app.editable.meals.isEmpty)
+    }
+
+    @Test func neustartBringtZuEnde() async throws {
+        let source = FakeApp()
+        var record = try await finished("log_meal", meal, source)
+        record.state = .running; record.mealsInHealth = nil
+        let app = FakeApp()
+        app.world.own.changes = [record]; app.isFullyLoaded = false
+        await app.actions.recover()
+        #expect(app.state(record.id) == .running && app.editable.meals.isEmpty, "Mit einer gesperrten Datei wartet alles bis zum nächsten Laden")
+        // Das Recht fehlt inzwischen. Der erste Versuch kann aber schon geschrieben haben.
+        app.isFullyLoaded = true; app.mayWrite = false
+        await app.actions.recover()
+        #expect(app.state(record.id) == .applied && app.editable.meals.count == 2 && app.changes[0].mealsInHealth?.count == 2)
+    }
+
+    @Test func trainingZurSelbenZeitGibtEinenHinweis() async throws {
+        var world = planWorld()
+        world.own.manualWorkouts = [Workout(kind: .running, start: at(lastDay, 8), end: at(lastDay, 9), isManual: true)]
+        for (time, isDouble) in [("08:30", true), ("07:30", false), ("09:00", false)] {
+            let record = try await finished("log_workout", ["kind": "yoga", "date": today, "time": .string(time), "minutes": 30], FakeApp(world))
+            let reply = try #require(record.reply)
+            #expect((reply["hint"] != nil) == isDouble, "\(time)")
+            expect(reply, fits: "log_workout", time)
+        }
+    }
+}

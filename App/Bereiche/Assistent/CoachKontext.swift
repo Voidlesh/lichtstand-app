@@ -123,13 +123,14 @@ enum CoachKontext {
 
     private static func history(_ values: CoachValues, days: Int) -> String {
         let shown = (0..<days).reversed().compactMap { values.days[DayKey.today.adding(-$0)] }
-        let lines: [String] = shown.map { report in
+        let lines: [String] = shown.compactMap { report in
             let numbers: [(TrendMetric, Double?)] = [
                 (.sleepScore, report.sleep?.score), (.sleepDuration, report.sleep.map { $0.asleepMinutes / 60 }), (.recovery, report.recovery?.score),
                 (.load, report.day == .today ? nil : report.load?.score), (.hrv, report.hrv), (.restingHeartRate, report.restingHeartRate),
             ]
             let texts: [String] = numbers.compactMap { metric, value in value.map { "\(metric.name) \(metric.text($0))" } }
-            return "- \(KoerperText.shortDate(report.day)): " + (texts.isEmpty ? "keine Werte" : texts.joined(separator: ", "))
+            // Ein Tag, an dem nur etwas Vertrauliches gemessen wurde, soll nicht auffallen.
+            return texts.isEmpty ? nil : "- \(KoerperText.shortDate(report.day)): " + texts.joined(separator: ", ")
         }
         return lines.isEmpty ? "" : "Letzte \(days) Tage:\n" + lines.joined(separator: "\n")
     }

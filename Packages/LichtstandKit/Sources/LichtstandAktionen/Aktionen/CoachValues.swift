@@ -14,7 +14,7 @@ public struct CoachValues: Sendable {
     public var days: [DayKey: Day] = [:]
     public var training: TrainingStatusReport?
     public var plan: TrainingPlan?, completed: Set<UUID> = []
-    /// Ohne Einträge, deren Name nach Zyklus oder Blutwerten klingt.
+    /// Nur aus mitgelieferten oder freigegebenen Einträgen, wie in den Aktionen des Assistenten.
     public var insights: [JournalInsight] = []
     public var biologicalAge: (biological: Double, chronological: Double)?
 }

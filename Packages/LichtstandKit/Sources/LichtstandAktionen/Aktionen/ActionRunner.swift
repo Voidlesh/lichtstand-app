@@ -1,0 +1,235 @@
+import Foundation
+import LichtstandKit
+
+/// Was der Ablauf von der App braucht: eigene Daten, Sichern und Apple Health. Die Tests setzen hier eine Nachbildung ein.
+@MainActor
+public protocol ActionHost: AnyObject {
+    var clock: Date { get }
+    /// `false`, solange beim Start nicht alle Dateien lesbar waren.
+    var isFullyLoaded: Bool { get }
+    var changes: [ChangeRecord] { get }
+    /// Der ungefilterte Stand. Er dient nur zum Ausführen und für den Knopf des Nutzers, nie für eine Antwort nach außen.
+    var editable: EditableData { get }
+    /// Erledigte Einheiten aller Pläne, auch die nur durch ein Training belegten.
+    var allCompletedUnits: Set<UUID> { get }
+    func editContext(for changeID: UUID, from source: ChangeRecord.Source) -> EditContext
+
+    func updateChanges(_ change: (inout [ChangeRecord]) -> Void)
+    /// Ändert die Daten in der App. Getränke sind nie dabei, die gehen über `enter` und `remove`.
+    func apply(_ edits: [Edit])
+    /// Kehrt erst zurück, wenn alles auf der Platte steht.
+    func saveNow() async throws
+    func report(_ problem: String)
+
+    func enter(_ drink: LocalValue) async
+    /// Ist das Getränk schon weg, passiert nichts.
+    func remove(_ drink: LocalValue) async throws
+    /// Schreibt nach Apple Health, beliebig oft mit demselben Ergebnis. `false`: Dort liegt danach sicher nichts von diesem Aufruf.
+    func writeMealToHealth(_ meal: MealEntry) async -> Bool
+    /// Alle auf einmal, damit von einer Mahlzeit nicht nur ein Teil verschwindet.
+    func deleteMealsFromHealth(_ ids: [UUID]) async throws
+}
+
+/// Führt Aktionen aus: `running` sichern, ausführen, `applied` sichern. Bricht die App dazwischen ab, bringt `recover` es beim
+/// nächsten Start zu Ende. Mahlzeiten und Änderungen an Plänen warten immer auf den Nutzer.
+@MainActor
+public final class ActionRunner {
+    public enum Answer: Equatable, Sendable {
+        /// Die Antwort an die KI steht in `reply`.
+        case done(ChangeRecord), waiting(ChangeRecord), failed(String)
+        /// Rückgängig: Der Nutzer hat danach selbst etwas geändert, erst fragen.
+        case changedSince
+    }
+
+    private unowned let host: any ActionHost
+    /// Aktionen laufen nacheinander, sonst rechnete eine mit einem Stand, den die andere gerade ändert.
+    private var last: Task<Void, Never>?
+
+    public init(host: any ActionHost) { self.host = host }
+
+    // MARK: Aufrufen
+
+    /// `callID`: Kennung des Aufrufs. Kommt derselbe Aufruf noch einmal, läuft er nicht erneut, sondern liefert den Stand von damals.
+    public func run(_ id: String, _ arguments: JSONValue, from source: ChangeRecord.Source, callID: UUID = UUID()) async -> Answer {
+        await inOrder { [self] in
+            if let earlier = change(callID) { return repeated(earlier, id, source) }
+            var record = ChangeRecord(id: callID, date: host.clock, source: source, actionID: id, summary: "", state: .running, arguments: arguments)
+            let channel: ActionSpec.Channel = if case .connection = source { .mcp } else { .assistant }
+            switch ActionEngine.plan(id, arguments, channel: channel, in: host.editContext(for: callID, from: source)) {
+            case .failure(let failure): return .failed(failure.text)
+            case .success(let outcome):
+                record.target = outcome.target; record.reply = outcome.reply
+                if !outcome.needsConfirmation {
+                    let answer = await execute(record, isConfirmed: false)
+                    guard answer == .changedSince else { return answer }
+                }
+                record.state = .waiting; record.summary = outcome.proposal; record.reply = ActionEngine.waiting(outcome.reply)
+                put(record)
+                do { try await host.saveNow() } catch { discard(record.id, restoring: nil); return .failed(Self.unsaved(error)) }
+                return .waiting(record)
+            }
+        }
+    }
+
+    private func repeated(_ earlier: ChangeRecord, _ id: String, _ source: ChangeRecord.Source) -> Answer {
+        guard earlier.actionID == id, earlier.source.isSame(as: source) else { return .failed("Diese Kennung gehört schon zu einer anderen Änderung.") }
+        switch earlier.state {
+        case .applied, .undone: return .done(earlier)
+        case .waiting: return .waiting(earlier)
+        case .running, .declined, .failed, .expired: return .failed("„\(earlier.summary)“ \(earlier.state.explanation).")
+        }
+    }
+
+    /// Der Nutzer stimmt zu. `skipping`: abgewählte Zeilen einer Planänderung. Gerechnet wird mit dem Stand von jetzt.
+    public func accept(_ id: UUID, skipping: Set<Int> = []) async -> Answer {
+        await inOrder { [self] in
+            guard let record = change(id), record.state == .waiting else { return .failed("Diese Änderung wartet nicht mehr.") }
+            return await execute(record, skipping: skipping, isConfirmed: true)
+        }
+    }
+
+    public func decline(_ id: UUID) async {
+        await inOrder { [self] in
+            guard var record = change(id), record.state == .waiting else { return }
+            record.state = .declined; record.arguments = nil; record.edits = []; record.note = nil
+            put(record)
+        }
+    }
+
+    /// Der Knopf des Nutzers, wirkt sofort. `force`: auch zurücksetzen, was er danach selbst geändert hat.
+    public func undo(_ id: UUID, force: Bool = false) async -> Answer {
+        await inOrder { [self] in
+            guard let target = change(id) else { return .failed("Diese Änderung gibt es nicht mehr.") }
+            let record = ChangeRecord(id: UUID(), date: host.clock, source: target.source, actionID: "undo_change", summary: "", state: .running,
+                                      arguments: ["change_id": .string(id.uuidString)], target: id)
+            return await execute(record, isConfirmed: force)
+        }
+    }
+
+    /// Vor dem ersten Laden: bringt zu Ende, was beim letzten Mal unterbrochen wurde, und räumt den Verlauf auf.
+    /// Fehlt noch eine gesperrte Datei, wartet es bis zum nächsten Laden, sonst stünde „ausgeführt“ ohne den Eintrag da.
+    public func recover() async {
+        await inOrder { [self] in
+            guard host.isFullyLoaded, !host.changes.isEmpty else { return }
+            let now = host.clock      // vorher lesen: `updateChanges` hält die Daten der App fest
+            host.updateChanges { $0.tidy(now: now) }
+            for record in host.changes where record.state == .running {
+                guard host.editable.recovery(of: record) != .ask else {
+                    var waiting = record
+                    waiting.state = .waiting; waiting.note = "Lichtstand wurde beim Ausführen beendet, und danach hat sich etwas geändert."
+                    if case .success(let outcome) = plan(record) { waiting.summary = outcome.proposal }
+                    put(waiting)
+                    continue
+                }
+                _ = await carryOut(record, restoring: nil, isRepeated: true)
+            }
+        }
+    }
+
+    // MARK: Vorschau
+
+    /// Was eine wartende Änderung jetzt täte.
+    public func preview(_ record: ChangeRecord, skipping: Set<Int> = []) -> Result<ActionOutcome, ActionFailure> { plan(record, skipping: skipping) }
+
+    /// Die Zeilen einer wartenden Planänderung, `nil` bei anderen Aktionen.
+    public func review(_ record: ChangeRecord, skipping: Set<Int> = []) -> PlanReview? {
+        guard record.actionID == "change_plan", let arguments = record.arguments else { return nil }
+        return try? ActionEngine.review(arguments, skipping: skipping, in: host.editContext(for: record.id, from: record.source)).get()
+    }
+
+    /// Eine Rücknahme rechnet hier mit dem ganzen Stand: Ihr Ziel steht fest, und eine KI bekommt davon nichts zu sehen.
+    private func plan(_ record: ChangeRecord, skipping: Set<Int> = []) -> Result<ActionOutcome, ActionFailure> {
+        if let target = record.target {
+            guard let original = change(target) else { return .failure(.notFound("Diese Änderung gibt es nicht mehr.")) }
+            return ActionEngine.undoing(original, in: UndoContext(data: host.editable, completed: host.allCompletedUnits, now: host.clock))
+        }
+        let channel: ActionSpec.Channel = if case .connection = record.source { .mcp } else { .assistant }
+        return ActionEngine.plan(record.actionID, record.arguments ?? [:], channel: channel, skipping: skipping, in: host.editContext(for: record.id, from: record.source))
+    }
+
+    // MARK: Ausführen
+
+    /// `changedSince`: Es bräuchte eine Zustimmung, und es gibt keine. Dann ist nichts geschehen.
+    private func execute(_ asked: ChangeRecord, skipping: Set<Int> = [], isConfirmed: Bool) async -> Answer {
+        var record = asked
+        let earlier = change(asked.id)
+        // Während des Sicherns kann der Nutzer weiter ändern. Dann gilt der neue Stand, also noch einmal rechnen.
+        for _ in 0..<3 {
+            switch plan(record, skipping: skipping) {
+            case .failure(let failure): discard(record.id, restoring: earlier); return .failed(failure.text)
+            case .success(let outcome):
+                guard isConfirmed || !outcome.needsConfirmation else { discard(record.id, restoring: earlier); return .changedSince }
+                record.summary = outcome.summary; record.edits = outcome.edits
+            }
+            record.state = .running; record.note = nil
+            put(record)
+            do { try await host.saveNow() } catch { discard(record.id, restoring: earlier); return .failed(Self.unsaved(error)) }
+            guard change(record.id) != nil else { return .failed(Self.replaced) }
+            // Auch `applied`: Hat der Nutzer das Objekt schon selbst entfernt, bleibt nur, den Verlauf abzuschließen.
+            if host.editable.recovery(of: record) != .ask { return await carryOut(record, restoring: earlier, isRepeated: false) }
+        }
+        discard(record.id, restoring: earlier)
+        return .failed("Gerade ändert sich zu viel gleichzeitig. Versuch es noch einmal.")
+    }
+
+    /// Ab hier darf jeder Schritt ein zweites Mal laufen.
+    private func carryOut(_ asked: ChangeRecord, restoring earlier: ChangeRecord?, isRepeated: Bool) async -> Answer {
+        var record = asked
+        // Zuerst das, was scheitern kann: Bleibt der Eintrag in Apple Health, bleibt auch hier alles, wie es war.
+        do { try await removeFromHealth(record) } catch {
+            let text = "Das ließ sich in Apple Health nicht löschen. \(error.localizedDescription)"
+            discard(record.id, restoring: earlier)
+            host.updateChanges { list in if let i = list.firstIndex(where: { $0.id == record.target }) { list[i].note = text } }
+            return .failed(text)
+        }
+        guard change(record.id) != nil else { return .failed(Self.replaced) }
+        let local = record.edits.filter { if case .drink = $0 { false } else { true } }
+        if !local.isEmpty { host.apply(local) }
+        for edit in record.edits {
+            switch edit {
+            case .drink(let value, isAdded: true): await host.enter(value)
+            case .meal(_, let meal?):
+                // Nach einem Abbruch kann der erste Versuch schon geschrieben haben, auch wenn es jetzt nicht mehr geht.
+                if await host.writeMealToHealth(meal) || isRepeated { record.mealsInHealth = (record.mealsInHealth ?? []) + [meal.id] }
+                else { record.mealsInHealth = record.mealsInHealth ?? [] }
+            default: break
+            }
+        }
+        guard change(record.id) != nil else { return .failed(Self.replaced) }
+        let now = host.clock
+        host.updateChanges { list in list.finish(record); list.tidy(now: now) }
+        // Scheitert das, steht auf der Platte noch `running`, und der nächste Start wiederholt den Schritt.
+        do { try await host.saveNow() } catch { host.report(Self.unsaved(error)) }
+        return change(record.id).map(Answer.done) ?? .failed(Self.replaced)
+    }
+
+    private func removeFromHealth(_ record: ChangeRecord) async throws {
+        let written = record.target.flatMap(change)?.mealsInHealth
+        // Was Apple Health nie angenommen hat, muss dort auch nicht weg. Sonst scheiterte es ohne Schreibrecht für immer.
+        let meals = record.edits.compactMap { edit -> UUID? in if case .meal(let before?, nil) = edit { before.id } else { nil } }.filter { written?.contains($0) ?? true }
+        if !meals.isEmpty { try await host.deleteMealsFromHealth(meals) }
+        for edit in record.edits { if case .drink(let value, isAdded: false) = edit { try await host.remove(value) } }
+    }
+
+    // MARK: Hilfen
+
+    private static let replaced = "Inzwischen zeigt Lichtstand andere Daten."
+    private static func unsaved(_ error: Error) -> String { "Sichern fehlgeschlagen: \(error.localizedDescription)" }
+
+    /// `nil` auch dann, wenn inzwischen der Demo-Modus wechselte oder alles gelöscht wurde.
+    private func change(_ id: UUID) -> ChangeRecord? { host.changes.first { $0.id == id } }
+    private func put(_ record: ChangeRecord) { host.updateChanges { $0.put(record) } }
+    private func discard(_ id: UUID, restoring old: ChangeRecord?) {
+        host.updateChanges { list in if let old { list.put(old) } else { list.removeAll { $0.id == id } } }
+    }
+
+    private func inOrder<Value: Sendable>(_ work: @escaping @MainActor () async -> Value) async -> Value {
+        let before = last
+        let task = Task { @MainActor in
+            await before?.value
+            return await work()
+        }
+        last = Task { _ = await task.value }
+        return await task.value
+    }
+}

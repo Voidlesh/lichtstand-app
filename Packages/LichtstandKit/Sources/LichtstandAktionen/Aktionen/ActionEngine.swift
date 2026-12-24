@@ -59,6 +59,9 @@ public enum ActionEngine {
         return ActionOutcome(summary: summary, proposal: proposal ?? summary, edits: edits, reply: .object(state.merging(extra) { _, new in new }), needsConfirmation: confirm, target: target)
     }
 
+    /// Dieselbe Antwort, wenn erst beim Ausführen auffällt, dass die Person zustimmen muss.
+    static func waiting(_ reply: JSONValue) -> JSONValue { reply["state"] == nil ? ["state": "shown_to_user"] : reply }
+
     // MARK: Zeitpunkt
 
     private static func day(_ arguments: JSONValue, _ context: EditContext) throws -> DayKey {
@@ -140,7 +143,9 @@ public enum ActionEngine {
         guard end <= context.now else { throw ActionFailure.invalid("Das Training wäre erst um \(end.clock(context.calendar)) Uhr zu Ende. Eingetragen wird nur, was vorbei ist.") }
         let workout = Workout(id: context.changeID, kind: arguments["kind"]?.text.flatMap(WorkoutKind.init) ?? .other, start: start, end: end,
                               effort: arguments["effort"]?.double, isManual: true)
-        return result("\(workout.kind.name), \(minutes) Min.\(when(start, context)) nachgetragen", [.workout(before: nil, after: workout)], in: context)
+        let overlaps = context.recorded.contains { $0.start < end && $0.end > start }
+        return result("\(workout.kind.name), \(minutes) Min.\(when(start, context)) nachgetragen", [.workout(before: nil, after: workout)],
+                      overlaps ? ["hint": "Zu dieser Zeit gab es schon ein Training, jetzt zählen beide zur Belastung. Frag nach, ob es dasselbe war. Dann nimm diesen Eintrag mit undo_change zurück."] : [:], in: context)
     }
 
     // MARK: Routinen und Pläne
@@ -235,17 +240,49 @@ public enum ActionEngine {
         let own = context.changes.filter { $0.source.isSame(as: context.source) }
         let id = try ShortID.find(arguments["change_id"]?.text ?? "", among: own.map(\.id), what: "Eine eigene Änderung")
         guard let record = own.first(where: { $0.id == id }) else { throw ActionFailure.notFound("Diese Änderung gibt es nicht.") }
-        return try undo(record, in: context)
+        let undo = UndoContext(data: context.data, completed: context.completed, now: context.now)
+        try undo.check(record)
+        // Mahlzeiten, Pläne und vorhandene Routinen ändert eine KI nie ohne Zustimmung, auch nicht zurück.
+        let needsConsent = record.edits.contains { edit in
+            switch edit { case .meal, .plan, .routine(before: .some, _): true; case .journal, .drink, .workout, .routine: false }
+        }
+        return result(undo.summary(record), undo.edits(record), proposal: undo.proposal(record), confirm: needsConsent || undo.data.isChanged(since: record), target: record.id, in: context)
     }
 
-    /// Auch für den Knopf „Rückgängig“, dort gilt jede Quelle.
-    public static func undoing(_ record: ChangeRecord, in context: EditContext) -> Result<ActionOutcome, ActionFailure> {
-        do { return .success(try undo(record, in: context)) } catch let failure as ActionFailure { return .failure(failure) } catch { return .failure(.unknown) }
+    /// Für den Knopf des Nutzers: jede Quelle, der ganze Stand, und eine Rückfrage nur nach eigenen Änderungen. Eine Antwort nach außen gibt es nicht.
+    public static func undoing(_ record: ChangeRecord, in context: UndoContext) -> Result<ActionOutcome, ActionFailure> {
+        do { try context.check(record) } catch let failure as ActionFailure { return .failure(failure) } catch { return .failure(.unknown) }
+        return .success(ActionOutcome(summary: context.summary(record), proposal: context.proposal(record), edits: context.edits(record), reply: .null,
+                                      needsConfirmation: context.data.isChanged(since: record), target: record.id))
     }
+}
 
-    private static func undo(_ record: ChangeRecord, in context: EditContext) throws -> ActionOutcome {
-        guard record.state == .applied, record.target == nil, !record.edits.isEmpty else { throw ActionFailure.invalid("„\(record.summary)“ lässt sich nicht zurücknehmen, der Stand ist \(record.state.rawValue).") }
-        guard !record.isOlder(than: ChangeRecord.undoDays, at: context.now) else { throw ActionFailure.tooOld }
-        return result("Zurückgenommen: \(record.summary)", context.data.undoing(record), proposal: "Zurücknehmen: \(record.summary)", confirm: context.data.isChanged(since: record), target: record.id, in: context)
+/// Der ungefilterte Stand für „Rückgängig“. Damit lässt sich nur zurücknehmen, für alles andere braucht es `EditContext`.
+public struct UndoContext: Sendable {
+    let data: EditableData, completed: Set<UUID>, now: Date
+    public init(data: EditableData, completed: Set<UUID>, now: Date) { self.data = data; self.completed = completed; self.now = now }
+
+    fileprivate func check(_ record: ChangeRecord) throws {
+        guard record.state == .applied else { throw ActionFailure.invalid("„\(record.summary)“ \(record.state.explanation).") }
+        guard record.target == nil, !record.edits.isEmpty else { throw ActionFailure.invalid("„\(record.summary)“ lässt sich nicht zurücknehmen.") }
+        guard !record.isOlder(than: ChangeRecord.undoDays, at: now) else { throw ActionFailure.tooOld }
+    }
+    fileprivate func edits(_ record: ChangeRecord) -> [Edit] { data.undoing(record, completed: completed) }
+    fileprivate func summary(_ record: ChangeRecord) -> String { "Zurückgenommen: \(record.summary)" }
+    fileprivate func proposal(_ record: ChangeRecord) -> String { "Zurücknehmen: \(record.summary)" }
+}
+
+extension ChangeRecord.State {
+    /// Setzt „Name“ fort: „… wartet noch auf Zustimmung“.
+    var explanation: String {
+        switch self {
+        case .waiting: "wartet noch auf Zustimmung"
+        case .running: "wird gerade ausgeführt"
+        case .applied: "ist ausgeführt"
+        case .declined: "wurde abgelehnt"
+        case .undone: "ist schon zurückgenommen"
+        case .failed: "wurde nicht ausgeführt"
+        case .expired: "ist verfallen"
+        }
     }
 }

@@ -24,7 +24,7 @@ final class AppModel {
     private(set) var output = EngineOutput()
     var selectedDay = DayKey.today
     let cycle = ZyklusStand()
-    @ObservationIgnored private(set) lazy var actions = ActionRunner(model: self)
+    @ObservationIgnored private(set) lazy var actions = ActionRunner(host: self)
 
     @ObservationIgnored let health: HealthGateway
     @ObservationIgnored private let store: LocalStore
@@ -235,11 +235,7 @@ final class AppModel {
 
     // MARK: Aktionen
 
-    /// Was Aktionen von den eigenen Daten kennen. Gefüllt wird es im Modul `LichtstandAktionen`.
-    func editContext(for changeID: UUID, from source: ChangeRecord.Source) -> EditContext {
-        let completed = data.plans.reduce(into: Set<UUID>()) { $0.formUnion(completedUnits(in: $1)) }
-        return EditContext(data, completed: completed, changeID: changeID, source: source, now: clock)
-    }
+    var isFullyLoaded: Bool { isLoaded }
 
     /// Was ein Sprachmodell erfahren darf.
     var coachValues: CoachValues {
@@ -364,7 +360,7 @@ final class AppModel {
     func deleteMeal(_ meal: MealEntry) {
         update(\.meals) { $0.removeAll { $0.id == meal.id } }
         guard !userData.isDemo else { return }
-        Task { try? await health.deleteMeal(meal.id) }
+        Task { try? await health.deleteMeals([meal.id]) }
     }
 
     func addManualWorkout(_ workout: Workout) { update(\.manualWorkouts) { $0.append(workout) } }

@@ -55,13 +55,14 @@ public extension CoachValues {
         }
         training = output.training
         plan = own.plans.first { $0.status == .active }; self.completed = completed
-        insights = output.insights.filter { !PrivateWords.hide(entryNamed: $0.tagName) && !ShareableJournal.symptoms.contains($0.tagID) }
+        insights = ShareableJournal(tags: own.tags, entries: [], insights: output.insights).readable(in: .assistant).insights
         biologicalAge = output.bioAge.map { ($0.biological, $0.chronological) }
     }
 }
 
 public extension EditContext {
-    init(_ own: UserCollections, completed: Set<UUID>, changeID: UUID, source: ChangeRecord.Source, now: Date, calendar: Calendar = .current) {
+    /// `workouts`: Trainings aus Apple Health, die nachgetragenen kommen von selbst dazu.
+    init(_ own: UserCollections, workouts: [Workout] = [], completed: Set<UUID>, changeID: UUID, source: ChangeRecord.Source, now: Date, calendar: Calendar = .current) {
         self.init(changeID: changeID, source: source, now: now, calendar: calendar)
         tags = own.tags.filter(ShareableJournal.isShared)
         let ids = Set(tags.map(\.id))
@@ -71,5 +72,6 @@ public extension EditContext {
         customExercises = own.customExercises
         ownFoods = own.foods.filter { $0.origin == .own } + own.recipes.compactMap(\.food)
         changes = own.changes
+        recorded = (workouts + own.manualWorkouts).filter { $0.start <= $0.end }.map { DateInterval(start: $0.start, end: $0.end) }
     }
 }

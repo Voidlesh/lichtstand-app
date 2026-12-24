@@ -208,7 +208,7 @@ private struct DatenAbschnitt: View {
         Section {
             NavigationLink { AenderungenView() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: changesText) }
         } header: { Text("Daten") } footer: {
-            Text("Was der Assistent oder deine KI eingetragen hat. Du kannst es 30 Tage lang zurücknehmen.")
+            Text("Was der Assistent eingetragen hat. Du kannst es 30 Tage lang zurücknehmen.")
         }
         .listRowBackground(Theme.card)
 

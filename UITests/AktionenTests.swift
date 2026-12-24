@@ -78,10 +78,10 @@ final class AktionenTests: XCTestCase {
         XCTAssertEqual(accept.count, 2, "Es warten nicht genau zwei Vorschläge")
         user.tap("Übernehmen"); user.settle()
         user.tap("Übernehmen")
-        user.expect("Nichts wartet auf dich"); user.settle()
-        user.photograph("aktionen-nichts-wartet", in: self)
-        user.tap("Alle zeigen"); user.settle()
+        user.settle()
+        // Es wartet nichts mehr, also verschwindet der Filter, und alles steht wieder da.
         user.expect("geändert, 2 Änderungen")
+        XCTAssertFalse(user.app.buttons["Wartet"].exists, "Der Filter „Wartet“ bleibt ohne wartende Zeile stehen")
         user.photograph("aktionen-uebernommen", pages: 3, in: self)
     }
 
