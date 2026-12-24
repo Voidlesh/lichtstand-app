@@ -9,9 +9,9 @@ enum Pruefansicht: String, CaseIterable {
     case schlaf, erholung, belastung, stress, energie, vitalwerte, ernaehrung, einblicke, verlauf, trainingsdetail, essen, nachtragen
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
     case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
-    case labor, laborwert, laborwechsel, blutalter, laborEintrag
+    case labor, laborwert, laborwechsel, blutalter, laborEintrag, laborlang, laborpunkt, laborgeburt
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
-    case aenderungen, aenderungenVoll
+    case aenderungen, aenderungenVoll, assistentAktion
 
     /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch den Demo-Modus einschalten.
     private static let arguments: [String] = {
@@ -47,6 +47,7 @@ enum Pruefansicht: String, CaseIterable {
         case .startEnde: StartView(step: .finish)
         case .eintrag: SchnellEintragSheet()
         case .assistent: AssistentView()
+        case .assistentAktion: AssistentView().task(id: model.phase == .ready) { if model.phase == .ready { await CoachGespraech.shared.showEntryWithNote(model) } }
         case .einstellungen: EinstellungenView()
         case .zyklusEintrag: ZyklusEintragBlatt(day: .today)
         case .essen: EssenEintragenView(slot: .lunch, day: .today)
@@ -105,6 +106,9 @@ enum Pruefansicht: String, CaseIterable {
         case .blutalter: BlutalterView()
         case .aenderungen: AenderungenView()
         case .aenderungenVoll: AenderungenBeispiel()
+        case .laborlang: LaborWertView("crp")
+        case .laborpunkt: LaborWertView("ferritin", preselects: true)
+        case .laborgeburt: BlutalterView().task { model.update(\.profile) { $0.birthDate = nil } }
         default: EmptyView()
         }
     }

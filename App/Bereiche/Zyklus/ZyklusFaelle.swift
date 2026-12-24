@@ -25,9 +25,10 @@ struct ZyklusFaelle: View {
         var body: some View {
             ScrollView {
                 VStack(spacing: Theme.Space.m) {
+                    // Zuerst: Der Hintergrund des Kalenders reicht weit nach oben und verdeckte alles darüber.
+                    ZyklusKalender(report: ZyklusFaelle.report([28, 28, 28], day: 10, pauses: [CyclePause(start: DayKey.today.adding(-40), end: nil)]), selected: $selected)
                     ZyklusKapsel(report: ZyklusFaelle.report([28, 28, 28], day: 28))
                     ZyklusStandKarte(report: ZyklusFaelle.report(nil, day: 0))
-                    ZyklusKalender(report: ZyklusFaelle.report([28, 28, 28], day: 10, pauses: [CyclePause(start: DayKey.today.adding(-40), end: nil)]), selected: $selected)
                 }
                 .padding(Theme.Space.l)
             }

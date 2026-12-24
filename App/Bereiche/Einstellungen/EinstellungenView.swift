@@ -112,6 +112,28 @@ struct FarbLabel: View {
     }
 }
 
+/// Bei sehr großer Schrift steht der Schalter unter dem Titel: Neben ihm kürzt iOS lange Titel trotz `fixedSize`.
+struct SchalterStil: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View { Zeile(configuration: configuration) }
+
+    private struct Zeile: View {
+        @Environment(\.dynamicTypeSize) private var typeSize
+        let configuration: ToggleStyleConfiguration
+
+        var body: some View {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    configuration.label.accessibilityHidden(true)
+                    Toggle(isOn: configuration.$isOn) { configuration.label }
+                        .labelsHidden().toggleStyle(.switch).frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            } else {
+                Toggle(configuration).toggleStyle(.switch)
+            }
+        }
+    }
+}
+
 // MARK: Benachrichtigungen
 
 private struct NachrichtenAbschnitt: View {

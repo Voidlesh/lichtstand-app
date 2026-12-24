@@ -553,6 +553,15 @@ import Testing
         "Wie war mein Schlaf :(", "Ich bin :(", "Ich bin :'(", "Ich bin ;-;", "Zu wenig Schlaf",
     ]) func zeichen(text: String) { #expect(QuestionTopic.needsHint(text, calendarOn: false), "\(text)") }
 
+    @Test func nummernZumAntippen() {
+        #expect(HelpLine.offered(note: QuestionTopic.hint, ownAnswer: nil) == [.emergency, .counseling])
+        #expect(HelpLine.offered(note: nil, ownAnswer: "Bei Brustschmerz ruf sofort die 112.") == [.emergency])
+        #expect(HelpLine.offered(note: nil, ownAnswer: "Ruf die 112, zum Reden 0800 111 0 111.") == [.emergency, .counseling])
+        #expect(HelpLine.offered(note: nil, ownAnswer: "Dein Puls lag bei 112 S/min.").isEmpty)
+        #expect(HelpLine.offered(note: nil, ownAnswer: nil).isEmpty)
+        #expect(HelpLine.allCases.map(\.url.absoluteString) == ["tel:112", "tel:08001110111"])
+    }
+
     @Test func modellantwortBleibtUnveraendert() {
         for answer in ["Dein Ruhepuls von 71 liegt nicht im üblichen Bereich, lass das abklären.",
                        "Dein Schlaf war unauffällig, aber dein Ruhepuls ist mit 88 deutlich erhöht. Trink genug.",

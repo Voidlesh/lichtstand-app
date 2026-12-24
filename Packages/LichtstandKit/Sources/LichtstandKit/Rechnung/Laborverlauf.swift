@@ -7,6 +7,24 @@ public struct LabPoint: Sendable, Identifiable, Hashable {
     public var bound: LabBound, position: LabPosition?
 }
 
+public extension LabPoint {
+    /// Mittag des Abnahmetags, so steht der Punkt im Diagramm.
+    var date: Date { day.start().addingTimeInterval(43_200) }
+}
+
+/// Bereich eines Befunds im Diagramm, `nil` heißt offene Seite.
+public struct LabBand: Sendable, Identifiable, Equatable {
+    public var id: UUID, from: Date, to: Date, low: Double?, high: Double?
+}
+
+public extension LabMarker {
+    /// Kürzel, wie es auf dem Befund steht, wenn es nicht schon im Namen steckt.
+    var printedCode: String? {
+        func parts(_ text: String) -> Set<Substring> { Set(text.lowercased().split { !$0.isLetter && !$0.isNumber }) }
+        return isOwn || name.localizedCaseInsensitiveContains(short) || parts(short).isSubset(of: parts(name)) ? nil : short
+    }
+}
+
 public struct LabEntry: Sendable, Identifiable {
     public var id: String { marker.id }
     public var marker: LabMarker
@@ -43,6 +61,19 @@ public enum LabHistory {
         return entries + rest.sorted {
             let order = $0.marker.name.localizedStandardCompare($1.marker.name)
             return order == .orderedSame ? $0.marker.id < $1.marker.id : order == .orderedAscending
+        }
+    }
+
+    /// Die Bereiche wechseln in der Mitte zwischen zwei Abnahmen, der erste beginnt am linken, der letzte endet am rechten Rand.
+    /// So steht jeder Punkt vor dem Bereich seines eigenen Befunds. Am selben Tag gilt der letzte Eintrag. Punkte älteste zuerst.
+    public static func bands(_ points: [LabPoint], in period: ClosedRange<Date>) -> [LabBand] {
+        let draws = points.indices.filter { $0 == points.count - 1 || points[$0].day != points[$0 + 1].day }.map { points[$0] }
+        func middle(_ a: LabPoint, _ b: LabPoint) -> Date { a.date.addingTimeInterval(b.date.timeIntervalSince(a.date) / 2) }
+        return draws.indices.compactMap { i in
+            let point = draws[i]
+            guard point.low != nil || point.high != nil else { return nil }
+            return LabBand(id: point.id, from: i == 0 ? period.lowerBound : middle(draws[i - 1], point),
+                           to: i == draws.count - 1 ? period.upperBound : middle(point, draws[i + 1]), low: point.low, high: point.high)
         }
     }
 

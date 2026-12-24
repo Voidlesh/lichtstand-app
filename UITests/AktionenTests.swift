@@ -45,6 +45,23 @@ final class AktionenTests: XCTestCase {
         XCTAssertTrue(user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", mood)).firstMatch.waitForNonExistence(timeout: 8), "Nach dem Zurücksetzen bleibt der Knopf stehen")
     }
 
+    /// Trägt eine Antwort etwas ein und braucht zugleich den Hinweis, stehen Hinweis und Nummern ohne Rollen zu sehen über der Zeile.
+    func testHinweisUeberAktionszeile() {
+        for (prefix, options) in [("", []), ("gross-", Self.large)] {
+            let user = Bediener("assistentAktion", options: options)
+            user.expect("300 ml Wasser eingetragen", timeout: 25); user.settle()
+            let row = user.element("300 ml Wasser eingetragen", in: .staticText).frame, top = user.app.navigationBars.firstMatch.frame.maxY
+            let bottom = user.app.descendants(matching: .any)["eingabe"].firstMatch.frame.minY
+            for (text, type) in [("Geht es dir nicht gut", XCUIElement.ElementType.staticText), ("112 anrufen", .any), ("0800 111 0 111 anrufen", .any)] {
+                let help = user.element(text, in: type)
+                XCTAssertTrue(help.exists, "\(prefix)\(text) fehlt")
+                XCTAssertTrue(help.frame.minY >= top - 1 && help.frame.maxY <= bottom + 1, "\(prefix)\(text) bei \(help.frame), sichtbar von \(top) bis \(bottom)")
+                XCTAssertTrue(help.frame.maxY <= row.minY + 1, "\(prefix)\(text) steht nicht über der Zeile")
+            }
+            user.photograph(prefix + "aktionen-hinweis", in: self)
+        }
+    }
+
     func testCoachTraegtEin() {
         let user = Bediener("assistent")
         write("300 ml Wasser", user)
