@@ -194,6 +194,11 @@ hits=$(find . -name '*.swift' -not -path '*/.*' -not -path './build/*' -print0 |
   END { melde() }')
 [ -n "$hits" ] && report "Typ aus Foundation ohne Import. Lösung: „import Foundation“ in die genannte Datei schreiben." "$hits"
 
+# Dasselbe für die Typen aus LichtstandAktionen.
+typen=$(grep -rhoE '^public .*(struct|enum|class|actor|protocol|typealias) [A-Z][A-Za-z]+' "$actions" | grep -oE '[A-Za-z]+$' | sort -u | paste -sd'|' -)
+hits=$(grep -rLE '^(@[a-z]+ )?import LichtstandAktionen' App --include='*.swift' | tr '\n' '\0' | xargs -0 grep -HnwE "$typen" | grep -vE '^[^:]*:[0-9]+: *//')
+[ -n "$hits" ] && report "Typ aus LichtstandAktionen ohne Import. Lösung: „import LichtstandAktionen“ in die genannte Datei schreiben." "$hits"
+
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.
   out=$(find "${src[@]}" UITests -name '*.swift' -print0 | xargs -0 -n 1 -P 4 swiftc -frontend -parse 2>&1 | grep -E 'error:')
