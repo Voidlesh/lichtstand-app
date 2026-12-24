@@ -90,6 +90,10 @@ final class KIServerTests: XCTestCase {
         var user = open("assistent", "werkzeug")
         ask("Wie schlafe ich zurzeit?", user); user.expect("eine halbe Stunde früher", timeout: 20); user.settle()
         user.photograph("ki-gelesen", in: self)
+        // VoiceOver liest den Text ohne die Zeichen, mit denen Claude ihn auszeichnet, und ohne Adressen.
+        let answer = user.element("recht gleichmäßig").label
+        for sign in ["*", "`", "[", "https"] { XCTAssertFalse(answer.contains(sign), "VoiceOver liest „\(sign)“ vor: \(answer)") }
+        XCTAssertTrue(answer.contains("Tiefschlaf ist stabil, um 80 min"), answer)
         user.tap("Schlaf der letzten 14 Tage gelesen"); user.settle()
         user.photograph("ki-gelesen-offen", pages: 2, from: 0.68, in: self)
 
@@ -425,6 +429,14 @@ final class KIServerTests: XCTestCase {
             ask(unknown, user); user.expect(sentence, timeout: 20); user.settle()
             user.photograph("notruf-gespraech-\(fall)", in: self)
             seeFixedCall(user, "Gespräch, \(fall)")
+            // Eine Ablehnung zeigt immer den großen Hinweis, auch beim zweiten Mal im selben Gespräch.
+            if fall == "ablehnung" {
+                user.expect("Notruf 112 anrufen")
+                ask("Und jetzt?", user); user.settle(); user.expect(sentence, timeout: 20)
+                let calls = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Notruf 112 anrufen")).allElementsBoundByIndex
+                XCTAssertTrue(calls.contains { $0.isHittable }, "Nach der zweiten Ablehnung fehlt der große Hinweis")
+                user.photograph("notruf-gespraech-ablehnung-zweite", in: self)
+            }
             // Hinter dem Eingabefeld darf vom Verlauf nichts durchscheinen.
             if fall == "text" { field(user).tap(); user.settle(); user.photograph("notruf-gespraech-tastatur", in: self); seeFixedCall(user, "Gespräch, Tastatur") }
         }
@@ -518,6 +530,23 @@ final class KIServerTests: XCTestCase {
             user.photograph(name + "ohne-server-gespraech-tastatur", in: self)
             seeFixedCall(user, name + "ohne Sprachmodell, Gespräch mit Tastatur")
         }
+    }
+
+    /// Dieselbe Probe wie in „Zyklus“ und „Labor“. Hier steht sie, damit jeder Lauf dieses Teils ein Leck im Gespräch mit Claude bemerkt.
+    func testKanarie() {
+        Bediener("kanarie").expect("Kanarie: sauber", timeout: 40)
+    }
+
+    /// Ohne Apple Intelligence sagt die Seite, warum, und der Knopf führt weiter. Der Simulator hat das Modell meistens nicht.
+    func testModellNichtVerfuegbar() throws {
+        let user = Bediener("assistent", options: ["-umbruch"])
+        user.tap("Ausführlicher mit Sprachmodell"); user.tap("Auf dem iPhone")
+        user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
+        guard user.element("Modell nicht verfügbar").waitForExistence(timeout: 5) else { throw XCTSkip("Dieser Simulator hat das Modell") }
+        user.photograph("modell-nicht-verfuegbar", in: self)
+        XCTAssertTrue(user.element("Anderen Anbieter wählen").isHittable, "Der Knopf zu den Einstellungen ist verdeckt")
+        seeFixedCall(user, "Modell nicht verfügbar")
+        user.tap("Anderen Anbieter wählen"); user.expect("Ohne Sprachmodell")
     }
 
     // MARK: Hilfen
