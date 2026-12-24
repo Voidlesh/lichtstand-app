@@ -52,6 +52,30 @@ public struct ChatReply: Sendable, Equatable {
     public var text: String { parts.compactMap { if case .text(let text) = $0 { text } else { nil } }.joined(separator: "\n\n") }
 }
 
+public extension ChangeRecord {
+    /// Erst nach dem Antippen von „Übernehmen“ oder „Eintragen“ wirksam.
+    var isProposal: Bool { ["log_meal", "create_plan", "change_plan", "set_plan_status"].contains(actionID) }
+}
+
+public extension ChatReply {
+    /// Warum ein Text nicht mehr zu dem passt, was davor steht.
+    enum Outdated: Sendable { case undone, undoneByAssistant, decided }
+
+    /// `index`: Stelle des Textes in der Antwort. Hat das Modell seinen Eintrag schon vor dem Text selbst zurückgenommen, ist der Text auf dem neuesten Stand.
+    static func outdated(_ parts: [Part], at index: Int, changes: [ChangeRecord]) -> Outdated? {
+        let ids: [UUID] = parts[..<index].compactMap { if case .change(let id) = $0 { id } else { nil } }
+        let before = ids.compactMap { id in changes.first { $0.id == id } }
+        var isByAssistant = false
+        for entry in before where !entry.isProposal && entry.state == .undone {
+            let undo = changes.first { $0.target == entry.id && $0.state == .applied }
+            guard let undo, undo.isByUser != true else { return .undone }
+            if !ids.contains(undo.id) { isByAssistant = true }
+        }
+        if before.contains(where: { $0.isProposal && $0.state != .waiting }) { return .decided }
+        return isByAssistant ? .undoneByAssistant : nil
+    }
+}
+
 /// Führt ein Gespräch mit dem Modell: Strom lesen, Aktionen ausführen, Ergebnisse zurückgeben, bis eine Antwort fertig ist.
 @MainActor
 public final class ChatEngine {

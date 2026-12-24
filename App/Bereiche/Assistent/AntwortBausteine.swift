@@ -110,16 +110,24 @@ struct AntwortText: View {
                         } else { styled(lines[index].text) }
                     }
                 }
-                .accessibilityElement(children: .ignore).accessibilityLabel(text.replacingOccurrences(of: "**", with: "")).accessibilityAddTraits(.isStaticText)
+                .accessibilityElement(children: .ignore).accessibilityLabel(Self.spoken(text)).accessibilityAddTraits(.isStaticText)
             } else { styled(text) }
         }
         .font(.subheadline).lineSpacing(4).foregroundStyle(isTorn ? Theme.textFaint : Theme.text).textSelection(.enabled).padding(.top, 4)
     }
 
-    private func styled(_ text: String) -> Text {
-        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        let shown = text.withGluedNumbers
-        return Text((try? AttributedString(markdown: shown, options: options)) ?? AttributedString(shown)).accessibilityLabel(text.replacingOccurrences(of: "**", with: ""))
+    private func styled(_ text: String) -> Text { Text(Self.parsed(text.withGluedNumbers)).accessibilityLabel(Self.spoken(text)) }
+
+    nonisolated private static func parsed(_ text: String) -> AttributedString {
+        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
+    }
+
+    /// Der Wortlaut für VoiceOver, ohne die Zeichen der Auszeichnung und ohne Adressen.
+    nonisolated static func spoken(_ text: String) -> String {
+        AnswerLine.split(text).map { line in
+            let words = String(parsed(line.text).characters)
+            return if let marker = line.marker, marker != "•" { "\(marker) \(words)" } else { words }
+        }.joined(separator: "\n")
     }
 }
 

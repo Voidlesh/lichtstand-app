@@ -148,7 +148,7 @@ struct ClaudeEinrichtung: View {
 }
 
 /// So groß wie der Hauptknopf daneben, nur ohne Farbe.
-private struct GleicherKnopf: ButtonStyle {
+struct GleicherKnopf: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.center)
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
