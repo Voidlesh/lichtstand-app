@@ -6,14 +6,18 @@ import UIKit
 /// Ein Gespräch mit Claude: verbindet den Ablauf aus dem Rechenkern mit den Daten der App und dem Server.
 @MainActor
 final class ClaudeLeitung: ChatHost {
-    let chatID = UUID()
+    let chatID: UUID
     private unowned let model: AppModel
-    private let server: any ChatServer
-    private(set) lazy var engine = ChatEngine(server: server, host: self, runner: model.actions)
+    private let server: any ChatServer, record: ChatRecord, persona: Persona, usesMemory: Bool, isConfidential: Bool
+    private(set) lazy var engine = ChatEngine(server: server, host: self, runner: model.actions, persona: persona, record: record)
 
-    init(_ model: AppModel, _ server: any ChatServer) { self.model = model; self.server = server }
+    /// `record`: der Verlauf eines gespeicherten Gesprächs, sonst leer.
+    init(_ model: AppModel, _ server: any ChatServer, _ talk: Conversation?, _ record: ChatRecord) {
+        self.model = model; self.server = server; self.record = record; chatID = talk?.id ?? UUID(); persona = talk?.persona ?? .calm
+        usesMemory = talk?.usesMemory ?? true; isConfidential = talk?.isConfidential ?? false
+    }
 
-    var chatFacts: ChatFacts { model.chatFacts }
+    var chatFacts: ChatFacts { model.chatFacts(usesMemory: usesMemory, isConfidential: isConfidential) }
     func readContext() async throws -> ReadContext { try await model.readContext() }
 
     /// Lässt eine laufende Antwort noch fertig werden, wenn die App in den Hintergrund geht. Reicht die Zeit nicht, reißt die

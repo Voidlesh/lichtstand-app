@@ -87,6 +87,8 @@ final class AppModel {
             userData = UserData(own: problem.collections); isLoaded = problem.locked.isEmpty; notice = problem.localizedDescription
         }
         catch { notice = "Gespeicherte Einträge konnten nicht gelesen werden: \(error.localizedDescription)" }
+        // Vor allem anderen: Abgelaufenes ist nie zu sehen, auch nicht, wenn die App lange zu war.
+        if userData.own.confidential.all.contains(where: { $0.isExpired(at: Gespraeche.now) }) { userData.change(\.talks) { $0.prune(at: Gespraeche.now) }; if isLoaded { save() } }
         let own = userData.own.wakeAlarm
         if let ownAlarm = Wecker.shared.follow(isComplete || !own.isUntouched ? own : nil), ownAlarm != own { userData.adopt(ownAlarm); if isLoaded { save() } }
         #if DEBUG

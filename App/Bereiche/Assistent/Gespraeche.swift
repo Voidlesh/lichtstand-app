@@ -1,0 +1,152 @@
+import Foundation
+import LichtstandAktionen
+import LichtstandKit
+import Observation
+
+/// Welches Gespräch offen ist und welche im Hintergrund noch eine Antwort bekommen. Gespeichert sind sie in den eigenen Daten.
+@MainActor @Observable
+final class Gespraeche {
+    static let shared = Gespraeche()
+
+    private(set) var current = CoachGespraech()
+    /// Ob das Gespräch gerade zu sehen ist. Sonst bekommt eine fertige Antwort einen Punkt.
+    @ObservationIgnored var isVisible = false
+    /// Verlassen, bevor die Antwort fertig war.
+    @ObservationIgnored private var running: [UUID: CoachGespraech] = [:]
+    @ObservationIgnored private var identity = ""
+
+    /// Die echte Zeit, auch mit Beispieldaten. Tests stellen sie vor.
+    static var now: Date {
+        #if DEBUG
+        Date().addingTimeInterval(Pruefansicht.clockShift)
+        #else
+        Date()
+        #endif
+    }
+
+    /// Fingerabdruck der Freigaben: Namen von Einträgen stehen nicht im Gespräch.
+    static func sharing(_ model: AppModel) -> String { ChatSharing.mark(model.data.tags) }
+
+    // MARK: Wechseln
+
+    /// Beginnt neu, wenn das Gespräch nicht mehr zu Anbieter, Datenquelle oder Freigaben passt, ohne Claude auch am nächsten Tag.
+    func prepare(for model: AppModel) {
+        prune(model)
+        let settings = model.data.settings
+        let stand = model.coach == .claude ? "gründlich: \(settings.thoroughModel)" : "\(DayKey.today)"
+        let new = "\(stand)|\(model.coach.rawValue)|\(settings.demoMode)|\(Self.sharing(model))"
+        guard new != identity else { return }
+        if !identity.isEmpty { forgetAll() }
+        identity = new
+    }
+
+    func startNew() { leave(); current = CoachGespraech() }
+
+    func open(_ id: UUID, _ model: AppModel) {
+        guard id != current.id else { return seen(model) }
+        leave()
+        if let live = running.removeValue(forKey: id) { current = live } else if let stored = model.data.talks[id] { current = CoachGespraech(stored) }
+        seen(model)
+    }
+
+    private func leave() { if current.isAnswering { running[current.id] = current } }
+
+    /// Bricht alles ab. Gespeicherte Gespräche bleiben.
+    func forgetAll() {
+        for talk in running.values { talk.forget() }
+        current.forget()
+        running = [:]; current = CoachGespraech()
+    }
+
+    /// Beginnt neu und liefert, was dafür ins Eingabefeld gehört. Ein vertrauliches Gespräch bleibt vertraulich.
+    func restart(_ model: AppModel) -> String {
+        let old = current, next = old.rest(model)
+        startNew()
+        current.lifetime = old.lifetime; current.usesMemory = old.usesMemory
+        current.begin(after: next)
+        return next.draft
+    }
+
+    // MARK: Fragen
+
+    /// Ob das offene Gespräch weitergehen kann. Ein neues immer.
+    func continuation(_ model: AppModel) -> Conversation.Continuation {
+        guard current.head != nil, let stored = model.data.talks[current.id] else { return .possible }
+        return stored.continuation(provider: model.coach, sharing: Self.sharing(model), now: Self.now)
+    }
+
+    func ask(_ question: CoachQuestion, _ model: AppModel) { room(model); current.ask(question, model: model) }
+    func ask(_ question: CoachFrage, _ model: AppModel) { room(model); current.ask(question, model: model) }
+    func ask(following question: String, _ model: AppModel) { room(model); current.ask(following: question, model: model) }
+    private func room(_ model: AppModel) { if continuation(model) != .possible { startNew() } }
+
+    /// Eine Antwort ist fertig oder abgebrochen.
+    func ended(_ talk: CoachGespraech, _ model: AppModel) {
+        running[talk.id] = nil
+        guard !(isVisible && talk === current), model.data.talks[talk.id] != nil else { return }
+        model.update(\.talks, recompute: false) { $0.change(talk.id) { $0.isUnread = true } }
+        if !isVisible, model.notice == nil {
+            model.notice = talk.failure == nil ? "Deine Antwort ist da. Du findest sie im Gespräch mit dem Assistenten." : "Auf deine letzte Frage kam keine Antwort. Woran es liegt, steht im Gespräch mit dem Assistenten."
+        }
+    }
+
+    /// Das offene Gespräch ist zu sehen.
+    func seen(_ model: AppModel) {
+        guard let stored = model.data.talks[current.id] else { return }
+        // Ein normales Gespräch läuft nicht ab, dafür muss niemand die Datei neu schreiben.
+        if stored.isUnread || stored.isConfidential { model.update(\.talks, recompute: false) { $0.change(stored.id) { $0.isUnread = false; $0.touch(Self.now) } } }
+    }
+
+    // MARK: Ändern
+
+    func delete(_ id: UUID, _ model: AppModel) {
+        if id == current.id { current.forget(); current = CoachGespraech() }
+        running.removeValue(forKey: id)?.forget()
+        model.update(\.talks, recompute: false) { $0.remove(id) }
+    }
+
+    /// Löscht abgelaufene vertrauliche Gespräche, auch das offene. Eine laufende Antwort zählt als Nutzung.
+    func prune(_ model: AppModel) {
+        let now = Self.now
+        guard model.data.confidential.all.contains(where: { $0.isExpired(at: now) }) else { return }
+        let answering = Set(running.keys).union(current.isAnswering ? [current.id] : [])
+        model.update(\.talks, recompute: false) { talks in
+            for id in answering { talks.change(id) { $0.touch(now) } }
+            talks.prune(at: now)
+        }
+        if current.head?.isConfidential == true, model.data.talks[current.id] == nil {
+            current.forget(); current = CoachGespraech()
+            current.begin(note: "Dein vertrauliches Gespräch ist abgelaufen und gelöscht.")
+        }
+    }
+
+    /// Der Nutzer hat über einen Vorschlag entschieden oder etwas zurückgenommen. Das Gespräch dazu erfährt es mit der nächsten Frage.
+    func noted(_ event: AppHint.Event, _ record: ChangeRecord, _ model: AppModel) {
+        guard let hint = AppHint(event, record) else { return }
+        for talk in [current] + running.values where talk.noted(hint, for: record.id, model) { return }
+        guard let id = model.data.talks.sorted.first(where: { $0.items.contains { $0.parts?.contains(.change(record.id)) ?? false } })?.id else { return }
+        model.update(\.talks, recompute: false) { $0.change(id) { $0.chat?.note(hint) } }
+    }
+}
+
+extension CoachGespraech.Message {
+    init(_ item: Conversation.Item) {
+        self.init(id: item.id, role: item.isQuestion ? .user : .coach, text: item.text)
+        if item.isQuestion { question = CoachGespraech.stored(item); return }
+        state = item.isCut ? .stopped : .done
+        note = item.note; calls = item.calls.compactMap(HelpLine.init); reason = item.reason; change = item.change
+        reply = item.parts.map { ChatReply(parts: $0, state: item.isCut ? .stopped : .done) }
+        isOwn = item.isOwn; isEmergency = item.isEmergency
+    }
+
+    /// Was davon bleibt. Fragekarten und Fehlerkarten gehören nur zum Augenblick.
+    var item: Conversation.Item {
+        var item = Conversation.Item(id: id, isQuestion: role == .user, text: text)
+        item.staysHere = role == .user && question?.outgoing == nil
+        item.parts = reply?.parts; item.note = note; item.calls = calls.map(\.rawValue); item.reason = reason; item.change = change
+        item.isOwn = isOwn; item.isEmergency = isEmergency
+        let hasFailed = if case .failed = reply?.state { true } else { false }
+        item.isCut = role == .coach && (state != .done || hasFailed)
+        return item
+    }
+}

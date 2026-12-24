@@ -53,6 +53,12 @@ enum Pruefansicht: String, CaseIterable {
     /// `-silbentrennung`: lässt den Schutz dagegen weg, als Gegenprobe.
     static let keepsHyphens = arguments.contains("-silbentrennung")
 
+    /// `-uhr <Minuten>`: stellt die Uhr der Gespräche vor, damit vertrauliche ablaufen.
+    static let clockShift: TimeInterval = {
+        guard let i = arguments.firstIndex(of: "-uhr"), arguments.indices.contains(i + 1) else { return 0 }
+        return (Double(arguments[i + 1]) ?? 0) * 60
+    }()
+
     /// `-langsam`: Nach dem ersten Laden dauert jedes Rechnen 15 Sekunden länger, jedes Zurücknehmen drei.
     static let isSlow = arguments.contains("-langsam")
 
@@ -82,7 +88,7 @@ enum Pruefansicht: String, CaseIterable {
         case .startEnde: StartView(step: .finish)
         case .eintrag: SchnellEintragSheet()
         case .assistent: AssistentView()
-        case .assistentAktion: AssistentView().task(id: model.phase == .ready) { if model.phase == .ready { await CoachGespraech.shared.showEntryWithNote(model) } }
+        case .assistentAktion: AssistentView().task(id: model.phase == .ready) { if model.phase == .ready { await Gespraeche.shared.current.showEntryWithNote(model) } }
         case .einstellungen: EinstellungenView()
         case .zyklusEintrag: ZyklusEintragBlatt(day: .today)
         case .essen: EssenEintragenView(slot: .lunch, day: .today)

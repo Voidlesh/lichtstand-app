@@ -33,7 +33,7 @@ import SwiftUI
     let chatID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
     private let model: AppModel
     init(_ model: AppModel) { self.model = model }
-    var chatFacts: ChatFacts { model.chatFacts }
+    var chatFacts: ChatFacts { model.chatFacts() }
     func readContext() async throws -> ReadContext { try await model.readContext() }
 }
 
@@ -128,7 +128,7 @@ struct KanarienView: View {
     /// Ein echtes Gespräch: alle Fragen an den festen Coach, danach mit Claude die, die das iPhone nicht verlassen dürfen.
     /// Nichts davon darf im Verlauf für ein Sprachmodell stehen.
     private func conversation(_ asked: [CoachQuestion]) -> CoachGespraech {
-        let talk = CoachGespraech(), chosen = model.data.settings.coach
+        let talk = CoachGespraech(isSaved: false), chosen = model.data.settings.coach
         for (coach, questions) in [(AppSettings.CoachProvider.rules, asked), (.claude, asked.filter { $0.outgoing == nil })] {
             model.update(\.settings, recompute: false) { $0.coach = coach }
             for question in questions { talk.ask(question, model: model) }

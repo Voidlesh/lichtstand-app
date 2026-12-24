@@ -41,6 +41,9 @@ struct Aktionszeile: View {
                     }
                 }
                 if showsContent, record.state == .applied, record.actionID == "save_routine" { Vorschlagsinhalt(edits: record.edits).padding(.vertical, Theme.Space.xs) }
+                if showsContent, record.state == .applied, remembered.count > 1 {
+                    ForEach(remembered) { Text($0.text).font(.footnote).foregroundStyle(Theme.textSoft).padding(.vertical, 1) }
+                }
                 if let done = record.doneText {
                     Label { Text(done).foregroundStyle(Theme.text) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.font(.footnote.weight(.medium))
                 }
@@ -61,6 +64,8 @@ struct Aktionszeile: View {
             Button("OK", role: .cancel) { problem = nil }
         } message: { Text(problem ?? "") }
     }
+
+    private var remembered: [Memory] { record.edits.compactMap { if case .memory(nil, let memory) = $0 { memory } else { nil } } }
 
     private var origin: some View {
         Text("\(record.authorName) · \(Format.time(record.date))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint)
@@ -120,7 +125,7 @@ struct Aktionszeile: View {
             defer { hint.cancel(); isBusy = false; isSlow = false }
             switch await model.actions.undo(record.id, force: force) {
             case .done:
-                CoachGespraech.shared.noted(.undone, record)
+                Gespraeche.shared.noted(.undone, record, model)
                 // Wer den Anfang gehört hat, hört auch das Ende. Schnelles Zurücknehmen braucht keine Ansage.
                 if isSlow { AccessibilityNotification.Announcement("Zurückgenommen").post() }
             case .waiting: break
@@ -168,16 +173,21 @@ extension ChangeRecord {
         case "save_routine": return ("dumbbell.fill", Theme.strength)
         case "create_plan", "change_plan", "set_plan_status": return ("calendar", Theme.accent)
         case "undo_change": return ("arrow.uturn.backward", Theme.textSoft)
+        case "remember": return ("brain.head.profile", Theme.accent)
+        case "forget": return ("eraser.fill", Theme.textSoft)
         default: return ("sparkles", Theme.accent)
         }
     }
 
     /// Erst nach dem Antippen von „Übernehmen“ oder „Eintragen“ wirksam.
-    var isProposal: Bool { ["log_meal", "create_plan", "change_plan", "set_plan_status"].contains(actionID) }
+    /// `remember` nur, wenn es mehrere Einträge waren.
+    var isProposal: Bool { ["log_meal", "create_plan", "change_plan", "set_plan_status"].contains(actionID) || actionID == "remember" && reply?["state"] == "shown_to_user" }
 
     /// Was aus einem Vorschlag geworden ist. Alles andere sagt es schon in seiner Zeile, etwa „300 ml Wasser eingetragen“.
     var doneText: String? {
         guard state == .applied, isProposal else { return nil }
+        // „2 Einträge gemerkt“ sagt es schon.
+        if actionID == "remember" { return nil }
         if actionID == "log_meal" { return "Eingetragen" }
         let isDraft = edits.contains { if case .plan(nil, let plan?) = $0 { plan.status == .draft } else { false } }
         return isDraft ? "Als Entwurf gesichert" : "Übernommen"

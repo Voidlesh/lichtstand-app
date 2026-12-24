@@ -3,8 +3,8 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Eine wartende Änderung: was sie täte, „Übernehmen“ und „Verwerfen“. Bei Planänderungen lässt sich jede Zeile abwählen, eine Mahlzeit
-/// geht erst auf die Prüfseite. Gezeigt wird immer das Ergebnis der App, nie der Text eines Modells.
+/// Eine wartende Änderung: was sie täte, „Übernehmen“ und „Verwerfen“. Bei Planänderungen und Vorschlägen fürs Gedächtnis lässt sich
+/// jede Zeile abwählen, eine Mahlzeit geht erst auf die Prüfseite. Gezeigt wird immer das Ergebnis der App, nie der Text eines Modells.
 struct PlanVorschlag: View {
     @Environment(AppModel.self) private var model
     let record: ChangeRecord
@@ -14,7 +14,8 @@ struct PlanVorschlag: View {
     @State private var isChecking = false
 
     var body: some View {
-        let review = model.actions.review(record, skipping: skipped), left = ignored(review)
+        let memory = model.actions.memoryReview(record, skipping: skipped)
+        let review = model.actions.review(record, skipping: skipped), left = ignored(review).union(memory?.rows.filter { $0.problem != nil }.map(\.id) ?? [])
         let preview = model.actions.preview(record, skipping: left)
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             HStack(alignment: .top, spacing: Theme.Space.m) {
@@ -27,17 +28,21 @@ struct PlanVorschlag: View {
             }
             if let note = record.note { hint(note) }
             if let review { VStack(alignment: .leading, spacing: 0) { ForEach(review.changes) { row($0, isOn: !left.contains($0.id)) } } }
+            if let memory {
+                VStack(alignment: .leading, spacing: 0) { ForEach(memory.rows) { row in memoryRow(row, isOn: !left.contains(row.id)) } }
+            }
             switch preview {
             case .success(let outcome):
                 if record.target != nil, outcome.needsConfirmation { hint("Du hast das danach selbst geändert. Beim Übernehmen geht das verloren.") }
                 Vorschlagsinhalt(edits: outcome.edits)
-            case .failure(let failure): if review.map({ left.count < $0.changes.count }) ?? true { hint(failure.userText) }
+            // Ist alles abgewählt, sagt das schon die Liste.
+            case .failure(let failure): if left.count < review?.changes.count ?? memory?.rows.count ?? .max { hint(failure.userText) }
             }
             if let problem { hint(problem) }
             if isMeal {
                 Button("Prüfen") { isChecking = true }.buttonStyle(.main).disabled(isBusy || preview.isFailure)
             } else {
-                Button(acceptTitle(review, left)) { accept(left) }.buttonStyle(.main).disabled(isBusy || preview.isFailure)
+                Button(memory.map { memoryTitle($0, left) } ?? acceptTitle(review, left)) { accept(left) }.buttonStyle(.main).disabled(isBusy || preview.isFailure)
                 if startsNewPlan { second("Als Entwurf sichern") { accept(left, asDraft: true) }.disabled(isBusy || preview.isFailure) }
             }
             second("Verwerfen") { decline() }.disabled(isBusy)
@@ -54,6 +59,7 @@ struct PlanVorschlag: View {
     /// Von jetzt, denn „gestern“ von vorgestern stimmt nicht mehr.
     private func title(_ review: PlanReview?, _ preview: Result<ActionOutcome, ActionFailure>) -> String {
         if let review { return "Plan „\(review.before.name)“ ändern" }
+        if record.actionID == "remember" { return "Soll ich mir das merken?" }
         return (try? preview.get())?.proposal ?? record.summary
     }
 
@@ -93,6 +99,29 @@ struct PlanVorschlag: View {
         .accessibilityAddTraits(isOn ? .isSelected : []).accessibilityHint(isBlocked ? "" : "Doppeltippen zum An- oder Abwählen")
     }
 
+    private func memoryTitle(_ review: MemoryReview, _ left: Set<Int>) -> String {
+        let count = review.rows.filter { !left.contains($0.id) }.count
+        return count == 0 ? "Übernehmen" : count == 1 ? "1 Eintrag übernehmen" : "\(count) Einträge übernehmen"
+    }
+
+    /// Was nicht geht, steht mit seinem Grund da und lässt sich nicht anhaken.
+    private func memoryRow(_ row: MemoryReview.Row, isOn: Bool) -> some View {
+        let problem = row.problem
+        return Button { if skipped.remove(row.id) == nil { skipped.insert(row.id) } } label: {
+            HStack(alignment: .top, spacing: Theme.Space.m) {
+                Image(systemName: isOn ? "checkmark.circle.fill" : problem != nil ? "minus.circle" : "circle").font(.title3).foregroundStyle(isOn ? Theme.accent : Theme.textFaint)
+                VStack(alignment: .leading, spacing: 2) {
+                    if !row.text.isEmpty { Text(row.text).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+                    if let problem { Text(problem.text).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+                }
+                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
+            }
+            .padding(.vertical, Theme.Space.s).frame(minHeight: 44).contentShape(.rect)
+        }
+        .buttonStyle(.plain).allowsHitTesting(problem == nil && !isBusy).accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isOn ? .isSelected : []).accessibilityHint(problem == nil ? "Doppeltippen zum An- oder Abwählen" : "")
+    }
+
     private func hint(_ text: String) -> some View {
         Label { Text(text).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }.font(.subheadline)
     }
@@ -103,7 +132,7 @@ struct PlanVorschlag: View {
             defer { isBusy = false }
             switch await model.actions.accept(record.id, skipping: left, asDraft: asDraft) {
             case .failed(let text, _): problem = text
-            case .done: CoachGespraech.shared.noted(asDraft ? .savedAsDraft : .accepted, record)
+            case .done(let done): Gespraeche.shared.noted(asDraft ? .savedAsDraft : .accepted, done, model)
             case .waiting, .changedSince: break
             }
         }
@@ -113,7 +142,7 @@ struct PlanVorschlag: View {
         isBusy = true
         Task {
             await model.actions.decline(record.id)
-            CoachGespraech.shared.noted(.declined, record)
+            Gespraeche.shared.noted(.declined, record, model)
             isBusy = false
         }
     }

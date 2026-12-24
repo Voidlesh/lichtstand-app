@@ -484,7 +484,7 @@ struct EssenSchaetzungView: View {
         Task {
             defer { isSaving = false }
             if case .failed(let text, _) = await model.actions.accept(record.id, meals: meals) { failure = CoachFehler(message: text, remedy: nil); return }
-            CoachGespraech.shared.noted(.accepted, record)
+            Gespraeche.shared.noted(.accepted, record, model)
             dismiss()
         }
     }

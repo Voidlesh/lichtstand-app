@@ -23,6 +23,7 @@ struct RootView: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     showNotice()
+                    Gespraeche.shared.prune(model)
                     Task { await model.checkWecker() }
                     // Vielleicht wurde der Standort gerade in den iOS-Einstellungen erlaubt.
                     if model.data.settings.weatherEnabled { Task { await WeatherService.shared.refresh() } }
@@ -88,16 +89,18 @@ struct RootView: View {
 
 /// Glasleiste über den Bereichen: ein Tipp öffnet das Gespräch.
 private struct FrageLeiste: View {
+    @Environment(AppModel.self) private var model
     let open: () -> Void
     var body: some View {
         Button(action: open) {
             HStack(spacing: Theme.Space.m) {
-                LightOrb().frame(width: 28, height: 28)
+                LightOrb().frame(width: 28, height: 28).ungelesen(model.data.talks.hasUnread)
                 Text("Frag Lichtstand etwas").font(.body).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 14).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)
         }
         .buttonStyle(.plain).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .accessibilityValue(model.data.talks.hasUnread ? "Eine Antwort ist ungelesen" : "")
     }
 }
