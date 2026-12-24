@@ -16,6 +16,7 @@ struct AssistentView: View {
     @State private var draft = ""
     /// Mitgebrachte Frage, die auf das Ende einer laufenden Antwort wartet.
     @State private var pending: CoachQuestion?
+    @FocusState private var isTyping: Bool
 
     init() {}
 
@@ -75,6 +76,8 @@ struct AssistentView: View {
         // Unverändert zurückgekommen bleibt sie, was sie war.
         let question = talk.returned.flatMap { $0.text == trimmed ? $0 : nil } ?? CoachQuestion(typed: trimmed)
         draft = ""
+        // Die Tastatur gäbe sonst zu wenig Höhe für Frage und Hilfe.
+        isTyping = false
         talk.ask(question, model: model)
     }
 
@@ -158,7 +161,7 @@ struct AssistentView: View {
     private var input: some View {
         VStack(spacing: Theme.Space.m) {
             if showsStrip { AssistentVorschlaege(isDisabled: talk.isAnswering) { talk.ask($0, model: model) } }
-            AssistentEingabe(draft: $draft, isAnswering: talk.isAnswering, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
+            AssistentEingabe(draft: $draft, isTyping: $isTyping, isAnswering: talk.isAnswering, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
             if provider == .rules { modelLine }
         }
         .padding(.top, Theme.Space.m).padding(.bottom, provider == .rules ? 0 : Theme.Space.m)
@@ -433,6 +436,7 @@ extension ServerProblem.Remedy {
 /// Glasfeld mit rundem Sendeknopf. Während einer Antwort hält derselbe Knopf sie an.
 private struct AssistentEingabe: View {
     @Binding var draft: String
+    let isTyping: FocusState<Bool>.Binding
     let isAnswering: Bool
     let send: () -> Void, stop: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -441,7 +445,7 @@ private struct AssistentEingabe: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 0) {
-            TextField(leise: typeSize.isAccessibilitySize ? "Frag etwas" : "Frag Lichtstand etwas", text: $draft, axis: .vertical).lineLimit(1...5).foregroundStyle(Theme.text)
+            TextField(leise: typeSize.isAccessibilitySize ? "Frag etwas" : "Frag Lichtstand etwas", text: $draft, axis: .vertical).lineLimit(1...5).foregroundStyle(Theme.text).focused(isTyping).accessibilityIdentifier("frage")
                 .padding(.leading, 20).padding(.vertical, 15).frame(minHeight: 52)
             if isAnswering {
                 circle("stop.fill", label: "Antwort abbrechen", isOn: true, action: stop)

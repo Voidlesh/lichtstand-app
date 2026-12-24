@@ -99,6 +99,7 @@ struct MenueFeld<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [(value: Value, name: String)]
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var current: String { options.first { $0.value == selection }?.name ?? "–" }
 
@@ -108,10 +109,14 @@ struct MenueFeld<Value: Hashable>: View {
                 ForEach(options, id: \.value) { option in Text(option.name).tag(option.value) }
             }
         } label: {
-            HStack(spacing: Theme.Space.s) {
-                Text(title).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
-                Spacer(minLength: Theme.Space.s)
-                MenueWert(text: current)
+            Group {
+                if typeSize.isAccessibilitySize {
+                    // Passt der Wert nicht daneben, steht er darunter, statt mitten im Wort zu brechen.
+                    ViewThatFits(in: .horizontal) {
+                        row
+                        VStack(alignment: .leading, spacing: Theme.Space.xs) { name; MenueWert(text: current) }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, Theme.Space.s)
+                    }
+                } else { row }
             }
             .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(.rect)
@@ -121,6 +126,9 @@ struct MenueFeld<Value: Hashable>: View {
         .accessibilityValue(current)
         .formularZeile()
     }
+
+    private var name: some View { Text(title).foregroundStyle(Theme.text).multilineTextAlignment(.leading) }
+    private var row: some View { HStack(spacing: Theme.Space.s) { name; Spacer(minLength: Theme.Space.s); MenueWert(text: current) } }
 }
 
 /// Gewählter Wert mit dem Zeichen für ein Auswahlmenü.

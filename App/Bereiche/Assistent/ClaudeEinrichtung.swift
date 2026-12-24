@@ -97,11 +97,14 @@ struct ClaudeEinrichtung: View {
                 .font(.system(.title2, design: .monospaced).weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
                 .textInputAutocapitalization(.characters).autocorrectionDisabled().keyboardType(.asciiCapable).textContentType(.oneTimeCode)
                 .submitLabel(.go).onSubmit(send).focused($isTyping).accessibilityLabel("Einladungscode")
-                .onChange(of: code) { let tidy = InviteCode.formatted(code); if tidy != code { code = tidy }; problem = nil }
+                .onChange(of: code) { let tidy = InviteCode.tidied(code); if tidy != code { code = tidy }; problem = nil }
                 .frame(minHeight: 56).glassCard(padding: Theme.Space.s)
             if let problem {
                 Label { Text(problem.text()).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
                     .font(.subheadline).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            } else if InviteCode.hasForeign(code) {
+                Text("Im Code kommen nur Buchstaben und Ziffern vor, aber kein I, L, O, 0 und 1.").font(.subheadline).foregroundStyle(Theme.text)
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         Button(action: send) { if isSending { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird geprüft") } else { Text("Verbinden") } }

@@ -80,7 +80,7 @@ final class KIServerTests: XCTestCase {
         user.photograph("ki-plan-uebernommen", in: self)
 
         user = open("assistent", "aenderung")
-        ask("Mach die nächste Woche leichter", user); user.expect("jede Zeile einzeln", timeout: 20); user.settle()
+        ask("Mach die nächste Woche leichter", user); user.expect("jede Zeile einzeln", timeout: 20); user.expect("3 Einheiten übernehmen"); user.settle()
         user.photograph("ki-aenderung", pages: 2, in: self)
 
         user = open("assistent", "routine")
@@ -108,7 +108,7 @@ final class KIServerTests: XCTestCase {
         showScreens(["schaetzung"], pages: 3, prefix: "gross-ki-", options: Self.server("text") + Self.large)
         for fall in ["werkzeug", "plan", "aenderung", "mahlzeit", "routine", "kontingent"] {
             let user = open("assistent", fall, more: Self.large)
-            ask(question, user, placeholder: "Frag etwas")
+            ask(question, user)
             Thread.sleep(forTimeInterval: 4); user.settle()
             user.photograph("gross-ki-\(fall)", pages: 4, in: self)
         }
@@ -230,12 +230,11 @@ final class KIServerTests: XCTestCase {
 
     private func open(_ screen: String, _ fall: String, more: [String] = []) -> Bediener { Bediener(screen, options: Self.server(fall) + more) }
 
-    private func field(_ user: Bediener, _ placeholder: String = "Frag Lichtstand etwas") -> XCUIElement {
-        user.app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", placeholder)).firstMatch
-    }
+    /// Über die Kennung: Der Platzhalter verschwindet, sobald Text im Feld steht.
+    private func field(_ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch }
 
-    private func ask(_ text: String, _ user: Bediener, placeholder: String = "Frag Lichtstand etwas", file: StaticString = #filePath, line: UInt = #line) {
-        let target = field(user, placeholder)
+    private func ask(_ text: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        let target = field(user)
         guard target.waitForExistence(timeout: 20) else { XCTFail("Das Eingabefeld fehlt", file: file, line: line); return }
         target.tap(); target.typeText(text)
         user.tap("Senden", file: file, line: line)

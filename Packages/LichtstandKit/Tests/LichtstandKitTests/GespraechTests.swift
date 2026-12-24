@@ -526,7 +526,9 @@ private let accountText = #"{"features":{"ai":true},"models":["standard"],"quota
             #expect(await session.access() == .none)
         }
         #expect(InviteCode("abcde fgh23")?.text == "ABCDEFGH23" && InviteCode("ABCDEFGH2") == nil && InviteCode("ABCDEFGH20") == nil && InviteCode("ABCDEFGH234") == nil)
-        #expect(InviteCode.formatted("abcdefgh2345") == "ABCDE-FGH23" && InviteCode.formatted("abcde") == "ABCDE" && InviteCode.formatted("abcde-") == "ABCDE")
+        #expect(InviteCode.tidied("abcdefgh2345") == "ABCDE-FGH23" && InviteCode.tidied("abcde fgh23") == "ABCDE-FGH23" && InviteCode.tidied("ABCDE-FGH23") == "ABCDE-FGH23")
+        for typed in ["", "abcde", "abcde-", "ABCDEFGH2", "ABCDEFGH20"] { #expect(InviteCode.tidied(typed) == typed, "Beim Tippen bleibt „\(typed)“ stehen") }
+        #expect(InviteCode.hasForeign("ABO") && !InviteCode.hasForeign("abc-de 23") && !InviteCode.hasForeign(""))
     }
 
     @Test func fehlerVomServer() async throws {

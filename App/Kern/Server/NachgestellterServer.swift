@@ -61,7 +61,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         let path = request.url?.path() ?? "", method = request.httpMethod ?? "GET", body = Self.body(of: request)
-        Task { @MainActor in Zaehler.shared.count += 1; Zaehler.shared.lastBody = body.text }
+        Task { @MainActor in Zaehler.shared.count += 1; Zaehler.shared.lastBody = body.json }
         Task.detached { [self] in await answer(path, method, body) }
     }
 
@@ -124,7 +124,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .abgeschnitten: await stream(Strom.answer([Strom.text(0, "Dein Schlaf in Zahlen, Nacht für Nacht:"), Strom.tool(1, "t1", "log_drink", ["kind": "water", "amount": 300])], "max_tokens"))
         case .schema: await stream(Strom.answer([Strom.text(0, isMeal ? "{" : "Ich trage")], "schema_enforcement_failed"))
         default:
-            if isMeal { await stream(Strom.answer([Strom.text(0, Self.meal.text)], "end_turn")); return }
+            if isMeal { await stream(Strom.answer([Strom.text(0, Self.meal.json)], "end_turn")); return }
             if results.isEmpty, messages.count < 3, let calls = Self.calls(fall) { await stream(Strom.answer([Strom.thinking(0)] + calls.enumerated().map { Strom.tool($0 + 1, "t\($0)", $1.0, $1.1) }, "tool_use")); return }
             if fall == .aenderung, results.count == 1, messages.count == 3, let plan = Self.planChange(results[0]) { await stream(Strom.answer([Strom.tool(0, "p1", "change_plan", plan)], "tool_use")); return }
             await stream(Strom.answer([Strom.thinking(0), Strom.text(1, messages.count > 3 && fall != .aenderung ? "Gern geschehen." : Self.closing(fall))], "end_turn"))
@@ -203,7 +203,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
 
     private func reply(_ status: Int, _ body: JSONValue?) async {
         begin(status, "application/json")
-        if let body { client?.urlProtocol(self, didLoad: Data(body.text.utf8)) }
+        if let body { client?.urlProtocol(self, didLoad: Data(body.json.utf8)) }
         client?.urlProtocolDidFinishLoading(self)
     }
     private func stream(_ events: [String], isFinished: Bool = true) async {
@@ -223,7 +223,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
 
     /// Baut die Ereignisse eines Stroms.
     private enum Strom {
-        static func event(_ name: String, _ data: JSONValue) -> String { "event: \(name)\ndata: \(data.text)\n\n" }
+        static func event(_ name: String, _ data: JSONValue) -> String { "event: \(name)\ndata: \(data.json)\n\n" }
         static func block(_ index: Int, _ start: JSONValue, _ deltas: [JSONValue], isClosed: Bool = true) -> String {
             let place = JSONValue.number(Double(index))
             var text = event("content_block_start", ["type": "content_block_start", "index": place, "content_block": start])
@@ -239,7 +239,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             block(index, ["type": "thinking", "thinking": "", "signature": ""], [["type": "thinking_delta", "thinking": "Kurz überlegen."], ["type": "signature_delta", "signature": "VGVzdA=="]])
         }
         static func tool(_ index: Int, _ id: String, _ name: String, _ input: JSONValue) -> String {
-            block(index, ["type": "tool_use", "id": .string(id), "name": .string(name), "input": [:]], [["type": "input_json_delta", "partial_json": .string(input.text)]])
+            block(index, ["type": "tool_use", "id": .string(id), "name": .string(name), "input": [:]], [["type": "input_json_delta", "partial_json": .string(input.json)]])
         }
         static func answer(_ blocks: [String], _ stop: String) -> [String] {
             [": start\n\n", event("message_start", ["type": "message_start", "message": ["role": "assistant"]])] + blocks
@@ -250,7 +250,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
 }
 
 private extension JSONValue {
-    var text: String { String(decoding: encoded(), as: UTF8.self) }
+    /// Nicht `text`: So heißt im Rechenkern der Inhalt einer Zeichenkette, und der gleiche Name verdeckt ihn hier unbemerkt.
+    var json: String { String(decoding: encoded(), as: UTF8.self) }
 }
 
 /// Unsichtbare Zahl der Anfragen für den UI-Test.

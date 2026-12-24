@@ -97,13 +97,13 @@ struct CoachEinstellungenView: View {
     private var connectionSection: some View {
         Section {
             if server.hasConsent {
-                Button("Zustimmung zurückziehen", role: .destructive) { asksToWithdraw = true }.formularZeile()
+                Button("Zustimmung zurückziehen", role: .destructive) { asksToWithdraw = true }.padding(.vertical, Theme.Space.s).formularZeile()
                     .confirmationDialog("Zustimmung zurückziehen?", isPresented: $asksToWithdraw, titleVisibility: .visible) { Button("Zurückziehen", role: .destructive, action: withdraw) } message: {
                         Text("Ab sofort geht nichts mehr an Claude. Lichtstand antwortet dann ohne Sprachmodell.")
                     }
             }
             if server.access != .none {
-                Button("Verbindung zum Server löschen", role: .destructive) { asksToDelete = true }.disabled(isDeleting).formularZeile()
+                Button("Verbindung zum Server löschen", role: .destructive) { asksToDelete = true }.disabled(isDeleting).padding(.vertical, Theme.Space.s).formularZeile()
                     .confirmationDialog("Verbindung löschen?", isPresented: $asksToDelete, titleVisibility: .visible) { Button("Löschen", role: .destructive, action: disconnect) } message: {
                         Text("Dein Zugang auf dem Server wird gelöscht. Für einen neuen brauchst du wieder einen Einladungscode.")
                     }

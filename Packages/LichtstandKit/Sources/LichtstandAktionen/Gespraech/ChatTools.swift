@@ -152,10 +152,10 @@ enum ReadLabels {
                 continue
             }
             if value.fields != nil || value.items?.contains(where: { $0.fields != nil }) == true { parts += rows(value, title: name) }
-            else if value.items?.isEmpty != true { simple.append("\(name) \(text(value, key))") }
+            else if value.items?.isEmpty != true { simple.append("\(name) \(glued(value, key))") }
         }
         let heading = [title, own].compactMap { $0 }.joined(separator: ", ")
-        return (simple.isEmpty && own == nil ? [] : [.init(title: heading.isEmpty ? nil : heading, text: simple.joined(separator: " · "))]) + parts
+        return (simple.isEmpty && own == nil ? [] : [.init(title: heading.isEmpty ? nil : heading, text: simple.joined(separator: "\u{00A0}· "))]) + parts
     }
     private static func order(_ key: String) -> String { key == "score" ? "0" : key }
     private static func weekTitle(_ fields: [String: JSONValue]) -> String? {
@@ -163,6 +163,11 @@ enum ReadLabels {
         return "\(text(from, "")) bis \(text(to, ""))"
     }
 
+    /// Zahl und Einheit bleiben in einer Zeile.
+    private static func glued(_ value: JSONValue, _ key: String) -> String {
+        if case .number = value { return text(value, key).replacingOccurrences(of: " ", with: "\u{00A0}") }
+        return text(value, key)
+    }
     private static func text(_ value: JSONValue, _ key: String) -> String {
         switch value {
         case .null: return "–"

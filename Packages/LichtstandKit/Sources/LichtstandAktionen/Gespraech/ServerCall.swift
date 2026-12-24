@@ -51,11 +51,14 @@ public struct InviteCode: Sendable, Equatable {
         guard text.count == Self.length, text.allSatisfy(Self.alphabet.contains) else { return nil }
     }
     private static func letters(_ typed: String) -> String { String(typed.uppercased().filter { !$0.isWhitespace && !"-–—".contains($0) }) }
-    /// Beim Tippen: Großbuchstaben, höchstens 10 Zeichen, nach dem fünften ein Strich.
-    public static func formatted(_ typed: String) -> String {
-        let plain = letters(typed).filter { alphabet.contains($0) }.prefix(length)
-        return plain.count > 5 ? "\(plain.prefix(5))-\(plain.dropFirst(5))" : String(plain)
+    /// Bringt erst den vollständigen Code in Form: Großbuchstaben, höchstens 10 Zeichen, in der Mitte ein Strich. Vorher bleibt das
+    /// Getippte stehen, denn wer ein Feld beim Tippen umschreibt, verliert bei schnellem Tippen Zeichen.
+    public static func tidied(_ typed: String) -> String {
+        let plain = letters(typed).prefix(length)
+        return plain.count == length && plain.allSatisfy(alphabet.contains) ? "\(plain.prefix(5))-\(plain.dropFirst(5))" : typed
     }
+    /// Ein Zeichen, das in keinem Code vorkommt.
+    public static func hasForeign(_ typed: String) -> Bool { !letters(typed).allSatisfy(alphabet.contains) }
 }
 
 /// Ein Foto, wie es das iPhone verlassen darf: ohne Ort, Aufnahmedaten, Vorschaubild und Kommentar. Die Anfrage nimmt nichts anderes.
