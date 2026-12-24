@@ -153,7 +153,9 @@ final class AppModel {
                     var counted: [LocalValue]
                     repeat { counted = data.localValues; await compute() } while counted != data.localValues      // kam beim Rechnen etwas dazu?
                 }
-                if cache.isCurrent(ticket) { phase = .failed(error.localizedDescription); takeCycle(cycleValues, for: cycleTicket) }
+                guard cache.isCurrent(ticket) else { return }
+                phase = .failed(error.localizedDescription); takeCycle(cycleValues, for: cycleTicket)
+                if cache.loaded == nil { SnapshotPublisher.clearSample() }
                 return
             }
         }
@@ -201,11 +203,11 @@ final class AppModel {
         records = merged; output = result
         refreshCycle()
         // Ohne Messwerte behalten Widgets und Uhr den letzten vollständigen Stand.
-        guard cache.hasLoaded else { return }
+        guard let loaded = cache.loaded else { return }
         let snapshot = Snapshot(output: result, day: .today, record: merged[.today], profile: input.profile, now: now, isDemo: isDemo)
         // Mit den Gewichten vom letzten Mal, sonst müsste man sie auf der Uhr jedes Mal neu eindrehen.
         let routines = data.routines.map { StrengthMath.filled($0, from: input.strength) }
-        SnapshotPublisher.publish(snapshot, routines: routines, exercises: exercises,
+        SnapshotPublisher.publish(snapshot, from: loaded, routines: routines, exercises: exercises,
                                   maxHeartRate: HeartZones.maxHeartRate(profile: input.profile, workouts: allWorkouts, on: now))
     }
 
@@ -399,8 +401,7 @@ final class AppModel {
     func setDemoMode(_ on: Bool) async {
         update(\.settings, recompute: false) { $0.demoMode = on }
         forgetValues(); phase = .loading
-        // Sonst stünden nach einem Ladefehler weiter Beispielwerte in den Widgets.
-        if !on { SnapshotPublisher.clear(); await actions.recover() }
+        if !on { await actions.recover() }
         await refresh()
         if !on { connectWatch() }      // liefert nach, was die Uhr im Demo-Modus geschickt hat
     }

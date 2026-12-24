@@ -161,13 +161,13 @@ import Testing
     @Test func veroeffentlichtWirdErstNachDemLaden() {
         var cache = RecordCache()
         let early = cache.ticket, write = cache.beginWrite()
-        #expect(cache.take(loaded(water: nil), for: early) == .outdated && !cache.hasLoaded)
+        #expect(cache.take(loaded(water: nil), for: early) == .outdated && cache.loaded == nil)
         cache.endWrite(write) { $0 = self.loaded(water: 250) }
-        #expect(!cache.hasLoaded && cache.records[lastDay]?.waterMl == 250)
-        #expect(cache.take(loaded(water: 250), for: cache.ticket) == .taken && cache.hasLoaded)
+        #expect(cache.loaded == nil && cache.records[lastDay]?.waterMl == 250)
+        #expect(cache.take(loaded(water: 250), for: cache.ticket) == .taken && cache.loaded != nil)
         let old = cache.ticket
         cache.reset()
-        #expect(!cache.hasLoaded && cache.take(loaded(water: 1), for: old) == .foreign && !cache.hasLoaded)
+        #expect(cache.loaded == nil && cache.take(loaded(water: 1), for: old) == .foreign && cache.loaded == nil)
     }
 
     @Test func beispielHatEinVollstaendigesGericht() {
