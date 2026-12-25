@@ -120,8 +120,9 @@ import Testing
     /// Schlägt an, wenn eine neue Sammlung in `UserCollections.files` fehlt: Sie würde weder gespeichert noch exportiert.
     @Test func jedeSammlungWirdGespeichertUndExportiert() throws {
         let names = Mirror(reflecting: UserCollections()).children.compactMap(\.label)
-        #expect(Set(UserCollections.files.map(\.key)) == Set(names)); #expect(UserCollections.files.count == names.count)
-        #expect(Set(UserCollections.files.map(\.file)).count == names.count)
+        // Die Änderungen liegen in zwei Dateien: Körbe vertraulicher Gespräche stehen für sich.
+        #expect(Set(UserCollections.files.map(\.key)) == Set(names + ["confidentialBaskets"])); #expect(UserCollections.files.count == names.count + 1)
+        #expect(Set(UserCollections.files.map(\.file)).count == names.count + 1)
 
         var data = ownData()
         data.change(\.recipes) { $0 = [Recipe(name: "Eintopf", ingredients: [Recipe.Ingredient(food: self.meal("Linsen").food, grams: 200)])] }
@@ -133,8 +134,8 @@ import Testing
         #expect(try files(UserData(own: read)) == files(data)); #expect(read.recipes == data.own.recipes && read.localValues == data.own.localValues)
 
         let json = try #require(try JSONSerialization.jsonObject(with: UserExport(data, records: [lastDay: record(lastDay)]).json()) as? [String: Any])
-        // Vertrauliche Gespräche sind die einzige Ausnahme.
-        #expect(UserCollections.files.filter(\.isConfidential).map(\.key) == ["confidential"] && json["confidential"] == nil)
+        // Vertrauliche Gespräche und ihre Körbe sind die einzige Ausnahme.
+        #expect(UserCollections.files.filter(\.isConfidential).map(\.key) == ["confidential", "confidentialBaskets"] && json["confidential"] == nil && json["confidentialBaskets"] == nil)
         #expect(Set(names).subtracting(["confidential"]).isSubset(of: json.keys)); #expect((json["efforts"] as? [String: Double]) == [id.uuidString: 7])
         #expect((json["days"] as? [Any])?.count == 1 && (json["recipes"] as? [Any])?.count == 1 && (json["localValues"] as? [Any])?.count == 1)
     }

@@ -56,6 +56,10 @@ public struct ChangeRecord: Codable, Sendable, Identifiable, Equatable {
     public var mealsInHealth: [UUID]?
     /// Der Nutzer hat selbst auf „Rückgängig“ getippt. `source` bleibt dann die Quelle der ursprünglichen Änderung, daran hängt, was eine KI sieht.
     public var isByUser: Bool?
+    /// Nur bei einer Mahlzeit aus einem Gespräch: In dessen Korb liegt sie, bis die Person sie einträgt.
+    public var chat: UUID?
+    /// Das Gespräch dazu ist vertraulich.
+    public var isConfidential: Bool?
 
     public init(id: UUID, date: Date, source: Source, actionID: String, summary: String, edits: [Edit] = [], state: State, note: String? = nil,
                 arguments: JSONValue? = nil, target: UUID? = nil) {
@@ -73,6 +77,10 @@ public struct ChangeRecord: Codable, Sendable, Identifiable, Equatable {
     public func isOlder(than days: Int, at now: Date) -> Bool { now.timeIntervalSince(date) > Double(days) * 86_400 }
     public func created(meal id: UUID) -> Bool { edits.contains { if case .meal(nil, let meal?) = $0 { meal.id == id } else { false } } }
     public var isOpen: Bool { state == .waiting || state == .running }
+    /// Gehört zu einem vertraulichen Gespräch, und niemand hat zugestimmt. Liegt nur bei den vertraulichen Dateien und verschwindet mit dem Gespräch.
+    public var staysInTalk: Bool { isConfidential == true && [.waiting, .declined, .expired].contains(state) }
+    /// Liegt im Korb eines Gesprächs oder lag darin, ohne dass etwas eingetragen wurde.
+    var isBasket: Bool { chat != nil && (state == .waiting || staysInTalk) }
     /// Ob die Zeile einen Knopf „Rückgängig“ bekommt.
     public func canUndo(at now: Date) -> Bool { state == .applied && target == nil && !edits.isEmpty && !isOlder(than: Self.undoDays, at: now) }
 }

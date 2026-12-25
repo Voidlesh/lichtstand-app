@@ -12,7 +12,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case offline, notLoaded, interrupted, noConsent, inviteInvalid, tooManyTries, notSaved, refused, schemaFailed, cut, empty, tooManySteps, unusable, memoryChanged
     }
     /// Was die App als Knopf anbietet, das Wichtigste zuerst.
-    public enum Remedy: Sendable, Equatable { case retry, newChat, withoutClaude, signIn, settings }
+    public enum Remedy: Sendable, Equatable { case retry, newChat, withoutClaude, signIn, settings, describe, byHand }
 
     public let code: Code
     /// Nur bei `quotaUsed`.
@@ -29,8 +29,9 @@ public struct ServerProblem: Error, Equatable, Sendable {
 
     public var remedies: [Remedy] { remedies(hasEffect: false) }
     /// `hasEffect`: Dieselbe Antwort hat schon etwas eingetragen oder vorgeschlagen. Reißt sie dann ab, soll nur Claude weitermachen.
-    public func remedies(hasEffect: Bool) -> [Remedy] {
-        switch code {
+    /// `hasPhoto`: An der Frage hing ein Foto. Das versteht nur Claude, also bleibt, das Essen zu beschreiben oder selbst einzutragen.
+    public func remedies(hasEffect: Bool, hasPhoto: Bool = false) -> [Remedy] {
+        let known: [Remedy] = switch code {
         case .interrupted where hasEffect: [.retry]
         case .invalidRequest, .conversationTooLong, .memoryChanged: [.newChat]
         case .unauthorized: [.signIn, .withoutClaude]
@@ -40,8 +41,13 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .appOutdated, .quotaUsed, .budgetUsed, .aiOff, .blocked, .refused, .schemaFailed, .cut: [.withoutClaude]
         case .overloaded, .unavailable, .internal, .timeout, .empty, .offline, .interrupted: [.retry, .withoutClaude]
         case .busy, .notLoaded, .notSaved, .unusable, .revisionChanged: [.retry]
-        case .photoLimit, .tooManySteps, .tooManyTries: []
+        case .photoLimit: [.describe, .byHand]
+        case .tooManySteps, .tooManyTries: []
         }
+        guard hasPhoto, code != .photoLimit else { return known }
+        // Beschreiben hilft nur, wo Claude gleich noch antworten kann.
+        let canAsk = [.refused, .schemaFailed, .cut, .tooManySteps, .empty, .timeout, .interrupted].contains(code) && !hasEffect
+        return known.filter { $0 != .withoutClaude } + (canAsk ? [.describe] : []) + (hasEffect || code == .busy || code == .notLoaded || code == .inviteInvalid ? [] : [.byHand])
     }
 
     /// Ein bis drei kurze Sätze: was los ist und was hilft. `hasEntry`: Dieselbe Antwort hat vorher schon etwas eingetragen.

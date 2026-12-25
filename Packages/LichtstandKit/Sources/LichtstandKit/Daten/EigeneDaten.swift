@@ -46,6 +46,28 @@ public extension UserCollections {
         set { conversations = newValue.kept; confidential = newValue.confidential }
     }
 
+    /// Was in der normalen Datei steht. Die Oberfläche kennt nur `changes`, getrennt wird erst beim Sichern.
+    internal var lastingChanges: [ChangeRecord] {
+        get { changes.filter { !$0.staysInTalk } }
+        set { let new = Set(newValue.map(\.id)); changes = changes.filter { $0.staysInTalk && !new.contains($0.id) } + newValue }
+    }
+    /// Körbe vertraulicher Gespräche. Steht dieselbe Änderung auch in der normalen Datei, hat die Person inzwischen zugestimmt: Dann gilt die.
+    internal var confidentialBaskets: [ChangeRecord] {
+        get { changes.filter(\.staysInTalk) }
+        set { let old = lastingChanges, known = Set(old.map(\.id)); changes = newValue.filter { $0.staysInTalk && !known.contains($0.id) } + old }
+    }
+
+    /// Ändert etwas und nimmt die Körbe der Gespräche mit, die dabei wegfallen, egal auf welchem Weg.
+    internal mutating func change<Value>(_ path: WritableKeyPath<UserCollections, Value>, _ change: (inout Value) -> Void) {
+        guard changes.contains(where: \.isBasket) else { change(&self[keyPath: path]); return }
+        let stamps = [conversations.stamp, confidential.stamp], before = talkIDs
+        change(&self[keyPath: path])
+        guard [conversations.stamp, confidential.stamp] != stamps else { return }
+        let gone = before.subtracting(talkIDs)
+        if !gone.isEmpty { changes.removeAll { $0.isBasket && $0.chat.map(gone.contains) == true } }
+    }
+    private var talkIDs: Set<UUID> { Set((conversations.all + confidential.all).map(\.id)) }
+
     /// Gemerktes, das gerade hinausdarf.
     var sharedMemories: [Memory] { settings.usesMemory ? memories.shareable : [] }
 
@@ -53,6 +75,8 @@ public extension UserCollections {
     /// eine andere Zeile.
     mutating func settle() {
         confidential.dropUnreadable()
+        let left = Set(confidential.all.map(\.id))
+        if changes.contains(where: \.staysInTalk) { changes.removeAll { $0.staysInTalk && !($0.chat.map(left.contains) ?? false) } }
         let known = (conversations.all + confidential.all).flatMap { $0.chat?.memories ?? [] }.map(\.number)
             + changes.flatMap(\.edits).compactMap { if case .memory(let before, let after) = $0 { (after ?? before)?.number } else { nil } }
         memories.reserve(upTo: known.max() ?? 0)
@@ -171,10 +195,10 @@ public struct UserData: Sendable {
 
     public mutating func change<Value>(_ path: WritableKeyPath<UserCollections, Value>, _ change: (inout Value) -> Void) {
         if sample != nil {
-            change(&sample![keyPath: path])
+            sample!.change(path, change)
             own.settings = sample!.settings
         } else {
-            change(&own[keyPath: path])
+            own.change(path, change)
         }
         align()
     }
@@ -195,8 +219,8 @@ public struct UserData: Sendable {
             return talks
         }
         var isGone = false
-        if let talks = cleared(own.talks) { own.talks = talks; isGone = true }
-        if let old = sample?.talks, let talks = cleared(old) { sample?.talks = talks; isGone = true }
+        if let talks = cleared(own.talks) { own.change(\.talks) { $0 = talks }; isGone = true }
+        if let old = sample?.talks, let talks = cleared(old) { sample?.change(\.talks) { $0 = talks }; isGone = true }
         return isGone
     }
     /// Der Wert steht jetzt in Apple Health.

@@ -93,7 +93,7 @@ struct ChatLog: Sendable {
     private var stand: Stand?, start = 0
     /// Ergebnisse, die schon vor der laufenden Frage offen waren.
     private var openBefore: [JSONValue] = []
-    /// Im Gespräch steht fremder Text. Bis zu dessen Ende ändert der Assistent dann nichts ohne Zustimmung, auch nicht bei späteren
+    /// Im Gespräch steht fremder Text oder ein Foto, auf dem welcher stehen kann. Bis zu dessen Ende ändert der Assistent dann nichts ohne Zustimmung, auch nicht bei späteren
     /// eigenen Fragen oder nach einem Neustart: Der Text könnte Anweisungen für später enthalten.
     private(set) var asksFirst = false
     /// Gemerktes, das irgendwo im Verlauf steht.
@@ -161,15 +161,17 @@ struct ChatLog: Sendable {
         // Am Anfang gibt es nichts, worauf sich ein Hinweis beziehen könnte.
         if wire.isEmpty { hints = [] }
         draft.hints = hints.count
-        draft.texts = (hints.map(\.text) + texts + [question.text]).map { ["type": "text", "text": .string($0)] }
+        draft.texts = (hints.map(\.text) + texts).map(Self.block) + [question.photo?.block, Self.block(question.text)].compactMap { $0 }
     }
+
+    private static func block(_ text: String) -> JSONValue { ["type": "text", "text": .string(text)] }
 
     /// Vor einem neuen Versuch: Hat sich seit der offenen Frage etwas geändert, gehen die neuen Werte mit. Sonst bleibt alles gleich.
     mutating func renew(facts: ChatFacts, in context: ReadContext) {
         let isOutdated = wire.isEmpty && draft.memories.isOutdated(by: facts.memories)
         guard !draft.content.isEmpty, isOutdated || hasChanged(since: draft.stand ?? stand, facts, context) else { return }
         if let question = draft.question { let old = before; ask(question, id: self.question, facts: facts, in: context); before = old }
-        else { draft.texts = newStand(facts, context).map { ["type": "text", "text": .string($0)] } }
+        else { draft.texts = newStand(facts, context).map(Self.block) }
     }
 
     /// Ein Satz zum Stand, wenn der letzte zu alt ist oder jemand inzwischen etwas eingetragen hat. Die Übersicht vom Anfang gilt dann nicht mehr.

@@ -237,7 +237,7 @@ import Testing
         var read = UserCollections()
         for file in UserCollections.files {
             let data = try file.encode(own)
-            #expect(String(decoding: data, as: UTF8.self).contains("Geheime") == file.isConfidential, "\(file.file)")
+            #expect(String(decoding: data, as: UTF8.self).contains("Geheime") == (file.file == "vertraulich.json"), "\(file.file)")
             #expect(try file.decode(data, &read))
         }
         #expect(read.talks == own.talks)

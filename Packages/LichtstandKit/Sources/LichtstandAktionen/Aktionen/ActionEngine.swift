@@ -38,7 +38,7 @@ public enum ActionEngine {
         } catch let failure as ActionFailure { return .failure(failure) } catch { return .failure(.unknown) }
     }
 
-    /// Mit fremdem Text im Gespräch wartet jede Änderung auf die Person. Für diese hier kennt der Vertrag keine Antwort „wartet“,
+    /// Mit fremdem Text oder einem Foto im Gespräch wartet jede Änderung auf die Person. Für diese hier kennt der Vertrag keine Antwort „wartet“,
     /// deshalb lehnt die App sie ab. `nil`: Es geht als Vorschlag.
     static func blocked(_ id: String) -> ActionFailure? {
         let place: String
@@ -49,8 +49,8 @@ public enum ActionEngine {
         case "forget": place = "in den Einstellungen unter „Was ich mir merke“"
         default: return nil
         }
-        return .conflict(.init("In diesem Gespräch steht Text aus einer anderen KI, deshalb ändert die App hier nichts ohne die Person. Versuch es nicht noch einmal. Sag ihr, dass sie das selbst \(place) macht oder in einem neuen Gespräch darum bittet.",
-                               user: "In diesem Gespräch steht Text aus einer anderen KI, deshalb ändert der Assistent hier nichts von selbst. Mach es \(place) oder bitte in einem neuen Gespräch darum."))
+        return .conflict(.init("In diesem Gespräch steckt ein Foto oder Text aus einer anderen KI, deshalb ändert die App hier nichts ohne die Person. Versuch es nicht noch einmal. Sag ihr, dass sie das selbst \(place) macht oder in einem neuen Gespräch darum bittet.",
+                               user: "In diesem Gespräch steckt ein Foto oder Text aus einer anderen KI, deshalb ändert der Assistent hier nichts von selbst. Mach es \(place) oder bitte in einem neuen Gespräch darum."))
     }
 
     /// Vorschau einer Planänderung, Zeile für Zeile.

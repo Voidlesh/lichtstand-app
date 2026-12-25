@@ -6,6 +6,8 @@ import LichtstandKit
 public protocol ChatHost: AnyObject {
     /// Kennung des Gesprächs. Daraus und aus der Kennung des Aufrufs entsteht die der Änderung, ein Aufruf wirkt also nie zweimal.
     var chatID: UUID { get }
+    /// Dann hinterlässt auch der Korb nichts.
+    var isConfidential: Bool { get }
     var chatFacts: ChatFacts { get }
     /// Die Werte von jetzt. Wartet, bis eine laufende Berechnung fertig ist.
     func readContext() async throws -> ReadContext
@@ -185,7 +187,7 @@ public final class ChatEngine {
                 rounds += 1
                 reply.state = .thinking; onChange(reply)
                 let before = reply.parts
-                let results = await tools.run(answer.calls, asksFirst: log.asksFirst) { soFar in
+                let results = await tools.run(answer.calls, asksFirst: log.asksFirst, after: before) { soFar in
                     var copy = log
                     copy.take(answer, results: soFar.map(\.reply), remembered: soFar.flatMap(\.memories))
                     interim = copy

@@ -4,11 +4,14 @@ import LichtstandKit
 /// Text einer Frage, der an ein Sprachmodell gehen darf. Entsteht nur in `CoachQuestion`, die Anbieter nehmen nichts anderes.
 public struct OutgoingText: Sendable, Equatable {
     public let text: String
-    /// Enthält Text, den die Person nicht selbst geschrieben hat. Was der Assistent sich daraus merken will, legt die App immer erst vor.
+    /// Enthält Text, den die Person nicht selbst geschrieben hat, auch auf einem Foto. Was der Assistent daraus ändern will, legt die App immer erst vor.
     public let isForeign: Bool
+    let photo: OutgoingPhoto?
     /// Gemerktes, das im mitgenommenen Ende eines früheren Gesprächs stehen kann.
     let memories: [Memory]
-    fileprivate init(_ text: String, isForeign: Bool = false, memories: [Memory] = []) { self.text = text; self.isForeign = isForeign; self.memories = memories }
+    fileprivate init(_ text: String, isForeign: Bool = false, memories: [Memory] = [], photo: OutgoingPhoto? = nil) {
+        self.text = text; self.isForeign = isForeign || photo != nil; self.memories = memories; self.photo = photo
+    }
 }
 
 /// Das Ende der letzten Antwort von Claude, das ein neues Gespräch mitbekommt. Es steht nie im Text der Frage: Die Notfallprüfung
@@ -25,7 +28,7 @@ public struct ChatCarry: Sendable, Equatable {
     }
 }
 extension OutgoingText {
-    public func following(_ carry: ChatCarry?) -> OutgoingText { carry.map { OutgoingText("Zuletzt hast du geschrieben: „\($0.text)“\n\(text)", isForeign: isForeign || $0.isForeign, memories: $0.memories) } ?? self }
+    public func following(_ carry: ChatCarry?) -> OutgoingText { carry.map { OutgoingText("Zuletzt hast du geschrieben: „\($0.text)“\n\(text)", isForeign: isForeign || $0.isForeign, memories: $0.memories, photo: photo) } ?? self }
 }
 
 /// Eine Frage an den Assistenten. Sie weiß, ob sie das iPhone verlassen darf.
@@ -33,25 +36,39 @@ public struct CoachQuestion: Sendable, Equatable {
     public let text: String
     /// `nil`: Der Text stammt aus nicht freigegebenen Einträgen. Dann antwortet der feste Coach, und kein Sprachmodell sieht die Frage, auch später im Verlauf nicht.
     public let outgoing: OutgoingText?
+    /// Es gehört ein Foto dazu. Nach einem Neustart ist nur noch das bekannt, das Bild ist weg.
+    public private(set) var hasPhoto = false
+    public var photo: OutgoingPhoto? { outgoing?.photo }
+    /// Der Text selbst stammt aus einer anderen KI, nicht nur das Foto.
+    private var hasForeignText = false
+
+    /// So viele Fotos nimmt der Server je Gespräch an.
+    public static let mostPhotos = 3
+    /// Steht da, wenn jemand nur ein Foto schickt.
+    public static let onlyPhoto = "Was siehst du auf diesem Foto?"
 
     /// Vom Nutzer selbst geschrieben. Bereitet die App den Text vor, ist es nie dieser Weg.
     public init(typed text: String) { self.text = text; outgoing = OutgoingText(text) }
 
     /// Aus einem gespeicherten Gespräch. Was damals auf dem iPhone blieb, bleibt es auch jetzt.
-    public init(stored text: String, staysHere: Bool, isForeign: Bool) {
+    public init(stored text: String, staysHere: Bool, isForeign: Bool, hasPhoto: Bool = false) {
+        self.hasPhoto = hasPhoto; hasForeignText = isForeign && (!hasPhoto || text.hasPrefix(MemoryImport.heading))
         self.text = text; outgoing = staysHere ? nil : isForeign ? Self.sent(foreign: text) : OutgoingText(text)
     }
 
     /// Was im Eingabefeld steht, nachdem die App `old` dorthin zurückgelegt hat. Unverändert bleibt es dieselbe Frage, überarbeitet bleibt es fremder Text.
-    public init(typed text: String, over old: CoachQuestion?) {
-        if let old, old.text == text { self = old } else { self.text = text; outgoing = old?.isForeign == true ? Self.sent(foreign: text) : OutgoingText(text) }
+    /// `photo`: was jetzt daran hängt. Was auf dem iPhone bleiben muss, bleibt es auch mit Foto.
+    public init(typed text: String, over old: CoachQuestion?, photo: OutgoingPhoto? = nil) {
+        if let old, old.text == text, old.outgoing == nil || old.photo == photo && old.hasPhoto == (photo != nil) { self = old; return }
+        self.text = text; hasPhoto = photo != nil; hasForeignText = old?.hasForeignText ?? false
+        outgoing = hasForeignText ? Self.sent(foreign: text, photo) : OutgoingText(text, photo: photo)
     }
 
     /// Von einer anderen KI geschrieben, nur für `MemoryImport`.
-    init(foreign text: String) { self.text = text; outgoing = Self.sent(foreign: text) }
+    init(foreign text: String) { self.text = text; hasForeignText = true; outgoing = Self.sent(foreign: text) }
     /// Im Gespräch steht nur die Überschrift und der Text. Den Auftrag dazu schreibt die App erst beim Senden davor.
-    private static func sent(foreign text: String) -> OutgoingText {
-        OutgoingText(text.hasPrefix(MemoryImport.heading) ? MemoryImport.request + text.dropFirst(MemoryImport.heading.count) : text, isForeign: true)
+    private static func sent(foreign text: String, _ photo: OutgoingPhoto? = nil) -> OutgoingText {
+        OutgoingText(text.hasPrefix(MemoryImport.heading) ? MemoryImport.request + text.dropFirst(MemoryImport.heading.count) : text, isForeign: true, photo: photo)
     }
     public var isForeign: Bool { outgoing?.isForeign ?? false }
 
