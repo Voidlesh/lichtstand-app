@@ -32,5 +32,14 @@
 | Jeder Markierwert der Kanarienprobe ist ein möglicher Wert und kommt in der Rechnung an | `CanaryValue`, `DayRecord.carriesMarks(until:)`, Test `markierwerteSindMoeglich` |
 | Ein Tipp, der im Bedientest nicht ankommt, wird höchstens einmal wiederholt und steht als Warnung am Lauf, ab dem dritten je Teil ist er rot | `Bediener.tap(_:until:)`, `Scripts/tipps.sh` |
 | `Vertrag/` passt zum Code | Test `vertragIstGleichDemCode`, neu erzeugen mit `Scripts/vertrag.sh` |
+| Ein Mac läuft nur auf Ansage, und jede Testklasse steht in der Liste der Teile | `Scripts/teile.sh` (einzige Liste, Beispiele in `Scripts/teile-test.sh`), `Scripts/pruefe.sh`, CI-Job „Alle Teile“ |
 
 Neue Swift-Dateien einfach in den passenden Ordner legen. Die Ordner sind im Xcode-Projekt synchronisiert, `project.yml` muss dafür nicht geändert werden.
+
+## Wann ein Mac laufen darf
+
+Alle Läufe teilen sich 5 Macs, ein voller Lauf braucht rund 6 Mac-Stunden. Pushs und `main` laufen deshalb nur unter Linux. Ein Mac darf erst laufen, wenn Linux grün und der Code geprüft ist, und dann nur für den eigenen Teil. Alle Teile laufen genau einmal vor dem Merge, auf dem endgültigen Stand.
+
+- Eigener Teil oder einzelner Test: `gh workflow run ci.yml --ref <Branch> -f 'teile=["Ablauf"]'` oder `-f 'teile=["KIServer/testAbbrechen"]'`. Ein einzelner Test läuft nur auf dem großen iPhone, ohne die Zusatzläufe des Teils.
+- Alle Teile am PR: Label `alle-teile` setzen (nach dem Öffnen). Nach einem weiteren Push das Label entfernen und neu setzen. Von Hand: `-f teile=alle`.
+- Der Job „Alle Teile“ ist nur grün, wenn alle Teile gelaufen und grün sind.

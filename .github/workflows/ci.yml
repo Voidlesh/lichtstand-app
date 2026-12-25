@@ -1,35 +1,52 @@
 name: CI
 on:
   push: { branches: [main] }
-  pull_request:
+  # Mac-Teile laufen an einem PR nur, wenn das Label „alle-teile“ gesetzt wird. Welche Teile laufen, entscheidet Scripts/teile.sh.
+  pull_request: { types: [opened, synchronize, reopened, labeled] }
   workflow_dispatch:
     inputs:
       mac: { description: "Mac-Art. macos-15 ist der Ersatz, wenn für macos-26 keiner frei ist", type: choice, options: [macos-26, macos-15], default: macos-26 }
-      teile: { description: "Welche Teile, als JSON-Liste", default: '["Ablauf", "Bilder", "Schrift", "Unterseiten", "Uebungen", "Zyklus", "Labor", "Aktionen", "KIServer", "KIServerKlein", "Wecker"]' }
-concurrency: { group: "ci-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}", cancel-in-progress: true }
+      teile: { description: "[] = nur Linux, alle = alle Mac-Teile, sonst JSON-Liste wie [\"Ablauf\", \"KIServer/testAbbrechen\"]", default: "[]" }
+# Ein neuer Lauf bricht den überholten ab: am PR je Stand, von Hand je Branch und Teile. Andere Labels bekommen eine eigene Gruppe und brechen nichts ab.
+concurrency:
+  group: >-
+    ci-${{ github.event_name == 'workflow_dispatch' && format('hand-{0}-{1}', github.ref, inputs.teile)
+    || github.event.action == 'labeled' && github.event.label.name != 'alle-teile' && github.run_id || github.ref }}
+  cancel-in-progress: true
 permissions: { contents: read }
 jobs:
   kern:
     name: Rechenkern (Linux)
+    if: github.event.action != 'labeled' || github.event.label.name == 'alle-teile'
+    outputs: { liste: "${{ steps.teile.outputs.liste }}", alle: "${{ steps.teile.outputs.alle }}" }
     runs-on: ubuntu-latest
     container: swift:6.2
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+      - name: Mac-Teile bestimmen
+        id: teile
+        env: { EREIGNIS: "${{ github.event_name }}", AKTION: "${{ github.event.action }}", LABEL: "${{ github.event.label.name }}", TEILE: "${{ inputs.teile }}" }
+        run: |
+          out=$(Scripts/teile.sh)
+          echo "$out" | tee -a "$GITHUB_OUTPUT"
       # Für den Vergleich des Vertrags mit main.
       - run: git -c safe.directory='*' fetch --depth 1 origin main:refs/remotes/origin/main
       - run: Scripts/pruefe.sh
       - run: Scripts/kern.sh
   app:
     name: App, Watch und Widgets (macOS, ${{ matrix.teil }})
+    # Ein Mac startet erst, wenn Linux grün ist und Teile gewählt sind.
+    needs: kern
+    if: needs.kern.outputs.liste != '[]'
     # Teile aus der Repo-Variable BLACKSMITH_TEILE laufen bei Blacksmith, alles andere bei GitHub. Ein Start von Hand nimmt immer die Eingabe „mac“.
-    runs-on: ${{ inputs.mac || (contains(fromJSON(vars.BLACKSMITH_TEILE || '[]'), matrix.teil) && 'blacksmith-6vcpu-macos-26') || 'macos-26' }}
+    runs-on: ${{ inputs.mac || (contains(fromJSON(vars.BLACKSMITH_TEILE || '[]'), matrix.klasse) && 'blacksmith-6vcpu-macos-26') || 'macos-26' }}
     # Der KI-Teil bedient jeden Fehlerfall einzeln und braucht allein gut 70 Minuten. Das kleine iPhone hat deshalb einen eigenen Teil.
-    timeout-minutes: ${{ matrix.teil == 'KIServer' && 90 || 60 }}
+    timeout-minutes: ${{ matrix.klasse == 'KIServer' && 90 || 60 }}
     strategy:
       fail-fast: false
       # Nebeneinander, sonst dauert die Bedienung im Simulator eine halbe Stunde.
-      matrix: { teil: "${{ fromJSON(inputs.teile || '[\"Ablauf\", \"Bilder\", \"Schrift\", \"Unterseiten\", \"Uebungen\", \"Zyklus\", \"Labor\", \"Aktionen\", \"KIServer\", \"KIServerKlein\", \"Wecker\"]') }}" }
+      matrix: { include: "${{ fromJSON(needs.kern.outputs.liste) }}" }
     env: { DEVELOPER_DIR: "${{ inputs.mac == 'macos-15' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode.app/Contents/Developer' }}" }
     steps:
       - uses: actions/checkout@v5
@@ -46,10 +63,21 @@ jobs:
         run: Scripts/bilder.sh build/Build/Products bilder ${{ matrix.teil == 'Wecker' && 'wecker' || '' }}
       - name: Oberfläche bedienen
         if: "!cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
-        run: Scripts/uitests.sh build bilder "LichtstandUITests/${{ matrix.teil }}Tests"
+        run: Scripts/uitests.sh build bilder "${{ matrix.auswahl }}"
       - if: always()
         uses: actions/upload-artifact@v5
-        with: { name: "bilder-${{ matrix.teil }}", path: bilder, retention-days: 7, if-no-files-found: ignore }
+        with: { name: "bilder-${{ matrix.name }}", path: bilder, retention-days: 7, if-no-files-found: ignore }
       - if: always()
         uses: actions/upload-artifact@v5
-        with: { name: "projekt-${{ matrix.teil }}", path: "xcodebuild.log\nuitests.log", retention-days: 3 }
+        with: { name: "projekt-${{ matrix.name }}", path: "xcodebuild.log\nuitests.log", retention-days: 3 }
+  alle:
+    name: Alle Teile
+    # Nur grün, wenn wirklich alle Teile liefen und grün sind. Sonst übersprungen oder rot.
+    needs: [kern, app]
+    if: ${{ !cancelled() && needs.kern.outputs.alle == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env: { ERGEBNIS: "${{ needs.app.result }}" }
+        run: |
+          [ "$ERGEBNIS" = success ] || { echo "::error::Mac-Teile: $ERGEBNIS"; exit 1; }
