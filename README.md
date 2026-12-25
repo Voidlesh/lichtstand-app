@@ -76,7 +76,7 @@ Ohne eigene Daten: beim ersten Start „Mit Beispieldaten ansehen“ wählen ode
 
 Die Oberflächentests legen in der App Daten an und löschen sie. Die Startargumente dafür wirken deshalb nur im Simulator, auf einem echten iPhone bricht der Testlauf ab, ohne deine Daten anzufassen.
 
-Die CI prüft bei jedem Pull Request Regeln, Rechenkern, Bau und Bedienung und legt Bilder jeder Ansicht als Artefakte „bilder-…“ ab.
+Die CI prüft bei jedem Pull Request Regeln und Rechenkern unter Linux. Bau und Bedienung laufen auf Ansage (siehe `AGENTS.md`, „Wann ein Mac laufen darf“) und legen Bilder jeder Ansicht als Artefakte „bilder-…“ ab.
 
 Die Mac-Jobs laufen auf den Maschinen von GitHub. Einzelne Teile lassen sich zusätzlich zu [Blacksmith](https://docs.blacksmith.sh/) geben, damit weniger Jobs auf eine freie Maschine warten. Das geht nur, wenn das Repo einer GitHub-Organisation gehört und dort die Blacksmith-App installiert ist. Bleiben die Jobs trotzdem in der Warteschlange, in der Organisation unter Actions → Runner groups prüfen, ob öffentliche Repos erlaubt sind.
 

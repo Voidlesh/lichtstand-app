@@ -272,6 +272,14 @@ grep -q "Claude" App/Info.plist && report "Claude im Rechte-Dialog. Lösung: neu
 hits=$(find Packages/LichtstandKit/Tests -name '*.swift' -print0 | xargs -0 perl -ne 'while (/#require(\((?:[^()]++|(?1))*\))/g) { if (index($1, "#require") >= 0) { print "$ARGV:$.: $_"; last } } close ARGV if eof')
 [ -n "$hits" ] && report "Ein #require im anderen. Lösung: das innere vorher in eine Konstante." "$hits"
 
+# Ein Mac läuft nur für Teile aus der Liste in Scripts/teile.sh, eine vergessene Testklasse liefe nie.
+hits=$(Scripts/teile.sh pruefen)
+[ -n "$hits" ] && report "Testklassen und Teile passen nicht zusammen. Lösung: in Scripts/teile.sh in ALLE eintragen; läuft die Klasse in einem anderen Teil mit, in ZUSATZ und in Scripts/uitests.sh starten; hat der Teil keine Klasse, in ALLE, OHNE_KLASSE und in uitests.sh einen Zweig." "$hits"
+hits=$(Scripts/teile.sh jobs)
+[ -n "$hits" ] && report "Mac-Job, der bei jedem Push liefe. Lösung: „needs: kern“ und „if: needs.kern.outputs.liste != '[]'“ (oder die Matrix daraus) ergänzen." "$hits"
+hits=$(Scripts/teile-test.sh)
+[ $? != 0 ] && report "Scripts/teile.sh wählt falsch. Lösung: Skript oder Beispiele in Scripts/teile-test.sh anpassen." "$hits"
+
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.
   out=$(find "${src[@]}" UITests -name '*.swift' -print0 | xargs -0 -n 1 -P 4 swiftc -frontend -parse 2>&1 | grep -E 'error:')

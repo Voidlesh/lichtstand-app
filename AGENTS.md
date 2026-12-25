@@ -77,5 +77,14 @@
 | Ein Tipp, der im Bedientest nicht ankommt, wird höchstens einmal wiederholt und steht als Warnung am Lauf, ab dem dritten je Teil ist er rot | `Bediener.tap(_:until:)`, `Scripts/tipps.sh` |
 | `Vertrag/` passt zum Code | Test `vertragIstGleichDemCode`, neu erzeugen mit `Scripts/vertrag.sh` |
 | Eine Fassung von `aktionen.json` oder `bereiche.json`, die ein Server kennt, ändert sich nie mehr | Prüfsummen in `Scripts/pruefe.sh`, für andere Nummern der Vergleich mit `main` |
+| Ein Mac läuft nur auf Ansage, und jede Testklasse steht in der Liste der Teile | `Scripts/teile.sh` (einzige Liste, Beispiele in `Scripts/teile-test.sh`), `Scripts/pruefe.sh` (jeder Mac-Job hängt an `kern` und der Liste), Commit-Status „Alle Teile“ |
 
 Neue Swift-Dateien einfach in den passenden Ordner legen. Die Ordner sind im Xcode-Projekt synchronisiert, `project.yml` muss dafür nicht geändert werden.
+
+## Wann ein Mac laufen darf
+
+Alle Läufe teilen sich 5 Macs, ein voller Lauf braucht rund 6 Mac-Stunden. Pushs und `main` laufen deshalb nur unter Linux. Ein Mac darf erst laufen, wenn Linux grün und der Code geprüft ist, und dann nur für den eigenen Teil. Alle Teile laufen genau einmal vor dem Merge, auf dem endgültigen Stand.
+
+- Eigener Teil oder einzelner Test: `gh workflow run ci.yml --ref <Branch> -f 'teile=["Ablauf"]'` oder `-f 'teile=["KIServer/testAbbrechen"]'`. Ein einzelner Test läuft nur auf dem großen iPhone, ohne die Zusatzläufe des Teils.
+- Alle Teile am PR: Label `alle-teile` setzen (nach dem Öffnen). Nach einem weiteren Push das Label entfernen und neu setzen. Hat der PR einen Konflikt mit `main`, startet GitHub nichts, auch nicht durch das Label. Von Hand: `-f teile=alle` (prüft den Branch allein, ohne `main`).
+- Der Commit-Status „Alle Teile“ steht am PR auf „pending“, bis alle Teile für genau diesen Stand gelaufen sind. Nur dann wird er grün, sonst rot. Ohne grünen Status wird nicht gemergt.

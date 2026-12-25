@@ -49,22 +49,26 @@ run_once() {  # Aufruf: run_once <Vorsilbe> <Testauswahl …>, das Protokoll nur
   export_pictures "$prefix"
   return $code
 }
+# Eine Auswahl, die xcodebuild nicht kennt, übergeht es. Ein Durchgang ohne bestandenen Test hat nichts geprüft.
+geprueft() {
+  grep -q "Test Case .* passed" durchgang.log || { echo "::error title=Nichts geprüft::In einem Durchgang hat kein einziger Test bestanden."; result=1; }
+}
 # Konnte der Simulator die App nicht starten, laufen genau diese Tests einmal neu. Ein Fehler oder Absturz der App bleibt sofort rot.
 run_tests() {
   local prefix=$1 tests; shift
-  run_once "$prefix" "$@" && return
+  run_once "$prefix" "$@" && { geprueft; return; }
   tests=$("$(dirname "$0")/startfehler.sh" durchgang.log)
   if [ -z "$tests" ] || [ -n "$(crash_reports)" ]; then result=1; return; fi
   for t in $tests; do echo "::warning title=Simulator konnte die App nicht starten::$t läuft einmal neu. Häuft sich das, ist der Mac überlastet oder die App startet zu langsam."; done
-  run_once "$prefix" $(printf -- '-only-testing:%s\n' $tests) || result=1
+  if run_once "$prefix" $(printf -- '-only-testing:%s\n' $tests); then geprueft; else result=1; fi
 }
 result=0; : > uitests.log; rm -f haenger.log durchgang.log; start=$(mktemp)
 for ((n = 0; n < ${#runs[@]}; n++)); do
-  if [ "$n" -gt 0 ] || [ "${runs[$n]}" = "$real" ]; then xcrun simctl shutdown "$phone" 2>/dev/null; xcrun simctl erase "$phone"; fi
+  if [ "$n" -gt 0 ] || [[ "${runs[$n]}" == "$real"* ]]; then xcrun simctl shutdown "$phone" 2>/dev/null; xcrun simctl erase "$phone"; fi
   xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
   xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
-  if [ "${runs[$n]}" = "$real" ]; then
-    # Das Recht vergibt simctl nur an eine App, die schon da ist.
+  if [[ "${runs[$n]}" == "$real"* ]]; then
+    # Auch für einen einzelnen Test daraus. Das Recht vergibt simctl nur an eine App, die schon da ist.
     app=$(ls -d "$data"/Build/Products/*-iphonesimulator/Lichtstand.app | head -1)
     xcrun simctl install "$phone" "$app" && xcrun simctl privacy "$phone" grant calendar "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")"
   fi
@@ -110,6 +114,8 @@ fi
 grep -E "Test Case .*failed|: error:" uitests.log | sed -E 's/^.*(UITests\/)/\1/' | sort -u
 "$(dirname "$0")/ruhe.sh" uitests.log
 "$(dirname "$0")/tipps.sh" uitests.log || result=1
+# Für den Fall, dass gar kein Durchgang lief.
+grep -q "Test Case .* passed" uitests.log || { echo "::error title=Nichts geprüft::Kein einziger Test hat bestanden. Stimmt die Auswahl „${3:-}“?"; result=1; }
 ls "$out" | wc -l
 # Bei Rot die Ursache ins Protokoll holen. Das Protokoll ist öffentlich, deshalb ohne Rechner- und Nutzernamen.
 if [ $result -ne 0 ]; then
