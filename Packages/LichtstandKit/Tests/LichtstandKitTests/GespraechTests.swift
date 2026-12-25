@@ -284,6 +284,8 @@ enum Script {
             init(_ app: FakeApp, _ server: ScriptedServer) { self.app = app; self.server = server }
             var chatFacts: ChatFacts { app.chatFacts }
             func readContext() async throws -> ReadContext { try await app.readContext() }
+            func appointments(in period: CalendarPeriod) async -> CalendarAnswer { await app.appointments(in: period) }
+            var sharedCalendars: Set<String> { app.sharedCalendars }
         }
         weak var left: Host?
         let app = FakeApp(World.shared), asked = try question("Schlaf?")

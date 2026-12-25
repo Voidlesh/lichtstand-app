@@ -7,8 +7,12 @@ struct OutgoingReply: Sendable, Equatable {
     let content: JSONValue, isError: Bool
     fileprivate init(_ content: JSONValue, isError: Bool = false) { self.content = content; self.isError = isError }
 
-    func block(for call: ToolCall) -> JSONValue {
-        var fields: [String: JSONValue] = ["type": "tool_result", "tool_use_id": .string(call.id), "content": .string(String(decoding: content.encoded(), as: UTF8.self))]
+    /// Steht nach dem Sichern an der Stelle gelesener Termine.
+    static let lostCalendar = OutgoingReply(ActionFailure.conflict(.init("Diese Termine sind nicht gespeichert. Lies den Kalender bei Bedarf noch einmal.", user: ReadActivity.unkeptNote)).reply, isError: true)
+
+    func block(for call: ToolCall) -> JSONValue { block(id: call.id) }
+    func block(id: String) -> JSONValue {
+        var fields: [String: JSONValue] = ["type": "tool_result", "tool_use_id": .string(id), "content": .string(String(decoding: content.encoded(), as: UTF8.self))]
         if isError { fields["is_error"] = true }
         return .object(fields)
     }
@@ -25,6 +29,8 @@ struct ChatTools {
         var change: ChangeRecord?
         /// Zeilen, die das Modell merken wollte und die schon im Gedächtnis stehen. Ihr Text steht damit in seinem Aufruf.
         var known: [Memory] = []
+        /// Kalender, aus denen es stammt, und ob darin Text steht, den jemand anders geschrieben hat.
+        var calendars: Set<String> = [], isForeign = false
         /// Die Zeile dazu im Gespräch.
         var part: ChatReply.Part? { switch shown { case .read(let activity): .read(activity); case .change(let id): .change(id); case .chart(let chart): .chart(chart); case nil: nil } }
         /// Was davon ab jetzt im Verlauf steht.
@@ -36,8 +42,10 @@ struct ChatTools {
     let runner: ActionRunner, patience: Duration
 
     /// `onChange`: nach jeder Änderung, auf die noch Aufrufe folgen. Bekommt die Ergebnisse, die es geben soll, falls die App jetzt endet.
-    func run(_ calls: [ToolCall], asksFirst: Bool, onChange: ([Result]) -> Void = { _ in }) async -> [Result] {
+    func run(_ calls: [ToolCall], asksFirst isForeign: Bool, onChange: ([Result]) -> Void = { _ in }) async -> [Result] {
         var results: [Result] = [], index = 0
+        // Ein Termin kann eine Anweisung enthalten. Ab dann wird jede Änderung ein Vorschlag, auch in derselben Runde.
+        var asksFirst: Bool { isForeign || results.contains(where: \.isForeign) }
         while index < calls.count {
             let reads = calls[index...].prefix { ActionCatalog.find($0.name)?.kind != .write }
             if reads.isEmpty {
@@ -52,8 +60,10 @@ struct ChatTools {
             case .notLoaded: results += reads.map(Self.notLoaded); index += reads.count; continue
             case .stopped: results += reads.map(Self.aborted); index += reads.count; continue
             }
+            var contexts: [ReadContext] = []
+            for call in reads { contexts.append(await self.context(for: call, context)) }
             results += await withTaskGroup(of: (Int, Result).self) { group in
-                for (place, call) in reads.enumerated() { group.addTask { (place, Self.read(call, in: context)) } }
+                for (place, (call, context)) in zip(reads, contexts).enumerated() { group.addTask { (place, Self.read(call, in: context)) } }
                 var found: [(Int, Result)] = []
                 for await one in group { found.append(one) }
                 return found.sorted { $0.0 < $1.0 }.map(\.1)
@@ -61,6 +71,14 @@ struct ChatTools {
             index += reads.count
         }
         return results
+    }
+
+    /// Den Kalender öffnet die App nur für einen Aufruf, dessen Zeitraum stimmt.
+    private func context(for call: ToolCall, _ context: ReadContext) async -> ReadContext {
+        guard call.name == "get_calendar", let period = try? CalendarPeriod(call.input, now: context.now, calendar: context.calendar) else { return context }
+        var own = context
+        own.appointments = await host.appointments(in: period)
+        return own
     }
 
     nonisolated private static func read(_ call: ToolCall, in context: ReadContext) -> Result {
@@ -71,7 +89,12 @@ struct ChatTools {
         case .success(let value): OutgoingReply(value)
         case .failure(let failure): OutgoingReply(failure.reply, isError: true)
         }
-        return Result(reply: reply.block(for: call), shown: ActionCatalog.find(call.name) == nil ? nil : .read(ReadActivity(call, reply, in: context)))
+        var result = Result(reply: reply.block(for: call), shown: ActionCatalog.find(call.name) == nil ? nil : .read(ReadActivity(call, reply, in: context)))
+        if call.name == "get_calendar", !reply.isError, case .read(_, let calendars) = context.appointments {
+            result.calendars = calendars
+            result.isForeign = reply.content["events"]?.items?.contains { $0["title"] != nil } ?? false
+        }
+        return result
     }
 
     /// Claude soll sagen, dass die Werte fehlen, und nicht, dass nichts eingetragen ist.
@@ -122,9 +145,9 @@ struct ChatTools {
 
 extension ReadActivity {
     init(_ call: ToolCall, _ reply: OutgoingReply, in context: ReadContext) {
-        let subject = Self.subject(call), when = Self.period(call.input, context.today)
+        let subject = Self.subject(call), when = call.name == "get_calendar" ? Self.days(call.input, context.today) : Self.period(call.input, context.today)
         let title = [subject, when, reply.isError ? "nicht gelesen" : call.name == "search_exercises" ? "gesucht" : "gelesen"].compactMap { $0 }.joined(separator: " ")
-        let lines = reply.isError ? [Line(title: nil, text: reply.content["message"]?.text ?? "")] : ReadLabels.lines(reply.content, area: call.name.replacingOccurrences(of: "get_", with: ""), today: context.today)
+        let lines = reply.isError ? [Line(title: nil, text: reply.content["message"]?.text ?? "")] : call.name == "get_calendar" ? ReadLabels.appointments(reply.content) : ReadLabels.lines(reply.content, area: call.name.replacingOccurrences(of: "get_", with: ""), today: context.today)
         self.init(actionID: call.name, title: title, lines: lines, isFailed: reply.isError)
     }
 
@@ -178,6 +201,13 @@ extension ReadActivity {
         }
     }
 
+    /// Termine liegen meist in der Zukunft: „von heute“, „von morgen“, „vom 17.6. bis 23.6.“
+    private static func days(_ input: JSONValue, _ today: DayKey) -> String? {
+        guard let from = input["from"]?.text.flatMap(DayKey.init(isoText:)), let to = input["to"]?.text.flatMap(DayKey.init(isoText:)), from <= to else { return nil }
+        guard from == to else { return "vom \(from.day).\(from.month). bis \(to.day).\(to.month)." }
+        return from == today ? "von heute" : from == today.adding(1) ? "von morgen" : "vom \(from.day).\(from.month)."
+    }
+
     /// „der letzten 14 Tage“, „von heute“, „vom 3.6. bis 9.6.“
     private static func period(_ input: JSONValue, _ today: DayKey) -> String? {
         guard let from = input["from"]?.text.flatMap(DayKey.init(isoText:)), let to = input["to"]?.text.flatMap(DayKey.init(isoText:)), from <= to else { return nil }
@@ -227,6 +257,21 @@ enum ReadLabels {
         if found.isEmpty { return [.init(title: nil, text: "Dafür gibt es noch keine Werte.")] }
         var lines = found.map(\.line)
         if let more = rest(found) { lines.append(.init(title: nil, text: more)) }
+        return lines
+    }
+
+    /// Je Termin genau das, was das Modell bekam: Tag, Uhrzeit und Titel.
+    static func appointments(_ value: JSONValue) -> [ReadActivity.Line] {
+        let events = value["events"]?.items ?? [], omitted = value["omitted"]?.int ?? 0
+        if events.isEmpty { return [.init(title: nil, text: "In diesem Zeitraum steht nichts im Kalender.")] }
+        var lines = events.map { event -> ReadActivity.Line in
+            let first = event["date"].map { text($0, "date") } ?? "", last = event["end_date"].map { text($0, "date") }
+            let start = event["start"]?.text, end = event["end"]?.text
+            let isAllDay = event["all_day"] == .bool(true)
+            let when = isAllDay ? "ganztägig" : [start, end].compactMap { $0 }.joined(separator: " bis ") + "\u{00A0}Uhr"
+            return .init(title: last.map { "\(first) bis \($0)" } ?? first, text: "\(when)\n\(event["title"]?.text ?? "ohne Titel")")
+        }
+        if omitted > 0 { lines.append(.init(title: nil, text: omitted == 1 ? "1\u{00A0}weiterer Termin ist nicht gelesen." : "\(omitted)\u{00A0}weitere Termine sind nicht gelesen.")) }
         return lines
     }
 

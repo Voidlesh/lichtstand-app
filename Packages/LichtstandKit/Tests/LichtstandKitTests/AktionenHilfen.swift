@@ -216,6 +216,9 @@ final class FakeApp: ActionHost, ChatHost {
         fresh.records = shown
         return fresh.read
     }
+    /// Der Kalender des iPhones: was die App las, und was sie gerade lesen darf.
+    var calendarReads: [CalendarPeriod] = [], sharedCalendars: Set<String> = ["arbeit"]
+    func appointments(in period: CalendarPeriod) async -> CalendarAnswer { calendarReads.append(period); return world.appointments }
     func state(_ id: UUID) -> ChangeRecord.State? { changes.first { $0.id == id }?.state }
 }
 

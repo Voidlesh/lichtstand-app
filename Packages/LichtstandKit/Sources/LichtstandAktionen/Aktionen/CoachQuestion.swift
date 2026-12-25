@@ -8,7 +8,9 @@ public struct OutgoingText: Sendable, Equatable {
     public let isForeign: Bool
     /// Gemerktes, das im mitgenommenen Ende eines früheren Gesprächs stehen kann.
     let memories: [Memory]
-    fileprivate init(_ text: String, isForeign: Bool = false, memories: [Memory] = []) { self.text = text; self.isForeign = isForeign; self.memories = memories }
+    /// Kalender, aus denen etwas in diesem Ende stehen kann.
+    let calendars: Set<String>
+    fileprivate init(_ text: String, isForeign: Bool = false, memories: [Memory] = [], calendars: Set<String> = []) { self.text = text; self.isForeign = isForeign; self.memories = memories; self.calendars = calendars }
 }
 
 /// Das Ende der letzten Antwort von Claude, das ein neues Gespräch mitbekommt. Es steht nie im Text der Frage: Die Notfallprüfung
@@ -16,12 +18,12 @@ public struct OutgoingText: Sendable, Equatable {
 public struct ChatCarry: Sendable, Equatable {
     public let text: String
     /// Stammt aus einem Gespräch mit fremdem Text. Der Schutz geht dann mit.
-    let isForeign: Bool, memories: [Memory]
+    let isForeign: Bool, memories: [Memory], calendars: Set<String>
     /// Stammt aus einem vertraulichen Gespräch und darf nur in ein vertrauliches.
     let isConfidential: Bool
     init?(_ reply: ChatReply?, from chat: ChatRecord? = nil, plan: ConversationStage.Plan) {
         isConfidential = plan.lifetime != nil
-        isForeign = chat?.asksFirst ?? false; memories = chat?.memories ?? []
+        isForeign = chat?.asksFirst ?? false; memories = chat?.memories ?? []; calendars = chat?.calendars ?? []
         guard let reply, reply.state == .done, !reply.text.isEmpty else { return nil }
         let plain = reply.text.replacingOccurrences(of: "**", with: "")
         text = plain.count > 300 ? plain.prefix(300).trimmingCharacters(in: .whitespacesAndNewlines) + " …" : plain
@@ -33,7 +35,7 @@ extension OutgoingText {
     /// `plan`: die Einstellungen des Gesprächs, in dem die Frage gestellt wird.
     public func following(_ carry: ChatCarry?, in plan: ConversationStage.Plan) -> OutgoingText {
         guard let carry, carry.isAllowed(in: plan) else { return self }
-        return OutgoingText("Zuletzt hast du geschrieben: „\(carry.text)“\n\(text)", isForeign: isForeign || carry.isForeign, memories: carry.memories)
+        return OutgoingText("Zuletzt hast du geschrieben: „\(carry.text)“\n\(text)", isForeign: isForeign || carry.isForeign, memories: carry.memories, calendars: carry.calendars)
     }
 }
 

@@ -14,6 +14,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case notReady = "not_ready", addressNotAllowed = "address_not_allowed", startedBefore = "started_before", changeClosed = "change_closed"
         // Auf dem iPhone festgestellt.
         case offline, notLoaded, interrupted, noConsent, inviteInvalid, tooManyTries, notSaved, refused, schemaFailed, cut, empty, tooManySteps, unusable, memoryChanged
+        case calendarChanged
     }
     /// Was die App als Knopf anbietet, das Wichtigste zuerst.
     public enum Remedy: Sendable, Equatable { case retry, newChat, withoutClaude, signIn, settings }
@@ -36,7 +37,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
     public func remedies(hasEffect: Bool) -> [Remedy] {
         switch code {
         case .interrupted where hasEffect: [.retry]
-        case .invalidRequest, .conversationTooLong, .memoryChanged: [.newChat]
+        case .invalidRequest, .conversationTooLong, .memoryChanged, .calendarChanged: [.newChat]
         case .unauthorized: [.signIn, .withoutClaude]
         case .inviteInvalid: [.signIn]
         case .noConsent: [.settings, .withoutClaude]
@@ -91,6 +92,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .startedBefore: "Die Verbindung war schon vor dem Code gestartet. Hol dir einen neuen Code und starte sie danach neu."
         case .changeClosed: "Dieser Vorschlag ist nicht mehr offen."
         case .memoryChanged: "Dieses Gespräch kennt Gemerktes, das du gelöscht, geändert oder ausgeschaltet hast. Davon geht nichts mehr an Claude. Beginne ein neues."
+        case .calendarChanged: "In diesem Gespräch stehen Termine aus einem Kalender, den der Assistent nicht mehr lesen darf. Davon geht nichts mehr an Claude. Beginne ein neues."
         case .unusable: "Es kam keine brauchbare Schätzung zurück. Versuche es noch einmal."
         }
     }
