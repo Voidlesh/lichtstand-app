@@ -1,25 +1,50 @@
 #if DEBUG
+import LichtstandAktionen
 import LichtstandKit
 import LichtstandUI
+import Security
 import SwiftUI
 import UIKit
 
 /// Nur für Tests im Simulator, der keine Kamera hat: Statt der Mediathek kommt ein Bild, das die App selbst zeichnet.
-/// Start: `-foto-probe teller|karte|plan|kaputt`, dazu `-kamera-verboten`.
+/// Start: `-foto-probe teller|karte|plan|rauschen|kaputt`, auch mehrere nacheinander (`teller,karte`), dazu `-kamera-verboten`.
 enum Probefoto: String {
-    case teller, karte, plan, kaputt
+    case teller, karte, plan, rauschen, kaputt
 
-    static let current: Probefoto? = {
+    private static let samples: [Probefoto] = {
         let args = Pruefansicht.arguments
-        guard let i = args.firstIndex(of: "-foto-probe"), args.indices.contains(i + 1) else { return nil }
-        return Probefoto(rawValue: args[i + 1])
+        guard let i = args.firstIndex(of: "-foto-probe"), args.indices.contains(i + 1) else { return [] }
+        return args[i + 1].split(separator: ",").compactMap { Probefoto(rawValue: String($0)) }
     }()
+    static let isOn = !samples.isEmpty
+    @MainActor private static var taken = 0
+    /// Jede Auswahl bekommt das nächste Bild, das letzte bleibt.
+    @MainActor static func next() -> Probefoto? {
+        defer { taken += 1 }
+        return samples.isEmpty ? nil : samples[min(taken, samples.count - 1)]
+    }
     static let deniesCamera = Pruefansicht.arguments.contains("-kamera-verboten")
 
     /// Derselbe Weg wie bei einem Foto aus der Mediathek: Bytes hinein, klein und ohne Zusatzangaben heraus.
     @MainActor var photo: EssenFoto? {
         guard self != .kaputt else { return EssenFoto(data: Data("Das ist kein Bild.".utf8)) }
+        if self == .rauschen {
+            // Nur ein Beleg, wenn es beim ersten Packen wirklich zu groß ist.
+            guard let noise = Self.noise, (noise.jpegData(compressionQuality: 0.8)?.count ?? 0) > OutgoingPhoto.largestSize else { return nil }
+            return noise.pngData().flatMap { EssenFoto(data: $0) }
+        }
         return picture.pngData().flatMap { EssenFoto(data: $0) }
+    }
+
+    /// Farbiges Rauschen lässt sich kaum packen.
+    private static var noise: UIImage? {
+        let side = OutgoingPhoto.longestSide
+        var bytes = Data(count: side * side * 4)
+        guard bytes.withUnsafeMutableBytes({ SecRandomCopyBytes(kSecRandomDefault, $0.count, $0.baseAddress!) }) == errSecSuccess else { return nil }
+        guard let data = CGDataProvider(data: bytes as CFData),
+              let image = CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: data, decode: nil, shouldInterpolate: false, intent: .defaultIntent) else { return nil }
+        return UIImage(cgImage: image)
     }
 
     @MainActor private var picture: UIImage {
@@ -63,7 +88,9 @@ struct FotospurenView: View {
         let home = URL(filePath: NSHomeDirectory()), folders = [home, SharedContainer.directory]
         let bait = SharedContainer.directory.appending(path: "fotospur-probe", directoryHint: .isDirectory)
         let start: [UInt8] = [0xFF, 0xD8, 0xFF, 0xE0, 0, 16, 0x4A, 0x46, 0x49, 0x46], jpeg = Data(start + [UInt8](repeating: 7, count: 90)), text = jpeg.base64EncodedString()
-        let baits = ["roh": jpeg, "mitten": Data("vorher".utf8) + jpeg, "text": Data("{\"a\":\"\(text)\"}".utf8), "maskiert": Data("{\"a\":\"\(text.replacing("/", with: "\\/"))\"}".utf8)]
+        let heic = Data([0, 0, 0, 24]) + Data("ftypheic".utf8) + Data(repeating: 7, count: 90)
+        let baits = ["roh": jpeg, "mitten": Data("vorher".utf8) + jpeg, "text": Data("{\"a\":\"\(text)\"}".utf8), "maskiert": Data("{\"a\":\"\(text.replacing("/", with: "\\/"))\"}".utf8),
+                     "heic": heic, "heic-text": Data("{\"a\":\"\(heic.base64EncodedString())\"}".utf8)]
         defer { try? FileManager.default.removeItem(at: bait) }
         do {
             try FileManager.default.createDirectory(at: bait, withIntermediateDirectories: true)
@@ -92,9 +119,11 @@ struct FotospurenView: View {
         return (found.sorted(), names)
     }
 
-    /// JPEG am Anfang der Datei, irgendwo darin oder als Base64, auch mit maskiertem Schrägstrich.
+    /// Fotos der iPhone-Kamera (HEIC) und JPEG, am Anfang der Datei, irgendwo darin oder als Base64, auch mit maskiertem Schrägstrich.
     private nonisolated static func holdsPicture(_ data: Data) -> Bool {
         if data.starts(with: [0xFF, 0xD8, 0xFF] as [UInt8]) || [0xE0, 0xE1, 0xDB].contains(where: { data.range(of: Data([0xFF, 0xD8, 0xFF, $0])) != nil }) { return true }
+        // „ftyp“ mit der Bildart, in Base64 steht davor die Länge.
+        for mark in ["ftypheic", "ftypheix", "ftypmif1", "Z0eXBoZWl", "Z0eXBtaWYx"] where data.range(of: Data(mark.utf8)) != nil { return true }
         let letters = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/\\=".utf8)
         for mark in ["/9j/", "/9j\\/"].map({ Data($0.utf8) }) {
             var rest = data.startIndex..<data.endIndex

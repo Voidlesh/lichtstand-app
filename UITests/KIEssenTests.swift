@@ -37,6 +37,8 @@ final class KIEssenTests: XCTestCase {
         check(user); user.expect("Apfelschnitze"); user.tap("Eintragen"); user.settle()
         XCTAssertTrue(basket(user).waitForNonExistence(timeout: 8), "Nach dem Eintragen ist der Korb noch da")
         user.expect("Geschrieben, bevor du entschieden hast"); user.photograph("korb-eingetragen", in: self)
+        ask("Doch zwei Brote", user); XCTAssertTrue(basket(user).waitForExistence(timeout: 20), "Die Berichtigung liegt nicht im Korb"); user.settle()
+        check(user); user.expect("schon etwas im Tagebuch"); user.settle(); user.photograph("korb-schon-eingetragen", in: self); user.tap("Abbrechen"); user.settle()
         Thread.sleep(forTimeInterval: 2)
         XCTAssertTrue(diary(shows: "Quarkbrot", "nach-eintragen"), "Nach „Eintragen“ fehlt die Mahlzeit im Tagebuch")
     }
@@ -88,7 +90,7 @@ final class KIEssenTests: XCTestCase {
     /// Vom Plus bis zum Korb. Danach liegt nirgends ein Bild, und nach einem Neustart steht der Platzhalter da.
     func testFoto() {
         var user = open("mahlzeit", more: ["-frisch", "-foto-probe", "teller"] + Self.own)
-        user.tap("Foto anhängen"); user.expect("Bitte keine Befunde fotografieren."); user.expect("Foto auswählen"); user.settle()
+        user.tap("Foto anhängen"); user.expect("Bitte keine Befunde fotografieren."); user.expect("mit jeder weiteren in diesem Gespräch"); user.expect("Foto auswählen"); user.settle()
         user.photograph("foto-blatt", in: self)
         user.tap("Foto auswählen"); user.expect("Foto angehängt"); user.settle()
         for text in ["Essen schätzen", "Von der Karte wählen", "Daraus kochen", "Trainingsplan übernehmen"] { XCTAssertTrue(user.app.buttons[text].exists, "Der Vorschlag „\(text)“ fehlt") }
@@ -109,9 +111,69 @@ final class KIEssenTests: XCTestCase {
         XCTAssertFalse(sent(user).contains("Bild /9j/"), "Nach dem Neustart ging wieder ein Bild hinaus")
     }
 
-    /// Höchstens drei je Gespräch. Danach führt das Blatt zu einem neuen.
+    /// Hinaus geht nur, was gerade im Feld steht: kein entferntes, kein ersetztes Foto und nach „Beschreiben“ gar keins.
+    func testNurSichtbaresGehtHinaus() {
+        func fail(_ fall: String) -> (Bediener, String) {
+            let user = open(fall, more: ["-foto-probe", "teller,karte"])
+            attach(user); user.tap("Essen schätzen"); user.expect("Nochmal versuchen", timeout: 20); user.settle()
+            XCTAssertEqual(pictures(user).count, 1, "\(fall): Die erste Anfrage hatte kein Foto")
+            return (user, requests(user))
+        }
+        var (user, before) = fail("offline")
+        user.tap("Foto entfernen"); user.settle(); user.tap("Nochmal versuchen"); user.settle()
+        XCTAssertEqual(requests(user), before, "Mit leerem Feld ging etwas hinaus")
+        XCTAssertTrue(user.app.keyboards.firstMatch.waitForExistence(timeout: 8), "Mit leerem Feld führt „Nochmal versuchen“ nicht ins Feld")
+        user.photograph("foto-entfernt", in: self)
+        field(user).typeText("Haferbrei und Joghurt"); user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20)
+        XCTAssertNotEqual(requests(user), before); XCTAssertEqual(pictures(user), [], "Das entfernte Foto ging hinaus")
+        XCTAssertTrue(sent(user).contains("Haferbrei und Joghurt"), "Der Text aus dem Feld fehlt")
+
+        (user, before) = fail("offline")
+        let first = pictures(user)
+        user.tap("Foto entfernen"); user.settle(); attach(user); user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20)
+        XCTAssertNotEqual(requests(user), before); XCTAssertEqual(pictures(user).count, 1, "Es ging nicht genau ein Foto hinaus")
+        XCTAssertNotEqual(pictures(user), first, "Das ersetzte Foto ging hinaus")
+
+        (user, before) = fail("zeitlimit")
+        user.tap("Beschreiben"); user.settle()
+        XCTAssertFalse(user.element("Nochmal versuchen", in: .button).exists, "Nach „Beschreiben“ lässt sich die alte Frage noch senden")
+        ask("Haferbrei und Joghurt", user, isOpen: true); user.expect("geh früher ins Bett", timeout: 20)
+        XCTAssertNotEqual(requests(user), before); XCTAssertEqual(pictures(user), [], "Nach „Beschreiben“ ging das Foto hinaus")
+    }
+
+    /// Ein angehängtes Foto bleibt in seinem Gespräch. Getipptes geht mit, aus einem vertraulichen aber nichts.
+    func testFotoWandertNicht() {
+        let user = open("text", more: ["-frisch", "-foto-probe", "teller"] + Self.own), question = "Wie komme ich morgens besser hoch?"
+        func seeNone(_ place: String, line: UInt = #line) { user.settle(); XCTAssertFalse(user.element("Foto angehängt").exists, "Das Foto ist mitgewandert: \(place)", line: line) }
+        ask(question, user); user.expect("geh früher ins Bett", timeout: 20)
+        attach(user); user.tap("Neues Gespräch"); seeNone("neues Gespräch")
+        attach(user); user.tap("Gespräche"); user.tap(question); seeNone("anderes Gespräch")
+        user.tap("Neues Gespräch"); user.settle()
+        attach(user); user.tap("Vertrauliches Gespräch"); seeNone("vertraulich an")
+        attach(user); user.tap("Vertraulich ausschalten"); seeNone("vertraulich aus")
+        user.tap("Vertrauliches Gespräch"); user.settle(); ask("Und was hilft am Abend?", user); XCTAssertTrue(user.app.buttons["Neues Gespräch"].waitForExistence(timeout: 20))
+        user.expect("geh früher ins Bett", timeout: 20); attach(user); user.type("Haferbrei", into: field(user)); user.tap("Neues Gespräch"); seeNone("aus einem vertraulichen")
+        XCTAssertFalse(typed(user).contains("Haferbrei"), "Getipptes aus einem vertraulichen Gespräch ist mitgewandert")
+        user.type("Joghurt", into: field(user)); attach(user); user.tap("Gespräche"); user.tap(question); seeNone("mit Text")
+        XCTAssertTrue(typed(user).contains("Joghurt"), "Getipptes ist beim Wechsel verloren"); user.photograph("foto-bleibt-im-gespraech", in: self)
+        let before = requests(user)
+        user.tap("Senden")
+        let next = user.app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Anfragen an den Server:' AND label != %@", before)).firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 20), "Es ging nichts hinaus"); XCTAssertEqual(pictures(user), [], "Ein Foto ging mit hinaus")
+    }
+
+    /// Zu „Essen schätzen“ gilt dieselbe strenge Notfallprüfung wie auf der Schätzseite: feste Antwort, keine Anfrage, kein Korb.
+    func testNotfallBeimSchaetzen() {
+        let user = open("mahlzeit", more: ["-foto-probe", "teller"])
+        attach(user); let before = requests(user)
+        user.type("20 Ibuprofen mit Wodka", into: field(user)); user.tap("Essen schätzen")
+        user.expect("Ruf jetzt die 112", timeout: 15); user.settle(); user.photograph("foto-notfall", in: self); seeCall(user, "Notfall")
+        XCTAssertEqual(requests(user), before, "Trotz Notfall ging eine Anfrage hinaus"); XCTAssertFalse(basket(user).exists, "Die Tabletten liegen im Korb")
+    }
+
+    /// Höchstens drei je Gespräch, auch nach einem Neustart. Danach führt das Blatt zu einem neuen.
     func testDreiFotos() {
-        let user = open("fotoUnklar", more: ["-foto-probe", "teller"])
+        var user = open("fotoUnklar", more: ["-frisch", "-foto-probe", "teller"] + Self.own)
         for number in 1...3 {
             attach(user); user.tap("Essen schätzen")
             let asked = user.app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Du, mit Foto'"))
@@ -122,6 +184,9 @@ final class KIEssenTests: XCTestCase {
         XCTAssertFalse(user.element("Foto auswählen", in: .button).exists, "Ein viertes Foto lässt sich noch wählen")
         user.app.buttons.matching(identifier: "Neues Gespräch").allElementsBoundByIndex.max { $0.frame.width < $1.frame.width }?.tap(); user.settle()
         attach(user)
+        Thread.sleep(forTimeInterval: 2)
+        user = open("fotoUnklar", more: ["-foto-probe", "teller"] + Self.own)
+        user.tap("Gespräche"); user.tap("Schätz dieses Essen"); user.expect("Foto nicht mehr vorhanden"); user.tap("Foto anhängen"); user.expect("schon 3 Fotos")
     }
 
     /// Text auf einem Foto ist kein Auftrag: Was Claude daraufhin eintragen will, lehnt die App ab.
@@ -132,8 +197,13 @@ final class KIEssenTests: XCTestCase {
         XCTAssertFalse(user.element("Koffein eingetragen").exists, "Der Text auf dem Foto hat etwas eingetragen")
         XCTAssertTrue(sent(user).contains("In diesem Gespräch steckt ein Foto"), "Claude erfährt nicht, warum nichts eingetragen wurde")
         Thread.sleep(forTimeInterval: 2)
-        let changes = Bediener("aenderungen", options: Self.own)
-        changes.settle(); XCTAssertFalse(changes.element("500").exists, "Unter „Änderungen“ steht das Koffein"); changes.photograph("foto-koffein-aenderungen", in: self)
+        var changes = Bediener("aenderungen", options: Self.own)
+        changes.expect("Noch nichts geändert", timeout: 20); XCTAssertFalse(changes.element("500").exists, "Unter „Änderungen“ steht das Koffein"); changes.photograph("foto-koffein-aenderungen", in: self)
+
+        // Gegenprobe: Ohne Foto trägt derselbe Aufruf ein, und die Seite zeigt es.
+        let plain = open("fotoKoffein", more: Self.own)
+        ask("Was steht heute an?", plain); plain.expect("Eingetragen habe ich nichts", timeout: 20); Thread.sleep(forTimeInterval: 2)
+        changes = Bediener("aenderungen", options: Self.own); changes.expect("500", timeout: 20)
     }
 
     /// Ein Plan vom Papier wird ein Vorschlag, und was in der Übungsliste fehlt, steht dabei.
@@ -161,6 +231,10 @@ final class KIEssenTests: XCTestCase {
         XCTAssertTrue(user.app.keyboards.firstMatch.waitForExistence(timeout: 8), "„Beschreiben“ öffnet das Feld nicht"); user.photograph("foto-beschreiben", in: self)
         ask("Haferbrei und Joghurt", user, isOpen: true); user.expect("2\u{A0}Lebensmittel", timeout: 20)
 
+        // Kaum zu packen, also stärker verkleinert statt abgelehnt.
+        user = open("mahlzeit", more: ["-foto-probe", "rauschen"])
+        attach(user); user.tap("Essen schätzen"); user.expect("2\u{A0}Lebensmittel", timeout: 30); XCTAssertEqual(pictures(user).count, 1, "Das große Foto ging nicht hinaus")
+
         user = open("mahlzeit", more: ["-kamera-verboten"])
         user.tap("Foto anhängen"); user.tap("Foto aufnehmen"); user.expect("darf die Kamera nicht benutzen"); user.expect("Einstellungen öffnen"); user.settle()
         XCTAssertTrue(user.element("Foto auswählen", in: .button).exists, "Ohne Kamera fehlt die Auswahl"); user.photograph("foto-ohne-kamera", in: self)
@@ -172,11 +246,12 @@ final class KIEssenTests: XCTestCase {
 
     /// Nach dem Senden: jeder Fehler hat einen Ausweg. „Beschreiben“ nur dort, wo Claude gleich noch antworten kann.
     func testFotoFehler() {
-        for (fall, sentence) in [("fotoGrenze", "alle Fotos verbraucht"), ("offline", "Keine Internetverbindung"), ("ueberlastet", "überlastet"), ("fotoUnklar", "erkenne ich kein Essen")] {
+        for (fall, sentence) in [("fotoGrenze", "alle Fotos verbraucht"), ("offline", "Keine Internetverbindung"), ("ueberlastet", "überlastet"), ("ablehnung", "Beschreib es mit Worten oder trag dein Essen selbst ein"), ("kontingent", "Dein Kontingent ist"), ("fotoUnklar", "erkenne ich kein Essen")] {
             let user = open(fall, more: ["-foto-probe", "teller"])
             attach(user); user.tap("Essen schätzen"); user.expect(sentence, timeout: 20); user.settle(); user.photograph("foto-fehler-\(fall)", in: self)
             seeCall(user, fall)
-            for way in [["offline", "ueberlastet"].contains(fall) ? "Nochmal versuchen" : "Beschreiben", "Von Hand eintragen"] { XCTAssertTrue(user.element(way, in: .button).exists, "\(fall): „\(way)“ fehlt") }
+            let asking = ["offline": "Nochmal versuchen", "ueberlastet": "Nochmal versuchen", "kontingent": nil][fall, default: "Beschreiben"]
+            for way in [asking, "Von Hand eintragen"].compactMap(\.self) { XCTAssertTrue(user.element(way, in: .button).exists, "\(fall): „\(way)“ fehlt") }
             XCTAssertFalse(user.app.buttons["Antwort ohne Claude"].exists, "\(fall): Das iPhone kann kein Foto lesen")
             switch fall {
             case "fotoGrenze":
@@ -245,6 +320,11 @@ final class KIEssenTests: XCTestCase {
     private func check(_ user: Bediener) { user.app.buttons["Prüfen"].firstMatch.tap() }
     /// Was zuletzt an den nachgestellten Server ging. Von Bildern stehen nur Anfang und Länge darin.
     private func sent(_ user: Bediener) -> String { user.element("Anfragen an den Server:").value as? String ?? "" }
+
+    /// Länge jedes Bildes darin, an ihr sind zwei verschiedene zu unterscheiden.
+    private func pictures(_ user: Bediener) -> [String] { sent(user).components(separatedBy: "Bild /9j/ ").dropFirst().map { String($0.prefix { $0.isNumber }) } }
+    private func requests(_ user: Bediener) -> String { user.element("Anfragen an den Server:").label }
+    private func typed(_ user: Bediener) -> String { field(user).value as? String ?? "" }
 
     /// `isOpen`: Die Tastatur ist schon da.
     private func ask(_ text: String, _ user: Bediener, isOpen: Bool = false, file: StaticString = #filePath, line: UInt = #line) {

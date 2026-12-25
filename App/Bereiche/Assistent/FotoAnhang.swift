@@ -103,8 +103,8 @@ struct FotoBlatt: View {
 
     @ViewBuilder private var picker: some View {
         #if DEBUG
-        if let sample = Probefoto.current {
-            Button { take(sample.photo) } label: { row("Foto auswählen", "photo.fill") }.buttonStyle(.plain)
+        if Probefoto.isOn {
+            Button { take(Probefoto.next()?.photo) } label: { row("Foto auswählen", "photo.fill") }.buttonStyle(.plain)
         } else { systemPicker }
         #else
         systemPicker
