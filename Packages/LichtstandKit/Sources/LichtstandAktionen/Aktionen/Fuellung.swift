@@ -88,6 +88,7 @@ public extension ChatFacts {
         self.init(ageYears: own.profile.age().map { Int($0) }, sex: sex, page: page, valuesFrom: valuesFrom, gap: gap)
         let isOn = usesMemory && own.settings.usesMemory
         memories = isOn ? own.memories.shareable : []; remembers = isOn && !isConfidential
+        self.isConfidential = isConfidential
         let typed = Memory.tidied(String(own.settings.toneWish.prefix(Persona.longestWish)))
         wish = PrivateWords.hide(memory: typed) ? "" : typed
     }

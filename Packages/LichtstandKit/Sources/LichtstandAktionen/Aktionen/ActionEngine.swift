@@ -317,6 +317,13 @@ public enum ActionEngine {
         return result("\(memory.quoted) vergessen", [.memory(before: memory, after: nil)], proposal: "Gemerktes löschen", in: context)
     }
     static let memoryIsOff = ActionFailure.conflict(.init("In diesem Gespräch ist das Gedächtnis ausgeschaltet. Sag das kurz, wenn die Person darum gebeten hat.", user: "Das Gedächtnis ist ausgeschaltet."))
+    /// In vertraulichen Gesprächen kann das Gedächtnis eingeschaltet sein, benutzt wird es dort trotzdem nicht zum Ändern.
+    static func memoryIsClosed(_ id: String) -> ActionFailure {
+        id == "forget"
+            ? .conflict(.init("Dieses Gespräch ist vertraulich, hier löscht die App nichts Gemerktes. Sag der Person, dass sie das in den Einstellungen unter „Was ich mir merke“ selbst löschen kann.",
+                              user: "In vertraulichen Gesprächen lösche ich nichts Gemerktes. Das geht in den Einstellungen unter „Was ich mir merke“."))
+            : .conflict(.init("Dieses Gespräch ist vertraulich, hier merkt sich die App nichts. Sag das kurz und behaupte nicht, es sei gemerkt.", user: "In vertraulichen Gesprächen merke ich mir nichts."))
+    }
 
     // MARK: Rückgängig
 

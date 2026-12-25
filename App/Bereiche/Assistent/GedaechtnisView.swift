@@ -162,6 +162,7 @@ struct GedaechtnisImport: View {
     @Environment(AppRouter.self) private var router
     @State private var text: String
     @State private var showsAll = false
+    @FocusState private var isTyping: Bool
 
     init(text: String = "") { _text = State(initialValue: text) }
 
@@ -176,8 +177,8 @@ struct GedaechtnisImport: View {
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             } else {
                 Section {
-                    TextField(leise: "Text hier einfügen", text: $text, axis: .vertical).lineLimit(6...12).accessibilityLabel("Text aus einer anderen KI")
-                } header: { Text("Was weiß die andere KI über dich?") } footer: { Text(note(found)) }
+                    TextField(leise: "Text hier einfügen", text: $text, axis: .vertical).lineLimit(6...12).focused($isTyping).accessibilityLabel("Text aus einer anderen KI")
+                } header: { Text("Was weiß die andere KI über dich?") } footer: { Text.tidy(note(found)) }
                 .listRowBackground(Theme.card)
                 if !found.kept.isEmpty { sent(found) }
                 Section {
@@ -188,6 +189,10 @@ struct GedaechtnisImport: View {
         }
         .unterLeisteAusblenden().lichtForm().ohneSilbentrennung().umbruchwache()
         .navigationTitle("Text einfügen").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Die Eingabetaste macht hier einen Absatz, und auf dem kleinen iPhone verdeckt die Tastatur „Vorschläge holen“.
+            ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Fertig") { isTyping = false }.fontWeight(.semibold) }
+        }
     }
 
     /// Genau der Text, der hinausgeht. Eine Wortliste findet nie alles, deshalb liest der Mensch ihn vorher.

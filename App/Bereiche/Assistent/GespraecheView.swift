@@ -71,9 +71,11 @@ struct GespraecheView: View {
         let count = model.data.talks.unreadable
         if count > 0, typed.isEmpty {
             Section {
-                Label { Text.tidy(count == 1 ? "1 Gespräch kann diese Fassung der App nicht lesen. Es bleibt gespeichert." : "\(count) Gespräche kann diese Fassung der App nicht lesen. Sie bleiben gespeichert.") }
-                    icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
-                    .foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention).accessibilityHidden(true)
+                    Text.tidy(count == 1 ? "1 Gespräch kann diese Fassung der App nicht lesen. Es bleibt gespeichert." : "\(count) Gespräche kann diese Fassung der App nicht lesen. Sie bleiben gespeichert.")
+                        .foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                }
                 Button { asksToDeleteUnreadable = true } label: { FarbLabel("Nicht lesbare löschen", "trash.fill", Theme.alert) }.formularZeile()
                     .confirmationDialog(count == 1 ? "Nicht lesbares Gespräch löschen?" : "Nicht lesbare Gespräche löschen?", isPresented: $asksToDeleteUnreadable, titleVisibility: .visible) {
                         Button("Löschen", role: .destructive) { Gespraeche.shared.deleteUnreadable(model) }

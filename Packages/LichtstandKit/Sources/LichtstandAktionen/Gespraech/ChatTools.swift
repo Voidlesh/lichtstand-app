@@ -99,17 +99,22 @@ struct ChatTools {
         guard !Task.isCancelled else { return Self.aborted(call) }
         // Die Person sieht es auch dann, wenn das Modell trotzdem „Gemerkt“ behauptet.
         if ["remember", "forget"].contains(call.name), !host.chatFacts.remembers {
-            let failure = ActionEngine.memoryIsOff
-            return Result(reply: OutgoingReply(failure.reply, isError: true).block(for: call), shown: .read(ReadActivity(refused: call, call.name == "remember" ? "Nicht gemerkt" : "Nicht ausgeführt", failure.userText)))
+            let failure = host.chatFacts.isConfidential ? ActionEngine.memoryIsClosed(call.name) : ActionEngine.memoryIsOff
+            return Self.refused(call, failure, failure.userText)
         }
         switch await runner.run(call.name, call.input, from: .assistant, callID: Stable.id(host.chatID, call.id), asksFirst: asksFirst) {
         case .done(let record): return Result(reply: Self.reply(record, call), shown: .change(record.id), change: record, known: known(record.reply))
         case .waiting(let record): return Result(reply: Self.reply(record, call), shown: .change(record.id), known: known(record.reply))
-        case .failed(let text, .refused(let reply, _)): return Result(reply: OutgoingReply(reply).block(for: call), shown: .read(ReadActivity(refused: call, "Nicht gemerkt", text)), known: known(reply))
-        case .failed(_, let failure):
-            return Result(reply: OutgoingReply(failure.reply, isError: true).block(for: call), shown: nil)
-        case .changedSince: return Result(reply: OutgoingReply(ActionFailure.notSaved.reply, isError: true).block(for: call), shown: nil)
+        case .failed(let text, .refused(let reply, _)): return Result(reply: OutgoingReply(reply).block(for: call), shown: .read(ReadActivity(refused: call, text)), known: known(reply))
+        case .failed(let text, let failure): return Self.refused(call, failure, text)
+        case .changedSince: return Self.refused(call, .notSaved, ActionFailure.notSaved.userText)
         }
+    }
+
+    /// Was die App ablehnt, sieht die Person, auch wenn das Modell es verschweigt. Falsche Angaben sind kein Nein der App: Das Modell berichtigt sie meist gleich selbst.
+    private static func refused(_ call: ToolCall, _ failure: ActionFailure, _ text: String) -> Result {
+        let isMistake = switch failure { case .unknown, .invalid, .notFound, .broken: true; case .notShared, .conflict, .tooOld, .refused, .notSaved: false }
+        return Result(reply: OutgoingReply(failure.reply, isError: true).block(for: call), shown: isMistake ? nil : .read(ReadActivity(refused: call, text)))
     }
 }
 
@@ -128,9 +133,28 @@ extension ReadActivity {
         self.init(actionID: call.name, title: title, lines: [Line(title: nil, text: failure.userText)], isFailed: true)
     }
 
-    /// Die Person soll sehen, dass etwas nicht ging, auch wenn das Modell es verschweigt.
-    init(refused call: ToolCall, _ title: String, _ reason: String) {
-        self.init(actionID: call.name, title: title, lines: [Line(title: nil, text: reason)], isFailed: true)
+    init(refused call: ToolCall, _ reason: String) {
+        self.init(actionID: call.name, title: Self.refusal(call.name) ?? "Nicht ausgeführt", lines: [Line(title: nil, text: reason)], isFailed: true)
+    }
+
+    /// Eine abgelehnte Änderung. Ihr Grund steht im Gespräch offen da, nicht erst nach dem Aufklappen.
+    public var isRefusal: Bool { isFailed && ActionCatalog.find(actionID)?.kind == .write }
+
+    /// Nennt die Sache, um die es ging. Ein Test prüft, dass keine Aktion fehlt.
+    static func refusal(_ id: String) -> String? {
+        switch id {
+        case "log_drink": "Getränk nicht eingetragen"
+        case "log_meal": "Mahlzeit nicht eingetragen"
+        case "set_journal_entry": "Journal-Eintrag nicht gesetzt"
+        case "log_workout": "Training nicht eingetragen"
+        case "save_routine": "Routine nicht gesichert"
+        case "create_plan": "Trainingsplan nicht angelegt"
+        case "change_plan", "set_plan_status": "Trainingsplan nicht geändert"
+        case "undo_change": "Änderung nicht zurückgenommen"
+        case "remember": "Nicht gemerkt"
+        case "forget": "Gemerktes nicht gelöscht"
+        default: nil
+        }
     }
 
     private static func subject(_ call: ToolCall) -> String {
