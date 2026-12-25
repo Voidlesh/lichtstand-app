@@ -50,7 +50,7 @@ public struct PageTitle: View {
     let title: String, subtitle: String?, alignment: HorizontalAlignment
     public init(_ title: String, subtitle: String? = nil, alignment: HorizontalAlignment = .leading) { self.title = title; self.subtitle = subtitle; self.alignment = alignment }
     public var body: some View {
-        VStack(alignment: alignment, spacing: 2) {
+        VStack(alignment: alignment, spacing: alignment == .center ? Theme.Space.s : 2) {
             Text(title).scaledTitle().foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             if let subtitle { Text(subtitle).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft) }
         }
