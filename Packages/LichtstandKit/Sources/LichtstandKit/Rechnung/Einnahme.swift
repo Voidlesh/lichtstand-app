@@ -311,7 +311,7 @@ struct Intake {
     }
 
     /// Buchstaben, die fehlen, zu viel, vertauscht oder falsch sind. Über `limit` hinaus zählt es nicht weiter.
-    private static func distance(_ a: String, _ b: String, limit: Int) -> Int {
+    static func distance(_ a: String, _ b: String, limit: Int) -> Int {
         let a = Array(a), b = Array(b)
         guard abs(a.count - b.count) <= limit else { return limit + 1 }
         var older: [Int] = [], last = Array(0...b.count)

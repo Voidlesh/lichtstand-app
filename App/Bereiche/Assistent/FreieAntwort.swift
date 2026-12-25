@@ -1,4 +1,5 @@
 import Foundation
+import LichtstandAktionen
 import LichtstandKit
 import LichtstandUI
 
@@ -17,9 +18,17 @@ enum RegelFrage {
 
 /// Frei getippte Fragen und Rückfragen zu Hinweisen. Welche Themen gemeint sind, entscheidet `QuestionTopic`.
 extension RegelCoach {
-    /// Vorrang-Prüfung vor jeder Antwort. Bekommt nur den Text und „an oder aus“, nie das Datenmodell.
-    static func route(_ question: String, model: AppModel, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
-        QuestionTopic.route(typed(question, model: model), calendarOn: model.data.settings.cycle.isOn, app: app, coach: coach)
+    /// Vorrang-Prüfung vor jeder Antwort. Bekommt nur die Frage und „an oder aus“, nie das Datenmodell.
+    static func route(_ question: CoachQuestion, model: AppModel, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
+        QuestionTopic.route(typed(question.text, model: model), meal: question.meal, isCleared: question.isCleared, isImport: question.isImport, calendarOn: model.data.settings.cycle.isOn, app: app, coach: coach)
+    }
+
+    /// Dieselbe Prüfung für die Beschreibung auf der Schätzseite.
+    static func mealPriority(_ text: String, isCleared: Bool, model: AppModel) -> Priority? { QuestionTopic.mealPriority(text, isCleared: isCleared, calendarOn: model.data.settings.cycle.isOn) }
+
+    /// Eine Beschreibung mit Laborwort oder -wert. Im Gespräch und auf der Schätzseite gleich, darunter steht „Trotzdem schätzen“.
+    static func held(_ coach: AppSettings.CoachProvider) -> String {
+        coach == .claude ? "Das klingt nach einem Laborwert und bleibt deshalb auf dem iPhone." : "Das klingt nach einem Laborwert und geht deshalb an kein Sprachmodell."
     }
 
     /// Thema und Tag einer Frage, ohne Werte zu nennen.
@@ -56,6 +65,8 @@ extension RegelCoach {
         case .symptoms: RegelAntwort(text: symptoms)
         case .period: RegelAntwort(text: PeriodQuestion.answer)
         case .report: RegelAntwort(text: "Werte aus Blutbefunden bekomme ich nicht und deute sie nicht. Dafür gibt es unter Biologie die Seite Laborwerte. Was Werte für dich bedeuten, sagt dir deine Arztpraxis. Bei starken Beschwerden ruf die 112.")
+        // Nur auf der Schätzseite. Im Gespräch antwortet der feste Assistent zum Thema.
+        case .reading: RegelAntwort(text: "Werte zu Blutzucker und Blutdruck gehen an keine KI, und ich deute sie nicht. Lass sie aus der Beschreibung weg, dann schätze ich dein Essen. Was Werte für dich bedeuten, sagt dir deine Arztpraxis. Bei starken Beschwerden ruf die 112.")
         }
     }
 

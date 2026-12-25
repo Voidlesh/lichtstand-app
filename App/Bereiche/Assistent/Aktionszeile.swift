@@ -52,8 +52,10 @@ struct Aktionszeile: View {
                 }
                 if let state = record.stateText { Text(state).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
                 if let note = record.note {
-                    Label { Text(note).foregroundStyle(Theme.textSoft) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
-                        .font(.footnote).padding(.top, 2)
+                    Label { Text(note).foregroundStyle(Theme.textSoft) } icon: {
+                        Image(systemName: record.isReplaced ? "arrow.triangle.2.circlepath" : "exclamationmark.triangle.fill").foregroundStyle(record.isReplaced ? Theme.textFaint : Theme.attention)
+                    }
+                    .font(.footnote).padding(.top, 2)
                 }
             }
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
@@ -209,7 +211,7 @@ extension ChangeRecord {
         switch state {
         case .applied, .waiting: nil
         case .running: "Wird ausgeführt"
-        case .declined: outside?.reason == "not_allowed" ? "Nicht ausgeführt. \(authorName) darf das nicht mehr." : "Verworfen"
+        case .declined: outside?.reason == "not_allowed" ? "Nicht ausgeführt. \(authorName) darf das nicht mehr." : isReplaced ? nil : "Verworfen"
         case .withdrawn: "Gilt nicht mehr"
         case .undone: "Zurückgenommen"
         case .failed: "Nicht ausgeführt"

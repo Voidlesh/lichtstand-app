@@ -6,6 +6,8 @@ import LichtstandKit
 public protocol ChatHost: AnyObject {
     /// Kennung des Gesprächs. Daraus und aus der Kennung des Aufrufs entsteht die der Änderung, ein Aufruf wirkt also nie zweimal.
     var chatID: UUID { get }
+    /// Dann hinterlässt auch der Korb nichts.
+    var isConfidential: Bool { get }
     var chatFacts: ChatFacts { get }
     /// Die Werte von jetzt. Wartet, bis eine laufende Berechnung fertig ist.
     func readContext() async throws -> ReadContext
@@ -62,7 +64,7 @@ public extension ChangeRecord {
 
 public extension ChatReply {
     /// Warum ein Text nicht mehr zu dem passt, was davor steht.
-    enum Outdated: Sendable { case undone, undoneByAssistant, decided }
+    enum Outdated: Sendable { case undone, undoneByAssistant, decided, replaced }
 
     /// `index`: Stelle des Textes in der Antwort. Hat das Modell seinen Eintrag schon vor dem Text selbst zurückgenommen, ist der Text auf dem neuesten Stand.
     static func outdated(_ parts: [Part], at index: Int, changes: [ChangeRecord]) -> Outdated? {
@@ -74,7 +76,8 @@ public extension ChatReply {
             guard let undo, undo.isByUser != true else { return .undone }
             if !ids.contains(undo.id) { isByAssistant = true }
         }
-        if before.contains(where: { $0.isProposal && $0.state != .waiting }) { return .decided }
+        if before.contains(where: { $0.isProposal && $0.state != .waiting && !$0.isReplaced }) { return .decided }
+        if before.contains(where: \.isReplaced) { return .replaced }
         return isByAssistant ? .undoneByAssistant : nil
     }
 }
@@ -102,6 +105,8 @@ public final class ChatEngine {
     private var isOpen = false
     /// Kennung der Frage, die `retry` fortsetzt.
     public var openQuestion: UUID? { unsent.map(\.id) ?? log.question }
+    /// Fotos, die in diesem Gespräch stecken. Eine gescheiterte Frage zählt nicht, die nächste ersetzt sie. `isAnswering`: Sie läuft noch, dann zählt sie mit.
+    public func photos(isAnswering: Bool) -> Int { log.photos + (isAnswering && unsent.map { $0.question.photo != nil } ?? log.hasOpenPhoto ? 1 : 0) }
     public private(set) var quota: Quota?
 
     /// `persona` gilt für das ganze Gespräch, `record` führt ein gespeichertes weiter.
@@ -142,6 +147,12 @@ public final class ChatEngine {
     /// Erst die Werte von jetzt, dann die Anfrage. Ohne Werte geht nichts hinaus: Claude hielte alles für nicht eingetragen.
     private func answer(_ model: AssistantModel, _ onChange: (ChatReply) -> Void) async -> ChatReply {
         let state: ChatReply.State
+        // Die Oberfläche bietet ein viertes Foto gar nicht erst an. Hier gilt es auf jedem Weg, auch bei einem neuen Versuch.
+        if let next = unsent, next.question.photo != nil, log.photos >= CoachQuestion.mostPhotos {
+            let reply = ChatReply(parts: [], state: .failed(ServerProblem(.photosFull), isTorn: false))
+            onChange(reply)
+            return reply
+        }
         switch await host.freshValues(within: patience) {
         case .ready(let context):
             if let next = unsent { log.ask(next.question, id: next.id, facts: host.chatFacts, in: context) } else { log.renew(facts: host.chatFacts, in: context) }
@@ -209,7 +220,7 @@ public final class ChatEngine {
                 rounds += 1
                 reply.state = .thinking; onChange(reply)
                 let before = reply.parts
-                let results = await tools.run(answer.calls, asksFirst: log.asksFirst) { soFar in
+                let results = await tools.run(answer.calls, asksFirst: log.asksFirst, after: before) { soFar in
                     var copy = log
                     copy.take(answer, results: soFar.map(\.reply), remembered: soFar.flatMap(\.memories))
                     interim = copy

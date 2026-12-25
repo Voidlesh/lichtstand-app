@@ -13,10 +13,10 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case wrongNumber = "wrong_number", usedTwice = "used_twice", codeExpired = "code_expired", requestExpired = "request_expired", denied
         case notReady = "not_ready", addressNotAllowed = "address_not_allowed", startedBefore = "started_before", changeClosed = "change_closed"
         // Auf dem iPhone festgestellt.
-        case offline, notLoaded, interrupted, noConsent, inviteInvalid, tooManyTries, notSaved, refused, schemaFailed, cut, empty, tooManySteps, unusable, memoryChanged
+        case offline, notLoaded, interrupted, noConsent, inviteInvalid, tooManyTries, notSaved, refused, schemaFailed, cut, empty, tooManySteps, unusable, memoryChanged, photosFull
     }
     /// Was die App als Knopf anbietet, das Wichtigste zuerst.
-    public enum Remedy: Sendable, Equatable { case retry, newChat, withoutClaude, signIn, settings }
+    public enum Remedy: Sendable, Equatable { case retry, newChat, withoutClaude, signIn, settings, describe, byHand }
 
     public let code: Code
     /// Nur bei `quotaUsed`.
@@ -33,10 +33,11 @@ public struct ServerProblem: Error, Equatable, Sendable {
 
     public var remedies: [Remedy] { remedies(hasEffect: false) }
     /// `hasEffect`: Dieselbe Antwort hat schon etwas eingetragen oder vorgeschlagen. Reißt sie dann ab, soll nur Claude weitermachen.
-    public func remedies(hasEffect: Bool) -> [Remedy] {
-        switch code {
+    /// `hasPhoto`: An der Frage hing ein Foto. Das versteht nur Claude, also bleibt, das Essen zu beschreiben oder selbst einzutragen.
+    public func remedies(hasEffect: Bool, hasPhoto: Bool = false) -> [Remedy] {
+        let known: [Remedy] = switch code {
         case .interrupted where hasEffect: [.retry]
-        case .invalidRequest, .conversationTooLong, .memoryChanged: [.newChat]
+        case .invalidRequest, .conversationTooLong, .memoryChanged, .photosFull: [.newChat]
         case .unauthorized: [.signIn, .withoutClaude]
         case .inviteInvalid: [.signIn]
         case .noConsent: [.settings, .withoutClaude]
@@ -45,14 +46,21 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .overloaded, .unavailable, .internal, .timeout, .empty, .offline, .interrupted: [.retry, .withoutClaude]
         case .busy, .notLoaded, .notSaved, .unusable, .revisionChanged: [.retry]
         case .syncOff, .mcpOff: [.retry]
-        case .photoLimit, .tooManySteps, .tooManyTries, .sharingStopped, .areaTooLarge, .notFound, .wrongNumber, .usedTwice, .codeExpired, .requestExpired, .denied, .notReady,
+        case .photoLimit: [.describe, .byHand]
+        case .tooManySteps, .tooManyTries, .sharingStopped, .areaTooLarge, .notFound, .wrongNumber, .usedTwice, .codeExpired, .requestExpired, .denied, .notReady,
              .addressNotAllowed, .startedBefore, .changeClosed: []
         }
+        guard hasPhoto, code != .photoLimit else { return known }
+        // Beschreiben hilft nur, wo Claude gleich noch antworten kann.
+        let canAsk = [.refused, .schemaFailed, .cut, .tooManySteps, .empty, .timeout, .interrupted, .photosFull].contains(code) && !hasEffect
+        return known.filter { $0 != .withoutClaude } + (canAsk ? [.describe] : []) + (hasEffect || code == .busy || code == .notLoaded || code == .inviteInvalid ? [] : [.byHand])
     }
 
     /// Ein bis drei kurze Sätze: was los ist und was hilft. `hasEntry`: Dieselbe Antwort hat vorher schon etwas eingetragen.
-    public func text(calendar: Calendar = .current, hasEntry: Bool = false) -> String {
-        switch code {
+    /// `hasEffect`, `hasPhoto`: wie bei `remedies`. Der Text nennt nur Wege, für die es dort einen Knopf gibt.
+    public func text(calendar: Calendar = .current, hasEntry: Bool = false, hasEffect: Bool = false, hasPhoto: Bool = false) -> String {
+        if hasPhoto, let text = photoText(hasEffect: hasEffect || hasEntry) { return text }
+        return switch code {
         case .invalidRequest: "Dieses Gespräch lässt sich nicht fortsetzen. Beginne ein neues."
         case .unauthorized: "Deine Anmeldung ist abgelaufen. Mit einem neuen Einladungscode geht es weiter."
         case .blocked: "Dein Zugang ist gesperrt. Melde dich bei der Person, die dir den Code gegeben hat."
@@ -91,6 +99,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .startedBefore: "Die Verbindung war schon vor dem Code gestartet. Hol dir einen neuen Code und starte sie danach neu."
         case .changeClosed: "Dieser Vorschlag ist nicht mehr offen."
         case .memoryChanged: "Dieses Gespräch kennt Gemerktes, das du gelöscht, geändert oder ausgeschaltet hast. Davon geht nichts mehr an Claude. Beginne ein neues."
+        case .photosFull: "In diesem Gespräch stecken schon \(CoachQuestion.mostPhotos) Fotos, mehr gehen nicht. In einem neuen kannst du wieder eins anhängen."
         case .unusable: "Es kam keine brauchbare Schätzung zurück. Versuche es noch einmal."
         }
     }
@@ -108,6 +117,17 @@ public struct ServerProblem: Error, Equatable, Sendable {
     }
     /// Ein neuer Versuch in ein paar Sekunden kann helfen.
     var isPassing: Bool { [.unavailable, .internal, .timeout, .interrupted, .offline, .overloaded, .busy].contains(code) }
+
+    /// Mit Foto fehlt „Antwort ohne Claude“, dafür gibt es andere Knöpfe. `nil`: Der übliche Text passt.
+    private func photoText(hasEffect: Bool) -> String? {
+        switch code {
+        case .refused: hasEffect ? "Claude beantwortet diese Frage nicht. Frag bitte anders." : "Claude beantwortet diese Frage nicht. Beschreib es mit Worten oder trag dein Essen selbst ein."
+        case .cut: hasEffect ? nil : "Die Antwort wurde zu lang und bricht hier ab. Beschreib es mit Worten oder trag dein Essen selbst ein."
+        case .tooManySteps: hasEffect ? nil : "Dafür müsste Claude zu viel nachlesen. Beschreib genauer, was du brauchst."
+        case .aiOff, .budgetUsed: hasEffect ? "Claude macht gerade Pause. Später geht es weiter." : "Claude macht gerade Pause. Trag dein Essen solange selbst ein."
+        default: nil
+        }
+    }
 
     /// „Montag, 0 Uhr“, Zahl und „Uhr“ bleiben in einer Zeile.
     static func moment(_ date: Date, _ calendar: Calendar) -> String {

@@ -59,14 +59,15 @@ public final class ActionRunner {
     private unowned let host: any ActionHost
     /// Aktionen laufen nacheinander, sonst rechnete eine mit einem Stand, den die andere gerade ändert.
     private var last: Task<Void, Never>?
+    private var lastBasket: Basket?
 
     public init(host: any ActionHost) { self.host = host }
 
     // MARK: Aufrufen
 
     /// `callID`: Kennung des Aufrufs. Kommt derselbe Aufruf noch einmal, läuft er nicht erneut, sondern liefert den Stand von damals.
-    /// `asksFirst`: Auch was sonst gleich geschieht, wartet auf den Nutzer.
-    public func run(_ id: String, _ arguments: JSONValue, from source: ChangeRecord.Source, callID: UUID = UUID(), asksFirst: Bool = false) async -> Answer {
+    /// `asksFirst`: Auch was sonst gleich geschieht, wartet auf den Nutzer. `place`: Das Gespräch, in dessen Korb eine Mahlzeit kommt.
+    public func run(_ id: String, _ arguments: JSONValue, from source: ChangeRecord.Source, callID: UUID = UUID(), asksFirst: Bool = false, in place: ChatPlace? = nil) async -> Answer {
         await inOrder { [self] in
             if let earlier = change(callID) { return repeated(earlier, id, source) }
             var record = ChangeRecord(id: callID, date: host.clock, source: source, actionID: id, summary: "", state: .running, arguments: arguments)
@@ -83,8 +84,24 @@ public final class ActionRunner {
                 }
                 record.arguments = ActionEngine.dated(arguments, outcome, in: context)
                 record.state = .waiting; record.summary = outcome.proposal; record.reply = ActionEngine.waiting(outcome.reply)
-                put(record)
-                do { try await host.saveNow() } catch { discard(record.id, restoring: nil); return .failed(Self.unsaved(error), .notSaved) }
+                var replaced: [ChangeRecord] = []
+                if id == "log_meal", let place {
+                    record.chat = place.id; record.isConfidential = place.isConfidential ? true : nil
+                    replaced = baskets(in: place.id)
+                    let new = BasketMeal(outcome.edits, context.calendar)
+                    let others = replaced.map { (id: $0.id, meal: (try? plan($0).get()).flatMap { BasketMeal($0.edits, context.calendar) }) }
+                    if let failure = place.conflict(new, with: others) { return .failed(failure.userText, failure) }
+                    let now = record
+                    host.updateChanges { list in
+                        for (old, other) in zip(replaced, others) { list.put(old.replaced(bySameMeal: other.meal == new)) }
+                        list.put(now)
+                    }
+                } else { put(record) }
+                do { try await host.saveNow() } catch {
+                    discard(record.id, restoring: nil)
+                    for old in replaced { put(old) }
+                    return .failed(Self.unsaved(error), .notSaved)
+                }
                 return .waiting(record)
             }
         }
@@ -311,6 +328,28 @@ public final class ActionRunner {
         }
         let channel: ActionSpec.Channel = if case .connection = record.source { .mcp } else { .assistant }
         return ActionEngine.plan(record.actionID, record.arguments ?? [:], channel: channel, skipping: skipping, in: host.editContext(for: record.id, from: record.source))
+    }
+
+    // MARK: Korb
+
+    private func baskets(in chat: UUID) -> [ChangeRecord] { host.changes.filter { $0.chat == chat && $0.state == .waiting } }
+
+    /// Was in einem Gespräch darauf wartet, geprüft und eingetragen zu werden.
+    public func basket(in chat: UUID) -> Basket? {
+        guard let record = baskets(in: chat).first else { return nil }
+        // Das Gespräch fragt bei jedem Zeichnen. Solange dieselbe Mahlzeit wartet, ist auch der Korb derselbe.
+        if let known = lastBasket, known.record == record { return known }
+        let basket = Basket(record, (try? plan(record).get())?.edits ?? [])
+        lastBasket = basket
+        return basket
+    }
+
+    /// Wie es um eine Mahlzeit steht, deren Prüfseite offen ist. Claude kann den Korb inzwischen ersetzt haben, oder das vertrauliche Gespräch ist abgelaufen.
+    public func standing(of record: ChangeRecord, slot: MealSlot, date: Date) -> BasketStanding {
+        guard let now = change(record.id) else { return record.chat == nil ? .decided : .gone }
+        if now.state == .waiting { return .waiting(now) }
+        guard now.isReplaced, let chat = record.chat, let new = basket(in: chat) else { return .decided }
+        return new.slot == slot && new.day() == DayKey(date) ? .waiting(new.record) : .gone
     }
 
     // MARK: Ausführen

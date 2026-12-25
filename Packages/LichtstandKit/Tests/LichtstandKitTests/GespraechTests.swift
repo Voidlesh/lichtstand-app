@@ -282,6 +282,7 @@ enum Script {
             let chatID = UUID(), app: FakeApp, server: ScriptedServer
             private(set) lazy var engine = ChatEngine(server: server, host: self, runner: app.actions)
             init(_ app: FakeApp, _ server: ScriptedServer) { self.app = app; self.server = server }
+            let isConfidential = false
             var chatFacts: ChatFacts { app.chatFacts }
             func readContext() async throws -> ReadContext { try await app.readContext() }
         }
@@ -298,12 +299,12 @@ enum Script {
     // MARK: Zustimmung
 
     /// Was ein Block einer Anfrage enthält, in den Worten der Zustimmung. `nil`: Dafür gibt es keinen Satz.
-    private func consent(_ block: JSONValue, _ role: String, questions: Set<String>) -> Set<SharedWithClaude>? {
+    private func consent(_ block: JSONValue, _ role: String, isMeal: Bool = false, questions: Set<String>) -> Set<SharedWithClaude>? {
         let areas: Set<String> = ["sleep", "recovery", "load", "stress", "vitals", "nutrition", "body", "journal", "training"]
         guard role == "user" else { return [.talk] }
         switch block["type"]?.text {
         case "tool_result": return [.reads]
-        case "image": return [.food]
+        case "image": return [isMeal ? .food : .photo]
         case "text":
             let text = block["text"]?.text ?? ""
             if questions.contains(text) { return [.talk] }
@@ -326,20 +327,22 @@ enum Script {
         let given = FakeApp(World.shared)
         try given.world.own.memories.add("Ich trainiere morgens.", at: given.clock, isOwn: true)
         given.world.own.settings.toneWish = "Bitte kurz."
-        let (engine, server, app) = engine([Script.calls([("t1", "get_sleep", Script.sleep), ("t2", "log_drink", #"{"kind":"water","amount":300}"#)]), Script.says("Gut."), Script.says("Ja.")], given)
-        let asked: Set<String> = ["Schlaf?", "Und morgen?"]
+        let (engine, server, app) = engine([Script.calls([("t1", "get_sleep", Script.sleep), ("t2", "log_drink", #"{"kind":"water","amount":300}"#)]), Script.says("Gut."), Script.says("Ja."), Script.says("Suppe.")], given)
+        let asked: Set<String> = ["Schlaf?", "Und morgen?", "Was ist das?"]
         _ = await engine.ask(try question("Schlaf?"), model: .standard) { _ in }
         engine.note(AppHint(.undone, try #require(app.changes.first)))
         _ = await engine.ask(try question("Und morgen?"), model: .standard) { _ in }
         // Das kleinste Bild, das als Foto durchgeht: Anfang, Größe 1 × 1, Bilddaten, Ende.
         let photo = OutgoingPhoto(Data([0xFF, 0xD8, 0xFF, 0xC0, 0, 11, 8, 0, 1, 0, 1, 1, 1, 0x11, 0, 0xFF, 0xDA, 0, 8, 1, 1, 0, 0, 63, 0, 0x12, 0xFF, 0xD9]))
+        _ = await engine.ask(try #require(CoachQuestion(typed: "Was ist das?", over: nil, photo: photo).outgoing), model: .standard) { _ in }
+        #expect(server.bodies.count == 4)
         let meals = [ServerCall.meal("Brot", photo: nil), ServerCall.meal("", photo: photo), ServerCall.meal("Brot", photo: photo)].compactMap { $0?.content }
         #expect(photo != nil && meals.count == 3)
         var named: Set<SharedWithClaude> = []
         for body in server.bodies + meals {
             for message in body["messages"]?.items ?? [] {
                 for block in message["content"]?.items ?? [] {
-                    let found = consent(block, message["role"]?.text ?? "", questions: asked)
+                    let found = consent(block, message["role"]?.text ?? "", isMeal: body["kind"]?.text == "meal", questions: asked)
                     #expect(found != nil, "Ohne Satz in der Zustimmung: \(block.string.prefix(200))")
                     named.formUnion(found ?? [])
                 }
@@ -802,6 +805,13 @@ enum Script {
         // Ohne Netz und nach einem Abriss kann das iPhone selbst antworten, aber nicht neben etwas, das schon eingetragen ist.
         #expect(ServerProblem(.offline).remedies == [.retry, .withoutClaude] && ServerProblem(.interrupted).remedies == [.retry, .withoutClaude])
         #expect(ServerProblem(.interrupted).remedies(hasEffect: true) == [.retry])
+        // Mit Foto kann das iPhone nicht antworten. Jeder Fehler lässt trotzdem einen Weg offen.
+        #expect(ServerProblem(.photoLimit).remedies == [.describe, .byHand] && ServerProblem(.refused).remedies(hasEffect: false, hasPhoto: true) == [.describe, .byHand])
+        #expect(ServerProblem(.offline).remedies(hasEffect: false, hasPhoto: true) == [.retry, .byHand])
+        for code in ServerProblem.Code.allCases where code != .tooManyTries {
+            let ways = ServerProblem(code).remedies(hasEffect: false, hasPhoto: true)
+            #expect(!ways.isEmpty && !ways.contains(.withoutClaude), "\(code)")
+        }
         #expect(ServerProblem(.invalidRequest).remedies == [.newChat] && ServerProblem(.conversationTooLong).remedies == [.newChat])
         #expect(ServerProblem(["code": "neuer_code"], status: 418).code == .unavailable && ServerProblem(nil, status: 401).code == .unauthorized)
     }

@@ -67,16 +67,16 @@ struct ZugangsTresor: TokenStore {
 final class ServerZugang {
     static let shared = ServerZugang()
     /// Ändert sich, was übertragen wird, bekommt der Schlüssel eine neue Nummer, und die App fragt erneut.
-    private static let consentKey = "ki.server.zustimmung.2"
-    private static let olderKeys = ["ki.server.zustimmung.1"]
+    private static let consentKey = "ki.server.zustimmung.3"
+    private static let olderKeys = [1: "ki.server.zustimmung.1", 2: "ki.server.zustimmung.2"]
 
     /// `nil`, wenn die App ohne Server gebaut ist.
     @ObservationIgnored let session: ServerSession?
     /// Beispieldaten gehen nie an den Server.
     @ObservationIgnored private var isDemo: () -> Bool = { true }
     private(set) var hasConsent = false
-    /// Hat schon einmal zugestimmt, seitdem geht mehr hinaus. Die Zustimmung sagt dann, was neu ist.
-    private(set) var hadOlderConsent = false
+    /// Nummer der letzten Zustimmung, wenn seitdem mehr hinausgeht. Die Seite sagt dann, was neu ist.
+    private(set) var olderConsent: Int?
     private(set) var access = ServerSession.Access.none
     private(set) var account: AccountState?
     private(set) var quota: Quota?
@@ -99,9 +99,9 @@ final class ServerZugang {
         session = ServerAdresse.current.map { ServerSession(transport: ServerClient($0), store: store, isAllowed: { await ServerZugang.shared.mayAsk },
                                                               mayCopy: { await Abgleich.shared.engine?.allows($0) ?? false }) }
         hasConsent = UserDefaults.standard.bool(forKey: Self.consentKey)
-        hadOlderConsent = Self.olderKeys.contains(where: UserDefaults.standard.bool)
+        olderConsent = Self.olderKeys.filter { UserDefaults.standard.bool(forKey: $0.value) }.keys.max()
         #if DEBUG
-        if NachgestellterServer.isOn { hasConsent = NachgestellterServer.isSignedIn; hadOlderConsent = Pruefansicht.arguments.contains("-zustimmung-alt") }
+        if NachgestellterServer.isOn { hasConsent = NachgestellterServer.isSignedIn; olderConsent = Pruefansicht.arguments.contains("-zustimmung-alt") ? 1 : Pruefansicht.arguments.contains("-zustimmung-ohne-fotos") ? 2 : nil }
         #endif
     }
 
@@ -123,13 +123,13 @@ final class ServerZugang {
     func refreshAccess() async { access = await session?.access() ?? ServerSession.Access.none }
 
     func setConsent(_ isGiven: Bool) {
-        hasConsent = isGiven; hadOlderConsent = false
+        hasConsent = isGiven; olderConsent = nil
         // Wer wieder zustimmt, will das Konto behalten, das nach „Nur hier löschen“ noch zu löschen war.
         if isGiven { Abgleich.shared.engine?.keepAccount() }
         #if DEBUG
         if NachgestellterServer.isOn { return }      // Kein Test hinterlässt eine Zustimmung.
         #endif
-        for key in Self.olderKeys { UserDefaults.standard.removeObject(forKey: key) }
+        for key in Self.olderKeys.values { UserDefaults.standard.removeObject(forKey: key) }
         if isGiven { UserDefaults.standard.set(true, forKey: Self.consentKey) } else { UserDefaults.standard.removeObject(forKey: Self.consentKey) }
     }
 

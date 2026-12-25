@@ -155,7 +155,7 @@ struct ChatLog: Sendable {
     private var stand: Stand?, start = 0
     /// Ergebnisse, die schon vor der laufenden Frage offen waren.
     private var openBefore: [JSONValue] = []
-    /// Im Gespräch steht fremder Text. Bis zu dessen Ende ändert der Assistent dann nichts ohne Zustimmung, auch nicht bei späteren
+    /// Im Gespräch steht fremder Text oder ein Foto, auf dem welcher stehen kann. Bis zu dessen Ende ändert der Assistent dann nichts ohne Zustimmung, auch nicht bei späteren
     /// eigenen Fragen oder nach einem Neustart: Der Text könnte Anweisungen für später enthalten.
     private(set) var asksFirst = false
     /// Gemerktes, das irgendwo im Verlauf steht.
@@ -201,10 +201,23 @@ struct ChatLog: Sendable {
     /// `gone`: Zeilen, die der Assistent in der laufenden Antwort selbst gelöscht hat. Diese eine Antwort darf er noch zu Ende bringen.
     func isOutdated(by allowed: [Memory], except gone: [Memory] = []) -> Bool { (memories + draft.memories).isOutdated(by: allowed + gone) }
 
+    /// Fotos im Verlauf, auch solche, von denen nach einem Neustart nur der Platzhalter blieb.
+    var photos: Int { Self.photos(in: wire) }
+    /// Zur offenen Frage gehört ein Foto, das noch nicht im Verlauf steht.
+    var hasOpenPhoto: Bool { draft.question?.photo != nil }
+    fileprivate static func photos(in wire: [JSONValue]) -> Int {
+        wire.reduce(0) { sum, message in
+            guard message["role"]?.text == "user" else { return sum }
+            return sum + (message["content"]?.items ?? []).count { $0["type"]?.text == "image" || $0["text"]?.text == Self.lostPhoto }
+        }
+    }
+
     var messages: [JSONValue] { draft.content.isEmpty ? wire : wire + [["role": "user", "content": .array(draft.content)]] }
 
     /// Eine neue Frage. Ergebnisse, die das Modell noch nicht gesehen hat, bleiben davor stehen.
     mutating func ask(_ question: OutgoingText, id: UUID? = nil, facts: ChatFacts, in context: ReadContext) {
+        // Die vorige Frage blieb unbeantwortet und fällt weg, mit ihr auch ihr Foto oder fremder Text.
+        if draft.question != nil { (asksFirst, memories) = before }
         start = wire.count
         before = (asksFirst, memories); self.question = id
         asksFirst = asksFirst || question.isForeign
@@ -223,15 +236,17 @@ struct ChatLog: Sendable {
         // Am Anfang gibt es nichts, worauf sich ein Hinweis beziehen könnte.
         if wire.isEmpty { hints = [] }
         draft.hints = hints.count
-        draft.texts = (hints.map(\.text) + texts + [question.text]).map { ["type": "text", "text": .string($0)] }
+        draft.texts = (hints.map(\.text) + texts).map(Self.block) + [question.photo?.block, Self.block(question.text)].compactMap { $0 }
     }
+
+    private static func block(_ text: String) -> JSONValue { ["type": "text", "text": .string(text)] }
 
     /// Vor einem neuen Versuch: Hat sich seit der offenen Frage etwas geändert, gehen die neuen Werte mit. Sonst bleibt alles gleich.
     mutating func renew(facts: ChatFacts, in context: ReadContext) {
         let isOutdated = wire.isEmpty && draft.memories.isOutdated(by: facts.memories)
         guard !draft.content.isEmpty, isOutdated || hasChanged(since: draft.stand ?? stand, facts, context) else { return }
         if let question = draft.question { let old = before; ask(question, id: self.question, facts: facts, in: context); before = old }
-        else { draft.texts = newStand(facts, context).map { ["type": "text", "text": .string($0)] } }
+        else { draft.texts = newStand(facts, context).map(Self.block) }
     }
 
     /// Ein Satz zum Stand, wenn der letzte zu alt ist oder jemand inzwischen etwas eingetragen hat. Die Übersicht vom Anfang gilt dann nicht mehr.
@@ -284,4 +299,9 @@ struct ChatLog: Sendable {
             return ["role": "assistant", "content": .array(blocks.filter { !["thinking", "redacted_thinking"].contains($0["type"]?.text) })]
         }
     }
+}
+
+public extension ChatRecord {
+    /// Fotos, die in diesem Verlauf stecken, siehe `ChatLog.photos`.
+    var photos: Int { ChatLog.photos(in: wire) }
 }

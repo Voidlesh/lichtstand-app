@@ -128,6 +128,8 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
         public var staysHere = false
         /// Enthält Text aus einer anderen KI.
         public var isForeign = false
+        /// An der Frage hing ein Foto. Das Bild selbst wird nie gespeichert.
+        public var hasPhoto = false
         /// Eine Antwort von Claude, `nil` bei allen anderen.
         public var parts: [ReplyPart]?
         /// Hinweis der App mit den Nummern dazu.
@@ -142,7 +144,7 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             let losses = decoder.losses
             id = try c.decode(UUID.self, forKey: .id); isQuestion = try c.decode(Bool.self, forKey: .isQuestion); text = c.lenient(.text, losses) ?? ""
-            staysHere = c.lenient(.staysHere, losses) ?? true; isForeign = c.lenient(.isForeign, losses) ?? true
+            staysHere = c.lenient(.staysHere, losses) ?? true; isForeign = c.lenient(.isForeign, losses) ?? true; hasPhoto = c.lenient(.hasPhoto, losses) ?? false
             parts = (c.lenient(.parts, losses) as [Lenient<ReplyPart>]?)?.compactMap(\.value)
             c.countLost(parts, .parts, losses)
             note = c.lenient(.note, losses); calls = c.lenient(.calls, losses) ?? []; reason = c.lenient(.reason, losses); change = c.lenient(.change, losses)

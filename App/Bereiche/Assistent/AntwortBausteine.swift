@@ -45,7 +45,7 @@ struct Notrufzeile: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Theme.Space.xs) { sentence.lineLimit(1); call }
             // Die Nummer als eigene Zeile darunter. Beim Essen beginnt der Satz erst, wo der Grund ganz deckt, sonst stößt „Schätzen“ an ihn. Ihre Tippfläche ist höher als ihre Schrift und darf unter den Satz ragen.
-            VStack(spacing: -Theme.Space.m) { sentence.multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, lead.isEmpty ? Theme.Space.m : Theme.Space.xs); call }
+            VStack(spacing: -Theme.Space.m) { sentence.multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, lead.isEmpty ? Theme.Space.m + Theme.Space.xs : Theme.Space.xs); call }
         }
         .font(.caption).frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.l)
         // Größer nähme die Zeile auf kleinen iPhones dem Eingabefeld und den Antworten den Platz.

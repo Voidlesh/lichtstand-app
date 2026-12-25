@@ -35,13 +35,14 @@ struct ChatTools {
     unowned let host: any ChatHost
     let runner: ActionRunner, patience: Duration
 
-    /// `onChange`: nach jeder Änderung, auf die noch Aufrufe folgen. Bekommt die Ergebnisse, die es geben soll, falls die App jetzt endet.
-    func run(_ calls: [ToolCall], asksFirst: Bool, onChange: ([Result]) -> Void = { _ in }) async -> [Result] {
+    /// `shown`: was von derselben Antwort schon dasteht. `onChange`: nach jeder Änderung, auf die noch Aufrufe folgen. Bekommt die Ergebnisse, die es geben soll, falls die App jetzt endet.
+    func run(_ calls: [ToolCall], asksFirst: Bool, after shown: [ChatReply.Part] = [], onChange: ([Result]) -> Void = { _ in }) async -> [Result] {
         var results: [Result] = [], index = 0
         while index < calls.count {
             let reads = calls[index...].prefix { ActionCatalog.find($0.name)?.kind != .write }
             if reads.isEmpty {
-                results.append(await change(calls[index], asksFirst)); index += 1
+                let place = ChatPlace(id: host.chatID, isConfidential: host.isConfidential, answer: Self.changes(shown), round: Self.changes(results.compactMap(\.part)))
+                results.append(await change(calls[index], asksFirst, place)); index += 1
                 if index < calls.count, case .change = results.last?.shown { onChange(results + calls[index...].map(Self.aborted)) }
                 continue
             }
@@ -62,6 +63,8 @@ struct ChatTools {
         }
         return results
     }
+
+    private static func changes(_ parts: [ChatReply.Part]) -> Set<UUID> { Set(parts.compactMap { if case .change(let id) = $0 { id } else { nil } }) }
 
     nonisolated private static func read(_ call: ToolCall, in context: ReadContext) -> Result {
         if call.name == "show_chart", case .success(let value) = ActionReader.run(call.name, call.input, channel: .assistant, in: context), let chart = try? ActionReader.chart(call.input, context) {
@@ -94,7 +97,7 @@ struct ChatTools {
         return codes.isEmpty ? [] : host.chatFacts.memories.filter { codes.contains($0.code) }
     }
 
-    private func change(_ call: ToolCall, _ asksFirst: Bool) async -> Result {
+    private func change(_ call: ToolCall, _ asksFirst: Bool, _ place: ChatPlace) async -> Result {
         // Wer abbricht, will nichts Weiteres eingetragen haben. Das Modell braucht trotzdem zu jedem Aufruf eine Antwort.
         guard !Task.isCancelled else { return Self.aborted(call) }
         // Die Person sieht es auch dann, wenn das Modell trotzdem „Gemerkt“ behauptet.
@@ -102,7 +105,7 @@ struct ChatTools {
             let failure = host.chatFacts.isConfidential ? ActionEngine.memoryIsClosed(call.name) : ActionEngine.memoryIsOff
             return Self.refused(call, failure, failure.userText)
         }
-        switch await runner.run(call.name, call.input, from: .assistant, callID: Stable.id(host.chatID, call.id), asksFirst: asksFirst) {
+        switch await runner.run(call.name, call.input, from: .assistant, callID: Stable.id(host.chatID, call.id), asksFirst: asksFirst, in: place) {
         case .done(let record): return Result(reply: Self.reply(record, call), shown: .change(record.id), change: record, known: known(record.reply))
         case .waiting(let record): return Result(reply: Self.reply(record, call), shown: .change(record.id), known: known(record.reply))
         case .failed(let text, .refused(let reply, _)): return Result(reply: OutgoingReply(reply).block(for: call), shown: .read(ReadActivity(refused: call, text)), known: known(reply))
@@ -111,10 +114,10 @@ struct ChatTools {
         }
     }
 
-    /// Was die App ablehnt, sieht die Person, auch wenn das Modell es verschweigt. Falsche Angaben sind kein Nein der App: Das Modell berichtigt sie meist gleich selbst.
+    /// Was die App ablehnt, sieht die Person, auch wenn das Modell es verschweigt. Falsche Angaben und eine aufgeteilte Mahlzeit sind kein Nein der App: Das Modell berichtigt sie meist gleich selbst.
     private static func refused(_ call: ToolCall, _ failure: ActionFailure, _ text: String) -> Result {
         let isMistake = switch failure { case .unknown, .invalid, .notFound, .broken: true; case .notShared, .conflict, .tooOld, .refused, .notSaved, .notDeleted, .notAllowed: false }
-        return Result(reply: OutgoingReply(failure.reply, isError: true).block(for: call), shown: isMistake ? nil : .read(ReadActivity(refused: call, text)))
+        return Result(reply: OutgoingReply(failure.reply, isError: true).block(for: call), shown: isMistake || failure == ChatPlace.twoCalls ? nil : .read(ReadActivity(refused: call, text)))
     }
 }
 

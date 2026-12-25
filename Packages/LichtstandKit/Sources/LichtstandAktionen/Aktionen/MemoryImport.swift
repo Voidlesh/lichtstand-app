@@ -23,8 +23,8 @@ public struct MemoryImport: Sendable, Equatable {
             var isPrivate = false
             for (index, line) in paragraph.enumerated() {
                 var open: [String] = []
-                for part in Self.sentences(line) {
-                    isPrivate = isPrivate || PrivateWords.hide(memory: part)
+                for part in QuestionTopic.sentences(line) {
+                    isPrivate = isPrivate || PrivateWords.hide(memory: part) || QuestionTopic.staysHere(imported: part.unbracketed)
                     if !isPrivate { open.append(part) } else if index > 0 || !Self.isHeading(line) || paragraph.count == 1 { hidden += 1 }
                 }
                 let text = open.joined(separator: " ").unbracketed
@@ -58,16 +58,4 @@ public struct MemoryImport: Sendable, Equatable {
     /// „Zyklus“ allein in einer Zeile, ohne Doppelpunkt und ohne Satzzeichen.
     private static func isTitle(_ line: String) -> Bool { !isItem(line) && line.count <= 40 && line.split(separator: " ").count <= 5 && !(line.last.map { ".!?;,".contains($0) } ?? true) }
     private static func isItem(_ line: String) -> Bool { line.first.map { "-*•–".contains($0) } == true || line.prefix { $0.isNumber }.count > 0 && line.drop { $0.isNumber }.first.map { ".)".contains($0) } == true }
-
-    private static func sentences(_ line: String) -> [String] {
-        var result: [String] = [], current = ""
-        for word in line.split(separator: " ") {
-            current += (current.isEmpty ? "" : " ") + word
-            // „am 3. März“ ist kein Satzende.
-            let isOrdinal = word.last == "." && word.count > 1 && word.dropLast().allSatisfy(\.isNumber)
-            if let end = word.last, ".!?;".contains(end), !isOrdinal { result.append(current); current = "" }
-        }
-        if !current.isEmpty { result.append(current) }
-        return result
-    }
 }

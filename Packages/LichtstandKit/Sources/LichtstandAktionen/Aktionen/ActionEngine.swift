@@ -32,7 +32,7 @@ public enum ActionEngine {
             if id == "log_drink" { try checkAmount(arguments) }
             let spec = try ActionCatalog.checked(id, arguments, kind: .write, channel: channel)
             let outcome = try outcome(spec, arguments, skipping, context)
-            // Mit fremdem Text im Gespräch wartet jede Änderung auf die Person.
+            // Mit fremdem Text oder einem Foto im Gespräch wartet jede Änderung auf die Person.
             return .success(context.asksFirst && !outcome.needsConfirmation ? outcome.asProposal : outcome)
         } catch let failure as ActionFailure { return .failure(failure) } catch { return .failure(.unknown) }
     }

@@ -348,7 +348,7 @@ import Testing
         "Vitamin D ist niedrig", "B12 ist niedrig", "Vitamin-B12-Mangel", "Du hast Eisenmangel", "Schilddrüsenwerte sind gut", "Die Blutuntersuchung war gut", "Der Laborbericht liegt vor", "Cholesterol 240", "Lab results are fine",
         "Iron deficiency", "Der Arztbefund liegt vor",
         "Deine Tage beginnen am 3. März", "Deine Regel ist stark", "Ihre Tage sind kurz", "Your cycle is 28 days", "Period on March 3", "Birth control pill", "Cycle length 28", "She takes the pill",
-        "Nüchternglucose 110", "Hb-Wert 11", "140 zu 90", "Wake-up time 6:10", "Get up time is 6:10",
+        "Nüchternglucose 110", "Hb-Wert 11", "140 zu 90", "Zuletzt 180/110 mg/dl", "Zuletzt 95/80 ml/min", "Wake-up time 6:10", "Get up time is 6:10",
         "Mein Handywecker steht auf 6:10", "Alarm um 6:10", "Wake me at six", "Weckzeit 6:10",
         "Mein Blutdruck ist hoch", "HbA1c 5,4", "Ferritin 20", "Meine Periode", "Der Wecker klingelt",
         "Meine Weckleuchte geht um 6:10 an", "Das Wecklicht beginnt um 6", "Die Weckmelodie kommt um 6:10", "Weckglasuhr um 6", "Die Laborantwort ist da", "Mein Blutsauerstoffbefund",
@@ -358,7 +358,7 @@ import Testing
     /// Bewusst erlaubt: Zucker als Essen, „Regel“ und „Tage“ ohne „deine“, Zahlen, die kein Blutdruck sind.
     @Test(arguments: [
         "Ich esse zuckerfrei", "Ich mag keine Zuckerrüben", "Ich esse wenig Zucker", "Rohrzucker im Kaffee", "Traubenzucker beim Laufen", "Blutorangen mag ich", "Ich arbeite als Laborantin", "Zwei Laboranten laufen mit", "Ein Weckle zum Frühstück", "Weckmänner im November", "Weckgläser für Overnight Oats", "Mein Blutsauerstoff ist gut",
-        "Ich trainiere alle zwei Tage", "In der Regel laufe ich morgens", "Ich trainiere 5/3/1", "Ich schlafe 7/7 Nächte gut", "I cycle to work", "Drei Sätze mit 100 kg", "Vitamin C im Winter",
+        "Ich trainiere alle zwei Tage", "In der Regel laufe ich morgens", "Ich trainiere 5/3/1", "Isst täglich 120/80 g Protein und Fett", "Ich schlafe 7/7 Nächte gut", "I cycle to work", "Drei Sätze mit 100 kg", "Vitamin C im Winter",
         "Ich stehe gern früh auf", "Mir geht es am 24/12 gut", "Your days are long", "Likes to free up time for family", "Ich laufe 10 zu 5 Minuten im Wechsel",
         "Training/Laufen am Abend", "Ich trinke 500 ml/Tag", "Kreatin 5 g am Tag",
     ]) func harmlos(_ text: String) { #expect(!PrivateWords.hide(memory: text)) }

@@ -11,8 +11,8 @@ final class Gespraeche {
     private(set) var current = CoachGespraech(.normal)
     /// Ob das Gespräch gerade zu sehen ist. Sonst bekommt eine fertige Antwort einen Punkt.
     @ObservationIgnored var isVisible = false
-    /// Ob im Eingabefeld schon etwas steht.
-    @ObservationIgnored var hasDraft = false
+    /// Ob im Eingabefeld schon etwas steht, Text oder Foto.
+    var hasDraft: Bool { !current.entry.isEmpty }
     /// Nur dann darf eine Frage ins Eingabefeld zurück: Was hinausgeht, steht immer lesbar da. Sonst bleibt sie im Gespräch stehen.
     func takesBack(_ talk: CoachGespraech) -> Bool { isVisible && !hasDraft && talk === current }
     /// Verlassen, bevor die Antwort fertig war.
@@ -45,22 +45,34 @@ final class Gespraeche {
         guard new != basis else { return }
         if var old = basis {
             old.isThorough = new.isThorough
+            let before = current
             // Ein anderes Modell gilt ab dem nächsten Gespräch, laufende Antworten bleiben dabei.
-            if old == new { startNew(current.stage.plan) } else { forgetAll(keepsPlan: old.isDemo == new.isDemo) }
+            if old == new { startNew(before.stage.plan) } else { forgetAll(keepsPlan: old.isDemo == new.isDemo) }
+            // Mit denselben Einstellungen bleibt auch das Feld stehen.
+            if old.isDemo == new.isDemo { current.entry = continued(before, model) }
         }
         basis = new
     }
 
     /// `plan` ohne Vorgabe: Jede Stelle sagt, ob das neue vertraulich bleibt.
-    func startNew(_ plan: ConversationStage.Plan) { leave(); current = CoachGespraech(plan) }
+    func startNew(_ plan: ConversationStage.Plan) { let text = kept; leave(); current = CoachGespraech(plan); current.entry = text }
+
+    /// Was beim Wechsel und beim Löschen des offenen Gesprächs im Eingabefeld bleibt: Getipptes, aber nie ein Foto und nichts aus einem vertraulichen Gespräch.
+    private var kept: CoachGespraech.Eingabe { current.entry.moved(EntryMove(continues: false, isConfidential: current.lifetime != nil, readsPhotos: false)) }
+    /// Was mitgeht, wenn die App ein Gespräch in einem neuen mit denselben Einstellungen fortsetzt. Ein Foto versteht nur Claude.
+    private func continued(_ old: CoachGespraech, _ model: AppModel) -> CoachGespraech.Eingabe {
+        old.entry.moved(EntryMove(continues: true, isConfidential: old.lifetime != nil, readsPhotos: model.coach == .claude))
+    }
 
     func open(_ id: UUID, _ model: AppModel) {
         guard id != current.id else { return seen(model) }
+        let text = kept
         leave()
         if let live = running.removeValue(forKey: id) { current = live } else if let stored = model.data.talks[id] {
             current = CoachGespraech(stored, isDemo: model.data.settings.demoMode)
             if continuation(model) == .possible { current.offerRetry(model) }
         }
+        if current.entry.isEmpty { current.entry = text }
         seen(model)
     }
 
@@ -69,16 +81,22 @@ final class Gespraeche {
     /// Bricht alles ab. Gespeicherte Gespräche bleiben. `keepsPlan` ist nur falsch, wenn danach andere Daten da sind.
     func forgetAll(keepsPlan: Bool) {
         for talk in running.values { talk.forget() }
+        let text = current.entry.moved(EntryMove(continues: keepsPlan, isConfidential: current.lifetime != nil, readsPhotos: false))
         current.forget()
-        running = [:]; current = CoachGespraech(keepsPlan ? current.stage.plan : .normal)
+        running = [:]; current = CoachGespraech(keepsPlan ? current.stage.plan : .normal); current.entry = text
     }
 
-    /// Beginnt neu und liefert, was dafür ins Eingabefeld gehört. Ein vertrauliches Gespräch bleibt vertraulich.
-    func restart(_ model: AppModel) -> CoachQuestion? {
+    /// Beginnt neu, weil es im alten nicht weitergeht. Die gescheiterte Frage steht danach im Eingabefeld, auch mit ihrem Foto: Die Person setzt sie fort.
+    /// Ein vertrauliches Gespräch bleibt vertraulich.
+    func restart(_ model: AppModel) {
         let old = current, next = old.rest(model), question = old.messages.last { $0.role == .user }?.question
         startNew(old.stage.plan)
+        current.entry = continued(old, model)
+        guard old.failure != nil else { return }
         current.begin(after: next)
-        return next.draft.isEmpty ? nil : question
+        guard !next.draft.isEmpty, let question else { return }
+        // Getipptes bleibt stehen. Die alte Frage ist dann im alten Gespräch zu lesen, und das steht auch da.
+        if old.entry.isEmpty { current.entry.put(question) } else { current.begin(note: "Deine letzte Frage steht noch im alten Gespräch unter „Gespräche“.") }
     }
 
     // MARK: Fragen
@@ -92,10 +110,18 @@ final class Gespraeche {
     func ask(_ question: CoachQuestion, _ model: AppModel, withoutClaude: Bool = false) { room(model); current.ask(question, model: model, withoutClaude: withoutClaude) }
     func ask(_ question: CoachFrage, _ model: AppModel) { room(model); current.ask(question, model: model) }
     func ask(following question: String, _ model: AppModel) { room(model); current.ask(following: question, model: model) }
-    /// Passt das offene nicht mehr, beginnt ein neues. War es vertraulich, ist es das neue auch.
+    /// „Trotzdem schätzen“, wie `ask`: Geht es hier nicht weiter, steht die Frage im neuen Gespräch.
+    func askAnyway(_ model: AppModel) {
+        guard let question = current.held else { return }
+        if continuation(model) == .possible { current.askAnyway(model) } else { ask(question.cleared(), model) }
+    }
+    /// Passt das offene nicht mehr, beginnt ein neues. War es vertraulich, ist es das neue auch. Was im Feld wartet, geht mit, auch das Foto:
+    /// Die Person setzt dort fort, und die Frage kann von einer anderen Seite kommen. Ein Foto versteht nur Claude.
     private func room(_ model: AppModel) {
         guard continuation(model) != .possible else { return }
-        startNew(current.stage.plan)
+        let old = current
+        startNew(old.stage.plan)
+        current.entry = continued(old, model)
     }
 
     /// Eine Antwort ist fertig oder abgebrochen.
@@ -117,7 +143,10 @@ final class Gespraeche {
     // MARK: Ändern
 
     func delete(_ id: UUID, _ model: AppModel) {
-        if id == current.id { current.forget(); current = CoachGespraech(current.stage.plan) }
+        if id == current.id {
+            let text = kept
+            current.forget(); current = CoachGespraech(current.stage.plan); current.entry = text
+        }
         running.removeValue(forKey: id)?.forget()
         if model.finishedAnswer?.id == id { model.finishedAnswer = nil }
         // Vertrauliches steht in keiner Kopie, die der normalen bleibt dann.
@@ -178,7 +207,7 @@ extension CoachGespraech.Message {
     /// Was davon bleibt. Fragekarten und Fehlerkarten gehören nur zum Augenblick.
     var item: Conversation.Item {
         var item = Conversation.Item(id: id, isQuestion: role == .user, text: text)
-        item.staysHere = role == .user && question?.outgoing == nil; item.isForeign = question?.isForeign ?? false
+        item.staysHere = role == .user && question?.outgoing == nil; item.isForeign = question?.isForeign ?? false; item.hasPhoto = question?.hasPhoto ?? false
         item.parts = reply?.parts; item.note = note; item.calls = calls.map(\.rawValue); item.reason = reason; item.change = change
         item.isOwn = isOwn; item.isEmergency = isEmergency
         let hasFailed = if case .failed = reply?.state { true } else { false }

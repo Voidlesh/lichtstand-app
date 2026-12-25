@@ -144,6 +144,21 @@ struct MenueWert: View {
     }
 }
 
+/// Zeichen und Text einer Formularzeile. In den größten Schriften setzt iOS die zweite Zeile sonst unter das Zeichen.
+struct HaengenderEinzug: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View { Zeile(configuration: configuration) }
+
+    private struct Zeile: View {
+        let configuration: Configuration
+        @Environment(\.dynamicTypeSize) private var typeSize
+        var body: some View {
+            if typeSize.isAccessibilitySize {
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) { configuration.icon; configuration.title.multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
+            } else { Label { configuration.title } icon: { configuration.icon } }
+        }
+    }
+}
+
 extension View {
     /// Zeile mit 44 Punkt Trefferfläche, ohne dass sie höher wird als eine normale Formularzeile.
     func formularZeile() -> some View {

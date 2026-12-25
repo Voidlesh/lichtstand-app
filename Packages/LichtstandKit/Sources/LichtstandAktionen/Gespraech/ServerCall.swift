@@ -100,7 +100,7 @@ public struct ServerCall: Sendable, Equatable {
         let text = String(description.trimmingCharacters(in: .whitespacesAndNewlines).prefix(longestDescription))
         guard photo != nil || !text.isEmpty else { return nil }
         var content: [JSONValue] = []
-        if let photo { content.append(["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": .string(photo.jpeg.base64EncodedString())]]) }
+        if let photo { content.append(photo.block) }
         let request = photo == nil ? "Schätze diese Mahlzeit: \(text)" : text.isEmpty ? "Schätze die Mahlzeit auf dem Foto." : "Schätze die Mahlzeit auf dem Foto. Angabe dazu: \(text)"
         content.append(["type": "text", "text": .string(request)])
         return ServerCall(.meal, "POST", "/functions/v1/ai", ["kind": "meal", "contract": .number(Double(ActionCatalog.contract)), "messages": [["role": "user", "content": .array(content)]]])
@@ -131,6 +131,7 @@ public struct InviteCode: Sendable, Equatable {
 public struct OutgoingPhoto: Sendable, Equatable {
     public static let longestSide = 1568, largestSize = 1_500_000
     public let jpeg: Data
+    var block: JSONValue { ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": .string(jpeg.base64EncodedString())]] }
 
     /// Lässt alle Zusatzangaben weg. `nil`, wenn es kein JPEG ist oder zu groß für den Server.
     public init?(_ data: Data) {

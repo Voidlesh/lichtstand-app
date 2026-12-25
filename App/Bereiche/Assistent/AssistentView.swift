@@ -14,13 +14,18 @@ struct AssistentView: View {
     @State private var showsTalks = false
     @State private var showsSettings = false
     @State private var showsSetup = false
-    @State private var draft = ""
-    /// Die Frage, die die App ins Eingabefeld zurückgelegt hat. Gilt, bis das Feld leer ist.
-    @State private var origin: CoachQuestion?
     /// Mitgebrachte Frage, die auf das Ende einer laufenden Antwort wartet.
     @State private var pending: CoachQuestion?
     @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var isTyping: Bool
+    /// Gespräch, für das jemand gerade ein Foto wählt.
+    @State private var picking: Fotoziel?
+    /// Weg, den jemand auf dem Fotoblatt gewählt hat. Er beginnt erst, wenn das Blatt zu ist.
+    @State private var wayOut: ServerProblem.Remedy?
+    /// Tag des offenen Blatts „Essen eintragen“. Er bleibt, auch über Mitternacht.
+    @State private var byHand: DayKey?
+    @State private var checking: Basket?
+    @State private var emptying: Basket?
     /// Sichtbare Höhe des Gesprächs und gemessene Höhen: der Fragen je Frage, der Notrufblöcke je Antwort.
     @State private var visibleHeight: CGFloat = 0
     @State private var heights: [UUID: CGFloat] = [:]
@@ -52,7 +57,20 @@ struct AssistentView: View {
                 .navigationDestination(isPresented: $showsTalks) { GespraecheView { talks.open($0, model); showsTalks = false } }
         }
         .sheet(isPresented: $showsSetup) { ClaudeEinrichtung { talk.allowRetry() } }
-        .onAppear { talks.isVisible = true; talks.hasDraft = !trimmed.isEmpty; talks.prepare(for: model); talks.seen(model); takeBack(); takeQuestion() }
+        .sheet(item: $picking, onDismiss: { if let way = wayOut { wayOut = nil; help(way) } }) { target in
+            FotoBlatt(used: talk.photos) { attach($0, to: target) } leave: { wayOut = $0; picking = nil }
+        }
+        // Läuft ein vertrauliches Gespräch ab, gehört ein eben gewähltes Foto nicht ins nächste.
+        .onChange(of: talk.id) { picking = nil; wayOut = nil }
+        .sheet(item: $byHand) { day in EssenEintragenView(slot: TagebuchDatum.currentSlot(), day: day) }
+        .sheet(item: $checking) { EssenSchaetzungView(checking: $0.record, meals: $0.foods) }
+        .alert("Korb leeren?", isPresented: Binding(get: { emptying != nil }, set: { if !$0 { emptying = nil } }), presenting: emptying) { basket in
+            Button("Korb leeren", role: .destructive) { empty(basket) }
+            Button("Abbrechen", role: .cancel) { emptying = nil }
+        } message: { _ in Text("Die Schätzung wird verworfen. Eingetragen wird nichts.") }
+        // Fotos versteht nur Claude.
+        .onChange(of: provider) { talk.entry.removePhoto() }
+        .onAppear { talks.isVisible = true; talks.prepare(for: model); talks.seen(model); takeQuestion() }
         .onDisappear { talks.isVisible = false }
         // Läuft ein vertrauliches Gespräch ab, während jemand liest, verschwindet es auch hier.
         .task(id: model.data.talks.nextExpiry) {
@@ -62,8 +80,6 @@ struct AssistentView: View {
         }
         .onChange(of: router.question) { takeQuestion() }
         .onChange(of: showsSettings) { talks.prepare(for: model); askPending() }
-        .onChange(of: talk.returned) { takeBack() }
-        .onChange(of: trimmed.isEmpty) { _, isEmpty in talks.hasDraft = !isEmpty; if isEmpty { origin = nil } }
         .onChange(of: talk.isAnswering) { _, answering in
             guard !answering else { return }
             if let last = talk.messages.last, last.role == .coach { announce(last.spoken) }
@@ -82,7 +98,7 @@ struct AssistentView: View {
 
     // MARK: Fragen
 
-    private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var attached: Fotoanhang? { talk.entry.photo }
 
     private func takeQuestion() {
         guard let question = router.question else { return }
@@ -102,14 +118,14 @@ struct AssistentView: View {
         talks.ask(question, model)
     }
 
-    private func fill(_ question: CoachQuestion?) { origin = question; draft = question?.text ?? "" }
-
-    /// Legt eine zurückgekommene Frage ins leere Feld, auch wenn das Blatt inzwischen zu und wieder offen ist.
-    private func takeBack() { if let question = talk.returned, trimmed.isEmpty { fill(question) } }
-
-    private func send() { send(CoachQuestion(typed: trimmed, over: origin)) }
+    /// `suggestion`: ein Vorschlag unter dem Foto. Was schon im Feld steht, geht mit.
+    private func send(_ suggestion: PhotoQuestion? = nil) {
+        guard let question = Fotoanhang.question(suggestion, typed: talk.entry.trimmed, over: talk.entry.origin, attached, describesMeal: talk.entry.isDescribing) else { return }
+        send(question)
+    }
+    /// Der Inhalt des Feldes ist jetzt die Frage.
     private func send(_ question: CoachQuestion, withoutClaude: Bool = false) {
-        draft = ""; talks.hasDraft = false
+        talk.entry = CoachGespraech.Eingabe()
         // Die Tastatur gäbe sonst zu wenig Höhe für Frage und Hilfe.
         isTyping = false
         talks.ask(question, model, withoutClaude: withoutClaude)
@@ -117,9 +133,10 @@ struct AssistentView: View {
 
     /// „Nochmal versuchen“ und „Antwort ohne Claude“. Was sie fragen, steht für beide in `QuestionAgain`.
     private func again(withoutClaude: Bool) {
-        switch QuestionAgain(returned: talk.returned, field: trimmed, over: origin) {
+        switch QuestionAgain(returned: talk.returned, field: talk.entry.trimmed, photo: attached?.photo, describesMeal: talk.entry.isDescribing, over: talk.entry.origin) {
         case .inConversation: if withoutClaude { talk.answerWithoutClaude(model) } else { talk.retry(model) }
-        case .refill(let question): fill(question)
+        case .refill(let question): talk.entry.put(question)
+        case .nothing: isTyping = true
         case .ask(let question): send(question, withoutClaude: withoutClaude)
         }
     }
@@ -129,13 +146,37 @@ struct AssistentView: View {
         switch remedy {
         case .retry: again(withoutClaude: false)
         case .withoutClaude: again(withoutClaude: true)
-        // Getipptes bleibt stehen. Die alte Frage ist dann im alten Gespräch zu lesen, und das steht auch da.
-        case .newChat:
-            let question = talks.restart(model)
-            if trimmed.isEmpty { fill(question) } else if question != nil { talk.begin(note: "Deine letzte Frage steht noch im alten Gespräch unter „Gespräche“.") }
+        case .newChat: talks.restart(model)
         case .signIn: showsSetup = true
         case .settings: showsSettings = true
+        case .describe:
+            talk.entry.removePhoto(); talk.entry.isDescribing = true; isTyping = true
+            talk.dismissFailure()
+        case .byHand: isTyping = false; byHand = model.day
         }
+    }
+
+    // MARK: Korb und Foto
+
+    /// Im Notfall weicht auch der Korb, ebenso beim Tippen mit Foto oder in sehr großer Schrift: Sonst bliebe auf kleinen iPhones nichts vom Gespräch. Seine Zeile dort führt weiter zur Prüfseite.
+    private var basket: Basket? {
+        guard let basket = model.actions.basket(in: talk.id), !hidesExtras, !(isTyping && attached != nil), !(typeSize.isAccessibilitySize && (isTyping || attached != nil)) else { return nil }
+        return basket
+    }
+
+    private func empty(_ basket: Basket) {
+        Task {
+            await model.actions.decline(basket.id)
+            talks.noted(.declined, basket.record, model)
+            announce("Korb geleert")
+        }
+    }
+
+    private func attach(_ new: Fotoanhang, to target: Fotoziel) {
+        picking = nil
+        guard target.id == talk.id else { return }
+        talk.entry.attach(new)
+        announce("Foto angehängt")
     }
 
     // MARK: Vertraulich
@@ -147,6 +188,8 @@ struct AssistentView: View {
     private func toggleConfidential() {
         let settings = model.data.settings
         withAnimation(reduceMotion ? nil : .smooth) {
+            // Was für ein vertrauliches Gespräch gedacht war, gehört nicht in ein normales, und umgekehrt.
+            talk.entry.removePhoto()
             talk.lifetime = isConfidential ? nil : settings.confidentialLifetime
             talk.usesMemory = isConfidential ? settings.confidentialUsesMemory : true
         }
@@ -156,7 +199,7 @@ struct AssistentView: View {
     /// Steht im Gespräch die ganze Zeit über dem Eingabefeld, damit niemand ein vertrauliches für ein normales hält. Auch neben der
     /// Fehlerkarte, wenn die erste Frage zurückkam.
     @ViewBuilder private var confidentialLine: some View {
-        if let lifetime = talk.lifetime, !talk.messages.isEmpty || talk.failure != nil {
+        if let lifetime = talk.lifetime, !talk.messages.isEmpty || talk.failure != nil || talk.failureNote != nil {
             Label { Text.tidy(hidesExtras ? "Vertraulich" : "Vertraulich, noch \(lifetime.title) ohne Nutzung") } icon: { Image(systemName: "eye.slash.fill") }
                 .font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
         }
@@ -183,7 +226,7 @@ struct AssistentView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if !talk.messages.isEmpty || talk.failure != nil { conversation }
+        if !talk.messages.isEmpty || talk.failure != nil || talk.failureNote != nil { conversation }
         else if provider == .onDevice, let reason = GeraeteCoach.unavailableReason {
             blocked(reason)
         } else { start }
@@ -280,10 +323,11 @@ struct AssistentView: View {
                         let isLast = message.id == talk.messages.last?.id
                         VStack(alignment: .leading, spacing: Theme.Space.xl) {
                             // Von einer gescheiterten Antwort ohne Inhalt bliebe nur eine Lücke vor der Fehlerkarte.
-                            if !message.isBlank, !(isLast && message.isUnfinished && talk.failure != nil) { NachrichtZeile(message: message) { if let new = changed($0, heights[message.id]) { heights[message.id] = new } } }
+                            if !message.isBlank, !(isLast && message.isUnfinished && talk.failure != nil) { NachrichtZeile(message: message, check: { checking = $0 }) { if let new = changed($0, heights[message.id]) { heights[message.id] = new } } }
                             if isLast, talk.failure == nil, !message.isEmergency, !message.suggestions.isEmpty {
                                 AssistentFragen(questions: message.suggestions) { talks.ask($0, model) }.padding(.horizontal, -Theme.Space.l)
                             }
+                            if isLast, message.isHeld, talk.entry.isEmpty { heldWays }
                             // Innerhalb der gefüllten Höhe, sonst läge die Karte unter dem sichtbaren Bereich.
                             if isLast, message.role == .coach { failureCard }
                         }
@@ -345,23 +389,34 @@ struct AssistentView: View {
     private var scrollTarget: Rollziel? {
         let last = talk.messages.last, failed = talk.failureNote != nil
         // Ohne Netz ist die Frage wieder im Feld, darüber steht höchstens eine ältere Antwort.
-        if failed, talk.returned != nil { return Rollziel(id: Self.failureID) }
-        if talk.failure != nil, !failed, last?.calls.isEmpty ?? true { return Rollziel(id: Self.failureID, anchor: nil) }
+        if failed { return Rollziel(id: Self.failureID) }
+        if talk.failure != nil, last?.calls.isEmpty ?? true { return Rollziel(id: Self.failureID, anchor: nil) }
         if isSecondAnswer, let last { return Rollziel(id: last.id) }
         guard let question = lastQuestion else { return nil }
         let reply = last.flatMap { $0.role == .coach && !$0.calls.isEmpty ? $0 : nil }
-        let help = failed ? failureHeight : reply.flatMap { heights[$0.id] }
+        let help = reply.flatMap { heights[$0.id] }
         switch ChatScroll.target(visible: Double(visibleHeight), question: Double(heights[question.id] ?? 0), help: help.map(Double.init), gaps: Double(Theme.Space.xl + Theme.Space.l)) {
         case .question: return Rollziel(id: question.id)
-        case .help: return Rollziel(id: failed ? Self.failureID : reply?.id ?? question.id)
+        case .help: return Rollziel(id: reply?.id ?? question.id)
+        }
+    }
+
+    /// Die Beschreibung klang nach einem Laborwert. Text und Foto sind noch da. Nur bei leerem Feld: Sobald dort etwas steht, geht nur das hinaus,
+    /// mit „Senden“ und neu geprüft.
+    private var heldWays: some View {
+        VStack(spacing: Theme.Space.m) {
+            Button("Trotzdem schätzen") { talks.askAnyway(model) }.buttonStyle(.main)
+            Button { if let held = talk.held { talk.entry.put(held); isTyping = true } } label: { Text("Beschreibung ändern").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }
+                .buttonStyle(TextButtonStyle()).padding(.vertical, -Theme.Space.xs)
         }
     }
 
     @ViewBuilder private var failureCard: some View {
-        if let failure = talk.failure {
+        if talk.failure != nil || talk.failureNote != nil {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 if let note = talk.failureNote { Notrufblock(note: note, calls: HelpLine.allCases) }
-                FehlerKarte(failure: failure, help: help)
+                // Ein Foto versteht nur Claude, auch wenn es erst nach dem Fehler dazukam.
+                if let failure = talk.failure { FehlerKarte(failure: talk.returned != nil && attached != nil ? failure.without(.withoutClaude) : failure, help: help) }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, failureHeight) { failureHeight = new } }
             .id(Self.failureID)
@@ -372,9 +427,11 @@ struct AssistentView: View {
     private var goesOn: Bool { talks.continuation(model) == .possible }
 
     private var input: some View {
-        VStack(spacing: Theme.Space.m) {
-            if showsStrip {
-                AssistentVorschlaege(following: talk.isAnswering || !goesOn ? [] : talk.followUps(model.data.changes), isDisabled: talk.isAnswering, ask: { talks.ask($0, model) }, follow: { talks.ask(following: $0, model) })
+        let basket = basket
+        return VStack(spacing: Theme.Space.m) {
+            if showsStrip(hasBasket: basket != nil) {
+                AssistentVorschlaege(following: talk.isAnswering || !goesOn ? [] : talk.followUps(model.data.changes), isDisabled: talk.isAnswering,
+                                     wayOut: talk.needsWayOut(model.data.changes) ? { help($0) } : nil, ask: { talks.ask($0, model) }, follow: { talks.ask(following: $0, model) })
                     .accessibilityElement(children: .contain).accessibilityIdentifier("vorschlaege")
             }
             if talk.restartNote != nil || talk.hasCarry(model), !hidesExtras, !talk.isAnswering { restartLine }
@@ -383,7 +440,12 @@ struct AssistentView: View {
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.l)
             }
             confidentialLine.padding(.horizontal, Theme.Space.l)
-            AssistentEingabe(draft: $draft, isTyping: $isTyping, isAnswering: talk.isAnswering, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
+            if let basket { Esskorb(basket: basket, check: { isTyping = false; checking = basket }, empty: { emptying = basket }).padding(.horizontal, Theme.Space.l) }
+            if let attached {
+                AnhangLeiste(attached: attached, showsQuestions: !(typeSize.isAccessibilitySize && isTyping), isDisabled: talk.isAnswering, ask: { send($0) }, remove: { talk.entry.removePhoto() })
+            }
+            AssistentEingabe(draft: Bindable(talk).entry.text, isTyping: $isTyping, isAnswering: talk.isAnswering, hasPhoto: attached != nil, isDescribing: talk.entry.isDescribing,
+                             plus: provider == .claude ? { isTyping = false; picking = Fotoziel(id: talk.id) } : nil, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
             // Immer allein in der Zeile: Daneben läse sich jeder andere Text in sie hinein.
             Notrufzeile.talk.padding(.top, -Theme.Space.m)
         }
@@ -398,8 +460,9 @@ struct AssistentView: View {
         return last.isEmergency || typeSize.isAccessibilitySize && !last.calls.isEmpty
     }
 
-    /// Unter einer Antwort mit eigenen Fragekarten wäre die Leiste doppelt. In sehr großer Schrift bliebe über der Tastatur sonst nichts von der Antwort.
-    private var showsStrip: Bool { talk.failure == nil && !hidesExtras && !(isTyping && typeSize.isAccessibilitySize) && talk.messages.last.map { $0.suggestions.isEmpty } ?? false }
+    /// Unter einer Antwort mit eigenen Fragekarten wäre die Leiste doppelt.
+    /// In sehr großer Schrift bliebe mit ihr über der Tastatur nichts von der Antwort. Mit Foto stehen dessen Vorschläge da, und beim Tippen oder in sehr großer Schrift braucht der Korb den Platz.
+    private func showsStrip(hasBasket: Bool) -> Bool { talk.failure == nil && talk.failureNote == nil && !hidesExtras && attached == nil && !(isTyping && typeSize.isAccessibilitySize) && !((isTyping || typeSize.isAccessibilitySize) && hasBasket) && talk.messages.last.map { $0.suggestions.isEmpty && !$0.isHeld } ?? false }
 
     /// Was aus dem beendeten Gespräch bleibt: Erledigtes und das Ende der letzten Antwort, das sich weglassen lässt.
     private var restartLine: some View {
@@ -436,6 +499,20 @@ private extension CoachGespraech.Message {
     /// Nach einem Neustart: Von dieser Antwort war noch nichts da.
     var isUnfinished: Bool { role == .coach && state == .stopped && text.isEmpty && calls.isEmpty && change == nil && reply?.parts.isEmpty ?? true }
 }
+
+extension Fotoanhang {
+    /// Was mit „Senden“ oder einem Vorschlag hinausgeht: nur Getipptes, der Vorschlag und das Foto. `nil`, wenn nichts davon da ist.
+    static func question(_ suggestion: PhotoQuestion?, typed: String, over old: CoachQuestion?, _ attached: Fotoanhang?, describesMeal: Bool = false) -> CoachQuestion? {
+        // Ohne Netz liegt die Frage zum Foto wieder im Feld. Ein anderer Vorschlag ersetzt ihren Satz dann.
+        let own = suggestion == nil ? typed : PhotoQuestion.own(typed)
+        let text = [suggestion?.text ?? "", own].filter { !$0.isEmpty }.joined(separator: " ")
+        guard !text.isEmpty || attached != nil else { return nil }
+        return CoachQuestion(typed: text.isEmpty ? CoachQuestion.onlyPhoto : text, over: old, photo: attached?.photo, describesMeal: describesMeal)
+    }
+}
+
+/// Das Gespräch, zu dem ein gewähltes Foto gehört.
+private struct Fotoziel: Identifiable { let id: UUID }
 
 private struct Rollziel {
     let id: UUID
@@ -530,7 +607,7 @@ private struct VertraulichKopf: View {
             }
             Text("Vertrauliches Gespräch").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             if extent != .short, extent != .title {
-                Text.tidy("Benutzt du es \(lifetime.wrappedValue.title) nicht, wird es gelöscht, spätestens beim nächsten Öffnen der App. Bis dahin steht es unter „Gespräche“, aber in keinem Export und in keiner Gerätesicherung. Gemerkt wird daraus nichts. Was der Assistent einträgt, bleibt unter „Änderungen“.").font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.tidy("Benutzt du es \(lifetime.wrappedValue.title) nicht, wird es gelöscht, spätestens beim nächsten Öffnen der App. Bis dahin steht es unter „Gespräche“, aber in keinem Export und in keiner Gerätesicherung. Ein offener Korb verschwindet mit. Gemerkt wird daraus nichts. Was der Assistent einträgt, bleibt unter „Änderungen“.").font(.footnote).foregroundStyle(Theme.textSoft)
             }
             if model.coach == .claude, extent != .title { Text("Anthropic kann die Nachrichten bis zu 30 Tage speichern.").font(.footnote.weight(.medium)).foregroundStyle(Theme.text) }
             if extent == .full {
@@ -554,12 +631,19 @@ private struct VertraulichKopf: View {
 private struct AssistentVorschlaege: View {
     @Environment(AppModel.self) private var model
     let following: [String]
-    let isDisabled: Bool, ask: (CoachFrage) -> Void, follow: (String) -> Void
+    let isDisabled: Bool
+    /// Auf dem Foto war nichts zum Eintragen: Dann stehen die beiden anderen Wege vorn.
+    let wayOut: ((ServerProblem.Remedy) -> Void)?
+    let ask: (CoachFrage) -> Void, follow: (String) -> Void
 
     var body: some View {
         ScrollView(.horizontal) {
             GlassEffectContainer(spacing: Theme.Space.s) {
                 HStack(spacing: Theme.Space.s) {
+                    if let wayOut {
+                        way(.describe, "text.bubble", wayOut)
+                        way(.byHand, "square.and.pencil", wayOut)
+                    }
                     ForEach(following, id: \.self) { question in
                         Button { follow(question) } label: {
                             Label(question, systemImage: "arrow.turn.down.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(minHeight: 32)
@@ -578,12 +662,20 @@ private struct AssistentVorschlaege: View {
         }
         .scrollIndicators(.hidden).disabled(isDisabled)
     }
+
+    private func way(_ remedy: ServerProblem.Remedy, _ symbol: String, _ open: @escaping (ServerProblem.Remedy) -> Void) -> some View {
+        Button { open(remedy) } label: {
+            Label(remedy.title, systemImage: symbol).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(minHeight: 32)
+        }
+        .buttonStyle(.glass)
+    }
 }
 
 private struct NachrichtZeile: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     let message: CoachGespraech.Message
+    let check: (Basket) -> Void
     /// Höhe der Frage oder des Notrufblocks.
     let measured: (CGFloat) -> Void
 
@@ -591,14 +683,18 @@ private struct NachrichtZeile: View {
         if message.role == .user {
             HStack {
                 Spacer(minLength: 56)
-                Text(message.text.withGluedNumbers).font(.subheadline.weight(.medium)).foregroundStyle(Theme.onAccent)
-                    .padding(.horizontal, Theme.Space.l).padding(.vertical, 11)
-                    .background(Theme.selected, in: .rect(cornerRadius: 22, style: .continuous))
+                VStack(alignment: .trailing, spacing: Theme.Space.s) {
+                    if hasPhoto { FotoImGespraech(photo: message.question?.photo) }
+                    Text(message.text.withGluedNumbers).font(.subheadline.weight(.medium)).foregroundStyle(Theme.onAccent)
+                        .padding(.horizontal, Theme.Space.l).padding(.vertical, 11)
+                        .background(Theme.selected, in: .rect(cornerRadius: 22, style: .continuous))
+                }
             }
-            .accessibilityElement(children: .combine).accessibilityLabel("Du: \(message.text)")
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(!hasPhoto ? "Du: \(message.text)" : message.question?.photo == nil ? "Du: \(message.text) \(FotoImGespraech.lost)" : "Du, mit Foto: \(message.text)")
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measured($0) }
         } else if message.reply != nil {
-            ClaudeAntwort(message: message, measured: measured)
+            ClaudeAntwort(message: message, check: check, measured: measured)
         } else {
             HStack(alignment: .top, spacing: Theme.Space.m) {
                 // Wie bei Claude: In sehr großer Schrift gehört die Breite dem Text.
@@ -622,11 +718,14 @@ private struct NachrichtZeile: View {
     }
 }
 
+private extension NachrichtZeile { var hasPhoto: Bool { message.question?.hasPhoto == true } }
+
 /// Antwort von Claude: Text, gelesene Werte und Einträge in der Reihenfolge, in der sie entstanden. Karten nutzen die ganze Breite.
 private struct ClaudeAntwort: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     let message: CoachGespraech.Message
+    let check: (Basket) -> Void
     let measured: (CGFloat) -> Void
 
     var body: some View {
@@ -676,12 +775,14 @@ private struct ClaudeAntwort: View {
         case .undone: "Geschrieben, bevor du das zurückgenommen hast"
         case .undoneByAssistant: "Geschrieben, bevor der Eintrag zurückgenommen wurde"
         case .decided: "Geschrieben, bevor du entschieden hast"
+        case .replaced: "Geschrieben, bevor neue Mengen kamen"
         case nil: nil
         }
     }
 
     @ViewBuilder private func change(_ record: ChangeRecord) -> some View {
-        if record.state == .waiting { PlanVorschlag(record: record) }
+        if let chat = record.chat, let basket = model.actions.basket(in: chat), basket.id == record.id { Korbzeile(basket: basket) { check(basket) } }
+        else if record.state == .waiting { PlanVorschlag(record: record) }
         else { Aktionszeile(record: record, showsContent: true).padding(Theme.Space.m).glassCard(padding: 0, radius: 22) }
     }
 
@@ -772,6 +873,8 @@ extension ServerProblem.Remedy {
         case .withoutClaude: "Antwort ohne Claude"
         case .signIn: ServerZugang.shared.codeTitle
         case .settings: "Assistent einstellen"
+        case .describe: "Beschreiben"
+        case .byHand: "Von Hand eintragen"
         }
     }
 }
@@ -780,16 +883,19 @@ extension ServerProblem.Remedy {
 private struct AssistentEingabe: View {
     @Binding var draft: String
     let isTyping: FocusState<Bool>.Binding
-    let isAnswering: Bool
+    let isAnswering: Bool, hasPhoto: Bool, isDescribing: Bool
+    /// `nil`, wo niemand ein Foto versteht.
+    let plus: (() -> Void)?
     let send: () -> Void, stop: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var canSend: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var canSend: Bool { hasPhoto || !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 0) {
-            TextField(leise: typeSize.isAccessibilitySize ? "Frag etwas" : "Frag Lichtstand etwas", text: $draft, axis: .vertical).lineLimit(1...5).foregroundStyle(Theme.text).focused(isTyping).accessibilityIdentifier("frage")
-                .padding(.leading, 20).padding(.vertical, 15).frame(minHeight: 52)
+            if let plus { circle("plus", label: "Foto anhängen", isOn: false, color: Theme.text, action: plus).disabled(isAnswering) }
+            TextField(leise: placeholder, text: $draft, axis: .vertical).lineLimit(1...5).foregroundStyle(Theme.text).focused(isTyping).accessibilityIdentifier("frage")
+                .padding(.leading, plus == nil ? 20 : 0).padding(.vertical, 15).frame(minHeight: 52)
             if isAnswering {
                 circle("stop.fill", label: "Antwort abbrechen", isOn: true, action: stop)
             } else {
@@ -799,9 +905,17 @@ private struct AssistentEingabe: View {
         .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 26))
     }
 
-    private func circle(_ symbol: String, label: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+    private var placeholder: String {
+        let isLarge = typeSize.isAccessibilitySize
+        // Neben Plus und Pfeil passt in den größten Stufen nur ein kurzes Wort.
+        if typeSize >= .accessibility4 { return isDescribing ? "Essen" : "Frage" }
+        if isDescribing { return isLarge ? "Dein Essen" : "Beschreib dein Essen" }
+        return isLarge ? "Frag etwas" : "Frag Lichtstand etwas"
+    }
+
+    private func circle(_ symbol: String, label: String, isOn: Bool, color: Color = Theme.textFaint, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 16, weight: .bold)).foregroundStyle(isOn ? Theme.onAccent : Theme.textFaint)
+            Image(systemName: symbol).font(.system(size: 16, weight: .bold)).foregroundStyle(isOn ? Theme.onAccent : color)
                 .frame(width: 36, height: 36).background(isOn ? Theme.selected : Theme.cardStrong, in: .circle)
                 .frame(width: 52, height: 52).contentShape(.rect)
         }
