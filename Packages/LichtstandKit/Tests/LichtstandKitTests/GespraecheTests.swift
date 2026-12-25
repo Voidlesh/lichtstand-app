@@ -128,6 +128,21 @@ import Testing
         app.world.own.settings.usesMemory = false
         #expect(!ChatOpening.texts(app.chatFacts, in: app.world.read).contains { $0.hasPrefix("[Gedächtnis") || $0.hasPrefix("[Wunsch") })
     }
+
+    /// Der Server lehnt vor der ersten Frage jedes JSON-Objekt ab, das nicht die Übersicht ist. Ein gemerkter Eintrag dieser Art hielte sonst
+    /// jedes neue Gespräch auf. Die Frage selbst ist der letzte Block und frei.
+    @MainActor @Test func gemerktesSiehtNieWieJSONAus() throws {
+        let app = FakeApp(), text = #"{"a": b}"#
+        try app.world.own.memories.add(text, at: app.clock, isOwn: true)
+        app.world.own.settings.toneWish = text
+        var log = ChatLog()
+        log.ask(try #require(CoachQuestion(typed: text).outgoing), facts: app.chatFacts, in: app.world.read)
+        let blocks = try #require(log.messages.first?["content"]?.items).compactMap { $0["text"]?.text }
+        #expect(blocks.contains { $0.hasSuffix("\nm1: {'a': b}]") } && blocks.contains { $0.hasSuffix(": {'a': b}]") && $0.hasPrefix("[Wunsch") })
+        let quoted = blocks.dropLast().filter { $0.contains("\"") }, overview = try #require(quoted.first)
+        #expect(quoted.count == 1 && blocks.last == text)
+        #expect(try JSONValue(data: Data(overview.utf8))["areas"] != nil)
+    }
 }
 
 @Suite struct UebernahmeTests {
