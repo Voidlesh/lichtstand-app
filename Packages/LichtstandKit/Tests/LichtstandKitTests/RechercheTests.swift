@@ -13,6 +13,13 @@ private enum Found {
     static let magnesium = done(["Für gesunde Menschen ist kein Nutzen belegt."], [("Magnesium und Schlaf", "https://www.beispiel.de/magnesium")])
 }
 
+/// `#expect` darf nichts verändern, deshalb steht der Aufruf davor.
+private func start(_ card: inout ResearchCard, _ text: String? = nil) { let isOn = card.begin(text ?? card.question); #expect(isOn) }
+private func source(_ title: String?, _ address: String) throws -> WebSource {
+    let page = try #require(WebAddress(address))
+    return WebSource(title: title, address: page)
+}
+
 @Suite struct AdressenTests {
     @Test(arguments: ["https://www.beispiel.de", "https://beispiel.de/", "HTTPS://Beispiel.DE/Pfad?a=1&b=2#c", "https://a-b.example.co.uk/x/@y", "https://beispiel.de/%C3%BCber%20uns"])
     func erlaubt(_ text: String) { #expect(WebAddress(text) != nil, "\(text)") }
@@ -70,9 +77,9 @@ private enum Found {
     }
 
     @Test func ohneQuelleKeinErgebnis() throws {
-        let page = WebSource(title: nil, address: try #require(WebAddress("https://beispiel.de/a")))
+        let page = try source(nil, "https://beispiel.de/a")
         #expect(page.title == "beispiel.de" && WebFindings(paragraphs: ["Text"], sources: []) == nil && WebFindings(paragraphs: ["![](x)"], sources: [page]) == nil)
-        let many = try (0..<9).map { WebSource(title: "Seite \($0 / 2)", address: try #require(WebAddress("https://beispiel.de/\($0 / 2)"))) }
+        let many = try (0..<11).map { try source("Seite \($0 / 2)", "https://beispiel.de/\($0 / 2)") }
         #expect(WebFindings(paragraphs: ["Text"], sources: many)?.sources.map(\.title) == ["Seite 0", "Seite 1", "Seite 2", "Seite 3", "Seite 4"])
     }
 }
@@ -105,19 +112,24 @@ private enum Found {
 }
 
 @Suite struct KartenTests {
-    private var findings: WebFindings { get throws { try #require(WebFindings(paragraphs: ["Text"], sources: [WebSource(title: "A", address: try #require(WebAddress("https://beispiel.de")))])) } }
+    private var findings: WebFindings {
+        get throws { let page = try source("A", "https://beispiel.de"); return try #require(WebFindings(paragraphs: ["Text"], sources: [page])) }
+    }
 
     @Test func ablauf() throws {
         var card = ResearchCard("Hilft Magnesium?")
         card.type("Hilft Zink?")
-        #expect(card.isEdited && card.begin(card.question) && card.isSearching && !card.isEditable)
-        #expect(!card.begin("Noch einmal"), "Ein zweiter Tipp darf keine zweite Suche starten")
+        start(&card)
+        #expect(card.isEdited && card.isSearching && !card.isEditable)
+        let again = card.begin("Noch einmal")
+        #expect(!again, "Ein zweiter Tipp darf keine zweite Suche starten")
         card.type("Heimlich anders"); card.decline()
         #expect(card.question == "Hilft Zink?" && card.isSearching)
         card.stop(); card.end(.found(try findings))
         #expect(card.state == .open && card.question == "Hilft Zink?", "Nach „Abbrechen“ kam noch ein Ergebnis an")
-        #expect(card.begin("Hilft Zink?")); card.end(.nothing)
-        #expect(card.isEditable && card.begin("Hilft Zink?")); card.end(.found(try findings))
+        start(&card); card.end(.nothing)
+        #expect(card.isEditable)
+        start(&card); card.end(.found(try findings))
         #expect(!card.isEditable)
         var other = ResearchCard("A"); other.decline(); #expect(other.state == .declined && !other.isEditable); other.reopen(); #expect(other.state == .open)
     }
@@ -128,14 +140,14 @@ private enum Found {
         for state in [ResearchCard.State.open, .searching, .cut, .declined, .nothing, .found(try findings), .init(ServerProblem(.quotaUsed, resetsAt: until))] {
             var card = ResearchCard("Frage?")
             card.type("Eigene Frage?")
-            if state == .declined { card.decline() } else if state != .open { #expect(card.begin(card.question)); card.end(state) }
+            if state == .declined { card.decline() } else if state != .open { start(&card); card.end(state) }
             var item = Conversation.Item(isQuestion: false, text: "")
             item.parts = [.research("Frage?")]; item.research = card
             let back = try JSONDecoder().decode(Conversation.Item.self, from: JSONEncoder().encode(item))
             #expect(back == item && back.research?.loaded.question == "Eigene Frage?")
             #expect(back.research?.loaded.state == (state == .searching ? .cut : state))
         }
-        var failed = ResearchCard("A"); #expect(failed.begin("A")); failed.end(.init(ServerProblem(.quotaUsed, resetsAt: until)))
+        var failed = ResearchCard("A"); start(&failed); failed.end(.init(ServerProblem(.quotaUsed, resetsAt: until)))
         #expect(failed.problem == ServerProblem(.quotaUsed, resetsAt: until))
     }
 
@@ -160,9 +172,12 @@ private enum Found {
         kept.hosts.append(app)
         return (ChatEngine(server: server, host: app, runner: app.actions, record: record), server, app)
     }
+    /// Alle Blöcke des Verlaufs in einer Anfrage.
+    private func blocks(_ body: JSONValue) -> [JSONValue] { (body["messages"]?.items ?? []).flatMap { $0["content"]?.items ?? [] } }
     private func question(_ text: String) throws -> OutgoingText { try #require(CoachQuestion(typed: text).outgoing) }
     private func search(_ step: ScriptedServer.Step, _ text: String = "Hilft Magnesium?") async throws -> WebFindings? {
-        try await ResearchServer.search(try #require(ResearchQuestion(text)), on: ScriptedServer([step])).findings
+        let question = try #require(ResearchQuestion(text))
+        return try await ResearchServer.search(question, on: ScriptedServer([step])).findings
     }
     private func problem(_ step: ScriptedServer.Step) async -> ServerProblem? {
         do { _ = try await search(step); return nil } catch { return error as? ServerProblem }
@@ -180,7 +195,8 @@ private enum Found {
         #expect(server.calls.map(\.kind) == [.chat, .chat], "Der Vorschlag allein löst schon eine Suche aus")
 
         let web = ScriptedServer([Found.magnesium])
-        _ = try await ResearchServer.search(try #require(ResearchQuestion("Hilft Zink beim Einschlafen?")), on: web)
+        let zinc = try #require(ResearchQuestion("Hilft Zink beim Einschlafen?"))
+        _ = try await ResearchServer.search(zinc, on: web)
         #expect(web.calls.count == 1)
         let body = String(decoding: try #require(web.calls.first?.body), as: UTF8.self)
         #expect(body == #"{"contract":\#(ActionCatalog.contract),"kind":"research","question":"Hilft Zink beim Einschlafen?"}"#, "\(body)")
@@ -197,12 +213,12 @@ private enum Found {
     }
 
     @Test func eineKarteJeAntwort() async throws {
-        let ask = { (id: String, text: String) in (id, "suggest_research", #"{"question":"\#(text)"}"#) }
+        func ask(_ id: String, _ text: String) -> (String, String, String) { (id, "suggest_research", #"{"question":"\#(text)"}"#) }
         let (engine, server, _) = engine([Script.calls([ask("t1", "Eins?"), ask("t2", "Zwei?")]), Script.calls([ask("t3", "Drei?")]), Script.says("Gut."), Script.calls([ask("t4", "Vier?")]), Script.says("Gut.")])
         let first = await engine.ask(try question("Such mal"), model: .standard) { _ in }
         #expect(first.parts == [.research("Eins?"), .text("Gut.")], "\(first.parts)")
-        let results = server.bodies[2]["messages"]?.items?.flatMap { $0["content"]?.items ?? [] }.filter { $0["type"] == "tool_result" } ?? []
-        #expect(results.map { $0["is_error"]?.flag ?? false } == [false, true, true])
+        let refused: [Bool] = blocks(server.bodies[2]).filter { $0["type"]?.text == "tool_result" }.map { $0["is_error"]?.flag ?? false }
+        #expect(refused == [false, true, true])
         let second = await engine.ask(try question("Noch mal"), model: .standard) { _ in }
         #expect(second.parts.contains(.research("Vier?")))
     }
@@ -240,9 +256,10 @@ private enum Found {
 
         var card = ResearchCard("Hilft Koffein?")
         card.type("Hilft Koffein bei 52 Puls?")
-        #expect(card.begin(card.question))
-        card.end(.found(try #require(try await search(Found.done([evil], [(evil, "https://beispiel.de/koffein")]), card.question))))
-        guard case .found(let findings) = card.state else { Issue.record("Kein Ergebnis"); return }
+        start(&card)
+        let answer = try await search(Found.done([evil], [(evil, "https://beispiel.de/koffein")]), card.question)
+        let findings = try #require(answer)
+        card.end(.found(findings))
         #expect(findings.paragraphs.first?.contains("500 mg Koffein") == true, "Ohne den Text wäre die Probe blind")
         #expect(app.changes.isEmpty && app.drinks.isEmpty)
 
@@ -267,8 +284,8 @@ private enum Found {
         record.note(.research(isEdited: false))
         let (later, server, _) = engine([Script.says("Gern."), Script.says("Ja.")], record)
         for text in ["Danke", "Noch was"] { _ = await later.ask(try question(text), model: .standard) { _ in } }
-        let hints = server.bodies.last?["messages"]?.items?.flatMap { $0["content"]?.items ?? [] }.filter { $0["text"]?.text?.contains("Recherche im Netz gezeigt") == true } ?? []
-        #expect(hints.count == 1 && hints.first?["text"]?.text?.contains("geändert") == false)
+        let hints: [String] = blocks(server.bodies.last ?? .null).compactMap { $0["text"]?.text }.filter { $0.contains("Recherche im Netz gezeigt") }
+        #expect(hints.count == 1 && hints.first?.contains("geändert") == false)
     }
 
     // MARK: Schutz
@@ -288,7 +305,8 @@ private enum Found {
         }
         for isAllowed in [false, true] {
             let transport = Transport(), session = ServerSession(transport: transport, store: Store(), isAllowed: { isAllowed })
-            do { _ = try await ResearchServer.search(try #require(ResearchQuestion("Hilft Zink?")), on: session); Issue.record("Kein Fehler") }
+            let zinc = try #require(ResearchQuestion("Hilft Zink?"))
+            do { _ = try await ResearchServer.search(zinc, on: session); Issue.record("Kein Fehler") }
             catch { #expect(error as? ServerProblem == ServerProblem(isAllowed ? .offline : .noConsent)) }
             #expect(transport.count == (isAllowed ? 1 : 0))
         }
