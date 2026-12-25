@@ -103,12 +103,17 @@ struct RootView: View {
             }
         }
         .onChange(of: router.section, initial: true) { _, section in place = .section(section) }
-        .sheet(item: $router.sheet) { sheet in
+        .sheet(item: $router.sheet, onDismiss: { router.closed() }) { sheet in
             switch sheet {
             case .schnellEintrag: SchnellEintragSheet()
             case .assistent: AssistentView()
             case .einstellungen: EinstellungenView()
             case .aenderungen: AenderungenBlatt()
+            case .plan(let id):
+                NavigationStack {
+                    PlanDetailView(planID: id).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { router.sheet = nil } } }
+                }
+            case .routine(let routine): RoutineEditor(routine: routine)
             }
         }
     }
