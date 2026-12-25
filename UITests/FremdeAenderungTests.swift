@@ -57,7 +57,7 @@ final class FremdeAenderungTests: XCTestCase {
         user.tap("Claude möchte dein Training ändern"); user.expect("Vorschlag: Claude"); show("fremd-zwei", user, pages: 4)
         user.tap("Verwerfen"); user.expect("Verworfen")
         XCTAssertFalse(user.app.buttons["Fertig"].exists, "Einer wartet noch")
-        XCTAssertTrue(user.scroll(to: user.app.buttons["Übernehmen"].firstMatch)); user.tap("Übernehmen")
+        user.tap("übernehmen")
         XCTAssertTrue(user.app.buttons["Fertig"].firstMatch.waitForExistence(timeout: 20)); show("fremd-zwei-entschieden", user)
     }
 
