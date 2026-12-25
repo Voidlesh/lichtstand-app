@@ -143,7 +143,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         default:
             if isMeal, fall == .keinEssen { await stream(Strom.answer([Strom.text(0, JSONValue.object(["isFood": false, "items": []]).json)], "end_turn")); return }
             if isMeal { await stream(Strom.answer([Strom.text(0, Self.meal.json)], "end_turn")); return }
-            if fall == .neueMengen, results.isEmpty { await stream(Strom.answer([Strom.thinking(0), Strom.tool(1, "k\(number)", "log_meal", Self.breakfast(isSmaller: messages.count > 2))], "tool_use")); return }
+            if fall == .neueMengen, results.isEmpty { await stream(Strom.answer([Strom.thinking(0), Strom.tool(1, "k\(number)-\(messages.count)", "log_meal", Self.breakfast(isSmaller: messages.count > 2))], "tool_use")); return }
             if fall == .fotoPlan, results.count == 1, messages.count == 3 { await stream(Strom.answer([Strom.tool(0, "p1", "create_plan", Self.paperPlan)], "tool_use")); return }
             if results.isEmpty, messages.count < 3, fall != .eintragZulang || number == 1, let calls = Self.calls(fall) { await stream(Strom.answer([Strom.thinking(0)] + calls.enumerated().map { Strom.tool($0 + 1, "t\($0)", $1.0, $1.1) }, "tool_use")); return }
             if fall == .aenderung, results.count == 1, messages.count == 3, let plan = Self.planChange(results[0]) { await stream(Strom.answer([Strom.tool(0, "p1", "change_plan", plan)], "tool_use")); return }
