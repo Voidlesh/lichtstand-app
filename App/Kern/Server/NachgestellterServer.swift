@@ -9,9 +9,11 @@ import SwiftUI
 /// `-server-neu` für einen iPhone-Stand ohne Zustimmung und Anmeldung, `-server-umzug`, wenn dabei Claude noch gewählt ist, und
 /// `-alter-schluessel`, wenn außerdem ein eigener Schlüssel aus Fassung 1.0 da ist. Die Ströme sind gebaut wie die in `Vertrag/beispiele`.
 final class NachgestellterServer: URLProtocol, @unchecked Sendable {
-    /// Fälle bis `offline` scheitern nur beim ersten Mal, damit „Nochmal versuchen“ etwas findet.
+    /// Fälle bis `offlineSpaet` scheitern nur beim ersten Mal, damit „Nochmal versuchen“ etwas findet.
     enum Fall: String {
         case abgerissen, ueberlastet, zeitlimit, offline
+        /// Wie `offline`, aber erst nach einigen Sekunden, lang genug, um das Blatt zu schließen oder etwas zu tippen.
+        case offlineSpaet
         /// `lang`: jede Antwort ist lang, für einen Verlauf zum Rollen.
         case lang
         case text, werkzeug, eintragen, mahlzeit, plan, aenderung, routine
@@ -21,7 +23,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case diagramm, merken, vorschlagen
         /// Die Antwort braucht einige Sekunden, lang genug, um das Blatt zu schließen.
         case gemaechlich
-        var isOnce: Bool { [.abgerissen, .ueberlastet, .zeitlimit, .offline].contains(self) }
+        var isOnce: Bool { [.abgerissen, .ueberlastet, .zeitlimit, .offline, .offlineSpaet].contains(self) }
     }
 
     static let fall: Fall? = {
@@ -119,6 +121,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         }
         switch fall {
         case .offline: fail(.notConnectedToInternet)
+        case .offlineSpaet: try? await Task.sleep(for: .seconds(8)); fail(.notConnectedToInternet)
         case .ueberlastet: await refuse(503, "overloaded")
         case .kontingent: await refuse(429, "quota_used", ["resets_at": Self.quota(1)["resets_at"] ?? .null])
         case .pause: await refuse(503, "ai_off")

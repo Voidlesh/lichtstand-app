@@ -726,6 +726,21 @@ enum Script {
         #expect(again.state == .done && sent.contains("Frage Apfel") && !sent.contains("Frage Birne"))
     }
 
+    /// Frage A hat etwas eingetragen, das Claude noch nicht bestätigt bekam. Kommt danach Frage B zurück, gehört das Ergebnis nicht zu ihr,
+    /// geht aber mit der nächsten Frage hinaus.
+    @Test func offenesBleibtBeiSeinerFrage() async throws {
+        let app = FakeApp(planWorld())
+        let (engine, server, _) = engine([Script.calls([("t1", "log_drink", #"{"kind":"water","amount":300}"#)]), Script.answer([], "end_turn"), .problem(ServerProblem(.offline)), Script.says("Gut.")], app)
+        #expect(await engine.ask(try question("300 ml Wasser"), id: UUID(), model: .standard) { _ in }.state == .done)
+        #expect(await engine.ask(try question("Frage Birne"), id: UUID(), model: .standard) { _ in }.state == .failed(ServerProblem(.offline), isTorn: false))
+        engine.withdraw()
+        #expect(engine.record.open.count == 1 && engine.record.midway == nil && engine.openQuestion == nil)
+        #expect(await engine.ask(try question("Frage Kirsche"), id: UUID(), model: .standard) { _ in }.state == .done)
+        let sent = server.bodies.last?.string ?? ""
+        #expect(sent.contains("tool_result") && sent.contains("Frage Kirsche") && !sent.contains("Frage Birne") && app.drinks.count == 1)
+        check(server)
+    }
+
     @Test func abbrechen() async throws {
         let (engine, server, app) = engine([.hang, Script.calls([("t1", "log_drink", #"{"kind":"water","amount":300}"#)]), Script.says("Gut.")])
         let asked = try question("300 ml Wasser")

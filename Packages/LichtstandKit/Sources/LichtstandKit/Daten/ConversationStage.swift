@@ -6,6 +6,8 @@ public enum ConversationStage: Sendable, Equatable {
     /// Was sich vor der ersten Frage einstellen lässt.
     public struct Plan: Sendable, Equatable {
         public var lifetime: Conversation.Lifetime?, usesMemory: Bool
+        /// Nicht vertraulich, mit Gemerktem.
+        public static let normal = Plan()
         public init(lifetime: Conversation.Lifetime? = nil, usesMemory: Bool = true) { self.lifetime = lifetime; self.usesMemory = usesMemory }
     }
     case planned(Plan), begun(Conversation)

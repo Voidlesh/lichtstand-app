@@ -52,7 +52,7 @@ struct AssistentView: View {
                 .navigationDestination(isPresented: $showsTalks) { GespraecheView { talks.open($0, model); showsTalks = false } }
         }
         .sheet(isPresented: $showsSetup) { ClaudeEinrichtung { talk.allowRetry() } }
-        .onAppear { talks.isVisible = true; talks.prepare(for: model); talks.seen(model); takeQuestion() }
+        .onAppear { talks.isVisible = true; talks.hasDraft = !trimmed.isEmpty; talks.prepare(for: model); talks.seen(model); takeBack(); takeQuestion() }
         .onDisappear { talks.isVisible = false }
         // Läuft ein vertrauliches Gespräch ab, während jemand liest, verschwindet es auch hier.
         .task(id: model.data.talks.nextExpiry) {
@@ -62,8 +62,8 @@ struct AssistentView: View {
         }
         .onChange(of: router.question) { takeQuestion() }
         .onChange(of: showsSettings) { talks.prepare(for: model); askPending() }
-        .onChange(of: talk.returned) { if let question = talk.returned, trimmed.isEmpty { fill(question) } }
-        .onChange(of: trimmed.isEmpty) { _, isEmpty in if isEmpty { origin = nil } }
+        .onChange(of: talk.returned) { takeBack() }
+        .onChange(of: trimmed.isEmpty) { _, isEmpty in talks.hasDraft = !isEmpty; if isEmpty { origin = nil } }
         .onChange(of: talk.isAnswering) { _, answering in
             guard !answering else { return }
             if let last = talk.messages.last, last.role == .coach { announce(last.spoken) }
@@ -88,7 +88,7 @@ struct AssistentView: View {
         guard let question = router.question else { return }
         router.question = nil
         // Text aus einer anderen KI kommt aus den Einstellungen und bekommt immer ein eigenes Gespräch.
-        if router.startsNewTalk { router.startsNewTalk = false; showsSettings = false; showsTalks = false; talks.startNew() }
+        if router.startsNewTalk { router.startsNewTalk = false; showsSettings = false; showsTalks = false; talks.startNew(.normal) }
         pending = question
         askPending()
     }
@@ -104,6 +104,9 @@ struct AssistentView: View {
 
     private func fill(_ question: CoachQuestion?) { origin = question; draft = question?.text ?? "" }
 
+    /// Legt eine zurückgekommene Frage ins leere Feld, auch wenn das Blatt inzwischen zu und wieder offen ist.
+    private func takeBack() { if let question = talk.returned, trimmed.isEmpty { fill(question) } }
+
     private func send() {
         let question = CoachQuestion(typed: trimmed, over: origin)
         draft = ""
@@ -115,7 +118,8 @@ struct AssistentView: View {
     /// Was die App nach einem Fehler anbietet.
     private func help(_ remedy: ServerProblem.Remedy) {
         switch remedy {
-        case .retry: if let question = talk.returned { if trimmed == question.text { draft = "" }; talks.ask(question, model) } else { talk.retry(model) }
+        // Steht die Frage im Feld, gilt, was dort jetzt steht. Ein leeres Feld füllt sich erst wieder, hinaus geht nur, was zu lesen ist.
+        case .retry: if talk.returned == nil { talk.retry(model) } else if trimmed.isEmpty { takeBack() } else { send() }
         case .newChat: fill(talks.restart(model))
         case .withoutClaude:
             if trimmed == talk.returned?.text { draft = "" }
@@ -163,7 +167,7 @@ struct AssistentView: View {
             if talk.messages.isEmpty {
                 Button(isConfidential ? "Vertraulich ausschalten" : "Vertrauliches Gespräch", systemImage: isConfidential ? "eye.slash.fill" : "eye.slash") { toggleConfidential() }
             } else {
-                Button("Neues Gespräch", systemImage: "square.and.pencil") { talks.startNew() }
+                Button("Neues Gespräch", systemImage: "square.and.pencil") { talks.startNew(.normal) }
             }
             Button("Assistent einstellen", systemImage: "slider.horizontal.3") { showsSettings = true }
         }

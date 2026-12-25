@@ -124,6 +124,46 @@ final class GespraecheTests: XCTestCase {
         XCTAssertFalse(user.element("Eine geheime Frage").exists, "Vertraulich gesendet, aber als normales Gespräch gespeichert")
     }
 
+    /// Eine Einstellung beginnt ein neues Gespräch, während die nächste Frage schon im Feld steht. Vertraulich bleibt vertraulich.
+    func testVertraulichBleibt() {
+        let user = open("text")
+        user.tap("Vertrauliches Gespräch"); ask("Eine geheime Frage", user); user.expect("geh früher ins Bett", timeout: 20); user.settle()
+        guard let field = input(user) else { return }
+        user.type("Noch eine geheime Frage", into: field)
+        user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt"); user.settle()
+        user.tap("Antworten, Standard"); user.app.buttons["Gründlich"].firstMatch.tap(); user.settle()
+        func check(_ reason: String) {
+            user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
+            XCTAssertTrue(user.element("Vertraulich ausschalten", in: .button).exists, "\(reason) macht aus dem vertraulichen Gespräch ein normales")
+            XCTAssertEqual(input(user)?.value as? String, "Noch eine geheime Frage", "\(reason): Die Frage steht nicht mehr im Feld")
+        }
+        check("„Gründlich“"); user.photograph("vertraulich-bleibt", in: self)
+        user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt"); user.settle()
+        user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap(); user.expect("Zustimmung zurückgezogen"); user.settle()
+        check("„Zustimmung zurückziehen“")
+        user.tap("Senden"); user.expect("ohne Nutzung", timeout: 20)
+    }
+
+    /// Kommt eine Frage zurück, während das Blatt zu ist oder schon etwas Neues im Feld steht, bleibt sie im Gespräch zu lesen.
+    func testZurueckgelegtBleibtLesbar() {
+        var user = open("offlineSpaet")
+        ask("Wie war mein Training?", user)
+        if let field = input(user) { user.type("Etwas anderes", into: field) }
+        user.expect("Keine Internetverbindung", timeout: 20); user.settle()
+        XCTAssertTrue(user.element("Du: Wie war mein Training?").exists, "Die Frage steht weder im Feld noch im Gespräch")
+        XCTAssertEqual(input(user)?.value as? String, "Etwas anderes", "Der neue Text ist weg")
+        user.photograph("ohne-netz-feld-belegt", in: self)
+        user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20)
+        XCTAssertTrue(sent(user).contains("Wie war mein Training?") && !sent(user).contains("Etwas anderes"), "Gesendet wurde etwas anderes als die Frage")
+
+        user = Bediener("heute", options: ["-umbruch"] + server("offlineSpaet"))
+        user.settle(); user.tap("Frag Lichtstand"); ask("Wie war mein Training?", user)
+        user.tap("Schließen"); user.expect("kam keine Antwort", timeout: 30)
+        user.tap("Ansehen"); user.expect("Du: Wie war mein Training?"); user.expect("Keine Internetverbindung"); user.settle()
+        user.photograph("ohne-netz-blatt-zu", in: self)
+        user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20)
+    }
+
     /// Diagramm im Gespräch und passende Anschlussfragen.
     func testDiagramm() {
         let user = open("diagramm")

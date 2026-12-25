@@ -310,7 +310,7 @@ private struct DatenAbschnitt: View {
 
     private func erase() {
         let app = model
-        Gespraeche.shared.forgetAll()
+        Gespraeche.shared.forgetAll(keepsPlan: false)
         router.sheet = nil; router.section = .heute
         Reminders.cancelAll()
         KraftMitteilung.cancel(); KraftAnzeige.end(except: nil)

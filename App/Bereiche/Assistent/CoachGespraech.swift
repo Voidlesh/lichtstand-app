@@ -41,7 +41,7 @@ final class CoachGespraech {
     private(set) var failure: CoachFehler?
     /// Hinweis zur gescheiterten Frage, steht bei der Fehlerkarte.
     private(set) var failureNote: String?
-    /// Eine Frage, die ohne Netz nicht hinausging. Sie gehört zurück ins Eingabefeld.
+    /// Eine Frage, die ohne Netz nicht hinausging und wieder im Eingabefeld steht.
     var returned: CoachQuestion?
     /// Ende der letzten Antwort aus einem zu langen Gespräch. Geht mit der nächsten Frage an Claude, steht aber nie in ihrem Text.
     var carry: ChatCarry?
@@ -69,7 +69,7 @@ final class CoachGespraech {
     @ObservationIgnored private var isDemo: Bool?
 
     /// `isSaved`: Die Kanarienprobe hinterlässt nichts.
-    init(_ plan: ConversationStage.Plan = .init(), isSaved: Bool = true) { id = UUID(); stage = .planned(plan); isLoaded = false; self.isSaved = isSaved }
+    init(_ plan: ConversationStage.Plan, isSaved: Bool = true) { id = UUID(); stage = .planned(plan); isLoaded = false; self.isSaved = isSaved }
 
     /// Ein gespeichertes Gespräch. Eine Antwort, die beim Beenden der App noch lief, gilt als abgebrochen: Von selbst fragt niemand noch einmal.
     init(_ stored: Conversation, isDemo: Bool) {
@@ -306,8 +306,9 @@ final class CoachGespraech {
             messages[index].note = QuestionTopic.hint; messages[index].calls = HelpLine.offered(note: QuestionTopic.hint, ownAnswer: nil)
         }
         if problem.code == .unauthorized { Task { await ServerZugang.shared.refreshAccess() } }
-        // Ohne Netz oder ohne Werte ging nichts hinaus. Dann steht die Frage wieder im Feld statt unbeantwortet im Gespräch.
-        if [.offline, .notLoaded].contains(problem.code), reply.parts.isEmpty, index > 0, let question = messages[index - 1].question {
+        // Ohne Netz oder ohne Werte ging nichts hinaus. Dann steht die Frage wieder im Feld statt unbeantwortet im Gespräch. Ist das Feld
+        // nicht zu sehen oder schon benutzt, bleibt sie mit dem Fehler im Gespräch.
+        if Gespraeche.shared.takesBack(self), [.offline, .notLoaded].contains(problem.code), reply.parts.isEmpty, index > 0, let question = messages[index - 1].question {
             if let note = messages[index].note { failureNote = note; hints.clearCase() }
             messages.removeSubrange((index - 1)...index)
             line?.engine.withdraw()

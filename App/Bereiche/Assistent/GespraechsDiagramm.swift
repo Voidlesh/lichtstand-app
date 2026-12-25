@@ -7,6 +7,7 @@ import SwiftUI
 struct GespraechsDiagramm: View {
     let request: ChartRequest
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var touched: Date?
 
     /// `touched`: Beispiel mit schon gewähltem Tag. Beim echten Antippen steht er nur da, solange der Finger liegt.
@@ -36,11 +37,14 @@ struct GespraechsDiagramm: View {
         touched.flatMap { touched in series.points.min { abs($0.date.timeIntervalSince(touched)) < abs($1.date.timeIntervalSince(touched)) } }
     }
 
-    /// Zeitraum, beim Antippen der gewählte Tag. Den Durchschnitt nennt die Linie im Diagramm.
+    /// Zeitraum, beim Antippen der gewählte Tag. Den Durchschnitt nennt die Kapsel im Diagramm. In sehr großer Schrift verdeckte sie die
+    /// Kurve, dann steht er hier, und jede Angabe hat ihre eigene Zeile.
     private func caption(_ series: TrendSeries) -> String {
         if let point = selected(series) { return "\(KoerperText.date(point.day)): \(metric.text(point.value))" }
         let period = "\(KoerperText.shortDate(request.from)) bis \(KoerperText.shortDate(last))"
-        return series.points.count < days ? "\(period) · Werte von \(series.points.count) der \(days) Tage" : period
+        let count = series.points.count < days ? "Werte von \(series.points.count) der \(days) Tage" : nil
+        let mean = typeSize.isAccessibilitySize ? series.mean.map { "Ø \(metric.text($0))" } : nil
+        return [period, count, mean].compactMap { $0 }.joined(separator: typeSize.isAccessibilitySize ? "\n" : " · ")
     }
 
     /// Bis fünf Wochen jeder Tag, sonst das 7-Tage-Mittel mit blassen Tageswerten dahinter.
@@ -70,7 +74,7 @@ struct GespraechsDiagramm: View {
         let line = marks(series), touchedPoint = selected(series)
         return Chart {
             curve(line, series)
-            mean(series, isHidden: touchedPoint != nil)
+            mean(series, isHidden: touchedPoint != nil || typeSize.isAccessibilitySize)
             if let end = line.last { ending(end) }
             if let touchedPoint { selection(touchedPoint) }
         }
@@ -86,7 +90,7 @@ struct GespraechsDiagramm: View {
         .accessibilityLabel("Diagramm \(metric.name)").accessibilityValue(spoken(series))
     }
 
-    // Dieselben Zeichen wie in `VerlaufView`: hohle Punkte, Durchschnitt mit Kapsel, letzter Wert hervorgehoben.
+    // Dieselben Zeichen wie in `VerlaufView`: hohle Punkte, Durchschnitt als Linie, letzter Wert hervorgehoben.
 
     @ChartContentBuilder private func curve(_ line: [Mark], _ series: TrendSeries) -> some ChartContent {
         // Ohne Linie sind die Tageswerte alles, was da ist, dann stehen sie deutlich da.
