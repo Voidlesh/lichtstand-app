@@ -167,7 +167,14 @@ import Testing
     /// Kennt diese Fassung Teile eines Gesprächs nicht, bleibt die Datei vor dem ersten Überschreiben einmal als Kopie. Wer löscht, löscht auch die.
     @Test func kopieVorDemKuerzen() throws {
         let known = try JSONValue(data: Data(contentsOf: Self.sample)), first = try #require(known.items?[0]), items = try #require(first["items"]?.items)
+        // Bekannte Teile mit einem Feld, das erst eine spätere Fassung kennt.
+        func parts(_ list: JSONValue) -> JSONValue { first.with("items", .array([items[0], items[1].with("parts", list)])) }
+        let today = DayKey(start), chart = try JSONValue(data: JSONEncoder().encode(ChartRequest(metric: .hrv, from: today.adding(-7), to: today)))
+        let read: JSONValue = ["id": "10000000-0000-4000-8000-000000000001", "actionID": "get_sleep", "title": "Schlaf gelesen", "lines": [["text": "7 Std.", "neu": "Zukunft"]], "isFailed": false]
+        let memory: JSONValue = ["number": 1, "text": "Fährt gern Rad.", "date": 0, "isOwn": true, "neu": "Zukunft"]
         let lost: [(String, JSONValue)] = [
+            ("Feld am Diagramm", parts([["chart": ["_0": chart.with("neu", "Zukunft")]]])), ("Feld an einer gelesenen Zeile", parts([["read": ["_0": read]]])),
+            ("Feld an einer gemerkten Zeile", first.with("chat", first["chat"]?.with("memories", [memory]))),
             ("Antwortstück", first.with("items", .array([items[0], items[1].with("parts", [["hologram": ["_0": "Zukunft"]]])]))), ("Eintrag", first.with("items", .array(items + [["id": "Zukunft"]]))),
             ("Anbieter", first.with("provider", "Zukunft")), ("Feld am Gespräch", first.with("neu", "Zukunft")), ("Feld am Eintrag", first.with("items", .array([items[0].with("neu", "Zukunft")]))),
             ("Feld am Verlauf", first.with("chat", first["chat"]?.with("neu", "Zukunft"))),

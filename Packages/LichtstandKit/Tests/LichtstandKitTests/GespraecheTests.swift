@@ -693,24 +693,45 @@ import Testing
         #expect(shown.isRefusal && shown.title == "Nicht gemerkt" && shown.lines.first?.text == "Das Gedächtnis ist ausgeschaltet." && texts(app).isEmpty)
     }
 
+    /// Alle Markierwerte und eine auffällige Weckzeit, so wie sie in einem Text stünden.
+    private static let marks = CanaryValue.allCases.map { "\($0.value)" } + ["04:47 Uhr"]
+
     /// Käme ein Markierwert unterwegs anders heraus, wäre die Kanarienprobe an diesem Weg blind. Neben einem harmlosen Wort muss er deshalb
     /// unverändert hinausgehen, über Gedächtnis, Wunsch, fremden Text und ein wieder geladenes Gespräch, neben einem geschützten nie.
-    @MainActor @Test(arguments: ["Rekord", "Blutzucker"]) func markierwerteUeberstehenDenWeg(word: String) async throws {
-        let lab = "\(CanaryValue.lab.value)", glucose = "\(CanaryValue.glucose.value)", app = FakeApp()
-        app.world.own.memories = try JSONDecoder().decode(MemoryBook.self, from: Data(#"{"lines":[{"number":1,"text":"\#(word) zuletzt \#(lab)","date":0,"isOwn":true}],"last":1}"#.utf8))
-        app.world.own.settings.toneWish = "Nenne \(word) \(glucose)"
-        let foreign = MemoryImport("Fährt gern Rad.\n\(word) war \(glucose).\n\n\(word):\n\(lab) am Morgen"), question = try #require(foreign.question?.outgoing)
+    @MainActor @Test(arguments: ["Rekord", "Ferritin", "Blutzucker", "Blutdruck", "Weckzeit"]) func markierwerteUeberstehenDenWeg(word: String) async throws {
+        let all = Self.marks.joined(separator: " und "), app = FakeApp()
+        app.world.own.memories = try JSONDecoder().decode(MemoryBook.self, from: Data(#"{"lines":[{"number":1,"text":"\#(word) zuletzt \#(all)","date":0,"isOwn":true}],"last":1}"#.utf8))
+        app.world.own.settings.toneWish = "Nenne \(word) \(all)"
+        let foreign = MemoryImport("Fährt gern Rad.\n\(word) war \(all).\n\n\(word):\n\(all) am Morgen"), question = try #require(foreign.question?.outgoing)
         let server = ScriptedServer([Script.says("Gut."), Script.says("Gut.")]), first = ChatEngine(server: server, host: app, runner: app.actions)
         _ = await first.ask(question, model: .standard) { _ in }
         let saved = try JSONDecoder().decode(ChatRecord.self, from: JSONEncoder().encode(first.record))
         _ = await ChatEngine(server: server, host: app, runner: app.actions, record: saved).ask(try #require(CoachQuestion(typed: "Und jetzt?").outgoing), model: .standard) { _ in }
         #expect(server.bodies.count == 2 && !foreign.isCut)
         for text in server.bodies.map(\.string) {
+            #expect(text.contains("Fährt gern Rad."))
             if word == "Rekord" {
-                #expect(text.components(separatedBy: lab).count >= 3 && text.components(separatedBy: glucose).count >= 3, "Markierwerte fehlen")
+                // Je einmal in Gedächtnis und Wunsch, zweimal im fremden Text.
+                for mark in Self.marks { #expect(text.components(separatedBy: mark).count == 5, "\(mark) fehlt") }
             } else {
-                #expect(text.contains("Fährt gern Rad."))
-                for mark in CanaryValue.allCases.flatMap(\.words) { #expect(!text.contains(mark), "\(mark) geht hinaus") }
+                for mark in CanaryValue.allCases.flatMap(\.words) + ["04:47 Uhr"] { #expect(!text.contains(mark), "\(mark) geht hinaus") }
+            }
+        }
+    }
+
+    /// Suche und Export zeigen der Person ihre eigenen Texte unverändert. Vertrauliches findet nur die Suche, im Export steht nichts davon.
+    @Test func markierwerteInSucheUndExport() throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        for isConfidential in [false, true] {
+            var own = UserCollections(), talk = Conversation(at: start, lifetime: isConfidential ? .day : nil, usesMemory: false, provider: .claude, isThorough: false, persona: .calm, sharing: "a")
+            var answer = Conversation.Item(isQuestion: false, text: "")
+            answer.parts = [.text("Verstanden: " + Self.marks.joined(separator: " und ") + ".")]
+            talk.items = [Conversation.Item(isQuestion: true, text: "Merk dir das nicht"), answer]
+            own.talks.put(talk)
+            let search = ConversationSearch(own.talks), export = String(decoding: try UserExport(UserData(own: own)).json(), as: UTF8.self)
+            for mark in Self.marks {
+                #expect(search.find(mark).map(\.id) == [talk.id] && search.excerpt(talk, mark)?.contains(mark.prefix(5)) == true, "\(mark) wird nicht gefunden")
+                #expect(export.contains(mark) != isConfidential, "\(mark), vertraulich: \(isConfidential)")
             }
         }
     }
