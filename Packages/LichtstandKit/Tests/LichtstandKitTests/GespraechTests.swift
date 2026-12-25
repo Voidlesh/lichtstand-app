@@ -105,7 +105,7 @@ enum Script {
         #expect(answer.content.map { $0["type"]?.text } == ["thinking", "text", "tool_use"])
         #expect(answer.content[0] == ["type": "thinking", "thinking": "Ich lese zuerst die Nächte dieser Woche.", "signature": "RXJmdW5kZW5lcyBCZWlzcGllbA=="])
         #expect(answer.calls == [ToolCall(id: "toolu_beispiel_1", name: "get_sleep", input: ["from": "2026-06-15", "to": "2026-06-17"])])
-        #expect(answer.revision == "2.1" && answer.quota?.percent == 12)
+        #expect(answer.revision == "3.1" && answer.quota?.percent == 12)
     }
 
     /// Ein Abriss an jeder Stelle: nie eine gültige Antwort.

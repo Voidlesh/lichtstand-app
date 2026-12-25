@@ -74,7 +74,7 @@ public enum ActionCatalog {
 
     private static let reading: [ActionSpec] = [
         read("get_overview", "Übersicht von heute", .anyShared, nothing,
-             "Heutige Werte aller freigegebenen Bereiche mit Trainingsplan für heute. Zuerst benutzen, wenn es um den Tag insgesamt geht. Fehlende Werte wurden nicht gemessen."),
+             "Heutige Werte aller freigegebenen Bereiche mit Trainingsplan für heute. Zuerst benutzen, wenn es um den Tag insgesamt geht. Ein fehlender Wert ist nicht 0: Er wurde nicht gemessen, nicht eingetragen oder beim Übertragen gekürzt."),
         read("get_sleep", "Schlaf", .area(.sleep), period,
              "Schlaf je Nacht: Score, Dauer, Bedarf, Defizit, Phasen, Bettzeiten. Eine Nacht zählt zu dem Tag, an dem man aufwacht."),
         read("get_recovery", "Erholung", .area(.recovery), period, "Erholung je Tag: Score mit Bestandteilen, Herzfrequenzvariabilität, Ruhepuls."),
@@ -87,14 +87,14 @@ public enum ActionCatalog {
              .object([Field("exercise_id", .id(.exercise), isRequired: false, note: "nur diese Übung, Kennung aus search_exercises")]),
              "Bestwerte und letzte Sätze je Übung, Sätze und Erholung je Muskel."),
         read("get_plans", "Trainingspläne", .area(.training), nothing,
-             "Alle Trainingspläne mit Wochen und Einheiten, dazu die Routinen. Vor change_plan immer lesen: Dort stehen id und revision jeder Einheit."),
+             "Trainingspläne mit Wochen und Einheiten, dazu die Routinen. Vor change_plan immer lesen: Dort stehen id und revision jeder Einheit."),
         read("search_exercises", "Übungen suchen", .area(.training),
              .object([
                 Field("query", .text(max: 60), note: "Name, Muskel oder Gerät auf Deutsch oder Englisch"),
                 Field("muscle", .choice(Muscle.allCases.map(\.rawValue)), isRequired: false), Field("equipment", .choice(Equipment.allCases.map(\.rawValue)), isRequired: false),
              ]),
              "Findet Übungen aus der Bibliothek, höchstens 20. Routinen dürfen nur Kennungen von hier enthalten."),
-        read("get_nutrition", "Ernährung", .area(.nutrition), period, "Ernährung je Tag: Summen, Ziele, Wasser, Koffein und die Mahlzeiten. Ein Tag ohne Mahlzeiten wurde nicht eingetragen, er heißt nicht gefastet."),
+        read("get_nutrition", "Ernährung", .area(.nutrition), period, "Ernährung je Tag: Summen, Ziele, Wasser, Koffein und die Mahlzeiten. Ein Tag ohne Mahlzeiten heißt nicht gefastet: Es wurde nichts eingetragen, oder ältere Mahlzeiten wurden beim Übertragen gekürzt."),
         read("get_journal", "Journal", .area(.journal), period,
              "Journal: mögliche Einträge (tags), Antworten im Zeitraum und gefundene Zusammenhänge. not_shared nennt, wie viele eigene Einträge nicht freigegeben sind."),
         read("get_changes", "Eigene Änderungen", .ownChanges, nothing, channels: [.mcp], "Stand der eigenen Änderungen: wartet auf das iPhone, wartet auf Bestätigung, übernommen, abgelehnt oder zurückgenommen."),

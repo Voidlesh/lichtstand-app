@@ -86,7 +86,7 @@ public enum AreaExport {
         }
         return .object([
             Field("schema", .integer(min: schema, max: schema)), Field("as_of", .text(max: 40)), Field("is_demo", .boolean),
-            Field("is_shortened", .boolean, isRequired: false, note: "true: Ältere Einträge fehlen, weil es sonst zu viel wäre"), Field("today", .date), Field("overview", ActionResults.overview(area)),
+            Field("is_shortened", .boolean, isRequired: false, note: "true: Gekürzt, weil es sonst zu viel wäre. Ältere Einträge und Mahlzeiten oder die Kraftwerte können fehlen, obwohl es sie gibt"), Field("today", .date), Field("overview", ActionResults.overview(area)),
         ] + content)
     }
 }
