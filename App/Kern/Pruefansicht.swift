@@ -53,6 +53,9 @@ enum Pruefansicht: String, CaseIterable {
     /// `-silbentrennung`: lässt den Schutz dagegen weg, als Gegenprobe.
     static let keepsHyphens = arguments.contains("-silbentrennung")
 
+    /// `-ohne-modell`: Apples Sprachmodell gilt als nicht verfügbar, auch wenn der Simulator es hat.
+    static let lacksModel = arguments.contains("-ohne-modell")
+
     /// `-langsam`: Nach dem ersten Laden dauert jedes Rechnen 15 Sekunden länger, jedes Zurücknehmen drei.
     static let isSlow = arguments.contains("-langsam")
 
@@ -63,6 +66,9 @@ enum Pruefansicht: String, CaseIterable {
     }()
     /// `-zyklus` oder eine Zyklus-Ansicht: Zykluskalender eingeschaltet.
     static let hasCycle = arguments.contains("-zyklus") || current.map { [.zyklus, .zyklusEintrag, .zyklusEinstellungen, .zyklusFaelle, .zyklusLadefehler].contains($0) } == true
+
+    /// Für die Kanarienprobe: Die Uhr der Beispieldaten läuft ab 19 Uhr mit. Steht sie nicht, unterscheiden sich zwei Texte schon durch die Uhrzeit.
+    @MainActor static var fixedClock: Date?
 
     /// Für die Kanarienprobe: Blutdruck und Blutzucker aller Beispieltage, `.some(nil)` heißt keine Messung.
     @MainActor static var blood: Double??

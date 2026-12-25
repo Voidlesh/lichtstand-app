@@ -579,9 +579,10 @@ enum Script {
             ("Zyklus eingeschaltet", { $0.own.settings.cycle.isOn = true }),
             ("Periode", { $0.own.cycle += [CycleEntry(day: lastDay, mark: .heavy), CycleEntry(day: yesterday, mark: .heavy)] }),
             ("Eigener Laborwert", { $0.own.labMarkers.append(marker) }),
-            ("Befund", { $0.own.labResults += [LabResult(markerID: "ldl", day: lastDay, value: 7774, unit: "mg/dl"), LabResult(markerID: marker.id, day: yesterday, value: 7775, unit: "mg/dl")] }),
+            ("Befund", { $0.own.labResults += [LabResult(markerID: "ldl", day: lastDay, value: CanaryValue.lab.value, unit: "mg/dl"), LabResult(markerID: marker.id, day: yesterday, value: CanaryValue.lab.value, unit: "mg/dl")] }),
             ("Blutdruck und Blutzucker", { world in
-                for day in [lastDay, yesterday] { world.records[day]?.systolic = 7771; world.records[day]?.diastolic = 7772; world.records[day]?.bloodGlucose = 7773 }
+                let blood = CanaryValue.blood.value
+                for day in [lastDay, yesterday] { world.records[day]?.systolic = blood; world.records[day]?.diastolic = blood; world.records[day]?.bloodGlucose = blood }
             }),
             ("Wecker gestellt", { $0.setAlarm(6, 7) }),
             ("Wecker verstellt", { $0.setAlarm(7, 53) }),
@@ -596,7 +597,7 @@ enum Script {
             #expect(texts(server) == ["Und jetzt?"], "\(name): \(texts(server))")
         }
         let sent = server.bodies.map(\.string).joined()
-        for word in ["Kanarienwert", marker.id] + (7771...7775).map(String.init) { #expect(!sent.contains(word), "\(word)") }
+        for word in ["Kanarienwert", marker.id] + CanaryValue.allCases.flatMap(\.words) { #expect(!sent.contains(word), "\(word)") }
         check(server)
     }
 

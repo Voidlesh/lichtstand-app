@@ -25,15 +25,19 @@ struct CoachFehler: LocalizedError, Equatable {
 /// Apples Sprachmodell auf dem iPhone. Jede Frage bekommt eine frische Sitzung, damit das kleine Kontextfenster reicht.
 @MainActor
 enum GeraeteCoach {
+    private static let notEligible = "Dieses iPhone unterstützt Apple Intelligence nicht. Nötig ist mindestens ein iPhone 15 Pro."
     /// `nil`, wenn das Modell bereit ist, sonst ein verständlicher Grund.
     static var unavailableReason: String? {
+        #if DEBUG
+        if Pruefansicht.lacksModel { return notEligible }
+        #endif
         let model = SystemLanguageModel.default
         switch model.availability {
         case .available:
             return model.supportsLocale(Locale(identifier: "de_DE")) ? nil : "Das Modell auf diesem iPhone kann noch kein Deutsch."
         case .unavailable(let reason):
             switch reason {
-            case .deviceNotEligible: return "Dieses iPhone unterstützt Apple Intelligence nicht. Nötig ist mindestens ein iPhone 15 Pro."
+            case .deviceNotEligible: return notEligible
             case .appleIntelligenceNotEnabled: return "Apple Intelligence ist ausgeschaltet. Schalte es in den iPhone-Einstellungen unter „Apple Intelligence & Siri“ ein."
             case .modelNotReady: return "Das Modell wird noch geladen. Lass das iPhone im WLAN und am Strom und versuche es später."
             @unknown default: return "Das Modell steht gerade nicht zur Verfügung."

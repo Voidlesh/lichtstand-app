@@ -241,7 +241,7 @@ final class AktionenTests: XCTestCase {
     private func write(_ text: String, _ user: Bediener, placeholder: String = "Frag Lichtstand etwas") {
         let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", placeholder)).firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 15), "Das Eingabefeld fehlt")
-        field.tap(); field.typeText(text)
+        user.type(text, into: field)
         user.tap("Senden")
     }
 }

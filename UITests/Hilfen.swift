@@ -6,7 +6,9 @@ struct Bediener {
     let app = XCUIApplication()
 
     /// `screen`: Ansicht aus `Pruefansicht` mit Beispieldaten. `nil`: ganz neu, wie nach der Installation, oder mit `keepsData` wie beim nächsten Öffnen.
-    init(_ screen: String? = nil, keepsData: Bool = false, options: [String] = []) {
+    init(_ screen: String? = nil, keepsData: Bool = false, options: [String] = [], environment: [String: String] = [:]) {
+        Self.passMidnight()
+        app.launchEnvironment = environment
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + (screen.map { ["-pruefansicht", $0] } ?? (keepsData ? [] : ["-frisch"])) + options
         #if targetEnvironment(simulator)
         app.launch()
@@ -17,12 +19,45 @@ struct Bediener {
 
     /// Startet mit genau diesen Argumenten, z. B. ein zweites Mal mit den gesicherten Daten.
     init(launching arguments: [String]) {
+        Self.passMidnight()
         app.launchArguments = arguments
         #if targetEnvironment(simulator)
         app.launch()
         #else
         fatalError("Diese Tests legen Daten an und löschen sie. Starte sie nur im Simulator.")
         #endif
+    }
+
+    /// Kurz vor Mitternacht erst danach starten: Sonst zeigt die offene Seite mitten im Test den Vortag, und „Heute Nacht“ fehlt.
+    private static func passMidnight() {
+        let left = Calendar.current.startOfDay(for: Date().addingTimeInterval(86_400)).timeIntervalSinceNow
+        if left > 0, left < 90 { Thread.sleep(forTimeInterval: left + 2) }
+    }
+
+    /// Zeitzone, in der es jetzt kurz nach 20 Uhr ist. Ab 19 Uhr läuft die Uhr der Beispieldaten mit.
+    static var evening: [String: String] {
+        let hour = Int(Date().timeIntervalSince1970 / 3600) % 24, ahead = (20 - hour + 24) % 24, offset = ahead > 14 ? ahead - 24 : ahead
+        return ["TZ": offset == 0 ? "GMT" : "Etc/GMT\(offset > 0 ? "-" : "+")\(abs(offset))"]
+    }
+
+    /// Für `-pruefansicht kanarie`. Die Meldung nennt Wort, Fundstelle und die erste Abweichung.
+    func expectCleanCanary(timeout: TimeInterval = 40, file: StaticString = #filePath, line: UInt = #line) {
+        guard !app.staticTexts["Kanarie: sauber"].waitForExistence(timeout: timeout) else { return }
+        let shown = element("Kanarie:")
+        XCTFail(shown.exists ? shown.label : "Die Probe erscheint nicht", file: file, line: line)
+    }
+
+    /// Schreibt in ein Feld, sobald es die Eingabe hat.
+    func type(_ text: String, into target: XCUIElement) {
+        tap(target) { app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == 1")).firstMatch.waitForExistence(timeout: 3) }
+        target.typeText(text)
+    }
+
+    /// Unter Last verschluckt der Simulator vereinzelt einen Tipp. Genau ein zweiter ist erlaubt, er steht im Protokoll.
+    func tap(_ target: XCUIElement, until hasArrived: () -> Bool) {
+        target.tap()
+        guard !hasArrived() else { return }
+        XCTContext.runActivity(named: "Zweiter Tipp, der erste kam nicht an") { _ in target.tap() }
     }
 
     /// Wartet, bis geladen ist und Balken und Bögen eingelaufen sind.
@@ -40,7 +75,8 @@ struct Bediener {
     func tap(_ text: String, in type: XCUIElement.ElementType = .button, file: StaticString = #filePath, line: UInt = #line) {
         let target = element(text, in: type)
         guard target.waitForExistence(timeout: 8) || scroll(to: target) else { XCTFail("„\(text)“ fehlt", file: file, line: line); return }
-        if !target.isHittable { _ = scroll(to: target) }
+        // Den untersten Rand fängt iOS für die Home-Geste ab, dort kommt kein Tipp an. Das kleine iPhone hat sie nicht.
+        if !target.isHittable || (app.frame.height > 800 && target.frame.midY > app.frame.maxY - 40) { _ = scroll(to: target) }
         guard target.isHittable else { XCTFail("„\(text)“ ist verdeckt", file: file, line: line); return }
         target.tap()
     }

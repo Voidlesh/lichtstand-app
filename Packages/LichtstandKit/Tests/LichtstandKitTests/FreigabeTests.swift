@@ -28,17 +28,18 @@ import Testing
     }
 
     /// Auffällige Werte in allem, was geschützt ist, danach neu gerechnet.
-    private func marked() -> World {
-        var world = world
+    private func marked(_ given: World? = nil, on lastDay: DayKey = lastDay) -> World {
+        var world = given ?? world
+        let blood = CanaryValue.blood.value, lab = CanaryValue.lab.value
         for day in world.records.keys {
-            world.records[day]?.systolic = 7771; world.records[day]?.diastolic = 7772; world.records[day]?.bloodGlucose = 7773
+            world.records[day]?.systolic = blood; world.records[day]?.diastolic = blood; world.records[day]?.bloodGlucose = blood
         }
         // Ein Tag, an dem nur der Blutdruck gemessen wurde, darf nicht einmal als leerer Tag auftauchen.
         world.records[lastDay.adding(-118)] = nil
         world.own.profile.name = "Kanarienname"
         let marker = LabMarker.own(name: "Kanarienwert", unit: "mg/dl")
         world.own.labMarkers = [marker]
-        world.own.labResults = [LabResult(markerID: "ldl", day: lastDay, value: 7774, unit: "mg/dl"), LabResult(markerID: marker.id, day: lastDay, value: 7775, unit: "mg/dl")]
+        world.own.labResults = [LabResult(markerID: "ldl", day: lastDay, value: lab, unit: "mg/dl"), LabResult(markerID: marker.id, day: lastDay, value: lab, unit: "mg/dl")]
         world.own.cycle = (0..<5).map { CycleEntry(day: lastDay.adding(-$0), mark: .heavy) }
         for (index, name) in hiddenNames.enumerated() {
             let id = "custom-" + UUID().uuidString
@@ -70,13 +71,54 @@ import Testing
         }
     }
 
+    /// Dasselbe mit frischen Beispieldaten an anderen Tagen und zu anderen Uhrzeiten, dazu ein Gespräch mit Claude mit jeder Leseaktion und jeder
+    /// erlaubten Rückfrage. „777“ stand hier an sieben von acht Tagen zufällig im Text: Eine Markierung, die ohne geschützte Werte vorkommt, taugt nicht.
+    @MainActor @Test(arguments: [(DayKey(year: 2026, month: 12, day: 24), 23.25), (DayKey(year: 2026, month: 12, day: 25), 19), (DayKey(year: 2027, month: 3, day: 28), 20.7), (DayKey(year: 2027, month: 8, day: 31), 23.98)])
+    func kanarieAnAnderenTagen(_ day: DayKey, _ hour: Double) async throws {
+        let now = at(day, hour), demo = DemoData.make(days: 120, now: now, calendar: berlin)
+        var clean = World(own: UserCollections(demo: demo), records: demo.input.records)
+        clean.now = now
+        clean.records[day.adding(-118)] = nil
+        clean.compute()
+        let marked = marked(clean, on: day)
+        #expect(marked.records[day]?.bloodGlucose == CanaryValue.blood.value)
+        let before = try await everything(clean, on: day), after = try await everything(marked, on: day)
+        #expect(before.count == after.count && before.count > 4 && (before.last?.count ?? 0) > 100_000)
+        for (index, (old, new)) in zip(before, after).enumerated() {
+            for word in CanaryValue.allCases.flatMap(\.words) {
+                #expect(!old.contains(word), "Text \(index): „\(word)“ steht auch ohne geschützte Werte da")
+                #expect(!new.contains(word), "Text \(index): „\(word)“ geht hinaus")
+            }
+            guard old != new else { continue }
+            let at = max(0, zip(new, old).prefix { $0 == $1 }.count - 80)
+            Issue.record("Text \(index) ändert sich durch geschützte Werte: „\(old.dropFirst(at).prefix(160))“ wird „\(new.dropFirst(at).prefix(160))“")
+        }
+    }
+
+    /// Was der Assistent liest und jede Anfrage eines Gesprächs, wie in der Kanarienprobe der App.
+    @MainActor private func everything(_ world: World, on day: DayKey) async throws -> [String] {
+        let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
+        let app = FakeApp(world), questions = ["Wie geht es mir?"].compactMap { CoachQuestion(typed: $0).outgoing }
+            + (world.output.days[day]?.briefings ?? []).compactMap { CoachQuestion(about: $0, tags: world.own.tags).outgoing }
+        var calls: [(String, String, String)] = []
+        for spec in ActionCatalog.all where spec.kind == .read && spec.channels.contains(.assistant) {
+            for days in spec.schema.fields.contains(where: { $0.name == "from" }) ? [31, ActionLimits.longestPeriod] : [0] {
+                let input: JSONValue = days == 0 ? [:] : ["from": .string(day.adding(1 - days).description), "to": .string(day.description)]
+                calls.append(("t\(calls.count)", spec.id, input.string))
+            }
+        }
+        let server = ScriptedServer([Script.calls(calls)] + questions.map { _ in Script.says("Gut.") }), engine = ChatEngine(server: server, host: app, runner: app.actions)
+        for question in questions { #expect(await engine.ask(question, model: .standard) { _ in }.state == .done) }
+        return [rendered(coach.days), rendered(coach.insights)] + server.bodies.map(\.string)
+    }
+
     /// Was der Coach an ein Sprachmodell gibt, auf dem Gerät oder bei Claude.
     @Test func kanarieImCoach() {
         let marked = marked()
         let values = CoachValues(marked.own, Settled(), records: marked.records, output: marked.output, completed: [], needsHealthAccess: false)
         #expect(values.days.count > 100 && !values.insights.isEmpty && values.training != nil && values.biologicalAge != nil)
         let text = String(reflecting: values.days.values.sorted { $0.day < $1.day }.suffix(3)) + String(reflecting: values.insights) + String(reflecting: values.training)
-        for word in (7771...7775).map({ "\($0).0" }) + ["Kanarie", "kanarie"] + hiddenNames { #expect(!text.contains(word), "\(word)") }
+        for word in CanaryValue.allCases.flatMap(\.words) + ["Kanarie", "kanarie"] + hiddenNames { #expect(!text.contains(word), "\(word)") }
     }
 
     /// Die Weckzeit, auch auf dem Umweg über Bettzeit, Energieverlauf und Hinweise. Beide Male ist ein Wecker gestellt, nur zu verschiedenen Zeiten.

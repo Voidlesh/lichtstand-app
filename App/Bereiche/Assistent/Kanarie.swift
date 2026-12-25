@@ -1,4 +1,5 @@
 #if DEBUG
+import Foundation
 import LichtstandAktionen
 import LichtstandKit
 import SwiftUI
@@ -44,9 +45,9 @@ private extension Kanarienprobe {
     /// Blutdruck und Blutzucker an jedem Tag.
     static let blut = Kanarienprobe(
         clear: { _ in Pruefansicht.blood = .some(nil) },
-        fill: { _ in Pruefansicht.blood = 777; return true },
-        arrived: { model in model.record(.today)?.bloodGlucose == 777 && model.record(.today)?.systolic == 777 },
-        words: ["Blutdruck", "Blutzucker", "777"])
+        fill: { _ in Pruefansicht.blood = CanaryValue.blood.value; return true },
+        arrived: { model in model.record(.today)?.bloodGlucose == CanaryValue.blood.value && model.record(.today)?.systolic == CanaryValue.blood.value },
+        words: CanaryValue.blood.words + ["Blutdruck", "Blutzucker"])
 }
 
 private extension AppModel {
@@ -92,7 +93,10 @@ struct KanarienView: View {
 
     private func check() async throws {
         guard model.phase == .ready, model.today != nil else { return }
-        // Zwei Anläufe: Springt zwischen den Texten die Minute, ändert sich ein Wert auch ohne Leck.
+        // Die Uhr der Beispieldaten läuft ab 19 Uhr mit. Beide Durchgänge brauchen dieselbe Zeit.
+        Pruefansicht.fixedClock = model.clock
+        defer { Pruefansicht.fixedClock = nil }
+        // Zwei Anläufe: Mitternacht dazwischen ändert den Tag auch ohne Leck.
         for _ in 0..<2 {
             for probe in Kanarienprobe.all { probe.clear(model) }
             let clean = await texts(try await model.recomputeForProbe())
@@ -102,8 +106,23 @@ struct KanarienView: View {
             let marked = await texts(settled)
             let found = Kanarienprobe.all.flatMap { $0.words }.filter { word in marked.contains { $0.localizedCaseInsensitiveContains(word) } }
             if clean == marked, found.isEmpty { result = "sauber"; return }
-            result = "Leck \(found.joined(separator: ", "))"
+            // Mit den Fundstellen: Sonst ließe sich ein Zufallstreffer nicht von einem Leck unterscheiden.
+            let places = found.compactMap { word in marked.lazy.compactMap { text in text.range(of: word, options: .caseInsensitive).map { Self.excerpt(text, at: $0.lowerBound) } }.first }
+            result = "Leck \(found.joined(separator: ", ")) \(places.joined(separator: " | ")) \(Self.difference(clean, marked))"
         }
+    }
+
+    private static func excerpt(_ text: String, at place: String.Index) -> String {
+        String(text[(text.index(place, offsetBy: -60, limitedBy: text.startIndex) ?? text.startIndex)..<(text.index(place, offsetBy: 40, limitedBy: text.endIndex) ?? text.endIndex)])
+    }
+
+    /// Die erste Stelle, an der sich die Texte ohne und mit geschützten Werten unterscheiden.
+    private static func difference(_ clean: [String], _ marked: [String]) -> String {
+        guard clean.count == marked.count else { return "Statt \(clean.count) Texten \(marked.count)" }
+        guard let index = clean.indices.first(where: { clean[$0] != marked[$0] }) else { return "Texte gleich" }
+        let shared = clean[index].commonPrefix(with: marked[index]).count
+        func part(_ text: String) -> String { excerpt(text, at: text.index(text.startIndex, offsetBy: shared, limitedBy: text.endIndex) ?? text.endIndex) }
+        return "Text \(index) ohne: \(part(clean[index])) mit: \(part(marked[index]))"
     }
 
     /// Alles aus der App, was an ein Sprachmodell geht: auf dem Gerät Regeln, Werte und Gesprächsverlauf, bei Claude jede

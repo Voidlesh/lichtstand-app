@@ -557,17 +557,17 @@ final class KIServerTests: XCTestCase {
         }
     }
 
-    /// Dieselbe Probe wie in „Zyklus“ und „Labor“. Hier steht sie, damit jeder Lauf dieses Teils ein Leck im Gespräch mit Claude bemerkt.
+    /// Dieselbe Probe wie in „Zyklus“ und „Labor“. Hier steht sie, damit jeder Lauf dieses Teils ein Leck im Gespräch mit Claude bemerkt, auch am Abend.
     func testKanarie() {
-        Bediener("kanarie").expect("Kanarie: sauber", timeout: 40)
+        for environment in [[:], Bediener.evening] { Bediener("kanarie", environment: environment).expectCleanCanary() }
     }
 
-    /// Ohne Apple Intelligence sagt die Seite, warum, und der Knopf führt weiter. Der Simulator hat das Modell meistens nicht.
-    func testModellNichtVerfuegbar() throws {
-        let user = Bediener("assistent", options: ["-umbruch"])
+    /// Ohne Apple Intelligence sagt die Seite, warum, und der Knopf führt weiter.
+    func testModellNichtVerfuegbar() {
+        let user = Bediener("assistent", options: ["-umbruch", "-ohne-modell"])
         user.tap("Ausführlicher mit Sprachmodell"); user.tap("Auf dem iPhone")
         user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
-        guard user.element("Modell nicht verfügbar").waitForExistence(timeout: 5) else { throw XCTSkip("Dieser Simulator hat das Modell") }
+        user.expect("Modell nicht verfügbar"); user.settle()
         user.photograph("modell-nicht-verfuegbar", in: self)
         XCTAssertTrue(user.element("Anderen Anbieter wählen").isHittable, "Der Knopf zu den Einstellungen ist verdeckt")
         seeFixedCall(user, "Modell nicht verfügbar")
@@ -586,7 +586,7 @@ final class KIServerTests: XCTestCase {
     private func ask(_ text: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         let target = field(user)
         guard target.waitForExistence(timeout: 20) else { XCTFail("Das Eingabefeld fehlt", file: file, line: line); return }
-        target.tap(); target.typeText(text)
+        user.type(text, into: target)
         user.tap("Senden", file: file, line: line)
     }
 
@@ -638,7 +638,7 @@ final class KIServerTests: XCTestCase {
     private func enterCode(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         let target = user.app.textFields["Einladungscode"]
         guard target.waitForExistence(timeout: 10) else { XCTFail("Das Feld für den Code fehlt", file: file, line: line); return }
-        target.tap(); target.typeText("ABCDEFGH23")
+        user.type("ABCDEFGH23", into: target)
         XCTAssertEqual(target.value as? String, "ABCDE-FGH23", file: file, line: line)
     }
 
@@ -649,9 +649,10 @@ final class KIServerTests: XCTestCase {
     private func estimate(_ user: Bediener, _ text: String = "Zwei Brötchen mit Bergkäse") {
         let target = mealField(user)
         guard target.waitForExistence(timeout: 20) else { XCTFail("Das Feld für die Beschreibung fehlt"); return }
-        target.tap(); target.typeText(text)
+        user.type(text, into: target)
         user.app.swipeUp()
-        user.app.buttons["Schätzen"].firstMatch.tap()
+        // Mit dem Schätzen verschwindet das Formular und mit ihm die Tastatur.
+        user.tap(user.app.buttons["Schätzen"].firstMatch) { user.app.keyboards.firstMatch.waitForNonExistence(timeout: 5) }
     }
 
     /// Wie viele Anfragen der nachgestellte Server bisher bekam.
