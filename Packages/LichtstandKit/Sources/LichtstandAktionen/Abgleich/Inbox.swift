@@ -164,7 +164,7 @@ public enum Inbox {
     private static func doubt(_ outcome: ActionOutcome, of change: IncomingChange, _ seen: SentCopies, _ log: [ChangeRecord], _ context: EditContext) -> Doubt? {
         // Zuerst der Nutzer: Was er zurückgenommen hat, wiegt schwerer als jeder Vergleich, denn danach sieht alles aus wie vorher. Von wem es kam, ist egal.
         if let area = self.area(of: change.actionID, target: nil) {
-            let undone = self.undone(in: area, log)
+            let undone = self.undone(in: area, log, tags: context.tags)
             if let last = undone.map(\.date).max() {
                 guard let base = change.base else { return .undone }
                 if let copy = seen.copy(area, asOf: base) { if !copy.undone.isSuperset(of: undone.map(\.id)) { return .undone } } else if !isAfter(base, last) { return .unknown }
@@ -204,11 +204,13 @@ public enum Inbox {
     private static func isAfter(_ base: String, _ date: Date) -> Bool { Date(serverText: base).map { $0 >= date } ?? false }
 
     /// Was der Nutzer in einem Bereich zurückgenommen hat. Der Bereich folgt aus der Rücknahme selbst, die ursprüngliche Zeile kann schon weggeräumt sein.
-    static func undone(in area: ShareArea, _ log: [ChangeRecord]) -> [ChangeRecord] {
-        log.filter { record in
+    /// `tags`: die freigegebenen Journal-Einträge. Andere kann eine KI weder sehen noch setzen, und auch ein Konflikt darf sie nicht verraten.
+    static func undone(in area: ShareArea, _ log: [ChangeRecord], tags: [JournalTag]) -> [ChangeRecord] {
+        let shared = Set(tags.filter(ShareableJournal.isShared).map(\.id))
+        return log.filter { record in
             record.isByUser == true && record.state == .applied && record.edits.contains { edit in
                 switch edit {
-                case .journal: area == .journal
+                case .journal(_, let tag, _, _): area == .journal && shared.contains(tag)
                 case .drink, .meal: area == .nutrition
                 case .plan, .routine, .workout: area == .training
                 case .memory: false

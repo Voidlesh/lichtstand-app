@@ -25,7 +25,7 @@ public extension ReadContext {
         journal = ShareableJournal(tags: own.tags, entries: own.journal, insights: output.insights)
         plans = own.plans.map(\.shareable); routines = own.routines.map(\.shareable); self.completed = completed
         customExercises = own.customExercises.map(\.shareable); sessions = own.sessions.filter { $0.end != nil }; strength = output.strength
-        for area in ShareArea.changeable { undone[area] = Set(Inbox.undone(in: area, own.changes).map(\.id)) }
+        for area in ShareArea.changeable { undone[area] = Set(Inbox.undone(in: area, own.changes, tags: own.tags).map(\.id)) }
         for metric in ChartMetric.allCases {
             chartDays[metric] = Set(Set(records.keys).union(output.days.keys).filter { Self.hasValue(metric, output.days[$0], records[$0]) })
         }

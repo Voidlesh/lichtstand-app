@@ -519,7 +519,8 @@ public final class SyncEngine {
             started = round
             var left: ServerProblem?
             if !host.isBlocked() {
-                if isUnchecked || state.isApprovalOpen { await loadConnections(); left = connectionProblem }
+                // Fehlt die Liste trotz Zustimmung, holte die App sonst keinen Vorschlag ab, bis jemand die Seite öffnet.
+                if isUnchecked || state.isApprovalOpen || state.connections == nil { await loadConnections(); left = connectionProblem }
                 if mayHoldOrphan, started == round {
                     isClearing = true; defer { isClearing = false }
                     // Vor jedem Versuch neu fragen: Inzwischen kann der Nutzer eingerichtet haben.
