@@ -994,7 +994,7 @@ import Testing
     @Test func anschlussfragen() {
         for spec in ActionCatalog.all {
             let questions = FollowUp.questions(after: spec.id)
-            #expect(questions.count <= FollowUp.most && (spec.kind == .write || spec.id == "get_changes" || !questions.isEmpty), "\(spec.id)")
+            #expect(questions.count <= FollowUp.most && (spec.kind == .write || ["get_changes", "suggest_research"].contains(spec.id) || !questions.isEmpty), "\(spec.id)")
             for question in questions { #expect(!QuestionTopic.needsHint(question, calendarOn: true), "\(question)") }
         }
         func read(_ id: String, _ isFailed: Bool = false) -> ReplyPart { .read(ReadActivity(actionID: id, title: "", lines: [], isFailed: isFailed)) }

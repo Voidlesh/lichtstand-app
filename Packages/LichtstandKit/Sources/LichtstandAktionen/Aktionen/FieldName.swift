@@ -11,7 +11,7 @@ enum FieldName {
         "active": "Gleich starten", "amount": "Menge", "blocks": "Übungen", "carbs": "Kohlenhydrate", "change_id": "Änderung", "date": "Tag",
         "edits": "Änderungen", "effort": "Anstrengung", "entries": "Einträge", "equipment": "Gerät", "exercise_id": "Übung", "fat": "Fett", "fiber": "Ballaststoffe", "from": "Erster Tag",
         "goal": "Ziel", "grams": "Menge", "id": "Routine", "items": "Lebensmittel", "kcal": "Kalorien", "kind": "Art", "metric": "Messwert", "minutes": "Minuten", "muscle": "Muskel",
-        "name": "Name", "plan_id": "Plan", "protein": "Protein", "query": "Suche", "repeat": "Wiederholte Wochen", "reps": "Wiederholungen", "rest_seconds": "Pause",
+        "name": "Name", "plan_id": "Plan", "protein": "Protein", "query": "Suche", "question": "Frage", "repeat": "Wiederholte Wochen", "reps": "Wiederholungen", "rest_seconds": "Pause",
         "revision": "Stand der Einheit", "routine_id": "Routine", "salt": "Salz", "saturatedFat": "Gesättigte Fette", "seconds": "Sekunden", "sets": "Sätze",
         "slot": "Mahlzeit", "start": "Beginn", "status": "Status", "sugar": "Zucker", "tag_id": "Journal-Eintrag", "time": "Uhrzeit", "title": "Titel",
         "to": "Letzter Tag", "type": "Art der Änderung", "unit_id": "Einheit", "units": "Einheiten", "value": "Wert", "week": "Woche", "weekday": "Wochentag",

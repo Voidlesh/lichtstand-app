@@ -7,5 +7,5 @@ public enum PeriodQuestion {
 }
 
 extension QuestionTopic {
-    static func mentionsPeriodTopic(_ text: String) -> Bool { PrivateWords.mentionPeriod(words(text)) }
+    public static func mentionsPeriodTopic(_ text: String) -> Bool { PrivateWords.mentionPeriod(words(text)) }
 }

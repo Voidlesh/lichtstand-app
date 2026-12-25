@@ -76,7 +76,7 @@ final class Gespraeche {
         seen(model)
     }
 
-    private func leave() { if current.isAnswering { running[current.id] = current } }
+    private func leave() { if current.isBusy { running[current.id] = current } }
 
     /// Bricht alles ab. Gespeicherte Gespräche bleiben. `keepsPlan` ist nur falsch, wenn danach andere Daten da sind.
     func forgetAll(keepsPlan: Bool) {
@@ -102,8 +102,9 @@ final class Gespraeche {
     // MARK: Fragen
 
     /// Ob das offene Gespräch weitergehen kann. Ein neues immer.
-    func continuation(_ model: AppModel) -> Conversation.Continuation {
-        guard current.stage.begun != nil, let stored = model.data.talks[current.id] else { return .possible }
+    func continuation(_ model: AppModel, of other: CoachGespraech? = nil) -> Conversation.Continuation {
+        let talk = other ?? current
+        guard talk.stage.begun != nil, let stored = model.data.talks[talk.id] else { return .possible }
         return stored.continuation(provider: model.coach, sharing: Self.sharing(model), memories: model.data.sharedMemories, now: Self.now)
     }
 
@@ -124,12 +125,12 @@ final class Gespraeche {
         current.entry = continued(old, model)
     }
 
-    /// Eine Antwort ist fertig oder abgebrochen.
-    func ended(_ talk: CoachGespraech, _ model: AppModel) {
-        running[talk.id] = nil
+    /// Eine Antwort ist fertig oder abgebrochen. `search`: Es war eine Suche im Netz, und so ging sie aus.
+    func ended(_ talk: CoachGespraech, _ model: AppModel, search: ResearchCard.State? = nil) {
+        if !talk.isBusy { running[talk.id] = nil }
         guard !(isVisible && talk === current), model.data.talks[talk.id] != nil else { return }
         model.update(\.talks, recompute: false) { $0.change(talk.id) { $0.isUnread = true } }
-        if !isVisible { model.finishedAnswer = FinishedAnswer(id: talk.id, hasFailed: talk.failure != nil) }
+        if !isVisible { model.finishedAnswer = FinishedAnswer(id: talk.id, end: search.map(FinishedAnswer.End.init) ?? (talk.failure == nil ? .answered : .failed)) }
     }
 
     /// Das offene Gespräch ist zu sehen.
@@ -164,7 +165,7 @@ final class Gespraeche {
     /// Löscht abgelaufene vertrauliche Gespräche, auch das offene und auch in den eigenen Daten, während die Beispiele zu sehen sind.
     /// Eine laufende Antwort zählt als Nutzung.
     func prune(_ model: AppModel, at now: Date? = nil) {
-        model.pruneTalks(at: now ?? Self.now, answering: Set((Array(running.values) + [current]).filter(\.isAnswering).map(\.id)))
+        model.pruneTalks(at: now ?? Self.now, answering: Set((Array(running.values) + [current]).filter(\.isBusy).map(\.id)))
         if current.stage.hasExpired(in: model.data.talks) {
             current.forget(); current = CoachGespraech(current.stage.plan)
             current.begin(note: "Dein vertrauliches Gespräch ist abgelaufen und gelöscht.")
@@ -188,10 +189,24 @@ final class Gespraeche {
     }
 }
 
-/// Eine Antwort wurde fertig, während das Blatt zu war.
+/// Eine Antwort oder eine Suche im Netz wurde fertig, während das Blatt zu war.
 struct FinishedAnswer: Equatable {
-    let id: UUID, hasFailed: Bool
-    var text: String { hasFailed ? "Auf deine letzte Frage kam keine Antwort. Woran es liegt, steht im Gespräch mit dem Assistenten." : "Deine Antwort ist da. Du findest sie im Gespräch mit dem Assistenten." }
+    enum End { case answered, failed, found, foundNothing, searchFailed }
+    let id: UUID, end: End
+    var text: String {
+        switch end {
+        case .answered: "Deine Antwort ist da. Du findest sie im Gespräch mit dem Assistenten."
+        case .failed: "Auf deine letzte Frage kam keine Antwort. Woran es liegt, steht im Gespräch mit dem Assistenten."
+        case .found: "Das Ergebnis deiner Suche im Netz ist da. Du findest es im Gespräch mit dem Assistenten."
+        case .foundNothing: "Deine Suche im Netz ergab nichts mit einer Quelle, die sich zeigen lässt. Die Frage steht im Gespräch mit dem Assistenten."
+        case .searchFailed: "Deine Suche im Netz hat nicht geklappt. Woran es liegt, steht im Gespräch mit dem Assistenten."
+        }
+    }
+}
+extension FinishedAnswer.End {
+    init(_ search: ResearchCard.State) {
+        self = switch search { case .found: .found; case .nothing: .foundNothing; case .open, .searching, .cut, .declined, .failed: .searchFailed }
+    }
 }
 
 extension CoachGespraech.Message {
@@ -202,6 +217,7 @@ extension CoachGespraech.Message {
         note = item.note; calls = item.calls.compactMap(HelpLine.init); reason = item.reason; change = item.change
         reply = item.parts.map { ChatReply(parts: $0, state: item.isCut ? .stopped : .done) }
         isOwn = item.isOwn; isEmergency = item.isEmergency
+        research = item.research?.loaded
     }
 
     /// Was davon bleibt. Fragekarten und Fehlerkarten gehören nur zum Augenblick.
@@ -209,7 +225,7 @@ extension CoachGespraech.Message {
         var item = Conversation.Item(id: id, isQuestion: role == .user, text: text)
         item.staysHere = role == .user && question?.outgoing == nil; item.isForeign = question?.isForeign ?? false; item.hasPhoto = question?.hasPhoto ?? false
         item.parts = reply?.parts; item.note = note; item.calls = calls.map(\.rawValue); item.reason = reason; item.change = change
-        item.isOwn = isOwn; item.isEmergency = isEmergency
+        item.isOwn = isOwn; item.isEmergency = isEmergency; item.research = research
         let hasFailed = if case .failed = reply?.state { true } else { false }
         item.isCut = role == .coach && (state != .done || hasFailed)
         return item

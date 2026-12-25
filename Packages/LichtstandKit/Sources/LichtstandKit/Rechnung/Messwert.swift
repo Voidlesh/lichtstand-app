@@ -23,7 +23,7 @@ extension QuestionTopic {
     }
 
     /// Wozu ein eigener Wert im Text steht, Blutzucker oder Blutdruck. „Wie senke ich meinen Blutdruck?“ hat keinen und geht hinaus.
-    static func readings(in text: String) -> [QuestionTopic] {
+    public static func readings(in text: String) -> [QuestionTopic] {
         let found = MeasuredText(text), named = found.words.indices.map { reading(found.words, at: $0) }
         var topics: [QuestionTopic] = []
         for topic in named.compactMap({ $0 }) where !topics.contains(topic) { topics.append(topic) }

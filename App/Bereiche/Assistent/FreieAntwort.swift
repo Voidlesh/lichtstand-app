@@ -26,6 +26,10 @@ extension RegelCoach {
     /// Dieselbe Prüfung für die Beschreibung auf der Schätzseite.
     static func mealPriority(_ text: String, isCleared: Bool, model: AppModel) -> Priority? { QuestionTopic.mealPriority(text, isCleared: isCleared, calendarOn: model.data.settings.cycle.isOn) }
 
+    /// Dieselben Sperren für eine Frage ans Netz, siehe `ResearchQuestion`.
+    static func researchHold(_ text: String, model: AppModel) -> ResearchQuestion.Hold? { ResearchQuestion.hold(text, calendarOn: model.data.settings.cycle.isOn) }
+    static func research(_ text: String, isCleared: Bool, model: AppModel) -> ResearchQuestion? { ResearchQuestion(text, isCleared: isCleared, calendarOn: model.data.settings.cycle.isOn) }
+
     /// Eine Beschreibung mit Laborwort oder -wert. Im Gespräch und auf der Schätzseite gleich, darunter steht „Trotzdem schätzen“.
     static func held(_ coach: AppSettings.CoachProvider) -> String {
         coach == .claude ? "Das klingt nach einem Laborwert und bleibt deshalb auf dem iPhone." : "Das klingt nach einem Laborwert und geht deshalb an kein Sprachmodell."

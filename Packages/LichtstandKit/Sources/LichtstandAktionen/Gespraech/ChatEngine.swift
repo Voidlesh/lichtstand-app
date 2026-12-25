@@ -219,8 +219,8 @@ public final class ChatEngine {
                 guard rounds < Self.mostRounds else { reply.parts = settled; return fail(.tooManySteps) }
                 rounds += 1
                 reply.state = .thinking; onChange(reply)
-                let before = reply.parts
-                let results = await tools.run(answer.calls, asksFirst: log.asksFirst, after: before) { soFar in
+                let before = reply.parts, hasResearch = before.contains { if case .research = $0 { true } else { false } }
+                let results = await tools.run(answer.calls, asksFirst: log.asksFirst, after: before, hasResearch: hasResearch) { soFar in
                     var copy = log
                     copy.take(answer, results: soFar.map(\.reply), remembered: soFar.flatMap(\.memories))
                     interim = copy

@@ -18,7 +18,7 @@ struct OutgoingReply: Sendable, Equatable {
 /// Führt aus, was das Modell aufruft. Lesendes läuft gleichzeitig, Änderungen nacheinander in der Reihenfolge der Aufrufe.
 @MainActor
 struct ChatTools {
-    enum Shown: Sendable { case read(ReadActivity), change(UUID), chart(ChartRequest) }
+    enum Shown: Sendable { case read(ReadActivity), change(UUID), chart(ChartRequest), research(String) }
     struct Result: Sendable {
         let reply: JSONValue, shown: Shown?
         /// Nur, wenn sie wirklich ausgeführt ist.
@@ -26,7 +26,7 @@ struct ChatTools {
         /// Zeilen, die das Modell merken wollte und die schon im Gedächtnis stehen. Ihr Text steht damit in seinem Aufruf.
         var known: [Memory] = []
         /// Die Zeile dazu im Gespräch.
-        var part: ChatReply.Part? { switch shown { case .read(let activity): .read(activity); case .change(let id): .change(id); case .chart(let chart): .chart(chart); case nil: nil } }
+        var part: ChatReply.Part? { switch shown { case .read(let activity): .read(activity); case .change(let id): .change(id); case .chart(let chart): .chart(chart); case .research(let question): .research(question); case nil: nil } }
         /// Was davon ab jetzt im Verlauf steht.
         var memories: [Memory] { (change?.newMemories ?? []) + known }
     }
@@ -36,7 +36,8 @@ struct ChatTools {
     let runner: ActionRunner, patience: Duration
 
     /// `shown`: was von derselben Antwort schon dasteht. `onChange`: nach jeder Änderung, auf die noch Aufrufe folgen. Bekommt die Ergebnisse, die es geben soll, falls die App jetzt endet.
-    func run(_ calls: [ToolCall], asksFirst: Bool, after shown: [ChatReply.Part] = [], onChange: ([Result]) -> Void = { _ in }) async -> [Result] {
+    /// `hasResearch`: In dieser Antwort steht schon eine Karte „Im Netz suchen“.
+    func run(_ calls: [ToolCall], asksFirst: Bool, after shown: [ChatReply.Part] = [], hasResearch: Bool = false, onChange: ([Result]) -> Void = { _ in }) async -> [Result] {
         var results: [Result] = [], index = 0
         while index < calls.count {
             let reads = calls[index...].prefix { ActionCatalog.find($0.name)?.kind != .write }
@@ -54,7 +55,10 @@ struct ChatTools {
             case .stopped: results += reads.map(Self.aborted); index += reads.count; continue
             }
             results += await withTaskGroup(of: (Int, Result).self) { group in
-                for (place, call) in reads.enumerated() { group.addTask { (place, Self.read(call, in: context)) } }
+                for (place, call) in reads.enumerated() {
+                    let isExtra = call.name == Self.research && (hasResearch || calls[..<(index + place)].contains(where: Self.isProposal))
+                    group.addTask { (place, isExtra ? Self.secondResearch(call) : Self.read(call, in: context)) }
+                }
                 var found: [(Int, Result)] = []
                 for await one in group { found.append(one) }
                 return found.sorted { $0.0 < $1.0 }.map(\.1)
@@ -70,11 +74,24 @@ struct ChatTools {
         if call.name == "show_chart", case .success(let value) = ActionReader.run(call.name, call.input, channel: .assistant, in: context), let chart = try? ActionReader.chart(call.input, context) {
             return Result(reply: OutgoingReply(value).block(for: call), shown: .chart(chart.request))
         }
+        if call.name == research, case .success(let value) = ActionReader.run(call.name, call.input, channel: .assistant, in: context), let question = ResearchQuestion(call.input["question"]?.text ?? "") {
+            return Result(reply: OutgoingReply(value).block(for: call), shown: .research(question.text))
+        }
         let reply: OutgoingReply = switch ActionReader.run(call.name, call.input, channel: .assistant, in: context) {
         case .success(let value): OutgoingReply(value)
         case .failure(let failure): OutgoingReply(failure.reply, isError: true)
         }
         return Result(reply: reply.block(for: call), shown: ActionCatalog.find(call.name) == nil ? nil : .read(ReadActivity(call, reply, in: context)))
+    }
+
+    nonisolated private static let research = "suggest_research"
+    /// Ein Vorschlag mit falschen Angaben zeigt keine Karte und nimmt dem nächsten nicht den Platz.
+    nonisolated private static func isProposal(_ call: ToolCall) -> Bool {
+        call.name == research && (try? ActionCatalog.checked(call.name, call.input, kind: .read, channel: .assistant)) != nil
+    }
+    /// Eine Karte je Antwort: Zwei nebeneinander ließen offen, welche Frage hinausgeht.
+    nonisolated private static func secondResearch(_ call: ToolCall) -> Result {
+        Result(reply: OutgoingReply(ActionFailure.conflict(.both("Je Antwort geht nur ein Vorschlag zur Suche im Netz.")).reply, isError: true).block(for: call), shown: nil)
     }
 
     /// Claude soll sagen, dass die Werte fehlen, und nicht, dass nichts eingetragen ist.

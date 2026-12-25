@@ -175,7 +175,17 @@ struct KanarienView: View {
         // Das Bild geht mit seiner Frage mit und nach dem Laden nicht mehr.
         let image = #""type":"image""#, sendsPhoto = server.bodies.contains { $0.contains(image) } && !last.contains(image)
         let isComplete = hasAll && sendsPhoto && server.bodies.count == asked.compactMap(\.outgoing).count + 2
-        return [talk.isAnswering ? "Ein Sprachmodell wurde gefragt" : "", onDevice, isComplete ? "" : "Anfragen fehlen \(UUID())"] + server.bodies
+        // Die Suche im Netz, aus derselben App mit denselben Werten.
+        let searched = await research(on: server)
+        return [talk.isAnswering ? "Ein Sprachmodell wurde gefragt" : "", onDevice, isComplete && searched ? "" : "Anfragen fehlen \(UUID())"] + server.bodies
+    }
+
+    /// `false`, wenn die Anfrage nicht hinausging. Die Antwort des Mitschreibers ist keine Recherche, darauf kommt es nicht an.
+    private func research(on server: MitschreibServer) async -> Bool {
+        guard let question = ResearchQuestion(NachgestellteRecherche.question, isCleared: false, calendarOn: true) else { return false }
+        let before = server.bodies.count
+        _ = try? await ResearchServer.search(question, on: server)
+        return server.bodies.count == before + 1 && server.bodies.last?.contains(question.text) == true
     }
 
     /// Dasselbe Gespräch, wie es nach einem Neustart aus der Datei käme.

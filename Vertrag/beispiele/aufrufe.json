@@ -503,6 +503,28 @@
       },
       "name" : "forget",
       "valid" : false
+    },
+    {
+      "input" : {
+        "question" : "Hilft Magnesium beim Einschlafen?"
+      },
+      "name" : "suggest_research",
+      "valid" : true
+    },
+    {
+      "input" : {
+        "question" : "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "name" : "suggest_research",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "question" : "Hilft Magnesium?",
+        "reason" : "Schlaf"
+      },
+      "name" : "suggest_research",
+      "valid" : false
     }
   ]
 }

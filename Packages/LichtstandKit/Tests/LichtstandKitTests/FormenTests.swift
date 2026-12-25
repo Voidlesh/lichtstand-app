@@ -11,6 +11,7 @@ import Testing
             let hasPeriod = spec.schema.fields.contains { $0.name == "from" }
             let calls: [JSONValue] = switch spec.id {
             case "show_chart": ChartMetric.allCases.flatMap { metric in [7, 92].map { period($0).with("metric", .string(metric.rawValue)) } }
+            case "suggest_research": [question(spec, days: 7)]
             case _ where hasPeriod: [1, 7, 31, 32, 92].map(period)
             case "search_exercises": ["Kniebeuge", "Eigene", "gibt es nicht", "o"].map { ["query": .string($0)] }
             case "get_strength": [[:]] + context.sessions.flatMap(\.blocks).prefix(3).map { ["exercise_id": .string($0.exerciseID)] }.filter { (try? spec.schema.check($0)) != nil }

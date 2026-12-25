@@ -19,6 +19,7 @@ enum Pruefansicht: String, CaseIterable {
     case eigeneKI
     case gespraeche, gespraecheLeer, gespraecheVoll, gespraecheUnlesbar, gespraech, gespraechsprobe, gedaechtnis, gedaechtnisLeer, gedaechtnisAus, gedaechtnisVoll, persoenlichkeit, diagramme
     case textLeer, textLang, textOhneClaude, textAus
+    case recherche
     /// Schätzseite ohne und mit auffälligen Werten in jeder geschützten Datenart, zum Vergleich der gesendeten Anfrage.
     case schaetzungOhneWerte, schaetzungMitWerten
 
@@ -110,6 +111,7 @@ enum Pruefansicht: String, CaseIterable {
         case .assistent: AssistentView()
         case .gespraech: GespraechBeispiel()
         case .gespraechsprobe: Gespraechsprobe()
+        case .recherche: RechercheBeispiel()
         case .assistentAktion: AssistentView().task(id: model.phase == .ready) { if model.phase == .ready { await Gespraeche.shared.current.showEntryWithNote(model) } }
         case .einstellungen: EinstellungenView()
         case .zyklusEintrag: ZyklusEintragBlatt(day: .today)

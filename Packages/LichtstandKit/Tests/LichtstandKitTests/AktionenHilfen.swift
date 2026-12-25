@@ -53,6 +53,7 @@ func period(_ days: Int) -> JSONValue { ["from": .string(lastDay.adding(1 - days
 func question(_ spec: ActionSpec, days: Int) -> JSONValue {
     switch spec.id {
     case "search_exercises": ["query": "Kniebeuge"]
+    case "suggest_research": ["question": "Hilft Magnesium beim Einschlafen?"]
     case "show_chart": period(days).with("metric", "recovery")
     default: spec.schema.fields.contains { $0.name == "from" } ? period(days) : [:]
     }

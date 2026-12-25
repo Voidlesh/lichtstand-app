@@ -14,7 +14,7 @@ public enum FollowUp {
             case .read(let read): read.isFailed ? nil : read.actionID
             case .change(let id): changes.first { $0.id == id }?.actionID
             case .chart: "show_chart"
-            case .text: nil
+            case .text, .research: nil
             }
         }
         return used.last.map { Array(questions(after: $0).filter { !asked.contains($0) }.prefix(most)) } ?? []
@@ -37,7 +37,7 @@ public enum FollowUp {
         case "get_journal": ["Was verbessert meine Erholung?", "Was verbessert meinen Schlaf?"]
         case "show_chart": ["Wie war das diese Woche?", "Was beeinflusst die Werte?"]
         case "log_drink": ["Wie viel Wasser soll ich heute trinken?"]
-        // Nach Journal, Rücknahme und Gedächtnis gibt es nichts, was naheliegt.
+        // Nach Journal, Rücknahme und Gedächtnis gibt es nichts, was naheliegt, nach einem Vorschlag zur Suche liegt die Karte vor.
         default: []
         }
     }

@@ -8,7 +8,7 @@ enum Contract {
     }
 
     static var actions: JSONValue {
-        ["contract": .number(Double(ActionCatalog.contract)), "failure": ActionFailure.form.json, "journal_tags": journalTags, "limits": limits, "actions": .array(ActionCatalog.all.map { spec in
+        ["contract": .number(Double(ActionCatalog.contract)), "failure": ActionFailure.form.json, "journal_tags": journalTags, "limits": limits, "research": ResearchForm.json, "actions": .array(ActionCatalog.all.map { spec in
             var fields: [String: JSONValue] = [
                 "id": .string(spec.id), "title": .string(spec.title), "summary": .string(spec.summary), "kind": .string(spec.kind.rawValue),
                 "channels": .array(ActionSpec.Channel.allCases.filter(spec.channels.contains).map { .string($0.rawValue) }),

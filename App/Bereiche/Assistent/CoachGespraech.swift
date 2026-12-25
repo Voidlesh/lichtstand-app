@@ -34,6 +34,8 @@ final class CoachGespraech {
         var isEmergency = false
         /// Die Beschreibung davor klingt nach einem Laborwert und ging nicht hinaus. Darunter stehen die Knöpfe dazu, nach einem Neustart nicht mehr.
         var isHeld = false
+        /// Karte „Im Netz suchen“ an der Stelle von `.research` in `reply`. Gefundenes steht nur hier und geht in keine Anfrage ein.
+        var research: ResearchCard?
 
         /// Was VoiceOver nach der Antwort vorliest, in der Reihenfolge auf der Seite.
         var spoken: String { [note, AntwortText.spoken(reply?.text ?? text), reason].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ") }
@@ -92,6 +94,8 @@ final class CoachGespraech {
 
     let id: UUID
     @ObservationIgnored private var task: Task<Void, Never>?
+    /// Laufende Suchen im Netz, je Antwort höchstens eine.
+    @ObservationIgnored var searches: [UUID: Task<Void, Never>] = [:]
     /// Verbindung zu Claude, eine je Gespräch.
     @ObservationIgnored private var line: ClaudeLeitung?
     @ObservationIgnored private var hints = HintMemory()
@@ -117,7 +121,7 @@ final class CoachGespraech {
     func begin(note: String) { restartNote = note }
 
     /// Bricht ab und sichert nichts mehr, zum Beispiel weil das Gespräch gelöscht ist.
-    func forget() { isSaved = false; task?.cancel(); task = nil }
+    func forget() { isSaved = false; task?.cancel(); task = nil; searches.values.forEach { $0.cancel() }; searches = [:] }
 
     /// Der Verlauf für Claude, wie er gerade ist.
     private var record: ChatRecord? { line?.engine.record ?? chat }
@@ -213,7 +217,8 @@ final class CoachGespraech {
         guard failure == nil, let last = messages.last, let asked = messages.last(where: { $0.role == .user }), asked.question != nil else { return }
         if last.role == .coach {
             let isEntry = last.isOwn && DrinkSentence.arguments(asked.text) != nil
-            guard last.state == .stopped, !isEntry, isMidway(asked) || (last.reply?.effects(in: model.data.changes) ?? []).isEmpty else { return }
+            // Ohne den Verlauf begänne die Antwort neu, und mit ihr fiele die Karte zur Suche weg.
+            guard last.state == .stopped, !isEntry, isMidway(asked) || last.research == nil && (last.reply?.effects(in: model.data.changes) ?? []).isEmpty else { return }
         }
         // Ohne das Bild wäre es eine andere Frage.
         if asked.question?.hasPhoto == true, !isMidway(asked) {
@@ -368,12 +373,17 @@ final class CoachGespraech {
 
     private func show(_ reply: ChatReply, in id: UUID) {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
-        messages[index].reply = reply
+        messages[index].reply = reply; messages[index].research = ResearchCard.shown(messages[index].research, in: reply)
+    }
+
+    func change(research id: UUID, _ edit: (inout ResearchCard) -> Void) {
+        guard let index = messages.firstIndex(where: { $0.id == id }), var card = messages[index].research else { return }
+        edit(&card); messages[index].research = card
     }
 
     private func finish(_ id: UUID, with reply: ChatReply, _ model: AppModel) {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
-        messages[index].reply = reply
+        messages[index].reply = reply; messages[index].research = ResearchCard.shown(messages[index].research, in: reply)
         defer { save(model); Gespraeche.shared.ended(self, model) }
         let effects = reply.effects(in: model.data.changes)
         guard case .failed(let problem, _) = reply.state else { carry = nil; messages[index].state = reply.state == .stopped ? .stopped : .done; return }
@@ -430,10 +440,12 @@ final class CoachGespraech {
     /// Der Nutzer hat einen Vorschlag übernommen, verworfen oder zurückgenommen. `false`: Er stammt nicht aus diesem Gespräch.
     func noted(_ hint: AppHint?, for change: UUID, _ model: AppModel) -> Bool {
         guard messages.contains(where: { $0.reply?.parts.contains(.change(change)) ?? false }) else { return false }
-        if let line { line.engine.note(hint) } else { chat?.note(hint) }
+        note(hint)
         save(model)
         return true
     }
+
+    func note(_ hint: AppHint?) { if let line { line.engine.note(hint) } else { chat?.note(hint) } }
 
     /// Gesichert ist es schon in den gespeicherten Gesprächen, hier gilt es für das offene.
     func know(_ lines: [Memory]) {

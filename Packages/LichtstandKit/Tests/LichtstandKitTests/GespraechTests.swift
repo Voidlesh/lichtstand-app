@@ -89,7 +89,7 @@ enum Script {
             "strom-ablehnung.sse": .success(.refused), "strom-zu-lang.sse": .success(.cut), "strom-schema-verletzt.sse": .success(.schemaFailed),
             "strom-abgerissen.sse": .failure(ServerProblem(.interrupted)), "strom-ueberlastet.sse": .failure(ServerProblem(.overloaded)), "strom-zeitlimit.sse": .failure(ServerProblem(.timeout)),
         ]
-        let names = try FileManager.default.contentsOfDirectory(atPath: Self.folder.path).filter { $0.hasSuffix(".sse") }
+        let names = try FileManager.default.contentsOfDirectory(atPath: Self.folder.path).filter { $0.hasPrefix("strom-") }
         #expect(Set(names) == Set(expected.keys))
         for name in names {
             let data = try file(name), whole = read([data])
@@ -176,7 +176,7 @@ enum Script {
         var states: [ChatReply.State] = []
         let reply = await engine.ask(try question("Wie habe ich geschlafen?"), model: .thorough) { states.append($0.state) }
         #expect(reply.state == .done && reply.text == "Du hast gut geschlafen.")
-        let shown = reply.parts.map { part in switch part { case .read(let read): read.title; case .change: "Änderung"; case .text: "Text"; case .chart: "Diagramm" } }
+        let shown = reply.parts.map { part in switch part { case .read(let read): read.title; case .change: "Änderung"; case .text: "Text"; case .chart: "Diagramm"; case .research: "Suche" } }
         #expect(shown == ["Schlaf der letzten 3 Tage gelesen", "Erholung der letzten 3 Tage gelesen", "Änderung", "Übersicht von heute gelesen", "Trainingspläne und Routinen gelesen", "Text"], "\(shown)")
         #expect(app.drinks.count == 1 && states.contains(.thinking) && states.contains(.writing))
         #expect(engine.quota?.percent == 42)
@@ -348,6 +348,9 @@ enum Script {
                 }
             }
         }
+        // Die Recherche ist eine eigene Anfrage ohne Gespräch: neben Art und Fassung nur die Frage.
+        #expect(ServerCall.research(try #require(ResearchQuestion("Hilft Magnesium?"))).content?.fields?.keys.sorted() == ["contract", "kind", "question"])
+        named.insert(.research)
         #expect(named == Set(SharedWithClaude.allCases))
         for text in ["[Ort: Berlin]", "[Person: 40 Jahre. Ort: Berlin]", "Noch etwas", #"{"areas":{"lab":{}},"as_of":"","is_demo":false,"today":""}"#] {
             #expect(consent(["type": "text", "text": .string(text)], "user", questions: asked) == nil, "\(text)")

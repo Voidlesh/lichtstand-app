@@ -1,0 +1,7 @@
+: start
+
+: ping
+
+event: lichtstand
+data: {"type":"done","answer":{"paragraphs":[],"sources":[],"is_cut":false,"needs_help":true},"quota":{"used":0.18,"resets_at":"2026-06-21T22:00:00Z"}}
+

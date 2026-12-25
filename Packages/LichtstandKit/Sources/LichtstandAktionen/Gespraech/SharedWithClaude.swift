@@ -3,7 +3,7 @@ import Foundation
 /// Was an Claude geht, in den Worten der Zustimmung. Ein Test ordnet jeden Block einer fertigen Anfrage einem dieser Fälle zu.
 /// Kommt etwas dazu, braucht es hier einen Satz und in `ServerZugang` eine neue Nummer für die Zustimmung.
 public enum SharedWithClaude: Sendable, CaseIterable {
-    case talk, day, page, reads, person, memory, photo, food
+    case talk, day, page, reads, person, memory, photo, food, research
 
     public var text: String {
         switch self {
@@ -15,6 +15,7 @@ public enum SharedWithClaude: Sendable, CaseIterable {
         case .memory: "was der Assistent sich über dich merkt, und dein Wunsch, wie er mit dir reden soll"
         case .photo: "Fotos, die du im Gespräch anhängst, z. B. von Essen, einer Speisekarte oder einem Trainingsplan"
         case .food: "Beschreibungen und Fotos von Essen, die du schätzen lässt"
+        case .research: "Fragen für die Suche im Netz, jede erst, wenn du „Suchen“ antippst"
         }
     }
 }

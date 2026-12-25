@@ -37,6 +37,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case neueMengen, fotoGrenze, fotoLeer, fotoKoffein, fotoPlan, fotoUnklar
         /// Die Antwort braucht einige Sekunden, lang genug, um das Blatt zu schließen.
         case gemaechlich
+        /// Suche im Netz, siehe `NachgestellteRecherche`.
+        case recherche, recherchePersoenlich, rechercheNotfall, rechercheBoese, rechercheOhne, rechercheOffline, rechercheAbgerissen, rechercheAus, rechercheKontingent, rechercheLangsam, rechercheHilfe
         var isOnce: Bool { [.abgerissen, .ueberlastet, .zeitlimit, .offline, .offlineSpaet].contains(self) }
     }
 
@@ -308,6 +310,14 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     // MARK: Antworten
 
     private func ask(_ body: JSONValue) async {
+        if body["kind"]?.text == "research" {
+            switch NachgestellteRecherche.answer(Self.fall, body) {
+            case .stream(let text, let delay): try? await Task.sleep(for: delay); await stream([text])
+            case .refused(let status, let fields): await reply(status, fields)
+            case .offline: fail(.notConnectedToInternet)
+            }
+            return
+        }
         let number = Self.lock.withLock { Self.questions += 1; return Self.questions }
         let isMeal = body["kind"]?.text == "meal", messages = body["messages"]?.items ?? []
         let hasPhoto = (messages.last?["content"]?.items ?? []).contains { $0["type"]?.text == "image" }
@@ -351,6 +361,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     }
 
     private static func calls(_ fall: Fall) -> [(String, JSONValue)]? {
+        if let question = NachgestellteRecherche.proposal(fall) { return [("suggest_research", ["question": .string(question)])] }
         let today = DayKey.today, fortnight: JSONValue = ["from": .string(today.adding(-13).description), "to": .string(today.description)]
         switch fall {
         case .werkzeug: return [("get_sleep", fortnight), ("get_recovery", fortnight)]
@@ -419,6 +430,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .diagramm: "Du schläfst recht gleichmäßig. Nur am Wochenende wird es etwas länger."
         case .merken: "Gemerkt. Ich plane deine Einheiten eher morgens."
         case .vorschlagen: "Das würde ich mir merken. Wähl ab, was nicht stimmt."
+        case _ where NachgestellteRecherche.proposal(fall) != nil: "Sicher weiß ich das nicht. Du kannst dazu im Netz nachsehen lassen."
         default: "Dein Schlaf war gestern **etwas kürzer** als sonst. Mach heute eher etwas Lockeres und geh früher ins Bett."
         }
     }
@@ -442,6 +454,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
                 for metric in ChartMetric.allCases { calls.append((spec.id, ["metric": .string(metric.rawValue), "from": .string(DayKey.today.adding(-30).description), "to": .string(DayKey.today.description)])) }
                 continue
             }
+            if spec.id == "suggest_research" { calls.append((spec.id, ["question": .string(NachgestellteRecherche.question)])); continue }
             let inputs: [JSONValue] = hasPeriod ? [period(31), period(ActionLimits.longestPeriod)] : [[:]]
             for input in inputs { calls.append((spec.id, input)) }
         }

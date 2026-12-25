@@ -1,0 +1,7 @@
+: start
+
+: ping
+
+event: lichtstand
+data: {"type":"done","answer":{"paragraphs":["Ob Magnesium beim Einschlafen hilft, ist nicht sicher belegt. Die vorhandenen Studien sind klein.","Bei einem nachgewiesenen Mangel kann es sinnvoll sein. Hohe Mengen können Durchfall auslösen."],"sources":[{"title":"Magnesium und Schlaf: Was Studien zeigen","url":"https://www.example.org/magnesium-schlaf"},{"title":"Magnesium als Nahrungsergänzung","url":"https://example.com/ratgeber/magnesium?ansicht=lang"},{"url":"https://studien.example.net/12345"}],"is_cut":false},"quota":{"used":0.18,"resets_at":"2026-06-21T22:00:00Z"}}
+

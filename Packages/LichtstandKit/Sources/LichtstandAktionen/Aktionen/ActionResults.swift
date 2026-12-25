@@ -46,6 +46,7 @@ enum ActionResults {
         case "show_chart":
             return .object([Field("metric", .choice(ChartMetric.allCases.map(\.rawValue))), Field("from", .date), Field("to", .date),
                             Field("days", .integer(min: ChartMetric.fewestDays, max: nil), note: "Tage mit Wert. Die Person sieht das Diagramm schon")])
+        case "suggest_research": return .object([Field("state", .choice(["shown_to_user"]), note: "Die Person sieht den Vorschlag. Gesucht ist noch nichts, und das Ergebnis bekommst du nicht")])
         default: return nil
         }
     }
