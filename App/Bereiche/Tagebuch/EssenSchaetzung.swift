@@ -215,7 +215,7 @@ struct EssenSchaetzungView: View {
                     .listRowBackground(Theme.card)
             }
             Section {
-                TextField(leise: "Zum Beispiel: zwei Brötchen mit Käse und ein Ei", text: $text, axis: .vertical)
+                TextField(leise: "Zum Beispiel: zwei Brötchen mit Käse", text: $text, axis: .vertical)
                     .lineLimit(3...8)
                     .onChange(of: text) { if text.count > ServerCall.longestDescription { text = String(text.prefix(ServerCall.longestDescription)) } }
                     .accessibilityLabel("Beschreibung")
