@@ -628,7 +628,7 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         guard case .done = await phone.app.actions.accept(two) else { Issue.record("Übernehmen scheitert"); return }
         let again = give(phone, "change_plan", one, read: old)
         await phone.inbox.run()
-        #expect(phone.app.state(again) == .waiting && phone.app.editable.plans[0].weeks[2][0].minutes == plan.weeks[2][0].minutes)
+        #expect(phone.app.state(again) == .waiting && phone.app.editable.plans[0].weeks[2][0].revision(week: 3) == plan.weeks[2][0].revision(week: 3))
 
         let other = try await reading(), base = try read(other, .journal), three = give(other, "set_journal_entry", mood(3), read: base)
         await other.inbox.run()
