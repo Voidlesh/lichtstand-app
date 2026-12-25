@@ -17,8 +17,8 @@ extension QuestionTopic {
         let sentences = text.replacingOccurrences(of: "[!?;\n]|\\.(?=\\s+\\p{Lu}|\\s*$)", with: "\u{1}", options: .regularExpression).components(separatedBy: "\u{1}")
         return sentences.contains { sentence in
             let found = MeasuredText(sentence), named = found.reportNames
-            // „µg/l“ steht auch auf Mineralwasser, zusammen mit so einem Namen bleibt es trotzdem hier.
-            return named.contains(true) && (hasReportUnit(sentence) || hasUnit("(mg|[µμu]g|mcg) ?(/|pro|je) ?(ml|l|liter)", in: sentence) || found.hasValue(named))
+            // „mg/l“ steht auch auf Mineralwasser, zusammen mit so einem Namen bleibt es trotzdem hier.
+            return named.contains(true) && (hasReportUnit(sentence) || hasUnit("(m?g|[µμu]g|mcg) ?(/|pro|je) ?(ml|l|liter)", in: sentence) || found.hasValue(named))
         }
     }
 
@@ -97,7 +97,7 @@ struct MeasuredText {
             if countsMilligrams, next == "mg", named[clause..<at].contains(true) { return true }
             // Bei „2 Zink-Tabletten“ steht die Einheit hinter dem Namen.
             let unit = words.indices.first { $0 > at && !named[$0] }.map { words[$0] } ?? Self.gap
-            if Self.notMeasured.contains(last) || Self.isAmount(next) || Self.isAmount(unit) && at + 1 < words.count && named[at + 1] { return false }
+            if Self.notMeasured.contains(last) && !named[at - 1] || Self.isAmount(next) || Self.isAmount(unit) && at + 1 < words.count && named[at + 1] { return false }
             if let before = words[..<at].lastIndex(where: { !Self.fillers.contains($0) }), named[before] { return true }
             guard at + 1 < words.count, next != Self.gap else { return true }
             // „240 Cholesterin“, aber nicht „1 Magnesium“. „2 Brötchen“, „3 Tipps“: Hinter der Zahl steht, was gezählt wird.
