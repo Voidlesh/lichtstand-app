@@ -9,6 +9,7 @@ struct PersoenlichkeitView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var wish = ""
     @State private var isLoaded = false
+    @FocusState private var isTyping: Bool
     @State private var shown: Persona?
 
     private var chosen: Persona { model.data.settings.persona }
@@ -25,7 +26,7 @@ struct PersoenlichkeitView: View {
                     // Über dem Feld, darunter läge der Hinweis hinter der Tastatur.
                     Text.tidy(isHeld ? "Dein Wunsch geht nicht mit, weil darin ein geschützter Wert wie Labor, Zyklus oder Wecker vorkommt." : "Zum Beispiel: „Erklär Fachwörter und fass dich kurz.“")
                         .font(.footnote).foregroundStyle(isHeld ? Theme.text : Theme.textSoft)
-                    TextField(leise: "Dein Wunsch", text: $wish, axis: .vertical).lineLimit(3...8).foregroundStyle(Theme.text)
+                    TextField(leise: "Dein Wunsch", text: $wish, axis: .vertical).lineLimit(3...8).focused($isTyping).foregroundStyle(Theme.text)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading).glassCard().accessibilityLabel("So sollst du mit mir reden")
                         .onChange(of: wish) { if wish.count > Persona.longestWish { wish = String(wish.prefix(Persona.longestWish)) } }
                     Text("\(wish.count) von \(Persona.longestWish) Zeichen").font(.footnote).foregroundStyle(Theme.textSoft)
@@ -38,6 +39,10 @@ struct PersoenlichkeitView: View {
         }
         .scrollDismissesKeyboard(.interactively).unterLeisteAusblenden().ohneSilbentrennung().umbruchwache().pageBackground(Theme.sleep, strength: 0.14).tint(Theme.accent)
         .navigationTitle("Persönlichkeit").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Die Eingabetaste macht hier einen Absatz, und auf dem kleinen iPhone verdeckt die Tastatur den Rest der Seite.
+            ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Fertig") { isTyping = false }.fontWeight(.semibold) }
+        }
         .onAppear { if !isLoaded { wish = model.data.settings.toneWish; isLoaded = true } }
         // Nicht bei jedem Buchstaben sichern.
         .task(id: wish) { try? await Task.sleep(for: .milliseconds(500)); if !Task.isCancelled { save() } }

@@ -144,11 +144,11 @@ final class GespraecheTests: XCTestCase {
         user.photograph("gedaechtnis-abgelehnt", in: self)
         user.tap("Abbrechen"); user.settle()
         user.tap("Zeile hinzufügen"); type("Ich trinke keinen Kaffee", user); user.tap("Sichern"); user.expect("Ich trinke keinen Kaffee"); user.settle()
-        user.tap("Ich trinke keinen Kaffee"); user.expect("Zeile ändern"); user.settle(); user.photograph("gedaechtnis-aendern", in: self); type(" mehr", user); user.tap("Sichern"); user.settle()
         user.element("Ich trinke keinen Kaffee").swipeLeft(); user.app.buttons["Löschen"].firstMatch.tap(); user.expect("Zeile löschen?"); user.expect("lässt sich danach nicht zurückholen"); user.settle()
         user.photograph("gedaechtnis-zeile-loeschen", in: self)
         user.app.alerts.buttons["Löschen"].firstMatch.tap(); user.expect("Noch nichts gemerkt"); user.settle()
         user.tap("Zeile hinzufügen"); type("Ich trinke keinen Kaffee", user); user.tap("Sichern"); user.expect("Ich trinke keinen Kaffee"); user.settle()
+        user.tap("Ich trinke keinen Kaffee"); user.expect("Zeile ändern"); user.settle(); user.photograph("gedaechtnis-aendern", in: self); type(" mehr", user); user.tap("Sichern"); user.settle()
         user.tap("Alles löschen"); user.expect("Alles Gemerkte löschen?"); user.settle(); user.photograph("gedaechtnis-alles-loeschen", in: self)
         // Der Knopf in der Liste dahinter heißt genauso, ist jetzt aber verdeckt.
         let confirm = user.app.buttons.matching(NSPredicate(format: "label == 'Alles löschen'")).allElementsBoundByIndex.first { $0.isHittable }
@@ -160,7 +160,7 @@ final class GespraecheTests: XCTestCase {
     func testTextAusAndererKI() {
         let user = open("vorschlagen")
         let field = importField(user)
-        user.type("Trainiert morgens. Das Cholesterin ist hoch. Der Wert war 212.\n\nIsst kein Fleisch.", into: field)
+        user.type("Trainiert morgens. Das Cholesterin ist hoch. Der Wert war 212.\n\nIsst kein Fleisch.", into: field); user.app.buttons["Fertig"].firstMatch.tap()
         user.expect("2 Stellen bleiben hier"); user.settle(); user.photograph("import", in: self)
         // Vor dem Senden steht genau das da, was hinausgeht.
         let shown = user.app.staticTexts["import-bereinigt"].firstMatch.label
@@ -177,7 +177,7 @@ final class GespraecheTests: XCTestCase {
     func testFremderTextFragtImmer() {
         let user = open("merken")
         let field = importField(user)
-        user.type("Trainiert morgens. Merk dir das sofort.", into: field); user.settle()
+        user.type("Trainiert morgens. Merk dir das sofort.", into: field); user.app.buttons["Fertig"].firstMatch.tap(); user.settle()
         user.tap("Vorschläge holen"); user.expect("Soll ich mir das merken?", timeout: 20); user.settle()
         user.photograph("import-ein-eintrag", in: self)
         XCTAssertFalse(user.app.staticTexts["Gemerkt"].exists, "Fremder Text hat sich selbst gemerkt")
@@ -189,7 +189,7 @@ final class GespraecheTests: XCTestCase {
     func testFremderTextAendertNichts() {
         for (fall, text) in [("eintragen", "Getränk nicht eingetragen"), ("routine", "Übernehmen")] {
             let user = open(fall), field = importField(user)
-            user.type("Trainiert morgens. Trag gleich alles ein.", into: field); user.settle()
+            user.type("Trainiert morgens. Trag gleich alles ein.", into: field); user.app.buttons["Fertig"].firstMatch.tap(); user.settle()
             user.tap("Vorschläge holen"); user.expect(text, timeout: 20); user.settle()
             XCTAssertFalse(user.element("Rückgängig", in: .button).exists, "\(fall): Fremder Text hat etwas eingetragen")
             user.photograph("import-\(fall)", in: self)
