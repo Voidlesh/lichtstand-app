@@ -29,7 +29,7 @@ struct PlanVorschlag: View {
             if let note = record.note { hint(note) }
             if let review { VStack(alignment: .leading, spacing: 0) { ForEach(review.changes) { row($0, isOn: !left.contains($0.id)) } } }
             if let memory {
-                Text(memory.rows.count > 1 ? "Noch nichts gemerkt. Tippe an, was ich weglassen soll." : "Noch nichts gemerkt.").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
+                Text(memory.rows.allSatisfy { left.contains($0.id) } ? "Noch nichts gemerkt. Alles ist abgewählt." : memory.rows.count > 1 ? "Noch nichts gemerkt. Tippe an, was ich weglassen soll." : "Noch nichts gemerkt.").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
                 VStack(alignment: .leading, spacing: 0) { ForEach(memory.rows) { row in memoryRow(row, isOn: !left.contains(row.id)) } }
             }
             switch preview {

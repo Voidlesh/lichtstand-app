@@ -20,6 +20,8 @@ public struct ChatFacts: Sendable, Equatable {
     var gap: HealthGap?
     /// Was der Assistent sich gemerkt hat, und ob er sich in diesem Gespräch etwas merken darf.
     var memories: [Memory] = [], remembers = true
+    /// Vertrauliche Gespräche merken nie etwas, auch wenn das Gedächtnis an ist.
+    var isConfidential = false
     /// „So sollst du mit mir reden“, gilt nur für den Ton.
     var wish = ""
 

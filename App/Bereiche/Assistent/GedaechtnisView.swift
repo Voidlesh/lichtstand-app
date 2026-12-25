@@ -177,7 +177,7 @@ struct GedaechtnisImport: View {
             } else {
                 Section {
                     TextField(leise: "Text hier einfügen", text: $text, axis: .vertical).lineLimit(6...12).accessibilityLabel("Text aus einer anderen KI")
-                } header: { Text("Was weiß die andere KI über dich?") } footer: { Text(note(found)) }
+                } header: { Text("Was weiß die andere KI über dich?") } footer: { Text.tidy(note(found)) }
                 .listRowBackground(Theme.card)
                 if !found.kept.isEmpty { sent(found) }
                 Section {

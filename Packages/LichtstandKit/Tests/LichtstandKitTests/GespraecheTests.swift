@@ -409,7 +409,8 @@ import Testing
         #expect(reply.state == .done && texts(app).count == 1 && app.drinks.count == 1 && app.world.own.journal.isEmpty && app.world.own.manualWorkouts.isEmpty)
         #expect(app.changes.filter { $0.state == .waiting }.count == proposed.count && app.world.own.routines.allSatisfy { $0.name != "Kurz" })
         // Die Person sieht jede Ablehnung, Claude liest den Grund und wo es selbst geht.
-        #expect(reply.parts.filter { if case .read(let read) = $0 { read.title == "Nicht ausgeführt" && read.isFailed } else { false } }.count == refused.count)
+        let shown = reply.parts.compactMap { part -> ReadActivity? in if case .read(let read) = part { read } else { nil } }
+        #expect(shown.map(\.title) == ["Gemerktes nicht gelöscht", "Getränk nicht eingetragen", "Journal-Eintrag nicht gesetzt", "Training nicht eingetragen"] && shown.allSatisfy(\.isRefusal))
         let results = server.bodies.last?["messages"]?.items?.last?["content"]?.items ?? []
         #expect(results.filter { $0["is_error"] == true && $0["content"]?.text?.contains("Text aus einer anderen KI") == true }.count == refused.count, "\(results)")
         for record in app.changes where record.state == .waiting {
@@ -601,7 +602,26 @@ import Testing
         #expect((server.bodies.last?["messages"]?.items?.last?["content"]?.items ?? []).filter { $0["is_error"] == true }.count == 2)
         // Beides steht sichtbar im Gespräch.
         let refused = reply.parts.compactMap { part -> ReadActivity? in if case .read(let shown) = part { shown } else { nil } }
-        #expect(refused.map(\.title) == ["Nicht gemerkt", "Nicht ausgeführt"] && refused.allSatisfy { $0.isFailed && $0.lines.first?.text == "Das Gedächtnis ist ausgeschaltet." })
+        #expect(refused.map(\.title) == ["Nicht gemerkt", "Gemerktes nicht gelöscht"] && refused.allSatisfy(\.isRefusal))
+        #expect(refused.first?.lines.first?.text == "In vertraulichen Gesprächen merke ich mir nichts." && refused.last?.lines.first?.text.hasPrefix("In vertraulichen Gesprächen lösche ich nichts") == true)
+        // Claude liest denselben Grund, nicht „ausgeschaltet“.
+        let told = (server.bodies.last?["messages"]?.items?.last?["content"]?.items ?? []).compactMap { $0["content"]?.text }
+        #expect(told.count == 2 && told.allSatisfy { $0.contains("vertraulich") && !$0.contains("ausgeschaltet") }, "\(told)")
+    }
+
+    /// Ist das Gedächtnis in den Einstellungen aus, steht das so da.
+    @MainActor @Test func ausgeschaltetesMerktNichts() async throws {
+        let app = FakeApp()
+        app.world.own.settings.usesMemory = false
+        let server = ScriptedServer([Script.calls([("t1", "remember", #"{"entries":["Ich laufe gern."]}"#)]), Script.says("Gemerkt.")])
+        let reply = await ChatEngine(server: server, host: app, runner: app.actions).ask(try #require(CoachQuestion(typed: "Merk dir das").outgoing), model: .standard) { _ in }
+        guard case .read(let shown)? = reply.parts.first else { Issue.record("keine Ablehnung: \(reply.parts)"); return }
+        #expect(shown.isRefusal && shown.title == "Nicht gemerkt" && shown.lines.first?.text == "Das Gedächtnis ist ausgeschaltet." && texts(app).isEmpty)
+    }
+
+    @Test func jedeAblehnungNenntDieSache() {
+        for spec in ActionCatalog.all where spec.kind == .write { #expect(ReadActivity.refusal(spec.id) != nil, "\(spec.id) hat keinen Text für eine Ablehnung") }
+        for spec in ActionCatalog.all where spec.kind == .read { #expect(ReadActivity.refusal(spec.id) == nil) }
     }
 
     /// Zwei Gespräche antworten gleichzeitig: Jedes behält seinen Verlauf und seine Vorsicht.

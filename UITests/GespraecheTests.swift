@@ -117,7 +117,7 @@ final class GespraecheTests: XCTestCase {
         user.tap("Rückgängig"); user.expect(exactly: "Zurückgenommen"); user.settle(); user.photograph("ki-gemerkt-zurueck", in: self)
 
         user = open("merken")
-        user.tap("Vertrauliches Gespräch"); ask("Merk dir, dass ich morgens trainiere", user); user.expect("Nicht gemerkt", timeout: 20); user.settle()
+        user.tap("Vertrauliches Gespräch"); ask("Merk dir, dass ich morgens trainiere", user); user.expect("Nicht gemerkt", timeout: 20); user.expect("In vertraulichen Gesprächen merke ich mir nichts."); user.settle()
         user.photograph("vertraulich-nicht-gemerkt", in: self)
 
         user = open("vorschlagen")
@@ -145,6 +145,10 @@ final class GespraecheTests: XCTestCase {
         user.tap("Abbrechen"); user.settle()
         user.tap("Zeile hinzufügen"); type("Ich trinke keinen Kaffee", user); user.tap("Sichern"); user.expect("Ich trinke keinen Kaffee"); user.settle()
         user.tap("Ich trinke keinen Kaffee"); user.expect("Zeile ändern"); user.settle(); user.photograph("gedaechtnis-aendern", in: self); type(" mehr", user); user.tap("Sichern"); user.settle()
+        user.element("Ich trinke keinen Kaffee").swipeLeft(); user.app.buttons["Löschen"].firstMatch.tap(); user.expect("Zeile löschen?"); user.expect("lässt sich danach nicht zurückholen"); user.settle()
+        user.photograph("gedaechtnis-zeile-loeschen", in: self)
+        user.app.alerts.buttons["Löschen"].firstMatch.tap(); user.expect("Noch nichts gemerkt"); user.settle()
+        user.tap("Zeile hinzufügen"); type("Ich trinke keinen Kaffee", user); user.tap("Sichern"); user.expect("Ich trinke keinen Kaffee"); user.settle()
         user.tap("Alles löschen"); user.expect("Alles Gemerkte löschen?"); user.settle(); user.photograph("gedaechtnis-alles-loeschen", in: self)
         // Der Knopf in der Liste dahinter heißt genauso, ist jetzt aber verdeckt.
         let confirm = user.app.buttons.matching(NSPredicate(format: "label == 'Alles löschen'")).allElementsBoundByIndex.first { $0.isHittable }
@@ -183,7 +187,7 @@ final class GespraecheTests: XCTestCase {
 
     /// Auch jede andere Änderung wartet dann, oder die App lehnt sie sichtbar ab.
     func testFremderTextAendertNichts() {
-        for (fall, text) in [("eintragen", "Nicht ausgeführt"), ("routine", "Übernehmen")] {
+        for (fall, text) in [("eintragen", "Getränk nicht eingetragen"), ("routine", "Übernehmen")] {
             let user = open(fall), field = importField(user)
             user.type("Trainiert morgens. Trag gleich alles ein.", into: field); user.settle()
             user.tap("Vorschläge holen"); user.expect(text, timeout: 20); user.settle()

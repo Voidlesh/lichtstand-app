@@ -575,7 +575,9 @@ private struct ClaudeAntwort: View {
                         AntwortText(text, isTorn: isTorn && index == parts.count - 1)
                     }
                 }
-                case .read(let activity): beside(index == first) { Lesezeile(activity: activity) }
+                case .read(let activity): beside(index == first) {
+                    if activity.isRefusal { Ablehnung(activity: activity) } else { Lesezeile(activity: activity) }
+                }
                 case .change(let id): if let record = model.data.changes.first(where: { $0.id == id }) { change(record) }
                 case .chart(let request): GespraechsDiagramm(request: request)
                 }
@@ -620,6 +622,23 @@ private struct ClaudeAntwort: View {
             if isTorn { Text("Unterbrochen").font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
             if message.state == .stopped { Text("Abgebrochen").font(.footnote).foregroundStyle(Theme.textFaint) }
         }
+    }
+}
+
+/// „Getränk nicht eingetragen“ mit Grund. Steht offen da: Ein „Gemerkt.“ im Text darunter soll niemanden täuschen.
+private struct Ablehnung: View {
+    let activity: ReadActivity
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text.tidy(activity.title).font(.subheadline.weight(.semibold))
+                ForEach(activity.lines.indices, id: \.self) { Text.tidy(activity.lines[$0].text).font(.subheadline) }
+            }
+            .foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .font(.subheadline).padding(Theme.Space.m).glassCard(padding: 0, radius: 18).accessibilityElement(children: .combine)
     }
 }
 
