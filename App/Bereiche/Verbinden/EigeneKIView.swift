@@ -109,9 +109,9 @@ private struct EigeneKIInhalt: View {
             if let left = engine.leftover { Section { rest(left) }.listRowBackground(Theme.card) }
             if engine.isStopping { stopping } else {
                 if isDemo { demo } else if state.hasConsent { if isExpired { expired } else { transfer } } else { found }
-                // Ohne Anmeldung lässt sich nichts laden und nichts auf dem Server löschen.
+                // Ohne Anmeldung lässt sich nichts laden, umschalten oder auf dem Server löschen.
                 if !engine.isUnchecked, !isExpired || state.connections?.isEmpty == false { connections }
-                if state.hasConsent, !isDemo { sharing }
+                if state.hasConsent, !isDemo, !isExpired { sharing }
                 if !isExpired, !engine.isUnchecked { stop }
             }
         }
@@ -281,7 +281,7 @@ struct Hinweiszeile: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
             Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true)
-            Text(text).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            Text(text).foregroundStyle(Theme.text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.subheadline).accessibilityElement(children: .combine)
     }

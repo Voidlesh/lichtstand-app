@@ -49,11 +49,11 @@ struct Bediener {
     /// `isLarge`: In sehr großer Schrift steht der Schalter unten rechts unter dem Text.
     func toggle(_ text: String, isLarge: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         let target = element(text, in: .switch)
-        guard target.waitForExistence(timeout: 8) || scroll(to: target), isFree(target) || scroll(to: target) else {
-            XCTFail("Schalter „\(text)“ fehlt", file: file, line: line); return
-        }
+        let isReady = target.waitForExistence(timeout: 8) && isFree(target)
+        guard isReady || scroll(to: target) else { XCTFail("Schalter „\(text)“ fehlt", file: file, line: line); return }
         // Solange die Liste ausläuft, hält ein Tipp sie nur an.
-        if isLarge { settle(); target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 1)).withOffset(CGVector(dx: 0, dy: -22)).tap() } else {
+        if isLarge || !isReady { settle() }
+        if isLarge { target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 1)).withOffset(CGVector(dx: 0, dy: -22)).tap() } else {
             target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         }
     }
@@ -111,7 +111,8 @@ struct Bediener {
     }
 
     func scroll(to target: XCUIElement) -> Bool {
-        for _ in 0..<8 { if isFree(target) { return true }; app.swipeUp(velocity: .slow) }
+        // In größter Schrift ist eine Seite auf dem kleinen iPhone über zehn Bildschirme lang.
+        for _ in 0..<20 { if isFree(target) { return true }; app.swipeUp(velocity: .slow) }
         return target.exists && target.isHittable
     }
 

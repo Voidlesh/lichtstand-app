@@ -30,7 +30,7 @@
 | Selbst vergebene Namen, die etwas Geschütztes nennen, gehen auf keinem Weg hinaus, auch nicht in einer Kennung | `shareable` in `Fuellung.swift` und `PlannedWorkout.revision`, Tests `eigeneNamenOhneGeschuetztes`, `gestricheneNamenStehenInKeinerKennung`, `geschuetzteNamenBeimAendernBleibenHier` und `testKanarie` |
 | Die 112 steht im Gespräch und beim Schätzen immer da, auch wenn die App im Satz nichts erkennt | `Notrufzeile` hängt an der Ansicht, nicht an einem Zustand, Test `testNotrufSteht`. Die Wortlisten in `Einnahme.swift` verstärken nur, weitere Wörter sind keine Pflicht |
 | Unter Uhrzeit und Kopfleiste des Gesprächs scheint nichts durch, auch beim Rollen | `unterLeisteAusblenden()` in `AssistentView`, Test `testLangerVerlauf` misst die Helligkeit im Bild |
-| Kein Text endet wegen der Silbentrennung mit „…“ | `ohneSilbentrennung()` in `RootView`, `umbruchwache()` an Gespräch, Einrichtung und Schätzen (`Bediener.photograph` schlägt an), Gegenprobe `testUmbruchwache` |
+| Kein Text endet wegen der Silbentrennung mit „…“ | `ohneSilbentrennung()` in `RootView` und in `umbruchwache()` (Blätter erben es nicht), die Wache steht an Gespräch, Einrichtung und Schätzen (`Bediener.photograph` schlägt an), Gegenprobe `testUmbruchwache` |
 | `Vertrag/` passt zum Code | Test `vertragIstGleichDemCode`, neu erzeugen mit `Scripts/vertrag.sh` |
 
 Neue Swift-Dateien einfach in den passenden Ordner legen. Die Ordner sind im Xcode-Projekt synchronisiert, `project.yml` muss dafür nicht geändert werden.
