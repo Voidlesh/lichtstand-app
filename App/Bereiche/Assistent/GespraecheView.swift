@@ -12,6 +12,7 @@ struct GespraecheView: View {
     @State private var renamed: Conversation?
     @State private var name = ""
     @State private var doomed: Conversation?
+    @State private var asksToDeleteUnreadable = false
 
     private var stamps: [UUID] { [model.data.conversations.stamp, model.data.confidential.stamp] }
 
@@ -48,6 +49,7 @@ struct GespraecheView: View {
 
     private func list(_ found: [Conversation]) -> some View {
         List {
+            unreadable
             if model.data.talks.isEmpty {
                 note(EmptyNote(symbol: "bubble.left.and.bubble.right", title: "Noch keine Gespräche", text: "Sobald du den Assistenten etwas fragst, findest du das Gespräch hier wieder."))
             } else {
@@ -63,6 +65,22 @@ struct GespraecheView: View {
             }
         }
         .contentMargins(.top, Theme.Space.s, for: .scrollContent).unterLeisteAusblenden()
+    }
+
+    @ViewBuilder private var unreadable: some View {
+        let count = model.data.talks.unreadable
+        if count > 0, typed.isEmpty {
+            Section {
+                Label { Text.tidy(count == 1 ? "1 Gespräch kann diese Fassung der App nicht lesen. Es bleibt gespeichert." : "\(count) Gespräche kann diese Fassung der App nicht lesen. Sie bleiben gespeichert.") }
+                    icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
+                    .foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                Button { asksToDeleteUnreadable = true } label: { FarbLabel("Nicht lesbare löschen", "trash.fill", Theme.alert) }.formularZeile()
+                    .confirmationDialog(count == 1 ? "Nicht lesbares Gespräch löschen?" : "Nicht lesbare Gespräche löschen?", isPresented: $asksToDeleteUnreadable, titleVisibility: .visible) {
+                        Button("Löschen", role: .destructive) { Gespraeche.shared.deleteUnreadable(model) }
+                    } message: { Text("Das lässt sich nicht rückgängig machen. Eine neuere Fassung der App könnte sie vielleicht noch lesen.") }
+            }
+            .listRowBackground(Theme.card)
+        }
     }
 
     private func note(_ note: EmptyNote) -> some View { note.listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden) }

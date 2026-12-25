@@ -6,7 +6,8 @@ public struct CollectionFile {
     /// Name der Eigenschaft in `UserCollections`, zugleich der Schlüssel in der Exportdatei.
     let key: String
     public let encode: (UserCollections) throws -> Data
-    public let decode: (Data, inout UserCollections) throws -> Void
+    /// Liefert, ob alles gelesen ist. Sonst fehlt beim nächsten Sichern, was diese Fassung nicht kennt.
+    public let decode: (Data, inout UserCollections) throws -> Bool
     let export: (UserCollections, inout KeyedEncodingContainer<ExportKey>) throws -> Void
     /// Wechselt mit jeder Änderung. `nil`: Ob sich etwas geändert hat, zeigt erst der Vergleich des Inhalts.
     public let stamp: (UserCollections) -> UUID?
@@ -24,7 +25,12 @@ public struct CollectionFile {
             let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
             return try encoder.encode(collections[keyPath: path])
         }
-        decode = { data, collections in collections[keyPath: path] = try JSONDecoder().decode(Value.self, from: data) }
+        decode = { data, collections in
+            let decoder = JSONDecoder(), losses = ReadingLosses()
+            decoder.userInfo[ReadingLosses.key] = losses
+            collections[keyPath: path] = try decoder.decode(Value.self, from: data)
+            return losses.count == 0
+        }
         export = { collections, container in if !isConfidential { try container.encode(convert(collections[keyPath: path]), forKey: ExportKey(key)) } }
     }
 }

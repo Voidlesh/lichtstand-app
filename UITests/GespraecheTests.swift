@@ -238,6 +238,17 @@ final class GespraecheBilderTests: XCTestCase {
         showScreens(["textOhneClaude"], pages: 1, options: ["-umbruch"])
     }
 
+    /// Gespräche, die diese Fassung nicht lesen kann, sind genannt und lassen sich löschen. Die anderen bleiben.
+    func testUnlesbar() {
+        showScreens(["gespraecheUnlesbar"], pages: 1, prefix: "gross-", options: ["-umbruch"] + server("text") + Self.large)
+        let user = Bediener("gespraecheUnlesbar", options: ["-umbruch"] + server("text"))
+        user.expect("2 Gespräche kann diese Fassung", timeout: 20); user.settle(); user.photograph("unlesbar", in: self)
+        user.tap("Nicht lesbare löschen"); user.expect("Das lässt sich nicht rückgängig machen"); user.settle(); user.photograph("unlesbar-loeschen", in: self)
+        user.app.buttons["Löschen"].firstMatch.tap()
+        XCTAssertTrue(user.element("2 Gespräche kann diese Fassung").waitForNonExistence(timeout: 8), "Der Hinweis steht noch da")
+        user.expect("Welches Frühstück")
+    }
+
     /// Ein gespeichertes Gespräch: Der Notfall sieht aus wie am Anfang, und wo es nicht weitergeht, steht der Grund.
     func testGespeichert() {
         for (fall, text) in [("notfall", "112"), ("notfallVertraulich", "Vertraulich"), ("anbieter", "ein anderer Assistent"), ("freigaben", "welche Einträge"), ("gemerktes", "kennt Gemerktes"), ("zuAlt", "zu alt zum Weiterführen"), ("unterbrochen", "nicht fertig"), ("abgelaufen", "abgelaufen und gelöscht"), ("ungelesen", "112")] {

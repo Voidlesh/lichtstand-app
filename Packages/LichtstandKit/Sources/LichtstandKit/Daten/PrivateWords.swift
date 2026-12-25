@@ -39,7 +39,7 @@ public enum PrivateWords {
     private static let memoryExact: Set<String> = ["mens", "pille", "pill", "pills", "blutung", "blutungen", "period", "periods", "blood", "lab", "labs", "rr", "mmhg", "a1c", "b12", "ft3", "ft4", "mcv",
                                                    "alarm", "alarms", "alarme"]
     /// Auch mitten im Wort: „Handywecker“, „Laborbefund“, „Arztbefund“.
-    private static let memoryInside = ["wecker", "befund"]
+    private static let memoryInside = ["wecker", "befund", "glucose", "glukose"]
     private static let harmlessStarts = ["blutorange", "blutwurst", "bluterguss", "blutsbruder", "laborant"]
     private static let harmlessExact: Set<String> = ["befunden"]
     /// „Nüchternzucker“ und „Langzeitzucker“ sind Messwerte, „Rohrzucker“ ist Essen. Vorn im Wort ist Zucker harmlos: „zuckerfrei“, „Zuckerrübe“.
@@ -51,12 +51,14 @@ public enum PrivateWords {
     private static let pairs: [(Set<String>, Set<String>)] = [
         (["vitamin"], ["d", "d2", "d3", "b", "b6", "b9", "b12"]), (["iron"], ["deficiency", "level", "levels", "stores"]), (["birth"], ["control"]),
         (["menstrual"], ["cycle", "cycles"]), (["cycle"], ["day", "days", "length", "tracking", "starts", "started", "lasts"]),
-        (["sugar"], ["level", "levels", "reading", "readings"]), (["wake"], ["me"]), (["test"], ["results"])]
+        (["sugar"], ["level", "levels", "reading", "readings"]), (["wake"], ["me"]), (["up"], ["time"]), (["hb"], ["wert", "werte"]), (["test"], ["results"])]
 
     /// Ob das Gedächtnis des Assistenten diese Zeile nie aufnimmt und nie weitergibt.
     public static func hide(memory text: String) -> Bool {
         let words = QuestionTopic.words(text)
         if mentionPeriod(words) || mentionReport(words) || words.contains(where: isPrivate) || hasPressure(text) { return true }
+        // Als Überschrift allein meint es den Zyklus, im Satz auch das Radfahren.
+        if words == ["cycle"] || words == ["cycles"] { return true }
         return zip(words, words.dropFirst()).contains { first, second in
             owned.contains(second) && owners.contains { first.hasPrefix($0) && first.count <= $0.count + 2 }
                 || pairs.contains { $0.0.contains(first) && $0.1.contains(second) }
@@ -70,9 +72,9 @@ public enum PrivateWords {
         return !sugarFoods.contains(String(word[..<sugar.lowerBound]))
     }
 
-    /// „140/90“ ist ein Blutdruck, auch ohne ein Wort davor.
+    /// „140/90“ und „140 zu 90“ sind ein Blutdruck, auch ohne ein Wort davor.
     private static func hasPressure(_ text: String) -> Bool {
-        let parts = text.split { !$0.isNumber && $0 != "/" }
+        let parts = text.lowercased().replacingOccurrences(of: " zu ", with: "/").replacingOccurrences(of: " over ", with: "/").split { !$0.isNumber && $0 != "/" }
         return parts.contains { part in
             let numbers = part.split(separator: "/", omittingEmptySubsequences: false).compactMap { Int($0) }
             guard numbers.count == 2, part.filter({ $0 == "/" }).count == 1 else { return false }

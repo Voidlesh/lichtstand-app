@@ -238,7 +238,7 @@ import Testing
         for file in UserCollections.files {
             let data = try file.encode(own)
             #expect(String(decoding: data, as: UTF8.self).contains("Geheime") == file.isConfidential, "\(file.file)")
-            try file.decode(data, &read)
+            #expect(try file.decode(data, &read))
         }
         #expect(read.talks == own.talks)
     }
@@ -486,6 +486,54 @@ import Testing
         #expect(server.calls.count == 2 && next.state == .failed(ServerProblem(.memoryChanged), isTorn: false))
     }
 
+    /// „Übernehmen“, während schon die nächste Antwort läuft, und die wird abgelehnt: Der Vorschlag bleibt im Verlauf, also auch die Zeile.
+    @MainActor @Test func uebernommenVorDerAblehnung() async throws {
+        let app = FakeApp()
+        let server = ScriptedServer([Script.calls([("t1", "remember", #"{"entries":["\#(Self.secret).","Sonntags ruhe ich."]}"#)]), Script.says("Soll ich?"), Script.answer([Script.text(0, "Nein.")], "refusal")])
+        let engine = ChatEngine(server: server, host: app, runner: app.actions)
+        _ = await engine.ask(try #require(CoachQuestion(typed: "Hallo").outgoing), model: .standard) { _ in }
+        guard case .done(let record) = await app.actions.accept(try #require(app.changes.first).id) else { Issue.record("nicht übernommen"); return }
+        var hint = AppHint(.accepted, record)
+        let refused = await engine.ask(try #require(CoachQuestion(typed: "Und sonst?").outgoing), model: .standard) { _ in engine.note(hint); hint = nil }
+        #expect(refused.state == .failed(ServerProblem(.refused), isTorn: false) && hint == nil)
+        #expect(JSONValue.array(engine.record.wire).string.contains(Self.secret) && engine.record.memories.map(\.text) == [Self.secret + ".", "Sonntags ruhe ich."])
+
+        var talk = Conversation(at: start, usesMemory: true, provider: .claude, isThorough: false, persona: .calm, sharing: "a"); talk.chat = engine.record
+        #expect(talk.continuation(provider: .claude, sharing: "a", memories: app.world.own.sharedMemories, now: start) == .possible)
+        app.world.own.memories.remove(1)
+        #expect(talk.continuation(provider: .claude, sharing: "a", memories: app.world.own.sharedMemories, now: start) == .otherMemory)
+        _ = await engine.ask(try #require(CoachQuestion(typed: "Und jetzt?").outgoing), model: .standard) { _ in }
+        #expect(server.calls.count == 3, "Die gelöschte Zeile darf nicht mehr hinaus")
+    }
+
+    /// Will der Assistent etwas merken, das schon dasteht, steht der Text trotzdem im Verlauf.
+    @MainActor @Test(arguments: [#"["Ich trainiere morgens."]"#, #"["Ich trainiere morgens.","Sonntags ruhe ich."]"#]) func schonBekanntesZaehltMit(_ entries: String) async throws {
+        let app = FakeApp()
+        let server = ScriptedServer([Script.says("Hallo."), Script.calls([("t1", "remember", #"{"entries":\#(entries)}"#)]), Script.says("Gern.")]), engine = ChatEngine(server: server, host: app, runner: app.actions)
+        _ = await engine.ask(try #require(CoachQuestion(typed: "Hallo").outgoing), model: .standard) { _ in }
+        try app.world.own.memories.add(Self.secret + ".", at: app.clock, isOwn: true)
+        _ = await engine.ask(try #require(CoachQuestion(typed: "Merk dir das").outgoing), model: .standard) { _ in }
+        #expect(engine.record.memories.map(\.code).contains("m1") && JSONValue.array(engine.record.wire).string.contains(Self.secret))
+        app.world.own.memories.remove(1)
+        #expect(engine.record.memories.isOutdated(by: app.world.own.sharedMemories))
+    }
+
+    /// Nach einem Neustart weiter und dann abgelehnt: Nur die offene Frage fällt weg, das Gespräch davor bleibt Claude bekannt.
+    @MainActor @Test func ablehnungNachDemNeustart() async throws {
+        let app = FakeApp(), drink = Script.calls([("t1", "log_drink", #"{"kind":"water","amount":300}"#)])
+        let first = ChatEngine(server: ScriptedServer([Script.says("Hallo."), drink, .problem(ServerProblem(.offline))]), host: app, runner: app.actions)
+        _ = await first.ask(try #require(CoachQuestion(typed: "Hallo").outgoing), id: UUID(), model: .standard) { _ in }
+        let known = first.record.wire
+        let torn = await first.ask(try #require(CoachQuestion(typed: "Trag Wasser ein").outgoing), id: UUID(), model: .standard) { _ in }
+        let saved = try JSONDecoder().decode(ChatRecord.self, from: JSONEncoder().encode(first.record))
+        #expect(known.count == 2 && saved.asked == 2 && saved.wire.count == 4)
+        let server = ScriptedServer([Script.answer([Script.text(0, "Nein.")], "refusal"), Script.says("Gern.")]), later = ChatEngine(server: server, host: app, runner: app.actions, record: saved)
+        _ = await later.retry(model: .standard, after: torn.parts) { _ in }
+        #expect(later.record.wire == known && later.record.open.isEmpty && later.record.midway == nil && later.record.asked == nil)
+        _ = await later.ask(try #require(CoachQuestion(typed: "Und jetzt?").outgoing), model: .standard) { _ in }
+        #expect(Array(later.record.wire.prefix(2)) == known && later.record.wire.count == 4)
+    }
+
     /// Ohne betroffene Zeile geht jedes Gespräch weiter, auch wenn das Gedächtnis sich sonst ändert. Wieder Hergestelltes zählt nicht als geändert.
     @MainActor @Test func andereGespraecheGehenWeiter() async throws {
         let app = FakeApp()
@@ -560,6 +608,26 @@ import Testing
         #expect(later.record.midway == id)
         let reply = await later.retry(model: .standard, after: torn.parts) { _ in }
         #expect(reply.state == .done && reply.parts == torn.parts + [.text("Steht drin.")] && app.drinks.count == 1 && later.record.midway == nil)
+    }
+
+    /// Endet die App mitten in einer Runde, weiß der gesicherte Verlauf schon, was eingetragen ist. Weiter geht es ohne doppelten Eintrag.
+    @MainActor @Test(arguments: [("get_plans", "{}", 1), ("log_drink", #"{"kind":"water","amount":200}"#, 2)])
+    func gesichertNachJederAenderung(_ name: String, _ input: String, _ drinks: Int) async throws {
+        let app = FakeApp(), id = UUID()
+        let engine = ChatEngine(server: ScriptedServer([Script.calls([("t1", "log_drink", #"{"kind":"water","amount":300}"#), ("t2", name, input)]), .problem(ServerProblem(.offline))]), host: app, runner: app.actions)
+        var steps: [(record: ChatRecord, parts: [ReplyPart], drinks: Int)] = [], shown: [ReplyPart] = []
+        engine.onStep = { [unowned engine] in steps.append((engine.record, shown, app.drinks.count)) }
+        _ = await engine.ask(try #require(CoachQuestion(typed: "Trag Wasser ein").outgoing), id: id, model: .standard) { shown = $0.parts }
+        try #require(steps.count == 2)
+        #expect(steps[0].drinks == 1 && steps[0].parts.count == 1 && steps[1].parts.count == 2 && app.drinks.count == drinks)
+        // Was noch nicht lief, steht als abgebrochen da: Jeder Aufruf braucht ein Ergebnis.
+        let open = steps[0].record.open
+        #expect(steps[0].record.midway == id && open.map { $0["tool_use_id"] } == ["t1", "t2"] && open[0]["is_error"] == nil && open[1]["is_error"] == true)
+        #expect(steps[1].record == engine.record && engine.record.open.count == 2 && engine.record.open[1]["is_error"] == nil)
+
+        let saved = try JSONDecoder().decode(ChatRecord.self, from: JSONEncoder().encode(steps[0].record)), server = ScriptedServer([Script.says("Steht drin.")])
+        let reply = await ChatEngine(server: server, host: app, runner: app.actions, record: saved).retry(model: .standard, after: steps[0].parts) { _ in }
+        #expect(reply.state == .done && reply.parts == steps[0].parts + [.text("Steht drin.")] && app.drinks.count == drinks && server.bodies.count == 1)
     }
 
     /// Fotos bleiben nicht. Ohne sie passen die Unterschriften nicht mehr, also fallen auch die Denkblöcke weg, und zwar alle.

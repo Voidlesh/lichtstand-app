@@ -23,17 +23,28 @@ struct ChatTools {
         let reply: JSONValue, shown: Shown?
         /// Nur, wenn sie wirklich ausgeführt ist.
         var change: ChangeRecord?
+        /// Zeilen, die das Modell merken wollte und die schon im Gedächtnis stehen. Ihr Text steht damit in seinem Aufruf.
+        var known: [Memory] = []
+        /// Die Zeile dazu im Gespräch.
+        var part: ChatReply.Part? { switch shown { case .read(let activity): .read(activity); case .change(let id): .change(id); case .chart(let chart): .chart(chart); case nil: nil } }
+        /// Was davon ab jetzt im Verlauf steht.
+        var memories: [Memory] { (change?.newMemories ?? []) + known }
     }
 
     /// Der Wirt besitzt das Gespräch. Eine feste Referenz zurück hielte es bis zum Ende der App im Speicher.
     unowned let host: any ChatHost
     let runner: ActionRunner, patience: Duration
 
-    func run(_ calls: [ToolCall], asksFirst: Bool) async -> [Result] {
+    /// `onChange`: nach jeder Änderung, auf die noch Aufrufe folgen. Bekommt die Ergebnisse, die es geben soll, falls die App jetzt endet.
+    func run(_ calls: [ToolCall], asksFirst: Bool, onChange: ([Result]) -> Void = { _ in }) async -> [Result] {
         var results: [Result] = [], index = 0
         while index < calls.count {
             let reads = calls[index...].prefix { ActionCatalog.find($0.name)?.kind != .write }
-            if reads.isEmpty { results.append(await change(calls[index], asksFirst)); index += 1; continue }
+            if reads.isEmpty {
+                results.append(await change(calls[index], asksFirst)); index += 1
+                if index < calls.count, case .change = results.last?.shown { onChange(results + calls[index...].map(Self.aborted)) }
+                continue
+            }
             // Erst nach den Änderungen davor lesen, sonst fehlten sie in den Werten.
             let context: ReadContext
             switch await host.freshValues(within: patience) {
@@ -77,14 +88,20 @@ struct ChatTools {
         OutgoingReply(record.reply ?? ActionFailure.notSaved.reply, isError: record.reply == nil).block(for: call)
     }
 
+    /// Was `remember` als schon bekannt gemeldet hat.
+    private func known(_ reply: JSONValue?) -> [Memory] {
+        let codes = (reply?["entries"]?.items ?? []).filter { $0["reason"]?.text == "known" }.compactMap { $0["id"]?.text }
+        return codes.isEmpty ? [] : host.chatFacts.memories.filter { codes.contains($0.code) }
+    }
+
     private func change(_ call: ToolCall, _ asksFirst: Bool) async -> Result {
         // Wer abbricht, will nichts Weiteres eingetragen haben. Das Modell braucht trotzdem zu jedem Aufruf eine Antwort.
         guard !Task.isCancelled else { return Self.aborted(call) }
         if ["remember", "forget"].contains(call.name), !host.chatFacts.remembers { return Result(reply: OutgoingReply(ActionEngine.memoryIsOff.reply, isError: true).block(for: call), shown: nil) }
         switch await runner.run(call.name, call.input, from: .assistant, callID: Stable.id(host.chatID, call.id), asksFirst: asksFirst) {
-        case .done(let record): return Result(reply: Self.reply(record, call), shown: .change(record.id), change: record)
-        case .waiting(let record): return Result(reply: Self.reply(record, call), shown: .change(record.id))
-        case .failed(let text, .refused(let reply, _)): return Result(reply: OutgoingReply(reply).block(for: call), shown: .read(ReadActivity(refused: call, "Nicht gemerkt", text)))
+        case .done(let record): return Result(reply: Self.reply(record, call), shown: .change(record.id), change: record, known: known(record.reply))
+        case .waiting(let record): return Result(reply: Self.reply(record, call), shown: .change(record.id), known: known(record.reply))
+        case .failed(let text, .refused(let reply, _)): return Result(reply: OutgoingReply(reply).block(for: call), shown: .read(ReadActivity(refused: call, "Nicht gemerkt", text)), known: known(reply))
         case .failed(let text, let failure):
             // Was am fremden Text scheitert, soll die Person sehen, auch wenn das Modell es verschweigt.
             let isBlocked = asksFirst && failure == ActionEngine.blocked(call.name)

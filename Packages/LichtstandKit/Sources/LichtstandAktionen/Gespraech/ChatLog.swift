@@ -110,6 +110,12 @@ struct ChatLog: Sendable {
     init(_ record: ChatRecord = ChatRecord(), persona: Persona = .calm) {
         wire = record.wire; revision = record.revision; hints = record.hints.map(AppHint.init(saved:)); self.persona = persona
         draft = Draft(results: record.open); asksFirst = record.asksFirst; memories = record.memories; question = record.midway
+        // Wie es vor der Frage war, weiß niemand mehr. Dann gilt das Strengere.
+        before = (record.asksFirst, record.memories)
+        if record.midway != nil, let asked = record.asked, wire.indices.contains(asked) {
+            start = asked
+            openBefore = wire[asked]["content"]?.items?.filter { $0["type"]?.text == "tool_result" } ?? []
+        }
     }
 
     /// Bilder bleiben nicht. Fehlt eins, passen die Unterschriften nicht mehr, dann müssen auch alle Denkblöcke weg.
@@ -124,8 +130,9 @@ struct ChatLog: Sendable {
                 return .object(fields)
             }
         }
+        let isMidway = draft.question == nil && !draft.results.isEmpty && question != nil
         return ChatRecord(wire: copy.wire, revision: revision, open: draft.results, hints: hints.map(\.text), asksFirst: asksFirst, memories: memories,
-                          midway: draft.question == nil && !draft.results.isEmpty ? question : nil)
+                          midway: isMidway ? question : nil, asked: isMidway ? start : nil)
     }
 
     /// Gemerktes aus dem Verlauf, das es so nicht mehr gibt oder das gerade nicht hinausdarf. Dann geht dieser Verlauf nie wieder hinaus.
@@ -176,10 +183,11 @@ struct ChatLog: Sendable {
     }
     private func hasChanged(since old: Stand?, _ facts: ChatFacts, _ context: ReadContext) -> Bool { old?.reading != ChatReading(facts, context) }
 
-    mutating func note(_ hint: AppHint) { hints.append(hint); memories.add(hint.memories) }
+    /// Der Vorschlag dazu steht in einer früheren Antwort. Die bleibt auch dann im Verlauf, wenn die laufende Frage abgelehnt wird.
+    mutating func note(_ hint: AppHint) { hints.append(hint); memories.add(hint.memories); before.memories.add(hint.memories) }
 
     /// Übernimmt Frage und Antwort. `results`: was die aufgerufenen Aktionen lieferten, sie warten auf die nächste Anfrage.
-    /// `remembered`: was sich der Assistent dabei gemerkt hat, es steht in seinem Aufruf.
+    /// `remembered`: was sich der Assistent dabei gemerkt hat oder schon wusste, es steht in seinem Aufruf.
     mutating func take(_ answer: ServerAnswer, results: [JSONValue] = [], remembered: [Memory] = []) {
         memories.add(draft.memories + remembered)
         wire = messages + [["role": "assistant", "content": .array(answer.content)]]

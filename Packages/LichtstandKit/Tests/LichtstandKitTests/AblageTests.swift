@@ -77,6 +77,7 @@ import Testing
         do { _ = try files.load(); Issue.record("kein Fehler") } catch let problem as FileStore.LoadProblem {
             // Der Rest bleibt, Offenes liegt als Kopie bereit, Vertrauliches ist weg.
             #expect(problem.collections.memories.lines.count == 1 && problem.damaged == ["Gespräche mit dem Assistenten"] && problem.deleted == ["Vertrauliche Gespräche"] && problem.locked.isEmpty)
+            #expect(problem.localizedDescription.contains("bleibt aufgehoben, bis du dort etwas löschst."))
         }
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
         #expect(names.contains { $0.hasPrefix("gespraeche.json.defekt-") } && names.contains { $0.hasPrefix("sicherung-") } && !exists(secret))
@@ -150,6 +151,80 @@ import Testing
         #expect(try JSONDecoder().decode(ConversationList.self, from: JSONEncoder().encode(list)) == list)
     }
 
+    /// Kennt diese Fassung Teile eines Gesprächs nicht, bleibt die Datei vor dem ersten Überschreiben einmal als Kopie. Wer löscht, löscht auch die.
+    @Test func kopieVorDemKuerzen() throws {
+        let known = try JSONValue(data: Data(contentsOf: Self.sample)), first = try #require(known.items?[0]), items = try #require(first["items"]?.items)
+        let lost: [(String, JSONValue)] = [
+            ("Antwortstück", first.with("items", .array([items[0], items[1].with("parts", [["hologram": ["_0": "Zukunft"]]])]))), ("Eintrag", first.with("items", .array(items + [["id": "Zukunft"]]))),
+            ("Anbieter", first.with("provider", "Zukunft")), ("Feld am Gespräch", first.with("neu", "Zukunft")), ("Feld am Eintrag", first.with("items", .array([items[0].with("neu", "Zukunft")]))),
+            ("Feld am Verlauf", first.with("chat", first["chat"]?.with("neu", "Zukunft"))),
+        ]
+        func copies() throws -> [String] { try FileManager.default.subpathsOfDirectory(atPath: folder.path).filter { $0.hasPrefix("sicherung-") && $0.hasSuffix(".json") } }
+        for (name, changed) in lost {
+            clean()
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let old = JSONValue.array([changed, known.items![1]]).encoded()
+            try old.write(to: file("gespraeche.json"))
+            var files = store(), data = UserData(own: try files.load())
+            #expect(data.own.conversations.all.count == 2, "\(name)")
+            try files.save(data, now: start)
+            #expect(try copies().isEmpty, "\(name): Ohne Änderung wird nichts überschrieben")
+            data.change(\.talks) { $0.put(talk("Neu")) }
+            try files.save(data, now: start)
+            let copy = try #require(try copies().first, "\(name)")
+            #expect(try Data(contentsOf: file(copy)) == old && !String(contentsOf: file("gespraeche.json"), encoding: .utf8).contains("Zukunft"), "\(name)")
+            data.change(\.talks) { $0.put(talk("Noch eins")) }
+            try files.save(data, now: start.addingTimeInterval(60))
+            #expect(try copies().count == 1, "\(name): nur einmal")
+            try files.removeCopies(of: ["conversations"])
+            #expect(try copies().isEmpty, "\(name)")
+            // Löscht die Person, bevor überhaupt etwas überschrieben ist, entsteht keine Kopie mehr.
+            try old.write(to: file("gespraeche.json"))
+            data = UserData(own: try files.load())
+            try files.removeCopies(of: ["conversations"])
+            let gone = data.own.conversations.all[0].id
+            data.change(\.talks) { $0.remove(gone) }
+            try files.save(data, now: start)
+            #expect(try copies().isEmpty, "\(name): Kopie nach dem Löschen")
+        }
+        // Was ganz lesbar oder ganz unlesbar ist, braucht keine: Das eine bleibt vollständig, das andere im Wortlaut.
+        for raw in [known, .array(known.items! + [["id": "kaputt", "provider": 1]])] {
+            clean()
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try raw.encoded().write(to: file("gespraeche.json"))
+            var files = store(), data = UserData(own: try files.load())
+            data.change(\.talks) { $0.put(talk("Neu")) }
+            try files.save(data)
+            #expect(try copies().isEmpty)
+        }
+        // Von Vertraulichem entsteht nie eine Kopie.
+        clean()
+        try FileManager.default.createDirectory(at: secret.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONValue.array([first.with("lifetime", 1440).with("neu", "Zukunft")]).encoded().write(to: secret)
+        var files = store(), data = UserData(own: try files.load())
+        #expect(data.own.confidential.all.count == 1)
+        data.change(\.talks) { $0.put(talk("Neu", .day)) }
+        try files.save(data)
+        #expect(try !contents().contains("Zukunft") && copies().isEmpty)
+        clean()
+    }
+
+    /// Unlesbare Gespräche sind gezählt und lassen sich löschen, die lesbaren bleiben.
+    @Test func unlesbareLoeschen() throws {
+        defer { clean() }
+        let known = try JSONValue(data: Data(contentsOf: Self.sample))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try JSONValue.array(known.items! + [["id": "Zukunft 1"], ["id": "Zukunft 2"]]).encoded().write(to: file("gespraeche.json"))
+        var files = store(), data = UserData(own: try files.load())
+        #expect(data.own.talks.unreadable == 2)
+        let before = data.own.conversations
+        data.change(\.talks) { $0.removeUnreadable() }
+        #expect(data.own.talks.unreadable == 0 && data.own.conversations != before && data.own.conversations.all == before.all)
+        try files.save(data)
+        #expect(try !contents().contains("Zukunft"))
+        #expect(try store().reloaded().talks.unreadable == 0)
+    }
+
     /// Ein unbekannter Wert kostet nur sich selbst, ein unlesbares Gespräch nur sich, und es bleibt in der Datei.
     @Test func unlesbaresNimmtNichtsMit() throws {
         let known = try JSONValue(data: Data(contentsOf: Self.sample)), first = try #require(known.items?[0])
@@ -206,6 +281,7 @@ import Testing
         "Vitamin D ist niedrig", "B12 ist niedrig", "Vitamin-B12-Mangel", "Du hast Eisenmangel", "Schilddrüsenwerte sind gut", "Die Blutuntersuchung war gut", "Der Laborbericht liegt vor", "Cholesterol 240", "Lab results are fine",
         "Iron deficiency", "Der Arztbefund liegt vor",
         "Deine Tage beginnen am 3. März", "Deine Regel ist stark", "Ihre Tage sind kurz", "Your cycle is 28 days", "Period on March 3", "Birth control pill", "Cycle length 28", "She takes the pill",
+        "Nüchternglucose 110", "Hb-Wert 11", "140 zu 90", "Wake-up time 6:10",
         "Mein Handywecker steht auf 6:10", "Alarm um 6:10", "Wake me at six", "Weckzeit 6:10",
         "Mein Blutdruck ist hoch", "HbA1c 5,4", "Ferritin 20", "Meine Periode", "Der Wecker klingelt",
     ]) func geschuetzt(_ text: String) { #expect(PrivateWords.hide(memory: text)) }
@@ -214,14 +290,14 @@ import Testing
     @Test(arguments: [
         "Ich esse zuckerfrei", "Ich mag keine Zuckerrüben", "Ich esse wenig Zucker", "Rohrzucker im Kaffee", "Traubenzucker beim Laufen", "Blutorangen mag ich", "Ich arbeite als Laborantin",
         "Ich trainiere alle zwei Tage", "In der Regel laufe ich morgens", "Ich trainiere 5/3/1", "Ich schlafe 7/7 Nächte gut", "I cycle to work", "Drei Sätze mit 100 kg", "Vitamin C im Winter",
-        "Ich stehe gern früh auf", "Mir geht es am 24/12 gut", "Your days are long",
+        "Ich stehe gern früh auf", "Mir geht es am 24/12 gut", "Your days are long", "Ich laufe 10 zu 5 Minuten im Wechsel",
     ]) func harmlos(_ text: String) { #expect(!PrivateWords.hide(memory: text)) }
 
     @Test func restDesAbsatzesBleibtHier() {
         let cycle = MemoryImport("Du läufst gern. Dein Zyklus ist regelmäßig. Er dauert 28 Tage. Letzter Beginn am 3. März.\n\nDu magst Suppe.")
         #expect(cycle.kept == "Du läufst gern.\nDu magst Suppe." && cycle.hidden == 3)
         // Überschrift ohne Doppelpunkt, mit Leerzeilen dazwischen und zwischen den Punkten.
-        for title in ["Zyklus", "Dein Zyklus", "Menstrual cycle", "## Blood pressure", "**Labor**", "Wecker:"] {
+        for title in ["Zyklus", "Dein Zyklus", "Menstrual cycle", "## Blood pressure", "**Labor**", "Wecker:", "Cycle:"] {
             for gap in ["\n", "\n\n"] {
                 let text = MemoryImport("Du läufst gern.\n\n\(title)\(gap)- Etwa 28\(gap)- Am 3. März\n\nEssen\n\n- Du magst Suppe.")
                 #expect(text.kept == "Du läufst gern.\nEssen\n- Du magst Suppe.", "\(title): \(text.kept)")
@@ -230,4 +306,9 @@ import Testing
         let english = MemoryImport("- You like running\n- Your cycle is 28 days\n- It started on March 3")
         #expect(english.kept == "- You like running" && english.hidden == 2)
     }
+}
+
+private extension FileStore {
+    /// Liest wie nach einem Neustart.
+    func reloaded() throws -> UserCollections { var copy = self; return try copy.load() }
 }

@@ -115,6 +115,12 @@ final class Gespraeche {
         model.removeCopies(of: ["conversations"])
     }
 
+    /// Was diese Fassung nicht lesen kann, lässt sich nur zusammen löschen: Ein einzelnes hat hier keinen Namen.
+    func deleteUnreadable(_ model: AppModel) {
+        model.update(\.talks, recompute: false) { $0.removeUnreadable() }
+        model.removeCopies(of: ["conversations"])
+    }
+
     /// Löscht abgelaufene vertrauliche Gespräche, auch das offene und auch in den eigenen Daten, während die Beispiele zu sehen sind.
     /// Eine laufende Antwort zählt als Nutzung.
     func prune(_ model: AppModel) {

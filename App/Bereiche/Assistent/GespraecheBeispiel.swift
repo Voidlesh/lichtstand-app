@@ -10,6 +10,8 @@ struct GespraecheBeispiel: View {
     @Environment(AppModel.self) private var model
     /// Kurz vor der Grenze, ab der alte wegfallen.
     var isNearlyFull = false
+    /// Dazu zwei aus einer Fassung, die es noch nicht gibt.
+    var hasUnreadable = false
     @State private var isFilled = false
 
     var body: some View {
@@ -33,7 +35,9 @@ struct GespraecheBeispiel: View {
                 talk.items = [Conversation.Item(isQuestion: true, text: "Frage \(index + 1)")]
                 return talk
             }
-            model.update(\.talks, recompute: false) { talks in talks.removeAll(); for talk in list + more { talks.put(talk) } }
+            model.update(\.talks, recompute: false) { $0.removeAll() }
+            if hasUnreadable, let strange = try? JSONDecoder().decode(ConversationList.self, from: Data(#"[{"id":"a"},{"id":"b"}]"#.utf8)) { model.update(\.conversations, recompute: false) { $0 = strange } }
+            model.update(\.talks, recompute: false) { talks in for talk in list + more { talks.put(talk) } }
         }
     }
 }

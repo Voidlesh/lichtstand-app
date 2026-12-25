@@ -7,9 +7,11 @@ public struct FileStore: Sendable {
     public struct LoadProblem: LocalizedError {
         public let collections: UserCollections
         public let damaged: [String], locked: [String], deleted: [String]
+        /// Beschädigt sind nur Sammlungen, deren alte Kopien beim Löschen mit verschwinden.
+        let isClearable: Bool
         public var errorDescription: String? {
             var parts: [String] = []
-            if !damaged.isEmpty { parts.append("Beschädigt: \(listed(damaged)). Die alte Datei bleibt aufgehoben.") }
+            if !damaged.isEmpty { parts.append("Beschädigt: \(listed(damaged)). Die alte Datei bleibt aufgehoben\(isClearable ? ", bis du dort etwas löschst" : "").") }
             if !deleted.isEmpty { parts.append("Beschädigt und deshalb gelöscht: \(listed(deleted)).") }
             if !locked.isEmpty { parts.append("Gerade nicht lesbar: \(listed(locked)). Das wird nicht überschrieben. Schließe die App und öffne sie erneut.") }
             return parts.joined(separator: " ")
@@ -33,6 +35,8 @@ public struct FileStore: Sendable {
     private var stamps: [String: UUID] = [:]
     /// Dateien, die da sind, aber nicht gelesen werden konnten. Sie werden nie überschrieben.
     private var unread: Set<String> = []
+    /// Dateien, aus denen beim Lesen etwas wegfiel. Vor dem ersten Überschreiben entsteht davon eine Kopie.
+    private var shortened: Set<String> = []
 
     public init(folder: URL, confidentialFolder: URL) { self.folder = folder; self.confidentialFolder = confidentialFolder }
 
@@ -40,14 +44,18 @@ public struct FileStore: Sendable {
 
     public mutating func load(now: Date = Date()) throws -> UserCollections {
         var collections = UserCollections(), damaged: [CollectionFile] = [], locked: [CollectionFile] = []
-        written = [:]; unread = []; stamps = [:]
+        written = [:]; unread = []; stamps = [:]; shortened = []
         for slot in UserCollections.files {
             let data: Data
             do { data = try Data(contentsOf: url(slot)) } catch {
                 if Self.isMissing(error) { continue }      // noch nie gespeichert
                 locked.append(slot); unread.insert(slot.file); continue
             }
-            do { try slot.decode(data, &collections); written[slot.file] = data; stamps[slot.file] = slot.stamp(collections) } catch { damaged.append(slot) }
+            do {
+                // Vertrauliches hebt niemand auf, auch nicht als Kopie.
+                if try !slot.decode(data, &collections), !slot.isConfidential { shortened.insert(slot.file) }
+                written[slot.file] = data; stamps[slot.file] = slot.stamp(collections)
+            } catch { damaged.append(slot) }
         }
         collections.settle()
         guard !damaged.isEmpty || !locked.isEmpty else { return collections }
@@ -55,7 +63,7 @@ public struct FileStore: Sendable {
         if !damaged.isEmpty {
             let stamp = Self.stamp(now)
             // Vollständige Kopie, bevor irgendetwas weiter geschrieben wird.
-            try? copyIntactFiles(to: "sicherung-\(stamp)")
+            if (try? copy(UserCollections.files.filter { !$0.isConfidential && written[$0.file] != nil }, to: "sicherung-\(stamp)")) != nil { shortened = [] }
             for slot in damaged {
                 // Vertrauliches hebt niemand auf, auch nicht unlesbar.
                 if slot.isConfidential { do { try FileManager.default.removeItem(at: url(slot)) } catch { unread.insert(slot.file) }; continue }
@@ -64,11 +72,11 @@ public struct FileStore: Sendable {
             }
         }
         throw LoadProblem(collections: collections, damaged: damaged.filter { !$0.isConfidential }.map(\.title), locked: locked.map(\.title),
-                          deleted: damaged.filter(\.isConfidential).map(\.title))
+                          deleted: damaged.filter(\.isConfidential).map(\.title), isClearable: damaged.allSatisfy { $0.isConfidential || Self.clearable.contains($0.key) })
     }
 
     /// Schreibt nur, was sich geändert hat. Eine leere Liste vertraulicher Gespräche heißt: Datei weg.
-    public mutating func save(_ data: UserData) throws {
+    public mutating func save(_ data: UserData, now: Date = Date()) throws {
         let collections = data.own
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: Self.attributes)
         var blocked: [String] = []
@@ -87,6 +95,8 @@ public struct FileStore: Sendable {
                 guard written[slot.file] != data else { stamps[slot.file] = stamp; continue }
                 guard !unread.contains(slot.file) else { blocked.append(slot.title); continue }
                 if slot.isConfidential { try prepareConfidentialFolder() }
+                // Misslingt die Kopie, bleibt die alte Datei stehen.
+                if shortened.contains(slot.file) { try copy([slot], to: "sicherung-\(Self.stamp(now))"); shortened.remove(slot.file) }
                 try data.write(to: url(slot), options: Self.options)
                 written[slot.file] = data; stamps[slot.file] = stamp
             } catch { failure = failure ?? error }         // Die übrigen Sammlungen trotzdem sichern.
@@ -95,10 +105,14 @@ public struct FileStore: Sendable {
         if !blocked.isEmpty { throw SaveProblem.notRead(blocked) }
     }
 
-    /// Die Person hat etwas selbst gelöscht. Dann verschwinden auch die Kopien, die beim Lesen beschädigter Dateien entstanden sind.
-    /// `keys`: Namen der Sammlungen in `UserCollections`.
-    public func removeCopies(of keys: Set<String>) throws {
+    /// Sammlungen, für die `removeCopies` aufgerufen wird, wenn die Person darin etwas löscht.
+    private static let clearable: Set<String> = ["conversations", "memories"]
+
+    /// Die Person hat etwas selbst gelöscht. Dann verschwinden auch die Kopien, die beim Lesen beschädigter oder nur zum Teil lesbarer
+    /// Dateien entstanden sind, und es entsteht keine mehr. `keys`: Namen der Sammlungen in `UserCollections`.
+    public mutating func removeCopies(of keys: Set<String>) throws {
         let names = Set(UserCollections.files.filter { keys.contains($0.key) }.map(\.file))
+        shortened.subtract(names)
         guard FileManager.default.fileExists(atPath: folder.path) else { return }
         for entry in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) {
             let name = entry.lastPathComponent
@@ -110,13 +124,16 @@ public struct FileStore: Sendable {
 
     public mutating func erase() throws {
         for folder in [folder, confidentialFolder] where FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
-        written = [:]; unread = []; stamps = [:]
+        written = [:]; unread = []; stamps = [:]; shortened = []
     }
 
-    private func copyIntactFiles(to name: String) throws {
+    private func copy(_ slots: [CollectionFile], to name: String) throws {
         let target = folder.appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
-        for slot in UserCollections.files where !slot.isConfidential && written[slot.file] != nil { try FileManager.default.copyItem(at: url(slot), to: target.appendingPathComponent(slot.file)) }
+        for slot in slots {
+            let copy = target.appendingPathComponent(slot.file)
+            if !FileManager.default.fileExists(atPath: copy.path) { try FileManager.default.copyItem(at: url(slot), to: copy) }
+        }
     }
 
     /// Bei jedem Schreiben: Fehlte das Merkmal, käme der Ordner still in die Sicherung.

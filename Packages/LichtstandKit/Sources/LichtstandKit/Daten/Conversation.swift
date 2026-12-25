@@ -18,13 +18,37 @@ public struct ReadActivity: Codable, Sendable, Equatable, Identifiable {
 /// Ein Stück einer Antwort. Text und Aktionen wechseln sich ab.
 public enum ReplyPart: Codable, Sendable, Equatable { case text(String), read(ReadActivity), change(UUID), chart(ChartRequest) }
 
+/// Zählt beim Lesen einer Datei, was diese Fassung nicht kennt und deshalb beim nächsten Sichern fehlte. Die Ablage gibt den Zähler mit.
+final class ReadingLosses: @unchecked Sendable {      // lebt nur während eines einzigen `decode`
+    var count = 0
+    static let key = CodingUserInfoKey(rawValue: "verluste")!
+}
+private struct AnyKey: CodingKey {
+    let stringValue: String, intValue: Int? = nil
+    init(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { return nil }
+}
+private extension Decoder {
+    var losses: ReadingLosses? { userInfo[ReadingLosses.key] as? ReadingLosses }
+    /// Zählt Felder, für die es hier keinen Namen gibt.
+    func countUnknown<Key>(_ known: KeyedDecodingContainer<Key>) throws {
+        guard let losses else { return }
+        losses.count += try container(keyedBy: AnyKey.self).allKeys.count - known.allKeys.count
+    }
+}
+
 /// Liest einen Wert, wenn es geht. Ein unbekannter Eintrag in einer Liste kostet so nicht die ganze Liste.
 struct Lenient<Value: Decodable>: Decodable {
     let value: Value?
-    init(from decoder: Decoder) throws { value = try? Value(from: decoder) }
+    init(from decoder: Decoder) throws {
+        value = try? Value(from: decoder)
+        if value == nil { decoder.losses?.count += 1 }
+    }
 }
 private extension KeyedDecodingContainer {
-    func lenient<Value: Decodable>(_ key: Key) -> Value? { (try? decodeIfPresent(Value.self, forKey: key)) ?? nil }
+    func lenient<Value: Decodable>(_ key: Key, _ losses: ReadingLosses?) -> Value? {
+        do { return try decodeIfPresent(Value.self, forKey: key) } catch { losses?.count += 1; return nil }
+    }
 }
 
 /// Der Verlauf für das Modell, wie er einen Neustart übersteht: ohne Bilder und ohne die Frage, auf die noch keine Antwort da ist.
@@ -38,14 +62,19 @@ public struct ChatRecord: Codable, Sendable, Equatable {
     public var memories: [Memory]
     /// Die Frage, zu der `open` gehört. Ihre Antwort war noch nicht fertig.
     public var midway: UUID?
-    public init(wire: [JSONValue] = [], revision: String? = nil, open: [JSONValue] = [], hints: [String] = [], asksFirst: Bool = false, memories: [Memory] = [], midway: UUID? = nil) {
-        self.wire = wire; self.revision = revision; self.open = open; self.hints = hints; self.asksFirst = asksFirst; self.memories = memories; self.midway = midway
+    /// Nur mit `midway`: An dieser Stelle in `wire` steht die Frage.
+    public var asked: Int?
+    public init(wire: [JSONValue] = [], revision: String? = nil, open: [JSONValue] = [], hints: [String] = [], asksFirst: Bool = false, memories: [Memory] = [], midway: UUID? = nil, asked: Int? = nil) {
+        self.wire = wire; self.revision = revision; self.open = open; self.hints = hints; self.asksFirst = asksFirst; self.memories = memories; self.midway = midway; self.asked = asked
     }
     /// Ohne den Verlauf selbst ist nichts zu retten, und fehlt eine Schutzangabe, gilt das Strengere.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         wire = try c.decode([JSONValue].self, forKey: .wire); asksFirst = try c.decode(Bool.self, forKey: .asksFirst); memories = try c.decode([Memory].self, forKey: .memories)
-        revision = c.lenient(.revision); open = c.lenient(.open) ?? []; hints = c.lenient(.hints) ?? []; midway = c.lenient(.midway)
+        let losses = decoder.losses
+        revision = c.lenient(.revision, losses); open = c.lenient(.open, losses) ?? []; hints = c.lenient(.hints, losses) ?? []
+        midway = c.lenient(.midway, losses); asked = c.lenient(.asked, losses)
+        try decoder.countUnknown(c)
     }
     var weight: Int { (wire + open).reduce(0) { $0 + $1.weight } }
 }
@@ -93,11 +122,13 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
         /// Was eine andere Fassung nicht kennt, fehlt nur. Ob eine Frage hinausdarf und fremd ist, muss dastehen.
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
-            id = try c.decode(UUID.self, forKey: .id); isQuestion = try c.decode(Bool.self, forKey: .isQuestion); text = c.lenient(.text) ?? ""
-            staysHere = c.lenient(.staysHere) ?? true; isForeign = c.lenient(.isForeign) ?? true
-            parts = (c.lenient(.parts) as [Lenient<ReplyPart>]?)?.compactMap(\.value)
-            note = c.lenient(.note); calls = c.lenient(.calls) ?? []; reason = c.lenient(.reason); change = c.lenient(.change)
-            isOwn = c.lenient(.isOwn) ?? false; isEmergency = c.lenient(.isEmergency) ?? false; isCut = c.lenient(.isCut) ?? false
+            let losses = decoder.losses
+            id = try c.decode(UUID.self, forKey: .id); isQuestion = try c.decode(Bool.self, forKey: .isQuestion); text = c.lenient(.text, losses) ?? ""
+            staysHere = c.lenient(.staysHere, losses) ?? true; isForeign = c.lenient(.isForeign, losses) ?? true
+            parts = (c.lenient(.parts, losses) as [Lenient<ReplyPart>]?)?.compactMap(\.value)
+            note = c.lenient(.note, losses); calls = c.lenient(.calls, losses) ?? []; reason = c.lenient(.reason, losses); change = c.lenient(.change, losses)
+            isOwn = c.lenient(.isOwn, losses) ?? false; isEmergency = c.lenient(.isEmergency, losses) ?? false; isCut = c.lenient(.isCut, losses) ?? false
+            try decoder.countUnknown(c)
         }
 
         fileprivate var searched: String { ([text] + (parts ?? []).compactMap { if case .text(let text) = $0 { text } else { nil } }).joined(separator: "\n") }
@@ -147,12 +178,14 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(UUID.self, forKey: .id); created = try c.decode(Date.self, forKey: .created); lifetime = try c.decodeIfPresent(Lifetime.self, forKey: .lifetime)
-        title = c.lenient(.title) ?? ""; origin = c.lenient(.origin) ?? .chat; updated = c.lenient(.updated) ?? created; used = c.lenient(.used) ?? created
-        isPinned = c.lenient(.isPinned) ?? false; isUnread = c.lenient(.isUnread) ?? false; usesMemory = c.lenient(.usesMemory) ?? false
-        let known: AppSettings.CoachProvider? = c.lenient(.provider)
-        provider = known ?? .rules; isThorough = c.lenient(.isThorough) ?? false; persona = c.lenient(.persona) ?? .calm; sharing = c.lenient(.sharing) ?? ""
+        let losses = decoder.losses
+        title = c.lenient(.title, losses) ?? ""; origin = c.lenient(.origin, losses) ?? .chat; updated = c.lenient(.updated, losses) ?? created; used = c.lenient(.used, losses) ?? created
+        isPinned = c.lenient(.isPinned, losses) ?? false; isUnread = c.lenient(.isUnread, losses) ?? false; usesMemory = c.lenient(.usesMemory, losses) ?? false
+        let known: AppSettings.CoachProvider? = c.lenient(.provider, losses)
+        provider = known ?? .rules; isThorough = c.lenient(.isThorough, losses) ?? false; persona = c.lenient(.persona, losses) ?? .calm; sharing = c.lenient(.sharing, losses) ?? ""
         items = (try c.decode([Lenient<Item>].self, forKey: .items)).compactMap(\.value)
-        chat = known == nil ? nil : c.lenient(.chat)
+        chat = known == nil ? nil : c.lenient(.chat, losses)
+        try decoder.countUnknown(c)
     }
 
     public var isConfidential: Bool { lifetime != nil }
@@ -210,12 +243,16 @@ public struct ConversationList: Codable, Sendable, Equatable {
     private struct Entry: Decodable {
         let conversation: Conversation?, raw: JSONValue
         init(from decoder: Decoder) throws {
-            if let one = try? Conversation(from: decoder) { conversation = one; raw = .null } else { conversation = nil; raw = try JSONValue(from: decoder) }
+            let before = decoder.losses?.count ?? 0
+            if let one = try? Conversation(from: decoder) { conversation = one; raw = .null } else {
+                conversation = nil; raw = try JSONValue(from: decoder)
+                decoder.losses?.count = before      // bleibt im Wortlaut, dabei geht nichts verloren
+            }
         }
     }
-    /// Für vertrauliche: Was unlesbar ist, liefe nie ab.
+    /// Auf Wunsch, und immer bei vertraulichen: Was unlesbar ist, liefe nie ab.
     mutating func dropUnreadable() { if !unreadable.isEmpty { unreadable = []; stamp = UUID() } }
-    public static func == (a: Self, b: Self) -> Bool { a.all == b.all }
+    public static func == (a: Self, b: Self) -> Bool { a.all == b.all && a.unreadable == b.unreadable }
 
     /// Mehr Gespräche bleiben nicht, und für so viele Bytes lassen sie sich weiterführen. Lesen kann man auch die übrigen.
     public static let most = 200, mostWeight = 5_000_000
@@ -254,6 +291,9 @@ public struct ConversationBook: Sendable, Equatable {
     init(kept: ConversationList, confidential: ConversationList) { self.kept = kept; self.confidential = confidential }
 
     public var isEmpty: Bool { kept.all.isEmpty && confidential.all.isEmpty }
+    /// So viele Gespräche liegen in der Datei, die diese Fassung nicht lesen kann.
+    public var unreadable: Int { kept.unreadable.count }
+    public mutating func removeUnreadable() { kept.dropUnreadable() }
     public var hasUnread: Bool { (kept.all + confidential.all).contains(where: \.isUnread) }
     public subscript(id: UUID) -> Conversation? { kept[id] ?? confidential[id] }
     /// Angeheftete oben, danach die neuesten.

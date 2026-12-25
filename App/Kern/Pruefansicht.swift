@@ -14,7 +14,7 @@ enum Pruefansicht: String, CaseIterable {
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
     case aenderungen, aenderungenVoll, assistentAktion
     case coach, einrichtung
-    case gespraeche, gespraecheLeer, gespraecheVoll, gespraech, gespraechsprobe, gedaechtnis, gedaechtnisLeer, gedaechtnisAus, gedaechtnisVoll, persoenlichkeit, diagramme
+    case gespraeche, gespraecheLeer, gespraecheVoll, gespraecheUnlesbar, gespraech, gespraechsprobe, gedaechtnis, gedaechtnisLeer, gedaechtnisAus, gedaechtnisVoll, persoenlichkeit, diagramme
     case textLeer, textLang, textOhneClaude, textAus
     /// Schätzseite ohne und mit auffälligen Werten in jeder geschützten Datenart, zum Vergleich der gesendeten Anfrage.
     case schaetzungOhneWerte, schaetzungMitWerten
@@ -171,6 +171,7 @@ enum Pruefansicht: String, CaseIterable {
         case .gespraeche: GespraecheBeispiel()
         case .gespraecheLeer: GespraecheView { _ in }
         case .gespraecheVoll: GespraecheBeispiel(isNearlyFull: true)
+        case .gespraecheUnlesbar: GespraecheBeispiel(hasUnreadable: true)
         case .gedaechtnisAus: GedaechtnisBeispiel()
         case .gedaechtnisVoll: GedaechtnisBeispiel(isFull: true)
         case .diagramme: DiagrammBeispiele()

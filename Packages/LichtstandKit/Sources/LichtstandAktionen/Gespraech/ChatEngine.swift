@@ -88,10 +88,12 @@ public final class ChatEngine {
     private let server: any ChatServer, tools: ChatTools, patience: Duration
     private unowned let host: any ChatHost
     private(set) var log: ChatLog
-    /// Nach jeder Runde mit Aktionen. Dann steht im Verlauf, was eben eingetragen wurde.
+    /// Nach jeder Änderung und nach jeder Runde mit Aktionen. Dann steht in `record`, was eben eingetragen wurde.
     public var onStep: () -> Void = {}
     /// Der Verlauf zum Aufheben. Aus ihm entsteht nach einem Neustart dasselbe Gespräch.
-    public var record: ChatRecord { log.record }
+    public var record: ChatRecord { (interim ?? log).record }
+    /// Mitten in einer Runde: der Verlauf, wie er wäre, wenn die App jetzt endet. Was noch aussteht, gilt darin als abgebrochen.
+    private var interim: ChatLog?
     /// Teile der letzten Antwort, die schon im Verlauf stehen. Ein neuer Versuch setzt dahinter an.
     private var settled: [ChatReply.Part] = [], rounds = 0
     public private(set) var quota: Quota?
@@ -103,7 +105,7 @@ public final class ChatEngine {
     }
 
     /// Die Person hat einen Vorschlag übernommen, verworfen oder zurückgenommen. Das Modell erfährt es mit der nächsten Frage.
-    public func note(_ hint: AppHint?) { if let hint, !log.wire.isEmpty { log.note(hint) } }
+    public func note(_ hint: AppHint?) { if let hint, !log.wire.isEmpty { log.note(hint); interim?.note(hint) } }
 
     /// `id`: Kennung der Frage im Gespräch. Damit weiß ein Neustart, zu welcher Frage offene Ergebnisse gehören.
     public func ask(_ question: OutgoingText, id: UUID? = nil, model: AssistantModel, onChange: (ChatReply) -> Void) async -> ChatReply {
@@ -182,13 +184,17 @@ public final class ChatEngine {
                 guard rounds < Self.mostRounds else { reply.parts = settled; return fail(.tooManySteps) }
                 rounds += 1
                 reply.state = .thinking; onChange(reply)
-                let results = await tools.run(answer.calls, asksFirst: log.asksFirst)
-                let changes = results.compactMap(\.change)
-                log.take(answer, results: results.map(\.reply), remembered: changes.flatMap(\.newMemories))
-                gone += changes.flatMap(\.goneMemories)
-                for result in results {
-                    switch result.shown { case .read(let activity): reply.parts.append(.read(activity)); case .change(let id): reply.parts.append(.change(id)); case .chart(let chart): reply.parts.append(.chart(chart)); case nil: break }
+                let before = reply.parts
+                let results = await tools.run(answer.calls, asksFirst: log.asksFirst) { soFar in
+                    var copy = log
+                    copy.take(answer, results: soFar.map(\.reply), remembered: soFar.flatMap(\.memories))
+                    interim = copy
+                    reply.parts = before + soFar.compactMap(\.part); onChange(reply); onStep()
                 }
+                log.take(answer, results: results.map(\.reply), remembered: results.flatMap(\.memories))
+                interim = nil
+                gone += results.compactMap(\.change).flatMap(\.goneMemories)
+                reply.parts = before + results.compactMap(\.part)
                 settled = reply.parts; onChange(reply); onStep()
                 if Task.isCancelled { return finish(.stopped) }
             }
