@@ -284,10 +284,15 @@ final class GespraecheBilderTests: XCTestCase {
         let user = Bediener("persoenlichkeit", options: ["-umbruch"] + server("text")); user.settle()
         let chosen = user.app.buttons.matching(NSPredicate(format: "isSelected == true AND label CONTAINS 'Ruhig'")).firstMatch
         XCTAssertTrue(chosen.exists && chosen.isHittable && chosen.frame.midX < user.app.frame.maxX, "Die gewählte Karte ist nicht zu sehen")
+        // In der Kartenreihe wischen: Auf der Seite darunter heißt Wischen nach rechts „Zurück“.
+        let row = user.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 0, dy: chosen.frame.midY)), width = user.app.frame.width
+        func swipe(from start: CGFloat, to end: CGFloat) {
+            row.withOffset(CGVector(dx: width * start, dy: 0)).press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: width * end, dy: 0))); user.settle()
+        }
         for (index, name) in ["Zahlenmensch", "Direkt", "Freundlich"].enumerated() {
             let card = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
             // Nach der Lage entschieden: `isHittable` bricht bei einer Karte neben dem Bildschirm den Test ab.
-            for _ in 0..<3 where !(card.exists && user.app.frame.contains(CGPoint(x: card.frame.midX, y: card.frame.midY))) { if index == 0 { chosen.swipeLeft() } else { user.app.scrollViews.firstMatch.swipeRight() } }
+            for _ in 0..<3 where !(card.exists && user.app.frame.contains(CGPoint(x: card.frame.midX, y: card.frame.midY))) { if index == 0 { swipe(from: 0.8, to: 0.3) } else { swipe(from: 0.3, to: 0.8) } }
             card.tap(); user.settle()
             XCTAssertTrue(user.app.frame.minX <= card.frame.minX && card.frame.maxX <= user.app.frame.maxX, "\(name) liegt nach dem Wählen halb neben dem Bildschirm")
             user.photograph("persoenlichkeit-\(name.lowercased())", in: self)
