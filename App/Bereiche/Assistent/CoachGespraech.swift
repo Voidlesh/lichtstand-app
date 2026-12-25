@@ -218,7 +218,7 @@ final class CoachGespraech {
             switch coach {
             // Mit Claude kommen viele Fragen. Der Hinweis steht dort nur beim ersten Anlass im Gespräch, am nächsten Tag und nach einem klaren Fall wieder, bei eingenommenen Mitteln immer.
             // Lehnt Claude ab, setzt ihn `finish` auf jeden Fall.
-            case .claude: askClaude(outgoing, note: hints.next(note, for: question.text, on: .today), model)
+            case .claude: askClaude(outgoing, note: hints.next(note, for: question.text, on: model.day), model)
             default: askDevice(outgoing, note: note, model)
             }
         }
@@ -357,6 +357,9 @@ final class CoachGespraech {
         save(model)
         return true
     }
+
+    /// Gesichert ist es schon in den gespeicherten Gesprächen, hier gilt es für das offene.
+    func know(_ lines: [Memory]) { if let line { line.engine.know(lines) } else { _ = chat?.know(lines) } }
 
     // MARK: Auf dem iPhone
 

@@ -1,18 +1,40 @@
 import Foundation
 
-/// Auffällige Zahlen für die Kanarienprobe: Steht eine davon in einem Text für ein Sprachmodell, ist ein geschützter Wert hinausgegangen.
-/// Acht Ziffern, weil kurze wie 777 zufällig in Kennungen („2777de20“) und Summen („2777 kcal“) stehen. Der Test `kanarieAnAnderenTagen` prüft das.
-public enum CanaryValue: Int, CaseIterable, Sendable {
-    /// Blutdruck und Blutzucker.
-    case blood = 77_712_345
-    /// Laborwerte.
-    case lab = 88_823_456
+/// Auffällige Werte für die Kanarienprobe: Steht einer davon in einem Text für ein Sprachmodell, ist ein geschützter Wert hinausgegangen.
+/// Jeder ist möglich, sonst entfernt ihn `sanitized` vor der Rechnung, und ein Weg über einen Bericht fiele nicht auf. Der Test `markierwerteSindMoeglich` prüft das.
+/// Krumm sind sie, damit sie nicht zufällig dastehen, das prüft `kanarieAnAnderenTagen`. Die fünfte Stelle nach dem Komma ist klein, so stehen
+/// die gesuchten vier auch nach dem Runden da. Stärker gerundet findet sie nur der Vergleich der Texte.
+public enum CanaryValue: CaseIterable, Sendable {
+    case glucose, systolic, diastolic, lab
 
-    public var value: Double { Double(rawValue) }
-    /// So könnte die Zahl in einem Text stehen: am Stück, mit Punkten oder mit Kommas.
+    public var value: Double {
+        switch self {
+        case .glucose: 987.65432
+        case .systolic: 187.65432
+        case .diastolic: 123.43212
+        // Das Laborfeld nimmt höchstens vier Stellen nach dem Komma.
+        case .lab: 345.6712
+        }
+    }
+    /// So könnte der Wert in einem Text stehen, mit Punkt oder Komma, auf vier Stellen oder mehr.
     public var words: [String] {
-        let digits = String(rawValue)
-        return [digits] + [".", ","].map { [digits.prefix(2), digits.dropFirst(2).prefix(3), digits.suffix(3)].joined(separator: $0) }
+        let text = String(String(value).prefix(8))
+        return [text, text.replacingOccurrences(of: ".", with: ",")]
+    }
+}
+
+public extension DayRecord {
+    /// Trägt die auffälligen Werte ein oder entfernt jede Messung dieser Art.
+    mutating func markBlood(_ isMarked: Bool) {
+        bloodGlucose = isMarked ? CanaryValue.glucose.value : nil
+        systolic = isMarked ? CanaryValue.systolic.value : nil
+        diastolic = isMarked ? CanaryValue.diastolic.value : nil
+    }
+
+    /// Kommen sie bei der Rechnung an, also auch nach der Bereinigung?
+    func carriesMarks(until now: Date) -> Bool {
+        let used = sanitized(key: day, until: now)
+        return used.bloodGlucose == CanaryValue.glucose.value && used.systolic == CanaryValue.systolic.value && used.diastolic == CanaryValue.diastolic.value
     }
 }
 

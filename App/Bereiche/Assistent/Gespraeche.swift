@@ -33,7 +33,7 @@ final class Gespraeche {
     func prepare(for model: AppModel) {
         prune(model)
         let settings = model.data.settings
-        let base = "\(model.coach == .claude ? "" : "\(DayKey.today)")|\(model.coach.rawValue)|\(settings.demoMode)|\(Self.sharing(model))|", new = base + "\(settings.thoroughModel)"
+        let base = "\(model.coach == .claude ? "" : "\(model.day)")|\(model.coach.rawValue)|\(settings.demoMode)|\(Self.sharing(model))|", new = base + "\(settings.thoroughModel)"
         guard new != identity else { return }
         // Ein anderes Modell gilt ab dem nächsten Gespräch, laufende Antworten bleiben dabei.
         if identity.hasPrefix(base) { startNew() } else if !identity.isEmpty { forgetAll() }
@@ -131,6 +131,14 @@ final class Gespraeche {
             current.forget(); current = CoachGespraech()
             current.begin(note: "Dein vertrauliches Gespräch ist abgelaufen und gelöscht.")
         }
+    }
+
+    /// Im Gedächtnis steht etwas Neues oder Geändertes. Gespräche, in denen Claude denselben Satz vorgeschlagen hat, kennen es damit auch:
+    /// Wird es später gelöscht, geht es mit ihnen nicht mehr hinaus.
+    func know(_ lines: [Memory], _ model: AppModel) {
+        var talks = model.data.talks
+        if talks.know(lines) { model.update(\.talks, recompute: false) { $0 = talks } }
+        for talk in [current] + running.values { talk.know(lines) }
     }
 
     /// Der Nutzer hat über einen Vorschlag entschieden oder etwas zurückgenommen. Das Gespräch dazu erfährt es mit der nächsten Frage.

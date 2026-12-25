@@ -56,6 +56,44 @@ final class WeckerTests: XCTestCase {
         }
     }
 
+    /// iOS hat die App am Vorabend im Hintergrund gestartet, geöffnet wird sie erst heute.
+    func testStartAmVorabend() {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "de_DE"); formatter.dateFormat = "d. MMMM"
+        let user = Bediener("heute", options: ["-vortag"], environment: Bediener.noon)
+        formatter.timeZone = TimeZone(identifier: Bediener.noon["TZ"] ?? "GMT")
+        let old = formatter.string(from: Date().addingTimeInterval(-86_400)), new = formatter.string(from: Date())
+        user.expect(new, timeout: 30); user.settle()
+        XCTAssertFalse(user.element(old).exists, "Die App zeigt noch gestern")
+        user.photograph("vorabend-heute", in: self)
+    }
+
+    /// Ein Blatt, das über Mitternacht offen bleibt, nennt danach den alten Tag und trägt dort ein, nicht am neuen.
+    func testBlattUeberMitternacht() {
+        let (environment, old, new) = Bediener.beforeMidnight, user = Bediener("tagebuch", environment: environment)
+        user.expect("Heutige Einträge", timeout: 30); user.settle()
+        user.tap("Stimmung"); user.expect("Wie geht es dir?")
+        XCTAssertFalse(user.element("Eintrag für").exists, "Heute braucht das Blatt keinen Tag")
+        user.expect("Eintrag für gestern", timeout: 150)
+        // Danach lädt die App den neuen Tag, erst dann zählt der Tipp.
+        Thread.sleep(forTimeInterval: 15); user.settle()
+        user.photograph("mitternacht-blatt", in: self)
+        // Ein Tipp auf die gewählte Antwort löschte sie.
+        let best = user.element("Stimmung: 5 von 5", in: .button), isBest = best.isSelected
+        user.tap(isBest ? "Stimmung: 1 von 5" : "Stimmung: 5 von 5"); user.settle()
+        user.expect("Heutige Einträge")
+        let row = user.app.buttons["Stimmung"].firstMatch
+        XCTAssertTrue(row.exists || user.scroll(to: row))
+        XCTAssertEqual(row.value as? String, "nicht beantwortet", "Die Antwort steht am neuen Tag")
+        user.photograph("mitternacht-blatt-heute", in: self)
+        for _ in 0..<6 where !user.element(new, in: .button).isHittable { user.app.swipeDown() }
+        // Beginnt mit dem neuen Tag eine Woche, steht gestern in der davor.
+        let yesterday = user.element(old, in: .button)
+        if !yesterday.isHittable { user.element(new, in: .button).swipeRight(); user.settle() }
+        yesterday.tap(); user.expect("Einträge von gestern")
+        XCTAssertEqual(row.value as? String, isBest ? "Sehr schlecht" : "Sehr gut", "Die Antwort fehlt am alten Tag")
+    }
+
     /// Schlafseite, Einstellungen und Übersicht müssen dasselbe sagen wie die Wecker-Seite.
     func testAndereSeiten() {
         continueAfterFailure = true

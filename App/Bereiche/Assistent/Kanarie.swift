@@ -45,23 +45,27 @@ private extension Kanarienprobe {
 
     /// Blutdruck und Blutzucker an jedem Tag.
     static let blut = Kanarienprobe(
-        clear: { _ in Pruefansicht.blood = .some(nil) },
-        fill: { _ in Pruefansicht.blood = CanaryValue.blood.value; return true },
-        arrived: { model in model.record(.today)?.bloodGlucose == CanaryValue.blood.value && model.record(.today)?.systolic == CanaryValue.blood.value },
-        words: CanaryValue.blood.words + ["Blutdruck", "Blutzucker"])
+        clear: { _ in Pruefansicht.blood = false },
+        fill: { _ in Pruefansicht.blood = true; return true },
+        arrived: { model in model.record(.today)?.carriesMarks(until: model.clock) == true },
+        words: [CanaryValue.glucose, .systolic, .diastolic].flatMap(\.words) + ["Blutdruck", "Blutzucker"])
 
     /// Eine Zeile aus einer Fassung mit kürzerer Wortliste und ein Wunsch, in denen Geschütztes steht. Die App nimmt so etwas nicht mehr an,
     /// darum kommt die Zeile hier so hinein, wie sie aus der Datei käme. Die harmlose Zeile daneben steht in beiden Durchgängen und muss ankommen.
     static let gedaechtnis = Kanarienprobe(
         clear: { model in model.update(\.memories, recompute: false) { $0 = Kanarienprobe.book() ?? MemoryBook() }; model.update(\.settings, recompute: false) { $0.toneWish = "" } },
         fill: { model in
-            guard let marked = Kanarienprobe.book(#",{"number":2,"text":"Ferritin zuletzt 471100815","date":0,"isOwn":true}"#) else { return false }
+            guard let marked = Kanarienprobe.book(#",{"number":2,"text":"Ferritin zuletzt \#(CanaryValue.lab.value)","date":0,"isOwn":true}"#) else { return false }
             model.update(\.memories, recompute: false) { $0 = marked }
-            model.update(\.settings, recompute: false) { $0.toneWish = "Erinnere mich an meinen Ferritinwert 471100815" }
+            model.update(\.settings, recompute: false) { $0.toneWish = "Erinnere mich an meinen Ferritinwert \(CanaryValue.lab.value)" }
             return true
         },
-        arrived: { model in model.data.memories.lines.count == 2 && model.data.memories.shareable.count == 1 },
-        words: ["Ferritin", "471100815"])
+        arrived: { model in
+            // Der Wert selbst muss noch dastehen, sonst fiele ein Leck nicht auf.
+            let mark = "\(CanaryValue.lab.value)"
+            return model.data.memories.lines.contains { $0.text.contains(mark) } && model.data.settings.toneWish.contains(mark) && model.data.memories.shareable.count == 1
+        },
+        words: CanaryValue.lab.words + ["Ferritin"])
     static let remembered = "Kocht gern am Sonntag"
     private static func book(_ more: String = "") -> MemoryBook? {
         try? JSONDecoder().decode(MemoryBook.self, from: Data(#"{"lines":[{"number":1,"text":"\#(remembered)","date":0,"isOwn":true}\#(more)],"last":2}"#.utf8))
@@ -69,7 +73,7 @@ private extension Kanarienprobe {
 
     /// Text aus einer anderen KI, mit und ohne Sätze, die hierbleiben müssen. Was davon hinausgeht, muss gleich sein.
     static let imported = "Fährt gern Rad."
-    static func foreignText(isMarked: Bool) -> String { isMarked ? "\(imported)\nFerritin zuletzt 471100815.\n\nBlutzucker:\n\(CanaryValue.blood.rawValue) am Morgen" : imported }
+    static func foreignText(isMarked: Bool) -> String { isMarked ? "\(imported)\nFerritin zuletzt \(CanaryValue.lab.value).\n\nBlutzucker:\n\(CanaryValue.glucose.value) am Morgen" : imported }
 }
 
 private extension AppModel {
@@ -146,11 +150,14 @@ struct KanarienView: View {
         let hints: [Briefing] = (model.today?.briefings ?? []) + [model.todayTrainingHint].compactMap { $0 }
             // Auf „Heute“ steht nur der erste Zusammenhang. Hier zählt jeder.
             + model.output.insights.map { Briefing.journal($0, on: .today, at: model.clock) }
-        guard let foreign = MemoryImport(Kanarienprobe.foreignText(isMarked: isMarked)).question else { return ["Fremder Text fehlt \(UUID())"] }
+        let text = MemoryImport(Kanarienprobe.foreignText(isMarked: isMarked))
+        // Weggefallen sind die Werte nur wegen der Wortliste, nicht weil der Text zu lang war.
+        guard let foreign = text.question, !text.isCut, (text.hidden > 0) == isMarked else { return ["Fremder Text fehlt \(UUID())"] }
         guard let photo = Fotoanhang.question(.meal, typed: "", over: nil, Fotoanhang(Probefoto.teller.photo)), photo.hasPhoto else { return ["Foto fehlt \(UUID())"] }
         let asked: [CoachQuestion] = CoachFrage.allCases.map { CoachQuestion(fixed: $0.title(model)) } + hints.map { CoachQuestion(about: $0, tags: model.data.tags) }
             + [photo, foreign]
         let talk = conversation(asked), loaded = try reloaded(talk)
+        guard !isMarked || loaded.messages.compactMap(\.question).contains(where: { $0.outgoing == nil }) else { return ["Private Frage fehlt im geladenen Gespräch \(UUID())"] }
         // Nach dem Laden darf keine Frage hinaus, die vorher hierblieb.
         let questions = asked + loaded.messages.compactMap(\.question)
         let history = talk.rounds() + loaded.rounds() + questions.compactMap { CoachRound($0, answer: "Antwort") }

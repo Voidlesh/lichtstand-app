@@ -38,14 +38,14 @@ struct Notrufblock: View {
 struct Notrufzeile: View {
     /// `lead` gehört zum Knopf und steht mit der Nummer immer in einer Zeile, sonst läse man „Im 112 Notfall“.
     let text: String, lead: String, action: String
-    static let talk = Notrufzeile(text: "Kein Ersatz für ärztlichen Rat.", lead: "Im\u{A0}Notfall\u{A0}", action: "112")
+    static let talk = Notrufzeile(text: "Kein Ersatz für ärztlichen Rat.", lead: "Im\u{A0}Notfall", action: "112")
     static let meal = Notrufzeile(text: "Giftiges oder zu viele Tabletten geschluckt?", lead: "", action: "Ruf\u{A0}die\u{A0}112")
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Theme.Space.xs) { sentence.lineLimit(1); call }
-            // Die Nummer als eigene Zeile darunter. Ihre Tippfläche ist höher als ihre Schrift und darf unter den Satz ragen.
-            VStack(spacing: -Theme.Space.m) { sentence.multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, Theme.Space.xs); call }
+            // Die Nummer als eigene Zeile darunter. Beim Essen beginnt der Satz erst, wo der Grund ganz deckt, sonst stößt „Schätzen“ an ihn. Ihre Tippfläche ist höher als ihre Schrift und darf unter den Satz ragen.
+            VStack(spacing: -Theme.Space.m) { sentence.multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, lead.isEmpty ? Theme.Space.m : Theme.Space.xs); call }
         }
         .font(.caption).frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.l)
         // Größer nähme die Zeile auf kleinen iPhones dem Eingabefeld und den Antworten den Platz.
@@ -56,7 +56,7 @@ struct Notrufzeile: View {
 
     private var call: some View {
         Link(destination: HelpLine.emergency.url) {
-            HStack(spacing: 0) {
+            HStack(spacing: Theme.Space.xs) {
                 if !lead.isEmpty { Text(lead).foregroundStyle(Theme.textSoft) }
                 Text(action).fontWeight(.semibold).underline().foregroundStyle(Theme.text)
             }
@@ -132,10 +132,10 @@ struct AntwortText: View {
 }
 
 extension String {
-    /// Nur für die Anzeige: Zahl und Einheit und die Nummer der TelefonSeelsorge bleiben in einer Zeile.
+    /// Nur für die Anzeige: Zahl und Einheit, „Im Notfall“ und die Nummer der TelefonSeelsorge bleiben in einer Zeile.
     var withGluedNumbers: String {
         let number = HelpLine.counseling.rawValue
-        return replacingOccurrences(of: number, with: number.replacingOccurrences(of: " ", with: "\u{A0}")).tidyUnits
+        return replacingOccurrences(of: number, with: number.replacingOccurrences(of: " ", with: "\u{A0}")).replacingOccurrences(of: "Im Notfall", with: "Im\u{A0}Notfall").tidyUnits
     }
 
     /// Eine Zahl bleibt bei dem kurzen Wort danach: „4 Wochen“, „30 Min.“, „28. Dez.“, „4 von 5“, „6 × 2“, „110 kcal“. Lange Wörter dürfen in die nächste Zeile.
@@ -147,6 +147,6 @@ extension String {
 }
 
 extension Text {
-    /// Mit geschützten Leerzeichen gezeichnet, vorgelesen und gefunden wird der Text selbst.
-    static func tidy(_ text: String) -> Text { Text(text.tidyUnits).accessibilityLabel(text) }
+    /// Mit geschützten Leerzeichen gezeichnet, vorgelesen und gefunden wird der Text selbst. Ein Schlusszeichen bleibt beim Wort davor.
+    static func tidy(_ text: String) -> Text { Text(text.tidyUnits.replacingOccurrences(of: "“", with: "\u{2060}“")).accessibilityLabel(text) }
 }

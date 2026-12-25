@@ -5,6 +5,7 @@ import SwiftUI
 
 /// Der Korb über dem Eingabefeld: was geschätzt ist und erst auf der Prüfseite eingetragen wird.
 struct Esskorb: View {
+    @Environment(AppModel.self) private var model
     let basket: Basket
     let check: () -> Void, empty: () -> Void
 
@@ -23,16 +24,22 @@ struct Esskorb: View {
         .accessibilityElement(children: .contain).accessibilityIdentifier("korb")
     }
 
+    /// „Frühstück“, nach Mitternacht „Frühstück, gestern“, wie auf der Prüfseite.
+    private var meal: String {
+        let day = basket.day()
+        return day == model.day ? basket.slot.name : "\(basket.slot.name), \(TagebuchDatum.inSentence(day, today: model.day))"
+    }
+
     private var summary: some View {
         HStack(spacing: Theme.Space.s) {
             Image(systemName: "basket.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.food).frame(width: 32, height: 32).background(Theme.food.opacity(0.16), in: .circle).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(basket.text).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text)
-                Text("\(basket.slot.name), geschätzt").font(.caption).foregroundStyle(Theme.textSoft)
+                Text("\(meal), geschätzt").font(.caption).foregroundStyle(Theme.textSoft)
             }
             .fixedSize(horizontal: false, vertical: true)
         }
-        .accessibilityElement(children: .ignore).accessibilityLabel("Korb: \(basket.text), \(basket.slot.name), geschätzt, noch nicht eingetragen")
+        .accessibilityElement(children: .ignore).accessibilityLabel("Korb: \(basket.text), \(meal), geschätzt, noch nicht eingetragen")
     }
 
     private var actions: some View {
@@ -53,6 +60,7 @@ struct Esskorb: View {
 
 /// Dieselbe Mahlzeit an ihrer Stelle im Gespräch. Ein Tipp führt auch dann zur Prüfseite, wenn der Korb gerade keinen Platz hat.
 struct Korbzeile: View {
+    @Environment(AppModel.self) private var model
     let basket: Basket
     let check: () -> Void
 
@@ -62,7 +70,7 @@ struct Korbzeile: View {
                 Aktionssymbol(record: basket.record)
                 VStack(alignment: .leading, spacing: 2) {
                     Text.tidy(basket.record.summary).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                    Text("Geschätzt. Liegt im Korb und ist noch nicht eingetragen.").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text(basket.day() == model.day ? "Geschätzt. Liegt im Korb und ist noch nicht eingetragen." : "Geschätzt für \(TagebuchDatum.inSentence(basket.day(), today: model.day)). Liegt im Korb und ist noch nicht eingetragen.").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textFaint).padding(.top, 13).accessibilityHidden(true)

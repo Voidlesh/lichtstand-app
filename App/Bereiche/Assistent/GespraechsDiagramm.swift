@@ -70,7 +70,7 @@ struct GespraechsDiagramm: View {
         let line = marks(series), touchedPoint = selected(series)
         return Chart {
             curve(line, series)
-            mean(series, isFaded: touchedPoint != nil)
+            mean(series, isHidden: touchedPoint != nil)
             if let end = line.last { ending(end) }
             if let touchedPoint { selection(touchedPoint) }
         }
@@ -78,7 +78,8 @@ struct GespraechsDiagramm: View {
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
                 AxisGridLine().foregroundStyle(Theme.line)
-                AxisValueLabel { if let number = value.as(Double.self) { Text(metric.axisText(number, span: bounds.upperBound - bounds.lowerBound)).foregroundStyle(Theme.textFaint) } }
+                // Abstand für den hervorgehobenen letzten Punkt, der sonst eine Zahl verdeckt.
+                AxisValueLabel(horizontalSpacing: 10) { if let number = value.as(Double.self) { Text(metric.axisText(number, span: bounds.upperBound - bounds.lowerBound)).foregroundStyle(Theme.textFaint) } }
             }
         }
         .chartLegend(.hidden).sensoryFeedback(.selection, trigger: touchedPoint?.day)
@@ -100,12 +101,12 @@ struct GespraechsDiagramm: View {
         if showsDays { ForEach(line) { mark in PointMark(x: .value("Tag", mark.date), y: .value("Wert", mark.value)).symbol { HohlerPunkt(color: tone(mark.value)) } } }
     }
 
-    @ChartContentBuilder private func mean(_ series: TrendSeries, isFaded: Bool) -> some ChartContent {
+    @ChartContentBuilder private func mean(_ series: TrendSeries, isHidden: Bool) -> some ChartContent {
         if let mean = series.mean {
             RuleMark(y: .value("Durchschnitt", mean)).lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3])).foregroundStyle(tone(mean))
                 .annotation(position: .overlay, alignment: .center) {
                     Text("Ø \(metric.text(mean))").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.onAccent)
-                        .padding(.horizontal, 9).padding(.vertical, 2).background(tone(mean), in: .capsule).fixedSize().opacity(isFaded ? 0.35 : 1)
+                        .padding(.horizontal, 9).padding(.vertical, 2).background(tone(mean), in: .capsule).fixedSize().opacity(isHidden ? 0 : 1)
                 }
         }
     }

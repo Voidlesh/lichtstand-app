@@ -22,14 +22,14 @@ struct PlanVorschlag: View {
                 Aktionssymbol(record: record)
                 VStack(alignment: .leading, spacing: 2) {
                     Text.tidy(title(review, preview)).font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                    Text("Vorschlag: \(record.authorName), \(TagebuchDatum.inSentence(DayKey(record.date))), \(Format.time(record.date)) Uhr").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text("Vorschlag: \(record.authorName), \(TagebuchDatum.inSentence(DayKey(record.date), today: model.day)), \(Format.time(record.date)) Uhr").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let note = record.note { hint(note) }
             if let review { VStack(alignment: .leading, spacing: 0) { ForEach(review.changes) { row($0, isOn: !left.contains($0.id)) } } }
             if let memory {
-                Text(memory.rows.count > 1 ? "Noch nichts gemerkt. Tippe an, was ich weglassen soll." : "Noch nichts gemerkt.").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
+                Text(memory.rows.allSatisfy { left.contains($0.id) } ? "Noch nichts gemerkt. Alles ist abgewählt." : memory.rows.count > 1 ? "Noch nichts gemerkt. Tippe an, was ich weglassen soll." : "Noch nichts gemerkt.").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
                 VStack(alignment: .leading, spacing: 0) { ForEach(memory.rows) { row in memoryRow(row, isOn: !left.contains(row.id)) } }
             }
             switch preview {
@@ -166,6 +166,7 @@ private extension Result where Success == ActionOutcome {
 /// Was in einer Änderung steckt, so ausführlich, dass man ihr zustimmen kann.
 struct Vorschlagsinhalt: View {
     let edits: [Edit]
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         ForEach(edits.indices, id: \.self) { index in
@@ -179,7 +180,7 @@ struct Vorschlagsinhalt: View {
         }
         let meals = edits.compactMap { edit -> MealEntry? in if case .meal(nil, let meal) = edit { meal } else { nil } }
         if let first = meals.first {
-            Label("Eintrag für \(TagebuchDatum.inSentence(DayKey(first.date))), \(Format.time(first.date)) Uhr", systemImage: "calendar").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
+            Label("Eintrag für \(TagebuchDatum.inSentence(DayKey(first.date), today: model.day)), \(Format.time(first.date)) Uhr", systemImage: "calendar").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
             Mahlzeitinhalt(meals: meals)
         }
     }

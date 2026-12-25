@@ -32,8 +32,8 @@ enum HinweisFenster {
         }
         if let open, !isCovered {
             alert.addAction(UIAlertAction(title: "Später", style: .cancel) { _ in close() })
-            let show = UIAlertAction(title: "Ansehen", style: .default) { _ in close(); open() }
-            alert.addAction(show); alert.preferredAction = show
+            // Ohne `preferredAction`: Sonst füllt iOS den Knopf mit der hellen Farbe, und die weiße Schrift darauf ist kaum zu lesen.
+            alert.addAction(UIAlertAction(title: "Ansehen", style: .default) { _ in close(); open() })
         } else { alert.addAction(UIAlertAction(title: "Verstanden", style: .default) { _ in close() }) }
         root.present(alert, animated: true)
         return true

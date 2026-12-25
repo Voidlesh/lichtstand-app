@@ -195,15 +195,17 @@ public struct InsightCard: View {
     @State private var fullHeight: CGFloat = 0
     @State private var shownHeight: CGFloat = 0
     public init(emoji: String, title: String, text: String, stamp: String? = nil) { self.emoji = emoji; self.title = title; self.text = text; self.stamp = stamp }
+    /// „+23 %“ bleibt in einer Zeile.
+    private var glued: Text { Text(text.replacingOccurrences(of: " %", with: "\u{A0}%")) }
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: 6) { Text(emoji).accessibilityHidden(true); Text(title).lineLimit(typeSize.isAccessibilitySize ? 3 : 1) }
                 .font(.headline).foregroundStyle(Theme.text)
             // Der unsichtbare Text gibt vier Zeilen Höhe vor, der sichtbare läuft darin aus, ohne „…“ am Ende.
-            Text(text).lineLimit(4, reservesSpace: true).hidden().frame(maxWidth: .infinity, alignment: .leading)
+            glued.lineLimit(4, reservesSpace: true).hidden().frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
                 .overlay(alignment: .topLeading) {
-                    Text(text).foregroundStyle(Theme.text.opacity(0.92)).fixedSize(horizontal: false, vertical: true)
+                    glued.foregroundStyle(Theme.text.opacity(0.92)).fixedSize(horizontal: false, vertical: true)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
                 }
                 .clipped()

@@ -41,6 +41,21 @@ final class KIEssenTests: XCTestCase {
         XCTAssertTrue(diary(shows: "Quarkbrot", "nach-eintragen"), "Nach „Eintragen“ fehlt die Mahlzeit im Tagebuch")
     }
 
+    /// Bleibt der Korb über Mitternacht liegen, nennen er und die Prüfseite den alten Tag, und dort steht die Mahlzeit danach auch.
+    func testKorbUeberMitternacht() {
+        let environment = Bediener.beforeMidnight.environment
+        let user = Bediener("assistent", options: Self.server("neueMengen") + ["-umbruch", "-frisch"] + Self.own, environment: environment)
+        ask(Self.breakfast, user); user.expect("3\u{A0}Lebensmittel", timeout: 20)
+        XCTAssertFalse(user.element(", gestern, geschätzt").exists, "Heute braucht der Korb keinen Tag")
+        user.expect(", gestern, geschätzt", timeout: 150); user.settle(); user.photograph("korb-nach-mitternacht", in: self)
+        check(user); user.expect("Eintrag für gestern"); user.settle(); user.photograph("korb-nach-mitternacht-pruefen", in: self)
+        user.tap("Eintragen"); XCTAssertTrue(basket(user).waitForNonExistence(timeout: 8), "Nach dem Eintragen ist der Korb noch da")
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(diary(shows: "Quarkbrot", "nach-mitternacht", environment: environment), "Die Mahlzeit steht am neuen Tag")
+        // In dieser Zeitzone ist noch der alte Tag.
+        XCTAssertTrue(diary(shows: "Quarkbrot", "vor-mitternacht", environment: Bediener.beforeMidnight.environment), "Die Mahlzeit fehlt am alten Tag")
+    }
+
     func testKorbLeeren() {
         let user = open("neueMengen")
         ask(Self.breakfast, user); user.expect("3\u{A0}Lebensmittel", timeout: 20); user.settle()
@@ -245,8 +260,8 @@ final class KIEssenTests: XCTestCase {
     }
 
     /// Steht das Essen auf der Seite Ernährung?
-    private func diary(shows food: String, _ name: String) -> Bool {
-        let page = Bediener("ernaehrung", options: Self.own)
+    private func diary(shows food: String, _ name: String, environment: [String: String] = [:]) -> Bool {
+        let page = Bediener("ernaehrung", options: Self.own, environment: environment)
         page.settle()
         let line = page.element(food), isThere = line.waitForExistence(timeout: 5) || page.scroll(to: line)
         page.photograph("tagebuch-\(name)", in: self)

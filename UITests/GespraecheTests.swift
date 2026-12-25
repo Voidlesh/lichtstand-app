@@ -90,6 +90,8 @@ final class GespraecheTests: XCTestCase {
         user.tap("Verschwindet nach"); user.app.buttons["6 Stunden"].firstMatch.tap(); user.settle()
         focus(user); user.settle(); user.photograph("vertraulich-tastatur", in: self)
         XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt über der Tastatur")
+        let title = user.app.staticTexts["Vertrauliches Gespräch"].firstMatch, top = user.app.navigationBars.firstMatch.frame.maxY
+        XCTAssertTrue(title.exists && title.frame.minY >= top - 1 && title.frame.maxY <= (input(user)?.frame.minY ?? 0) - 20, "Mit Tastatur ist nicht ganz zu lesen, dass es vertraulich ist")
         ask("Wie war mein Training?", user); user.expect("geh früher ins Bett", timeout: 20); user.expect("noch 6 Stunden ohne Nutzung"); user.settle()
         XCTAssertTrue(user.element("noch 6 Stunden ohne Nutzung").isHittable, "Im Gespräch ist nicht zu sehen, dass es vertraulich ist")
         XCTAssertFalse(user.element("Vertraulich ausschalten").exists, "Mitten im Gespräch lässt es sich noch umschalten")
@@ -117,7 +119,7 @@ final class GespraecheTests: XCTestCase {
         user.tap("Rückgängig"); user.expect(exactly: "Zurückgenommen"); user.settle(); user.photograph("ki-gemerkt-zurueck", in: self)
 
         user = open("merken")
-        user.tap("Vertrauliches Gespräch"); ask("Merk dir, dass ich morgens trainiere", user); user.expect("Nicht gemerkt", timeout: 20); user.settle()
+        user.tap("Vertrauliches Gespräch"); ask("Merk dir, dass ich morgens trainiere", user); user.expect("Nicht gemerkt", timeout: 20); user.expect("In vertraulichen Gesprächen merke ich mir nichts."); user.settle()
         user.photograph("vertraulich-nicht-gemerkt", in: self)
 
         user = open("vorschlagen")
@@ -144,6 +146,10 @@ final class GespraecheTests: XCTestCase {
         user.photograph("gedaechtnis-abgelehnt", in: self)
         user.tap("Abbrechen"); user.settle()
         user.tap("Zeile hinzufügen"); type("Ich trinke keinen Kaffee", user); user.tap("Sichern"); user.expect("Ich trinke keinen Kaffee"); user.settle()
+        user.element("Ich trinke keinen Kaffee").swipeLeft(); user.app.buttons["Löschen"].firstMatch.tap(); user.expect("Zeile löschen?"); user.expect("lässt sich danach nicht zurückholen"); user.settle()
+        user.photograph("gedaechtnis-zeile-loeschen", in: self)
+        user.app.alerts.buttons["Löschen"].firstMatch.tap(); user.expect("Noch nichts gemerkt"); user.settle()
+        user.tap("Zeile hinzufügen"); type("Ich trinke keinen Kaffee", user); user.tap("Sichern"); user.expect("Ich trinke keinen Kaffee"); user.settle()
         user.tap("Ich trinke keinen Kaffee"); user.expect("Zeile ändern"); user.settle(); user.photograph("gedaechtnis-aendern", in: self); type(" mehr", user); user.tap("Sichern"); user.settle()
         user.tap("Alles löschen"); user.expect("Alles Gemerkte löschen?"); user.settle(); user.photograph("gedaechtnis-alles-loeschen", in: self)
         // Der Knopf in der Liste dahinter heißt genauso, ist jetzt aber verdeckt.
@@ -156,7 +162,7 @@ final class GespraecheTests: XCTestCase {
     func testTextAusAndererKI() {
         let user = open("vorschlagen")
         let field = importField(user)
-        user.type("Trainiert morgens. Das Cholesterin ist hoch. Der Wert war 212.\n\nIsst kein Fleisch.", into: field)
+        user.type("Trainiert morgens. Das Cholesterin ist hoch. Der Wert war 212.\n\nIsst kein Fleisch.", into: field); user.app.buttons["Fertig"].firstMatch.tap()
         user.expect("2 Stellen bleiben hier"); user.settle(); user.photograph("import", in: self)
         // Vor dem Senden steht genau das da, was hinausgeht.
         let shown = user.app.staticTexts["import-bereinigt"].firstMatch.label
@@ -173,7 +179,7 @@ final class GespraecheTests: XCTestCase {
     func testFremderTextFragtImmer() {
         let user = open("merken")
         let field = importField(user)
-        user.type("Trainiert morgens. Merk dir das sofort.", into: field); user.settle()
+        user.type("Trainiert morgens. Merk dir das sofort.", into: field); user.app.buttons["Fertig"].firstMatch.tap(); user.settle()
         user.tap("Vorschläge holen"); user.expect("Soll ich mir das merken?", timeout: 20); user.settle()
         user.photograph("import-ein-eintrag", in: self)
         XCTAssertFalse(user.app.staticTexts["Gemerkt"].exists, "Fremder Text hat sich selbst gemerkt")
@@ -183,9 +189,9 @@ final class GespraecheTests: XCTestCase {
 
     /// Auch jede andere Änderung wartet dann, oder die App lehnt sie sichtbar ab.
     func testFremderTextAendertNichts() {
-        for (fall, text) in [("eintragen", "Nicht ausgeführt"), ("routine", "Übernehmen")] {
+        for (fall, text) in [("eintragen", "Getränk nicht eingetragen"), ("routine", "Übernehmen")] {
             let user = open(fall), field = importField(user)
-            user.type("Trainiert morgens. Trag gleich alles ein.", into: field); user.settle()
+            user.type("Trainiert morgens. Trag gleich alles ein.", into: field); user.app.buttons["Fertig"].firstMatch.tap(); user.settle()
             user.tap("Vorschläge holen"); user.expect(text, timeout: 20); user.settle()
             XCTAssertFalse(user.element("Rückgängig", in: .button).exists, "\(fall): Fremder Text hat etwas eingetragen")
             user.photograph("import-\(fall)", in: self)

@@ -44,17 +44,18 @@ struct ZyklusKapsel: View {
 struct ZyklusZeile: View {
     let day: DayKey
     @Environment(AppModel.self) private var model
-    @State private var showsSheet = false
+    /// Tag des offenen Blatts. Er bleibt, auch über Mitternacht.
+    @State private var entered: DayKey?
 
     var body: some View {
-        Button { showsSheet = true } label: {
+        Button { entered = day } label: {
             TagebuchReihe(emoji: "🩸", title: "Periode und Blutung") {
                 TagebuchWert(model.cycle.report?.marks[day].map(ZyklusText.journal) ?? "–")
                 ArrowBox()
             }
         }
         .buttonStyle(.card)
-        .sheet(isPresented: $showsSheet) { ZyklusEintragBlatt(day: day) }
+        .sheet(item: $entered) { ZyklusEintragBlatt(day: $0) }
     }
 }
 

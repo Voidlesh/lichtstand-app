@@ -409,7 +409,8 @@ import Testing
         #expect(reply.state == .done && texts(app).count == 1 && app.drinks.count == 1 && app.world.own.journal.isEmpty && app.world.own.manualWorkouts.isEmpty)
         #expect(app.changes.filter { $0.state == .waiting }.count == proposed.count && app.world.own.routines.allSatisfy { $0.name != "Kurz" })
         // Die Person sieht jede Ablehnung, Claude liest den Grund und wo es selbst geht.
-        #expect(reply.parts.filter { if case .read(let read) = $0 { read.title == "Nicht ausgeführt" && read.isFailed } else { false } }.count == refused.count)
+        let shown = reply.parts.compactMap { part -> ReadActivity? in if case .read(let read) = part { read } else { nil } }
+        #expect(shown.map(\.title) == ["Gemerktes nicht gelöscht", "Getränk nicht eingetragen", "Journal-Eintrag nicht gesetzt", "Training nicht eingetragen"] && shown.allSatisfy(\.isRefusal))
         let results = server.bodies.last?["messages"]?.items?.last?["content"]?.items ?? []
         #expect(results.filter { $0["is_error"] == true && $0["content"]?.text?.contains("Text aus einer anderen KI") == true }.count == refused.count, "\(results)")
         for record in app.changes where record.state == .waiting {
@@ -522,6 +523,114 @@ import Testing
         #expect(server.calls.count == 3, "Die gelöschte Zeile darf nicht mehr hinaus")
     }
 
+    private static let proposal = Script.calls([("t1", "remember", #"{"entries":["\#(secret).","Sonntags ruhe ich."]}"#), ("t2", "get_plans", "{}")])
+
+    /// Die Karte steht schon da, während Claude in der allerersten Runde noch auf Werte wartet. „Übernehmen“ zählt auch dann.
+    @MainActor @Test(arguments: ["gelöscht", "ausgeschaltet", "zurückgenommen"]) func uebernommenInDerErstenRunde(_ way: String) async throws {
+        let app = FakeApp(), server = ScriptedServer([Self.proposal, Script.says("Gern."), Script.says("Zu spät.")]), engine = ChatEngine(server: server, host: app, runner: app.actions)
+        var midway: ChatRecord?
+        engine.onStep = { [unowned engine] in
+            guard midway == nil else { return }
+            app.duringRead = {
+                guard let id = app.changes.first?.id, case .done(let record) = await app.actions.accept(id) else { Issue.record("nicht übernommen"); return }
+                engine.note(AppHint(.accepted, record))
+                midway = engine.record
+            }
+        }
+        let reply = await engine.ask(try #require(CoachQuestion(typed: "Hallo").outgoing), model: .standard) { _ in }
+        let known = [Self.secret + ".", "Sonntags ruhe ich."], saved = try #require(midway)
+        #expect(reply.state == .done && server.calls.count == 2 && texts(app) == known)
+        // Auch der Stand, der bliebe, wenn die App genau dann endet.
+        for record in [saved, engine.record] { #expect(JSONValue.array(record.wire).string.contains(Self.secret) && record.memories.map(\.text) == known && record.hints.count == 1) }
+        let id = try #require(app.changes.first).id
+        switch way {
+        case "gelöscht": app.world.own.memories.remove(1)
+        case "ausgeschaltet": app.world.own.settings.usesMemory = false
+        default: if case .done(let undo) = await app.actions.undo(id) { engine.note(AppHint(.undone, undo)) } else { Issue.record("nicht zurückgenommen") }
+        }
+        let next = await engine.ask(try #require(CoachQuestion(typed: "Und jetzt?").outgoing), model: .standard) { _ in }
+        #expect(next.state == .failed(ServerProblem(.memoryChanged), isTorn: false) && server.calls.count == 2, "Die Zeile darf nicht mehr hinaus")
+    }
+
+    /// Verworfenes stand nie im Gedächtnis und sperrt nichts. Claude erfährt es mit der nächsten Frage.
+    @MainActor @Test func verworfenInDerErstenRunde() async throws {
+        let app = FakeApp(), server = ScriptedServer([Self.proposal, Script.says("Gern."), Script.says("Gut.")]), engine = ChatEngine(server: server, host: app, runner: app.actions)
+        engine.onStep = { [unowned engine] in
+            guard let change = app.changes.first, change.state == .waiting else { return }
+            app.duringRead = { await app.actions.decline(change.id); engine.note(AppHint(.declined, change)) }
+        }
+        _ = await engine.ask(try #require(CoachQuestion(typed: "Hallo").outgoing), model: .standard) { _ in }
+        #expect(texts(app).isEmpty && engine.record.memories.isEmpty)
+        let next = await engine.ask(try #require(CoachQuestion(typed: "Und jetzt?").outgoing), model: .standard) { _ in }
+        #expect(next.state == .done && server.bodies.last?.string.contains("Änderung am Gedächtnis verworfen") == true)
+    }
+
+    /// Lehnt Claude die erste Frage nach dem Übernehmen ab, ist der ganze Verlauf weg. Dann bleibt auch kein Hinweis, und nichts ist gesperrt.
+    @MainActor @Test func abgelehnteErsteFrageHinterlaesstNichts() async throws {
+        let app = FakeApp(), server = ScriptedServer([Self.proposal, Script.answer([Script.text(0, "Nein.")], "refusal"), Script.says("Hallo.")]), engine = ChatEngine(server: server, host: app, runner: app.actions)
+        engine.onStep = { [unowned engine] in
+            guard let id = app.changes.first(where: { $0.state == .waiting })?.id else { return }
+            app.duringRead = { if case .done(let record) = await app.actions.accept(id) { engine.note(AppHint(.accepted, record)) } }
+        }
+        let refused = await engine.ask(try #require(CoachQuestion(typed: "Hallo").outgoing), model: .standard) { _ in }
+        #expect(refused.state == .failed(ServerProblem(.refused), isTorn: false) && texts(app).count == 2)
+        #expect(engine.record.wire.isEmpty && engine.record.memories.isEmpty && engine.record.hints.isEmpty)
+        app.world.own.memories.removeAll()
+        let next = await engine.ask(try #require(CoachQuestion(typed: "Und jetzt?").outgoing), model: .standard) { _ in }
+        #expect(next.state == .done && server.calls.count == 3 && server.bodies.last?.string.contains(Self.secret) == false)
+    }
+
+    /// Endet die App zwischen dem Übernehmen und der Nachricht ans Gespräch, holt der nächste Start sie aus den Änderungen nach.
+    @MainActor @Test func uebernommenVorDemNeustart() async throws {
+        let app = FakeApp(), engine = ChatEngine(server: ScriptedServer([Self.proposal, Script.says("Gern.")]), host: app, runner: app.actions)
+        _ = await engine.ask(try #require(CoachQuestion(typed: "Hallo").outgoing), model: .standard) { _ in }
+        var book = app.world.own.talks
+        for id in [app.chatID, UUID()] {      // Im zweiten Gespräch steht nur zufällig ein Aufruf mit gleicher Kennung.
+            var talk = Conversation(id: id, at: start, usesMemory: true, provider: .claude, isThorough: false, persona: .calm, sharing: "a"); talk.chat = engine.record
+            book.put(talk)
+        }
+        #expect(!book.catchUp(with: app.changes) && engine.record.memories.isEmpty, "Ein wartender Vorschlag steht noch nicht im Gedächtnis")
+        guard case .done(let record) = await app.actions.accept(try #require(app.changes.first).id) else { Issue.record("nicht übernommen"); return }
+        #expect(book.catchUp(with: app.changes) && !book.catchUp(with: app.changes))
+        #expect(book[app.chatID]?.chat?.memories.map(\.text) == [Self.secret + ".", "Sonntags ruhe ich."] && book.sorted.filter { $0.chat?.memories.isEmpty == true }.count == 1)
+        guard case .done = await app.actions.undo(record.id) else { Issue.record("nicht zurückgenommen"); return }
+        #expect(book[app.chatID]?.continuation(provider: .claude, sharing: "a", memories: app.world.own.sharedMemories, now: start) == .otherMemory)
+    }
+
+    /// Statt zu übernehmen, trägt die Person den vorgeschlagenen Satz selbst ein. Löscht sie ihn später, geht auch der alte Vorschlag nicht mehr hinaus.
+    @MainActor @Test(arguments: ["danach", "in der ersten Runde", "geändert"]) func selbstEingetragenesZaehltMit(_ way: String) async throws {
+        let app = FakeApp(), server = ScriptedServer([Self.proposal, Script.says("Gern."), Script.says("Zu spät.")]), engine = ChatEngine(server: server, host: app, runner: app.actions)
+        var book = app.world.own.talks
+        func enter() {
+            let now = app.clock
+            if way == "geändert" {
+                _ = try? app.world.own.memories.add("Ich trainiere.", at: now, isOwn: true)
+                engine.know(app.world.own.memories.lines)
+                #expect(engine.record.memories.isEmpty, "Ein anderer Satz zählt nicht")
+                try? app.world.own.memories.change(1, to: Self.secret + ".", at: now)
+            } else { _ = try? app.world.own.memories.add("ich  trainiere morgens.", at: now, isOwn: true) }
+        }
+        if way == "in der ersten Runde" { engine.onStep = { app.duringRead = { if texts(app).isEmpty { enter(); engine.know(app.world.own.memories.lines) } } } }
+        _ = await engine.ask(try #require(CoachQuestion(typed: "Hallo").outgoing), model: .standard) { _ in }
+        if way != "in der ersten Runde" {
+            // Erst die gespeicherten Gespräche, dann das offene, wie in der App.
+            for chat in [engine.record, ChatRecord(wire: [["role": "user", "content": [["type": "text", "text": "Ich trainiere morgens."]]]])] {
+                var talk = Conversation(at: start, usesMemory: true, provider: .claude, isThorough: false, persona: .calm, sharing: "a"); talk.chat = chat
+                book.put(talk)
+            }
+            enter()
+            let lines = app.world.own.memories.lines
+            #expect(book.know(lines) && !book.know(lines) && book.sorted.filter { $0.chat?.memories.count == 1 }.count == 1)
+            engine.know(lines)
+        }
+        #expect(engine.record.memories.map(\.code) == ["m1"] && texts(app).count == 1)
+        app.world.own.memories.remove(1)
+        func state(_ talk: Conversation) -> Conversation.Continuation { talk.continuation(provider: .claude, sharing: "a", memories: app.world.own.sharedMemories, now: start) }
+        #expect(book.sorted.isEmpty || book.sorted.filter { state($0) == .otherMemory }.count == 1)
+        let next = await engine.ask(try #require(CoachQuestion(typed: "Und jetzt?").outgoing), model: .standard) { _ in }
+        #expect(next.state == .failed(ServerProblem(.memoryChanged), isTorn: false) && server.calls.count == 2, "Der Satz darf nicht mehr hinaus")
+    }
+
     /// Will der Assistent etwas merken, das schon dasteht, steht der Text trotzdem im Verlauf.
     @MainActor @Test(arguments: [#"["Ich trainiere morgens."]"#, #"["Ich trainiere morgens.","Sonntags ruhe ich."]"#]) func schonBekanntesZaehltMit(_ entries: String) async throws {
         let app = FakeApp()
@@ -601,7 +710,69 @@ import Testing
         #expect((server.bodies.last?["messages"]?.items?.last?["content"]?.items ?? []).filter { $0["is_error"] == true }.count == 2)
         // Beides steht sichtbar im Gespräch.
         let refused = reply.parts.compactMap { part -> ReadActivity? in if case .read(let shown) = part { shown } else { nil } }
-        #expect(refused.map(\.title) == ["Nicht gemerkt", "Nicht ausgeführt"] && refused.allSatisfy { $0.isFailed && $0.lines.first?.text == "Das Gedächtnis ist ausgeschaltet." })
+        #expect(refused.map(\.title) == ["Nicht gemerkt", "Gemerktes nicht gelöscht"] && refused.allSatisfy(\.isRefusal))
+        #expect(refused.first?.lines.first?.text == "In vertraulichen Gesprächen merke ich mir nichts." && refused.last?.lines.first?.text.hasPrefix("In vertraulichen Gesprächen lösche ich nichts") == true)
+        // Claude liest denselben Grund, nicht „ausgeschaltet“.
+        let told = (server.bodies.last?["messages"]?.items?.last?["content"]?.items ?? []).compactMap { $0["content"]?.text }
+        #expect(told.count == 2 && told.allSatisfy { $0.contains("vertraulich") && !$0.contains("ausgeschaltet") }, "\(told)")
+    }
+
+    /// Ist das Gedächtnis in den Einstellungen aus, steht das so da.
+    @MainActor @Test func ausgeschaltetesMerktNichts() async throws {
+        let app = FakeApp()
+        app.world.own.settings.usesMemory = false
+        let server = ScriptedServer([Script.calls([("t1", "remember", #"{"entries":["Ich laufe gern."]}"#)]), Script.says("Gemerkt.")])
+        let reply = await ChatEngine(server: server, host: app, runner: app.actions).ask(try #require(CoachQuestion(typed: "Merk dir das").outgoing), model: .standard) { _ in }
+        guard case .read(let shown)? = reply.parts.first else { Issue.record("keine Ablehnung: \(reply.parts)"); return }
+        #expect(shown.isRefusal && shown.title == "Nicht gemerkt" && shown.lines.first?.text == "Das Gedächtnis ist ausgeschaltet." && texts(app).isEmpty)
+    }
+
+    /// Alle Markierwerte und eine auffällige Weckzeit, so wie sie in einem Text stünden.
+    private static let marks = CanaryValue.allCases.map { "\($0.value)" } + ["04:47 Uhr"]
+
+    /// Käme ein Markierwert unterwegs anders heraus, wäre die Kanarienprobe an diesem Weg blind. Neben einem harmlosen Wort muss er deshalb
+    /// unverändert hinausgehen, über Gedächtnis, Wunsch, fremden Text und ein wieder geladenes Gespräch, neben einem geschützten nie.
+    @MainActor @Test(arguments: ["Rekord", "Ferritin", "Blutzucker", "Blutdruck", "Weckzeit"]) func markierwerteUeberstehenDenWeg(word: String) async throws {
+        let all = Self.marks.joined(separator: " und "), app = FakeApp()
+        app.world.own.memories = try JSONDecoder().decode(MemoryBook.self, from: Data(#"{"lines":[{"number":1,"text":"\#(word) zuletzt \#(all)","date":0,"isOwn":true}],"last":1}"#.utf8))
+        app.world.own.settings.toneWish = "Nenne \(word) \(all)"
+        let foreign = MemoryImport("Fährt gern Rad.\n\(word) war \(all).\n\n\(word):\n\(all) am Morgen"), question = try #require(foreign.question?.outgoing)
+        let server = ScriptedServer([Script.says("Gut."), Script.says("Gut.")]), first = ChatEngine(server: server, host: app, runner: app.actions)
+        _ = await first.ask(question, model: .standard) { _ in }
+        let saved = try JSONDecoder().decode(ChatRecord.self, from: JSONEncoder().encode(first.record))
+        _ = await ChatEngine(server: server, host: app, runner: app.actions, record: saved).ask(try #require(CoachQuestion(typed: "Und jetzt?").outgoing), model: .standard) { _ in }
+        #expect(server.bodies.count == 2 && !foreign.isCut)
+        for text in server.bodies.map(\.string) {
+            #expect(text.contains("Fährt gern Rad."))
+            if word == "Rekord" {
+                // Je einmal in Gedächtnis und Wunsch, zweimal im fremden Text.
+                for mark in Self.marks { #expect(text.components(separatedBy: mark).count == 5, "\(mark) fehlt") }
+            } else {
+                for mark in CanaryValue.allCases.flatMap(\.words) + ["04:47 Uhr"] { #expect(!text.contains(mark), "\(mark) geht hinaus") }
+            }
+        }
+    }
+
+    /// Suche und Export zeigen der Person ihre eigenen Texte unverändert. Vertrauliches findet nur die Suche, im Export steht nichts davon.
+    @Test func markierwerteInSucheUndExport() throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        for isConfidential in [false, true] {
+            var own = UserCollections(), talk = Conversation(at: start, lifetime: isConfidential ? .day : nil, usesMemory: false, provider: .claude, isThorough: false, persona: .calm, sharing: "a")
+            var answer = Conversation.Item(isQuestion: false, text: "")
+            answer.parts = [.text("Verstanden: " + Self.marks.joined(separator: " und ") + ".")]
+            talk.items = [Conversation.Item(isQuestion: true, text: "Merk dir das nicht"), answer]
+            own.talks.put(talk)
+            let search = ConversationSearch(own.talks), export = String(decoding: try UserExport(UserData(own: own)).json(), as: UTF8.self)
+            for mark in Self.marks {
+                #expect(search.find(mark).map(\.id) == [talk.id] && search.excerpt(talk, mark)?.contains(mark.prefix(5)) == true, "\(mark) wird nicht gefunden")
+                #expect(export.contains(mark) != isConfidential, "\(mark), vertraulich: \(isConfidential)")
+            }
+        }
+    }
+
+    @Test func jedeAblehnungNenntDieSache() {
+        for spec in ActionCatalog.all where spec.kind == .write { #expect(ReadActivity.refusal(spec.id) != nil, "\(spec.id) hat keinen Text für eine Ablehnung") }
+        for spec in ActionCatalog.all where spec.kind == .read { #expect(ReadActivity.refusal(spec.id) == nil) }
     }
 
     /// Zwei Gespräche antworten gleichzeitig: Jedes behält seinen Verlauf und seine Vorsicht.

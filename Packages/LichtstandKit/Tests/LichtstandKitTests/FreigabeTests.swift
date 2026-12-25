@@ -31,10 +31,8 @@ import Testing
     /// Auffällige Werte in allem, was geschützt ist, danach neu gerechnet.
     private func marked(_ given: World? = nil, on lastDay: DayKey = lastDay) -> World {
         var world = given ?? world
-        let blood = CanaryValue.blood.value, lab = CanaryValue.lab.value
-        for day in world.records.keys {
-            world.records[day]?.systolic = blood; world.records[day]?.diastolic = blood; world.records[day]?.bloodGlucose = blood
-        }
+        let lab = CanaryValue.lab.value
+        for day in world.records.keys { world.records[day]?.markBlood(true) }
         // Ein Tag, an dem nur der Blutdruck gemessen wurde, darf nicht einmal als leerer Tag auftauchen.
         world.records[lastDay.adding(-118)] = nil
         world.own.profile.name = "Kanarienname"
@@ -88,7 +86,7 @@ import Testing
         for back in 0..<80 { filled.own.journal.append(JournalEntry(day: day.adding(-back), tagID: secret.id, value: Double(back % 2))) }
         clean.compute()
         let marked = marked(filled, on: day)
-        #expect(marked.records[day]?.bloodGlucose == CanaryValue.blood.value)
+        #expect(marked.records[day]?.carriesMarks(until: now) == true)
         let before = try await everything(clean, on: day), after = try await everything(marked, on: day)
         #expect(before.count == after.count && before.count > 4 && (before.last?.count ?? 0) > 100_000)
         for (index, (old, new)) in zip(before, after).enumerated() {
@@ -100,6 +98,22 @@ import Testing
         }
         for difference in CanaryCompare.differences(before, after) { Issue.record("Geschützte Werte ändern \(difference)") }
         #expect(before == after)
+    }
+
+    /// Ein unmöglicher Markierwert fiele vor der Rechnung weg oder käme gar nicht ins Laborfeld: Die Probe wäre dann blind und trotzdem grün.
+    @Test func markierwerteSindMoeglich() throws {
+        var record = DayRecord(day: lastDay)
+        #expect(!record.carriesMarks(until: at(lastDay, 22)))
+        record.markBlood(true)
+        #expect(record.carriesMarks(until: at(lastDay, 22)))
+        for marker in [try #require(LabCatalog.find("ldl")), LabMarker.own(name: "Kanarienwert", unit: "mg/dl")] {
+            var field = LabDraft(marker: marker)
+            field.text = "\(CanaryValue.lab.value)"
+            #expect(field.result(on: lastDay, last: nil)?.value == CanaryValue.lab.value, "\(marker.id)")
+        }
+        for value in CanaryValue.allCases { #expect(value.words.contains(String(format: "%.4f", value.value)), "\(value) ist gerundet nicht zu finden") }
+        let words = CanaryValue.allCases.flatMap(\.words)
+        #expect(Set(words).count == 2 * CanaryValue.allCases.count && words.allSatisfy { $0.count == 8 })
     }
 
     /// Alle Abweichungen, jede einmal, höchstens zehn, auch wenn dazwischen etwas dazukam oder fehlt.

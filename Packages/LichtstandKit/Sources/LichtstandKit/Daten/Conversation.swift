@@ -37,6 +37,23 @@ private extension Decoder {
     }
 }
 
+private extension KeyedDecodingContainer {
+    /// Zählt Felder, die tiefer in `value` stehen und beim nächsten Sichern fehlten, etwa an einem Diagramm. `value` ist, was von `key` gelesen wurde.
+    func countLost(_ value: some Encodable, _ key: Key, _ losses: ReadingLosses?) {
+        guard let losses, let raw = try? decodeIfPresent(JSONValue.self, forKey: key), let again = try? JSONValue(data: JSONEncoder().encode([value])).items?.first else { return }
+        losses.count += raw.fieldsMissing(in: again)
+    }
+}
+private extension JSONValue {
+    func fieldsMissing(in other: JSONValue) -> Int {
+        switch (self, other) {
+        case (.object(let old), .object(let new)): old.reduce(0) { sum, field in field.value == .null ? sum : sum + (new[field.key].map { field.value.fieldsMissing(in: $0) } ?? 1) }
+        case (.array(let old), .array(let new)): zip(old, new).reduce(0) { $0 + $1.0.fieldsMissing(in: $1.1) }
+        default: 0
+        }
+    }
+}
+
 /// Liest einen Wert, wenn es geht. Ein unbekannter Eintrag in einer Liste kostet so nicht die ganze Liste.
 struct Lenient<Value: Decodable>: Decodable {
     let value: Value?
@@ -74,6 +91,7 @@ public struct ChatRecord: Codable, Sendable, Equatable {
         let losses = decoder.losses
         revision = c.lenient(.revision, losses); open = c.lenient(.open, losses) ?? []; hints = c.lenient(.hints, losses) ?? []
         midway = c.lenient(.midway, losses); asked = c.lenient(.asked, losses)
+        c.countLost(memories, .memories, losses)
         try decoder.countUnknown(c)
     }
     var weight: Int { (wire + open).reduce(0) { $0 + $1.weight } }
@@ -128,6 +146,7 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
             id = try c.decode(UUID.self, forKey: .id); isQuestion = try c.decode(Bool.self, forKey: .isQuestion); text = c.lenient(.text, losses) ?? ""
             staysHere = c.lenient(.staysHere, losses) ?? true; isForeign = c.lenient(.isForeign, losses) ?? true; hasPhoto = c.lenient(.hasPhoto, losses) ?? false
             parts = (c.lenient(.parts, losses) as [Lenient<ReplyPart>]?)?.compactMap(\.value)
+            c.countLost(parts, .parts, losses)
             note = c.lenient(.note, losses); calls = c.lenient(.calls, losses) ?? []; reason = c.lenient(.reason, losses); change = c.lenient(.change, losses)
             isOwn = c.lenient(.isOwn, losses) ?? false; isEmergency = c.lenient(.isEmergency, losses) ?? false; isCut = c.lenient(.isCut, losses) ?? false
             try decoder.countUnknown(c)
