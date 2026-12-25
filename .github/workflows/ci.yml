@@ -17,7 +17,7 @@ permissions: { contents: read }
 jobs:
   kern:
     # Ein anderes Label bekommt eigene Jobnamen, sonst verdeckt „übersprungen“ am PR das echte Ergebnis desselben Stands.
-    name: ${{ github.event.action == 'labeled' && github.event.label.name != 'alle-teile' && 'Anderes Label, Rechenkern (Linux) läuft nicht' || 'Rechenkern (Linux)' }}
+    name: "Rechenkern (Linux)${{ github.event.action == 'labeled' && github.event.label.name != 'alle-teile' && ', anderes Label' || '' }}"
     if: github.event.action != 'labeled' || github.event.label.name == 'alle-teile'
     outputs: { liste: "${{ steps.teile.outputs.liste }}", alle: "${{ steps.teile.outputs.alle }}" }
     runs-on: ubuntu-latest
@@ -72,7 +72,7 @@ jobs:
         uses: actions/upload-artifact@v5
         with: { name: "projekt-${{ matrix.name }}", path: "xcodebuild.log\nuitests.log", retention-days: 3 }
   alle:
-    name: ${{ github.event.action == 'labeled' && github.event.label.name != 'alle-teile' && 'Anderes Label, Alle Teile läuft nicht' || 'Alle Teile' }}
+    name: "Alle Teile${{ github.event.action == 'labeled' && github.event.label.name != 'alle-teile' && ', anderes Label' || '' }}"
     # Nur grün, wenn wirklich alle Teile liefen und grün sind. Sonst übersprungen oder rot.
     needs: [kern, app]
     if: ${{ !cancelled() && needs.kern.outputs.alle == 'true' }}
