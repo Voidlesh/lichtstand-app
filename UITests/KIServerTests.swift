@@ -211,7 +211,7 @@ final class KIServerTests: XCTestCase {
         var user = open("assistent", "mahlzeit")
         ask("Ich hatte Haferbrei und Joghurt", user); user.expect("Mengen geschätzt", timeout: 20); user.settle()
         user.photograph("ki-mahlzeit-karte", pages: 3, from: 0.68, in: self)
-        reach("Prüfen", user)
+        XCTAssertTrue(user.app.buttons["Prüfen"].firstMatch.isHittable, "„Prüfen“ am Korb ist nicht zu erreichen")
         user = open("assistent", "ueberlastet")
         ask(question, user); user.expect("überlastet", timeout: 20); user.settle()
         user.photograph("ki-fehler-karte", in: self)
@@ -264,13 +264,13 @@ final class KIServerTests: XCTestCase {
     func testMahlzeitPruefen() {
         let user = open("assistent", "mahlzeit")
         ask("Ich hatte Haferbrei und Joghurt", user); user.expect("Mengen geschätzt", timeout: 20); user.settle()
-        user.expect("Eintrag für heute, ")
+        user.expect("noch nicht eingetragen")
         user.photograph("ki-mahlzeit", pages: 2, in: self)
         XCTAssertFalse(user.app.buttons["Übernehmen"].exists, "Eine Mahlzeit lässt sich ungeprüft übernehmen")
         user.tap("Prüfen"); user.expect("Naturjoghurt mit Honig"); user.settle()
         user.photograph("ki-mahlzeit-pruefen", pages: 3, in: self)
         user.tap("Eintragen"); user.settle()
-        XCTAssertFalse(user.app.buttons["Prüfen"].exists, "Die Karte wartet nach dem Eintragen noch")
+        XCTAssertFalse(user.app.buttons["Prüfen"].exists, "Der Korb ist nach dem Eintragen noch da")
         user.expect("Eingetragen"); user.expect("Geschrieben, bevor du entschieden hast")
         user.photograph("ki-mahlzeit-eingetragen", in: self)
     }
@@ -284,7 +284,7 @@ final class KIServerTests: XCTestCase {
         setup.photograph("gross-ki-einrichtung-code", in: self)
         setup.tap("Verbinden"); setup.expect("Alles bereit"); setup.settle()
         setup.photograph("gross-ki-einrichtung-fertig", pages: 2, in: self)
-        for (fall, button) in [("werkzeug", nil), ("plan", "Übernehmen"), ("aenderung", "3 Einheiten übernehmen"), ("mahlzeit", "Prüfen"), ("routine", "Rückgängig"), ("kontingent", "Antwort ohne Claude")] {
+        for (fall, button) in [("werkzeug", nil), ("plan", "Übernehmen"), ("aenderung", "3 Einheiten übernehmen"), ("routine", "Rückgängig"), ("kontingent", "Antwort ohne Claude")] {
             let user = open("assistent", fall, more: Self.large)
             ask(question, user)
             Thread.sleep(forTimeInterval: 4); user.settle()

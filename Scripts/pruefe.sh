@@ -127,7 +127,7 @@ guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." 
 # LichtstandAktionen. Gefüllt wird er allein in Fuellung.swift. Die Regel greift, sobald es eine der Stellen gibt.
 actions=Packages/LichtstandKit/Sources/LichtstandAktionen
 outside=()
-for path in "$actions" App/Kern/{ActionHost.swift,Server} App/Bereiche/Verbinden App/Bereiche/Assistent/CoachKontext.swift App/Bereiche/Tagebuch/EssenSchaetzung.swift "$kit"/Daten/Conversation.swift Vertrag; do [ -e "$path" ] && outside+=("$path"); done
+for path in "$actions" App/Kern/{ActionHost.swift,Server} App/Bereiche/Verbinden App/Bereiche/Assistent/{CoachKontext,Esskorb,FotoAnhang}.swift App/Bereiche/Tagebuch/EssenSchaetzung.swift "$kit"/Daten/Conversation.swift Vertrag; do [ -e "$path" ] && outside+=("$path"); done
 hits=$(grep -rnE 'bloodGlucose|systolic|diastolic|bloodPressure' "${outside[@]}")
 [ -n "$hits" ] && report "Blutzucker oder Blutdruck an einer Stelle, die nach außen geht. Lösung: weglassen, diese Werte verlassen die App nie." "$hits"
 # Dort ist auch jeder Name mit Wecker oder Weckzeit verboten, und der Plan für die Nacht samt Energie danach: Beides folgt dem Wecker.
