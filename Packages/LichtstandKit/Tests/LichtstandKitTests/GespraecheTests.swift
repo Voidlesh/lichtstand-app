@@ -643,6 +643,9 @@ import Testing
         let reply = await ChatEngine(server: server, host: app, runner: app.actions).ask(try #require(CoachQuestion(typed: "Merk dir das").outgoing), model: .standard) { _ in }
         #expect(reply.state == .done && texts(app) == [Self.secret + "."] && app.changes.isEmpty)
         #expect((server.bodies.last?["messages"]?.items?.last?["content"]?.items ?? []).filter { $0["is_error"] == true }.count == 2)
+        // Beides steht sichtbar im Gespräch.
+        let refused = reply.parts.compactMap { part -> ReadActivity? in if case .read(let shown) = part { shown } else { nil } }
+        #expect(refused.map(\.title) == ["Nicht gemerkt", "Nicht ausgeführt"] && refused.allSatisfy { $0.isFailed && $0.lines.first?.text == "Das Gedächtnis ist ausgeschaltet." })
     }
 
     /// Zwei Gespräche antworten gleichzeitig: Jedes behält seinen Verlauf und seine Vorsicht.
