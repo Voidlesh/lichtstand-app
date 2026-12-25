@@ -121,6 +121,20 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         #expect(decision(both, base: read.addingTimeInterval(600), changed) == .execute)
     }
 
+    /// Nach vielen Übertragungen ist der gelesene Stand hier vergessen. Ist sein Zeitpunkt jünger, hat die KI trotzdem alles davor gelesen.
+    @Test func vergessenerStandZaehltNachSeinemZeitpunkt() {
+        var world = planWorld()
+        let id = UUID()
+        var undo = row(UUID(), .applied, "undo_change"); undo.target = id; undo.isByUser = true
+        world.own.changes = [row(id, .undone), undo]      // 12 Uhr
+        func drink(_ base: Date?) -> Inbox.Decision { decide(incoming("log_drink", water, base: base), all, world) }
+        #expect(drink(at(lastDay, 13)) == .execute && drink(at(lastDay, 11)) == .ask(isConflict: false) && drink(nil) == .ask(isConflict: true))
+        world.own.changes = []
+        world.own.journal = [JournalEntry(day: lastDay, tagID: "mood", value: 2, updated: at(lastDay, 12))]
+        func mood(_ base: Date) -> Inbox.Decision { decide(incoming("set_journal_entry", ["tag_id": "mood", "date": .string(lastDay.description), "value": 4], base: base), all, world) }
+        #expect(mood(at(lastDay, 13)) == .execute && mood(at(lastDay, 11)) == .ask(isConflict: false))
+    }
+
     /// Eigene Einträge ändern den Zeitpunkt der Messwerte nicht. Trotzdem ist jede Übertragung zu erkennen, und die auf dem Server geht nie verloren.
     @Test func jedeUebertragungIstZuErkennen() {
         var seen = SentCopies()
@@ -528,20 +542,21 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
 
     // MARK: Wer zuletzt entschieden hat
 
-    /// Die KI hat Training und Journal gelesen. Apple Health wurde seit 16 Uhr nicht neu geladen, eigene Einträge gehen trotzdem hinaus.
+    /// Beide KIs haben alles gelesen, was sie ändern dürfen. Apple Health wurde seit 16 Uhr nicht neu geladen, eigene Einträge gehen trotzdem hinaus.
     private func reading() async throws -> Phone {
-        let phone = try await phone(["training", "journal"], silent: true)
+        let phone = try await phone(silent: true)
+        phone.engine.setSkipsAsking(try #require(phone.engine.connection(other)), true)
         phone.lastRefresh = at(lastDay, 16)
         phone.app.world.own.routines = [World.shared.own.routines[0]]
-        await phone.share([.training, .journal])
-        #expect(phone.server.areas.count == 2 && phone.engine.connection(claude)?.skipsAsking == true)
+        await phone.share(ShareArea.changeable)
+        #expect(phone.server.areas.count == 3 && phone.engine.connection(claude)?.skipsAsking == true)
         return phone
     }
     /// Zeitpunkt, den die KI beim Lesen bekommt und den der Server bei ihrer nächsten Änderung nennt.
     private func read(_ phone: Phone, _ area: ShareArea) throws -> String { try #require(phone.server.areas[area.rawValue]?["as_of"]?.text) }
-    private func give(_ phone: Phone, _ action: String, _ arguments: JSONValue, read base: String?) -> UUID {
+    private func give(_ phone: Phone, _ action: String, _ arguments: JSONValue, read base: String?, from connection: UUID = claude) -> UUID {
         phone.app.world.now += 60
-        var change = raw(action, arguments)
+        var change = raw(action, arguments, from: connection)
         change["base"] = base.map { .string($0) } ?? .null
         return give(phone, change)
     }
@@ -551,7 +566,11 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         phone.app.world.own.journal = [JournalEntry(day: lastDay, tagID: "mood", value: value, updated: phone.app.world.now)]
     }
 
-    /// Eine Änderung, die die KI macht, und eine andere am selben Objekt.
+    private func newPlan(_ name: String) -> JSONValue { ["name": .string(name), "start": .string(lastDay.monday.description), "weeks": [["units": [["weekday": 1, "title": "Lauf", "kind": "running", "minutes": 30]]]]] }
+    private func newRoutine(_ name: String) -> JSONValue { ["name": .string(name), "blocks": [["exercise_id": "barbell-back-squat", "sets": 3, "reps": 5, "weight_kg": 60, "rest_seconds": 120]]] }
+    private func run(_ minutes: Double) -> JSONValue { ["kind": "running", "date": .string(lastDay.adding(-1, calendar: berlin).description), "time": "06:00", "minutes": .number(minutes)] }
+
+    /// Eine Änderung, die die KI macht, und eine andere von derselben Art.
     private struct Attempt { let name: String, area: ShareArea, action: String, same: JSONValue, different: JSONValue, prepares: @MainActor (Phone) -> Void }
     private func attempts() -> [Attempt] {
         let world = planWorld(), plan = world.own.plans[0].id.uuidString, routine = World.shared.own.routines[0].id.uuidString
@@ -562,6 +581,10 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
             Attempt(name: "Status", area: .training, action: "set_plan_status", same: ["plan_id": .string(plan), "status": "paused"], different: ["plan_id": .string(plan), "status": "finished"], prepares: own),
             Attempt(name: "Einheit", area: .training, action: "change_plan", same: planChange(world), different: planChange(world, minutes: 60), prepares: own),
             Attempt(name: "Routine", area: .training, action: "save_routine", same: save("Beine neu"), different: save("Beine anders"), prepares: { _ in }),
+            Attempt(name: "Neuer Plan", area: .training, action: "create_plan", same: newPlan("Neu"), different: newPlan("Ganz anders"), prepares: { _ in }),
+            Attempt(name: "Neue Routine", area: .training, action: "save_routine", same: newRoutine("Rücken"), different: newRoutine("Schultern"), prepares: { _ in }),
+            Attempt(name: "Training", area: .training, action: "log_workout", same: run(30), different: run(40), prepares: { _ in }),
+            Attempt(name: "Getränk", area: .nutrition, action: "log_drink", same: ["kind": "water", "amount": 300, "time": "12:00"], different: ["kind": "water", "amount": 200, "time": "12:00"], prepares: { _ in }),
             Attempt(name: "Journal leer", area: .journal, action: "set_journal_entry", same: mood(4), different: mood(5), prepares: { _ in }),
             Attempt(name: "Journal", area: .journal, action: "set_journal_entry", same: mood(4), different: mood(5), prepares: { self.setMood($0, 2) }),
         ]
@@ -577,10 +600,11 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
             #expect(phone.app.state(first) == .applied, "\(attempt.name)")
             phone.app.world.now += 60
             guard case .done = await phone.app.actions.undo(first) else { Issue.record("\(attempt.name): Rückgängig scheitert"); continue }
-            let mine = phone.app.editable
+            let mine = phone.app.editable, drinks = phone.app.drinks.count
             let again = give(phone, attempt.action, attempt.same, read: old), another = give(phone, attempt.action, attempt.different, read: old), blind = give(phone, attempt.action, attempt.same, read: nil)
             await phone.inbox.run()
-            #expect(phone.app.editable == mine, "\(attempt.name): überschrieben")
+            #expect(phone.app.editable == mine && phone.app.drinks.count == drinks, "\(attempt.name): überschrieben")
+            #expect(phone.app.changes.filter { $0.state == .waiting }.allSatisfy { $0.note?.hasPrefix("Du hast etwas von dieser KI zurückgenommen") == true }, "\(attempt.name)")
             #expect(phone.app.state(another) == .waiting && phone.app.state(blind) == .waiting && phone.app.state(again) == .withdrawn, "\(attempt.name)")
             #expect(phone.server.reports.filter { $0.state == "needs_confirmation" }.map(\.reason) == ["conflict", "conflict", "conflict"] && state(phone, first) == "undone", "\(attempt.name)")
             // Die KI liest neu. Der Inhalt ist derselbe wie beim ersten Mal, der Zeitpunkt nicht.
@@ -592,48 +616,44 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         }
     }
 
-    /// Nimmt der Nutzer einen neuen Plan oder eine neue Routine zurück, legt diese KI bis zum nächsten Lesen nichts Neues ohne Frage an.
-    @Test func zurueckgenommenesNeuesKommtNichtVonSelbstWieder() async throws {
-        func plan(_ name: String) -> JSONValue { ["name": .string(name), "start": .string(lastDay.monday.description), "weeks": [["units": [["weekday": 1, "title": "Lauf", "kind": "running", "minutes": 30]]]]] }
-        let routine: JSONValue = ["name": "Rücken", "blocks": [["exercise_id": "barbell-back-squat", "sets": 3, "reps": 5, "weight_kg": 60, "rest_seconds": 120]]]
-        let new: [(String, JSONValue)] = [("create_plan", plan("Neu")), ("create_plan", plan("Ganz anders")), ("save_routine", routine)]
-        for (action, arguments) in [new[0], new[2]] {
-            let phone = try await reading()
-            phone.engine.setSkipsAsking(try #require(phone.engine.connection(other)), true)
-            let old = try read(phone, .training), first = give(phone, action, arguments, read: old)
+    /// Was die KI nach dem „Rückgängig“ sonst noch ändert, macht ihren alten Lesestand nicht neuer.
+    @Test func spaetereAenderungHebtRueckgaengigNichtAuf() async throws {
+        let phone = try await reading(), old = try read(phone, .training), plan = phone.app.world.own.plans[0], unit = plan.weeks[3][0], one = planChange(phone.app.world)
+        let first = give(phone, "change_plan", one, read: old)
+        await phone.inbox.run()
+        phone.app.world.now += 60
+        guard case .done = await phone.app.actions.undo(first) else { Issue.record("Rückgängig scheitert"); return }
+        let two = give(phone, "change_plan", ["plan_id": .string(plan.id.uuidString), "edits": [["type": "update", "unit_id": .string(unit.id.uuidString), "revision": .string(unit.revision(week: 4)), "minutes": 50]]], read: old)
+        await phone.inbox.run()
+        guard case .done = await phone.app.actions.accept(two) else { Issue.record("Übernehmen scheitert"); return }
+        let again = give(phone, "change_plan", one, read: old)
+        await phone.inbox.run()
+        #expect(phone.app.state(again) == .waiting && phone.app.editable.plans[0].weeks[2][0].minutes == plan.weeks[2][0].minutes)
+
+        let other = try await reading(), base = try read(other, .journal), three = give(other, "set_journal_entry", mood(3), read: base)
+        await other.inbox.run()
+        let four = give(other, "set_journal_entry", mood(4), read: base)
+        await other.inbox.run()
+        other.app.world.now += 60
+        guard case .done = await other.app.actions.undo(four) else { Issue.record("Rückgängig scheitert"); return }
+        let undo = give(other, "undo_change", ["change_id": .string(three.uuidString.lowercased())], read: base)
+        await other.inbox.run()
+        #expect(state(other, undo) == "applied" && other.app.editable.journal.isEmpty, "Was die KI selbst zurücknimmt, fragt nicht")
+        let back = give(other, "set_journal_entry", mood(4), read: base)
+        await other.inbox.run()
+        #expect(other.app.state(back) == .waiting && other.app.editable.journal.isEmpty)
+    }
+
+    /// Es gilt nur für die KI und den Bereich, um die es ging.
+    @Test func rueckgaengigTrifftNurDieseKIUndDiesenBereich() async throws {
+        for attempt in attempts() where ["Neuer Plan", "Training", "Getränk"].contains(attempt.name) {
+            let phone = try await reading(), old = try read(phone, attempt.area), journal = try read(phone, .journal), first = give(phone, attempt.action, attempt.same, read: old)
             await phone.inbox.run()
-            #expect(phone.app.state(first) == .applied, "\(action)")
-            // Ohne „Rückgängig“ darf mehr dazukommen.
-            let more = give(phone, "create_plan", plan("Noch einer"), read: old)
-            await phone.inbox.run()
-            #expect(phone.app.state(more) == .applied, "\(action)")
             phone.app.world.now += 60
-            guard case .done = await phone.app.actions.undo(first) else { Issue.record("\(action): Rückgängig scheitert"); continue }
-            let mine = phone.app.editable
-            for base in [old, nil] {
-                for (action, arguments) in new {
-                    let id = give(phone, action, arguments, read: base)
-                    await phone.inbox.run()
-                    let record = try #require(phone.app.changes.first { $0.id == id })
-                    #expect(record.state == .waiting && record.outside?.reason == "conflict" && phone.app.editable == mine, "\(action), gelesen: \(base ?? "nie")")
-                    #expect(record.note?.contains("neu dazu") == true && record.note?.contains("Fassung") == false)
-                }
-            }
-            // Eine andere KI hat damit nichts zu tun.
-            phone.app.world.now += 60
-            var foreign = raw("create_plan", plan("Von der anderen"), from: other)
-            foreign["base"] = .string(old)
-            let theirs = give(phone, foreign)
+            guard case .done = await phone.app.actions.undo(first) else { Issue.record("\(attempt.name): Rückgängig scheitert"); continue }
+            let entry = give(phone, "set_journal_entry", mood(4), read: journal), theirs = give(phone, attempt.action, attempt.same, read: old, from: other)
             await phone.inbox.run()
-            #expect(phone.app.state(theirs) == .applied, "\(action)")
-            // Nach neuem Lesen geht es wieder ohne Frage.
-            await phone.engine.run()
-            let now = try read(phone, .training)
-            for (action, arguments) in new {
-                let id = give(phone, action, arguments, read: now)
-                await phone.inbox.run()
-                #expect(now != old && phone.app.state(id) == .applied, "\(action) nach neuem Lesen")
-            }
+            #expect(phone.app.state(entry) == .applied && phone.app.state(theirs) == .applied, "\(attempt.name)")
         }
     }
 
