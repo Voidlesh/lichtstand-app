@@ -146,52 +146,51 @@ public enum Inbox {
     enum Freshness: Sendable, Equatable { case fresh, unknown, changed }
 
     private static func freshness(_ outcome: ActionOutcome, of change: IncomingChange, _ seen: SentCopies, _ log: [ChangeRecord], _ context: EditContext) -> Freshness {
-        let source = ChangeRecord.Source.connection(id: change.connection, name: "")
-        func read(_ area: ShareArea) -> SentCopies.Copy? { change.base.flatMap { seen.copy(area, asOf: $0) } }
-        /// Wer an diesem Objekt zuletzt entschieden hat. `nil`: Daraus folgt nichts, dann zählt der Inhalt.
-        func verdict(_ area: ShareArea, _ matches: (Edit) -> Bool) -> Freshness? {
-            guard let last = log.filter({ $0.state == .applied && $0.edits.contains(where: matches) }).max(by: { $0.date < $1.date }) else { return nil }
-            // „Rückgängig“ trägt die Herkunft der KI, ist aber die Entscheidung des Nutzers. Danach sieht alles aus wie vorher, also hilft kein Vergleich.
-            if last.isByUser == true {
-                guard change.base != nil else { return .changed }
-                guard let copy = read(area) else { return .unknown }
-                return last.date > copy.taken ? .changed : nil
-            }
-            // Der jetzige Stand stammt von derselben KI, sie kennt ihn also.
-            return last.source.isSame(as: source) && last.edits.filter(matches).allSatisfy(context.data.isApplied) ? .fresh : nil
-        }
-        /// Hat der Nutzer etwas zurückgenommen, das diese KI neu angelegt hatte? Dasselbe noch einmal hätte eine neue Kennung, `verdict` fände es nicht.
-        func verdictOnNew() -> Freshness {
-            let undone = log.filter { record in
-                record.isByUser == true && record.state == .applied && record.source.isSame(as: source)
-                    && record.edits.contains { switch $0 { case .plan(_, nil), .routine(_, nil): true; default: false } }
-            }
-            guard let last = undone.map(\.date).max() else { return .fresh }
+        // Zuerst der Nutzer: Was er zurückgenommen hat, wiegt schwerer als jeder Vergleich, denn danach sieht alles aus wie vorher.
+        if let undone = lastUndo(of: change, in: log) {
             guard change.base != nil else { return .changed }
-            guard let copy = read(.training) else { return .unknown }
-            return last > copy.taken ? .changed : .fresh
+            guard let knows = hasRead(change, since: undone, seen) else { return .unknown }
+            if !knows { return .changed }
+        }
+        let source = ChangeRecord.Source.connection(id: change.connection, name: ""), copy = change.base.flatMap { seen.copy(.training, asOf: $0) }
+        /// Der jetzige Stand stammt von derselben KI, sie kennt ihn also.
+        func isOwn(_ matches: (Edit) -> Bool) -> Bool {
+            guard let last = log.filter({ $0.state == .applied && $0.edits.contains(where: matches) }).max(by: { $0.date < $1.date }), last.isByUser != true, last.source.isSame(as: source) else { return false }
+            return last.edits.filter(matches).allSatisfy(context.data.isApplied)
         }
         let states = outcome.edits.map { edit -> Freshness in
             switch edit {
-            case .journal(let day, let tag, let before, let after):
-                if let before, before.value == after?.value { return .fresh }
-                if let decided = verdict(.journal, { if case .journal(let d, let t, _, _) = $0 { d == day && t == tag } else { false } }) { return decided }
-                guard let before else { return .fresh }
-                guard let copy = read(.journal) else { return .unknown }
-                return before.updated > copy.taken ? .changed : .fresh
+            case .journal(let day, let tag, let before?, let after):
+                if before.value == after?.value || isOwn({ if case .journal(let d, let t, _, _) = $0 { d == day && t == tag } else { false } }) { return .fresh }
+                return hasRead(change, since: before.updated, seen).map { $0 ? .fresh : .changed } ?? .unknown
             case .routine(let before?, _):
-                if let decided = verdict(.training, { if case .routine(_, let after?) = $0 { after.id == before.id } else { false } }) { return decided }
-                return read(.training)?.freshness(before.id, SentCopies.mark(before)) ?? .unknown
+                if isOwn({ if case .routine(_, let after?) = $0 { after.id == before.id } else { false } }) { return .fresh }
+                return copy?.freshness(before.id, SentCopies.mark(before)) ?? .unknown
             case .plan(let before?, _):
-                let decided = verdict(.training, { if case .plan(_, let after?) = $0 { after.id == before.id } else { false } })
-                // Einheiten tragen ihre eigene `revision`, und dass ein anderer Plan pausiert, steht im Vorschlag. Nach einem „Rückgängig“ passt die alte wieder.
-                guard changesWhole(change, before) else { return decided ?? .fresh }
-                return decided ?? read(.training)?.freshness(before.id, SentCopies.mark(before)) ?? .unknown
-            case .plan(nil, _), .routine(nil, _): return verdictOnNew()
+                // Einheiten tragen ihre eigene `revision`, und dass ein anderer Plan pausiert, steht im Vorschlag.
+                guard changesWhole(change, before), !isOwn({ if case .plan(_, let after?) = $0 { after.id == before.id } else { false } }) else { return .fresh }
+                return copy?.freshness(before.id, SentCopies.mark(before)) ?? .unknown
             default: return .fresh
             }
         }
         return states.contains(.changed) ? .changed : states.contains(.unknown) ? .unknown : .fresh
+    }
+
+    /// Wann der Nutzer in diesem Bereich zuletzt etwas zurückgenommen hat, das von dieser KI kam.
+    private static func lastUndo(of change: IncomingChange, in log: [ChangeRecord]) -> Date? {
+        let area = self.area(of: change.actionID, target: nil), source = ChangeRecord.Source.connection(id: change.connection, name: "")
+        return log.filter { $0.isByUser == true && $0.state == .applied && $0.source.isSame(as: source) && self.area(of: $0, in: log) == area }.map(\.date).max()
+    }
+    /// Hat die KI einen Stand gelesen, der nach `date` aufgenommen wurde? `nil`: Es lässt sich nicht sagen.
+    private static func hasRead(_ change: IncomingChange, since date: Date, _ seen: SentCopies) -> Bool? {
+        guard let base = change.base, let area = self.area(of: change.actionID, target: nil) else { return nil }
+        if let copy = seen.copy(area, asOf: base) { return copy.taken >= date }
+        // Hier schon vergessen: `as_of` liegt nie nach der Aufnahme der eigenen Daten. Ist es jünger, sind sie es auch.
+        return Date(serverText: base).flatMap { $0 >= date ? true : nil }
+    }
+    /// Der Grund für die Karte: Der Nutzer hat etwas von dieser KI zurückgenommen, und sie hat danach nichts gelesen.
+    static func ignoresUndo(_ change: IncomingChange, _ seen: SentCopies, in log: [ChangeRecord]) -> Bool {
+        lastUndo(of: change, in: log).map { hasRead(change, since: $0, seen) != true } ?? false
     }
 
     private static func changesWhole(_ change: IncomingChange, _ plan: TrainingPlan) -> Bool {
@@ -219,7 +218,7 @@ struct SentCopies: Codable, Sendable, Equatable {
         func freshness(_ id: UUID, _ mark: String) -> Inbox.Freshness { marks[id.uuidString].map { $0 == mark ? .fresh : .changed } ?? .unknown }
     }
     /// Nur hier hängt eine Entscheidung am gelesenen Stand.
-    static let areas: Set<ShareArea> = [.training, .journal]
+    static let areas = Set(ShareArea.changeable)
     static let limit = 30
     private(set) var copies: [String: [Copy]] = [:]
 

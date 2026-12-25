@@ -235,11 +235,12 @@ public final class ActionRunner {
                                   arguments: Inbox.arguments(of: incoming, context), target: target?.id)
         record.outside = .init(reason: isConflict ? ChangeReport.Reason.conflict.rawValue : nil)
         record.summary = proposal(for: record)
-        // Bei einer Planänderung steht es an der Zeile, um die es geht. Nach einem „Rückgängig“ hat keine einen Konflikt.
-        if isConflict, review(record)?.changes.contains(where: { $0.issue?.isConflict == true }) != true {
-            let addsNew = (try? plan(record).get())?.edits.contains { switch $0 { case .plan(nil, _), .routine(nil, _), .journal(_, _, nil, _): true; default: false } } ?? false
-            record.note = addsNew ? "Du hast inzwischen etwas zurückgenommen oder geändert. Beim Übernehmen kommt das hier neu dazu."
-                : "Das hat sich inzwischen geändert. Beim Übernehmen gilt dieser Vorschlag statt der jetzigen Fassung."
+        if isConflict, Inbox.ignoresUndo(incoming, host.rights(of: incoming.connection)?.seen ?? SentCopies(), in: host.changes) {
+            record.note = "Du hast etwas von dieser KI zurückgenommen, und sie hat deine Werte seitdem nicht neu gelesen. Beim Übernehmen gilt dieser Vorschlag trotzdem."
+        // Bei einer Planänderung steht es an der Zeile, um die es geht.
+        } else if isConflict, record.actionID != "change_plan" {
+            let replaces = (try? plan(record).get())?.edits.contains { switch $0 { case .plan(.some, _), .routine(.some, _), .journal(_, _, .some, _): true; default: false } } ?? false
+            record.note = "Das hat sich inzwischen geändert." + (replaces ? " Beim Übernehmen geht die jetzige Fassung verloren." : "")
         }
         // Fragt dieselbe KI dasselbe noch einmal, gibt es trotzdem nur eine Karte.
         for old in host.changes where old.state == .waiting && old.outside != nil && old.source.isSame(as: source) && old.actionID == record.actionID && old.arguments == record.arguments {
