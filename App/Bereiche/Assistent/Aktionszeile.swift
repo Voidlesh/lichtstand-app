@@ -6,11 +6,11 @@ import SwiftUI
 /// Eine Änderung mit Zeichen, Quelle, Uhrzeit und „Rückgängig“. Im Gespräch und auf der Seite „Änderungen“ dieselbe Zeile.
 struct Aktionszeile: View {
     @Environment(AppModel.self) private var model
+    @Environment(AppRouter.self) private var router
     let record: ChangeRecord
     /// Im Gespräch steht unter einer neuen Routine, was darin ist.
     var showsContent = false
     @State private var isBusy = false
-    @State private var opened: Geoeffnet?
     /// Das Zurücknehmen dauert so lange, dass der Knopf es sagen muss.
     @State private var isSlow = false
     @State private var asksToReset = false
@@ -61,7 +61,6 @@ struct Aktionszeile: View {
             }
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .sheet(item: $opened) { $0.view { opened = nil } }
         .alert("Du hast das danach selbst geändert. Trotzdem zurücksetzen?", isPresented: $asksToReset) {
             Button("Zurücksetzen", role: .destructive) { undo(force: true) }
             Button("Abbrechen", role: .cancel) { asksToReset = false }
@@ -88,12 +87,12 @@ struct Aktionszeile: View {
     }
 
     /// Führt zum Plan oder zur Routine, solange es sie gibt.
-    private var target: Geoeffnet? {
+    private var target: AppRouter.Sheet? {
         guard record.state == .applied else { return nil }
         for edit in record.edits {
             switch edit {
             case .plan(_, let plan?) where model.data.plans.contains(where: { $0.id == plan.id }): return .plan(plan.id)
-            case .routine(_, let routine?): return model.data.routines.first { $0.id == routine.id }.map(Geoeffnet.routine)
+            case .routine(_, let routine?): return model.data.routines.first { $0.id == routine.id }.map(AppRouter.Sheet.routine)
             default: break
             }
         }
@@ -102,7 +101,7 @@ struct Aktionszeile: View {
 
     @ViewBuilder private var openButton: some View {
         if let target {
-            Button { opened = target } label: { Text("Öffnen").font(.footnote.weight(.semibold)).underline().foregroundStyle(Theme.text) }
+            Button { router.openAlone(target) } label: { Text("Öffnen").font(.footnote.weight(.semibold)).underline().foregroundStyle(Theme.text) }
                 .buttonStyle(TextButtonStyle(alignment: .trailing)).accessibilityLabel("Öffnen: \(record.summary)")
         }
     }
@@ -148,21 +147,6 @@ struct Aktionszeile: View {
             case .changedSince: asksToReset = true
             case .failed(let text, _): problem = text
             }
-        }
-    }
-}
-
-private enum Geoeffnet: Identifiable {
-    case plan(UUID), routine(Routine)
-    var id: UUID { switch self { case .plan(let id): id; case .routine(let routine): routine.id } }
-
-    @MainActor @ViewBuilder func view(close: @escaping () -> Void) -> some View {
-        switch self {
-        case .plan(let id):
-            NavigationStack {
-                PlanDetailView(planID: id).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark", action: close) } }
-            }
-        case .routine(let routine): RoutineEditor(routine: routine)
         }
     }
 }

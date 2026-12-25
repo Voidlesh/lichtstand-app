@@ -52,20 +52,23 @@ struct Vorschlagsgruppe: Identifiable {
 /// Karten „Claude möchte deinen Plan ändern“, oben im betroffenen Bereich. Ohne Vorschlag bleibt der Platz leer.
 struct FremdeKarten: View {
     @Environment(AppModel.self) private var model
+    @Environment(AppRouter.self) private var router
     let areas: [ShareArea]
     @State private var opened: Vorschlagsgruppe?
+    @State private var isOpen = false
 
     var body: some View {
         let groups = Vorschlagsgruppe.waiting(model, in: areas)
-        // Bei offenem Blatt auch leer da: Sonst ginge es mit der letzten Karte zu, bevor man das Ergebnis sieht.
-        if !groups.isEmpty || opened != nil {
+        // Auch leer da, bis das Blatt ganz zu ist: Sonst ginge es mit der letzten Karte zu, bevor man das Ergebnis sieht.
+        if !groups.isEmpty || isOpen {
             VStack(spacing: Theme.Space.m) {
                 ForEach(groups) { group in
-                    Button { opened = group } label: { Vorschlagszeile(group: group).glassCard(featured: true) }
+                    Button { opened = group; isOpen = true } label: { Vorschlagszeile(group: group).glassCard(featured: true) }
                         .buttonStyle(.card).accessibilityHint("Zeigt, was sich ändern würde")
                 }
             }
-            .sheet(item: $opened) { VorschlaegeBlatt(group: $0) }
+            .sheet(item: $opened, onDismiss: { isOpen = false; router.closed() }) { VorschlaegeBlatt(group: $0) }
+            .onChange(of: router.next?.id) { _, next in if next != nil { opened = nil } }
         }
     }
 }

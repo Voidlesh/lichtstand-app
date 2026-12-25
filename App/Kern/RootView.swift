@@ -48,7 +48,7 @@ struct RootView: View {
             // Die Meldung von iOS richtet sich nach dessen eigener Uhr und Zeitzone, deshalb sieht die App zusätzlich selbst nach.
             .task { repeat { checkDay() } while (try? await Task.sleep(for: .seconds(DayKey.nextCheck(after: Date())))) != nil }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in checkDay() }
-            .onChange(of: target.opensChanges, initial: true) { _, isOn in if isOn { target.opensChanges = false; router.sheet = .aenderungen } }
+            .onChange(of: target.opensChanges, initial: true) { _, isOn in if isOn { target.opensChanges = false; router.show(.aenderungen) } }
             // Erst, wenn die eigenen Daten da sind: Vorher sähe es aus, als gäbe es den Check-in nicht.
             .onChange(of: Offen(target: target.checkIn, isReady: model.phase != .loading), initial: true) { _, open in
                 guard open.isReady, let next = open.target else { return }
@@ -129,12 +129,17 @@ struct RootView: View {
             }
         }
         .onChange(of: router.section, initial: true) { _, section in place = .section(section) }
-        .sheet(item: $router.sheet) { sheet in
+        .sheet(item: $router.sheet, onDismiss: { router.closed() }) { sheet in
             switch sheet {
             case .schnellEintrag: SchnellEintragSheet()
             case .assistent: AssistentView()
             case .einstellungen: EinstellungenView()
             case .aenderungen: AenderungenBlatt()
+            case .plan(let id):
+                NavigationStack {
+                    PlanDetailView(planID: id).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { router.sheet = nil } } }
+                }
+            case .routine(let routine): RoutineEditor(routine: routine)
             }
         }
     }

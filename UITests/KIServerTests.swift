@@ -145,6 +145,34 @@ final class KIServerTests: XCTestCase {
         user.photograph("ki-routine", in: self)
     }
 
+    /// „Öffnen“ schließt das Gespräch, zeigt den Plan allein und bringt danach dasselbe Gespräch zurück. Das Menü der Planseite geht auf.
+    func testOeffnenUndZurueck() {
+        let user = open("heute", "plan"); user.tap("Frag Lichtstand etwas")
+        ask("Mach mir einen Laufplan", user); user.expect("steigert sich langsam", timeout: 20); user.settle()
+        user.tap("Übernehmen"); user.expect("Übernommen"); user.settle()
+        user.tap("Öffnen"); user.expect("Erledigt"); user.settle(); user.photograph("ki-plan-geoeffnet", in: self)
+        user.tap("Optionen für den Plan"); user.expect("Bearbeiten"); user.settle(); user.photograph("ki-plan-menue", in: self)
+        user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap()
+        XCTAssertTrue(user.app.buttons["Bearbeiten"].waitForNonExistence(timeout: 8), "Das Menü bleibt offen")
+        user.tap("Schließen"); user.expect("steigert sich langsam", timeout: 20); user.expect("Übernommen"); XCTAssertTrue(field(user).exists, "Das Gespräch ist nicht wieder offen")
+        user.settle(); user.photograph("ki-plan-zurueck", in: self)
+    }
+
+    /// Dasselbe mit einer Routine. Auch im Editor geht ein Menü auf, und Getipptes steht danach noch im Feld.
+    func testRoutineOeffnenUndZurueck() {
+        let user = open("heute", "routine"); user.tap("Frag Lichtstand etwas")
+        ask("Bau mir eine kurze Routine", user); user.expect("unter Fitness", timeout: 20); user.settle()
+        user.type("Und morgen", into: field(user))
+        user.tap("Öffnen"); user.expect("Übung hinzufügen", timeout: 20)
+        let name = user.app.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 8)); XCTAssertEqual(name.value as? String, "Kurz und schwer")
+        user.settle(); user.photograph("ki-routine-geoeffnet", in: self)
+        user.tap("Pause nach dem Satz"); user.expect("Keine Pause"); user.settle(); user.photograph("ki-routine-menue", in: self)
+        user.tap("Keine Pause"); user.tap("Abbrechen"); user.tap("Verwerfen")
+        user.expect("unter Fitness", timeout: 20); XCTAssertTrue(field(user).exists, "Das Gespräch ist nicht wieder offen")
+        XCTAssertTrue((field(user).value as? String ?? "").contains("Und morgen"), "Getipptes ist beim Öffnen verloren")
+    }
+
     /// Verwerfen und Rückgängig in der Karte. Danach steht jeweils da, was gilt.
     func testVerwerfenUndRueckgaengig() {
         var user = open("assistent", "plan")
