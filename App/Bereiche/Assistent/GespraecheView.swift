@@ -17,20 +17,12 @@ struct GespraecheView: View {
 
     var body: some View {
         let filters = search?.filters ?? [], found = search?.find(typed, filters.contains(filter) ? filter : .all) ?? []
-        List {
-            if model.data.talks.isEmpty {
-                note(EmptyNote(symbol: "bubble.left.and.bubble.right", title: "Noch keine Gespräche", text: "Sobald du den Assistenten etwas fragst, findest du das Gespräch hier wieder."))
-            } else {
-                if filters.count > 1 {
-                    PillPicker(filters, selection: $filter) { $0.rawValue }.listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
-                }
-                if found.isEmpty { note(EmptyNote(symbol: "magnifyingglass", title: "Nichts gefunden", text: "Gesucht wird in Titeln, Fragen und Antworten.")) }
-                ForEach(Abschnitt.all(found)) { section in
-                    Section { ForEach(section.talks) { row($0) } } header: { Text(section.title) }
-                }
-            }
+        VStack(spacing: 0) {
+            // Über der Liste statt darin: Dort endeten die Kapseln am Seitenabstand statt am Bildschirmrand.
+            if filters.count > 1 { PillPicker(filters, selection: $filter) { $0.rawValue }.padding(.horizontal, Theme.Space.l) }
+            list(found)
         }
-        .lichtForm().contentMargins(.top, Theme.Space.s, for: .scrollContent)
+        .lichtForm().ohneSilbentrennung().umbruchwache()
         .searchable(text: $typed, placement: .navigationBarDrawer(displayMode: .always), prompt: "Gespräche durchsuchen")
         .navigationTitle("Gespräche").navigationBarTitleDisplayMode(.inline)
         .onAppear { Gespraeche.shared.prune(model) }
@@ -43,7 +35,31 @@ struct GespraecheView: View {
         .alert("Gespräch löschen?", isPresented: shown($doomed), presenting: doomed) { talk in
             Button("Löschen", role: .destructive) { Gespraeche.shared.delete(talk.id, model) }
             Button("Abbrechen", role: .cancel) { doomed = nil }
-        } message: { talk in Text("„\(talk.shownTitle)“ wird auf diesem iPhone gelöscht. Was der Assistent eingetragen oder sich gemerkt hat, bleibt.") }
+        } message: { talk in
+            Text("„\(talk.shownTitle)“ wird auf diesem iPhone gelöscht. Was der Assistent eingetragen oder sich gemerkt hat, bleibt.\(talk.provider == .claude ? " Anthropic kann die Nachrichten noch bis zu 30 Tage speichern." : "")")
+        }
+    }
+
+    /// Ab so vielen steht da, dass bald das älteste wegfällt.
+    private static let nearlyFull = ConversationList.most - 50
+
+    private func list(_ found: [Conversation]) -> some View {
+        List {
+            if model.data.talks.isEmpty {
+                note(EmptyNote(symbol: "bubble.left.and.bubble.right", title: "Noch keine Gespräche", text: "Sobald du den Assistenten etwas fragst, findest du das Gespräch hier wieder."))
+            } else {
+                let count = model.data.conversations.all.count
+                if count >= Self.nearlyFull, typed.isEmpty {
+                    Label { Text.tidy("\(count) von \(ConversationList.most) Gesprächen. Sind es mehr, fällt das älteste weg. Angeheftete bleiben immer.") } icon: { Image(systemName: "info.circle") }
+                        .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                }
+                if found.isEmpty { note(EmptyNote(symbol: "magnifyingglass", title: "Nichts gefunden", text: "Gesucht wird in Titeln, Fragen und Antworten.")) }
+                ForEach(Abschnitt.all(found)) { section in
+                    Section { ForEach(section.talks) { talk in row(talk, hit: search?.excerpt(talk, typed)) } } header: { Text(section.title) }
+                }
+            }
+        }
+        .contentMargins(.top, Theme.Space.s, for: .scrollContent).unterLeisteAusblenden()
     }
 
     private func note(_ note: EmptyNote) -> some View { note.listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden) }
@@ -54,13 +70,13 @@ struct GespraecheView: View {
 
     // MARK: Zeile
 
-    private func row(_ talk: Conversation) -> some View {
-        Button { open(talk.id) } label: { GespraechZeile(talk: talk) }
+    private func row(_ talk: Conversation, hit: String?) -> some View {
+        Button { open(talk.id) } label: { GespraechZeile(talk: talk, hit: hit) }
             .buttonStyle(.plain).formularZeile().listRowBackground(Theme.card)
             .contextMenu {
                 Button(talk.isPinned ? "Lösen" : "Anheften", systemImage: talk.isPinned ? "pin.slash" : "pin") { pin(talk) }
                 Button("Umbenennen", systemImage: "pencil") { rename(talk) }
-                Button("Löschen", systemImage: "trash", role: .destructive) { doomed = talk }
+                Button("Löschen", systemImage: "trash", role: .destructive) { doomed = talk }.tint(Theme.alert)
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 // Ohne die Rolle: Sonst verschwände die Zeile schon vor der Rückfrage.
@@ -92,13 +108,16 @@ struct GespraecheView: View {
 
 private struct GespraechZeile: View {
     let talk: Conversation
+    /// Wo das gesuchte Wort steht, wenn nicht im Titel.
+    let hit: String?
 
     var body: some View {
         HStack(alignment: .center, spacing: Theme.Space.m) {
             FarbSymbol(symbol: symbol, color: talk.isConfidential ? Theme.textFaint : Theme.sleep)
             VStack(alignment: .leading, spacing: 2) {
                 Text(talk.shownTitle).font(.body.weight(talk.isUnread ? .semibold : .regular)).foregroundStyle(Theme.text)
-                Text(detail).font(.footnote).foregroundStyle(Theme.textSoft)
+                if let hit { Text(hit).font(.footnote).foregroundStyle(Theme.text) }
+                Text.tidy(detail).font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             if talk.isUnread { Circle().fill(Theme.accent).frame(width: 10, height: 10).accessibilityHidden(true) }

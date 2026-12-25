@@ -20,7 +20,8 @@ struct PersoenlichkeitView: View {
                 cards
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     Text("So sollst du mit mir reden").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                    TextField(leise: "Zum Beispiel: Erklär Fachwörter und fass dich kurz.", text: $wish, axis: .vertical).lineLimit(3...8).foregroundStyle(Theme.text)
+                    Text("Zum Beispiel: „Erklär Fachwörter und fass dich kurz.“").font(.footnote).foregroundStyle(Theme.textSoft)
+                    TextField(leise: "Dein Wunsch", text: $wish, axis: .vertical).lineLimit(3...8).foregroundStyle(Theme.text)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading).glassCard().accessibilityLabel("So sollst du mit mir reden")
                         .onChange(of: wish) { if wish.count > Persona.longestWish { wish = String(wish.prefix(Persona.longestWish)) } }
                     Text(PrivateWords.hide(memory: wish) ? "Dein Wunsch geht nicht mit, weil darin ein geschützter Wert wie Labor, Zyklus oder Wecker vorkommt." : "\(wish.count) von \(Persona.longestWish) Zeichen")
@@ -32,7 +33,7 @@ struct PersoenlichkeitView: View {
             }
             .padding(.vertical, Theme.Space.l)
         }
-        .scrollDismissesKeyboard(.interactively).pageBackground(Theme.sleep, strength: 0.14).tint(Theme.accent)
+        .scrollDismissesKeyboard(.interactively).unterLeisteAusblenden().ohneSilbentrennung().umbruchwache().pageBackground(Theme.sleep, strength: 0.14).tint(Theme.accent)
         .navigationTitle("Persönlichkeit").navigationBarTitleDisplayMode(.inline)
         .onAppear { if !isLoaded { wish = model.data.settings.toneWish; isLoaded = true } }
         // Nicht bei jedem Buchstaben sichern.

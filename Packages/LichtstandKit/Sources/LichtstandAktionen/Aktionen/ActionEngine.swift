@@ -14,6 +14,13 @@ public struct ActionOutcome: Sendable {
     public let needsConfirmation: Bool
     /// Bei einer Rücknahme: die zurückgenommene Änderung.
     public var target: UUID?
+
+    /// Dieselbe Änderung, die aber auf die Person wartet.
+    var asProposal: ActionOutcome {
+        var fields = reply.fields ?? [:]
+        fields["summary"] = nil; fields["change_id"] = nil; fields["state"] = "shown_to_user"
+        return ActionOutcome(summary: summary, proposal: proposal, edits: edits, reply: .object(fields), needsConfirmation: true, target: target)
+    }
 }
 
 /// Rechnet aus einem Aufruf aus, was sich ändern würde. Reine Funktion.
@@ -24,8 +31,26 @@ public enum ActionEngine {
             // Vor der Form: Deren Grenze gilt für ml und mg zugleich und sagte bei zu viel Koffein das Falsche.
             if id == "log_drink" { try checkAmount(arguments) }
             let spec = try ActionCatalog.checked(id, arguments, kind: .write, channel: channel)
-            return .success(try outcome(spec, arguments, skipping, context))
+            let outcome = try outcome(spec, arguments, skipping, context)
+            guard context.asksFirst, !outcome.needsConfirmation else { return .success(outcome) }
+            if let failure = blocked(id) { throw failure }
+            return .success(outcome.asProposal)
         } catch let failure as ActionFailure { return .failure(failure) } catch { return .failure(.unknown) }
+    }
+
+    /// Mit fremdem Text im Gespräch wartet jede Änderung auf die Person. Für diese hier kennt der Vertrag keine Antwort „wartet“,
+    /// deshalb lehnt die App sie ab. `nil`: Es geht als Vorschlag.
+    static func blocked(_ id: String) -> ActionFailure? {
+        let place: String
+        switch id {
+        case "log_drink": place = "unter Ernährung"
+        case "set_journal_entry": place = "im Journal"
+        case "log_workout": place = "unter Fitness"
+        case "forget": place = "in den Einstellungen unter „Was ich mir merke“"
+        default: return nil
+        }
+        return .conflict(.init("In diesem Gespräch steht Text aus einer anderen KI, deshalb ändert die App hier nichts ohne die Person. Versuch es nicht noch einmal. Sag ihr, dass sie das selbst \(place) macht oder in einem neuen Gespräch darum bittet.",
+                               user: "In diesem Gespräch steht Text aus einer anderen KI, deshalb ändert der Assistent hier nichts von selbst. Mach es \(place) oder bitte in einem neuen Gespräch darum."))
     }
 
     /// Vorschau einer Planänderung, Zeile für Zeile.
@@ -207,7 +232,7 @@ public enum ActionEngine {
         guard routine != old else { throw ActionFailure.invalid(.both("Die Routine ist schon genau so gesichert.")) }
         let exercises = blocks.count == 1 ? "1 Übung" : "\(blocks.count) Übungen"
         return result(old == nil ? "Routine „\(routine.name)“ mit \(exercises) angelegt" : "Routine „\(routine.name)“ geändert, \(exercises)",
-                      [.routine(before: old, after: routine)], proposal: old.map { _ in "Routine „\(routine.name)“ ändern, \(exercises)" }, confirm: old != nil, ["routine_id": .string(ShortID.text(id, among: context.data.routines.map(\.id)))], in: context)
+                      [.routine(before: old, after: routine)], proposal: old == nil ? "Routine „\(routine.name)“ mit \(exercises) anlegen" : "Routine „\(routine.name)“ ändern, \(exercises)", confirm: old != nil, ["routine_id": .string(ShortID.text(id, among: context.data.routines.map(\.id)))], in: context)
     }
 
     private static func trainingPlan(_ arguments: JSONValue, _ context: EditContext) throws -> TrainingPlan {
@@ -277,7 +302,7 @@ public enum ActionEngine {
         }
         var reply: [String: JSONValue] = ["state": isProposal ? "shown_to_user" : "remembered", "entries": .array(entries)]
         if !isProposal { reply["change_id"] = .string(ShortID.text(context.changeID, among: context.changes.map(\.id))) }
-        let what = added.count == 1 ? "„\(first.text)“" : "\(added.count) Einträge"
+        let what = added.count == 1 ? first.quoted : "\(added.count) Zeilen"
         return ActionOutcome(summary: "\(what) gemerkt", proposal: "\(what) merken", edits: added.map { .memory(before: nil, after: $0) }, reply: .object(reply), needsConfirmation: isProposal)
     }
 

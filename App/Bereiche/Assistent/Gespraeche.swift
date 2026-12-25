@@ -33,10 +33,10 @@ final class Gespraeche {
     func prepare(for model: AppModel) {
         prune(model)
         let settings = model.data.settings
-        let stand = model.coach == .claude ? "gründlich: \(settings.thoroughModel)" : "\(DayKey.today)"
-        let new = "\(stand)|\(model.coach.rawValue)|\(settings.demoMode)|\(Self.sharing(model))"
+        let base = "\(model.coach == .claude ? "" : "\(DayKey.today)")|\(model.coach.rawValue)|\(settings.demoMode)|\(Self.sharing(model))|", new = base + "\(settings.thoroughModel)"
         guard new != identity else { return }
-        if !identity.isEmpty { forgetAll() }
+        // Ein anderes Modell gilt ab dem nächsten Gespräch, laufende Antworten bleiben dabei.
+        if identity.hasPrefix(base) { startNew() } else if !identity.isEmpty { forgetAll() }
         identity = new
     }
 
@@ -45,7 +45,10 @@ final class Gespraeche {
     func open(_ id: UUID, _ model: AppModel) {
         guard id != current.id else { return seen(model) }
         leave()
-        if let live = running.removeValue(forKey: id) { current = live } else if let stored = model.data.talks[id] { current = CoachGespraech(stored) }
+        if let live = running.removeValue(forKey: id) { current = live } else if let stored = model.data.talks[id] {
+            current = CoachGespraech(stored, isDemo: model.data.settings.demoMode)
+            if continuation(model) == .possible { current.offerRetry(model) }
+        }
         seen(model)
     }
 
@@ -72,7 +75,7 @@ final class Gespraeche {
     /// Ob das offene Gespräch weitergehen kann. Ein neues immer.
     func continuation(_ model: AppModel) -> Conversation.Continuation {
         guard current.head != nil, let stored = model.data.talks[current.id] else { return .possible }
-        return stored.continuation(provider: model.coach, sharing: Self.sharing(model), now: Self.now)
+        return stored.continuation(provider: model.coach, sharing: Self.sharing(model), memories: model.data.sharedMemories, now: Self.now)
     }
 
     func ask(_ question: CoachQuestion, _ model: AppModel) { room(model); current.ask(question, model: model) }
@@ -91,13 +94,12 @@ final class Gespraeche {
         running[talk.id] = nil
         guard !(isVisible && talk === current), model.data.talks[talk.id] != nil else { return }
         model.update(\.talks, recompute: false) { $0.change(talk.id) { $0.isUnread = true } }
-        if !isVisible, model.notice == nil {
-            model.notice = talk.failure == nil ? "Deine Antwort ist da. Du findest sie im Gespräch mit dem Assistenten." : "Auf deine letzte Frage kam keine Antwort. Woran es liegt, steht im Gespräch mit dem Assistenten."
-        }
+        if !isVisible { model.finishedAnswer = FinishedAnswer(id: talk.id, hasFailed: talk.failure != nil) }
     }
 
     /// Das offene Gespräch ist zu sehen.
     func seen(_ model: AppModel) {
+        if model.finishedAnswer?.id == current.id { model.finishedAnswer = nil }
         guard let stored = model.data.talks[current.id] else { return }
         // Ein normales Gespräch läuft nicht ab, dafür muss niemand die Datei neu schreiben.
         if stored.isUnread || stored.isConfidential { model.update(\.talks, recompute: false) { $0.change(stored.id) { $0.isUnread = false; $0.touch(Self.now) } } }
@@ -108,18 +110,15 @@ final class Gespraeche {
     func delete(_ id: UUID, _ model: AppModel) {
         if id == current.id { current.forget(); current = CoachGespraech() }
         running.removeValue(forKey: id)?.forget()
+        if model.finishedAnswer?.id == id { model.finishedAnswer = nil }
         model.update(\.talks, recompute: false) { $0.remove(id) }
+        model.removeCopies(of: ["conversations"])
     }
 
-    /// Löscht abgelaufene vertrauliche Gespräche, auch das offene. Eine laufende Antwort zählt als Nutzung.
+    /// Löscht abgelaufene vertrauliche Gespräche, auch das offene und auch in den eigenen Daten, während die Beispiele zu sehen sind.
+    /// Eine laufende Antwort zählt als Nutzung.
     func prune(_ model: AppModel) {
-        let now = Self.now
-        guard model.data.confidential.all.contains(where: { $0.isExpired(at: now) }) else { return }
-        let answering = Set(running.keys).union(current.isAnswering ? [current.id] : [])
-        model.update(\.talks, recompute: false) { talks in
-            for id in answering { talks.change(id) { $0.touch(now) } }
-            talks.prune(at: now)
-        }
+        model.pruneTalks(at: Self.now, answering: Set((Array(running.values) + [current]).filter(\.isAnswering).map(\.id)))
         if current.head?.isConfidential == true, model.data.talks[current.id] == nil {
             current.forget(); current = CoachGespraech()
             current.begin(note: "Dein vertrauliches Gespräch ist abgelaufen und gelöscht.")
@@ -133,6 +132,12 @@ final class Gespraeche {
         guard let id = model.data.talks.sorted.first(where: { $0.items.contains { $0.parts?.contains(.change(record.id)) ?? false } })?.id else { return }
         model.update(\.talks, recompute: false) { $0.change(id) { $0.chat?.note(hint) } }
     }
+}
+
+/// Eine Antwort wurde fertig, während das Blatt zu war.
+struct FinishedAnswer: Equatable {
+    let id: UUID, hasFailed: Bool
+    var text: String { hasFailed ? "Auf deine letzte Frage kam keine Antwort. Woran es liegt, steht im Gespräch mit dem Assistenten." : "Deine Antwort ist da. Du findest sie im Gespräch mit dem Assistenten." }
 }
 
 extension CoachGespraech.Message {

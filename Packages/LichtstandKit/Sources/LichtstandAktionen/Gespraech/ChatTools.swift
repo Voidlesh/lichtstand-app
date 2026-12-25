@@ -19,7 +19,11 @@ struct OutgoingReply: Sendable, Equatable {
 @MainActor
 struct ChatTools {
     enum Shown: Sendable { case read(ReadActivity), change(UUID), chart(ChartRequest) }
-    struct Result: Sendable { let reply: JSONValue; let shown: Shown? }
+    struct Result: Sendable {
+        let reply: JSONValue, shown: Shown?
+        /// Nur, wenn sie wirklich ausgeführt ist.
+        var change: ChangeRecord?
+    }
 
     /// Der Wirt besitzt das Gespräch. Eine feste Referenz zurück hielte es bis zum Ende der App im Speicher.
     unowned let host: any ChatHost
@@ -69,14 +73,22 @@ struct ChatTools {
         Result(reply: OutgoingReply(ActionFailure.conflict(.both("Abgebrochen, bevor es ausgeführt wurde.")).reply, isError: true).block(for: call), shown: nil)
     }
 
+    private static func reply(_ record: ChangeRecord, _ call: ToolCall) -> JSONValue {
+        OutgoingReply(record.reply ?? ActionFailure.notSaved.reply, isError: record.reply == nil).block(for: call)
+    }
+
     private func change(_ call: ToolCall, _ asksFirst: Bool) async -> Result {
         // Wer abbricht, will nichts Weiteres eingetragen haben. Das Modell braucht trotzdem zu jedem Aufruf eine Antwort.
         guard !Task.isCancelled else { return Self.aborted(call) }
         if ["remember", "forget"].contains(call.name), !host.chatFacts.remembers { return Result(reply: OutgoingReply(ActionEngine.memoryIsOff.reply, isError: true).block(for: call), shown: nil) }
         switch await runner.run(call.name, call.input, from: .assistant, callID: Stable.id(host.chatID, call.id), asksFirst: asksFirst) {
-        case .done(let record), .waiting(let record): return Result(reply: OutgoingReply(record.reply ?? ActionFailure.notSaved.reply, isError: record.reply == nil).block(for: call), shown: .change(record.id))
-        case .failed(let text, .refused(let reply, _)): return Result(reply: OutgoingReply(reply).block(for: call), shown: .read(ReadActivity(refused: call, text)))
-        case .failed(_, let failure): return Result(reply: OutgoingReply(failure.reply, isError: true).block(for: call), shown: nil)
+        case .done(let record): return Result(reply: Self.reply(record, call), shown: .change(record.id), change: record)
+        case .waiting(let record): return Result(reply: Self.reply(record, call), shown: .change(record.id))
+        case .failed(let text, .refused(let reply, _)): return Result(reply: OutgoingReply(reply).block(for: call), shown: .read(ReadActivity(refused: call, "Nicht gemerkt", text)))
+        case .failed(let text, let failure):
+            // Was am fremden Text scheitert, soll die Person sehen, auch wenn das Modell es verschweigt.
+            let isBlocked = asksFirst && failure == ActionEngine.blocked(call.name)
+            return Result(reply: OutgoingReply(failure.reply, isError: true).block(for: call), shown: isBlocked ? .read(ReadActivity(refused: call, "Nicht ausgeführt", text)) : nil)
         case .changedSince: return Result(reply: OutgoingReply(ActionFailure.notSaved.reply, isError: true).block(for: call), shown: nil)
         }
     }
@@ -97,9 +109,9 @@ extension ReadActivity {
         self.init(actionID: call.name, title: title, lines: [Line(title: nil, text: failure.userText)], isFailed: true)
     }
 
-    /// Die Person soll sehen, dass etwas nicht gemerkt wurde, auch wenn das Modell es verschweigt.
-    init(refused call: ToolCall, _ reason: String) {
-        self.init(actionID: call.name, title: "Nicht gemerkt", lines: [Line(title: nil, text: reason)], isFailed: true)
+    /// Die Person soll sehen, dass etwas nicht ging, auch wenn das Modell es verschweigt.
+    init(refused call: ToolCall, _ title: String, _ reason: String) {
+        self.init(actionID: call.name, title: title, lines: [Line(title: nil, text: reason)], isFailed: true)
     }
 
     private static func subject(_ call: ToolCall) -> String {

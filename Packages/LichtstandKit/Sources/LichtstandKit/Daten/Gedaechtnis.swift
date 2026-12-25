@@ -10,6 +10,8 @@ public struct Memory: Codable, Sendable, Identifiable, Equatable {
     public init(number: Int, text: String, date: Date, isOwn: Bool) { self.number = number; self.text = text; self.date = date; self.isOwn = isOwn }
     public var id: Int { number }
     public var code: String { "m\(number)" }
+    /// In einem Satz der App, ohne den eigenen Schlusspunkt: „Ich trainiere morgens“ gemerkt.
+    public var quoted: String { "„\(text.hasSuffix(".") && !text.hasSuffix("..") ? String(text.dropLast()) : text)“" }
 
     /// `longest` zählt Codepunkte wie das Schema der Aktion.
     public static let most = 50, longest = 200, mostAtOnce = 10
@@ -24,13 +26,19 @@ public struct Memory: Codable, Sendable, Identifiable, Equatable {
             case .tooLong: "Höchstens \(Memory.longest) Zeichen je Zeile."
             case .full: "Mehr als \(Memory.most) Zeilen merke ich mir nicht. Lösche zuerst eine."
             case .known: "Das merke ich mir schon."
-            case .hidden: "Zu Zyklus, Blutwerten, Blutzucker, Blutdruck und Wecker merke ich mir nichts. Das bleibt in Lichtstand."
+            case .hidden: "Zu Zyklus, Blutwerten, Blutzucker, Blutdruck und Wecker merke ich mir nichts. Diese Zeile wird nicht gespeichert."
             }
         }
     }
 
     /// Eine Zeile ohne Umbrüche und doppelte Leerzeichen.
     public static func tidied(_ text: String) -> String { text.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+}
+
+public extension [Memory] {
+    /// Ob eine dieser Zeilen nicht mehr genau so unter `allowed` steht.
+    func isOutdated(by allowed: [Memory]) -> Bool { contains { old in !allowed.contains { $0.number == old.number && $0.text == old.text } } }
+    mutating func add(_ new: [Memory]) { for one in new where !contains(where: { $0.number == one.number && $0.text == one.text }) { append(one) } }
 }
 
 /// Das ganze Gedächtnis. `last` ist die höchste je vergebene Nummer und wird auch beim Löschen nie kleiner: Sonst träfe „vergiss m7“
@@ -71,6 +79,8 @@ public struct MemoryBook: Codable, Sendable, Equatable {
         if let memory { lines.append(memory); lines.sort { $0.number < $1.number } }
         last = max(last, number)
     }
+    /// Vergibt keine Nummer bis hierher mehr.
+    mutating func reserve(upTo number: Int) { last = Swift.max(last, number) }
     public subscript(number: Int) -> Memory? { lines.first { $0.number == number } }
 
     /// Was hinausgehen darf. Bei jeder Ausgabe neu gefragt: Eine ältere Zeile kann vor einer strengeren Wortliste entstanden sein.

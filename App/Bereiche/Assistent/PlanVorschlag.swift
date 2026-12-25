@@ -29,6 +29,7 @@ struct PlanVorschlag: View {
             if let note = record.note { hint(note) }
             if let review { VStack(alignment: .leading, spacing: 0) { ForEach(review.changes) { row($0, isOn: !left.contains($0.id)) } } }
             if let memory {
+                Text(memory.rows.count > 1 ? "Noch nichts gemerkt. Tippe an, was ich weglassen soll." : "Noch nichts gemerkt.").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
                 VStack(alignment: .leading, spacing: 0) { ForEach(memory.rows) { row in memoryRow(row, isOn: !left.contains(row.id)) } }
             }
             switch preview {
@@ -84,8 +85,7 @@ struct PlanVorschlag: View {
         let isBlocked = change.issue?.isUserConflict == true
         return Button { if skipped.remove(change.id) == nil { skipped.insert(change.id) } } label: {
             HStack(alignment: .top, spacing: Theme.Space.m) {
-                Image(systemName: isOn ? "checkmark.circle.fill" : isBlocked ? "minus.circle" : "circle").font(.title3)
-                    .foregroundStyle(isOn ? Theme.accent : Theme.textFaint)
+                choice(isOn: isOn, isBlocked: isBlocked)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(change.shown.tidyUnits.replacingOccurrences(of: " →", with: "\u{00A0}→").replacingOccurrences(of: "Woche ", with: "Woche\u{00A0}")).accessibilityLabel(change.shown).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     if isBlocked { Text("Inzwischen von dir geändert. Deine Fassung bleibt.").font(.footnote.weight(.medium)).foregroundStyle(Theme.attention) }
@@ -99,9 +99,14 @@ struct PlanVorschlag: View {
         .accessibilityAddTraits(isOn ? .isSelected : []).accessibilityHint(isBlocked ? "" : "Doppeltippen zum An- oder Abwählen")
     }
 
+    /// Nur umrandet: Ein voller grüner Haken heißt überall „erledigt“, und hier ist noch nichts geschehen.
+    private func choice(isOn: Bool, isBlocked: Bool) -> some View {
+        Image(systemName: isOn ? "checkmark.circle" : isBlocked ? "minus.circle" : "circle").font(.title3).foregroundStyle(isOn ? Theme.text : Theme.textFaint)
+    }
+
     private func memoryTitle(_ review: MemoryReview, _ left: Set<Int>) -> String {
         let count = review.rows.filter { !left.contains($0.id) }.count
-        return count == 0 ? "Übernehmen" : count == 1 ? "1 Eintrag übernehmen" : "\(count) Einträge übernehmen"
+        return count == 0 ? "Übernehmen" : count == 1 ? "1 Zeile übernehmen" : "\(count) Zeilen übernehmen"
     }
 
     /// Was nicht geht, steht mit seinem Grund da und lässt sich nicht anhaken.
@@ -109,7 +114,7 @@ struct PlanVorschlag: View {
         let problem = row.problem
         return Button { if skipped.remove(row.id) == nil { skipped.insert(row.id) } } label: {
             HStack(alignment: .top, spacing: Theme.Space.m) {
-                Image(systemName: isOn ? "checkmark.circle.fill" : problem != nil ? "minus.circle" : "circle").font(.title3).foregroundStyle(isOn ? Theme.accent : Theme.textFaint)
+                choice(isOn: isOn, isBlocked: problem != nil)
                 VStack(alignment: .leading, spacing: 2) {
                     if !row.text.isEmpty { Text(row.text).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
                     if let problem { Text(problem.text).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }

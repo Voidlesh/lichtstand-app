@@ -86,7 +86,7 @@ public struct EditContext: Sendable {
     var customExercises: [Exercise] = [], ownFoods: [Food] = []
     var changes: [ChangeRecord] = []
     var usesMemory = true
-    /// Die Frage enthält fremden Text. Der könnte versuchen, sich selbst ins Gedächtnis zu schreiben.
+    /// Im Gespräch steht fremder Text. Der könnte versuchen, selbst etwas zu ändern.
     var asksFirst = false
     /// Wann trainiert wurde, aufgezeichnet oder nachgetragen. Mehr als „da war schon etwas“ erfährt niemand.
     var recorded: [DateInterval] = []

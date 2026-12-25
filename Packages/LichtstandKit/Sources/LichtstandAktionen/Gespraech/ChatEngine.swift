@@ -56,8 +56,8 @@ public struct ChatReply: Sendable, Equatable {
 
 public extension ChangeRecord {
     /// Erst nach dem Antippen von „Übernehmen“ oder „Eintragen“ wirksam.
-    /// `remember` nur, wenn es mehrere Einträge waren.
-    var isProposal: Bool { ["log_meal", "create_plan", "change_plan", "set_plan_status"].contains(actionID) || actionID == "remember" && reply?["state"] == "shown_to_user" }
+    /// Alle anderen nur, wenn die App sie vorgelegt hat, zum Beispiel mehrere Zeilen fürs Gedächtnis.
+    var isProposal: Bool { ["log_meal", "create_plan", "change_plan", "set_plan_status"].contains(actionID) || reply?["state"] == "shown_to_user" }
 }
 
 public extension ChatReply {
@@ -105,14 +105,17 @@ public final class ChatEngine {
     /// Die Person hat einen Vorschlag übernommen, verworfen oder zurückgenommen. Das Modell erfährt es mit der nächsten Frage.
     public func note(_ hint: AppHint?) { if let hint, !log.wire.isEmpty { log.note(hint) } }
 
-    public func ask(_ question: OutgoingText, model: AssistantModel, onChange: (ChatReply) -> Void) async -> ChatReply {
+    /// `id`: Kennung der Frage im Gespräch. Damit weiß ein Neustart, zu welcher Frage offene Ergebnisse gehören.
+    public func ask(_ question: OutgoingText, id: UUID? = nil, model: AssistantModel, onChange: (ChatReply) -> Void) async -> ChatReply {
         settled = []; rounds = 0
-        return await answer(model, onChange) { log.ask(question, facts: host.chatFacts, in: $0) }
+        return await answer(model, onChange) { log.ask(question, id: id, facts: host.chatFacts, in: $0) }
     }
 
     /// Setzt die offene Frage dort fort, wo es nicht weiterging. Schon Eingetragenes läuft kein zweites Mal.
-    public func retry(model: AssistantModel, onChange: (ChatReply) -> Void) async -> ChatReply {
-        await answer(model, onChange) { log.renew(facts: host.chatFacts, in: $0) }
+    /// `shown`: nach einem Neustart, was davon schon im Gespräch steht.
+    public func retry(model: AssistantModel, after shown: [ChatReply.Part]? = nil, onChange: (ChatReply) -> Void) async -> ChatReply {
+        if let shown { settled = shown }
+        return await answer(model, onChange) { log.renew(facts: host.chatFacts, in: $0) }
     }
 
     /// Erst die Werte von jetzt, dann die Anfrage. Ohne Werte geht nichts hinaus: Claude hielte alles für nicht eingetragen.
@@ -129,15 +132,16 @@ public final class ChatEngine {
     }
 
     private func run(_ model: AssistantModel, _ onChange: (ChatReply) -> Void) async -> ChatReply {
-        var reply = ChatReply(parts: settled), mayRevise = true, mayRepeat = true
+        var reply = ChatReply(parts: settled), mayRevise = true, mayRepeat = true, gone: [Memory] = []
         func finish(_ state: ChatReply.State) -> ChatReply {
-            if state == .done { log.finish() }
             reply.state = state; onChange(reply); return reply
         }
         func fail(_ code: ServerProblem.Code) -> ChatReply { finish(.failed(ServerProblem(code), isTorn: false)) }
         onChange(reply)
 
         while true {
+            // Die letzte Sperre direkt vor dem Senden: Gelöschtes oder Geändertes steht noch im Verlauf, auch wenn es eben erst geschah.
+            guard !log.isOutdated(by: host.chatFacts.memories, except: gone) else { reply.parts = settled; return fail(.memoryChanged) }
             let answer: ServerAnswer
             do {
                 answer = try await listen(ServerCall.chat(log, model: model), &reply, onChange)
@@ -179,7 +183,9 @@ public final class ChatEngine {
                 rounds += 1
                 reply.state = .thinking; onChange(reply)
                 let results = await tools.run(answer.calls, asksFirst: log.asksFirst)
-                log.take(answer, results: results.map(\.reply))
+                let changes = results.compactMap(\.change)
+                log.take(answer, results: results.map(\.reply), remembered: changes.flatMap(\.newMemories))
+                gone += changes.flatMap(\.goneMemories)
                 for result in results {
                     switch result.shown { case .read(let activity): reply.parts.append(.read(activity)); case .change(let id): reply.parts.append(.change(id)); case .chart(let chart): reply.parts.append(.chart(chart)); case nil: break }
                 }

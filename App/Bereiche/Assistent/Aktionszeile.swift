@@ -22,8 +22,9 @@ struct Aktionszeile: View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
             Aktionssymbol(record: record)
             VStack(alignment: .leading, spacing: 2) {
-                Text.tidy(record.summary).font(.subheadline.weight(.semibold)).foregroundStyle(isPast ? Theme.textSoft : Theme.text)
+                Text.tidy(memory?.title ?? record.summary).font(.subheadline.weight(.semibold)).foregroundStyle(isPast ? Theme.textSoft : Theme.text)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
+                if let memory { Text(memory.text).font(.subheadline).foregroundStyle(isPast ? Theme.textSoft : Theme.text) }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Theme.Space.m) {
                         origin; Spacer(minLength: 0)
@@ -66,6 +67,16 @@ struct Aktionszeile: View {
     }
 
     private var remembered: [Memory] { record.edits.compactMap { if case .memory(nil, let memory) = $0 { memory } else { nil } } }
+
+    /// Eine einzelne Zeile fürs Gedächtnis ist bis zu 200 Zeichen lang. In der Überschrift stünde sie ganz fett da.
+    private var memory: (title: String, text: String)? {
+        guard record.edits.count == 1, case .memory(let before, let after) = record.edits[0] else { return nil }
+        switch record.actionID {
+        case "remember": return after.map { ("Gemerkt", $0.text) }
+        case "forget": return before.map { ("Vergessen", $0.text) }
+        default: return nil
+        }
+    }
 
     private var origin: some View {
         Text("\(record.authorName) · \(Format.time(record.date))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint)
@@ -182,7 +193,7 @@ extension ChangeRecord {
     /// Was aus einem Vorschlag geworden ist. Alles andere sagt es schon in seiner Zeile, etwa „300 ml Wasser eingetragen“.
     var doneText: String? {
         guard state == .applied, isProposal else { return nil }
-        // „2 Einträge gemerkt“ sagt es schon.
+        // „Gemerkt“ und „2 Zeilen gemerkt“ sagen es schon.
         if actionID == "remember" { return nil }
         if actionID == "log_meal" { return "Eingetragen" }
         let isDraft = edits.contains { if case .plan(nil, let plan?) = $0 { plan.status == .draft } else { false } }

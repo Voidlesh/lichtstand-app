@@ -143,7 +143,7 @@ struct AssistentView: View {
     /// Steht im Gespräch die ganze Zeit über dem Eingabefeld, damit niemand ein vertrauliches für ein normales hält.
     @ViewBuilder private var confidentialLine: some View {
         if let lifetime = talk.lifetime, !talk.messages.isEmpty {
-            Label { Text(hidesExtras ? "Vertraulich" : "Vertraulich, verschwindet nach \(lifetime.title) ohne Nutzung") } icon: { Image(systemName: "eye.slash.fill") }
+            Label { Text.tidy(hidesExtras ? "Vertraulich" : "Vertraulich, noch \(lifetime.title) ohne Nutzung") } icon: { Image(systemName: "eye.slash.fill") }
                 .font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
         }
     }
@@ -151,7 +151,9 @@ struct AssistentView: View {
     // MARK: Aufbau
 
     @ToolbarContentBuilder private var barItems: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } }
+        // Allein ganz links, wie auf jedem Blatt.
+        ToolbarItem(placement: .topBarLeading) { Button("Schließen", systemImage: "xmark") { dismiss() } }
+        ToolbarSpacer(.fixed, placement: .topBarLeading)
         ToolbarItem(placement: .topBarLeading) {
             Button { isTyping = false; showsTalks = true } label: { Image(systemName: "clock.arrow.circlepath").ungelesen(hasUnread) }
                 .accessibilityLabel(hasUnread ? "Gespräche, eine Antwort ist ungelesen" : "Gespräche")
@@ -221,7 +223,7 @@ struct AssistentView: View {
                         let isLast = message.id == talk.messages.last?.id
                         VStack(alignment: .leading, spacing: Theme.Space.xl) {
                             // Von einer gescheiterten Antwort ohne Inhalt bliebe nur eine Lücke vor der Fehlerkarte.
-                            if !message.isBlank { NachrichtZeile(message: message) { if let new = changed($0, heights[message.id]) { heights[message.id] = new } } }
+                            if !message.isBlank, !(isLast && message.isUnfinished && talk.failure != nil) { NachrichtZeile(message: message) { if let new = changed($0, heights[message.id]) { heights[message.id] = new } } }
                             if isLast, talk.failure == nil, !message.isEmergency, !message.suggestions.isEmpty {
                                 AssistentFragen(questions: message.suggestions) { talks.ask($0, model) }.padding(.horizontal, -Theme.Space.l)
                             }
@@ -309,10 +311,13 @@ struct AssistentView: View {
         }
     }
 
+    /// Sonst beginnt die nächste Frage ein neues Gespräch, und eine Anschlussfrage ginge dort ins Leere.
+    private var goesOn: Bool { talks.continuation(model) == .possible }
+
     private var input: some View {
         VStack(spacing: Theme.Space.m) {
             if showsStrip {
-                AssistentVorschlaege(following: talk.isAnswering ? [] : talk.followUps(model.data.changes), isDisabled: talk.isAnswering, ask: { talks.ask($0, model) }, follow: { talks.ask(following: $0, model) })
+                AssistentVorschlaege(following: talk.isAnswering || !goesOn ? [] : talk.followUps(model.data.changes), isDisabled: talk.isAnswering, ask: { talks.ask($0, model) }, follow: { talks.ask(following: $0, model) })
                     .accessibilityElement(children: .contain).accessibilityIdentifier("vorschlaege")
             }
             if talk.restartNote != nil || talk.carry != nil, !hidesExtras, !talk.isAnswering { restartLine }
@@ -371,6 +376,8 @@ private extension CoachGespraech.Message {
         guard calls.isEmpty, let reply, reply.parts.isEmpty, case .failed(_, false) = reply.state else { return false }
         return true
     }
+    /// Nach einem Neustart: Von dieser Antwort war noch nichts da.
+    var isUnfinished: Bool { role == .coach && state == .stopped && text.isEmpty && calls.isEmpty && change == nil && reply?.parts.isEmpty ?? true }
 }
 
 private struct Rollziel {
@@ -457,14 +464,14 @@ private struct VertraulichKopf: View {
             Image(systemName: "eye.slash.fill").font(.system(size: isSmall ? 24 : 34, weight: .semibold)).foregroundStyle(Theme.text)
                 .frame(width: isSmall ? 56 : 84, height: isSmall ? 56 : 84).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
             Text("Vertrauliches Gespräch").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            Text("Es verschwindet von selbst und steht in keinem Export. Gemerkt wird daraus nichts. Was der Assistent einträgt, bleibt unter „Änderungen“.").font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.tidy("Benutzt du es \(lifetime.wrappedValue.title) nicht, wird es gelöscht, spätestens beim nächsten Öffnen der App. Bis dahin steht es unter „Gespräche“, aber in keinem Export und in keiner Gerätesicherung. Gemerkt wird daraus nichts. Was der Assistent einträgt, bleibt unter „Änderungen“.").font(.footnote).foregroundStyle(Theme.textSoft)
             if model.coach == .claude { Text("Anthropic kann die Nachrichten bis zu 30 Tage speichern.").font(.footnote.weight(.medium)).foregroundStyle(Theme.text) }
             if !isSmall {
                 VStack(spacing: 0) {
                     MenueFeld(title: "Verschwindet nach", selection: lifetime, options: Conversation.Lifetime.allCases.map { ($0, $0.title) }).frame(minHeight: 44)
                     if model.coach == .claude, model.data.settings.usesMemory {
                         Divider().overlay(Theme.line)
-                        Toggle("Gedächtnis nutzen", isOn: $talk.usesMemory).toggleStyle(SchalterStil()).foregroundStyle(Theme.text).frame(minHeight: 44)
+                        Toggle("Gemerktes verwenden", isOn: $talk.usesMemory).toggleStyle(SchalterStil()).foregroundStyle(Theme.text).frame(minHeight: 44)
                     }
                 }
                 .padding(.vertical, Theme.Space.xs).glassCard().tint(Theme.accent)

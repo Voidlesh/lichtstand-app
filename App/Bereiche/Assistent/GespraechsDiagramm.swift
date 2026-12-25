@@ -19,7 +19,7 @@ struct GespraechsDiagramm: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(metric.name).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                Text(caption(series)).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
+                Text.tidy(caption(series)).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
             }
             .fixedSize(horizontal: false, vertical: true)
             if series.points.count < ChartMetric.fewestDays {
@@ -33,33 +33,43 @@ struct GespraechsDiagramm: View {
         touched.flatMap { touched in series.points.min { abs($0.date.timeIntervalSince(touched)) < abs($1.date.timeIntervalSince(touched)) } }
     }
 
-    /// Zeitraum und Durchschnitt, beim Antippen der gewählte Tag.
+    /// Zeitraum, beim Antippen der gewählte Tag. Den Durchschnitt nennt die Linie im Diagramm.
     private func caption(_ series: TrendSeries) -> String {
         if let point = selected(series) { return "\(KoerperText.date(point.day)): \(metric.text(point.value))" }
         let period = "\(KoerperText.shortDate(request.from)) bis \(KoerperText.shortDate(last))"
-        return series.mean.map { "\(period) · Ø \(metric.text($0))" } ?? period
+        return series.points.count < days ? "\(period) · Werte von \(series.points.count) der \(days) Tage" : period
     }
 
     /// Bis fünf Wochen jeder Tag, sonst das 7-Tage-Mittel mit blassen Tageswerten dahinter.
+    private var showsDays: Bool { days <= 35 }
+
+    private func tone(_ value: Double) -> Color { metric.ramp?.color(at: value / 100) ?? metric.color }
+
+    private struct Mark: Identifiable { let date: Date, value: Double, part: Int; var id: Date { date } }
+
+    /// Fehlt ein Tag, beginnt ein neuer Abschnitt: Eine durchgezogene Linie sähe aus wie gemessen. Das 7-Tage-Mittel trägt über sechs fehlende Tage.
+    private func marks(_ series: TrendSeries) -> [Mark] {
+        let reach = showsDays ? 1 : 7
+        var part = 0, before: DayKey?
+        return series.points.map { point in
+            if let before, point.day.days(since: before) > reach { part += 1 }
+            before = point.day
+            return Mark(date: point.date, value: showsDays ? point.value : point.average, part: part)
+        }
+    }
+
     private func chart(_ series: TrendSeries) -> some View {
-        let showsDays = days <= 35, noon: TimeInterval = 43_200
+        let noon: TimeInterval = 43_200
         let period: ClosedRange<Date> = request.from.start().addingTimeInterval(noon)...max(last, request.from.adding(1)).start().addingTimeInterval(noon)
         let low: Double = series.lowest?.value ?? 0, high: Double = series.highest?.value ?? 1
         let room: Double = max((high - low) * 0.12, metric.noticeableDifference)
         let bounds: ClosedRange<Double> = (low >= 0 ? max(0, low - room) : low - room)...(high + room)
+        let line = marks(series), touchedPoint = selected(series)
         return Chart {
-            ForEach(series.points) { point in
-                LineMark(x: .value("Tag", point.date), y: .value("Wert", showsDays ? point.value : point.average))
-                    .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round)).foregroundStyle(metric.color)
-            }
-            ForEach(series.points) { point in
-                PointMark(x: .value("Tag", point.date), y: .value("Wert", point.value)).symbolSize(showsDays ? 22 : 8).foregroundStyle(metric.color.opacity(showsDays ? 1 : 0.38))
-            }
-            if let mean = series.mean { RuleMark(y: .value("Durchschnitt", mean)).lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3])).foregroundStyle(Theme.textSoft) }
-            if let point = selected(series) {
-                RuleMark(x: .value("Auswahl", point.date)).lineStyle(StrokeStyle(lineWidth: 1)).foregroundStyle(Theme.textSoft)
-                PointMark(x: .value("Auswahl", point.date), y: .value("Wert", point.value)).symbolSize(70).foregroundStyle(Theme.text)
-            }
+            curve(line, series)
+            mean(series, isFaded: touchedPoint != nil)
+            if let end = line.last { ending(end) }
+            if let touchedPoint { selection(touchedPoint) }
         }
         .chartYScale(domain: bounds).chartXSelection(value: $touched).dateAxis(period)
         .chartYAxis {
@@ -68,13 +78,47 @@ struct GespraechsDiagramm: View {
                 AxisValueLabel { if let number = value.as(Double.self) { Text(metric.axisText(number)).foregroundStyle(Theme.textFaint) } }
             }
         }
-        .chartLegend(.hidden).sensoryFeedback(.selection, trigger: selected(series)?.day)
+        .chartLegend(.hidden).sensoryFeedback(.selection, trigger: touchedPoint?.day)
         .accessibilityLabel("Diagramm \(metric.name)").accessibilityValue(spoken(series))
+    }
+
+    // Dieselben Zeichen wie in `VerlaufView`: hohle Punkte, Durchschnitt mit Kapsel, letzter Wert hervorgehoben.
+
+    @ChartContentBuilder private func curve(_ line: [Mark], _ series: TrendSeries) -> some ChartContent {
+        if !showsDays { ForEach(series.points) { point in PointMark(x: .value("Tag", point.date), y: .value("Wert", point.value)).symbolSize(8).foregroundStyle(tone(point.value).opacity(0.38)) } }
+        let low: Double = line.map(\.value).min() ?? 0, high: Double = line.map(\.value).max() ?? 0
+        let gradient = LinearGradient(colors: [tone(low), tone((low + high) / 2), tone(high)], startPoint: .bottom, endPoint: .top)
+        ForEach(line) { mark in
+            LineMark(x: .value("Tag", mark.date), y: .value("Wert", mark.value), series: .value("Abschnitt", mark.part))
+                .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round)).foregroundStyle(gradient)
+        }
+        if showsDays { ForEach(line) { mark in PointMark(x: .value("Tag", mark.date), y: .value("Wert", mark.value)).symbol { HohlerPunkt(color: tone(mark.value)) } } }
+    }
+
+    @ChartContentBuilder private func mean(_ series: TrendSeries, isFaded: Bool) -> some ChartContent {
+        if let mean = series.mean {
+            RuleMark(y: .value("Durchschnitt", mean)).lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3])).foregroundStyle(tone(mean))
+                .annotation(position: .overlay, alignment: .center) {
+                    Text("Ø \(metric.text(mean))").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.onAccent)
+                        .padding(.horizontal, 9).padding(.vertical, 2).background(tone(mean), in: .capsule).fixedSize().opacity(isFaded ? 0.35 : 1)
+                }
+        }
+    }
+
+    @ChartContentBuilder private func ending(_ mark: Mark) -> some ChartContent {
+        PointMark(x: .value("Tag", mark.date), y: .value("Letzter Wert", mark.value)).symbolSize(110).foregroundStyle(Theme.text)
+        PointMark(x: .value("Tag", mark.date), y: .value("Letzter Wert", mark.value)).symbolSize(54).foregroundStyle(tone(mark.value))
+    }
+
+    @ChartContentBuilder private func selection(_ point: TrendPoint) -> some ChartContent {
+        RuleMark(x: .value("Auswahl", point.date)).lineStyle(StrokeStyle(lineWidth: 1)).foregroundStyle(Theme.textSoft)
+        PointMark(x: .value("Auswahl", point.date), y: .value("Wert", point.value)).symbolSize(70).foregroundStyle(Theme.text)
     }
 
     private func spoken(_ series: TrendSeries) -> String {
         guard let low = series.lowest, let high = series.highest, let mean = series.mean else { return "" }
-        return "Im Schnitt \(metric.text(mean)). Niedrigster Wert \(metric.text(low.value)) am \(KoerperText.date(low.day)), höchster \(metric.text(high.value)) am \(KoerperText.date(high.day))."
+        let gaps = series.points.count < days ? "Werte von \(series.points.count) der \(days) Tage. " : ""
+        return gaps + "Im Schnitt \(metric.text(mean)). Niedrigster Wert \(metric.text(low.value)) am \(KoerperText.date(low.day)), höchster \(metric.text(high.value)) am \(KoerperText.date(high.day))."
     }
 }
 

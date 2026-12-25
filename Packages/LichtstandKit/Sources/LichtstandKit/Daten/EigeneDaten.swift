@@ -45,6 +45,18 @@ public extension UserCollections {
         get { ConversationBook(kept: conversations, confidential: confidential) }
         set { conversations = newValue.kept; confidential = newValue.confidential }
     }
+
+    /// Gemerktes, das gerade hinausdarf.
+    var sharedMemories: [Memory] { settings.usesMemory ? memories.shareable : [] }
+
+    /// Nach dem Lesen aller Dateien. War das Gedächtnis beschädigt, kennen alte Gespräche und Änderungen noch Nummern daraus. „Vergiss m2“ träfe sonst
+    /// eine andere Zeile.
+    mutating func settle() {
+        confidential.dropUnreadable()
+        let known = (conversations.all + confidential.all).flatMap { $0.chat?.memories ?? [] }.map(\.number)
+            + changes.flatMap(\.edits).compactMap { if case .memory(let before, let after) = $0 { (after ?? before)?.number } else { nil } }
+        memories.reserve(upTo: known.max() ?? 0)
+    }
 }
 
 /// Getränk oder Gewicht, das nur in der App liegt. Sobald Apple Health es annimmt, zieht es dorthin um.
@@ -171,6 +183,22 @@ public struct UserData: Sendable {
     public mutating func keep(_ value: LocalValue) { if !own.localValues.contains(where: { $0.id == value.id }) { own.localValues.append(value) } }
     /// Einziger Weg, den echten Wecker auch im Demo-Modus nachzuziehen.
     public mutating func adopt(_ alarm: WakeAlarm) { own.wakeAlarm = alarm }
+    /// Entfernt abgelaufene vertrauliche Gespräche, auch die eigenen, während die Beispieldaten zu sehen sind. `answering`: Dort läuft noch eine Antwort, das zählt
+    /// als Nutzung. Liefert, ob sich etwas geändert hat.
+    @discardableResult
+    public mutating func prune(at now: Date, answering: Set<UUID> = []) -> Bool {
+        func cleared(_ old: ConversationBook) -> ConversationBook? {
+            guard old.confidential.all.contains(where: { $0.isExpired(at: now) }) else { return nil }
+            var talks = old
+            for id in answering { talks.change(id) { $0.touch(now) } }
+            talks.prune(at: now)
+            return talks
+        }
+        var isGone = false
+        if let talks = cleared(own.talks) { own.talks = talks; isGone = true }
+        if let old = sample?.talks, let talks = cleared(old) { sample?.talks = talks; isGone = true }
+        return isGone
+    }
     /// Der Wert steht jetzt in Apple Health.
     public mutating func handedOver(_ id: UUID) { own.localValues.removeAll { $0.id == id } }
     /// Nur, wenn sich der Eintrag inzwischen nicht geändert hat.

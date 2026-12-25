@@ -263,7 +263,7 @@ public struct EmptyNote: View {
     public var body: some View {
         VStack(spacing: Theme.Space.s) {
             Image(systemName: symbol).font(.system(size: 20)).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
-            Text(title).font(.headline).foregroundStyle(Theme.text)
+            Text(title).font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Text(text).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             if let actionTitle, let action { Button(actionTitle, action: action).buttonStyle(.glass).controlSize(.large).padding(.top, Theme.Space.xs) }
         }.frame(maxWidth: .infinity).glassCard(padding: Theme.Space.xl)

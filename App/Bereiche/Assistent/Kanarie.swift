@@ -179,7 +179,7 @@ struct KanarienView: View {
     private func reloaded(_ talk: CoachGespraech) throws -> CoachGespraech {
         var stored = Conversation(at: model.clock, usesMemory: true, provider: .claude, isThorough: false, persona: .calm, sharing: "")
         stored.items = talk.messages.map(\.item)
-        return CoachGespraech(try JSONDecoder().decode(Conversation.self, from: JSONEncoder().encode(stored)))
+        return CoachGespraech(try JSONDecoder().decode(Conversation.self, from: JSONEncoder().encode(stored)), isDemo: model.data.settings.demoMode)
     }
 
     /// Ein echtes Gespräch: alle Fragen an den festen Coach, danach mit Claude die, die das iPhone nicht verlassen dürfen.

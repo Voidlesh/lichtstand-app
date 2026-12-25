@@ -18,15 +18,34 @@ public struct ReadActivity: Codable, Sendable, Equatable, Identifiable {
 /// Ein Stück einer Antwort. Text und Aktionen wechseln sich ab.
 public enum ReplyPart: Codable, Sendable, Equatable { case text(String), read(ReadActivity), change(UUID), chart(ChartRequest) }
 
+/// Liest einen Wert, wenn es geht. Ein unbekannter Eintrag in einer Liste kostet so nicht die ganze Liste.
+struct Lenient<Value: Decodable>: Decodable {
+    let value: Value?
+    init(from decoder: Decoder) throws { value = try? Value(from: decoder) }
+}
+private extension KeyedDecodingContainer {
+    func lenient<Value: Decodable>(_ key: Key) -> Value? { (try? decodeIfPresent(Value.self, forKey: key)) ?? nil }
+}
+
 /// Der Verlauf für das Modell, wie er einen Neustart übersteht: ohne Bilder und ohne die Frage, auf die noch keine Antwort da ist.
 public struct ChatRecord: Codable, Sendable, Equatable {
     public var wire: [JSONValue], revision: String?
     /// Ergebnisse von Aktionen, die das Modell noch nicht gesehen hat, und was die Person seitdem mit Vorschlägen gemacht hat.
     public var open: [JSONValue], hints: [String]
-    /// Eine Frage mit fremdem Text ist noch nicht zu Ende beantwortet.
+    /// Im Verlauf steht Text aus einer anderen KI. Gilt bis zum Ende des Gesprächs.
     public var asksFirst: Bool
-    public init(wire: [JSONValue] = [], revision: String? = nil, open: [JSONValue] = [], hints: [String] = [], asksFirst: Bool = false) {
-        self.wire = wire; self.revision = revision; self.open = open; self.hints = hints; self.asksFirst = asksFirst
+    /// Gemerktes, das im Verlauf steht. Gibt es eine Zeile so nicht mehr, geht der Verlauf nie wieder hinaus.
+    public var memories: [Memory]
+    /// Die Frage, zu der `open` gehört. Ihre Antwort war noch nicht fertig.
+    public var midway: UUID?
+    public init(wire: [JSONValue] = [], revision: String? = nil, open: [JSONValue] = [], hints: [String] = [], asksFirst: Bool = false, memories: [Memory] = [], midway: UUID? = nil) {
+        self.wire = wire; self.revision = revision; self.open = open; self.hints = hints; self.asksFirst = asksFirst; self.memories = memories; self.midway = midway
+    }
+    /// Ohne den Verlauf selbst ist nichts zu retten, und fehlt eine Schutzangabe, gilt das Strengere.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        wire = try c.decode([JSONValue].self, forKey: .wire); asksFirst = try c.decode(Bool.self, forKey: .asksFirst); memories = try c.decode([Memory].self, forKey: .memories)
+        revision = c.lenient(.revision); open = c.lenient(.open) ?? []; hints = c.lenient(.hints) ?? []; midway = c.lenient(.midway)
     }
     var weight: Int { (wire + open).reduce(0) { $0 + $1.weight } }
 }
@@ -71,18 +90,28 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
         /// Abgebrochen, oder die App wurde beendet, bevor die Antwort fertig war.
         public var isCut = false
         public init(id: UUID = UUID(), isQuestion: Bool, text: String) { self.id = id; self.isQuestion = isQuestion; self.text = text }
+        /// Was eine andere Fassung nicht kennt, fehlt nur. Ob eine Frage hinausdarf und fremd ist, muss dastehen.
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decode(UUID.self, forKey: .id); isQuestion = try c.decode(Bool.self, forKey: .isQuestion); text = c.lenient(.text) ?? ""
+            staysHere = c.lenient(.staysHere) ?? true; isForeign = c.lenient(.isForeign) ?? true
+            parts = (c.lenient(.parts) as [Lenient<ReplyPart>]?)?.compactMap(\.value)
+            note = c.lenient(.note); calls = c.lenient(.calls) ?? []; reason = c.lenient(.reason); change = c.lenient(.change)
+            isOwn = c.lenient(.isOwn) ?? false; isEmergency = c.lenient(.isEmergency) ?? false; isCut = c.lenient(.isCut) ?? false
+        }
 
         fileprivate var searched: String { ([text] + (parts ?? []).compactMap { if case .text(let text) = $0 { text } else { nil } }).joined(separator: "\n") }
     }
 
     /// Ob es weitergehen kann. Sonst lässt es sich nur lesen, und die nächste Frage beginnt ein neues.
     public enum Continuation: Sendable, Equatable {
-        case possible, otherProvider, otherSharing, otherDay, tooOld
+        case possible, otherProvider, otherSharing, otherMemory, otherDay, tooOld
         public var text: String? {
             switch self {
             case .possible: nil
             case .otherProvider: "Hier hat ein anderer Assistent geantwortet als der, den du jetzt gewählt hast. Deine nächste Frage beginnt ein neues Gespräch."
             case .otherSharing: "Seit diesem Gespräch hast du geändert, welche Einträge der Assistent kennen darf. Deine nächste Frage beginnt ein neues Gespräch."
+            case .otherMemory: "Dieses Gespräch kennt Gemerktes, das du inzwischen gelöscht, geändert oder ausgeschaltet hast. Deshalb geht davon nichts mehr an Claude. Deine nächste Frage beginnt ein neues Gespräch."
             case .otherDay: "Dieses Gespräch gehört zu einem anderen Tag. Deine nächste Frage beginnt ein neues Gespräch."
             case .tooOld: "Dieses Gespräch ist zu alt zum Weiterführen, lesen kannst du es weiter. Deine nächste Frage beginnt ein neues Gespräch."
             }
@@ -113,6 +142,19 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
         self.provider = provider; self.isThorough = isThorough; self.persona = persona; self.sharing = sharing
     }
 
+    /// Ein Feld, das eine andere Fassung nicht kennt oder anders schreibt, kostet nie das ganze Gespräch. Ohne die Frist eines vertraulichen
+    /// liefe es nie ab, deshalb muss sie lesbar sein.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id); created = try c.decode(Date.self, forKey: .created); lifetime = try c.decodeIfPresent(Lifetime.self, forKey: .lifetime)
+        title = c.lenient(.title) ?? ""; origin = c.lenient(.origin) ?? .chat; updated = c.lenient(.updated) ?? created; used = c.lenient(.used) ?? created
+        isPinned = c.lenient(.isPinned) ?? false; isUnread = c.lenient(.isUnread) ?? false; usesMemory = c.lenient(.usesMemory) ?? false
+        let known: AppSettings.CoachProvider? = c.lenient(.provider)
+        provider = known ?? .rules; isThorough = c.lenient(.isThorough) ?? false; persona = c.lenient(.persona) ?? .calm; sharing = c.lenient(.sharing) ?? ""
+        items = (try c.decode([Lenient<Item>].self, forKey: .items)).compactMap(\.value)
+        chat = known == nil ? nil : c.lenient(.chat)
+    }
+
     public var isConfidential: Bool { lifetime != nil }
     public var expires: Date? { lifetime.map { used.addingTimeInterval($0.seconds) } }
     public func isExpired(at now: Date) -> Bool { expires.map { $0 <= now } ?? false }
@@ -135,13 +177,17 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
         return (word.count > longestTitle / 2 ? word : cut).trimmingCharacters(in: .whitespaces) + "…"
     }
 
-    public func continuation(provider: AppSettings.CoachProvider, sharing: String, now: Date, calendar: Calendar = .current) -> Continuation {
+    /// `memories`: was gerade hinausdarf, leer bei ausgeschaltetem Gedächtnis.
+    public func continuation(provider: AppSettings.CoachProvider, sharing: String, memories: [Memory], now: Date, calendar: Calendar = .current) -> Continuation {
         guard provider == self.provider else { return .otherProvider }
         switch provider {
         case .rules: return .possible      // Der feste Coach schaut nie zurück.
         case .onDevice where !calendar.isDate(updated, inSameDayAs: now): return .otherDay
         case .onDevice: return sharing == self.sharing ? .possible : .otherSharing
-        case .claude: return sharing != self.sharing ? .otherSharing : chat == nil ? .tooOld : .possible
+        case .claude:
+            guard sharing == self.sharing else { return .otherSharing }
+            guard let chat else { return .tooOld }
+            return chat.memories.isOutdated(by: usesMemory ? memories : []) ? .otherMemory : .possible
         }
     }
 }
@@ -150,9 +196,25 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
 public struct ConversationList: Codable, Sendable, Equatable {
     public private(set) var all: [Conversation] = [] { didSet { stamp = UUID() } }
     public private(set) var stamp = UUID()
+    /// Gespräche, die sich nicht lesen lassen, im Wortlaut. Sie gehen beim Sichern unverändert zurück in die Datei, eine neuere Fassung kennt sie vielleicht.
+    private(set) var unreadable: [JSONValue] = []
     public init() {}
-    public init(from decoder: Decoder) throws { all = try decoder.singleValueContainer().decode([Conversation].self) }
-    public func encode(to encoder: Encoder) throws { var container = encoder.singleValueContainer(); try container.encode(all) }
+    public init(from decoder: Decoder) throws {
+        for entry in try decoder.singleValueContainer().decode([Entry].self) { if let one = entry.conversation { all.append(one) } else { unreadable.append(entry.raw) } }
+    }
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.unkeyedContainer()
+        for one in all { try container.encode(one) }
+        for raw in unreadable { try container.encode(raw) }
+    }
+    private struct Entry: Decodable {
+        let conversation: Conversation?, raw: JSONValue
+        init(from decoder: Decoder) throws {
+            if let one = try? Conversation(from: decoder) { conversation = one; raw = .null } else { conversation = nil; raw = try JSONValue(from: decoder) }
+        }
+    }
+    /// Für vertrauliche: Was unlesbar ist, liefe nie ab.
+    mutating func dropUnreadable() { if !unreadable.isEmpty { unreadable = []; stamp = UUID() } }
     public static func == (a: Self, b: Self) -> Bool { a.all == b.all }
 
     /// Mehr Gespräche bleiben nicht, und für so viele Bytes lassen sie sich weiterführen. Lesen kann man auch die übrigen.
@@ -240,6 +302,23 @@ public struct ConversationSearch: Sendable {
     public func find(_ typed: String, _ filter: Filter = .all) -> [Conversation] {
         let words = Self.folded(typed).split(whereSeparator: \.isWhitespace).map(String.init)
         return rows.filter { row in filter.holds(row.conversation) && words.allSatisfy { row.text.contains($0) } }.map(\.conversation)
+    }
+
+    /// Die Fundstelle, wenn eins der Wörter nicht schon im Titel steht: „… ein Brötchen mit Honig reicht.“
+    public func excerpt(_ conversation: Conversation, _ typed: String) -> String? {
+        let title = Self.folded(conversation.shownTitle)
+        guard let word = typed.split(whereSeparator: \.isWhitespace).map(String.init).first(where: { !title.contains(Self.folded($0)) }) else { return nil }
+        for item in conversation.items {
+            let text = Memory.tidied(item.searched.replacingOccurrences(of: "**", with: ""))
+            guard let place = text.range(of: word, options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "de_DE")) else { continue }
+            // Höchstens 30 Zeichen davor und 60 danach, beides an einer Wortgrenze.
+            let from = text.index(place.lowerBound, offsetBy: -30, limitedBy: text.startIndex) ?? text.startIndex
+            let to = text.index(place.upperBound, offsetBy: 60, limitedBy: text.endIndex) ?? text.endIndex
+            let start = from == text.startIndex ? from : text[from..<place.lowerBound].firstIndex(of: " ").map { text.index(after: $0) } ?? place.lowerBound
+            let end = to == text.endIndex ? to : text[place.upperBound..<to].lastIndex(of: " ") ?? to
+            return (start == text.startIndex ? "" : "… ") + String(text[start..<end]) + (end == text.endIndex ? "" : " …")
+        }
+        return nil
     }
 
     private static func folded(_ text: String) -> String {

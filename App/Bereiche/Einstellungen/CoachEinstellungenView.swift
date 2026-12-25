@@ -66,9 +66,9 @@ struct CoachEinstellungenView: View {
             }
             MenueFeld(title: "Vertrauliche verschwinden nach", selection: setting(\.confidentialLifetime), options: Conversation.Lifetime.allCases.map { ($0, $0.title) })
             if model.coach == .claude, model.data.settings.usesMemory {
-                Toggle("Gedächtnis auch in vertraulichen", isOn: setting(\.confidentialUsesMemory)).foregroundStyle(Theme.text)
+                Toggle("Gemerktes in vertraulichen verwenden", isOn: setting(\.confidentialUsesMemory)).foregroundStyle(Theme.text)
             }
-        } header: { Text("Gespräche") } footer: { Text("Ein vertrauliches Gespräch schaltest du vor der ersten Frage oben rechts ein. Es verschwindet, wenn du es so lange nicht benutzt.") }
+        } header: { Text("Gespräche") } footer: { Text("Ein vertrauliches Gespräch schaltest du vor der ersten Frage oben rechts ein. Benutzt du es so lange nicht, wird es gelöscht, spätestens beim nächsten Öffnen der App.") }
         .listRowBackground(Theme.card)
     }
 

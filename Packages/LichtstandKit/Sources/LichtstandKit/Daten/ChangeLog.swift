@@ -80,7 +80,11 @@ public struct ChangeRecord: Codable, Sendable, Identifiable, Equatable {
 public extension [ChangeRecord] {
     /// Wartende Zeilen verfallen nach 7 Tagen, alte fallen weg. Offene bleiben immer.
     mutating func tidy(now: Date) {
-        for i in indices where self[i].state == .waiting && self[i].isOlder(than: ChangeRecord.waitingDays, at: now) { self[i].state = .expired }
+        for i in indices where self[i].state == .waiting && self[i].isOlder(than: ChangeRecord.waitingDays, at: now) {
+            self[i].state = .expired; self[i].arguments = nil
+            // Was niemand übernommen hat, soll auch hier nicht stehen bleiben.
+            if self[i].actionID == "remember" { self[i].summary = "Vorschlag für das Gedächtnis" }
+        }
         let kept = filter { $0.isOpen || !$0.isOlder(than: ChangeRecord.keptDays, at: now) }.sorted { $0.date > $1.date }
         var closed = 0
         self = kept.filter { row in
@@ -96,6 +100,15 @@ public extension [ChangeRecord] {
             guard left.count < self[i].edits.count else { continue }
             self[i].edits = left
             self[i].summary = left.isEmpty ? "Gemerktes, das du gelöscht hast" : "Gemerktes, zum Teil von dir gelöscht"
+        }
+    }
+    /// „Alles löschen“: auch, was der Assistent schon vergessen hat, was zurückgenommen wurde und was noch als Vorschlag wartet.
+    mutating func forgetAllMemories() {
+        for i in indices {
+            let isAboutMemory = ["remember", "forget"].contains(self[i].actionID) || self[i].edits.contains { if case .memory = $0 { true } else { false } }
+            guard isAboutMemory else { continue }
+            if self[i].isOpen { self[i].state = .declined }
+            self[i].edits = []; self[i].arguments = nil; self[i].reply = nil; self[i].note = nil; self[i].summary = "Gemerktes, das du gelöscht hast"
         }
     }
     mutating func put(_ record: ChangeRecord) {

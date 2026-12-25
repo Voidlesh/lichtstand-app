@@ -32,14 +32,24 @@ struct RootView: View {
                 Task { await model.refresh() }
             }
             .onChange(of: model.notice) { showNotice() }
+            .onChange(of: model.finishedAnswer) { showNotice() }
     }
 
     /// Zeigt den wartenden Hinweis, danach einen inzwischen dazugekommenen.
     private func showNotice() {
-        guard !isShowingNotice, let text = model.notice else { return }
-        isShowingNotice = HinweisFenster.show(text) {
-            isShowingNotice = false
-            if model.notice == text { model.notice = nil } else { showNotice() }
+        guard !isShowingNotice else { return }
+        if let text = model.notice {
+            isShowingNotice = HinweisFenster.show(text) {
+                isShowingNotice = false
+                if model.notice == text { model.notice = nil }
+                showNotice()
+            }
+        } else if let answer = model.finishedAnswer {
+            isShowingNotice = HinweisFenster.show(answer.text, open: { Gespraeche.shared.open(answer.id, model); router.ask() }) {
+                isShowingNotice = false
+                if model.finishedAnswer == answer { model.finishedAnswer = nil }
+                showNotice()
+            }
         }
     }
 

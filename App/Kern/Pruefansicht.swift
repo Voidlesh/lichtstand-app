@@ -14,7 +14,8 @@ enum Pruefansicht: String, CaseIterable {
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
     case aenderungen, aenderungenVoll, assistentAktion
     case coach, einrichtung
-    case gespraeche, gespraecheLeer, gedaechtnis, gedaechtnisLeer, persoenlichkeit
+    case gespraeche, gespraecheLeer, gespraecheVoll, gespraech, gespraechsprobe, gedaechtnis, gedaechtnisLeer, gedaechtnisAus, gedaechtnisVoll, persoenlichkeit, diagramme
+    case textLeer, textLang, textOhneClaude, textAus
     /// Schätzseite ohne und mit auffälligen Werten in jeder geschützten Datenart, zum Vergleich der gesendeten Anfrage.
     case schaetzungOhneWerte, schaetzungMitWerten
 
@@ -26,6 +27,9 @@ enum Pruefansicht: String, CaseIterable {
         return []
         #endif
     }()
+
+    /// Gedächtnis ausgeschaltet.
+    static let hasNoMemory = [.gedaechtnisAus, .textAus].contains(current)
 
     static let current: Pruefansicht? = {
         let args = arguments
@@ -95,6 +99,8 @@ enum Pruefansicht: String, CaseIterable {
         case .startEnde: StartView(step: .finish)
         case .eintrag: SchnellEintragSheet()
         case .assistent: AssistentView()
+        case .gespraech: GespraechBeispiel()
+        case .gespraechsprobe: Gespraechsprobe()
         case .assistentAktion: AssistentView().task(id: model.phase == .ready) { if model.phase == .ready { await Gespraeche.shared.current.showEntryWithNote(model) } }
         case .einstellungen: EinstellungenView()
         case .zyklusEintrag: ZyklusEintragBlatt(day: .today)
@@ -161,6 +167,12 @@ enum Pruefansicht: String, CaseIterable {
         case .aenderungen: AenderungenView()
         case .gespraeche: GespraecheBeispiel()
         case .gespraecheLeer: GespraecheView { _ in }
+        case .gespraecheVoll: GespraecheBeispiel(isNearlyFull: true)
+        case .gedaechtnisAus: GedaechtnisBeispiel()
+        case .gedaechtnisVoll: GedaechtnisBeispiel(isFull: true)
+        case .diagramme: DiagrammBeispiele()
+        case .textLeer, .textOhneClaude, .textAus: GedaechtnisImport()
+        case .textLang: GedaechtnisImport(text: String(repeating: "Du läufst gern am See entlang.\n", count: 260))
         case .gedaechtnis: GedaechtnisBeispiel()
         case .gedaechtnisLeer: GedaechtnisView()
         case .persoenlichkeit: PersoenlichkeitView()
