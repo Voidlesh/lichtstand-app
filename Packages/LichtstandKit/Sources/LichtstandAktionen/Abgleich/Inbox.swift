@@ -143,7 +143,7 @@ public enum Inbox {
     // MARK: Hat der Nutzer es inzwischen geändert?
 
     /// Was dagegen spricht, eine Änderung ohne Frage auszuführen. Die Karte sagt genau das und nicht mehr.
-    enum Doubt: Sendable, Equatable {
+    public enum Doubt: Sendable, Equatable {
         /// Der Nutzer hat in diesem Bereich etwas zurückgenommen, und die KI hat danach nicht gelesen.
         case undone
         /// Es ist anders als in dem Stand, den sie gelesen hat.
