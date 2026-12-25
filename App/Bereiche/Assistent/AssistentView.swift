@@ -435,6 +435,15 @@ private extension CoachGespraech.Message {
     var isUnfinished: Bool { role == .coach && state == .stopped && text.isEmpty && calls.isEmpty && change == nil && reply?.parts.isEmpty ?? true }
 }
 
+extension Fotoanhang {
+    /// Was mit „Senden“ oder einem Vorschlag hinausgeht: nur Getipptes, der Vorschlag und das Foto. `nil`, wenn nichts davon da ist.
+    static func question(_ suggestion: PhotoQuestion?, typed: String, over old: CoachQuestion?, _ attached: Fotoanhang?) -> CoachQuestion? {
+        let text = [suggestion?.text ?? "", typed].filter { !$0.isEmpty }.joined(separator: " ")
+        guard !text.isEmpty || attached != nil else { return nil }
+        return CoachQuestion(typed: text.isEmpty ? CoachQuestion.onlyPhoto : text, over: old, photo: attached?.photo)
+    }
+}
+
 private struct Rollziel {
     let id: UUID
     /// `nil` rollt nur so weit, bis alles zu sehen ist.
