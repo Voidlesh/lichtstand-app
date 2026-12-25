@@ -75,8 +75,10 @@ public extension QuestionTopic {
     /// Der eine Weg zu einer Antwort, gleich welcher Anbieter: Vorrangfälle beantwortet `app`, erst alles andere geht an `coach`.
     /// Beide bekommen den Hinweis, den die App darunter setzt. `typed` ist `nil`, wenn niemand etwas selbst geschrieben hat.
     /// `meal`: was davon beschreibt, was jemand gegessen oder genommen hat. Dafür gilt zusätzlich die Prüfung der Schätzseite.
-    static func route(_ typed: String?, meal: String? = nil, isCleared: Bool = false, isImport: Bool = false, calendarOn: Bool, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
+    static func route(_ text: String?, meal: String? = nil, isCleared: Bool = false, isImport: Bool = false, calendarOn: Bool, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
         if let urgent = meal.flatMap(mealPriority) { app(urgent, nil); return }
+        // Eine unveränderte Vorlage hat die App geschrieben. Schon ein anderes Zeichen, und die Prüfung gilt.
+        let typed = text.flatMap { CheckInTemplate.isUnchanged($0) ? nil : $0 }
         let first = typed.flatMap { priority($0, isMeal: meal != nil, isCleared: isCleared, isImport: isImport, calendarOn: calendarOn) }
         // „Hühnersuppe, bin krank“ geht beim Essen weiter, der Hinweis steht dann trotzdem da.
         let note = meal.flatMap(mealHint) ?? typed.flatMap { needsHint($0, calendarOn: calendarOn) || first == nil && priority($0, calendarOn: calendarOn)?.isEmergency == true ? hint : nil }

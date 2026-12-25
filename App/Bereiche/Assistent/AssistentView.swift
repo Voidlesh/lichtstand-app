@@ -263,6 +263,8 @@ struct AssistentView: View {
                     typingStart.frame(height: max(geo.size.height - Theme.Space.m - Theme.Space.xl, 0)).padding(.top, Theme.Space.m).padding(.bottom, Theme.Space.xl)
                 } else {
                     VStack(spacing: Theme.Space.xl) {
+                        // In sehr großer Schrift läge der offene Check-in, auf den der Punkt hinweist, unter dem Rand.
+                        if typeSize.isAccessibilitySize { OffeneCheckIns { talks.open($0, model) } }
                         Spacer(minLength: 0)
                         VStack(spacing: 0) {
                             if isConfidential { VertraulichKopf(talk: talk) } else {
@@ -272,7 +274,7 @@ struct AssistentView: View {
                         }
                         .padding(.horizontal, Theme.Space.xl)
                         Spacer(minLength: 0)
-                        OffeneCheckIns { talks.open($0, model) }
+                        if !typeSize.isAccessibilitySize { OffeneCheckIns { talks.open($0, model) } }
                         AssistentFragen { talks.ask($0, model) }
                         if model.needsHealthAccess {
                             HealthZugriffHinweis(text: "Ohne Apple Health kennt Lichtstand deine Messwerte nicht und kann das meiste nur allgemein beantworten.").padding(.horizontal, Theme.Space.l)
@@ -491,7 +493,8 @@ struct AssistentView: View {
 
     /// Unter einer Antwort mit eigenen Fragekarten wäre die Leiste doppelt.
     /// In sehr großer Schrift bliebe mit ihr über der Tastatur nichts von der Antwort. Mit Foto stehen dessen Vorschläge da, und beim Tippen oder in sehr großer Schrift braucht der Korb den Platz.
-    private func showsStrip(hasBasket: Bool) -> Bool { talk.failure == nil && talk.failureNote == nil && !hidesExtras && !isEditingResearch && attached == nil && !(isTyping && typeSize.isAccessibilitySize) && !((isTyping || typeSize.isAccessibilitySize) && hasBasket) && talk.messages.last.map { $0.suggestions.isEmpty && !$0.isHeld } ?? false }
+    /// Dort weicht sie auch einem offenen Check-in, sonst bliebe vom Gespräch eine Zeile.
+    private func showsStrip(hasBasket: Bool) -> Bool { talk.failure == nil && talk.failureNote == nil && !hidesExtras && !isEditingResearch && attached == nil && !(isTyping && typeSize.isAccessibilitySize) && !((isTyping || typeSize.isAccessibilitySize) && hasBasket) && !(typeSize.isAccessibilitySize && !talks.shownCheckIns(model, isLarge: true).isEmpty) && talk.messages.last.map { $0.suggestions.isEmpty && !$0.isHeld } ?? false }
 
     /// Was aus dem beendeten Gespräch bleibt: Erledigtes und das Ende der letzten Antwort, das sich weglassen lässt.
     private var restartLine: some View {
