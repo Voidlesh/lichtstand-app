@@ -131,7 +131,7 @@ final class CopyServer: ServerTransport, TokenStore, @unchecked Sendable {
             return (200, ["access_token": "neu", "refresh_token": "neu", "expires_in": 3600])
         case .refresh: return isRefreshRefused ? refuse(400, "invalid_grant") : (200, ["access_token": "b", "refresh_token": "s", "expires_in": 3600])
         case .deleteAccount: areas = [:]; connections = []; return (204, nil)
-        case .chat, .meal, .research: return (500, nil)
+        case .chat, .meal, .research, .cards: return (500, nil)
         }
     }
 }

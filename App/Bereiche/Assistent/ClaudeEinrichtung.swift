@@ -51,7 +51,7 @@ struct ClaudeEinrichtung: View {
     @ViewBuilder private var consent: some View {
         heading("Darf Claude mitlesen?", "Claude ist die KI von Anthropic. Damit Claude antworten kann, verlassen diese Angaben dein iPhone.")
         if let older = server.olderConsent {
-            Label { Text.ganz("Du hast schon einmal zugestimmt. Neu ist: \(older < 2 ? "was der Assistent sich über dich merkt, dein Wunsch, wie er mit dir reden soll, " : "")Fotos, die du im Gespräch anhängst, und Fragen für die Suche im Netz. Deshalb fragen wir noch einmal.").foregroundStyle(Theme.text) }
+            Label { Text.ganz("Du hast schon einmal zugestimmt. Neu ist: \(older < 2 ? "was der Assistent sich über dich merkt, dein Wunsch, wie er mit dir reden soll, " : "")Fotos, die du im Gespräch anhängst, Fragen für die Suche im Netz sowie Check-ins und Karten vom Assistenten. Check-ins und Karten beginnen erst, wenn du sie einrichtest oder einschaltest. Deshalb fragen wir noch einmal.").foregroundStyle(Theme.text) }
                 icon: { Image(systemName: "info.circle.fill").foregroundStyle(Theme.accent) }
                 .font(.subheadline).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).glassCard()
         }

@@ -13,11 +13,15 @@ struct GespraecheView: View {
     @State private var name = ""
     @State private var doomed: Conversation?
     @State private var asksToDeleteUnreadable = false
+    /// Check-ins, deren Gespräche einzeln dastehen.
+    @State private var expanded: Set<UUID> = []
 
     private var stamps: [UUID] { [model.data.conversations.stamp, model.data.confidential.stamp] }
 
     var body: some View {
-        let filters = search?.filters ?? [], found = search?.find(typed, filters.contains(filter) ? filter : .all) ?? []
+        let filters = search?.filters ?? [], active = filters.contains(filter) ? filter : .all
+        // Ohne Suche und Filter stehen die Gespräche eines Check-ins zusammen, sonst verdeckten sie die anderen.
+        let found = typed.isEmpty && active == .all ? search?.grouped ?? [] : search?.find(typed, active).map(ConversationSearch.Row.talk) ?? []
         VStack(spacing: 0) {
             // Über der Liste statt darin: Dort endeten die Kapseln am Seitenabstand statt am Bildschirmrand.
             if filters.count > 1 { PillPicker(filters, selection: $filter) { $0.rawValue }.padding(.horizontal, Theme.Space.l) }
@@ -47,20 +51,27 @@ struct GespraecheView: View {
     /// Ab so vielen steht da, dass bald das älteste wegfällt.
     private static let nearlyFull = ConversationList.most - 50
 
-    private func list(_ found: [Conversation]) -> some View {
+    private func list(_ found: [ConversationSearch.Row]) -> some View {
         List {
             unreadable
             if model.data.talks.isEmpty {
                 if model.data.talks.unreadable == 0 { note(EmptyNote(symbol: "bubble.left.and.bubble.right", title: "Noch keine Gespräche", text: "Sobald du den Assistenten etwas fragst, findest du das Gespräch hier wieder.")) }
             } else {
-                let count = model.data.conversations.all.count
+                let count = model.data.conversations.all.count { $0.checkIn == nil }
                 if count >= Self.nearlyFull, typed.isEmpty {
                     Label { Text.tidy("\(count) von \(ConversationList.most) Gesprächen. Sind es mehr, fällt das älteste weg. Angeheftete bleiben immer.") } icon: { Image(systemName: "info.circle") }
                         .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
                 if found.isEmpty { note(EmptyNote(symbol: "magnifyingglass", title: "Nichts gefunden", text: "Gesucht wird in Titeln, Fragen und Antworten.")) }
                 ForEach(Abschnitt.all(found, today: today)) { section in
-                    Section { ForEach(section.talks) { talk in row(talk, hit: search?.excerpt(talk, typed)) } } header: { Text(section.title) }
+                    Section {
+                        ForEach(section.rows) { found in
+                            switch found {
+                            case .talk(let talk): row(talk, hit: search?.excerpt(talk, typed))
+                            case .runs(let runs): group(found.id, runs)
+                            }
+                        }
+                    } header: { Text(section.title) }
                 }
             }
         }
@@ -93,6 +104,33 @@ struct GespraecheView: View {
 
     // MARK: Zeile
 
+    /// Alle Gespräche eines Check-ins, der neueste zuerst. Antippen klappt sie auf.
+    @ViewBuilder private func group(_ id: UUID, _ runs: [Conversation]) -> some View {
+        let isOpen = expanded.contains(id), isUnread = runs.contains(where: \.isUnread)
+        Button { if isOpen { expanded.remove(id) } else { expanded.insert(id) } } label: {
+            HStack(spacing: Theme.Space.m) {
+                FarbSymbol(symbol: "sunrise.fill", color: Theme.load)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text.ganz(runs[0].shownTitle).font(.body.weight(isUnread ? .semibold : .regular)).foregroundStyle(Theme.text)
+                    Text.ganz("Check-in, \(runs.count) Gespräche").font(.footnote).foregroundStyle(Theme.textSoft)
+                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                if isUnread { Circle().fill(Theme.accent).frame(width: 10, height: 10).accessibilityHidden(true) }
+                Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textFaint).accessibilityHidden(true)
+            }
+            .padding(.vertical, Theme.Space.xs).contentShape(.rect).accessibilityElement(children: .combine)
+        }
+        .buttonStyle(.plain).formularZeile().listRowBackground(Theme.card)
+        .accessibilityValue([isUnread ? "Ungelesen" : nil, isOpen ? "Aufgeklappt" : "Zugeklappt"].compactMap { $0 }.joined(separator: ", ")).accessibilityIdentifier("check-in-gruppe")
+        if isOpen {
+            ForEach(runs) { row($0, hit: nil) }
+            if runs.count >= ConversationList.mostRuns {
+                Text.ganz("Von jedem Check-in bleiben die letzten \(ConversationList.mostRuns) Gespräche. Angeheftete bleiben immer.").font(.footnote).foregroundStyle(Theme.textSoft)
+                    .fixedSize(horizontal: false, vertical: true).listRowBackground(Theme.card)
+            }
+        }
+    }
+
     private func row(_ talk: Conversation, hit: String?) -> some View {
         Button { open(talk.id) } label: { GespraechZeile(talk: talk, hit: hit, today: today) }
             .buttonStyle(.plain).formularZeile().listRowBackground(Theme.card)
@@ -114,17 +152,18 @@ struct GespraecheView: View {
 
     /// Angeheftet, Heute, Gestern, Letzte 7 Tage, Früher.
     private struct Abschnitt: Identifiable {
-        let title: String, talks: [Conversation]
+        let title: String, rows: [ConversationSearch.Row]
         var id: String { title }
 
-        @MainActor static func all(_ talks: [Conversation], today: DayKey) -> [Abschnitt] {
+        @MainActor static func all(_ rows: [ConversationSearch.Row], today: DayKey) -> [Abschnitt] {
             let titles = ["Angeheftet", "Heute", "Gestern", "Letzte 7 Tage", "Früher"]
-            let groups = Dictionary(grouping: talks) { talk -> String in
+            let groups = Dictionary(grouping: rows) { row -> String in
+                let talk = row.newest
                 if talk.isPinned { return titles[0] }
                 let day = DayKey(talk.updated)
                 return day >= today ? titles[1] : day == today.adding(-1) ? titles[2] : day > today.adding(-7) ? titles[3] : titles[4]
             }
-            return titles.compactMap { title in groups[title].map { Abschnitt(title: title, talks: $0) } }
+            return titles.compactMap { title in groups[title].map { Abschnitt(title: title, rows: $0) } }
         }
     }
 }

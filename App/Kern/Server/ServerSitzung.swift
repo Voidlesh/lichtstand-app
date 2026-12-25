@@ -125,9 +125,11 @@ final class ServerZugang {
     func setConsent(_ isGiven: Bool) {
         hasConsent = isGiven; olderConsent = nil
         // Wer wieder zustimmt, will das Konto behalten, das nach „Nur hier löschen“ noch zu löschen war.
-        if isGiven { Abgleich.shared.engine?.keepAccount() }
-        // Ohne Claude liest niemand mehr im Kalender. Wer später wieder zustimmt, wählt dort neu.
-        if !isGiven { KalenderZugang.shared.withdraw() }
+        if isGiven { Abgleich.shared.engine?.keepAccount() } else {
+            // Ohne Claude liest niemand mehr im Kalender. Wer später wieder zustimmt, wählt dort neu.
+            KalenderZugang.shared.withdraw()
+            Kartenvorrat.shared.clear(keepsCount: true); CheckInMitteilungen.removeAll()
+        }
         #if DEBUG
         if NachgestellterServer.isOn { return }      // Kein Test hinterlässt eine Zustimmung.
         #endif

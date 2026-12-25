@@ -354,6 +354,9 @@ import Testing
             case .research: // Nur die Frage, neben Art und Fassung.
                 let question = try #require(ResearchQuestion("Hilft Magnesium?"))
                 #expect(ServerCall.research(question).content == ["kind": "research", "contract": .number(Double(ActionCatalog.contract)), "question": "Hilft Magnesium?"])
+            case .cards:
+                let old = try #require(CardBrief(clean.read)), new = try #require(CardBrief(marked().read))
+                #expect(ServerCall.cards(old) == ServerCall.cards(new) && ServerCall.cards(new).consent == .claude, "Geschützte Werte ändern die Anfrage für die Karten")
             case .account: #expect(ServerCall.account.content == nil && ServerCall.account.path == "/functions/v1/account")
             case .deleteAccount: #expect(ServerCall.deleteAccount.content == nil && ServerCall.deleteAccount.method == "DELETE")
             case .signUp: #expect(ServerCall.signUp(try #require(InviteCode("ABCDEFGH23"))).content == ["data": ["invite": "ABCDEFGH23"]])
@@ -670,13 +673,17 @@ import Testing
         for spec in shared {
             #expect(!spec.summary.contains("shown_to_user") && !spec.summary.contains("state:") && !spec.summary.contains("sofort") && !spec.summary.contains("Gespräch"), "\(spec.id)")
         }
-        #expect(shared.filter { $0.assistantNote?.contains("shown_to_user") == true }.map(\.id) == ["log_drink", "set_journal_entry", "log_workout"])
+        #expect(shared.filter { $0.assistantNote?.contains("shown_to_user") == true }.map(\.id) == ["log_drink", "set_journal_entry", "log_workout", "save_routine", "undo_change"])
+        // Mit „ändern ohne Nachfrage“ fragt niemand mehr. Eine Mahlzeit bestätigt die Person immer.
+        for spec in shared where spec.kind == .write && spec.id != "log_meal" {
+            for promise in ["bestätigt", "Bestätigung", "Zustimmung", "Vorschlag", "vorgeschlagen", "chlägt"] { #expect(!spec.summary.contains(promise), "\(spec.id): \(promise)") }
+        }
         #expect(ActionCatalog.all.allSatisfy { $0.assistantNote == nil || $0.channels.contains(.assistant) })
     }
 
     /// Je Fassung der Fingerabdruck von Katalog und Bereichen. Liegt eine Fassung auf `main`, bleibt ihre Zeile für immer:
     /// Dann braucht jede Änderung die nächste Nummer und eine neue Zeile. `Scripts/pruefe.sh` vergleicht zusätzlich mit `main`.
-    private static let fingerprints = [1: "2e6d883b", 2: "65bef429", 3: "6a21fcff", 4: "297a993c", 6: "9688bd1b", 7: "bdc893ce"]
+    private static let fingerprints = [1: "2e6d883b", 2: "65bef429", 3: "6a21fcff", 4: "297a993c", 6: "9688bd1b", 7: "bdc893ce", 8: "neu"]
     @Test func geaenderterVertragBrauchtEineNeueNummer() {
         let print = Stable.short(Contract.actions.string + Contract.areas.string)
         #expect(Self.fingerprints[ActionCatalog.contract] == print,
@@ -713,6 +720,11 @@ import Testing
                 do { try AreaExport.form(area).check(json) } catch { Issue.record("\(name): \(error)") }
             } else if name.hasPrefix("mahlzeit") {
                 #expect(EstimateCheck.review(try JSONDecoder().decode(MealEstimate.self, from: data), own: []).dropped == 0, "\(name)")
+            } else if name.hasPrefix("karten") {
+                let brief = try #require(try cardBrief()), given = json["cards"]?.items?.count
+                #expect(given != nil && brief.cards(in: data)?.count == given, "\(name): Eine Karte besteht die Prüfung nicht")
+            } else if name == "anfrage-karten.json" {
+                #expect(json["kind"] == "cards" && json["contract"]?.int == ActionCatalog.contract); #expect(try cardBrief() != nil)
             } else {
                 #expect(json["messages"]?.items?.isEmpty == false && json["contract"]?.int == ActionCatalog.contract, "\(name)")
                 try checkOpening(json["messages"]?.items?.first, name)
@@ -721,6 +733,12 @@ import Testing
             }
         }
         for area in ShareArea.allCases { #expect(names.contains("bereich-\(area.rawValue).json")) }
+    }
+
+    private func cardBrief() throws -> CardBrief? {
+        let request = try JSONValue(data: Data(contentsOf: Self.folder.appendingPathComponent("beispiele/anfrage-karten.json"))), content = request["messages"]?.items?.first?["content"]?.items
+        #expect(content?.count == 1)
+        return CardBrief(checked: try JSONValue(data: Data((content?.first?["text"]?.text ?? "").utf8)))
     }
 
     private func checkCall(_ name: JSONValue?, _ input: JSONValue?, isValid: Bool, _ file: String) throws {
@@ -756,7 +774,8 @@ import Testing
     private func checkOpening(_ message: JSONValue?, _ file: String) throws {
         let texts = (message?["content"]?.items ?? []).compactMap { $0["text"]?.text }
         let values = texts.compactMap { try? JSONValue(data: Data($0.utf8)) }.filter { $0.fields != nil }
-        #expect(texts.count >= 3 && texts.last?.hasSuffix("?") == true && values.count == 1, "\(file)")
+        let isCheckIn = file == "anfrage-check-in.json"
+        #expect(texts.count >= 3 && values.count == 1 && (isCheckIn ? texts.dropLast().last?.hasPrefix("[Check-in:") : texts.last?.hasSuffix("?")) == true, "\(file)")
         expect(try #require(values.first, "\(file)"), fits: "get_overview", file)
     }
 

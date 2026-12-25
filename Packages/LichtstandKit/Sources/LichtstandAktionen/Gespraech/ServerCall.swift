@@ -5,7 +5,7 @@ import LichtstandKit
 /// und damit eine Zeile im Kanarientest.
 public struct ServerCall: Sendable, Equatable {
     public enum Kind: String, Sendable, CaseIterable {
-        case signUp, refresh, account, deleteAccount, chat, meal
+        case signUp, refresh, account, deleteAccount, chat, meal, cards
         // Deine eigene KI: Kopie der freigegebenen Bereiche, Verbinden, Verbindungen.
         case putArea, deleteArea, deleteCopy, newPairing, pairing, confirmPairing, authorization, consentToClient, approvePairing, denyPairing
         case connections, changeConnection, deleteConnection, revokeClient
@@ -32,7 +32,7 @@ public struct ServerCall: Sendable, Equatable {
     /// Löschen, Trennen und Ablehnen gehen immer, auch das Erneuern und die Liste, die man dafür braucht.
     var consent: Consent {
         switch kind {
-        case .chat, .meal, .research: .claude
+        case .chat, .meal, .research, .cards: .claude
         case .signUp, .account: .any
         case .putArea, .newPairing, .pairing, .confirmPairing, .authorization, .consentToClient, .approvePairing, .changeConnection, .changes: .copy
         case .refresh, .deleteAccount, .deleteArea, .deleteCopy, .denyPairing, .connections, .deleteConnection, .revokeClient, .reportChange: .none
@@ -112,6 +112,11 @@ public struct ServerCall: Sendable, Equatable {
     /// Nur die Frage. Verlauf, Werte, Gedächtnis und Persönlichkeit haben hier keinen Platz.
     static func research(_ question: ResearchQuestion) -> ServerCall {
         ServerCall(.research, "POST", "/functions/v1/ai", ["kind": "research", "contract": .number(Double(ActionCatalog.contract)), "question": .string(question.text)])
+    }
+    /// Karten für Übersicht und Fitness. Hinaus geht nur, was `CardBrief` kennt.
+    static func cards(_ brief: CardBrief) -> ServerCall {
+        let text = String(decoding: brief.json.encoded(), as: UTF8.self)
+        return ServerCall(.cards, "POST", "/functions/v1/ai", ["kind": "cards", "contract": .number(Double(ActionCatalog.contract)), "messages": [["role": "user", "content": [["type": "text", "text": .string(text)]]]]])
     }
 }
 

@@ -65,6 +65,7 @@ public extension UserCollections {
             CollectionFile("gedaechtnis", "Was der Assistent sich merkt", "memories", \.memories),
             CollectionFile("gespraeche", "Gespräche mit dem Assistenten", "conversations", \.conversations, stamp: \.stamp) { $0.readable },
             CollectionFile("vertraulich", "Vertrauliche Gespräche", "confidential", \.confidential, stamp: \.stamp, isEmpty: { $0.all.isEmpty }, isConfidential: true),
+            CollectionFile("check-ins", "Check-ins", "checkIns", \.checkIns),
             // Zuletzt: Bricht das Sichern vorher ab, steht die Änderung noch auf „läuft“ und der nächste Start holt sie nach.
             CollectionFile("aenderungen", "Änderungen durch Assistent und KI", "changes", \.lastingChanges),
             // Danach: Hat die Person eben zugestimmt, steht die Änderung schon oben, bevor sie hier verschwindet.

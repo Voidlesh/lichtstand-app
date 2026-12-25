@@ -565,6 +565,190 @@
       },
       "name" : "get_calendar",
       "valid" : false
+    },
+    {
+      "input" : {
+
+      },
+      "name" : "get_check_ins",
+      "valid" : true
+    },
+    {
+      "input" : {
+        "rhythm" : {
+          "type" : "weekly",
+          "weekdays" : [
+            7
+          ]
+        },
+        "task" : "Fass meine Woche zusammen und nenne eine Sache für die nächste.",
+        "time" : "19:00",
+        "title" : "Wochenrückblick"
+      },
+      "name" : "save_check_in",
+      "valid" : true
+    },
+    {
+      "input" : {
+        "check_in_id" : "3c4d5e6f",
+        "end" : "2026-12-31",
+        "paused" : false,
+        "rhythm" : {
+          "day" : 31,
+          "type" : "monthly"
+        },
+        "task" : "Fass meine Woche zusammen und nenne eine Sache für die nächste.",
+        "time" : "19:00",
+        "title" : "Wochenrückblick"
+      },
+      "name" : "save_check_in",
+      "valid" : true
+    },
+    {
+      "input" : {
+        "rhythm" : {
+          "date" : "2026-06-20",
+          "type" : "once"
+        },
+        "task" : "Fass meine Woche zusammen und nenne eine Sache für die nächste.",
+        "time" : "19:00",
+        "title" : "Wochenrückblick"
+      },
+      "name" : "save_check_in",
+      "valid" : true
+    },
+    {
+      "input" : {
+        "end" : null,
+        "paused" : true,
+        "rhythm" : {
+          "type" : "daily"
+        },
+        "task" : "Fass meine Woche zusammen und nenne eine Sache für die nächste.",
+        "time" : "19:00",
+        "title" : "Wochenrückblick"
+      },
+      "name" : "save_check_in",
+      "valid" : true
+    },
+    {
+      "input" : {
+        "check_in_id" : "3c4d5e6f"
+      },
+      "name" : "delete_check_in",
+      "valid" : true
+    },
+    {
+      "input" : {
+        "from" : "2026-06-01"
+      },
+      "name" : "get_check_ins",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "task" : "Fass meine Woche zusammen und nenne eine Sache für die nächste.",
+        "time" : "19:00",
+        "title" : "Wochenrückblick"
+      },
+      "name" : "save_check_in",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "rhythm" : {
+          "type" : "weekly",
+          "weekdays" : [
+
+          ]
+        },
+        "task" : "Fass meine Woche zusammen und nenne eine Sache für die nächste.",
+        "time" : "19:00",
+        "title" : "Wochenrückblick"
+      },
+      "name" : "save_check_in",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "rhythm" : {
+          "day" : 32,
+          "type" : "monthly"
+        },
+        "task" : "Fass meine Woche zusammen und nenne eine Sache für die nächste.",
+        "time" : "19:00",
+        "title" : "Wochenrückblick"
+      },
+      "name" : "save_check_in",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "rhythm" : {
+          "type" : "daily",
+          "weekdays" : [
+            1
+          ]
+        },
+        "task" : "Fass meine Woche zusammen und nenne eine Sache für die nächste.",
+        "time" : "19:00",
+        "title" : "Wochenrückblick"
+      },
+      "name" : "save_check_in",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "rhythm" : {
+          "type" : "weekly",
+          "weekdays" : [
+            7
+          ]
+        },
+        "task" : "Fass meine Woche zusammen und nenne eine Sache für die nächste.",
+        "time" : "7:00",
+        "title" : "Wochenrückblick"
+      },
+      "name" : "save_check_in",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "rhythm" : {
+          "type" : "weekly",
+          "weekdays" : [
+            7
+          ]
+        },
+        "task" : "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "time" : "19:00",
+        "title" : "Wochenrückblick"
+      },
+      "name" : "save_check_in",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "confirmed" : true,
+        "rhythm" : {
+          "type" : "weekly",
+          "weekdays" : [
+            7
+          ]
+        },
+        "task" : "Fass meine Woche zusammen und nenne eine Sache für die nächste.",
+        "time" : "19:00",
+        "title" : "Wochenrückblick"
+      },
+      "name" : "save_check_in",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "check_in_id" : "m7"
+      },
+      "name" : "delete_check_in",
+      "valid" : false
     }
   ]
 }

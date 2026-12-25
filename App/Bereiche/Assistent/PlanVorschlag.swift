@@ -195,6 +195,7 @@ struct Vorschlagsinhalt: View {
                 when(day, nil)
                 if before != nil { Text("Dafür gibt es schon eine Antwort. Sie wird dabei ersetzt oder geleert.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
             case .memory(let before?, nil): Text(before.text).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+            case .checkIn(_, let checkIn?), .checkIn(let checkIn?, nil): CheckInInhalt(checkIn: checkIn)
             default: EmptyView()
             }
         }

@@ -108,14 +108,29 @@ final class CoachGespraech {
     @ObservationIgnored private var isLoaded: Bool
     /// Beispieldaten und eigene Daten haben getrennte Gespräche.
     @ObservationIgnored private var isDemo: Bool?
+    /// Womit es beginnt. Das nächste Gespräch ist wieder ein gewöhnliches, deshalb steht es nicht im Plan.
+    @ObservationIgnored private var origin = Conversation.Origin.chat
+    @ObservationIgnored private var title = ""
+    @ObservationIgnored private var term: CheckIn.Term?
 
     /// `isSaved`: Die Kanarienprobe hinterlässt nichts.
     init(_ plan: ConversationStage.Plan, isSaved: Bool = true) { id = UUID(); stage = .planned(plan); isLoaded = false; self.isSaved = isSaved }
+
+    /// Der Lauf eines Check-ins. Er heißt wie dieser, auch wenn es ihn später nicht mehr gibt.
+    convenience init(run checkIn: CheckIn, term: CheckIn.Term, isSaved: Bool = true) { self.init(.normal, isSaved: isSaved); self.term = term; origin = .checkIn(checkIn.id); title = checkIn.title }
+    /// „Dazu nachfragen“ an einer Karte vom Assistenten.
+    convenience init(about card: AssistantCard) { self.init(.normal); origin = .card(card.title) }
 
     /// Ein gespeichertes Gespräch. Eine Antwort, die beim Beenden der App noch lief, gilt als abgebrochen: Von selbst fragt niemand noch einmal.
     init(_ stored: Conversation, isDemo: Bool) {
         id = stored.id; isLoaded = true; isSaved = true; self.isDemo = isDemo; stage = .begun(stored); chat = stored.chat
         messages = stored.items.map(Message.init)
+        // Die Aufgabe bleibt eine Aufgabe, auch bei einem neuen Versuch nach dem Neustart.
+        // Entscheidend ist die Herkunft: Fehlt der Termin, gilt der Beginn des Gesprächs, und die Sperre für Änderungen bleibt.
+        if stored.checkIn != nil, let first = messages.first, first.question?.outgoing != nil {
+            let start = Calendar.current.dateComponents([.hour, .minute], from: stored.created)
+            messages[0].question = CoachQuestion(checkIn: first.text, term: stored.term ?? CheckIn.Term(day: DayKey(stored.created), hour: start.hour ?? 0, minute: start.minute ?? 0))
+        }
     }
 
     /// Beginnt mit dem, was vom vorigen Gespräch bleibt.
@@ -142,7 +157,7 @@ final class CoachGespraech {
         guard stage.begun == nil else { return }
         let settings = model.data.settings
         isDemo = settings.demoMode
-        stage.begin(id: id, at: Gespraeche.now, provider: model.coach, isThorough: settings.thoroughModel, persona: settings.persona, sharing: Gespraeche.sharing(model))
+        stage.begin(id: id, at: Gespraeche.now, provider: model.coach, isThorough: settings.thoroughModel, persona: settings.persona, sharing: Gespraeche.sharing(model), origin: origin, term: term, title: title)
     }
 
     /// Die einzige Frage steht wieder im Eingabefeld. Das Gespräch ist dann wieder geplant wie vor ihr, mit denselben Einstellungen, und in
@@ -317,7 +332,7 @@ final class CoachGespraech {
     /// Der feste Coach. `mayEnter`: ob „300 ml Wasser“ auch eingetragen wird.
     /// Meist ist alles eingerechnet, dann steht die Antwort sofort da. Gleich nach einem Eintrag wartet sie auf die neuen Werte.
     private func answerHere(_ question: CoachQuestion, as known: RegelFrage? = nil, note: String?, reason: String?, mayEnter: Bool = true, _ model: AppModel) {
-        if mayEnter, question.outgoing != nil, !question.hasPhoto, let drink = DrinkSentence.arguments(question.text) { enter(drink, note: note, reason: reason, model); return }
+        if mayEnter, !question.isCheckIn, question.outgoing != nil, !question.hasPhoto, let drink = DrinkSentence.arguments(question.text) { enter(drink, note: note, reason: reason, model); return }
         let asked = known ?? RegelCoach.understand(question.hasPhoto ? PhotoQuestion.own(question.text) : question.text, model: model)
         var reply = Message(role: .coach, text: "", reason: reason, isOwn: true)
         func fill(_ message: inout Message, _ settled: Settled) {
@@ -402,8 +417,8 @@ final class CoachGespraech {
         }
         if problem.code == .unauthorized { Task { await ServerZugang.shared.refreshAccess() } }
         // Ohne Netz oder ohne Werte ging nichts hinaus. Dann steht die Frage wieder im Feld statt unbeantwortet im Gespräch. Ist das Feld
-        // nicht zu sehen oder schon benutzt, bleibt sie mit dem Fehler im Gespräch.
-        if Gespraeche.shared.takesBack(self), [.offline, .notLoaded, .photosFull].contains(problem.code), reply.parts.isEmpty, index > 0, let question = messages[index - 1].question {
+        // nicht zu sehen oder schon benutzt, bleibt sie mit dem Fehler im Gespräch. Auch die Aufgabe eines Check-ins: Die hat hier niemand getippt.
+        if Gespraeche.shared.takesBack(self), [.offline, .notLoaded, .photosFull].contains(problem.code), reply.parts.isEmpty, index > 0, let question = messages[index - 1].question, !question.isCheckIn {
             if let note = messages[index].note { failureNote = note; hints.clearCase() }
             messages.removeSubrange((index - 1)...index)
             line?.engine.withdraw()

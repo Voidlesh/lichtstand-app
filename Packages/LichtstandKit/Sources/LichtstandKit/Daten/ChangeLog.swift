@@ -10,6 +10,7 @@ public enum Edit: Codable, Sendable, Equatable {
     case routine(before: Routine?, after: Routine?)
     case plan(before: TrainingPlan?, after: TrainingPlan?)
     case memory(before: Memory?, after: Memory?)
+    case checkIn(before: CheckIn?, after: CheckIn?)
 
     public var reversed: Edit {
         switch self {
@@ -20,12 +21,13 @@ public enum Edit: Codable, Sendable, Equatable {
         case .routine(let before, let after): .routine(before: after, after: before)
         case .plan(let before, let after): .plan(before: after, after: before)
         case .memory(let before, let after): .memory(before: after, after: before)
+        case .checkIn(let before, let after): .checkIn(before: after, after: before)
         }
     }
 
     /// Geht auch nach Apple Health. Dort ist doppeltes Schreiben harmlos, weil der Eintrag die Kennung trägt.
     public var reachesHealth: Bool {
-        switch self { case .drink, .meal: true; case .journal, .workout, .routine, .plan, .memory: false }
+        switch self { case .drink, .meal: true; case .journal, .workout, .routine, .plan, .memory, .checkIn: false }
     }
 }
 
@@ -84,6 +86,14 @@ public struct ChangeRecord: Codable, Sendable, Identifiable, Equatable {
         return switch source { case .assistant, .rules: "Assistent"; case .connection(_, let name): name }
     }
 
+    /// Diese Rücknahme bringt einen laufenden Check-in nur pausiert zurück, siehe `CheckIn.restored`.
+    fileprivate func pauses(insteadOf old: ChangeRecord) -> Bool {
+        edits.contains { edit in
+            guard case .checkIn(_, let back?) = edit, back.isPaused else { return false }
+            return old.edits.contains { if case .checkIn(let before?, _) = $0 { before.id == back.id && !before.isPaused } else { false } }
+        }
+    }
+
     public static let undoDays = 30, waitingDays = 7, keptDays = 180, keptRows = 500
     public func isOlder(than days: Int, at now: Date) -> Bool { now.timeIntervalSince(date) > Double(days) * 86_400 }
     public func created(meal id: UUID) -> Bool { edits.contains { if case .meal(nil, let meal?) = $0 { meal.id == id } else { false } } }
@@ -121,6 +131,21 @@ public extension [ChangeRecord] {
             self[i].summary = left.isEmpty ? "Gemerktes, das du gelöscht hast" : "Gemerktes, zum Teil von dir gelöscht"
         }
     }
+    /// Die Person hat einen Check-in selbst gelöscht. Seine Aufgabe ist selbst geschriebener Text, der bleibt dann auch hier nicht stehen.
+    mutating func forget(checkIn id: UUID) {
+        let full = id.uuidString.lowercased()
+        func names(_ row: ChangeRecord) -> Bool { row.edits.contains { if case .checkIn(let before, let after) = $0 { (after ?? before)?.id == id } else { false } } }
+        let touched = Set(filter(names).map(\.id))
+        for i in indices {
+            // Ein wartender Vorschlag hat noch keine Änderungen, er nennt nur die Kennung oder die Zeile, die er zurücknähme.
+            let isNamed = self[i].arguments?["check_in_id"]?.text.map { full.hasPrefix($0.lowercased()) } ?? false
+            let isTarget = self[i].target.map { touched.contains($0) } ?? false
+            guard names(self[i]) || self[i].isOpen && (isNamed || isTarget) else { continue }
+            if self[i].isOpen { self[i].state = .declined }
+            self[i].edits.removeAll { if case .checkIn(let before, let after) = $0 { (after ?? before)?.id == id } else { false } }
+            self[i].arguments = nil; self[i].reply = nil; self[i].note = nil; self[i].summary = "Check-in, den du gelöscht hast"
+        }
+    }
     /// „Alles löschen“: auch, was der Assistent schon vergessen hat, was zurückgenommen wurde und was noch als Vorschlag wartet.
     mutating func forgetAllMemories() {
         for i in indices {
@@ -137,16 +162,21 @@ public extension [ChangeRecord] {
     mutating func finish(_ record: ChangeRecord) {
         var done = record
         done.state = .applied; done.arguments = nil
+        let old = record.target.flatMap { target in firstIndex { $0.id == target } }
+        if let old {
+            let isPaused = done.pauses(insteadOf: self[old]), note = "Der Check-in ist pausiert, weil schon \(CheckIn.most) andere laufen."
+            if isPaused { done.note = note }
+            self[old].state = .undone; self[old].note = isPaused ? note : nil
+        }
         put(done)
-        if let target = record.target, let i = firstIndex(where: { $0.id == target }) { self[i].state = .undone; self[i].note = nil }
     }
 }
 
 /// Die eigenen Daten, die Aktionen ändern dürfen, und die Regeln dafür. Andere Daten kommen hier nicht vor.
 public struct EditableData: Sendable, Equatable {
-    public var journal: [JournalEntry], meals: [MealEntry], workouts: [Workout], routines: [Routine], plans: [TrainingPlan], values: [LocalValue], memories: MemoryBook
-    public init(journal: [JournalEntry] = [], meals: [MealEntry] = [], workouts: [Workout] = [], routines: [Routine] = [], plans: [TrainingPlan] = [], values: [LocalValue] = [], memories: MemoryBook = MemoryBook()) {
-        self.journal = journal; self.meals = meals; self.workouts = workouts; self.routines = routines; self.plans = plans; self.values = values; self.memories = memories
+    public var journal: [JournalEntry], meals: [MealEntry], workouts: [Workout], routines: [Routine], plans: [TrainingPlan], values: [LocalValue], memories: MemoryBook, checkIns: [CheckIn]
+    public init(journal: [JournalEntry] = [], meals: [MealEntry] = [], workouts: [Workout] = [], routines: [Routine] = [], plans: [TrainingPlan] = [], values: [LocalValue] = [], memories: MemoryBook = MemoryBook(), checkIns: [CheckIn] = []) {
+        self.journal = journal; self.meals = meals; self.workouts = workouts; self.routines = routines; self.plans = plans; self.values = values; self.memories = memories; self.checkIns = checkIns
     }
 
     // MARK: Ändern
@@ -161,6 +191,7 @@ public struct EditableData: Sendable, Equatable {
         case .routine(let before, let after): Self.put(after, in: &routines) { $0.id == (after ?? before)?.id }
         case .plan(let before, let after): Self.put(after, in: &plans, atStart: true) { $0.id == (after ?? before)?.id }
         case .memory(let before, let after): if let number = (after ?? before)?.number { memories.put(after, for: number) }
+        case .checkIn(let before, let after): Self.put(after, in: &checkIns) { $0.id == (after ?? before)?.id }
         }
     }
 
@@ -181,6 +212,8 @@ public struct EditableData: Sendable, Equatable {
         case .workout(let before, let after): return workouts.first { $0.id == (after ?? before)?.id } == after
         case .routine(let before, let after): return routines.first { $0.id == (after ?? before)?.id } == after
         case .memory(let before, let after): return (after ?? before).flatMap { memories[$0.number] } == after
+        // Ein Lauf dazwischen ist keine Änderung der Person.
+        case .checkIn(let before, let after): return checkIns.first { $0.id == (after ?? before)?.id }?.settings == after?.settings
         case .plan(let before, let after):
             let now = plans.first { $0.id == (after ?? before)?.id }
             guard let now, let after else { return now == nil && after == nil }
@@ -246,7 +279,7 @@ public struct EditableData: Sendable, Equatable {
 
     /// Die Änderungen, die jedes Objekt auf seinen Stand vor `record` bringen. Seitdem erledigte Einheiten bleiben erledigt.
     /// `completed`: wie bei `save`, für einen Plan, der dadurch anhält.
-    public func undoing(_ record: ChangeRecord, completed: Set<UUID> = []) -> [Edit] {
+    public func undoing(_ record: ChangeRecord, completed: Set<UUID> = [], at now: Date = Date()) -> [Edit] {
         let others = otherActivePlans(than: record).map { plan -> Edit in
             var paused = plan
             paused.status = .paused; paused.markDone(completed)
@@ -261,6 +294,9 @@ public struct EditableData: Sendable, Equatable {
             case .workout(let before, let after): return .workout(before: workouts.first { $0.id == (after ?? before)?.id }, after: after)
             case .routine(let before, let after): return .routine(before: routines.first { $0.id == (after ?? before)?.id }, after: after)
             case .memory(let before, let after): return .memory(before: (after ?? before).flatMap { memories[$0.number] }, after: after)
+            case .checkIn(let before, let after):
+                let current = checkIns.first { $0.id == (after ?? before)?.id }
+                return .checkIn(before: current, after: after?.restored(over: current, among: checkIns, at: now))
             case .plan(let before, let after):
                 let now = plans.first { $0.id == (after ?? before)?.id }
                 var target = after

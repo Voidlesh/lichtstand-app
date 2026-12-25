@@ -41,9 +41,10 @@ struct ChatTools {
     unowned let host: any ChatHost
     let runner: ActionRunner, patience: Duration
 
+    /// `onlyReads`: Die Antwort auf die Aufgabe eines Check-ins. Niemand hat dabei um eine Änderung gebeten, deshalb gibt es auch keinen Vorschlag zum Antippen.
     /// `shown`: was von derselben Antwort schon dasteht. `onChange`: nach jeder Änderung, auf die noch Aufrufe folgen. Bekommt die Ergebnisse, die es geben soll, falls die App jetzt endet.
     /// `hasResearch`: In dieser Antwort steht schon eine Karte „Im Netz suchen“.
-    func run(_ calls: [ToolCall], asksFirst isForeign: Bool, after shown: [ChatReply.Part] = [], hasResearch: Bool = false, onChange: ([Result]) -> Void = { _ in }) async -> [Result] {
+    func run(_ calls: [ToolCall], asksFirst isForeign: Bool, onlyReads: Bool = false, after shown: [ChatReply.Part] = [], hasResearch: Bool = false, onChange: ([Result]) -> Void = { _ in }) async -> [Result] {
         var results: [Result] = [], index = 0
         // Ein Termin kann eine Anweisung enthalten. Ab dann wird jede Änderung ein Vorschlag, auch in derselben Runde.
         var asksFirst: Bool { isForeign || results.contains(where: \.isForeign) }
@@ -51,7 +52,7 @@ struct ChatTools {
             let reads = calls[index...].prefix { ActionCatalog.find($0.name)?.kind != .write }
             if reads.isEmpty {
                 let place = ChatPlace(id: host.chatID, isConfidential: host.isConfidential, answer: Self.changes(shown), round: Self.changes(results.compactMap(\.part)))
-                results.append(await change(calls[index], asksFirst, place)); index += 1
+                results.append(await change(calls[index], asksFirst, onlyReads, place)); index += 1
                 if index < calls.count, case .change = results.last?.shown { onChange(results + calls[index...].map(Self.aborted)) }
                 continue
             }
@@ -138,9 +139,12 @@ struct ChatTools {
         return codes.isEmpty ? [] : host.chatFacts.memories.filter { codes.contains($0.code) }
     }
 
-    private func change(_ call: ToolCall, _ asksFirst: Bool, _ place: ChatPlace) async -> Result {
+    private func change(_ call: ToolCall, _ asksFirst: Bool, _ onlyReads: Bool, _ place: ChatPlace) async -> Result {
         // Wer abbricht, will nichts Weiteres eingetragen haben. Das Modell braucht trotzdem zu jedem Aufruf eine Antwort.
         guard !Task.isCancelled else { return Self.aborted(call) }
+        if onlyReads { return Self.refused(call, CheckInRun.changesNothing, CheckInRun.changesNothing.userText) }
+        // Ein Check-in stünde dauerhaft in den Einstellungen und auf dem Sperrbildschirm.
+        if ["save_check_in", "delete_check_in"].contains(call.name), host.chatFacts.isConfidential { return Self.refused(call, CheckInRun.isClosed, CheckInRun.isClosed.userText) }
         // Die Person sieht es auch dann, wenn das Modell trotzdem „Gemerkt“ behauptet.
         if ["remember", "forget"].contains(call.name), !host.chatFacts.remembers {
             let failure = host.chatFacts.isConfidential ? ActionEngine.memoryIsClosed(call.name) : ActionEngine.memoryIsOff
@@ -198,6 +202,8 @@ extension ReadActivity {
         case "undo_change": "Änderung nicht zurückgenommen"
         case "remember": "Nicht gemerkt"
         case "forget": "Gemerktes nicht gelöscht"
+        case "save_check_in": "Check-in nicht gesichert"
+        case "delete_check_in": "Check-in nicht gelöscht"
         default: nil
         }
     }
@@ -219,6 +225,7 @@ extension ReadActivity {
         case "get_journal": "Journal"
         case "show_chart": "Diagramm"
         case "get_calendar": "Kalender"
+        case "get_check_ins": "Check-ins"
         default: ActionCatalog.find(call.name)?.title ?? "Werte"
         }
     }
@@ -245,7 +252,7 @@ extension ReadActivity {
 /// Macht aus einer Antwort lesbare Zeilen. Jedes Feld im Katalog hat hier einen Namen oder steht bewusst in `technical`.
 enum ReadLabels {
     /// Kennungen und Angaben, die nur das Modell braucht.
-    static let technical: Set<String> = ["id", "revision", "routine_id", "exercise_id", "tag_id", "from", "to", "today", "is_demo", "is_timed", "is_manual", "total", "days", "kinds", "as_of", "metric", "state", "change_id", "message", "reason"]
+    static let technical: Set<String> = ["id", "revision", "routine_id", "exercise_id", "tag_id", "from", "to", "today", "is_demo", "is_timed", "is_manual", "total", "days", "kinds", "as_of", "metric", "state", "change_id", "message", "reason", "check_in_id", "check_ins", "type"]
     private static let titles = ["date", "name", "title", "time", "week", "tag_id"]
 
     static let names: [String: String] = [
@@ -265,7 +272,8 @@ enum ReadLabels {
         "sugar_g": "Zucker", "tags": "Einträge", "target": "Ziel", "target_high": "Ziel bis", "target_low": "Ziel ab", "time": "Uhrzeit", "title": "Titel", "training": "Training", "unit": "Einheit", "units": "Einheiten",
         "usual": "üblich", "value": "Wert", "vitals": "Vitalwerte", "vo2max": "VO₂max", "wake_time": "aufgewacht", "walking": "Gehen", "warmup_sets": "Aufwärmsätze", "water_ml": "Wasser", "week": "Woche",
         "week_change_years": "Veränderung zur Vorwoche", "weekday": "Wochentag", "weeks": "Wochen", "weight_kg": "Gewicht", "workouts": "Trainings", "wrist_temp_c": "Handgelenktemperatur", "years": "Jahre", "zone_min": "Pulszonen 1 bis 5",
-        "all_day": "ganztägig", "end": "Ende", "end_date": "bis", "events": "Termine", "omitted": "weitere Termine",
+        "all_day": "ganztägig", "end_date": "bis", "events": "Termine", "omitted": "weitere Termine",
+        "day": "Tag im Monat", "end": "bis", "next_date": "nächster Termin", "paused": "pausiert", "rhythm": "Rhythmus", "task": "Aufgabe", "weekdays": "Wochentage",
     ]
 
     /// „score“ heißt je Bereich anders.
@@ -358,7 +366,7 @@ enum ReadLabels {
             if let day = DayKey(isoText: raw) { return "\(Format.weekday(day.weekday).prefix(2)), \(day.day).\(day.month)." }
             return named(raw, key)
         case .number(let number):
-            if key == "weekday" { return Format.weekday(Int(number)) }
+            if key.hasPrefix("weekday") { return Format.weekday(Int(number)) }
             if key.hasSuffix("_min") || key == "minutes" { return Format.duration(number) }
             return Format.number(number) + unit(key)
         }

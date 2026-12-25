@@ -4,7 +4,7 @@ import LichtstandKit
 /// Die Dateien in `Vertrag/`: was App und Server voneinander wissen. `Scripts/vertrag.sh` schreibt sie, ein Test vergleicht sie mit dem Code.
 enum Contract {
     static var files: [String: JSONValue] {
-        ["aktionen.json": actions, "bereiche.json": areas, "mahlzeit.json": meal, "uebungen.json": exercises]
+        ["aktionen.json": actions, "bereiche.json": areas, "mahlzeit.json": meal, "uebungen.json": exercises, "karten.json": CardContract.json]
     }
 
     static var actions: JSONValue {

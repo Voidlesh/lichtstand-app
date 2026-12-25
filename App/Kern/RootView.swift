@@ -35,6 +35,8 @@ struct RootView: View {
                 }
                 // Noch offene Löschungen nachholen und vor dem Weglegen den letzten Stand übertragen.
                 if phase == .active { Abgleich.shared.changed(); KalenderZugang.shared.changed() }
+                // Die Zeit ist weitergegangen, und die Erlaubnis kann sich geändert haben.
+                if phase == .active { Task { await CheckInMitteilungen.reschedule(model) } }
                 if phase == .background { KalenderZugang.shared.syncNow() }
                 if phase == .background { Task { await ClaudeLeitung.finishing { await Abgleich.shared.run() } } }
                 guard phase == .active, let last = model.lastRefresh, Date().timeIntervalSince(last) > 300 else { return }
@@ -47,8 +49,30 @@ struct RootView: View {
             .task { repeat { checkDay() } while (try? await Task.sleep(for: .seconds(DayKey.nextCheck(after: Date())))) != nil }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in checkDay() }
             .onChange(of: target.opensChanges, initial: true) { _, isOn in if isOn { target.opensChanges = false; router.sheet = .aenderungen } }
+            // Erst, wenn die eigenen Daten da sind: Vorher sähe es aus, als gäbe es den Check-in nicht.
+            .onChange(of: Offen(target: target.checkIn, isReady: model.phase != .loading), initial: true) { _, open in
+                guard open.isReady, let next = open.target else { return }
+                target.checkIn = nil
+                if model.data.settings.onboardingDone { router.open(next) }
+            }
+            .onChange(of: CheckInMitteilungen.stand(model), initial: true) { Task { await CheckInMitteilungen.reschedule(model) } }
+            .onChange(of: Kartenlage(model, scenePhase), initial: true) { old, new in
+                if old.isOn, !new.isOn { Kartenvorrat.shared.clear(keepsCount: true) }
+                if new.isOn, new.isActive { Kartenvorrat.shared.refresh(model, isPulled: false) }
+            }
+            #if DEBUG
+            .task(id: model.phase == .ready) { if model.phase == .ready { CheckInBeispiel.prepare(model) } }
+            #endif
             .onChange(of: model.notice) { showNotice() }
             .onChange(of: model.finishedAnswer) { showNotice() }
+    }
+
+    /// Eine angetippte Mitteilung und ob die App schon bereit ist.
+    private struct Offen: Equatable { let target: CheckInNotice.Target?, isReady: Bool }
+    /// Wann es sich lohnt, nach Karten zu fragen. Ob es erlaubt ist, entscheidet `Kartenvorrat`.
+    private struct Kartenlage: Equatable {
+        let isOn: Bool, isActive: Bool, values: Date?
+        @MainActor init(_ model: AppModel, _ phase: ScenePhase) { isOn = Kartenvorrat.isOn(model) && model.phase != .loading; isActive = phase == .active; values = model.lastRefresh }
     }
 
     private func checkDay() { Task { await model.checkDay() } }
@@ -119,17 +143,21 @@ struct RootView: View {
 /// Glasleiste über den Bereichen: ein Tipp öffnet das Gespräch.
 private struct FrageLeiste: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     let open: () -> Void
     var body: some View {
+        TimelineView(.everyMinute) { _ in bar(hasDue: !Gespraeche.shared.shownCheckIns(model, isLarge: typeSize.isAccessibilitySize).isEmpty) }
+    }
+    private func bar(hasDue: Bool) -> some View {
         Button(action: open) {
             HStack(spacing: Theme.Space.m) {
-                LightOrb().frame(width: 28, height: 28).ungelesen(model.data.talks.hasUnread)
+                LightOrb().frame(width: 28, height: 28).ungelesen(model.data.talks.hasUnread || hasDue)
                 Text("Frag Lichtstand etwas").font(.body).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 14).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)
         }
         .buttonStyle(.plain).dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .accessibilityValue(model.data.talks.hasUnread ? "Eine Antwort ist ungelesen" : "")
+        .accessibilityValue([model.data.talks.hasUnread ? "Eine Antwort ist ungelesen" : nil, hasDue ? "Ein Check-in ist offen" : nil].compactMap { $0 }.joined(separator: ". "))
     }
 }

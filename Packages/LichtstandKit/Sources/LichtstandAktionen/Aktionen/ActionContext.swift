@@ -73,6 +73,7 @@ public struct ReadContext: Sendable {
     var customExercises: [Exercise] = [], sessions: [StrengthSession] = [], strength: StrengthReport?
     /// Termine für genau einen Aufruf von `get_calendar`. Ohne diesen Aufruf bleibt der Kalender ungelesen.
     var appointments = CalendarAnswer.off
+    var checkIns: [CheckIn] = []
 
     init(now: Date, calendar: Calendar, isDemo: Bool) { self.now = now; self.calendar = calendar; self.isDemo = isDemo }
 

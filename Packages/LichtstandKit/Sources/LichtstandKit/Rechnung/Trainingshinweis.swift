@@ -15,11 +15,11 @@ public enum TrainingHint {
         let upcoming = next.map { announce($0.unit, in: $0.day.days(since: day, calendar: calendar), weekday: $0.unit.weekday) }
         let title: String, sentences: [String?]
         // Nennt der Text den Stand der Belastung, gilt er für jetzt, sonst seit dem letzten Training oder dem Aufstehen.
-        var tellsLoad = state != nil
+        var tellsLoad = state != nil, isWarning = false
 
         if !open.isEmpty {
             let reason = caution(report, phase: phase, isKnown: isKnown), several = open.count > 1
-            tellsLoad = reason?.tellsLoad ?? (tellsLoad || isReached)
+            tellsLoad = reason?.tellsLoad ?? (tellsLoad || isReached); isWarning = reason != nil
             let plan = "In deinem Plan \(several ? "stehen" : "steht") \(names(open.map(\.title))), \(several ? "zusammen " : "")etwa \(Text.duration(Double(open.reduce(0) { $0 + $1.targetMinutes })))"
             title = reason == nil ? "Dein Training für heute" : "Heute lieber leichter"
             if let reason {
@@ -40,7 +40,7 @@ public enum TrainingHint {
             sentences = ["Für heute ist nichts geplant.", upcoming, state]
         } else if let recovery {
             let reason = caution(report, phase: phase, isKnown: isKnown)
-            tellsLoad = reason?.tellsLoad ?? (tellsLoad || isReached)
+            tellsLoad = reason?.tellsLoad ?? (tellsLoad || isReached); isWarning = reason != nil
             title = reason != nil ? "Heute lieber ruhiger" : isReached ? "Dein Zielbereich ist erreicht" : recovery.standing == .good ? "Guter Tag für ein Training" : "Ein mittlerer Tag passt gut"
             sentences = reason.map { [$0.text, "Gut passen ein Spaziergang oder Dehnen."] } ?? ["Deine Erholung liegt bei \(Text.number(recovery.score)) %.", state, isReached ? "Mehr als etwas Lockeres braucht es nicht." : nil]
         } else {
@@ -48,7 +48,7 @@ public enum TrainingHint {
         }
         let morning = report?.sleep?.wakeTime ?? day.start(calendar).addingTimeInterval(8 * 3600)
         let date = tellsLoad ? now : open.isEmpty ? workouts.map(\.end).max() ?? morning : morning
-        return Briefing(id: "\(day)-training-heute", topic: .training, title: title, text: sentences.compactMap { $0 }.joined(separator: " "), date: min(date, now))
+        return Briefing(id: "\(day)-training-heute", topic: .training, title: title, text: sentences.compactMap { $0 }.joined(separator: " "), date: min(date, now), isWarning: isWarning)
     }
 
     /// Grund, heute kürzerzutreten, das Wichtigste zuerst.

@@ -147,7 +147,7 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
     }
 }
 
-@Suite struct KartenTests {
+@Suite struct SuchkartenTests {
     private var findings: WebFindings {
         get throws { let page = try source("A", "https://beispiel.de"); return try #require(WebFindings(paragraphs: ["Text"], sources: [page])) }
     }

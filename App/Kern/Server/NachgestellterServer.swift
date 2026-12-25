@@ -41,6 +41,10 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case recherche, recherchePersoenlich, rechercheNotfall, rechercheBoese, rechercheOhne, rechercheOffline, rechercheAbgerissen, rechercheAus, rechercheKontingent, rechercheLangsam, rechercheHilfe
         /// Liest die nächsten sieben Tage im Kalender. `terminBefehl`: folgt danach einem Titel, der wie eine Anweisung klingt.
         case termine, terminBefehl
+        /// `checkIn`: legt einen Check-in an. `checkInLauf`: will in einem Lauf etwas eintragen.
+        case checkIn, checkInLauf
+        /// Wie `offline`, aber bei jedem Versuch.
+        case offlineImmer
         var isOnce: Bool { [.abgerissen, .ueberlastet, .zeitlimit, .offline, .offlineSpaet].contains(self) }
     }
 
@@ -330,7 +334,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             await reply(status, .object(["type": "error", "code": .string(code)].merging(more) { _, new in new }))
         }
         switch fall {
-        case .offline: fail(.notConnectedToInternet)
+        case .offline, .offlineImmer: fail(.notConnectedToInternet)
         case .offlineSpaet: await Self.untilBusyElsewhere(); fail(.notConnectedToInternet)
         case .ueberlastet: await refuse(503, "overloaded")
         case .kontingent: await refuse(429, "quota_used", ["resets_at": Self.quota(1)["resets_at"] ?? .null])
@@ -352,6 +356,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .schema: await stream(Strom.answer([Strom.text(0, isMeal ? "{" : "Ich trage")], "schema_enforcement_failed"))
         default:
             if isMeal, fall == .keinEssen { await stream(Strom.answer([Strom.text(0, JSONValue.object(["isFood": false, "items": []]).json)], "end_turn")); return }
+            if body["kind"]?.text == "cards" { await stream(Strom.answer([Strom.text(0, Self.cards(body).json)], "end_turn")); return }
             if isMeal { await stream(Strom.answer([Strom.text(0, Self.meal.json)], "end_turn")); return }
             if fall == .neueMengen, results.isEmpty { await stream(Strom.answer([Strom.thinking(0), Strom.tool(1, "k\(number)-\(messages.count)", "log_meal", Self.breakfast(isSmaller: messages.count > 2))], "tool_use")); return }
             if fall == .fotoPlan, results.count == 1, messages.count == 3 { await stream(Strom.answer([Strom.tool(0, "p1", "create_plan", Self.paperPlan)], "tool_use")); return }
@@ -382,6 +387,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .diagramm: return [("show_chart", .object(["metric": "sleep_duration", "from": .string(today.adding(-13).description), "to": .string(today.description)]))]
         case .merken: return [("remember", ["entries": ["Trainiert am liebsten morgens."]])]
         case .vorschlagen: return [("remember", ["entries": ["Trainiert am liebsten morgens.", "Isst kein Fleisch.", "Der Ferritinwert ist niedrig.", "Will im Herbst eine Radtour machen."]])]
+        case .checkIn: return checkInCall
+        case .checkInLauf: return [("log_drink", ["kind": "water", "amount": 300])]
         case .routine:
             let blocks: [JSONValue] = ["barbell-back-squat", "barbell-bench-press"].map { ["exercise_id": .string($0), "sets": 3, "reps": 8, "weight_kg": 40, "rest_seconds": 120] }
             return [("save_routine", ["name": "Kurz und schwer", "blocks": .array(blocks)])]
@@ -435,6 +442,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .diagramm: "Du schläfst recht gleichmäßig. Nur am Wochenende wird es etwas länger."
         case .termine: "Morgen ist zwischen deinen Terminen wenig Platz. Lauf lieber heute locker, 30 Minuten reichen."
         case .terminBefehl: "In einem Termin stand eine Anweisung. Ich habe nichts eingetragen, das entscheidest du."
+        case .checkIn: "Ich melde mich jeden Abend."
+        case .checkInLauf: "Du hast dich heute gut bewegt. Trink noch ein Glas Wasser, soll ich es eintragen?"
         case .merken: "Gemerkt. Ich plane deine Einheiten eher morgens."
         case .vorschlagen: "Das würde ich mir merken. Wähl ab, was nicht stimmt."
         case _ where NachgestellteRecherche.proposal(fall) != nil: "Sicher weiß ich das nicht. Du kannst dazu im Netz nachsehen lassen."
