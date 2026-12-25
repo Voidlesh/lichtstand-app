@@ -538,7 +538,7 @@ final class AppModel {
         await refresh()
     }
     func setDemoMode(_ on: Bool) async {
-        Gespraeche.shared.forgetAll()      // Eine laufende Antwort gehört zu den anderen Daten.
+        Gespraeche.shared.forgetAll(keepsPlan: false)      // Eine laufende Antwort gehört zu den anderen Daten.
         update(\.settings, recompute: false) { $0.demoMode = on }
         forgetValues(); phase = .loading
         if !on { await recoverActions() }

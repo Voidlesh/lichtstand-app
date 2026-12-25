@@ -242,14 +242,20 @@ private struct Routineninhalt: View {
             ForEach(routine.blocks) { block in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(model.exercise(block.exerciseID)?.name ?? TrainingText.unknownExercise).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
-                    Text.tidy(detail(block)).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
+                    let parts = details(block)
+                    // Passt nicht alles in eine Zeile, bekommt jede Angabe ihre eigene. Sonst stünde ein Punkt allein am Zeilenende.
+                    ViewThatFits(in: .horizontal) {
+                        Text.tidy(TrainingText.joined(parts)).lineLimit(1)
+                        VStack(alignment: .leading, spacing: 0) { ForEach(parts, id: \.self) { Text.tidy($0) } }
+                    }
+                    .font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
                 }
                 .accessibilityElement(children: .combine)
             }
         }
     }
 
-    private func detail(_ block: ExerciseBlock) -> String {
+    private func details(_ block: ExerciseBlock) -> [String] {
         let work = block.sets.filter { $0.kind != .warmup }, warmups = block.sets.count - work.count
         let amounts = work.map { set in set.seconds.map { "\($0) Sek." } ?? "\(set.reps)" }, weights = work.map(\.weightKg)
         var parts: [String] = []
@@ -257,7 +263,7 @@ private struct Routineninhalt: View {
         if let low = weights.min(), let high = weights.max(), high > 0 { parts.append((low == high ? "" : "\(TrainingText.weight(low)) bis ") + "\(TrainingText.weight(high)) kg") }
         if warmups > 0 { parts.append(TrainingText.count(warmups, "Aufwärmsatz", "Aufwärmsätze")) }
         parts.append(TrainingText.rest(block.restSeconds))
-        return TrainingText.joined(parts)
+        return parts
     }
 }
 

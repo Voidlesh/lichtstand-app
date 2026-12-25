@@ -20,6 +20,12 @@ public enum PhotoQuestion: String, Sendable, CaseIterable {
         }
         return text
     }
+    /// Eine Antwort ohne Claude auf eine Frage mit Foto. Der feste Assistent sieht das Bild nicht und sagt das. Zu eigenen Worten antwortet er wie sonst.
+    public static func unseen(_ answer: String, to question: CoachQuestion) -> String {
+        guard question.hasPhoto else { return answer }
+        let sentence = "Dein Foto kann ich ohne Claude nicht ansehen."
+        return own(question.text).isEmpty ? sentence : sentence + "\n\n" + answer
+    }
     /// Was jemand zu „Essen schätzen“ geschrieben hat. Das ist dieselbe Angabe wie auf der Schätzseite, also gilt dieselbe strenge Notfallprüfung.
     public static func typedMeal(in text: String) -> String? { text.hasPrefix(meal.text) ? own(text) : nil }
 }

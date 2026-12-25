@@ -104,7 +104,7 @@ struct AssistentView: View {
         guard let question = router.question else { return }
         router.question = nil
         // Text aus einer anderen KI kommt aus den Einstellungen und bekommt immer ein eigenes Gespräch.
-        if router.startsNewTalk { router.startsNewTalk = false; showsSettings = false; showsTalks = false; talks.startNew() }
+        if router.startsNewTalk { router.startsNewTalk = false; showsSettings = false; showsTalks = false; talks.startNew(.normal) }
         pending = question
         askPending()
     }
@@ -120,26 +120,32 @@ struct AssistentView: View {
 
     /// `suggestion`: ein Vorschlag unter dem Foto. Was schon im Feld steht, geht mit.
     private func send(_ suggestion: PhotoQuestion? = nil) {
-        guard let question = takeEntry(suggestion) else { return }
+        guard let question = Fotoanhang.question(suggestion, typed: talk.entry.trimmed, over: talk.entry.origin, attached, describesMeal: talk.entry.isDescribing) else { return }
+        send(question)
+    }
+    /// Der Inhalt des Feldes ist jetzt die Frage.
+    private func send(_ question: CoachQuestion, withoutClaude: Bool = false) {
+        talk.entry = CoachGespraech.Eingabe()
         // Die Tastatur gäbe sonst zu wenig Höhe für Frage und Hilfe.
         isTyping = false
-        talks.ask(question, model)
+        talks.ask(question, model, withoutClaude: withoutClaude)
     }
 
-    /// Leert das Feld und liefert, was darin stand.
-    private func takeEntry(_ suggestion: PhotoQuestion? = nil) -> CoachQuestion? {
-        guard let question = Fotoanhang.question(suggestion, typed: talk.entry.trimmed, over: talk.entry.origin, attached, describesMeal: talk.entry.isDescribing) else { return nil }
-        talk.entry = CoachGespraech.Eingabe()
-        return question
+    /// „Nochmal versuchen“ und „Antwort ohne Claude“. Was sie fragen, steht für beide in `QuestionAgain`.
+    private func again(withoutClaude: Bool) {
+        switch QuestionAgain(returned: talk.returned, field: talk.entry.trimmed, photo: attached?.photo, describesMeal: talk.entry.isDescribing, over: talk.entry.origin) {
+        case .inConversation: if withoutClaude { talk.answerWithoutClaude(model) } else { talk.retry(model) }
+        case .refill(let question): talk.entry.put(question)
+        case .nothing: isTyping = true
+        case .ask(let question): send(question, withoutClaude: withoutClaude)
+        }
     }
 
-    /// Was die App nach einem Fehler anbietet. Liegt die Frage wieder im Feld, zählt nur, was jetzt dort steht. Ist es leer, geht nichts hinaus.
+    /// Was die App nach einem Fehler anbietet.
     private func help(_ remedy: ServerProblem.Remedy) {
         switch remedy {
-        case .retry, .withoutClaude:
-            if talk.isReturned, talk.entry.isEmpty { isTyping = true; return }
-            if remedy == .withoutClaude { talk.answerWithoutClaude(model, returned: talk.isReturned ? takeEntry() : nil) }
-            else if talk.isReturned { send() } else { talk.retry(model) }
+        case .retry: again(withoutClaude: false)
+        case .withoutClaude: again(withoutClaude: true)
         case .newChat: talks.restart(model)
         case .signIn: showsSetup = true
         case .settings: showsSettings = true
@@ -213,7 +219,7 @@ struct AssistentView: View {
             if talk.messages.isEmpty {
                 Button(isConfidential ? "Vertraulich ausschalten" : "Vertrauliches Gespräch", systemImage: isConfidential ? "eye.slash.fill" : "eye.slash") { toggleConfidential() }
             } else {
-                Button("Neues Gespräch", systemImage: "square.and.pencil") { talks.startNew() }
+                Button("Neues Gespräch", systemImage: "square.and.pencil") { talks.startNew(.normal) }
             }
             Button("Assistent einstellen", systemImage: "slider.horizontal.3") { showsSettings = true }
         }
@@ -399,7 +405,7 @@ struct AssistentView: View {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 if let note = talk.failureNote { Notrufblock(note: note, calls: HelpLine.allCases) }
                 // Ein Foto versteht nur Claude, auch wenn es erst nach dem Fehler dazukam.
-                if let failure = talk.failure { FehlerKarte(failure: talk.isReturned && attached != nil ? failure.without(.withoutClaude) : failure, help: help) }
+                if let failure = talk.failure { FehlerKarte(failure: talk.returned != nil && attached != nil ? failure.without(.withoutClaude) : failure, help: help) }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, failureHeight) { failureHeight = new } }
             .id(Self.failureID)
@@ -417,7 +423,7 @@ struct AssistentView: View {
                                      wayOut: talk.needsWayOut(model.data.changes) ? { help($0) } : nil, ask: { talks.ask($0, model) }, follow: { talks.ask(following: $0, model) })
                     .accessibilityElement(children: .contain).accessibilityIdentifier("vorschlaege")
             }
-            if talk.restartNote != nil || talk.carry != nil, !hidesExtras, !talk.isAnswering { restartLine }
+            if talk.restartNote != nil || talk.hasCarry(model), !hidesExtras, !talk.isAnswering { restartLine }
             if let reason = talks.continuation(model).text, !hidesExtras {
                 Label { Text(reason) } icon: { Image(systemName: "info.circle") }.font(.footnote).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.l)
@@ -444,8 +450,8 @@ struct AssistentView: View {
     }
 
     /// Unter einer Antwort mit eigenen Fragekarten wäre die Leiste doppelt.
-    /// Mit Foto stehen dessen Vorschläge da, und beim Tippen oder in sehr großer Schrift braucht der Korb den Platz.
-    private func showsStrip(hasBasket: Bool) -> Bool { talk.failure == nil && talk.failureNote == nil && !hidesExtras && attached == nil && !((isTyping || typeSize.isAccessibilitySize) && hasBasket) && talk.messages.last.map { $0.suggestions.isEmpty } ?? false }
+    /// In sehr großer Schrift bliebe mit ihr über der Tastatur nichts von der Antwort. Mit Foto stehen dessen Vorschläge da, und beim Tippen oder in sehr großer Schrift braucht der Korb den Platz.
+    private func showsStrip(hasBasket: Bool) -> Bool { talk.failure == nil && talk.failureNote == nil && !hidesExtras && attached == nil && !(isTyping && typeSize.isAccessibilitySize) && !((isTyping || typeSize.isAccessibilitySize) && hasBasket) && talk.messages.last.map { $0.suggestions.isEmpty } ?? false }
 
     /// Was aus dem beendeten Gespräch bleibt: Erledigtes und das Ende der letzten Antwort, das sich weglassen lässt.
     private var restartLine: some View {
@@ -453,11 +459,11 @@ struct AssistentView: View {
             if let note = talk.restartNote {
                 Label { Text(note).foregroundStyle(Theme.text) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent) }
             }
-            if talk.carry != nil {
+            if talk.hasCarry(model) {
                 HStack(spacing: Theme.Space.s) {
                     Label("Das Ende der letzten Antwort geht mit deiner Frage mit.", systemImage: "text.quote").foregroundStyle(Theme.textSoft)
                     Spacer(minLength: 0)
-                    Button { talk.carry = nil } label: { Text("Weglassen").fontWeight(.semibold).underline().foregroundStyle(Theme.text) }.buttonStyle(TextButtonStyle(alignment: .trailing))
+                    Button { talk.dropCarry() } label: { Text("Weglassen").fontWeight(.semibold).underline().foregroundStyle(Theme.text) }.buttonStyle(TextButtonStyle(alignment: .trailing))
                 }
             }
         }
@@ -531,7 +537,7 @@ private struct AssistentKopf: View {
             if let size {
                 LightOrb(isMoving: true).frame(width: size, height: size).shadow(color: Theme.load.opacity(0.28), radius: size * 0.22, y: size * 0.1).padding(.bottom, Theme.Space.l)
             }
-            if showsDate { Text(KoerperText.weekdayDate(model.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft) }
+            if showsDate { Text.tidy(KoerperText.weekdayDate(model.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft) }
             Text(greeting).font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             if let note { Text(note).font(.footnote).foregroundStyle(Theme.textFaint).padding(.top, Theme.Space.xs) }
         }
@@ -739,11 +745,13 @@ private struct ClaudeAntwort: View {
     private var isTorn: Bool { if case .failed(_, true) = message.reply?.state { true } else { false } }
     private var isThinking: Bool { message.reply?.state == .thinking }
 
-    /// Die Kugel steht nur vor der ersten Zeile, alles darunter ist eingerückt. In sehr großer Schrift zählt jeder Punkt Breite.
+    /// Die Kugel steht nur vor der ersten Zeile, alles darunter ist eingerückt. In sehr großer Schrift zählt jeder Punkt Breite: Dann fällt
+    /// sie weg, und alles beginnt am selben Rand.
     private func beside(_ showsOrb: Bool, @ViewBuilder _ content: () -> some View) -> some View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
-            if showsOrb { LightOrb(isMoving: message.state == .running).frame(width: 28, height: 28) }
-            else if !typeSize.isAccessibilitySize { Color.clear.frame(width: 28, height: 1).accessibilityHidden(true) }
+            if !typeSize.isAccessibilitySize {
+                if showsOrb { LightOrb(isMoving: message.state == .running).frame(width: 28, height: 28) } else { Color.clear.frame(width: 28, height: 1).accessibilityHidden(true) }
+            }
             content().frame(maxWidth: .infinity, alignment: .leading)
         }
     }

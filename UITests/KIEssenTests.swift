@@ -190,6 +190,16 @@ final class KIEssenTests: XCTestCase {
         user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20); XCTAssertEqual(pictures(user), [], "Das Foto ging trotzdem hinaus")
     }
 
+    /// „Antwort ohne Claude“ nimmt nur, was im Feld steht. Mit Foto gibt es den Weg nicht, das iPhone kann es nicht lesen.
+    func testOhneClaudeMitFoto() {
+        let user = open("offline", more: ["-foto-probe", "teller"])
+        ask("300 ml Wasser", user); user.expect("Keine Internetverbindung", timeout: 20); user.settle(); let before = requests(user)
+        XCTAssertTrue(user.element("Antwort ohne Claude", in: .button).exists, "„Antwort ohne Claude“ fehlt")
+        attach(user); XCTAssertFalse(user.element("Antwort ohne Claude", in: .button).exists, "Mit Foto gibt es „Antwort ohne Claude“"); user.photograph("foto-ohne-claude", in: self)
+        user.tap("Foto entfernen"); user.settle(); user.tap("Antwort ohne Claude"); user.expect("300 ml Wasser eingetragen", timeout: 15); user.settle()
+        XCTAssertFalse(user.element("Foto angehängt").exists || user.element("Du, mit Foto").exists, "Das entfernte Foto ist wieder da"); XCTAssertEqual(requests(user), before, "Ohne Claude ging etwas hinaus")
+    }
+
     /// Zu „Essen schätzen“ gilt dieselbe strenge Notfallprüfung wie auf der Schätzseite: feste Antwort, keine Anfrage, kein Korb.
     func testNotfallBeimSchaetzen() {
         let user = open("mahlzeit", more: ["-foto-probe", "teller"])

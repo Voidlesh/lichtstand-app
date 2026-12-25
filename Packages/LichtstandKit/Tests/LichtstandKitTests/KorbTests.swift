@@ -504,6 +504,41 @@ import Testing
         #expect(saved.photos == 3)
     }
 
+    /// „Nochmal versuchen“ und „Antwort ohne Claude“ mit Foto: Es zählt, was im Feld hängt und steht. Ein entferntes Foto kommt nicht zurück.
+    @Test func zurueckgekommenesFeldMitFoto() throws {
+        let picture = try photo(), words = "Mit viel Butter"
+        let returned = CoachQuestion(typed: PhotoQuestion.meal.text + " " + words, over: nil, photo: picture), alone = CoachQuestion(typed: CoachQuestion.onlyPhoto, over: nil, photo: picture)
+        func again(_ old: CoachQuestion, _ field: String, _ photo: OutgoingPhoto?) -> QuestionAgain {
+            QuestionAgain(returned: old, field: field, photo: photo, describesMeal: old.describesMeal, over: field.isEmpty ? nil : old)
+        }
+        #expect(again(returned, returned.text, picture) == .ask(returned))
+        // Nur der Text ist gelöscht: Das Foto hängt noch da und geht allein, der alte Text nicht.
+        guard case .ask(let onlyPhoto) = again(returned, "", picture) else { Issue.record("Ein Feld mit Foto gilt als leer"); return }
+        #expect(onlyPhoto.photo == picture && onlyPhoto.text == CoachQuestion.onlyPhoto && onlyPhoto.describesMeal)
+        // Nur das Foto ist weg.
+        guard case .ask(let onlyText) = again(returned, words, nil) else { Issue.record("nicht gefragt"); return }
+        #expect(!onlyText.hasPhoto && onlyText.photo == nil && onlyText.outgoing?.photo == nil && onlyText.text == words && onlyText.describesMeal)
+        // Beides ist weg: Zurück ins Feld kommen nur die eigenen Worte.
+        guard case .refill(let shown) = again(returned, "", nil) else { Issue.record("nicht zurück im Feld"); return }
+        #expect(!shown.hasPhoto && shown.outgoing?.photo == nil && !shown.isForeign && shown.text == words && shown.describesMeal)
+        #expect(again(alone, "", nil) == .nothing && QuestionAgain(returned: nil, field: "", photo: picture, over: nil) == .inConversation)
+        // Ein neues Foto zu einer Frage ohne Foto geht mit.
+        let plain = CoachQuestion(typed: "Was ist das?")
+        #expect(again(plain, "Was ist das?", picture) == .ask(CoachQuestion(typed: "Was ist das?", over: plain, photo: picture)))
+        // Was hierbleiben muss, bleibt es auch überarbeitet und mit Foto.
+        let here = CoachQuestion(stored: "Bleibt hier", staysHere: true, isForeign: false)
+        guard case .ask(let kept) = again(here, "Bleibt hier, kürzer", picture) else { Issue.record("nicht gefragt"); return }
+        #expect(kept.outgoing == nil)
+    }
+
+    /// Ohne Claude sieht niemand das Foto. Die Antwort sagt das und tut nicht so, als gehörte sie dazu.
+    @Test func ohneClaudeKeinBlickAufsFoto() throws {
+        let picture = try photo(), sentence = "Dein Foto kann ich ohne Claude nicht ansehen."
+        #expect(PhotoQuestion.unseen("Du hast gut geschlafen.", to: CoachQuestion(typed: "Wie war mein Schlaf?", over: nil, photo: picture)) == sentence + "\n\nDu hast gut geschlafen.")
+        for text in [PhotoQuestion.meal.text, CoachQuestion.onlyPhoto] { #expect(PhotoQuestion.unseen("Antwort", to: CoachQuestion(typed: text, over: nil, photo: picture)) == sentence) }
+        #expect(PhotoQuestion.unseen("Antwort", to: CoachQuestion(typed: "Wie war mein Schlaf?")) == "Antwort")
+    }
+
     /// Eine zurückgelegte Frage behält ihr Foto. Nimmt die Person es weg, ist es wieder nur ihr eigener Text.
     @Test func fotoUndTextImEingabefeld() throws {
         let photo = try photo(), old = CoachQuestion(typed: "Was ist das?", over: nil, photo: photo)
@@ -516,7 +551,7 @@ import Testing
         let here = CoachQuestion(stored: "Geheim", staysHere: true, isForeign: false)
         #expect(CoachQuestion(typed: "Geheim", over: here, photo: photo).outgoing == nil)
         // Das Ende einer früheren Antwort davor ändert am Foto nichts.
-        let carried = old.outgoing?.following(ChatCarry(ChatReply(parts: [.text("Gut.")], state: .done)))
+        let carried = old.outgoing?.following(ChatCarry(ChatReply(parts: [.text("Gut.")], state: .done), plan: .normal), in: .normal, sharing: [])
         #expect(carried?.photo == photo && carried?.isForeign == true)
     }
 

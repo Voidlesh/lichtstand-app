@@ -124,6 +124,66 @@ final class GespraecheTests: XCTestCase {
         XCTAssertFalse(user.element("Eine geheime Frage").exists, "Vertraulich gesendet, aber als normales Gespräch gespeichert")
     }
 
+    /// Eine Einstellung beginnt ein neues Gespräch, während die nächste Frage schon im Feld steht. Vertraulich bleibt vertraulich.
+    func testVertraulichBleibt() {
+        let user = open("text")
+        user.tap("Vertrauliches Gespräch"); ask("Eine geheime Frage", user); user.expect("geh früher ins Bett", timeout: 20); user.settle()
+        guard let field = input(user) else { return }
+        user.type("Noch eine geheime Frage", into: field)
+        user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt"); user.settle()
+        let choice = user.app.buttons["Antworten"].firstMatch      // genau, „antwortet“ steht auch in anderen Zeilen
+        if !choice.isHittable { _ = user.scroll(to: choice) }
+        choice.tap(); user.app.buttons["Gründlich"].firstMatch.tap(); user.settle()
+        func check(_ reason: String) {
+            user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
+            XCTAssertTrue(user.element("Vertraulich ausschalten", in: .button).exists, "\(reason) macht aus dem vertraulichen Gespräch ein normales")
+            XCTAssertEqual(input(user)?.value as? String, "Noch eine geheime Frage", "\(reason): Die Frage steht nicht mehr im Feld")
+        }
+        check("„Gründlich“"); user.photograph("vertraulich-bleibt", in: self)
+        user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt"); user.settle()
+        user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap(); user.expect("Zustimmung zurückgezogen"); user.settle()
+        check("„Zustimmung zurückziehen“")
+        user.tap("Senden"); user.expect("ohne Nutzung", timeout: 20)
+    }
+
+    /// Kommt eine Frage zurück, während das Blatt zu ist oder schon etwas Neues im Feld steht, bleibt sie im Gespräch zu lesen.
+    func testZurueckgelegtBleibtLesbar() {
+        var user = open("offlineSpaet")
+        ask("Wie war mein Training?", user)
+        if let field = input(user) { user.type("Etwas anderes", into: field) }
+        user.expect("Keine Internetverbindung", timeout: 20); user.settle()
+        XCTAssertTrue(user.element("Du: Wie war mein Training?").exists, "Die Frage steht weder im Feld noch im Gespräch")
+        XCTAssertEqual(input(user)?.value as? String, "Etwas anderes", "Der neue Text ist weg")
+        user.photograph("ohne-netz-feld-belegt", in: self)
+        user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20)
+        XCTAssertTrue(sent(user).contains("Wie war mein Training?") && !sent(user).contains("Etwas anderes"), "Gesendet wurde etwas anderes als die Frage")
+
+        user = Bediener("heute", options: ["-umbruch"] + server("offlineSpaet"))
+        user.settle(); user.tap("Frag Lichtstand"); ask("Wie war mein Training?", user)
+        user.tap("Schließen"); user.expect("kam keine Antwort", timeout: 30)
+        user.tap("Ansehen"); user.expect("Du: Wie war mein Training?"); user.expect("Keine Internetverbindung"); user.settle()
+        user.photograph("ohne-netz-blatt-zu", in: self)
+        user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20)
+    }
+
+    /// „Antwort ohne Claude“ nimmt, was im Feld steht. Was dort gelöscht ist, kommt erst wieder ins Feld und nicht ungesehen ins Gespräch.
+    func testOhneClaudeGiltDasFeld() {
+        var user = open("offline")
+        ask("300 ml Wasser", user); user.expect("Keine Internetverbindung", timeout: 20); user.settle()
+        clear(user); if let field = input(user) { user.type("200 ml Wasser", into: field) }
+        user.tap("Antwort ohne Claude"); user.expect("200 ml Wasser eingetragen", timeout: 15); user.settle()
+        XCTAssertFalse(user.element("300 ml Wasser").exists, "Die alte Menge gilt noch")
+        user.photograph("ohne-claude-geaendert", in: self)
+
+        user = open("offline")
+        user.tap("Vertrauliches Gespräch"); ask("Eine geheime Frage", user); user.expect("Keine Internetverbindung", timeout: 20); user.settle()
+        clear(user); user.tap("Vertraulich ausschalten"); user.settle()
+        user.tap("Antwort ohne Claude"); user.settle()
+        XCTAssertFalse(user.element("Du: Eine geheime Frage").exists, "Die gelöschte Frage steht in einem normalen Gespräch")
+        XCTAssertEqual(input(user)?.value as? String, "Eine geheime Frage", "Die Frage steht nicht wieder im Feld")
+        user.photograph("ohne-claude-wieder-im-feld", in: self)
+    }
+
     /// Diagramm im Gespräch und passende Anschlussfragen.
     func testDiagramm() {
         let user = open("diagramm")
@@ -332,6 +392,27 @@ final class GespraecheBilderTests: XCTestCase {
         user.photograph("persoenlichkeit-wunsch", in: self)
     }
 
+    /// Wo es eng wird: Über der Tastatur bleibt in großer Schrift etwas von der Antwort zu lesen, und nichts bricht mitten in einer Angabe um.
+    func testEngeStellen() {
+        var user = open("werkzeug", more: Self.large)
+        ask("Wie war mein Training?", user); user.expect("recht gleichmäßig", timeout: 20); user.settle()
+        let strip = user.app.descendants(matching: .any)["vorschlaege"]
+        XCTAssertTrue(strip.exists, "Ohne Tastatur fehlt die Leiste"); user.photograph("eng-werkzeug", in: self)
+        focus(user); user.settle(); user.photograph("eng-tastatur", in: self)
+        XCTAssertFalse(strip.exists, "Über der Tastatur nimmt die Leiste der Antwort den Platz")
+        XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt über der Tastatur")
+        user = open("routine", more: Self.large)
+        ask("Bau mir eine Routine", user); user.expect("Kniebeuge", timeout: 20); user.settle(); user.photograph("eng-routine", in: self)
+        user = open("text", more: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        user.settle(); user.photograph("eng-startseite", in: self)
+
+        user = Bediener("coach", options: server("text") + ["-umbruch", "-server-neu"])
+        user.tap("Lichtstand mit Claude"); user.expect("Darf Claude mitlesen?"); user.settle(); user.photograph("eng-zustimmung", in: self)
+        user = Bediener("coach", options: server("abgelaufen") + ["-umbruch"])
+        user.expect("Deine Anmeldung ist abgelaufen", timeout: 20)
+        user.tap("Verbindung zum Server löschen"); user.expect("besteht dein Zugang auf dem Server noch"); user.settle(); user.photograph("eng-loeschen", in: self)
+    }
+
     func testGrosseSchrift() {
         showScreens(Self.pages, pages: 3, prefix: "gross-", options: ["-umbruch"] + server("text") + Self.large)
         var user = open("vorschlagen", more: Self.large)
@@ -356,6 +437,15 @@ private extension XCTestCase {
 
     /// Öffnet die Tastatur.
     func focus(_ user: Bediener) { input(user)?.tap(); XCTAssertTrue(user.app.keyboards.firstMatch.waitForExistence(timeout: 8), "Die Tastatur geht nicht auf") }
+
+    /// Leert das Eingabefeld. Getippt wird ganz rechts, damit die Schreibmarke am Ende steht.
+    func clear(_ user: Bediener) {
+        guard let field = input(user), let text = field.value as? String else { return }
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        XCTAssertTrue(user.app.keyboards.firstMatch.waitForExistence(timeout: 8), "Die Tastatur geht nicht auf")
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: text.count)); user.settle()
+        XCTAssertFalse((field.value as? String ?? "").contains(text.suffix(4)) || (field.value as? String ?? "").contains(text.prefix(4)), "Das Feld ist nicht leer")
+    }
 
     func input(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement? {
         let target = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch

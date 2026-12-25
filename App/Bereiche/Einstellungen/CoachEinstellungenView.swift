@@ -155,7 +155,7 @@ struct CoachEinstellungenView: View {
 
     private func useRules() {
         if model.data.settings.coach == .claude { model.update(\.settings, recompute: false) { $0.coach = .rules } }
-        Gespraeche.shared.forgetAll()
+        Gespraeche.shared.forgetAll(keepsPlan: true)
     }
 
     private func withdraw() {

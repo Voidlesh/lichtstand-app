@@ -20,15 +20,27 @@ public struct ChatCarry: Sendable, Equatable {
     public let text: String
     /// Stammt aus einem Gespräch mit fremdem Text. Der Schutz geht dann mit.
     let isForeign: Bool, memories: [Memory]
-    init?(_ reply: ChatReply?, from chat: ChatRecord? = nil) {
+    /// Stammt aus einem vertraulichen Gespräch und darf nur in ein vertrauliches.
+    let isConfidential: Bool
+    init?(_ reply: ChatReply?, from chat: ChatRecord? = nil, plan: ConversationStage.Plan) {
+        isConfidential = plan.lifetime != nil
         isForeign = chat?.asksFirst ?? false; memories = chat?.memories ?? []
         guard let reply, reply.state == .done, !reply.text.isEmpty else { return nil }
         let plain = reply.text.replacingOccurrences(of: "**", with: "")
         text = plain.count > 300 ? plain.prefix(300).trimmingCharacters(in: .whitespacesAndNewlines) + " …" : plain
     }
+    /// Ob ein Gespräch mit diesen Einstellungen es mitnehmen darf. Ein normales bliebe dauerhaft. `shared`: das Gemerkte, das gerade
+    /// hinausdarf. Kann eine andere Zeile darin stehen, oder kennt das Gespräch kein Gemerktes, bleibt es weg.
+    public func isAllowed(in plan: ConversationStage.Plan, sharing shared: [Memory]) -> Bool {
+        (!isConfidential || plan.lifetime != nil) && !memories.isOutdated(by: plan.usesMemory ? shared : [])
+    }
 }
 extension OutgoingText {
-    public func following(_ carry: ChatCarry?) -> OutgoingText { carry.map { OutgoingText("Zuletzt hast du geschrieben: „\($0.text)“\n\(text)", isForeign: isForeign || $0.isForeign, memories: $0.memories, photo: photo) } ?? self }
+    /// `plan`: die Einstellungen des Gesprächs, in dem die Frage gestellt wird.
+    public func following(_ carry: ChatCarry?, in plan: ConversationStage.Plan, sharing shared: [Memory]) -> OutgoingText {
+        guard let carry, carry.isAllowed(in: plan, sharing: shared) else { return self }
+        return OutgoingText("Zuletzt hast du geschrieben: „\(carry.text)“\n\(text)", isForeign: isForeign || carry.isForeign, memories: carry.memories, photo: photo)
+    }
 }
 
 /// Eine Frage an den Assistenten. Sie weiß, ob sie das iPhone verlassen darf.
@@ -62,14 +74,16 @@ public struct CoachQuestion: Sendable, Equatable {
         self.text = text; outgoing = staysHere ? nil : isForeign ? Self.sent(foreign: text) : OutgoingText(text)
     }
 
-    /// Was im Eingabefeld steht, nachdem die App `old` dorthin zurückgelegt hat. Unverändert bleibt es dieselbe Frage, überarbeitet bleibt es fremder Text.
-    /// `photo`: was jetzt daran hängt. Was auf dem iPhone bleiben muss, bleibt es auch mit Foto.
+    /// Was im Eingabefeld steht, nachdem die App `old` dorthin zurückgelegt hat. Unverändert bleibt es dieselbe Frage. Überarbeitet bleibt
+    /// fremder Text fremd, und was das iPhone nicht verlassen darf, bleibt hier, auch mit Foto.
+    /// `photo`: was jetzt daran hängt.
     /// `describesMeal`: Das Feld hat nach dem Essen gefragt. „Essen schätzen“ fragt immer danach, auch wenn ihr Satz später wegfällt.
     public init(typed text: String, over old: CoachQuestion?, photo: OutgoingPhoto? = nil, describesMeal: Bool = false) {
         let describesMeal = describesMeal || PhotoQuestion.typedMeal(in: text) != nil
         if let old, old.text == text, old.outgoing == nil || old.photo == photo && old.hasPhoto == (photo != nil) { self = old; self.describesMeal = describesMeal; return }
         self.text = text; self.describesMeal = describesMeal; hasPhoto = photo != nil; hasForeignText = old?.hasForeignText ?? false
-        outgoing = hasForeignText ? Self.sent(foreign: text, photo) : OutgoingText(text, photo: photo)
+        let staysHere = old.map { $0.outgoing == nil } ?? false
+        outgoing = staysHere ? nil : hasForeignText ? Self.sent(foreign: text, photo) : OutgoingText(text, photo: photo)
     }
 
     /// Von einer anderen KI geschrieben, nur für `MemoryImport`.
@@ -93,6 +107,29 @@ public struct CoachQuestion: Sendable, Equatable {
     private static func isShareable(_ briefing: Briefing, _ tags: [JournalTag]) -> Bool {
         guard let insight = briefing.insight else { return briefing.topic != .journal }
         return !ShareableJournal(tags: tags, entries: [], insights: [insight]).readable(in: .assistant).insights.isEmpty
+    }
+}
+
+/// Was „Nochmal versuchen“ und „Antwort ohne Claude“ fragen. Für beide gilt dasselbe: Steht die Frage wieder im Eingabefeld, zählt, was
+/// dort jetzt steht, Text und Foto. Ein leeres Feld füllt sich nur wieder, gefragt wird nur, was zu sehen ist.
+public enum QuestionAgain: Sendable, Equatable {
+    /// Sie steht im Gespräch, dort geht es weiter.
+    case inConversation
+    case refill(CoachQuestion), ask(CoachQuestion)
+    /// Von der alten Frage bleibt nichts zum Zeigen, sie war nur ein Foto.
+    case nothing
+
+    /// `returned`: die zurückgekommene Frage. `origin`: was die App ins Feld gelegt hat, `nil` sobald es leer war.
+    /// Ein Foto, das nicht mehr im Feld hängt, kommt nicht zurück, und mit ihm fehlt auch der Satz, den die App dazu geschrieben hat.
+    /// `describesMeal`: siehe `CoachQuestion(typed:over:)`.
+    public init(returned: CoachQuestion?, field: String, photo: OutgoingPhoto? = nil, describesMeal: Bool = false, over origin: CoachQuestion?) {
+        guard let returned else { self = .inConversation; return }
+        if !field.isEmpty || photo != nil {
+            self = .ask(CoachQuestion(typed: field.isEmpty ? CoachQuestion.onlyPhoto : field, over: origin, photo: photo, describesMeal: describesMeal)); return
+        }
+        guard returned.hasPhoto else { self = .refill(returned); return }
+        let own = PhotoQuestion.own(returned.text)
+        self = own.isEmpty ? .nothing : .refill(CoachQuestion(typed: own, over: returned, describesMeal: returned.describesMeal))
     }
 }
 
