@@ -7,11 +7,12 @@ public struct FileStore: Sendable {
     public struct LoadProblem: LocalizedError {
         public let collections: UserCollections
         public let damaged: [String], locked: [String], deleted: [String]
-        /// Beschädigt sind nur Sammlungen, deren alte Kopien beim Löschen mit verschwinden.
-        let isClearable: Bool
+        /// Beim Löschen wovon alte Kopien mit verschwinden.
+        let clearing: [String]
         public var errorDescription: String? {
             var parts: [String] = []
-            if !damaged.isEmpty { parts.append("Beschädigt: \(listed(damaged)). Die alte Datei bleibt aufgehoben\(isClearable ? ", bis du dort etwas löschst" : "").") }
+            if !damaged.isEmpty { parts.append("Beschädigt: \(listed(damaged)). Die alte Datei bleibt aufgehoben.") }
+            if !clearing.isEmpty { parts.append("Löschst du später \(clearing.joined(separator: " oder ")), verschwindet auch die alte Kopie davon.") }
             if !deleted.isEmpty { parts.append("Beschädigt und deshalb gelöscht: \(listed(deleted)).") }
             if !locked.isEmpty { parts.append("Gerade nicht lesbar: \(listed(locked)). Das wird nicht überschrieben. Schließe die App und öffne sie erneut.") }
             return parts.joined(separator: " ")
@@ -72,7 +73,7 @@ public struct FileStore: Sendable {
             }
         }
         throw LoadProblem(collections: collections, damaged: damaged.filter { !$0.isConfidential }.map(\.title), locked: locked.map(\.title),
-                          deleted: damaged.filter(\.isConfidential).map(\.title), isClearable: damaged.allSatisfy { $0.isConfidential || Self.clearable.contains($0.key) })
+                          deleted: damaged.filter(\.isConfidential).map(\.title), clearing: Set(damaged.compactMap { Self.clearable[$0.key] }).sorted())
     }
 
     /// Schreibt nur, was sich geändert hat. Eine leere Liste vertraulicher Gespräche heißt: Datei weg.
@@ -105,8 +106,8 @@ public struct FileStore: Sendable {
         if !blocked.isEmpty { throw SaveProblem.notRead(blocked) }
     }
 
-    /// Sammlungen, für die `removeCopies` aufgerufen wird, wenn die Person darin etwas löscht.
-    private static let clearable: Set<String> = ["conversations", "memories"]
+    /// Sammlungen, für die `removeCopies` aufgerufen wird, und was die Person dafür löscht.
+    private static let clearable = ["conversations": "ein Gespräch", "memories": "Gemerktes", "changes": "Gemerktes"]
 
     /// Die Person hat etwas selbst gelöscht. Dann verschwinden auch die Kopien, die beim Lesen beschädigter oder nur zum Teil lesbarer
     /// Dateien entstanden sind, und es entsteht keine mehr. `keys`: Namen der Sammlungen in `UserCollections`.

@@ -111,8 +111,10 @@ final class Gespraeche {
         if id == current.id { current.forget(); current = CoachGespraech() }
         running.removeValue(forKey: id)?.forget()
         if model.finishedAnswer?.id == id { model.finishedAnswer = nil }
+        // Vertrauliches steht in keiner Kopie, die der normalen bleibt dann.
+        let hasCopies = model.data.talks[id]?.isConfidential == false
         model.update(\.talks, recompute: false) { $0.remove(id) }
-        model.removeCopies(of: ["conversations"])
+        if hasCopies { model.removeCopies(of: ["conversations"]) }
     }
 
     /// Was diese Fassung nicht lesen kann, lässt sich nur zusammen löschen: Ein einzelnes hat hier keinen Namen.
@@ -123,8 +125,8 @@ final class Gespraeche {
 
     /// Löscht abgelaufene vertrauliche Gespräche, auch das offene und auch in den eigenen Daten, während die Beispiele zu sehen sind.
     /// Eine laufende Antwort zählt als Nutzung.
-    func prune(_ model: AppModel) {
-        model.pruneTalks(at: Self.now, answering: Set((Array(running.values) + [current]).filter(\.isAnswering).map(\.id)))
+    func prune(_ model: AppModel, at now: Date = Gespraeche.now) {
+        model.pruneTalks(at: now, answering: Set((Array(running.values) + [current]).filter(\.isAnswering).map(\.id)))
         if current.head?.isConfidential == true, model.data.talks[current.id] == nil {
             current.forget(); current = CoachGespraech()
             current.begin(note: "Dein vertrauliches Gespräch ist abgelaufen und gelöscht.")

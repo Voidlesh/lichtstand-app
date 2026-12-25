@@ -282,6 +282,22 @@ import Testing
         #expect(rules.continuation(provider: .rules, sharing: "b", memories: [], now: start.addingTimeInterval(9e6)) == .possible)
     }
 
+    @Test func zuAltesBleibtNurLesbar() throws {
+        // „Übernehmen“ oder „Rückgängig“ darin sichert es noch einmal. Einen leeren Verlauf darf es dabei nicht bekommen.
+        let record = ChangeRecord(id: UUID(), date: start, source: .assistant, actionID: "log_drink", summary: "", edits: [], state: .undone)
+        var book = UserCollections().talks, old = talk("Alt", at: start, chat: nil)
+        old.chat?.note(AppHint(.undone, record)); old.keep(old.chat, isLoaded: true)
+        book.put(old); book.change(old.id) { $0.chat?.note(AppHint(.undone, record)) }
+        let after = try #require(book[old.id])
+        #expect(after.chat == nil && after.continuation(provider: .claude, sharing: "a", memories: [], now: start) == .tooOld)
+        // Ein neues Gespräch beginnt dagegen mit einem leeren, und ein vorhandener geht immer mit.
+        var new = talk("Neu", at: start, chat: nil), rules = talk("Regeln", at: start, provider: .rules, chat: nil)
+        new.keep(nil, isLoaded: false); rules.keep(nil, isLoaded: false)
+        #expect(new.chat == ChatRecord() && rules.chat == nil)
+        old.keep(ChatRecord(hints: ["da"]), isLoaded: true)
+        #expect(old.chat?.hints == ["da"])
+    }
+
     @Test func sucheInTitelUndText() {
         var book = UserCollections().talks
         let words = ["Schlaf", "Übung", "Straße", "Ernährung"]
