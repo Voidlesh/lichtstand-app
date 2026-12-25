@@ -237,7 +237,9 @@ public final class ActionRunner {
         record.summary = proposal(for: record)
         // Bei einer Planänderung steht es an der Zeile, um die es geht. Nach einem „Rückgängig“ hat keine einen Konflikt.
         if isConflict, review(record)?.changes.contains(where: { $0.issue?.isConflict == true }) != true {
-            record.note = "Das hat sich inzwischen geändert. Beim Übernehmen gilt dieser Vorschlag statt der jetzigen Fassung."
+            let addsNew = (try? plan(record).get())?.edits.contains { switch $0 { case .plan(nil, _), .routine(nil, _), .journal(_, _, nil, _): true; default: false } } ?? false
+            record.note = addsNew ? "Du hast inzwischen etwas zurückgenommen oder geändert. Beim Übernehmen kommt das hier neu dazu."
+                : "Das hat sich inzwischen geändert. Beim Übernehmen gilt dieser Vorschlag statt der jetzigen Fassung."
         }
         // Fragt dieselbe KI dasselbe noch einmal, gibt es trotzdem nur eine Karte.
         for old in host.changes where old.state == .waiting && old.outside != nil && old.source.isSame(as: source) && old.actionID == record.actionID && old.arguments == record.arguments {

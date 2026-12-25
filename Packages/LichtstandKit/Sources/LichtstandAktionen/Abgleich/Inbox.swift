@@ -160,6 +160,17 @@ public enum Inbox {
             // Der jetzige Stand stammt von derselben KI, sie kennt ihn also.
             return last.source.isSame(as: source) && last.edits.filter(matches).allSatisfy(context.data.isApplied) ? .fresh : nil
         }
+        /// Hat der Nutzer etwas zurückgenommen, das diese KI neu angelegt hatte? Dasselbe noch einmal hätte eine neue Kennung, `verdict` fände es nicht.
+        func verdictOnNew() -> Freshness {
+            let undone = log.filter { record in
+                record.isByUser == true && record.state == .applied && record.source.isSame(as: source)
+                    && record.edits.contains { switch $0 { case .plan(_, nil), .routine(_, nil): true; default: false } }
+            }
+            guard let last = undone.map(\.date).max() else { return .fresh }
+            guard change.base != nil else { return .changed }
+            guard let copy = read(.training) else { return .unknown }
+            return last > copy.taken ? .changed : .fresh
+        }
         let states = outcome.edits.map { edit -> Freshness in
             switch edit {
             case .journal(let day, let tag, let before, let after):
@@ -176,6 +187,7 @@ public enum Inbox {
                 // Einheiten tragen ihre eigene `revision`, und dass ein anderer Plan pausiert, steht im Vorschlag. Nach einem „Rückgängig“ passt die alte wieder.
                 guard changesWhole(change, before) else { return decided ?? .fresh }
                 return decided ?? read(.training)?.freshness(before.id, SentCopies.mark(before)) ?? .unknown
+            case .plan(nil, _), .routine(nil, _): return verdictOnNew()
             default: return .fresh
             }
         }
