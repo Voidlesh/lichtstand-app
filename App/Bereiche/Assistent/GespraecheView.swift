@@ -19,9 +19,9 @@ struct GespraecheView: View {
     private var stamps: [UUID] { [model.data.conversations.stamp, model.data.confidential.stamp] }
 
     var body: some View {
-        let filters = search?.filters ?? [], shown = filters.contains(filter) ? filter : .all
+        let filters = search?.filters ?? [], active = filters.contains(filter) ? filter : .all
         // Ohne Suche und Filter stehen die Gespräche eines Check-ins zusammen, sonst verdeckten sie die anderen.
-        let found = typed.isEmpty && shown == .all ? search?.grouped ?? [] : search?.find(typed, shown).map(ConversationSearch.Row.talk) ?? []
+        let found = typed.isEmpty && active == .all ? search?.grouped ?? [] : search?.find(typed, active).map(ConversationSearch.Row.talk) ?? []
         VStack(spacing: 0) {
             // Über der Liste statt darin: Dort endeten die Kapseln am Seitenabstand statt am Bildschirmrand.
             if filters.count > 1 { PillPicker(filters, selection: $filter) { $0.rawValue }.padding(.horizontal, Theme.Space.l) }
