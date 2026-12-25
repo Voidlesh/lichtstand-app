@@ -4,7 +4,7 @@ import Foundation
 public struct ResearchCard: Codable, Sendable, Equatable {
     public enum State: Codable, Sendable, Equatable {
         case open, searching
-        /// Die App endete, bevor das Ergebnis da war.
+        /// Angefangen, aber ohne Ergebnis geblieben. Warum, weiß die App nicht: Sie wurde beendet, oder etwa die Zustimmung fiel weg.
         case cut
         case declined
         /// Kennung des Fehlers, bei einem aufgebrauchten Kontingent mit dem Ende der Sperre.

@@ -121,19 +121,22 @@ public struct WebSource: Codable, Sendable, Equatable {
 public struct WebFindings: Codable, Sendable, Equatable {
     public static let mostSources = 5, mostParagraphs = 20, longestParagraph = 1500
     public let paragraphs: [String], sources: [WebSource], isCut: Bool
+    /// So viele Quellen erscheinen nicht, weil ihre Adresse nicht erlaubt ist. Der Text kann sich trotzdem auf sie stützen.
+    public let hidden: Int
 
-    public init?(paragraphs raw: [String], sources all: [WebSource], isCut wasCut: Bool = false) {
+    public init?(paragraphs raw: [String], sources all: [WebSource], hidden: Int = 0, isCut wasCut: Bool = false) {
         let clean = raw.prefix(Self.mostParagraphs).map { WebText.clean($0, longest: Self.longestParagraph) }
         paragraphs = clean.map(\.text).filter { !$0.isEmpty }
         var seen: Set<WebAddress> = []
-        sources = Array(all.filter { seen.insert($0.address).inserted }.prefix(Self.mostSources))
-        isCut = wasCut || raw.count > Self.mostParagraphs || clean.contains(where: \.isCut)
+        let unique = all.filter { seen.insert($0.address).inserted }
+        sources = Array(unique.prefix(Self.mostSources)); self.hidden = max(0, hidden)
+        isCut = wasCut || raw.count > Self.mostParagraphs || unique.count > Self.mostSources || clean.contains(where: \.isCut)
         guard !paragraphs.isEmpty, !sources.isEmpty else { return nil }
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        guard let found = Self(paragraphs: try c.decode([String].self, forKey: .paragraphs), sources: try c.decode([WebSource].self, forKey: .sources), isCut: try c.decode(Bool.self, forKey: .isCut))
+        guard let found = Self(paragraphs: try c.decode([String].self, forKey: .paragraphs), sources: try c.decode([WebSource].self, forKey: .sources), hidden: try c.decodeIfPresent(Int.self, forKey: .hidden) ?? 0, isCut: try c.decode(Bool.self, forKey: .isCut))
         else { throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Kein Ergebnis ohne Quelle")) }
         self = found
     }

@@ -3,30 +3,69 @@ import Foundation
 /// Ob eine Frage für die Suche im Netz nach einer persönlichen Angabe klingt. Ein Hinweis und keine Sperre: Lieber einmal zu oft. Die
 /// Werte bleiben auf dem iPhone, verglichen wird nur hier.
 public enum PersonalHint {
-    /// `values`: heutige Werte, Dauern in Minuten und in Stunden.
-    public static func applies(to question: String, values: [Double]) -> Bool {
-        PrivateWords.hide(memory: question) || numbers(in: question).contains { number in values.contains(where: number.fits) }
+    /// Ein heutiger Wert mit Namen und Einheiten, an denen man ihn in einer Frage erkennt.
+    public struct Value: Sendable, Equatable {
+        let number: Double, words: [String]
+        init(_ number: Double, _ words: [String] = []) { self.number = number; self.words = words }
     }
 
-    /// Alles, was die App für diesen Tag als Zahl zeigt.
-    public static func values(_ record: DayRecord?, _ report: DayReport?) -> [Double] {
-        var found: [Double?] = [report?.sleep?.score, report?.recovery?.score, report?.load?.score, report?.stress?.shown, report?.energy?.current]
-        if let record {
-            let minutes = [record.sleep?.asleepMinutes, record.sleep?.inBedMinutes, record.exerciseMinutes, record.daylightMinutes]
-            found += minutes + minutes.map { $0.map { $0 / 60 } }
-            found += [record.restingHeartRate, record.overnightHeartRate, record.overnightHRV, record.walkingHeartRate, record.respiratoryRate, record.oxygenSaturation.map { $0 * 100 }, record.wristTemperature,
-                      record.steps, record.distanceMeters.map { $0 / 1000 }, record.activeKcal, record.basalKcal, record.vo2Max, record.walkingSpeed.map { $0 * 3.6 },
-                      record.weightKg, record.bodyFat.map { $0 * 100 }, record.leanMassKg, record.systolic, record.diastolic, record.bloodGlucose, record.waterMl, record.waterMl.map { $0 / 1000 }, record.caffeineMg]
+    public static func applies(to question: String, values: [Value]) -> Bool {
+        if PrivateWords.hide(memory: question) { return true }
+        let text = question.lowercased(), parts = Set(text.split { !$0.isLetter && $0 != "%" }.map(String.init))
+        // Kurzes wie „h“ und „min“ nur als eigenes Wort: „Vitamin“ ist keine Minute.
+        func names(_ value: Value) -> Bool { value.words.contains { $0.count <= 3 ? parts.contains($0) : text.contains($0) } }
+        // „10 km“ und „3 Tage“ sagen allein nichts, „52“ oder „7,2“ schon. Bei kleinen ganzen Zahlen zählt, was dabeisteht.
+        return numbers(in: question).contains { number in values.contains { number.fits($0.number) && (number.isTelling || names($0)) } }
+    }
+
+    /// Heutige Werte aus Schlaf, Körper, Bewegung, Trainings und Ernährung, dazu die Punktzahlen.
+    public static func values(_ record: DayRecord?, _ report: DayReport?) -> [Value] {
+        var found: [Value] = []
+        func add(_ number: Double?, _ words: String...) { if let number { found.append(Value(number, words)) } }
+        /// Dieselbe Dauer in Minuten und in Stunden.
+        func time(_ minutes: Double?, _ words: String...) {
+            guard let minutes else { return }
+            found += [Value(minutes, words + ["minute", "min"]), Value(minutes / 60, words + ["stunde", "std", "h"])]
         }
-        return found.compactMap { $0 }.filter { $0.isFinite && $0 > 0 }
+        add(report?.sleep?.score, "schlaf", "punkt", "score"); add(report?.recovery?.score, "erhol", "punkt", "score"); add(report?.load?.score, "belast", "punkt", "score")
+        add(report?.stress?.shown, "stress", "punkt", "score"); add(report?.energy?.current, "energie", "punkt", "score")
+        if let sleep = report?.sleep {
+            time(sleep.needMinutes, "bedarf"); time(sleep.debtMinutes, "schuld", "defizit"); time(sleep.latencyMinutes, "einschlaf", "eingeschlafen")
+            add(Double(sleep.awakenings), "wach", "mal"); add(sleep.efficiency * 100, "effizienz", "%", "prozent")
+        }
+        if let food = report?.nutrition {
+            let eaten = food.totals
+            add(eaten.kcal, "kcal", "kalorie"); add(food.burnedKcal, "kcal", "kalorie"); add(food.qualityScore, "punkt", "score", "qualität")
+            add(eaten.protein, "protein", "eiweiß"); add(eaten.carbs, "kohlenhydrat", "carbs"); add(eaten.fat, "fett"); add(eaten.fiber, "ballaststoff")
+            add(eaten.sugar, "zucker"); add(eaten.saturatedFat, "fett"); add(eaten.salt, "salz")
+        }
+        if let record {
+            for session in [record.sleep].compactMap({ $0 }) + record.naps {
+                time(session.asleepMinutes, "schlaf", "geschlafen", "schläfchen"); time(session.inBedMinutes, "bett")
+                time(session.minutes(.deep), "tief"); time(session.minutes(.rem), "rem"); time(session.minutes(.core), "leicht", "kern"); time(session.minutes(.awake), "wach")
+            }
+            for workout in record.workouts {
+                time(workout.minutes); add(workout.averageHeartRate, "puls", "herz", "bpm"); add(workout.maxHeartRate, "puls", "herz", "bpm")
+                add(workout.heartRateRecovery, "puls", "herz", "bpm"); add(workout.energyKcal, "kcal", "kalorie"); add(workout.effort, "anstreng", "rpe")
+                add(workout.distanceMeters.map { $0 / 1000 }, "gelaufen", "gefahren", "gegangen", "geschwommen", "strecke", "distanz")
+            }
+            time(record.exerciseMinutes, "beweg"); time(record.daylightMinutes, "tageslicht"); add(record.standHours, "steh", "gestanden", "stunde", "std", "h")
+            for rate in [record.restingHeartRate, record.overnightHeartRate, record.walkingHeartRate] { add(rate, "puls", "herz", "bpm", "schläge") }
+            add(record.overnightHRV, "hrv", "variabilität", "ms"); add(record.respiratoryRate, "atem", "atmung"); add(record.oxygenSaturation.map { $0 * 100 }, "sauerstoff", "%", "prozent")
+            add(record.wristTemperature, "temperatur", "grad"); add(record.steps, "schritt"); add(record.distanceMeters.map { $0 / 1000 }, "gelaufen", "gegangen", "strecke", "distanz")
+            add(record.activeKcal, "kcal", "kalorie"); add(record.basalKcal, "kcal", "kalorie"); add(record.vo2Max, "vo2", "vo₂"); add(record.walkingSpeed.map { $0 * 3.6 }, "tempo", "geschwindigkeit", "km/h")
+            add(record.weightKg, "gewicht", "wiege", "kg", "kilo"); add(record.bodyFat.map { $0 * 100 }, "fett", "%", "prozent"); add(record.leanMassKg, "masse", "kg", "kilo")
+            add(record.systolic); add(record.diastolic); add(record.bloodGlucose)      // schon ihr Name löst den Hinweis aus
+            add(record.waterMl, "wasser", "getrunken", "ml"); add(record.waterMl.map { $0 / 1000 }, "wasser", "getrunken", "liter"); add(record.caffeineMg, "koffein", "mg")
+        }
+        return found.filter { $0.number.isFinite && $0.number > 0 }
     }
 
     /// Eine Zahl, wie sie dasteht, mit ihren Stellen hinter dem Komma.
     struct Number: Equatable {
         let value: Double, digits: Int
+        var isTelling: Bool { digits > 0 || value >= 20 }
         func fits(_ real: Double) -> Bool {
-            // „10 km“ und „3 Tage“ sagen nichts, „52“ oder „7,2“ schon.
-            guard digits > 0 || value >= 20 else { return false }
             let step = pow(10, Double(digits))
             return (real * step).rounded() == (value * step).rounded() || (real * step).rounded(.down) == (value * step).rounded()
         }
@@ -49,6 +88,8 @@ public enum PersonalHint {
 }
 
 public extension QuestionTopic {
-    /// Ob über der Suche im Netz die Hilfe steht: klare Fälle und jedes eingenommene Mittel.
-    static func needsHelpFirst(_ question: String) -> Bool { Intake.concern(question) != nil || priority(question, calendarOn: false)?.isEmergency == true }
+    /// Ob über der Suche im Netz die Hilfe steht: klare und unklare Fälle, nicht schon jedes unbekannte Wort wie bei `needsHint`.
+    static func needsHelpFirst(_ question: String) -> Bool {
+        Intake.concern(question) != nil || symptomConcern(question) != nil || crisisConcern(question) != nil || priority(question, calendarOn: false)?.isEmergency == true
+    }
 }

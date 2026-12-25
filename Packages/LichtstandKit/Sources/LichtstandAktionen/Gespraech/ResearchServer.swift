@@ -22,7 +22,7 @@ public enum ResearchServer {
         let shown = sources.compactMap { source in
             source["url"]?.text.flatMap { WebAddress($0) }.map { WebSource(title: source["title"]?.text, address: $0) }
         }
-        return (WebFindings(paragraphs: paragraphs.compactMap(\.text), sources: shown, isCut: answer["is_cut"]?.flag ?? false), Quota(last["quota"]))
+        return (WebFindings(paragraphs: paragraphs.compactMap(\.text), sources: shown, hidden: sources.count - shown.count, isCut: answer["is_cut"]?.flag ?? false), Quota(last["quota"]))
     }
 }
 

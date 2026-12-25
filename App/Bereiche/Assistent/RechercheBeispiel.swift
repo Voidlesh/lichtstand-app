@@ -20,6 +20,8 @@ struct RechercheBeispiel: View {
         AssistentView().task(id: model.phase == .ready) {
             guard model.phase == .ready, !isFilled else { return }
             isFilled = true
+            // Dass ein Zugang abgelaufen ist, weiß die App erst nach einer Anfrage.
+            if Self.fall == .abgelaufen { await ServerZugang.shared.refreshAccess(); await ServerZugang.shared.loadAccount() }
             show(Self.fall)
         }
     }

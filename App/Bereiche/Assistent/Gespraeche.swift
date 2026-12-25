@@ -84,8 +84,9 @@ final class Gespraeche {
     // MARK: Fragen
 
     /// Ob das offene Gespräch weitergehen kann. Ein neues immer.
-    func continuation(_ model: AppModel) -> Conversation.Continuation {
-        guard current.stage.begun != nil, let stored = model.data.talks[current.id] else { return .possible }
+    func continuation(_ model: AppModel, of other: CoachGespraech? = nil) -> Conversation.Continuation {
+        let talk = other ?? current
+        guard talk.stage.begun != nil, let stored = model.data.talks[talk.id] else { return .possible }
         return stored.continuation(provider: model.coach, sharing: Self.sharing(model), memories: model.data.sharedMemories, now: Self.now)
     }
 
@@ -103,7 +104,7 @@ final class Gespraeche {
         if !talk.isBusy { running[talk.id] = nil }
         guard !(isVisible && talk === current), model.data.talks[talk.id] != nil else { return }
         model.update(\.talks, recompute: false) { $0.change(talk.id) { $0.isUnread = true } }
-        if !isVisible { model.finishedAnswer = FinishedAnswer(id: talk.id, hasFailed: search.map { if case .found = $0 { false } else { true } } ?? (talk.failure != nil), isSearch: search != nil) }
+        if !isVisible { model.finishedAnswer = FinishedAnswer(id: talk.id, end: search.map(FinishedAnswer.End.init) ?? (talk.failure == nil ? .answered : .failed)) }
     }
 
     /// Das offene Gespräch ist zu sehen.
@@ -159,12 +160,24 @@ final class Gespraeche {
     }
 }
 
-/// Eine Antwort wurde fertig, während das Blatt zu war.
+/// Eine Antwort oder eine Suche im Netz wurde fertig, während das Blatt zu war.
 struct FinishedAnswer: Equatable {
-    let id: UUID, hasFailed: Bool
-    /// Eine Suche im Netz statt einer Antwort.
-    var isSearch = false
-    var text: String { isSearch ? hasFailed ? "Deine Suche im Netz hat nichts ergeben. Woran es liegt, steht im Gespräch mit dem Assistenten." : "Das Ergebnis deiner Suche im Netz ist da. Du findest es im Gespräch mit dem Assistenten." : hasFailed ? "Auf deine letzte Frage kam keine Antwort. Woran es liegt, steht im Gespräch mit dem Assistenten." : "Deine Antwort ist da. Du findest sie im Gespräch mit dem Assistenten." }
+    enum End { case answered, failed, found, foundNothing, searchFailed }
+    let id: UUID, end: End
+    var text: String {
+        switch end {
+        case .answered: "Deine Antwort ist da. Du findest sie im Gespräch mit dem Assistenten."
+        case .failed: "Auf deine letzte Frage kam keine Antwort. Woran es liegt, steht im Gespräch mit dem Assistenten."
+        case .found: "Das Ergebnis deiner Suche im Netz ist da. Du findest es im Gespräch mit dem Assistenten."
+        case .foundNothing: "Deine Suche im Netz ergab nichts mit einer Quelle, die sich zeigen lässt. Die Frage steht im Gespräch mit dem Assistenten."
+        case .searchFailed: "Deine Suche im Netz hat nicht geklappt. Woran es liegt, steht im Gespräch mit dem Assistenten."
+        }
+    }
+}
+extension FinishedAnswer.End {
+    init(_ search: ResearchCard.State) {
+        self = switch search { case .found: .found; case .nothing: .foundNothing; case .open, .searching, .cut, .declined, .failed: .searchFailed }
+    }
 }
 
 extension CoachGespraech.Message {

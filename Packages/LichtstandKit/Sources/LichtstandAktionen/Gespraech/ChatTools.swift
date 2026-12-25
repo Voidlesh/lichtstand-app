@@ -55,7 +55,7 @@ struct ChatTools {
             }
             results += await withTaskGroup(of: (Int, Result).self) { group in
                 for (place, call) in reads.enumerated() {
-                    let isExtra = call.name == Self.research && (hasResearch || calls[..<(index + place)].contains { $0.name == Self.research })
+                    let isExtra = call.name == Self.research && (hasResearch || calls[..<(index + place)].contains(where: Self.isProposal))
                     group.addTask { (place, isExtra ? Self.secondResearch(call) : Self.read(call, in: context)) }
                 }
                 var found: [(Int, Result)] = []
@@ -82,6 +82,10 @@ struct ChatTools {
     }
 
     nonisolated private static let research = "suggest_research"
+    /// Ein Vorschlag mit falschen Angaben zeigt keine Karte und nimmt dem nächsten nicht den Platz.
+    nonisolated private static func isProposal(_ call: ToolCall) -> Bool {
+        call.name == research && (try? ActionCatalog.checked(call.name, call.input, kind: .read, channel: .assistant)) != nil
+    }
     /// Eine Karte je Antwort: Zwei nebeneinander ließen offen, welche Frage hinausgeht.
     nonisolated private static func secondResearch(_ call: ToolCall) -> Result {
         Result(reply: OutgoingReply(ActionFailure.conflict(.both("Je Antwort geht nur ein Vorschlag zur Suche im Netz.")).reply, isError: true).block(for: call), shown: nil)

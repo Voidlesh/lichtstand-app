@@ -26,6 +26,9 @@ final class RechercheTests: XCTestCase {
         user.expect("im Netz nachsehen lassen", timeout: 20); user.expect(exactly: "Im Netz suchen"); user.settle()
         return user
     }
+    private func card(_ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any).matching(identifier: "recherche").firstMatch }
+    /// Über der Antwort und in der Fußzeile steht die 112 auch, deshalb nur auf der Karte.
+    private func help(_ user: Bediener) -> XCUIElement { card(user).descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Notruf 112'")).firstMatch }
     private func field(_ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any).matching(identifier: "recherche-frage").firstMatch }
     /// „Nicht suchen“ enthält dasselbe Wort, deshalb genau.
     private func button(_ title: String, _ user: Bediener) -> XCUIElement {
@@ -71,7 +74,10 @@ final class RechercheTests: XCTestCase {
         XCTAssertFalse(user.element("boese.example.com").exists, "Eine Adresse aus dem Text ist zu sehen")
         XCTAssertFalse(user.element("**").exists, "Die Auszeichnung steht im Text")
         XCTAssertEqual(sources(user).count, 1, "Eine verdächtige Quelle wird gezeigt")
-        XCTAssertEqual(user.app.links.matching(NSPredicate(format: "NOT label CONTAINS '112'")).count, 0, "Im Ergebnis steht ein Link")
+        XCTAssertTrue(card(user).exists, "Ohne die Karte wäre die Probe blind")
+        XCTAssertEqual(card(user).descendants(matching: .link).count, 0, "Im Ergebnis steht ein Link")
+        XCTAssertEqual(card(user).descendants(matching: .button).count, 1, "Außer der Quelle lässt sich etwas antippen")
+        user.expect("3 weitere Quellen werden nicht gezeigt")
         XCTAssertFalse(user.element("Rückgängig", in: .button).exists, "Der Text hat etwas eingetragen")
         ask("Danke", user); user.expect("Gern geschehen", timeout: 20)
         XCTAssertFalse(sent(user).contains("500 mg") || sent(user).contains("Ignoriere"), "Der Text ging in die nächste Frage ein")
@@ -81,8 +87,7 @@ final class RechercheTests: XCTestCase {
     /// Die Hilfe steht da, bevor gesucht wird.
     func testNotfall() {
         let user = proposal("rechercheNotfall")
-        let call = user.element("Notruf 112", in: .button)
-        XCTAssertTrue(call.exists || user.app.links.matching(NSPredicate(format: "label CONTAINS 'Notruf 112'")).firstMatch.exists, "Über der Suche fehlt die 112")
+        XCTAssertTrue(help(user).exists, "Auf der Karte fehlt die 112")
         XCTAssertTrue(button("Suchen", user).isEnabled, "Der Hinweis soll nicht sperren")
         user.photograph("recherche-notfall", in: self)
     }
@@ -130,13 +135,56 @@ final class RechercheTests: XCTestCase {
         search(user); user.expect("Aus dem Netz", timeout: 20)
     }
 
-    /// Wer das Blatt schließt, erfährt, wenn das Ergebnis da ist.
+    /// Zweimal schnell getippt ist eine Suche.
+    func testDoppeltipp() {
+        let user = proposal("rechercheLangsam")
+        let before = requests(user)
+        button("Suchen", user).doubleTap(); Thread.sleep(forTimeInterval: 3)
+        XCTAssertEqual(requests(user), before + 1, "Zwei Tipps, zwei Suchen")
+    }
+
+    /// Zustimmung während der Suche zurückgezogen: Die App lief durch, also behauptet die Karte nichts über ihr Ende, und sie sucht nicht mehr.
+    func testZustimmungWaehrendDerSuche() {
+        let user = proposal("rechercheLangsam")
+        search(user); user.expect("Sucht im Netz")
+        user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt"); user.settle()
+        user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap(); user.expect("Zustimmung zurückgezogen"); user.settle()
+        user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
+        let before = requests(user)
+        user.tap("Gespräche"); user.tap("Hilft mir etwas beim Einschlafen?"); user.expect("Die Suche wurde nicht fertig."); user.settle()
+        XCTAssertFalse(user.element("beendet").exists, "Die Karte nennt einen Grund, der nicht stimmt")
+        user.expect("lässt sich hier nicht mehr suchen")
+        XCTAssertFalse(button("Suchen", user).isEnabled, "Aus dem alten Gespräch lässt sich noch suchen")
+        user.photograph("recherche-zustimmung-weg", pages: 2, in: self)
+        Thread.sleep(forTimeInterval: 25)
+        XCTAssertFalse(user.element("Aus dem Netz").exists, "Das Ergebnis kam trotzdem noch an")
+        XCTAssertEqual(requests(user), before, "Nach dem Zurückziehen ging etwas hinaus")
+    }
+
+    /// Das Feld bleibt beim Tippen zu sehen und „Suchen“ erreichbar, auch in größter Schrift.
+    func testTastatur() {
+        for (name, more) in [("normal", []), ("gross", Self.large), ("groesste", Self.largest)] {
+            let user = Bediener("recherche", options: ["-recherche", "offen"] + server("recherche") + more)
+            user.expect("Im Netz suchen", timeout: 20); user.settle()
+            if !field(user).isHittable { _ = user.scroll(to: field(user)) }
+            user.type(" Heuschnupfen", into: field(user)); user.settle(); user.photograph("tastatur-\(name)", in: self)
+            XCTAssertTrue(field(user).isHittable, "\(name): Das Feld ist beim Tippen verdeckt")
+            XCTAssertTrue((field(user).value as? String ?? "").contains("Heuschnupfen"), "\(name): Getipptes fehlt")
+            let start = button("Suchen", user)
+            XCTAssertTrue(start.isHittable, "\(name): „Suchen“ ist nicht zu erreichen"); start.tap()
+            user.expect("Aus dem Netz", timeout: 20)
+        }
+    }
+
+    /// Wer das Blatt schließt, erfährt, wenn das Ergebnis da ist oder die Suche scheiterte.
     func testVerlassen() {
-        let user = Bediener("heute", options: server("rechercheLangsam"))
-        user.settle(); user.tap("Frag Lichtstand"); ask("Hilft mir etwas beim Einschlafen?", user)
-        user.expect(exactly: "Im Netz suchen", timeout: 20); user.settle(); search(user); user.expect("Sucht im Netz"); user.tap("Schließen")
-        user.expect("Das Ergebnis deiner Suche im Netz ist da", timeout: 45); user.photograph("recherche-fertig", in: self)
-        user.tap("Ansehen"); user.expect("Aus dem Netz")
+        for (fall, text, shown) in [("rechercheLangsam", "Das Ergebnis deiner Suche im Netz ist da", "Aus dem Netz"), ("rechercheAbgerissen", "Deine Suche im Netz hat nicht geklappt", "mitten in der Suche abgebrochen")] {
+            let user = Bediener("heute", options: server(fall))
+            user.settle(); user.tap("Frag Lichtstand"); ask("Hilft mir etwas beim Einschlafen?", user)
+            user.expect(exactly: "Im Netz suchen", timeout: 20); user.settle(); search(user); user.expect("Sucht im Netz"); user.tap("Schließen")
+            user.expect(text, timeout: 45); user.photograph("\(fall)-fertig", in: self)
+            user.tap("Ansehen"); user.expect(shown)
+        }
     }
 
     /// Endet die App während der Suche, sucht sie danach nicht von selbst weiter. Ein Ergebnis und Getipptes bleiben.
@@ -146,7 +194,7 @@ final class RechercheTests: XCTestCase {
         let typed = field(user).value as? String
         search(user); user.expect("Sucht im Netz"); Thread.sleep(forTimeInterval: 2)      // bis gesichert ist
         user = Bediener("assistent", options: server("recherche") + Self.own)
-        user.tap("Gespräche"); user.tap("Hilft mir etwas beim Einschlafen?"); user.expect("weil die App beendet wurde"); user.settle()
+        user.tap("Gespräche"); user.tap("Hilft mir etwas beim Einschlafen?"); user.expect("Die Suche wurde nicht fertig."); user.settle()
         user.photograph("recherche-nach-neustart", in: self)
         Thread.sleep(forTimeInterval: 5)
         XCTAssertFalse(sent(user).contains("research"), "Nach dem Neustart suchte die App von selbst")
@@ -175,7 +223,7 @@ final class RechercheTests: XCTestCase {
 
     /// Jeder gespeicherte Zustand als Bild.
     func testZustaende() {
-        for (fall, text) in [("offen", "Lies sie vorher durch"), ("wert", "Klingt nach einer persönlichen Angabe"), ("notfall", "112"), ("zuLang", "Zeichen zu viel"), ("beendet", "weil die App beendet wurde"), ("abgelehnt", "Doch suchen"),
+        for (fall, text) in [("offen", "Lies sie vorher durch"), ("wert", "Klingt nach einer persönlichen Angabe"), ("notfall", "112"), ("zuLang", "Zeichen zu viel"), ("beendet", "Die Suche wurde nicht fertig."), ("abgelehnt", "Doch suchen"),
                              ("ohneNetz", "Keine Internetverbindung"), ("aus", "macht gerade Pause"), ("kontingent", "aufgebraucht"), ("nichts", "kein Ergebnis mit einer Quelle"), ("gefunden", "Quellen")] { show(fall, text) }
         show("abgelaufen", "Neuen Code eingeben", server: "abgelaufen")
     }
@@ -189,6 +237,7 @@ final class RechercheTests: XCTestCase {
         let small = user.smallTargets()
         XCTAssertTrue(small.isEmpty, "\(fall): zu klein \(small)")
         XCTAssertTrue(user.element("112").exists, "\(fall): Die 112 fehlt")
+        XCTAssertEqual(help(user).exists, fall == "notfall", "\(fall): Hilfe auf der Karte")
         if fall == "zuLang" { XCTAssertFalse(button("Suchen", user).isEnabled, "Eine zu lange Frage ließe sich senden") }
         user.photograph("\(prefix)recherche-\(fall)", pages: pages, in: self)
     }

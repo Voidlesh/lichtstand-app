@@ -32,7 +32,11 @@ public struct ResearchQuestion: Sendable, Equatable {
 
     /// `nil`, wenn nichts dasteht oder es zu lang ist. Gekürzt wird nie: Es ginge sonst etwas anderes hinaus, als dasteht.
     public init?(_ typed: String) {
-        text = HiddenText.blanked(typed).trimmingCharacters(in: .whitespacesAndNewlines)
+        text = Self.tidied(typed)
         guard (try? ResearchForm.question.check(.string(text))) != nil else { return nil }
     }
+
+    /// So viele Zeichen sind zu viel, gezählt wie in der Prüfung: Ein Emoji kann mehrere sein.
+    public static func excess(_ typed: String) -> Int { max(0, tidied(typed).unicodeScalars.count - longest) }
+    private static func tidied(_ typed: String) -> String { HiddenText.blanked(typed).trimmingCharacters(in: .whitespacesAndNewlines) }
 }

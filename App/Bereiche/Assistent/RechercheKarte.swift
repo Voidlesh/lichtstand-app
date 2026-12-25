@@ -13,6 +13,8 @@ struct RechercheKarte: View {
     @State private var isUnsaved = false
     /// Der Server meldet sich erst am Ende. Nach einer Weile sagt die Karte, dass das normal ist.
     @State private var isLong = false
+    /// Warnungen über dem Feld, die VoiceOver schon angesagt hat.
+    @State private var heard: [String]?
     @FocusState private var isTyping: Bool
     @Environment(\.scenePhase) private var scenePhase
 
@@ -29,7 +31,17 @@ struct RechercheKarte: View {
         .glassCard(featured: card.state == .open)
         .accessibilityElement(children: .contain).accessibilityIdentifier("recherche")
         .sheet(isPresented: $showsSetup) { ClaudeEinrichtung() }
-        .onChange(of: card.state) { if let text = card.state.spoken { AccessibilityNotification.Announcement(text).post() } }
+        .onChange(of: card.state) { if let spoken { AccessibilityNotification.Announcement(spoken).post() } }
+        .task(id: warnings) {
+            // Was schon mit der Karte erschien, liest VoiceOver im Vorbeigehen.
+            guard let known = heard else { heard = warnings; return }
+            // Erst, wenn das Tippen kurz ruht, und jede Warnung nur beim Erscheinen.
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            heard = warnings
+            let new = warnings.filter { !known.contains($0) }
+            if !new.isEmpty { AccessibilityNotification.Announcement(new.joined(separator: " ")).post() }
+        }
         .onChange(of: isTyping) { if !isTyping { keep() } }
         .onChange(of: scenePhase) { if scenePhase != .active { keep() } }
         .onDisappear { keep() }
@@ -59,14 +71,30 @@ struct RechercheKarte: View {
         talk.change(research: id) { $0.type(isDone ? old : new.replacingOccurrences(of: "\n", with: " ")) }
         if isDone { isTyping = false }
     }
-    private var tooMany: Int { card.question.trimmingCharacters(in: .whitespacesAndNewlines).count - ResearchQuestion.longest }
+    private var tooMany: Int { ResearchQuestion.excess(card.question) }
+    private static let personal = "Klingt nach einer persönlichen Angabe"
     private var isPersonal: Bool { PersonalHint.applies(to: card.question, values: PersonalHint.values(model.record(model.day), model.output.days[model.day])) }
+
+    /// Was beim Tippen neben dem Feld erscheint.
+    private var warnings: [String] {
+        [needsHelp ? QuestionTopic.hint : nil, isPersonal ? Self.personal : nil, tooMany > 0 ? "Die Frage ist zu lang." : nil].compactMap { $0 }
+    }
+
+    /// Was VoiceOver sagt, sobald sich der Zustand ändert, bei einem Fehler mit dem Grund.
+    private var spoken: String? {
+        switch card.state {
+        case .open, .declined, .cut: nil
+        case .searching: "Sucht im Netz"
+        case .failed, .nothing: status ?? "Die Suche hat nicht geklappt"
+        case .found(let findings): "Aus dem Netz: \(findings.paragraphs.joined(separator: " "))"
+        }
+    }
 
     @ViewBuilder private var editor: some View {
         head("Im Netz suchen", "Vorschlag vom Assistenten")
         help
         if let status { hint(status) }
-        if isPersonal { hint("Klingt nach einer persönlichen Angabe") }
+        if isPersonal { hint(Self.personal) }
         TextField(leise: "Frage für die Suche", text: question, axis: .vertical).lineLimit(1...40).font(.body).foregroundStyle(Theme.text).submitLabel(.done).focused($isTyping)
             .onChange(of: card.question) { old, new in tidy(old, new) }
             .accessibilityIdentifier("recherche-frage")
@@ -74,23 +102,23 @@ struct RechercheKarte: View {
             .overlay { RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous).strokeBorder(isTyping ? Theme.textSoft : Theme.line, lineWidth: 1) }
         if tooMany > 0 { hint(tooMany == 1 ? "Ein Zeichen zu viel. Kürze die Frage." : "\(tooMany) Zeichen zu viel. Kürze die Frage.") }
         Text.ganz("Nur diese Frage geht an die Suche, ohne deine Werte. Lies sie vorher durch.").font(.subheadline).foregroundStyle(Theme.textSoft)
-        if model.isServerBlocked { hint("Mit Beispieldaten geht nichts ins Netz.") }
+        if model.isServerBlocked { hint("Mit Beispieldaten geht nichts ins Netz.") } else if !talk.maySearch(model) { hint("Dieses Gespräch geht nicht weiter, deshalb lässt sich hier nicht mehr suchen.") }
         if needsSetup {
             Button { showsSetup = true } label: { Text.ganz(card.problem?.code == .noConsent ? "Zustimmung ansehen" : ServerZugang.shared.codeTitle) }.buttonStyle(.main)
         } else {
             Button { isTyping = false; talk.search(id, model) } label: { Text.ganz("Suchen") }
-                .buttonStyle(.main).disabled(ResearchQuestion(card.question) == nil || model.isServerBlocked)
+                .buttonStyle(.main).disabled(ResearchQuestion(card.question) == nil || model.isServerBlocked || !talk.maySearch(model))
         }
         Button { isTyping = false; talk.decline(research: id, model) } label: { Text.ganz("Nicht suchen") }.buttonStyle(GleicherKnopf())
     }
 
     /// Erst die Zustimmung oder der Code, vorher ginge jede Suche ins Leere. Ist beides da, steht wieder „Suchen“ da.
-    private var needsSetup: Bool { [.unauthorized, .noConsent].contains(card.problem?.code) && !ServerZugang.shared.isReady && !model.isServerBlocked }
+    private var needsSetup: Bool { [.unauthorized, .noConsent].contains(card.problem?.code) && !ServerZugang.shared.isReady && !model.isServerBlocked && talk.maySearch(model) }
 
     /// Wie der letzte Versuch endete.
     private var status: String? {
         switch card.state {
-        case .cut: "Die Suche wurde nicht fertig, weil die App beendet wurde."
+        case .cut: "Die Suche wurde nicht fertig."
         case .nothing: "Dazu kam kein Ergebnis mit einer Quelle, die sich zeigen lässt. Frag anders."
         case .failed: needsSetup || ![.unauthorized, .noConsent].contains(card.problem?.code) ? card.problem?.researchText() : nil
         default: nil
@@ -99,8 +127,9 @@ struct RechercheKarte: View {
 
     /// Klingt die Frage nach einem Notfall, steht die Hilfe über allem, vor der Suche und danach.
     @ViewBuilder private var help: some View {
-        if QuestionTopic.needsHelpFirst(card.question) { Notrufblock(note: QuestionTopic.hint, calls: HelpLine.allCases) }
+        if needsHelp { Notrufblock(note: QuestionTopic.hint, calls: HelpLine.allCases) }
     }
+    private var needsHelp: Bool { QuestionTopic.needsHelpFirst(card.question) }
 
     // MARK: Übrige Zustände
 
@@ -161,6 +190,9 @@ private struct RechercheErgebnis<Help: View>: View {
         Divider().overlay(Theme.line)
         Text.ganz("Quellen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
         VStack(alignment: .leading, spacing: 0) { ForEach(findings.sources, id: \.address) { row($0) } }
+        if findings.hidden > 0 {
+            Text.ganz(findings.hidden == 1 ? "Eine weitere Quelle wird nicht gezeigt, weil ihre Adresse unsicher ist." : "\(findings.hidden) weitere Quellen werden nicht gezeigt, weil ihre Adressen unsicher sind.").font(.footnote).foregroundStyle(Theme.textSoft)
+        }
         Text.ganz("Zusammengefasst von Claude aus fremden Seiten, nicht aus deinen Werten. Kein Ersatz für ärztlichen Rat.").font(.footnote).foregroundStyle(Theme.textSoft)
     }
 
@@ -179,20 +211,7 @@ private struct RechercheErgebnis<Help: View>: View {
             .padding(.vertical, Theme.Space.s).frame(minHeight: 44).contentShape(.rect)
         }
         .buttonStyle(.plain).accessibilityLabel("\(source.title), \(source.address.host)")
-        .accessibilityHint("Öffnet die Seite in Safari").accessibilityIdentifier("quelle")
+        .accessibilityHint("Öffnet die Seite").accessibilityIdentifier("quelle")
     }
 }
 
-private extension ResearchCard.State {
-    /// Was VoiceOver sagt, sobald sich etwas tut.
-    var spoken: String? {
-        switch self {
-        case .open, .declined: nil
-        case .searching: "Sucht im Netz"
-        case .cut: nil
-        case .failed: "Die Suche hat nicht geklappt"
-        case .nothing: "Kein Ergebnis mit Quelle"
-        case .found(let findings): "Aus dem Netz: \(findings.paragraphs.joined(separator: " "))"
-        }
-    }
-}

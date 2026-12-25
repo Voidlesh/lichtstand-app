@@ -86,12 +86,39 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
 
 @Suite struct HinweisAufPersoenlichesTests {
     @Test func werteUndWoerter() {
-        let values = [52, 72.4, 8432, 432, 7.2, 97.3]
+        let values = [52, 72.4, 8432, 432, 7.2, 97.3].map { PersonalHint.Value($0) }
         for text in ["Ist ein Ruhepuls von 52 gut?", "Sind 72,4 kg viel?", "Sind 72 kg viel?", "Reichen 8.432 Schritte?", "Reichen 7 Std. 12 Min. Schlaf?", "Reichen 7:12 Stunden?", "Sind 7,2 Stunden genug?", "Was heißt Sauerstoff 97%?"] {
             #expect(PersonalHint.applies(to: text, values: values), "\(text)")
         }
         for text in ["Was bedeutet Ferritin?", "Hilft Eisen bei meinem Zyklus?", "Ist 140/90 hoch?", "Wie wirkt die Pille?"] { #expect(PersonalHint.applies(to: text, values: []), "\(text)") }
         for text in ["Hilft Magnesium beim Einschlafen?", "Wie trainiere ich für 10 km in 7 Wochen?", "Sind 53 Schläge normal?", "Was ist neu im Jahr 2026?"] { #expect(!PersonalHint.applies(to: text, values: values), "\(text)") }
+    }
+
+    /// Eine kleine Zahl zählt, sobald Name oder Einheit dabeisteht. Aus jeder Gruppe von Werten einer.
+    @Test func kleineWerteMitNamen() throws {
+        var record = DayRecord(day: lastDay)
+        let night = at(lastDay, 1)
+        func part(_ stage: SleepStage, _ from: Double, _ minutes: Double) -> SleepSegment { SleepSegment(start: night.addingTimeInterval(from * 60), end: night.addingTimeInterval((from + minutes) * 60), stage: stage) }
+        record.sleep = SleepSession(segments: [part(.core, 0, 311), part(.deep, 311, 18), part(.rem, 329, 91)])
+        record.naps = [SleepSession(segments: [part(.asleep, 800, 17)], isNap: true)]
+        record.workouts = [Workout(kind: .running, start: night, end: night.addingTimeInterval(16 * 60), energyKcal: 266, distanceMeters: 10_000, effort: 8, recordedAverageHeartRate: 151)]
+        record.standHours = 11; record.bodyFat = 0.18; record.respiratoryRate = 14
+        record.waterMl = 3000; record.steps = 12
+        let values = PersonalHint.values(record, nil)
+        for text in ["Sind 18 % Körperfett normal?", "Sind 14 Atemzüge pro Minute viel?", "Reichen 7 Stunden Schlaf?", "Reichen 7h?", "Reichen 18 Minuten Tiefschlaf?", "Sind 91 Minuten REM viel?",
+                     "Bringt ein Schläfchen von 17 Minuten etwas?", "Ist ein Puls von 151 beim Laufen hoch?", "Reichen 16 min Laufen?", "Sind 266 kcal viel?", "Ist Anstrengung 8 zu viel?", "Ich bin 10 km gelaufen, reicht das?",
+                     "Ist 11 Stunden stehen gesund?", "Sind 3 Liter Wasser zu viel?", "Sind 12 Schritte wenig?"] { #expect(PersonalHint.applies(to: text, values: values), "\(text)") }
+        for text in ["Wie trainiere ich für 10 km in 7 Wochen?", "Hilft Fasten für 3 Tage?", "Welche 8 Vitamine sind in 14 Lebensmitteln?", "Hilft Magnesium beim Einschlafen?"] { #expect(!PersonalHint.applies(to: text, values: values), "\(text)") }
+    }
+
+    /// Auch was heute gegessen wurde und was der Schlafbericht dazu sagt.
+    @Test func werteAusDenBerichten() throws {
+        let report = try #require(World.shared.output.days.values.first { ($0.nutrition?.totals.kcal ?? 0) >= 20 && $0.sleep != nil })
+        let food = try #require(report.nutrition), sleep = try #require(report.sleep)
+        let values = PersonalHint.values(nil, report)
+        #expect(PersonalHint.applies(to: "Sind \(Int(food.totals.kcal.rounded())) Kalorien viel?", values: values))
+        #expect(PersonalHint.applies(to: "Reichen \(Int(food.totals.protein.rounded())) g Protein?", values: values))
+        #expect(PersonalHint.applies(to: "Ist eine Schlafeffizienz von \(Int((sleep.efficiency * 100).rounded())) Prozent gut?", values: values))
     }
 
     /// Jeder heutige Wert kommt an, auch die geschützten. Sie werden nur hier verglichen.
@@ -106,7 +133,7 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
     }
 
     @Test func hilfeVorDerSuche() {
-        for text in ["Ich habe starke Schmerzen in der Brust", "Ich habe 20 Tabletten geschluckt", "Ich will nicht mehr leben"] { #expect(QuestionTopic.needsHelpFirst(text), "\(text)") }
+        for text in ["Ich habe starke Schmerzen in der Brust", "Ich habe 20 Tabletten geschluckt", "Ich will nicht mehr leben", "Was hilft gegen Übelkeit?", "Ist mir nach Krämpfen in der Wade übel?"] { #expect(QuestionTopic.needsHelpFirst(text), "\(text)") }
         for text in ["Hilft Magnesium beim Einschlafen?", "Was ist Zone 2?"] { #expect(!QuestionTopic.needsHelpFirst(text), "\(text)") }
     }
 }
@@ -210,6 +237,10 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         #expect(ResearchQuestion("  Hilft Zink?\n")?.text == "Hilft Zink?" && ResearchQuestion("a\nb")?.text == "a b")
         #expect(ResearchQuestion("") == nil && ResearchQuestion(" \n") == nil && ResearchQuestion(String(repeating: "a", count: 201)) == nil)
         #expect(ResearchQuestion(String(repeating: "a", count: 200)) != nil)
+        // Ist „Suchen“ wegen der Länge gesperrt, steht immer da, um wie viel. Ein Emoji kann mehrere Zeichen sein.
+        for text in [String(repeating: "a", count: 199) + "👨‍👩‍👧", String(repeating: "a\u{308}", count: 101), String(repeating: "a", count: 203), " " + String(repeating: "a", count: 200) + "\n"] {
+            #expect((ResearchQuestion(text) == nil) == (ResearchQuestion.excess(text) > 0), "\(text)")
+        }
     }
 
     @Test func eineKarteJeAntwort() async throws {
@@ -221,6 +252,14 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         #expect(refused == [false, true, true])
         let second = await engine.ask(try question("Noch mal"), model: .standard) { _ in }
         #expect(second.parts.contains(.research("Vier?")))
+    }
+
+    /// Ein Vorschlag, den die App ablehnt, nimmt dem gültigen danach nicht den Platz.
+    @Test func ungueltigerVorschlagSperrtNicht() async throws {
+        let long = String(repeating: "a", count: 201)
+        let (engine, _, _) = engine([Script.calls([("t1", "suggest_research", #"{"question":"\#(long)"}"#), ("t2", "suggest_research", #"{"question":"Zwei?"}"#)]), Script.says("Gut.")])
+        let reply = await engine.ask(try question("Such mal"), model: .standard) { _ in }
+        #expect(reply.parts.contains(.research("Zwei?")), "\(reply.parts)")
     }
 
     // MARK: Was zurückkommt
@@ -242,7 +281,9 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
 
     @Test func verdaechtigeQuellenFallenWeg() async throws {
         let found = try await search(Found.done(["Text"], [("Bank", "https://bank.de@boese.de"), ("Alt", "http://beispiel.de"), ("Gut", "https://beispiel.de/a"), ("Doppelt", "https://beispiel.de/a")]))
-        #expect(found?.sources.map(\.title) == ["Gut"])
+        #expect(found?.sources.map(\.title) == ["Gut"] && found?.hidden == 2, "Was fehlt, muss dastehen")
+        let kept = try #require(found), back = try JSONDecoder().decode(WebFindings.self, from: JSONEncoder().encode(kept))
+        #expect(back == kept)
         #expect(try await search(Found.done(["Text"], [("Bank", "https://xn--bnk-ula.de")])) == nil, "Ohne eine Quelle, die sich zeigen lässt, gibt es kein Ergebnis")
         #expect(await problem(.stream(Script.event("lichtstand", ["type": "done"]))) == ServerProblem(.unusable))
         #expect(await problem(.stream(Script.event("lichtstand", ["type": "error", "code": "quota_used", "resets_at": "2026-06-21T22:00:00Z"])))?.resetsAt != nil)

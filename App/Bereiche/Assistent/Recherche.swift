@@ -9,12 +9,15 @@ extension CoachGespraech {
     /// Eine Antwort oder eine Suche läuft noch.
     var isBusy: Bool { isAnswering || isSearching }
 
+    /// Dieselbe Regel wie beim Weiterfragen: Wer jetzt anders gewählt hat, schickt aus einem alten Gespräch nichts mehr an Claude.
+    func maySearch(_ model: AppModel) -> Bool { Gespraeche.shared.continuation(model, of: self) == .possible }
+
     func search(_ id: UUID, _ model: AppModel) {
-        guard !model.isServerBlocked, let card = messages.first(where: { $0.id == id })?.research, let question = ResearchQuestion(card.question) else { return }
-        var hasBegun = false
+        guard !model.isServerBlocked, maySearch(model), let typed = messages.first(where: { $0.id == id })?.research?.question, let question = ResearchQuestion(typed) else { return }
         // Ab hier steht auf der Karte genau das, was hinausgeht.
-        change(research: id) { hasBegun = $0.begin(question.text) }
-        guard hasBegun else { return }
+        var begun: ResearchCard?
+        change(research: id) { if $0.begin(question.text) { begun = $0 } }
+        guard let card = begun else { return }
         save(model)
         searches[id] = Task { [weak self] in
             let result = await ClaudeLeitung.finishing { await Self.result(question) }
