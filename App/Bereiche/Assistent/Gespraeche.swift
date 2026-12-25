@@ -125,8 +125,8 @@ final class Gespraeche {
 
     /// Löscht abgelaufene vertrauliche Gespräche, auch das offene und auch in den eigenen Daten, während die Beispiele zu sehen sind.
     /// Eine laufende Antwort zählt als Nutzung.
-    func prune(_ model: AppModel, at now: Date = Gespraeche.now) {
-        model.pruneTalks(at: now, answering: Set((Array(running.values) + [current]).filter(\.isAnswering).map(\.id)))
+    func prune(_ model: AppModel, at now: Date? = nil) {
+        model.pruneTalks(at: now ?? Self.now, answering: Set((Array(running.values) + [current]).filter(\.isAnswering).map(\.id)))
         if current.head?.isConfidential == true, model.data.talks[current.id] == nil {
             current.forget(); current = CoachGespraech()
             current.begin(note: "Dein vertrauliches Gespräch ist abgelaufen und gelöscht.")
