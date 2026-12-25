@@ -39,6 +39,12 @@ public struct DayKey: Hashable, Comparable, Codable, Sendable, CustomStringConve
         return min(max(midnight.timeIntervalSince(now), 0) + 1, 3600)
     }
 
+    /// Vorgeschlagener Beginn eines Trainings, das gerade zu Ende ist. `self` ist der Tag, an dem das Blatt aufging:
+    /// Liegt Mitternacht dazwischen, bleibt der alte Beginn, sonst rutschte das Training mit der Dauer auf den neuen Tag.
+    public func trainingStart(minutes: Int, now: Date, keeping old: Date, calendar: Calendar = .current) -> Date {
+        DayKey(now, calendar: calendar) == self ? now.addingTimeInterval(-Double(minutes) * 60) : old
+    }
+
     public static func < (a: DayKey, b: DayKey) -> Bool { a.id < b.id }
 }
 

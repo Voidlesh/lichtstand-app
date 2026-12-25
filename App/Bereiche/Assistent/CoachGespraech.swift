@@ -344,6 +344,9 @@ final class CoachGespraech {
         return true
     }
 
+    /// Gesichert ist es schon in den gespeicherten Gesprächen, hier gilt es für das offene.
+    func know(_ lines: [Memory]) { if let line { line.engine.know(lines) } else { _ = chat?.know(lines) } }
+
     // MARK: Auf dem iPhone
 
     private func askDevice(_ question: OutgoingText, note: String?, _ model: AppModel) {

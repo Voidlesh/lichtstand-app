@@ -14,6 +14,8 @@ struct TrainingEintragenView: View {
     @State private var title = ""
     @State private var startTouched = false
     @State private var isPrepared = false
+    /// Tag, an dem das Blatt aufging.
+    @State private var opened = DayKey.today
 
     init(vorgabe: TrainingEintragVorgabe? = nil) { preset = vorgabe }
 
@@ -89,7 +91,7 @@ struct TrainingEintragenView: View {
 
     private func prepare() {
         guard !isPrepared else { return }
-        isPrepared = true
+        isPrepared = true; opened = .today
         kind = preset?.kind ?? model.data.manualWorkouts.last?.kind ?? .running
         minutes = min(max(preset?.minutes ?? 60, 5), 600)
         title = preset?.title ?? ""
@@ -98,15 +100,15 @@ struct TrainingEintragenView: View {
             // Vergangene Tage: üblicher Trainingsabend als Ausgangspunkt.
             start = day.start().addingTimeInterval(18 * 3600)
             startTouched = true
-        } else { start = justFinished() }
+        } else { start = justFinished }
     }
 
-    /// Ohne eigene Zeitangabe endet das Training jetzt.
+    /// Ohne eigene Zeitangabe endet das Training jetzt, nach Mitternacht bleibt es am Tag des Öffnens.
     private func setMinutes(_ value: Int) {
         minutes = value
-        if !startTouched { start = justFinished() }
+        if !startTouched { start = justFinished }
     }
-    private func justFinished() -> Date { Date().addingTimeInterval(-Double(minutes) * 60) }
+    private var justFinished: Date { opened.trainingStart(minutes: minutes, now: Date(), keeping: start) }
 
     private func save() {
         guard problem == nil, let effort else { return }

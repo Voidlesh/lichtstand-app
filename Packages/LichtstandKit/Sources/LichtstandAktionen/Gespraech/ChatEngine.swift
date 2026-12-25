@@ -105,7 +105,14 @@ public final class ChatEngine {
     }
 
     /// Die Person hat einen Vorschlag übernommen, verworfen oder zurückgenommen. Das Modell erfährt es mit der nächsten Frage.
-    public func note(_ hint: AppHint?) { if let hint, !log.wire.isEmpty { log.note(hint); interim?.note(hint) } }
+    /// In der ersten Runde ist der Verlauf noch leer, der Vorschlag steht dann schon in `interim`.
+    public func note(_ hint: AppHint?) { if let hint, !log.wire.isEmpty || interim != nil { log.note(hint); interim?.note(hint) } }
+
+    /// Diese Zeilen stehen seit eben im Gedächtnis, siehe `ChatRecord.know`.
+    public func know(_ lines: [Memory]) {
+        let found = (interim ?? log).proposed(lines)
+        log.know(found); interim?.know(found)
+    }
 
     /// `id`: Kennung der Frage im Gespräch. Damit weiß ein Neustart, zu welcher Frage offene Ergebnisse gehören.
     public func ask(_ question: OutgoingText, id: UUID? = nil, model: AssistantModel, onChange: (ChatReply) -> Void) async -> ChatReply {
@@ -193,6 +200,7 @@ public final class ChatEngine {
                 }
                 log.take(answer, results: results.map(\.reply), remembered: results.flatMap(\.memories))
                 interim = nil
+                know(host.chatFacts.memories)      // auch, was eben während des Sicherns dazukam
                 gone += results.compactMap(\.change).flatMap(\.goneMemories)
                 reply.parts = before + results.compactMap(\.part)
                 settled = reply.parts; onChange(reply); onStep()

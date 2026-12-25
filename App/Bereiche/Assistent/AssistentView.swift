@@ -179,9 +179,9 @@ struct AssistentView: View {
         ScrollView {
             VStack(spacing: Theme.Space.xl) {
                 AssistentKopf(size: 92)
-                EmptyNote(symbol: "iphone.slash", title: "Modell nicht verfügbar", text: reason)
+                EmptyNote(symbol: "iphone.slash", title: "Sprachmodell nicht verfügbar", text: reason)
                 // Kein Glas: Unter `unterLeisteAusblenden()` sähe es seinen Hintergrund nicht.
-                Button("Anderen Anbieter wählen") { showsSettings = true }.buttonStyle(GleicherKnopf())
+                Button("Anderes Sprachmodell wählen") { showsSettings = true }.buttonStyle(GleicherKnopf())
             }
             .padding(Theme.Space.l)
         }

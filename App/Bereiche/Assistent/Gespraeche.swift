@@ -133,6 +133,14 @@ final class Gespraeche {
         }
     }
 
+    /// Im Gedächtnis steht etwas Neues oder Geändertes. Gespräche, in denen Claude denselben Satz vorgeschlagen hat, kennen es damit auch:
+    /// Wird es später gelöscht, geht es mit ihnen nicht mehr hinaus.
+    func know(_ lines: [Memory], _ model: AppModel) {
+        var talks = model.data.talks
+        if talks.know(lines) { model.update(\.talks, recompute: false) { $0 = talks } }
+        for talk in [current] + running.values { talk.know(lines) }
+    }
+
     /// Der Nutzer hat über einen Vorschlag entschieden oder etwas zurückgenommen. Das Gespräch dazu erfährt es mit der nächsten Frage.
     func noted(_ event: AppHint.Event, _ record: ChangeRecord, _ model: AppModel) {
         guard let hint = AppHint(event, record) else { return }
