@@ -21,6 +21,7 @@ struct CoachEinstellungenView: View {
                 modelSection
                 quotaSection
             }
+            talkSection
             if server.isConfigured, server.hasConsent || server.access != .none { connectionSection }
         }
         .lichtForm()
@@ -50,6 +51,34 @@ struct CoachEinstellungenView: View {
         // Claude wird erst nach Zustimmung und Anmeldung ausgewählt.
         if provider == .claude, !server.isReady { showsSetup = true; return }
         model.update(\.settings, recompute: false) { $0.coach = provider }
+    }
+
+    // MARK: Gespräche
+
+    private var talkSection: some View {
+        Section {
+            if model.coach == .claude {
+                NavigationLink { PersoenlichkeitView() } label: { Einstellwert(title: "Persönlichkeit", value: model.data.settings.persona.name) }.formularZeile()
+            }
+            // Gemerktes lässt sich immer ansehen und löschen, auch wenn gerade ein anderer antwortet.
+            if model.coach == .claude || !model.data.memories.lines.isEmpty {
+                NavigationLink { GedaechtnisView() } label: { Einstellwert(title: "Was ich mir merke", value: remembered) }.formularZeile()
+            }
+            MenueFeld(title: "Vertrauliche verschwinden nach", selection: setting(\.confidentialLifetime), options: Conversation.Lifetime.allCases.map { ($0, $0.title) })
+            if model.coach == .claude, model.data.settings.usesMemory {
+                Toggle("Gemerktes in vertraulichen verwenden", isOn: setting(\.confidentialUsesMemory)).foregroundStyle(Theme.text)
+            }
+        } header: { Text("Gespräche") } footer: { Text("Ein vertrauliches Gespräch schaltest du vor der ersten Frage oben rechts ein. Benutzt du es so lange nicht, wird es gelöscht, spätestens beim nächsten Öffnen der App.") }
+        .listRowBackground(Theme.card)
+    }
+
+    private var remembered: String {
+        let count = model.data.memories.lines.count
+        return !model.data.settings.usesMemory ? "Aus" : count == 0 ? "Nichts" : count == 1 ? "1 Zeile" : "\(count) Zeilen"
+    }
+
+    private func setting<Value>(_ path: WritableKeyPath<AppSettings, Value>) -> Binding<Value> {
+        Binding(get: { model.data.settings[keyPath: path] }, set: { new in model.update(\.settings, recompute: false) { $0[keyPath: path] = new } })
     }
 
     // MARK: Claude
@@ -129,7 +158,7 @@ struct CoachEinstellungenView: View {
 
     private func useRules() {
         if model.data.settings.coach == .claude { model.update(\.settings, recompute: false) { $0.coach = .rules } }
-        CoachGespraech.shared.reset()
+        Gespraeche.shared.forgetAll()
     }
 
     private func withdraw() {
@@ -152,6 +181,20 @@ struct CoachEinstellungenView: View {
             }
         }
     }
+}
+
+/// Titel und Wert nebeneinander, untereinander, wenn es eng wird.
+private struct Einstellwert: View {
+    let title: String, value: String
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Theme.Space.s) { name; Spacer(minLength: Theme.Space.s); detail }
+            VStack(alignment: .leading, spacing: 2) { name; detail }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+    private var name: some View { Text(title).foregroundStyle(Theme.text) }
+    private var detail: some View { Text(value).foregroundStyle(Theme.textSoft) }
 }
 
 private struct ProviderZeile: View {

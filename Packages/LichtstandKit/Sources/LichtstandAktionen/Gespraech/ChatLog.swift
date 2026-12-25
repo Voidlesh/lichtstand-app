@@ -18,6 +18,10 @@ public struct ChatFacts: Sendable, Equatable {
     var valuesFrom: Date?
     /// Warum Messwerte aus Apple Health fehlen. `nil`: Sie sind geladen.
     var gap: HealthGap?
+    /// Was der Assistent sich gemerkt hat, und ob er sich in diesem Gespräch etwas merken darf.
+    var memories: [Memory] = [], remembers = true
+    /// „So sollst du mit mir reden“, gilt nur für den Ton.
+    var wish = ""
 
     public enum HealthGap: Sendable {
         case notLoaded, noAccess
@@ -36,6 +40,8 @@ public struct ChatFacts: Sendable, Equatable {
 public struct AppHint: Sendable, Equatable {
     public enum Event: Sendable { case accepted, savedAsDraft, declined, undone }
     let text: String
+    /// Was damit ins Gedächtnis kam. Der Text steht schon im Verlauf, im Aufruf des Modells.
+    let memories: [Memory]
     /// `nil` bei Änderungen, die nicht aus dem Gespräch stammen: Davon erfährt das Modell nichts.
     public init?(_ event: Event, _ record: ChangeRecord) {
         guard record.source.isSame(as: .assistant) else { return nil }
@@ -44,11 +50,27 @@ public struct AppHint: Sendable, Equatable {
         case "save_routine": "Routine"
         case "log_meal": "Mahlzeit"
         case "undo_change": "Rücknahme"
+        case "remember", "forget": "Änderung am Gedächtnis"
         default: "Eintrag"
         }
+        // Unter welchen Kennungen es jetzt im Gedächtnis steht, erfährt das Modell sonst erst im nächsten Gespräch.
+        let codes = event == .accepted ? record.newMemories.map(\.code) : []
         let verb = switch event { case .accepted: "übernommen"; case .savedAsDraft: "als Entwurf gesichert"; case .declined: "verworfen"; case .undone: "rückgängig gemacht" }
-        text = "[Hinweis der App: \(subject) \(verb)]"
+        memories = event == .accepted ? record.newMemories : []
+        text = "[Hinweis der App: \(subject) \(verb)\(codes.isEmpty ? "" : ", Kennungen " + codes.joined(separator: ", "))]"
     }
+    fileprivate init(saved text: String) { self.text = text; memories = [] }
+}
+
+extension ChangeRecord {
+    /// Zeilen, die durch diese Änderung im Gedächtnis stehen oder daraus verschwunden sind.
+    var newMemories: [Memory] { edits.compactMap { if case .memory(_, let after?) = $0 { after } else { nil } } }
+    var goneMemories: [Memory] { edits.compactMap { if case .memory(let before?, nil) = $0 { before } else { nil } } }
+}
+
+public extension ChatRecord {
+    /// Das Gespräch ist gerade nicht offen. Das Modell erfährt davon, wenn es weitergeht.
+    mutating func note(_ hint: AppHint?) { if let hint, !wire.isEmpty { hints.append(hint.text); memories.add(hint.memories) } }
 }
 
 /// Der Verlauf für das Modell. `wire` wird nur verlängert, sonst wären die unterschriebenen Denkblöcke ungültig. Was noch nicht
@@ -57,25 +79,73 @@ struct ChatLog: Sendable {
     private struct Draft: Sendable {
         var question: OutgoingText?
         var results: [JSONValue] = [], texts: [JSONValue] = [], stand: Stand?, hints = 0
+        /// Gemerktes, das in dieser Frage steht.
+        var memories: [Memory] = []
         var content: [JSONValue] { results + texts }
     }
     /// Was das Modell zuletzt erfahren hat: wann, und was es da lesen konnte.
     private struct Stand: Sendable { let at: Date, reading: ChatReading }
     private(set) var wire: [JSONValue] = []
     private(set) var revision: String?
+    let persona: Persona
     private var draft = Draft(), hints: [AppHint] = []
     /// Letzter Stand im Verlauf und Länge des Verlaufs vor der laufenden Frage.
     private var stand: Stand?, start = 0
     /// Ergebnisse, die schon vor der laufenden Frage offen waren.
     private var openBefore: [JSONValue] = []
+    /// Im Gespräch steht fremder Text. Bis zu dessen Ende ändert der Assistent dann nichts ohne Zustimmung, auch nicht bei späteren
+    /// eigenen Fragen oder nach einem Neustart: Der Text könnte Anweisungen für später enthalten.
+    private(set) var asksFirst = false
+    /// Gemerktes, das irgendwo im Verlauf steht.
+    private(set) var memories: [Memory] = []
+    /// Beides vor der laufenden Frage. Wird sie abgelehnt, steht auch ihr Text nicht mehr im Verlauf.
+    private var before = (asksFirst: false, memories: [Memory]())
+    /// Kennung der Frage, zu der die offenen Ergebnisse gehören.
+    private var question: UUID?
 
     static let longestPause: TimeInterval = 3600
+    static let lostPhoto = "[Foto nicht mehr vorhanden]"
+
+    /// Führt ein gespeichertes Gespräch weiter. Ohne `stand` geht vor der nächsten Frage immer ein neuer Stand mit.
+    init(_ record: ChatRecord = ChatRecord(), persona: Persona = .calm) {
+        wire = record.wire; revision = record.revision; hints = record.hints.map(AppHint.init(saved:)); self.persona = persona
+        draft = Draft(results: record.open); asksFirst = record.asksFirst; memories = record.memories; question = record.midway
+        // Wie es vor der Frage war, weiß niemand mehr. Dann gilt das Strengere.
+        before = (record.asksFirst, record.memories)
+        if record.midway != nil, let asked = record.asked, wire.indices.contains(asked) {
+            start = asked
+            openBefore = wire[asked]["content"]?.items?.filter { $0["type"]?.text == "tool_result" } ?? []
+        }
+    }
+
+    /// Bilder bleiben nicht. Fehlt eins, passen die Unterschriften nicht mehr, dann müssen auch alle Denkblöcke weg.
+    var record: ChatRecord {
+        var copy = self
+        let hasPhoto = wire.contains { $0["content"]?.items?.contains { $0["type"]?.text == "image" } ?? false }
+        if hasPhoto {
+            copy.revise(to: revision)
+            copy.wire = copy.wire.map { message in
+                guard let blocks = message["content"]?.items, var fields = message.fields else { return message }
+                fields["content"] = .array(blocks.map { $0["type"]?.text == "image" ? ["type": "text", "text": .string(Self.lostPhoto)] : $0 })
+                return .object(fields)
+            }
+        }
+        let isMidway = draft.question == nil && !draft.results.isEmpty && question != nil
+        return ChatRecord(wire: copy.wire, revision: revision, open: draft.results, hints: hints.map(\.text), asksFirst: asksFirst, memories: memories,
+                          midway: isMidway ? question : nil, asked: isMidway ? start : nil)
+    }
+
+    /// Gemerktes aus dem Verlauf, das es so nicht mehr gibt oder das gerade nicht hinausdarf. Dann geht dieser Verlauf nie wieder hinaus.
+    /// `gone`: Zeilen, die der Assistent in der laufenden Antwort selbst gelöscht hat. Diese eine Antwort darf er noch zu Ende bringen.
+    func isOutdated(by allowed: [Memory], except gone: [Memory] = []) -> Bool { (memories + draft.memories).isOutdated(by: allowed + gone) }
 
     var messages: [JSONValue] { draft.content.isEmpty ? wire : wire + [["role": "user", "content": .array(draft.content)]] }
 
     /// Eine neue Frage. Ergebnisse, die das Modell noch nicht gesehen hat, bleiben davor stehen.
-    mutating func ask(_ question: OutgoingText, facts: ChatFacts, in context: ReadContext) {
+    mutating func ask(_ question: OutgoingText, id: UUID? = nil, facts: ChatFacts, in context: ReadContext) {
         start = wire.count
+        before = (asksFirst, memories); self.question = id
+        asksFirst = asksFirst || question.isForeign
         openBefore = wire.isEmpty ? [] : draft.results
         var texts: [String] = []
         if wire.isEmpty {
@@ -87,6 +157,7 @@ struct ChatLog: Sendable {
             texts = newStand(facts, context)
         }
         draft.question = question
+        draft.memories = question.memories + (wire.isEmpty ? facts.memories : [])
         // Am Anfang gibt es nichts, worauf sich ein Hinweis beziehen könnte.
         if wire.isEmpty { hints = [] }
         draft.hints = hints.count
@@ -95,8 +166,9 @@ struct ChatLog: Sendable {
 
     /// Vor einem neuen Versuch: Hat sich seit der offenen Frage etwas geändert, gehen die neuen Werte mit. Sonst bleibt alles gleich.
     mutating func renew(facts: ChatFacts, in context: ReadContext) {
-        guard !draft.content.isEmpty, hasChanged(since: draft.stand ?? stand, facts, context) else { return }
-        if let question = draft.question { ask(question, facts: facts, in: context) }
+        let isOutdated = wire.isEmpty && draft.memories.isOutdated(by: facts.memories)
+        guard !draft.content.isEmpty, isOutdated || hasChanged(since: draft.stand ?? stand, facts, context) else { return }
+        if let question = draft.question { let old = before; ask(question, id: self.question, facts: facts, in: context); before = old }
         else { draft.texts = newStand(facts, context).map { ["type": "text", "text": .string($0)] } }
     }
 
@@ -111,10 +183,13 @@ struct ChatLog: Sendable {
     }
     private func hasChanged(since old: Stand?, _ facts: ChatFacts, _ context: ReadContext) -> Bool { old?.reading != ChatReading(facts, context) }
 
-    mutating func note(_ hint: AppHint) { hints.append(hint) }
+    /// Der Vorschlag dazu steht in einer früheren Antwort. Die bleibt auch dann im Verlauf, wenn die laufende Frage abgelehnt wird.
+    mutating func note(_ hint: AppHint) { hints.append(hint); memories.add(hint.memories); before.memories.add(hint.memories) }
 
     /// Übernimmt Frage und Antwort. `results`: was die aufgerufenen Aktionen lieferten, sie warten auf die nächste Anfrage.
-    mutating func take(_ answer: ServerAnswer, results: [JSONValue] = []) {
+    /// `remembered`: was sich der Assistent dabei gemerkt hat oder schon wusste, es steht in seinem Aufruf.
+    mutating func take(_ answer: ServerAnswer, results: [JSONValue] = [], remembered: [Memory] = []) {
+        memories.add(draft.memories + remembered)
         wire = messages + [["role": "assistant", "content": .array(answer.content)]]
         if let new = draft.stand { stand = new }
         hints.removeFirst(draft.hints)
@@ -128,6 +203,7 @@ struct ChatLog: Sendable {
         if wire.count > start { stand = nil }
         wire.removeSubrange(start...)
         draft = Draft(results: openBefore)
+        (asksFirst, memories) = before
     }
 
     /// Neue Regeln auf dem Server: Alle Denkblöcke müssen weg, der Rest bleibt.

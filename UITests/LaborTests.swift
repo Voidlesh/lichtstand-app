@@ -26,7 +26,7 @@ final class LaborTests: XCTestCase {
 
     /// Auffällige Laborwerte ändern nichts am Text für ein Sprachmodell.
     func testKanarie() {
-        Bediener("kanarie").expect("Kanarie: sauber", timeout: 40)
+        Bediener("kanarie").expectCleanCanary()
     }
 
     func testLeer() {

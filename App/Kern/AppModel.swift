@@ -3,6 +3,7 @@ import LichtstandAktionen
 import LichtstandHealth
 import LichtstandKit
 import Observation
+import UIKit
 
 /// Zentraler Zustand der iPhone-App. Oberflächen lesen hier und rufen die Methoden auf; sie speichern nie selbst.
 @MainActor @Observable
@@ -16,6 +17,8 @@ final class AppModel {
     private(set) var needsHealthAccess = false
     /// Letzter Fehler beim Speichern oder Schreiben nach Apple Health; die Oberfläche zeigt ihn als Hinweis.
     var notice: String?
+    /// Eine Antwort des Assistenten ist da, und niemand hat sie gesehen. Eigener Hinweis mit einem Knopf dorthin.
+    var finishedAnswer: FinishedAnswer?
 
     /// Eigene Daten und Beispieldaten, streng getrennt. Gespeichert werden nur die eigenen.
     private(set) var userData = UserData()
@@ -23,6 +26,8 @@ final class AppModel {
     private(set) var records: [DayKey: DayRecord] = [:]
     private(set) var output = EngineOutput()
     var selectedDay = DayKey.today
+    /// Der laufende Tag, beobachtet: `DayKey.today` allein zeichnet um Mitternacht nichts neu.
+    private(set) var day = DayKey.today
     let cycle = ZyklusStand()
     @ObservationIgnored private(set) lazy var actions = ActionRunner(host: self)
 
@@ -37,6 +42,8 @@ final class AppModel {
     var cache = RecordCache()
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var isStarting = false
+    @ObservationIgnored private var isServerConnected = false
+    @ObservationIgnored private var isSettlingAccess = false
     /// Nummer der letzten Speicherung, damit eine ältere keine neuere überholt.
     @ObservationIgnored private var saveNumber = 0
     @ObservationIgnored private var observer: Task<Void, Never>?
@@ -50,11 +57,22 @@ final class AppModel {
 
     init(health: HealthGateway = HealthGateway(), store: LocalStore = LocalStore()) { self.health = health; self.store = store }
 
+    /// Um Mitternacht oder beim ersten Öffnen am neuen Tag.
+    func changeDay(from previous: DayKey) {
+        day = .today
+        selectedDay = selectedDay.following(from: previous, to: day)
+    }
+
     // MARK: Lesen
 
     var today: DayReport? { output.days[.today] }
     /// Uhrzeit, zu der die gezeigten Werte gehören. Die Beispieldaten reichen immer bis zum Abend.
-    var clock: Date { userData.isDemo ? DemoData.clock() : Date() }
+    var clock: Date {
+        #if DEBUG
+        if let fixed = Pruefansicht.fixedClock { return fixed }
+        #endif
+        return userData.isDemo ? DemoData.clock() : Date()
+    }
     var selected: DayReport? { output.days[selectedDay] }
     func report(_ day: DayKey) -> DayReport? { output.days[day] }
     func record(_ day: DayKey) -> DayRecord? { records[day] }
@@ -74,7 +92,8 @@ final class AppModel {
     /// Beliebig oft aufrufbar: Im Hintergrund geweckt und später geöffnet startet die App im selben Prozess zweimal.
     func start() async {
         guard !isStarting else { return }
-        guard !isLoaded else { await refresh(); return }
+        // Auch ein Lauf im Hintergrund räumt auf.
+        guard !isLoaded else { Gespraeche.shared.prune(self); await refresh(); return }
         isStarting = true; defer { isStarting = false }
         #if DEBUG
         if Pruefansicht.isFresh { saveNumber += 1; try? await store.erase(number: saveNumber) }
@@ -82,16 +101,20 @@ final class AppModel {
         // Der Wecker richtet sich nur nach einer Sammlung, die wirklich gelesen wurde.
         var isComplete = false
         do { userData = UserData(own: try await store.load()); isLoaded = true; isComplete = true }
-        catch let problem as LocalStore.LoadProblem {
+        catch let problem as FileStore.LoadProblem {
             // Gesperrte Dateien liest der nächste Start noch einmal.
             userData = UserData(own: problem.collections); isLoaded = problem.locked.isEmpty; notice = problem.localizedDescription
         }
         catch { notice = "Gespeicherte Einträge konnten nicht gelesen werden: \(error.localizedDescription)" }
+        // Vor allem anderen: Abgelaufenes ist nie zu sehen, auch nicht, wenn die App lange zu war.
+        if userData.prune(at: Gespraeche.now), isLoaded { save() }
         let own = userData.own.wakeAlarm
         if let ownAlarm = Wecker.shared.follow(isComplete || !own.isUntouched ? own : nil), ownAlarm != own { userData.adopt(ownAlarm); if isLoaded { save() } }
         #if DEBUG
         if Pruefansicht.current != nil {
-            userData.change(\.settings) { $0.onboardingDone = true; $0.demoMode = true; $0.weatherEnabled = Pruefansicht.hasWeather; $0.cycle.isOn = Pruefansicht.hasCycle }
+            userData.change(\.settings) { $0.onboardingDone = true; $0.demoMode = !Pruefansicht.usesOwnData; $0.weatherEnabled = Pruefansicht.hasWeather; $0.cycle.isOn = Pruefansicht.hasCycle }
+            // Was ein früherer Test im Assistenten eingestellt hat, bliebe sonst liegen.
+            userData.change(\.settings) { $0.usesMemory = !Pruefansicht.hasNoMemory; $0.persona = .calm; $0.toneWish = "" }
             if Pruefansicht.hasWeather { WeatherService.shared.show(.init(temperature: 4, symbol: "cloud.fill", text: "Bedeckt", place: "Hamburg")) }
         }
         #endif
@@ -121,19 +144,30 @@ final class AppModel {
     private func connectServer() async {
         // Gesperrte Dateien heißt meist auch gesperrter Schlüsselbund. Dann entscheidet der nächste Start.
         guard isLoaded else { return }
-        let server = ServerZugang.shared
-        ZugangsTresor.removeOldKey()
-        await server.connect { [weak self] in self?.isServerBlocked ?? true }
+        await ServerZugang.shared.connect { [weak self] in self?.isServerBlocked ?? true }
         Abgleich.shared.connect(self)
         #if DEBUG
         // Die Einstellung eines früheren Tests bleibt auf dem Simulator liegen.
-        if NachgestellterServer.isOn { userData.change(\.settings) { $0.coach = NachgestellterServer.isSignedIn ? .claude : .rules } }
+        if NachgestellterServer.isOn { userData.change(\.settings) { $0.coach = NachgestellterServer.isSignedIn || NachgestellterServer.isMoved ? .claude : .rules } }
         else if Pruefansicht.current != nil { userData.change(\.settings) { $0.coach = .rules } }
         #endif
-        guard userData.own.settings.coach == .claude, server.access == .none else { return }
-        // Bis Fassung 1.0 fragte die App mit dem eigenen Schlüssel des Nutzers.
-        changeUserData { $0.change(\.settings) { $0.coach = .rules } }
-        notice = "Dein eigener API-Schlüssel wird nicht mehr benutzt, deshalb antwortet Lichtstand wieder selbst aus deinen Berichten. Ändern kannst du das in den Einstellungen unter „Assistent“."
+        isServerConnected = true
+        await settleAccess()
+    }
+
+    /// Fehlt der Zugang zu Claude, antwortet Lichtstand selbst und sagt warum. Im Hintergrund wartet das: Dort sähe den Hinweis niemand.
+    func settleAccess() async {
+        guard isServerConnected, !isSettlingAccess, UIApplication.shared.applicationState != .background else { return }
+        isSettlingAccess = true; defer { isSettlingAccess = false }
+        let access = await ServerZugang.shared.knownAccess()
+        let lost = LostAccess(isClaudeChosen: userData.own.settings.coach == .claude, hasServer: ServerZugang.shared.isConfigured, access: access, hasOldKey: ZugangsTresor.hasOldKey())
+        if let note = lost.note {
+            userData.change(\.settings) { $0.coach = .rules }
+            notice = note
+            // Endet die App vor dem Sichern, ist der alte Schlüssel noch da und das nächste Öffnen sagt dasselbe.
+            do { try await saveNow() } catch { notice = "Sichern fehlgeschlagen: \(error.localizedDescription)"; return }
+        }
+        if lost.mayForgetOldKey { ZugangsTresor.removeOldKey() }
     }
 
     func observeHealth() {
@@ -299,6 +333,18 @@ final class AppModel {
         userData.change(path, change)
         save()
         if recompute { recalculation.request(after: .milliseconds(250)) }      // schnelle Eingaben zusammenfassen
+    }
+
+    /// Räumt abgelaufene vertrauliche Gespräche weg, auch die eigenen, während die Beispieldaten zu sehen sind.
+    func pruneTalks(at now: Date, answering: Set<UUID>) {
+        var new = userData      // ohne Fund bleibt alles unberührt, sonst zeichnete sich jede Seite neu
+        if new.prune(at: now, answering: answering) { userData = new; save() }
+    }
+
+    /// Selbst gelöscht: Auch alte Kopien der Datei verschwinden. `keys`: Namen der Sammlungen.
+    func removeCopies(of keys: Set<String>) {
+        guard !userData.isDemo else { return }
+        Task { do { try await store.removeCopies(of: keys) } catch { notice = "Eine alte Kopie ließ sich nicht löschen: \(error.localizedDescription)" } }
     }
 
     /// Wie `update`, aber immer für die eigenen Daten, auch wenn ein Eintrag erst im Demo-Modus ankommt.
@@ -476,6 +522,7 @@ final class AppModel {
         await refresh()
     }
     func setDemoMode(_ on: Bool) async {
+        Gespraeche.shared.forgetAll()      // Eine laufende Antwort gehört zu den anderen Daten.
         update(\.settings, recompute: false) { $0.demoMode = on }
         forgetValues(); phase = .loading
         if !on { await actions.recover() }

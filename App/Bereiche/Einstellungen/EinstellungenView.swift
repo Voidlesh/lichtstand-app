@@ -298,7 +298,7 @@ private struct DatenAbschnitt: View {
 
     private var eraseList: String {
         let periods = hasPeriodData ? "Zyklus-Einträge, " : ""
-        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Wecker, Laborwerte, Änderungen, \(periods)"
+        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Wecker, Laborwerte, Gespräche, Gemerktes, Änderungen, \(periods)"
     }
 
     private func switchDemo(_ isOn: Bool) {
@@ -338,7 +338,7 @@ private struct DatenAbschnitt: View {
             do { if try await !server.deleteAccount() { rest = ServerZugang.accountRemains } } catch { asksForPhoneOnly = true; return }
             if let left = Abgleich.shared.engine?.leftover { rest = SyncText.leftover(left) }
         }
-        CoachGespraech.shared.reset(); Abgleich.shared.pairing?.reset()
+        Gespraeche.shared.forgetAll(); Abgleich.shared.pairing?.reset()
         router.sheet = nil; router.section = .heute
         Reminders.cancelAll()
         KraftMitteilung.cancel(); KraftAnzeige.end(except: nil)

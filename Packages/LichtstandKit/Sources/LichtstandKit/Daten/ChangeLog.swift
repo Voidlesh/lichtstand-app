@@ -9,6 +9,7 @@ public enum Edit: Codable, Sendable, Equatable {
     case workout(before: Workout?, after: Workout?)
     case routine(before: Routine?, after: Routine?)
     case plan(before: TrainingPlan?, after: TrainingPlan?)
+    case memory(before: Memory?, after: Memory?)
 
     public var reversed: Edit {
         switch self {
@@ -18,12 +19,13 @@ public enum Edit: Codable, Sendable, Equatable {
         case .workout(let before, let after): .workout(before: after, after: before)
         case .routine(let before, let after): .routine(before: after, after: before)
         case .plan(let before, let after): .plan(before: after, after: before)
+        case .memory(let before, let after): .memory(before: after, after: before)
         }
     }
 
     /// Geht auch nach Apple Health. Dort ist doppeltes Schreiben harmlos, weil der Eintrag die Kennung trägt.
     public var reachesHealth: Bool {
-        switch self { case .drink, .meal: true; case .journal, .workout, .routine, .plan: false }
+        switch self { case .drink, .meal: true; case .journal, .workout, .routine, .plan, .memory: false }
     }
 }
 
@@ -78,13 +80,35 @@ public struct ChangeRecord: Codable, Sendable, Identifiable, Equatable {
 public extension [ChangeRecord] {
     /// Wartende Zeilen verfallen nach 7 Tagen, alte fallen weg. Offene bleiben immer.
     mutating func tidy(now: Date) {
-        for i in indices where self[i].state == .waiting && self[i].isOlder(than: ChangeRecord.waitingDays, at: now) { self[i].state = .expired }
+        for i in indices where self[i].state == .waiting && self[i].isOlder(than: ChangeRecord.waitingDays, at: now) {
+            self[i].state = .expired; self[i].arguments = nil
+            // Was niemand übernommen hat, soll auch hier nicht stehen bleiben.
+            if self[i].actionID == "remember" { self[i].summary = "Vorschlag für das Gedächtnis" }
+        }
         let kept = filter { $0.isOpen || !$0.isOlder(than: ChangeRecord.keptDays, at: now) }.sorted { $0.date > $1.date }
         var closed = 0
         self = kept.filter { row in
             if row.isOpen { return true }
             closed += 1
             return closed <= ChangeRecord.keptRows
+        }
+    }
+    /// Die Person hat Gemerktes selbst gelöscht. Dann steht es auch hier nicht mehr, und „Rückgängig“ holt es nicht zurück.
+    mutating func forget(memories numbers: Set<Int>) {
+        for i in indices {
+            let left = self[i].edits.filter { if case .memory(let before, let after) = $0 { !numbers.contains((after ?? before)?.number ?? 0) } else { true } }
+            guard left.count < self[i].edits.count else { continue }
+            self[i].edits = left
+            self[i].summary = left.isEmpty ? "Gemerktes, das du gelöscht hast" : "Gemerktes, zum Teil von dir gelöscht"
+        }
+    }
+    /// „Alles löschen“: auch, was der Assistent schon vergessen hat, was zurückgenommen wurde und was noch als Vorschlag wartet.
+    mutating func forgetAllMemories() {
+        for i in indices {
+            let isAboutMemory = ["remember", "forget"].contains(self[i].actionID) || self[i].edits.contains { if case .memory = $0 { true } else { false } }
+            guard isAboutMemory else { continue }
+            if self[i].isOpen { self[i].state = .declined }
+            self[i].edits = []; self[i].arguments = nil; self[i].reply = nil; self[i].note = nil; self[i].summary = "Gemerktes, das du gelöscht hast"
         }
     }
     mutating func put(_ record: ChangeRecord) {
@@ -101,9 +125,9 @@ public extension [ChangeRecord] {
 
 /// Die eigenen Daten, die Aktionen ändern dürfen, und die Regeln dafür. Andere Daten kommen hier nicht vor.
 public struct EditableData: Sendable, Equatable {
-    public var journal: [JournalEntry], meals: [MealEntry], workouts: [Workout], routines: [Routine], plans: [TrainingPlan], values: [LocalValue]
-    public init(journal: [JournalEntry] = [], meals: [MealEntry] = [], workouts: [Workout] = [], routines: [Routine] = [], plans: [TrainingPlan] = [], values: [LocalValue] = []) {
-        self.journal = journal; self.meals = meals; self.workouts = workouts; self.routines = routines; self.plans = plans; self.values = values
+    public var journal: [JournalEntry], meals: [MealEntry], workouts: [Workout], routines: [Routine], plans: [TrainingPlan], values: [LocalValue], memories: MemoryBook
+    public init(journal: [JournalEntry] = [], meals: [MealEntry] = [], workouts: [Workout] = [], routines: [Routine] = [], plans: [TrainingPlan] = [], values: [LocalValue] = [], memories: MemoryBook = MemoryBook()) {
+        self.journal = journal; self.meals = meals; self.workouts = workouts; self.routines = routines; self.plans = plans; self.values = values; self.memories = memories
     }
 
     // MARK: Ändern
@@ -117,6 +141,7 @@ public struct EditableData: Sendable, Equatable {
         case .workout(let before, let after): Self.put(after, in: &workouts) { $0.id == (after ?? before)?.id }
         case .routine(let before, let after): Self.put(after, in: &routines) { $0.id == (after ?? before)?.id }
         case .plan(let before, let after): Self.put(after, in: &plans, atStart: true) { $0.id == (after ?? before)?.id }
+        case .memory(let before, let after): if let number = (after ?? before)?.number { memories.put(after, for: number) }
         }
     }
 
@@ -136,6 +161,7 @@ public struct EditableData: Sendable, Equatable {
         case .meal(let before, let after): return meals.first { $0.id == (after ?? before)?.id } == after
         case .workout(let before, let after): return workouts.first { $0.id == (after ?? before)?.id } == after
         case .routine(let before, let after): return routines.first { $0.id == (after ?? before)?.id } == after
+        case .memory(let before, let after): return (after ?? before).flatMap { memories[$0.number] } == after
         case .plan(let before, let after):
             let now = plans.first { $0.id == (after ?? before)?.id }
             guard let now, let after else { return now == nil && after == nil }
@@ -215,6 +241,7 @@ public struct EditableData: Sendable, Equatable {
             case .meal(let before, let after): return .meal(before: meals.first { $0.id == (after ?? before)?.id }, after: after)
             case .workout(let before, let after): return .workout(before: workouts.first { $0.id == (after ?? before)?.id }, after: after)
             case .routine(let before, let after): return .routine(before: routines.first { $0.id == (after ?? before)?.id }, after: after)
+            case .memory(let before, let after): return .memory(before: (after ?? before).flatMap { memories[$0.number] }, after: after)
             case .plan(let before, let after):
                 let now = plans.first { $0.id == (after ?? before)?.id }
                 var target = after

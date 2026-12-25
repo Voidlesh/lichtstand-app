@@ -77,7 +77,7 @@ public struct ServerCall: Sendable, Equatable {
     // MARK: Assistent
 
     static func chat(_ log: ChatLog, model: AssistantModel) -> ServerCall {
-        var body: [String: JSONValue] = ["kind": "chat", "contract": .number(Double(ActionCatalog.contract)), "model": .string(model.rawValue), "persona": "calm", "messages": .array(log.messages)]
+        var body: [String: JSONValue] = ["kind": "chat", "contract": .number(Double(ActionCatalog.contract)), "model": .string(model.rawValue), "persona": .string(log.persona.rawValue), "messages": .array(log.messages)]
         if let revision = log.revision { body["revision"] = .string(revision) }
         return ServerCall(.chat, "POST", "/functions/v1/ai", .object(body))
     }

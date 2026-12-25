@@ -11,7 +11,8 @@ struct CoachFehler: LocalizedError, Equatable {
     var code: ServerProblem.Code?
     var errorDescription: String? { message }
 
-    init(message: String, remedy: Remedy?) { self.message = message; remedies = remedy.map { [$0] } ?? [] }
+    init(message: String, remedy: Remedy?) { self.init(message: message, remedies: remedy.map { [$0] } ?? []) }
+    init(message: String, remedies: [Remedy]) { self.message = message; self.remedies = remedies }
     /// `effects`: was dieselbe Antwort vorher schon eingetragen oder vorgeschlagen hat.
     init(_ problem: ServerProblem, effects: [ChangeRecord] = []) {
         message = problem.text(hasEntry: effects.contains { $0.state == .applied }); remedies = problem.remedies(hasEffect: !effects.isEmpty); code = problem.code
@@ -25,15 +26,19 @@ struct CoachFehler: LocalizedError, Equatable {
 /// Apples Sprachmodell auf dem iPhone. Jede Frage bekommt eine frische Sitzung, damit das kleine Kontextfenster reicht.
 @MainActor
 enum GeraeteCoach {
+    private static let notEligible = "Dieses iPhone unterstützt Apple Intelligence nicht. Nötig ist mindestens ein iPhone 15 Pro."
     /// `nil`, wenn das Modell bereit ist, sonst ein verständlicher Grund.
     static var unavailableReason: String? {
+        #if DEBUG
+        if Pruefansicht.lacksModel { return notEligible }
+        #endif
         let model = SystemLanguageModel.default
         switch model.availability {
         case .available:
             return model.supportsLocale(Locale(identifier: "de_DE")) ? nil : "Das Modell auf diesem iPhone kann noch kein Deutsch."
         case .unavailable(let reason):
             switch reason {
-            case .deviceNotEligible: return "Dieses iPhone unterstützt Apple Intelligence nicht. Nötig ist mindestens ein iPhone 15 Pro."
+            case .deviceNotEligible: return notEligible
             case .appleIntelligenceNotEnabled: return "Apple Intelligence ist ausgeschaltet. Schalte es in den iPhone-Einstellungen unter „Apple Intelligence & Siri“ ein."
             case .modelNotReady: return "Das Modell wird noch geladen. Lass das iPhone im WLAN und am Strom und versuche es später."
             @unknown default: return "Das Modell steht gerade nicht zur Verfügung."

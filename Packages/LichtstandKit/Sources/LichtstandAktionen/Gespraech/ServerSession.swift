@@ -66,6 +66,8 @@ public actor ServerSession: ChatServer {
     }
     /// `nil`: nicht angemeldet. Wirft, solange der Schlüsselbund gesperrt ist.
     func signIn() throws -> SignIn? { try current().map { SignIn(id: $0.signIn ?? "", isExpired: $0.isExpired) } }
+    /// `nil`, wenn der Schlüsselbund gesperrt ist. Dann steht nicht fest, ob ein Zugang da ist.
+    public func knownAccess() -> Access? { let access = access(); return access == .unreadable ? nil : access }
 
     /// Der Schlüsselbund kann beim ersten Mal noch gesperrt sein, dann fragt der nächste Aufruf wieder.
     private func current() throws -> ServerToken? {

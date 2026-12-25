@@ -67,14 +67,17 @@ enum Achsenmarken {
         }
     }
 
-    /// Gleichmäßig über Wochen oder Monate verteilte Daten, erste und letzte Marke an den Rändern.
+    /// Gleichmäßig über Wochen oder Monate verteilte Daten, erste und letzte Marke an den Rändern. Bis fünf Wochen liegt jede Marke genau auf
+    /// einem Tag, sonst läse man den Punkt daneben als den falschen.
     static func dates(_ domain: ClosedRange<Date>, isLarge: Bool) -> [Achsenmarke] {
         let length = domain.upperBound.timeIntervalSince(domain.lowerBound), days = length / 86_400
-        let parts = max(1, min(isLarge ? 1 : 3, Int(days)))
+        let whole = Int(days.rounded()), parts = max(1, min(isLarge ? 1 : 3, whole))
         let base = Date.FormatStyle(locale: german)
         let format = days > 200 ? base.month(.abbreviated).year(.twoDigits) : base.day().month(.abbreviated)
         return (0...parts).map { (part: Int) -> Achsenmarke in
-            let date = domain.lowerBound.addingTimeInterval(length * Double(part) / Double(parts))
+            let share = Double(part) / Double(parts)
+            let day = days <= 35 && part < parts ? Calendar.current.date(byAdding: .day, value: Int((Double(whole) * share).rounded()), to: domain.lowerBound) : nil
+            let date = day ?? domain.lowerBound.addingTimeInterval(length * share)
             return Achsenmarke(date: date, text: date.formatted(format))
         }
     }

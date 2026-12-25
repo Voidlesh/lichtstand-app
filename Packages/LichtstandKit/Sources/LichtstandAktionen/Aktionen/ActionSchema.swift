@@ -14,6 +14,8 @@ public enum ActionFailure: Error, Equatable, Sendable {
     case unknown, invalid(Reason), notShared, notFound(Reason), conflict(Reason), tooOld
     /// Die eigene Antwort passt nicht zu ihrer Form. Der Server ließe sie nicht durch, und das Gespräch hinge fest.
     case broken
+    /// Kein Eintrag ging. `reply` hat die Form einer gewöhnlichen Antwort und nennt den Grund je Eintrag.
+    case refused(JSONValue, user: String)
     /// Es ließ sich nicht sichern, es ist nichts geschehen.
     case notSaved
 
@@ -24,6 +26,7 @@ public enum ActionFailure: Error, Equatable, Sendable {
         case .notShared: .both("Dieser Bereich ist nicht freigegeben.")
         case .tooOld: .both("Das ist länger als \(ChangeRecord.undoDays) Tage her und lässt sich nicht mehr zurücknehmen.")
         case .broken: .both("Diese Werte lassen sich gerade nicht lesen.")
+        case .refused(_, let user): .both(user)
         case .notSaved: .both("Das ließ sich gerade nicht sichern, es ist nichts geändert.")
         }
     }
@@ -36,13 +39,16 @@ public enum ActionFailure: Error, Equatable, Sendable {
         case .invalid: "invalid"
         case .notShared: "not_shared"
         case .notFound: "not_found"
-        case .conflict: "conflict"
+        case .conflict, .refused: "conflict"
         case .tooOld: "too_old"
         case .broken, .notSaved: "internal"
         }
     }
     /// Antwort an das Modell, wenn eine Aktion nicht ging.
-    public var reply: JSONValue { ["error": .string(code), "message": .string(Format.outgoing(Format.withoutPrivateNames(reason.model), max: Self.longestText) ?? code)] }
+    public var reply: JSONValue {
+        if case .refused(let reply, _) = self { return reply }
+        return ["error": .string(code), "message": .string(Format.outgoing(Format.withoutPrivateNames(reason.model), max: Self.longestText) ?? code)]
+    }
     static let longestText = 600
     static let form: ActionSchema = {
         let all: [ActionFailure] = [.unknown, .invalid(.both("")), .notShared, .notFound(.both("")), .conflict(.both("")), .tooOld, .broken]

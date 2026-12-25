@@ -19,7 +19,7 @@ let package = Package(
         .target(name: "LichtstandAktionen", dependencies: ["LichtstandKit"]),
         .target(name: "LichtstandUI", dependencies: ["LichtstandKit"]),
         .target(name: "LichtstandHealth", dependencies: ["LichtstandKit"]),
-        .testTarget(name: "LichtstandKitTests", dependencies: ["LichtstandKit", "LichtstandAktionen"]),
+        .testTarget(name: "LichtstandKitTests", dependencies: ["LichtstandKit", "LichtstandAktionen"], exclude: ["Dateien"]),
     ],
     swiftLanguageModes: [.v5]
 )

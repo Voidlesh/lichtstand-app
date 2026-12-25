@@ -147,7 +147,7 @@ import Testing
         }
         func load() throws -> UserCollections {
             var own = UserCollections()
-            for slot in UserCollections.files { if let data = files[slot.file] { try slot.decode(data, &own) } }
+            for slot in UserCollections.files { if let data = files[slot.file] { _ = try slot.decode(data, &own) } }
             return own
         }
     }

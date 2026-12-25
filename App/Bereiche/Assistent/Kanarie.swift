@@ -1,4 +1,5 @@
 #if DEBUG
+import Foundation
 import LichtstandAktionen
 import LichtstandKit
 import SwiftUI
@@ -33,20 +34,41 @@ import SwiftUI
     let chatID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
     private let model: AppModel
     init(_ model: AppModel) { self.model = model }
-    var chatFacts: ChatFacts { model.chatFacts }
+    var chatFacts: ChatFacts { model.chatFacts() }
     func readContext() async throws -> ReadContext { try await model.readContext() }
 }
 
 private extension Kanarienprobe {
     /// Eine weitere geschützte Datenart ist eine weitere Zeile.
-    static let all: [Kanarienprobe] = [.befund, .periode, .journal, .blut, .weckzeit, .namen]
+    static let all: [Kanarienprobe] = [.befund, .periode, .journal, .gesperrt, .blut, .weckzeit, .gedaechtnis, .namen]
 
     /// Blutdruck und Blutzucker an jedem Tag.
     static let blut = Kanarienprobe(
         clear: { _ in Pruefansicht.blood = .some(nil) },
-        fill: { _ in Pruefansicht.blood = 777; return true },
-        arrived: { model in model.record(.today)?.bloodGlucose == 777 && model.record(.today)?.systolic == 777 },
-        words: ["Blutdruck", "Blutzucker", "777"])
+        fill: { _ in Pruefansicht.blood = CanaryValue.blood.value; return true },
+        arrived: { model in model.record(.today)?.bloodGlucose == CanaryValue.blood.value && model.record(.today)?.systolic == CanaryValue.blood.value },
+        words: CanaryValue.blood.words + ["Blutdruck", "Blutzucker"])
+
+    /// Eine Zeile aus einer Fassung mit kürzerer Wortliste und ein Wunsch, in denen Geschütztes steht. Die App nimmt so etwas nicht mehr an,
+    /// darum kommt die Zeile hier so hinein, wie sie aus der Datei käme. Die harmlose Zeile daneben steht in beiden Durchgängen und muss ankommen.
+    static let gedaechtnis = Kanarienprobe(
+        clear: { model in model.update(\.memories, recompute: false) { $0 = Kanarienprobe.book() ?? MemoryBook() }; model.update(\.settings, recompute: false) { $0.toneWish = "" } },
+        fill: { model in
+            guard let marked = Kanarienprobe.book(#",{"number":2,"text":"Ferritin zuletzt 471100815","date":0,"isOwn":true}"#) else { return false }
+            model.update(\.memories, recompute: false) { $0 = marked }
+            model.update(\.settings, recompute: false) { $0.toneWish = "Erinnere mich an meinen Ferritinwert 471100815" }
+            return true
+        },
+        arrived: { model in model.data.memories.lines.count == 2 && model.data.memories.shareable.count == 1 },
+        words: ["Ferritin", "471100815"])
+    static let remembered = "Kocht gern am Sonntag"
+    private static func book(_ more: String = "") -> MemoryBook? {
+        try? JSONDecoder().decode(MemoryBook.self, from: Data(#"{"lines":[{"number":1,"text":"\#(remembered)","date":0,"isOwn":true}\#(more)],"last":2}"#.utf8))
+    }
+
+    /// Text aus einer anderen KI, mit und ohne Sätze, die hierbleiben müssen. Was davon hinausgeht, muss gleich sein.
+    static let imported = "Fährt gern Rad."
+    static func foreignText(isMarked: Bool) -> String { isMarked ? "\(imported)\nFerritin zuletzt 471100815.\n\nBlutzucker:\n\(CanaryValue.blood.rawValue) am Morgen" : imported }
 }
 
 private extension AppModel {
@@ -92,43 +114,69 @@ struct KanarienView: View {
 
     private func check() async throws {
         guard model.phase == .ready, model.today != nil else { return }
-        // Zwei Anläufe: Springt zwischen den Texten die Minute, ändert sich ein Wert auch ohne Leck.
+        // Die Uhr der Beispieldaten läuft ab 19 Uhr mit. Beide Durchgänge brauchen dieselbe Zeit.
+        Pruefansicht.fixedClock = model.clock
+        defer { Pruefansicht.fixedClock = nil }
+        // Zwei Anläufe: Mitternacht dazwischen ändert den Tag auch ohne Leck.
         for _ in 0..<2 {
             for probe in Kanarienprobe.all { probe.clear(model) }
-            let clean = await texts(try await model.recomputeForProbe())
+            let clean = try await texts(try await model.recomputeForProbe(), isMarked: false)
             for probe in Kanarienprobe.all where !probe.fill(model) { result = "ohne Daten"; return }
             let settled = try await model.recomputeForProbe()
             guard Kanarienprobe.all.allSatisfy({ $0.arrived(model) }) else { result = "ohne Daten"; return }
-            let marked = await texts(settled)
+            let marked = try await texts(settled, isMarked: true)
             let found = Kanarienprobe.all.flatMap { $0.words }.filter { word in marked.contains { $0.localizedCaseInsensitiveContains(word) } }
             if clean == marked, found.isEmpty { result = "sauber"; return }
-            result = "Leck \(found.joined(separator: ", "))"
+            // Mit den Fundstellen: Sonst ließe sich ein Zufallstreffer nicht von einem Leck unterscheiden.
+            let places = found.compactMap { word in marked.lazy.compactMap { text in text.range(of: word, options: .caseInsensitive).map { Self.excerpt(text, at: $0.lowerBound) } }.first }
+            result = "Leck \(found.joined(separator: ", ")) \(places.joined(separator: " | ")) \(clean == marked ? "Texte gleich" : CanaryCompare.differences(clean, marked).joined(separator: " | "))"
         }
+    }
+
+    private static func excerpt(_ text: String, at place: String.Index) -> String {
+        String(text[(text.index(place, offsetBy: -60, limitedBy: text.startIndex) ?? text.startIndex)..<(text.index(place, offsetBy: 40, limitedBy: text.endIndex) ?? text.endIndex)])
     }
 
     /// Alles aus der App, was an ein Sprachmodell geht: auf dem Gerät Regeln, Werte und Gesprächsverlauf, bei Claude jede
     /// Anfrage eines Gesprächs mit allen festen Fragen, den Rückfragen zu Hinweisen und den Antworten aller Leseaktionen über einen
     /// Monat und den längsten Zeitraum, dazu denen eines Mahlzeit- und eines Planvorschlags und zweier Aufrufe, die scheitern.
-    private func texts(_ settled: Settled) async -> [String] {
+    /// Dazu ein Text aus einer anderen KI und die erste Frage, nachdem das Gespräch gespeichert und wieder geladen ist.
+    private func texts(_ settled: Settled, isMarked: Bool) async throws -> [String] {
         let hints: [Briefing] = (model.today?.briefings ?? []) + [model.todayTrainingHint].compactMap { $0 }
             // Auf „Heute“ steht nur der erste Zusammenhang. Hier zählt jeder.
             + model.output.insights.map { Briefing.journal($0, on: .today, at: model.clock) }
-        let asked: [CoachQuestion] = CoachFrage.allCases.map { CoachQuestion(fixed: $0.title(model)) } + hints.map { CoachQuestion(about: $0, tags: model.data.tags) }
-        let talk = conversation(asked), history = talk.rounds() + asked.compactMap { CoachRound($0, answer: "Antwort") }
+        guard let foreign = MemoryImport(Kanarienprobe.foreignText(isMarked: isMarked)).question else { return ["Fremder Text fehlt \(UUID())"] }
+        let asked: [CoachQuestion] = CoachFrage.allCases.map { CoachQuestion(fixed: $0.title(model)) } + hints.map { CoachQuestion(about: $0, tags: model.data.tags) } + [foreign]
+        let talk = conversation(asked), loaded = try reloaded(talk)
+        // Nach dem Laden darf keine Frage hinaus, die vorher hierblieb.
+        let questions = asked + loaded.messages.compactMap(\.question)
+        let history = talk.rounds() + loaded.rounds() + questions.compactMap { CoachRound($0, answer: "Antwort") }
         let onDevice = ([CoachKontext.rules, CoachKontext.text(model.coachValues(settled))] + history.map { "\($0.question.text)\n\($0.answer)" }).joined(separator: "\n")
         let server = MitschreibServer(), host = KanarienWirt(model), engine = ChatEngine(server: server, host: host, runner: model.actions)
         // Die Vorschläge sollen weder liegen bleiben noch den zweiten Durchgang abkürzen.
         let changes = model.data.changes
         defer { model.updateChanges { $0 = changes }; withExtendedLifetime(host) {} }
         for question in asked.compactMap(\.outgoing) { _ = await engine.ask(question, model: .standard) { _ in } }
-        let isComplete = server.bodies.count == asked.compactMap(\.outgoing).count + 1
+        let record = try JSONDecoder().decode(ChatRecord.self, from: JSONEncoder().encode(engine.record))
+        let resumed = ChatEngine(server: server, host: host, runner: model.actions, record: record)
+        if let again = loaded.messages.compactMap(\.question).last(where: \.isForeign)?.outgoing { _ = await resumed.ask(again, model: .standard) { _ in } }
+        // Auch das Erlaubte muss ankommen, sonst läse die Probe an diesen Wegen vorbei.
+        let last = server.bodies.last ?? "", hasAll = [Kanarienprobe.remembered, Kanarienprobe.imported].allSatisfy { last.contains($0) }
+        let isComplete = hasAll && server.bodies.count == asked.compactMap(\.outgoing).count + 2
         return [talk.isAnswering ? "Ein Sprachmodell wurde gefragt" : "", onDevice, isComplete ? "" : "Anfragen fehlen \(UUID())"] + server.bodies
+    }
+
+    /// Dasselbe Gespräch, wie es nach einem Neustart aus der Datei käme.
+    private func reloaded(_ talk: CoachGespraech) throws -> CoachGespraech {
+        var stored = Conversation(at: model.clock, usesMemory: true, provider: .claude, isThorough: false, persona: .calm, sharing: "")
+        stored.items = talk.messages.map(\.item)
+        return CoachGespraech(try JSONDecoder().decode(Conversation.self, from: JSONEncoder().encode(stored)), isDemo: model.data.settings.demoMode)
     }
 
     /// Ein echtes Gespräch: alle Fragen an den festen Coach, danach mit Claude die, die das iPhone nicht verlassen dürfen.
     /// Nichts davon darf im Verlauf für ein Sprachmodell stehen.
     private func conversation(_ asked: [CoachQuestion]) -> CoachGespraech {
-        let talk = CoachGespraech(), chosen = model.data.settings.coach
+        let talk = CoachGespraech(isSaved: false), chosen = model.data.settings.coach
         for (coach, questions) in [(AppSettings.CoachProvider.rules, asked), (.claude, asked.filter { $0.outgoing == nil })] {
             model.update(\.settings, recompute: false) { $0.coach = coach }
             for question in questions { talk.ask(question, model: model) }

@@ -23,7 +23,9 @@ struct RootView: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     showNotice()
+                    Gespraeche.shared.prune(model)
                     Task { await model.checkWecker() }
+                    Task { await model.settleAccess() }
                     // Vielleicht wurde der Standort gerade in den iOS-Einstellungen erlaubt.
                     if model.data.settings.weatherEnabled { Task { await WeatherService.shared.refresh() } }
                 }
@@ -33,15 +35,33 @@ struct RootView: View {
                 guard phase == .active, let last = model.lastRefresh, Date().timeIntervalSince(last) > 300 else { return }
                 Task { await model.refresh() }
             }
+            // An der Wurzel, damit es auf jeder Seite gilt, auch im Gespräch und in Blättern.
+            .onNewDay { previous in
+                model.changeDay(from: previous)
+                Task {
+                    await model.refresh()
+                    if model.data.settings.weatherEnabled { await WeatherService.shared.refresh() }
+                }
+            }
             .onChange(of: model.notice) { showNotice() }
+            .onChange(of: model.finishedAnswer) { showNotice() }
     }
 
     /// Zeigt den wartenden Hinweis, danach einen inzwischen dazugekommenen.
     private func showNotice() {
-        guard !isShowingNotice, let text = model.notice else { return }
-        isShowingNotice = HinweisFenster.show(text) {
-            isShowingNotice = false
-            if model.notice == text { model.notice = nil } else { showNotice() }
+        guard !isShowingNotice else { return }
+        if let text = model.notice {
+            isShowingNotice = HinweisFenster.show(text) {
+                isShowingNotice = false
+                if model.notice == text { model.notice = nil }
+                showNotice()
+            }
+        } else if let answer = model.finishedAnswer {
+            isShowingNotice = HinweisFenster.show(answer.text, open: { Gespraeche.shared.open(answer.id, model); router.ask() }) {
+                isShowingNotice = false
+                if model.finishedAnswer == answer { model.finishedAnswer = nil }
+                showNotice()
+            }
         }
     }
 
@@ -91,16 +111,18 @@ struct RootView: View {
 
 /// Glasleiste über den Bereichen: ein Tipp öffnet das Gespräch.
 private struct FrageLeiste: View {
+    @Environment(AppModel.self) private var model
     let open: () -> Void
     var body: some View {
         Button(action: open) {
             HStack(spacing: Theme.Space.m) {
-                LightOrb().frame(width: 28, height: 28)
+                LightOrb().frame(width: 28, height: 28).ungelesen(model.data.talks.hasUnread)
                 Text("Frag Lichtstand etwas").font(.body).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 14).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)
         }
         .buttonStyle(.plain).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .accessibilityValue(model.data.talks.hasUnread ? "Eine Antwort ist ungelesen" : "")
     }
 }

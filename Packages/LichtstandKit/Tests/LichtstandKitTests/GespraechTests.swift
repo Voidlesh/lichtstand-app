@@ -60,7 +60,7 @@ enum Script {
         return block(index, ["type": "tool_use", "id": .string(id), "name": .string(name), "input": [:]],
                      [["type": "input_json_delta", "partial_json": .string(String(input[..<half]))], ["type": "input_json_delta", "partial_json": .string(String(input[half...]))]])
     }
-    static func answer(_ blocks: [String], _ stop: String, revision: String = "1.1") -> ScriptedServer.Step {
+    static func answer(_ blocks: [String], _ stop: String, revision: String = "2.1") -> ScriptedServer.Step {
         .stream(": start\n\n" + event("message_start", ["type": "message_start", "message": ["role": "assistant"]]) + blocks.joined()
             + event("message_delta", ["type": "message_delta", "delta": ["stop_reason": .string(stop)]]) + event("message_stop", ["type": "message_stop"])
             + event("lichtstand", ["type": "done", "revision": .string(revision), "quota": ["used": 0.42, "resets_at": "2026-06-21T22:00:00Z"]]))
@@ -85,6 +85,7 @@ enum Script {
     @Test func beispielstroeme() throws {
         let expected: [String: Result<ServerAnswer.Stop, ServerProblem>] = [
             "strom-text.sse": .success(.finished), "strom-werkzeug.sse": .success(.tools), "strom-zwei-werkzeuge.sse": .success(.tools), "strom-eintragen.sse": .success(.tools),
+            "strom-diagramm.sse": .success(.tools), "strom-merken.sse": .success(.tools), "strom-vorschlagen.sse": .success(.tools),
             "strom-ablehnung.sse": .success(.refused), "strom-zu-lang.sse": .success(.cut), "strom-schema-verletzt.sse": .success(.schemaFailed),
             "strom-abgerissen.sse": .failure(ServerProblem(.interrupted)), "strom-ueberlastet.sse": .failure(ServerProblem(.overloaded)), "strom-zeitlimit.sse": .failure(ServerProblem(.timeout)),
         ]
@@ -104,7 +105,7 @@ enum Script {
         #expect(answer.content.map { $0["type"]?.text } == ["thinking", "text", "tool_use"])
         #expect(answer.content[0] == ["type": "thinking", "thinking": "Ich lese zuerst die Nächte dieser Woche.", "signature": "RXJmdW5kZW5lcyBCZWlzcGllbA=="])
         #expect(answer.calls == [ToolCall(id: "toolu_beispiel_1", name: "get_sleep", input: ["from": "2026-06-15", "to": "2026-06-17"])])
-        #expect(answer.revision == "1.1" && answer.quota?.percent == 12)
+        #expect(answer.revision == "2.1" && answer.quota?.percent == 12)
     }
 
     /// Ein Abriss an jeder Stelle: nie eine gültige Antwort.
@@ -175,7 +176,7 @@ enum Script {
         var states: [ChatReply.State] = []
         let reply = await engine.ask(try question("Wie habe ich geschlafen?"), model: .thorough) { states.append($0.state) }
         #expect(reply.state == .done && reply.text == "Du hast gut geschlafen.")
-        let shown = reply.parts.map { part in switch part { case .read(let read): read.title; case .change: "Änderung"; case .text: "Text" } }
+        let shown = reply.parts.map { part in switch part { case .read(let read): read.title; case .change: "Änderung"; case .text: "Text"; case .chart: "Diagramm" } }
         #expect(shown == ["Schlaf der letzten 3 Tage gelesen", "Erholung der letzten 3 Tage gelesen", "Änderung", "Übersicht von heute gelesen", "Trainingspläne und Routinen gelesen", "Text"], "\(shown)")
         #expect(app.drinks.count == 1 && states.contains(.thinking) && states.contains(.writing))
         #expect(engine.quota?.percent == 42)
@@ -183,7 +184,7 @@ enum Script {
         _ = await engine.ask(try question("Danke!"), model: .thorough) { _ in }
         #expect(server.calls.count == 5 && onlyGrows(server) && Array(engine.log.wire.prefix(before.count)) == before)
         check(server)
-        #expect(server.bodies.first?["revision"] == nil && server.bodies.dropFirst().allSatisfy { $0["revision"] == "1.1" && $0["model"] == "thorough" })
+        #expect(server.bodies.first?["revision"] == nil && server.bodies.dropFirst().allSatisfy { $0["revision"] == "2.1" && $0["model"] == "thorough" })
     }
 
     /// Ein Name, den es nicht gibt oder den nur eine eigene KI benutzen darf, käme im Verlauf nie durch den Server. Die ganze Antwort
@@ -309,6 +310,7 @@ enum Script {
             if text.hasPrefix("[Hinweis der App: ") { return [.talk] }
             if text.hasPrefix("[Stand: ") { return [.day] }
             if text.hasPrefix("Schätze d") { return [.food] }
+            if text.hasPrefix("[Gedächtnis. ") || text.hasPrefix("[Wunsch zum Ton, ") { return [.memory] }
             if text.hasPrefix("["), text.hasSuffix("]") {
                 let parts = text.dropFirst().dropLast().components(separatedBy: ". ").map { part -> SharedWithClaude? in part.hasPrefix("Person: ") ? .person : part.hasPrefix("Zuletzt geöffnete Seite: ") ? .page : nil }
                 return parts.contains(nil) ? nil : Set(parts.compactMap { $0 })
@@ -321,7 +323,10 @@ enum Script {
 
     /// Jeder Block einer fertigen Anfrage steht in der Zustimmung, und kein Satz der Zustimmung ist erfunden.
     @Test func zustimmungNenntJedenBlock() async throws {
-        let (engine, server, app) = engine([Script.calls([("t1", "get_sleep", Script.sleep), ("t2", "log_drink", #"{"kind":"water","amount":300}"#)]), Script.says("Gut."), Script.says("Ja.")])
+        let given = FakeApp(World.shared)
+        try given.world.own.memories.add("Ich trainiere morgens.", at: given.clock, isOwn: true)
+        given.world.own.settings.toneWish = "Bitte kurz."
+        let (engine, server, app) = engine([Script.calls([("t1", "get_sleep", Script.sleep), ("t2", "log_drink", #"{"kind":"water","amount":300}"#)]), Script.says("Gut."), Script.says("Ja.")], given)
         let asked: Set<String> = ["Schlaf?", "Und morgen?"]
         _ = await engine.ask(try question("Schlaf?"), model: .standard) { _ in }
         engine.note(AppHint(.undone, try #require(app.changes.first)))
@@ -413,11 +418,11 @@ enum Script {
     }
 
     @Test func neueRegelnAufDemServer() async throws {
-        let changed = ServerProblem(try JSONValue(data: Data(#"{"type":"error","code":"revision_changed","revision":"1.2"}"#.utf8)), status: 409)
+        let changed = ServerProblem(try JSONValue(data: Data(#"{"type":"error","code":"revision_changed","revision":"2.2"}"#.utf8)), status: 409)
         let (engine, server, _) = engine([Script.calls([("t1", "get_sleep", Script.sleep)]), .problem(changed), Script.says("Gut."), .problem(changed), .problem(changed)])
         let reply = await engine.ask(try question("Schlaf?"), model: .standard) { _ in }
         #expect(reply.state == .done && server.calls.count == 3 && reply.parts.count == 2)
-        #expect(server.bodies[1].string.contains("signature") && !server.bodies[2].string.contains("signature") && server.bodies[2]["revision"] == "1.2")
+        #expect(server.bodies[1].string.contains("signature") && !server.bodies[2].string.contains("signature") && server.bodies[2]["revision"] == "2.2")
         check(server)
         // Nur ein stiller Versuch, keine Schleife.
         let again = await engine.ask(try question("Und?"), model: .standard) { _ in }
@@ -579,9 +584,10 @@ enum Script {
             ("Zyklus eingeschaltet", { $0.own.settings.cycle.isOn = true }),
             ("Periode", { $0.own.cycle += [CycleEntry(day: lastDay, mark: .heavy), CycleEntry(day: yesterday, mark: .heavy)] }),
             ("Eigener Laborwert", { $0.own.labMarkers.append(marker) }),
-            ("Befund", { $0.own.labResults += [LabResult(markerID: "ldl", day: lastDay, value: 7774, unit: "mg/dl"), LabResult(markerID: marker.id, day: yesterday, value: 7775, unit: "mg/dl")] }),
+            ("Befund", { $0.own.labResults += [LabResult(markerID: "ldl", day: lastDay, value: CanaryValue.lab.value, unit: "mg/dl"), LabResult(markerID: marker.id, day: yesterday, value: CanaryValue.lab.value, unit: "mg/dl")] }),
             ("Blutdruck und Blutzucker", { world in
-                for day in [lastDay, yesterday] { world.records[day]?.systolic = 7771; world.records[day]?.diastolic = 7772; world.records[day]?.bloodGlucose = 7773 }
+                let blood = CanaryValue.blood.value
+                for day in [lastDay, yesterday] { world.records[day]?.systolic = blood; world.records[day]?.diastolic = blood; world.records[day]?.bloodGlucose = blood }
             }),
             ("Wecker gestellt", { $0.setAlarm(6, 7) }),
             ("Wecker verstellt", { $0.setAlarm(7, 53) }),
@@ -596,7 +602,7 @@ enum Script {
             #expect(texts(server) == ["Und jetzt?"], "\(name): \(texts(server))")
         }
         let sent = server.bodies.map(\.string).joined()
-        for word in ["Kanarienwert", marker.id] + (7771...7775).map(String.init) { #expect(!sent.contains(word), "\(word)") }
+        for word in ["Kanarienwert", marker.id] + CanaryValue.allCases.flatMap(\.words) { #expect(!sent.contains(word), "\(word)") }
         check(server)
     }
 
@@ -911,6 +917,31 @@ private let accountText = #"{"features":{"ai":true},"models":["standard"],"quota
         try await session.signUp(code)
         #expect(transport.kinds == [.signUp] && store.token?.access == "neu")
         #expect(try await session.account().hasAI)
+    }
+
+    /// Vom eigenen Schlüssel spricht die App nur, wenn es einen gab. Gesperrt heißt nicht verloren.
+    @Test func zugangBeimOeffnen() async {
+        typealias Access = ServerSession.Access
+        func lost(_ access: Access?, key: Bool?, chosen: Bool = true, server: Bool = true) -> LostAccess {
+            LostAccess(isClaudeChosen: chosen, hasServer: server, access: access, hasOldKey: key)
+        }
+        #expect(lost(Access.none, key: true) == .oldKey && lost(Access.none, key: true, server: false) == .oldKey)
+        #expect(lost(Access.none, key: false) == .missing)
+        #expect(lost(Access.none, key: false, server: false) == .nothing, "Ohne Server nennt die App Claude nicht")
+        for access in [Access.ready, .expired] { for key in [true, false] { #expect(lost(access, key: key) == .nothing) } }
+        #expect(lost(nil, key: false) == .later && lost(nil, key: true) == .later && lost(Access.none, key: nil) == .later)
+        for key in [true, false, nil] { #expect(lost(Access.none, key: key, chosen: false) == .nothing) }
+
+        #expect(!LostAccess.later.mayForgetOldKey && LostAccess.nothing.mayForgetOldKey && LostAccess.oldKey.mayForgetOldKey)
+        #expect(LostAccess.nothing.note == nil && LostAccess.later.note == nil)
+        #expect(LostAccess.oldKey.note?.contains("API-Schlüssel") == true && LostAccess.missing.note?.contains("Schlüssel") == false)
+        #expect(LostAccess.missing.note?.contains("neuen Einladungscode") == true && LostAccess.missing.note?.contains("„Assistent“") == true)
+
+        let store = FakeStore(); store.isLocked = true
+        let session = ServerSession(transport: FakeTransport { _ in (500, "") }, store: store, isAllowed: { true })
+        #expect(await session.knownAccess() == nil)
+        store.isLocked = false
+        #expect(await session.knownAccess() == Optional(Access.none))
     }
 
     @Test func falscherCode() async throws {

@@ -4,21 +4,28 @@ import LichtstandKit
 /// Text einer Frage, der an ein Sprachmodell gehen darf. Entsteht nur in `CoachQuestion`, die Anbieter nehmen nichts anderes.
 public struct OutgoingText: Sendable, Equatable {
     public let text: String
-    fileprivate init(_ text: String) { self.text = text }
+    /// Enthält Text, den die Person nicht selbst geschrieben hat. Was der Assistent sich daraus merken will, legt die App immer erst vor.
+    public let isForeign: Bool
+    /// Gemerktes, das im mitgenommenen Ende eines früheren Gesprächs stehen kann.
+    let memories: [Memory]
+    fileprivate init(_ text: String, isForeign: Bool = false, memories: [Memory] = []) { self.text = text; self.isForeign = isForeign; self.memories = memories }
 }
 
 /// Das Ende der letzten Antwort von Claude, das ein neues Gespräch mitbekommt. Es steht nie im Text der Frage: Die Notfallprüfung
 /// liest nur, was der Nutzer geschrieben hat.
 public struct ChatCarry: Sendable, Equatable {
     public let text: String
-    init?(_ reply: ChatReply?) {
+    /// Stammt aus einem Gespräch mit fremdem Text. Der Schutz geht dann mit.
+    let isForeign: Bool, memories: [Memory]
+    init?(_ reply: ChatReply?, from chat: ChatRecord? = nil) {
+        isForeign = chat?.asksFirst ?? false; memories = chat?.memories ?? []
         guard let reply, reply.state == .done, !reply.text.isEmpty else { return nil }
         let plain = reply.text.replacingOccurrences(of: "**", with: "")
         text = plain.count > 300 ? plain.prefix(300).trimmingCharacters(in: .whitespacesAndNewlines) + " …" : plain
     }
 }
 extension OutgoingText {
-    public func following(_ carry: ChatCarry?) -> OutgoingText { carry.map { OutgoingText("Zuletzt hast du geschrieben: „\($0.text)“\n\(text)") } ?? self }
+    public func following(_ carry: ChatCarry?) -> OutgoingText { carry.map { OutgoingText("Zuletzt hast du geschrieben: „\($0.text)“\n\(text)", isForeign: isForeign || $0.isForeign, memories: $0.memories) } ?? self }
 }
 
 /// Eine Frage an den Assistenten. Sie weiß, ob sie das iPhone verlassen darf.
@@ -29,6 +36,24 @@ public struct CoachQuestion: Sendable, Equatable {
 
     /// Vom Nutzer selbst geschrieben. Bereitet die App den Text vor, ist es nie dieser Weg.
     public init(typed text: String) { self.text = text; outgoing = OutgoingText(text) }
+
+    /// Aus einem gespeicherten Gespräch. Was damals auf dem iPhone blieb, bleibt es auch jetzt.
+    public init(stored text: String, staysHere: Bool, isForeign: Bool) {
+        self.text = text; outgoing = staysHere ? nil : isForeign ? Self.sent(foreign: text) : OutgoingText(text)
+    }
+
+    /// Was im Eingabefeld steht, nachdem die App `old` dorthin zurückgelegt hat. Unverändert bleibt es dieselbe Frage, überarbeitet bleibt es fremder Text.
+    public init(typed text: String, over old: CoachQuestion?) {
+        if let old, old.text == text { self = old } else { self.text = text; outgoing = old?.isForeign == true ? Self.sent(foreign: text) : OutgoingText(text) }
+    }
+
+    /// Von einer anderen KI geschrieben, nur für `MemoryImport`.
+    init(foreign text: String) { self.text = text; outgoing = Self.sent(foreign: text) }
+    /// Im Gespräch steht nur die Überschrift und der Text. Den Auftrag dazu schreibt die App erst beim Senden davor.
+    private static func sent(foreign text: String) -> OutgoingText {
+        OutgoingText(text.hasPrefix(MemoryImport.heading) ? MemoryImport.request + text.dropFirst(MemoryImport.heading.count) : text, isForeign: true)
+    }
+    public var isForeign: Bool { outgoing?.isForeign ?? false }
 
     /// Feste Frage der App, ohne Namen und Werte aus eigenen Einträgen.
     public init(fixed text: String) { self.text = text; outgoing = OutgoingText(text) }

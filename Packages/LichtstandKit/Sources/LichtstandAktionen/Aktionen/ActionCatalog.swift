@@ -7,7 +7,9 @@ public struct ActionSpec: Sendable, Identifiable {
     public enum Channel: String, Sendable, CaseIterable { case assistant, mcp }
     /// `whenReplacing`: Neues legt sie direkt an, Vorhandenes ändert sie nur mit Bestätigung.
     /// `byChange`: wartet, wenn die ursprüngliche Änderung eine Mahlzeit, einen Plan oder eine vorhandene Routine betrifft.
-    public enum Confirmation: String, Sendable { case none, always, whenReplacing = "when_replacing", byChange = "by_change" }
+    /// `bySize`: Ein Eintrag wirkt gleich, mehrere auf einmal sind ein Vorschlag.
+    /// Steht Text aus einer anderen KI im Gespräch, wartet unabhängig davon jede Änderung (`EditContext.asksFirst`).
+    public enum Confirmation: String, Sendable { case none, always, whenReplacing = "when_replacing", byChange = "by_change", bySize = "by_size" }
     public enum Access: Sendable, Equatable {
         /// Lesen braucht das Leserecht, Ändern das Schreibrecht für diesen Bereich.
         case area(ShareArea)
@@ -64,8 +66,8 @@ public enum ActionCatalog {
     private static func read(_ id: String, _ title: String, _ access: ActionSpec.Access, _ schema: ActionSchema, channels: Set<ActionSpec.Channel> = both, _ summary: String) -> ActionSpec {
         ActionSpec(id: id, title: title, summary: summary, schema: schema, access: access, kind: .read, channels: channels, confirmation: .none)
     }
-    private static func write(_ id: String, _ title: String, _ access: ActionSpec.Access, _ confirmation: ActionSpec.Confirmation, _ schema: ActionSchema, _ summary: String) -> ActionSpec {
-        ActionSpec(id: id, title: title, summary: summary, schema: schema, access: access, kind: .write, channels: both, confirmation: confirmation)
+    private static func write(_ id: String, _ title: String, _ access: ActionSpec.Access, _ confirmation: ActionSpec.Confirmation, channels: Set<ActionSpec.Channel> = both, _ schema: ActionSchema, _ summary: String) -> ActionSpec {
+        ActionSpec(id: id, title: title, summary: summary, schema: schema, access: access, kind: .write, channels: channels, confirmation: confirmation)
     }
 
     // MARK: Lesen
@@ -96,9 +98,14 @@ public enum ActionCatalog {
         read("get_journal", "Journal", .area(.journal), period,
              "Journal: mögliche Einträge (tags), Antworten im Zeitraum und gefundene Zusammenhänge. not_shared nennt, wie viele eigene Einträge nicht freigegeben sind."),
         read("get_changes", "Eigene Änderungen", .ownChanges, nothing, channels: [.mcp], "Stand der eigenen Änderungen: wartet auf das iPhone, wartet auf Bestätigung, übernommen, abgelehnt oder zurückgenommen."),
+        read("show_chart", "Diagramm", .phoneOnly,
+             .object([Field("metric", .choice(ChartMetric.allCases.map(\.rawValue)))] + period.fields), channels: [.assistant],
+             "Zeigt der Person im Gespräch ein Diagramm mit einem Wert je Tag. Benutzen, wenn ein Verlauf mehr sagt als einzelne Zahlen oder wenn sie ein Diagramm möchte. Zurück kommt nur, an wie vielen Tagen es Werte gibt (days). Brauchst du die Zahlen selbst, lies sie mit der passenden Aktion."),
     ]
 
     // MARK: Ändern
+
+    private static let mayWait = "Kommt state: shown_to_user zurück, ist es nur vorgeschlagen und noch nicht geschehen: Die Person entscheidet."
 
     static let food: ActionSchema = .object([
         Field("name", .text(max: 60), note: "kurzer deutscher Name ohne Menge"), Field("grams", .number(min: 1, max: 3000), note: "verzehrte Menge in Gramm"),
@@ -135,7 +142,7 @@ public enum ActionCatalog {
     private static let writing: [ActionSpec] = [
         write("log_drink", "Getränk eintragen", .area(.nutrition), .none,
               .object([Field("kind", .choice(["water", "caffeine"])), Field("amount", ActionLimits.anyDrink, note: "Wasser \(Format.range(ActionLimits.water)) ml, Koffein \(Format.range(ActionLimits.caffeine)) mg")] + moment),
-              "Trägt Wasser in ml oder Koffein in mg ein. Nur benutzen, wenn die Person etwas eintragen möchte."),
+              "Trägt Wasser in ml oder Koffein in mg ein. Nur benutzen, wenn die Person etwas eintragen möchte. \(mayWait)"),
         write("log_meal", "Mahlzeit eintragen", .area(.nutrition), .always,
               .object([Field("items", .list(food, min: 1, max: EstimateCheck.maximumItems)), Field("slot", .choice(MealSlot.allCases.map(\.rawValue)))] + moment),
               "Schlägt eine Mahlzeit mit ihren Lebensmitteln vor. Die Person bestätigt sie, vorher ist nichts eingetragen."),
@@ -144,13 +151,13 @@ public enum ActionCatalog {
                 Field("tag_id", .id(.tag), note: "Kennung aus get_journal"), Field("date", .date, note: "JJJJ-MM-TT, höchstens \(ActionLimits.oldestDays) Tage zurück"),
                 Field("value", .nullable(ActionLimits.value(.amount(unit: "", step: 1))), note: "\(ActionLimits.valueNote), null leert den Eintrag"),
               ]),
-              "Beantwortet einen Journal-Eintrag für einen Tag oder leert ihn."),
+              "Beantwortet einen Journal-Eintrag für einen Tag oder leert ihn. \(mayWait)"),
         write("log_workout", "Training nachtragen", .area(.training), .none,
               .object([
                 Field("kind", kinds), Field("date", .date, note: "JJJJ-MM-TT, höchstens \(ActionLimits.oldestDays) Tage zurück"), Field("time", .time, note: "Beginn, HH:MM"), Field("minutes", minutes),
                 Field("effort", .number(min: 1, max: 10), isRequired: false, note: "gefühlte Anstrengung. Ohne sie zählt das Training nicht zur Belastung"),
               ]),
-              "Trägt ein Training nach, das keine Uhr aufgezeichnet hat."),
+              "Trägt ein Training nach, das keine Uhr aufgezeichnet hat. \(mayWait)"),
         write("save_routine", "Routine sichern", .area(.training), .whenReplacing,
               .object([
                 Field("id", id, isRequired: false, note: "nur zum Ändern einer vorhandenen Routine"), Field("name", name),
@@ -176,6 +183,12 @@ public enum ActionCatalog {
         write("undo_change", "Änderung zurücknehmen", .originalChange, .byChange,
               .object([Field("change_id", id)]),
               "Nimmt eine eigene Änderung der letzten \(ChangeRecord.undoDays) Tage zurück. Getränk, Journal, Training und eine neu angelegte Routine gehen sofort. Bei Mahlzeiten, Plänen und geänderten Routinen bestätigt die Person, ebenso, wenn sie danach selbst etwas daran geändert hat."),
+        write("remember", "Etwas merken", .phoneOnly, .bySize, channels: [.assistant],
+              .object([Field("entries", .list(.text(max: Memory.longest), min: 1, max: Memory.mostAtOnce), note: "je Eintrag ein kurzer Satz in der Ich-Form, z. B. „Ich trainiere am liebsten morgens.“")]),
+              "Merkt sich etwas für spätere Gespräche, insgesamt höchstens \(Memory.most) Einträge. Nur Vorlieben, Ziele und Umstände, die die Person selbst genannt hat und die länger gelten. Einen einzelnen Eintrag merkt sich die App gleich. Mehrere auf einmal legt sie der Person erst als Vorschlag vor, ebenso jeden, wenn Text aus einer anderen KI im Gespräch steht. state und status sagen, was davon geschehen ist, auch welcher Eintrag abgelehnt wurde und warum."),
+        write("forget", "Etwas vergessen", .phoneOnly, .none, channels: [.assistant],
+              .object([Field("id", .id(.memory), note: "Kennung aus dem Gedächtnis am Anfang des Gesprächs oder aus remember, z. B. m7")]),
+              "Löscht einen gemerkten Eintrag. Nur, wenn die Person es will oder er durch ihre neue Aussage nicht mehr stimmt. Hat sich etwas geändert, erst löschen, dann das Neue merken. \(mayWait)"),
     ]
 }
 

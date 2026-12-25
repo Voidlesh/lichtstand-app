@@ -132,8 +132,11 @@ final class AktionenTests: XCTestCase {
         let found = user.app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Wasser eingetragen, dein Ziel"))
         let newest = found.element(boundBy: answers - 1)
         XCTAssertTrue(newest.waitForExistence(timeout: 30), "Die Antwort zum Wasser fehlt")
-        let number = newest.label.components(separatedBy: "sind ").dropFirst().first?.components(separatedBy: " l").first ?? ""
-        return Double(number.replacingOccurrences(of: ",", with: ".")) ?? .nan
+        // Zahl und Einheit hält die Anzeige mit einem geschützten Leerzeichen zusammen.
+        let label = newest.label.replacingOccurrences(of: "\u{A0}", with: " ")
+        let number = label.components(separatedBy: "sind ").dropFirst().first?.components(separatedBy: " l").first ?? ""
+        guard let liters = Double(number.replacingOccurrences(of: ",", with: ".")) else { XCTFail("Keine Literzahl in „\(label)“"); return .nan }
+        return liters
     }
 
     func testCoachGrosseSchrift() {
@@ -241,7 +244,7 @@ final class AktionenTests: XCTestCase {
     private func write(_ text: String, _ user: Bediener, placeholder: String = "Frag Lichtstand etwas") {
         let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", placeholder)).firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 15), "Das Eingabefeld fehlt")
-        field.tap(); field.typeText(text)
+        user.type(text, into: field)
         user.tap("Senden")
     }
 }

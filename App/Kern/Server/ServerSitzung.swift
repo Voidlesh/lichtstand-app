@@ -38,9 +38,23 @@ struct ZugangsTresor: TokenStore {
     func delete() throws { try Self.remove(Self.query) }
 
     /// Bis Fassung 1.0 lag hier der eigene Claude-Schlüssel des Nutzers. Ihn braucht nichts mehr.
-    static func removeOldKey() {
-        try? remove([kSecClass as String: kSecClassGenericPassword as String, kSecAttrService as String: "lichtstand.coach", kSecAttrAccount as String: "claude-api-key"])
+    private static let oldKey: [String: any Sendable] = [
+        kSecClass as String: kSecClassGenericPassword as String, kSecAttrService as String: "lichtstand.coach", kSecAttrAccount as String: "claude-api-key",
+    ]
+
+    /// `nil`, wenn der Schlüsselbund keine Auskunft gibt.
+    static func hasOldKey() -> Bool? {
+        #if DEBUG
+        if NachgestellterServer.isOn { return NachgestellterServer.hasOldKey }
+        #endif
+        switch SecItemCopyMatching(oldKey as CFDictionary, nil) {
+        case errSecSuccess: return true
+        case errSecItemNotFound: return false
+        default: return nil
+        }
     }
+
+    static func removeOldKey() { try? remove(oldKey) }
 
     private static func remove(_ query: [String: any Sendable]) throws {
         let status = SecItemDelete(query as CFDictionary)
@@ -53,13 +67,16 @@ struct ZugangsTresor: TokenStore {
 final class ServerZugang {
     static let shared = ServerZugang()
     /// Ändert sich, was übertragen wird, bekommt der Schlüssel eine neue Nummer, und die App fragt erneut.
-    private static let consentKey = "ki.server.zustimmung.1"
+    private static let consentKey = "ki.server.zustimmung.2"
+    private static let olderKeys = ["ki.server.zustimmung.1"]
 
     /// `nil`, wenn die App ohne Server gebaut ist.
     @ObservationIgnored let session: ServerSession?
     /// Beispieldaten gehen nie an den Server.
     @ObservationIgnored private var isDemo: () -> Bool = { true }
     private(set) var hasConsent = false
+    /// Hat schon einmal zugestimmt, seitdem geht mehr hinaus. Die Zustimmung sagt dann, was neu ist.
+    private(set) var hadOlderConsent = false
     private(set) var access = ServerSession.Access.none
     private(set) var account: AccountState?
     private(set) var quota: Quota?
@@ -80,8 +97,9 @@ final class ServerZugang {
         session = ServerAdresse.current.map { ServerSession(transport: ServerClient($0), store: store, isAllowed: { await ServerZugang.shared.mayAsk },
                                                               mayCopy: { await Abgleich.shared.engine?.allows($0) ?? false }) }
         hasConsent = UserDefaults.standard.bool(forKey: Self.consentKey)
+        hadOlderConsent = Self.olderKeys.contains(where: UserDefaults.standard.bool)
         #if DEBUG
-        if NachgestellterServer.isOn { hasConsent = NachgestellterServer.isSignedIn }
+        if NachgestellterServer.isOn { hasConsent = NachgestellterServer.isSignedIn; hadOlderConsent = Pruefansicht.arguments.contains("-zustimmung-alt") }
         #endif
     }
 
@@ -91,15 +109,22 @@ final class ServerZugang {
         await refreshAccess()
     }
 
+    /// `nil`, solange der Schlüsselbund gesperrt ist. Ohne Server gibt es keinen Zugang.
+    func knownAccess() async -> ServerSession.Access? {
+        guard let session else { return ServerSession.Access.none }
+        return await session.knownAccess()
+    }
+
     func refreshAccess() async { access = await session?.access() ?? ServerSession.Access.none }
 
     func setConsent(_ isGiven: Bool) {
-        hasConsent = isGiven
+        hasConsent = isGiven; hadOlderConsent = false
         // Wer wieder zustimmt, will das Konto behalten, das nach „Nur hier löschen“ noch zu löschen war.
         if isGiven { Abgleich.shared.engine?.keepAccount() }
         #if DEBUG
         if NachgestellterServer.isOn { return }      // Kein Test hinterlässt eine Zustimmung.
         #endif
+        for key in Self.olderKeys { UserDefaults.standard.removeObject(forKey: key) }
         if isGiven { UserDefaults.standard.set(true, forKey: Self.consentKey) } else { UserDefaults.standard.removeObject(forKey: Self.consentKey) }
     }
 

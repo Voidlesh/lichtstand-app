@@ -10,10 +10,13 @@ struct AssistentView: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var talk = CoachGespraech.shared
+    @State private var talks = Gespraeche.shared
+    @State private var showsTalks = false
     @State private var showsSettings = false
     @State private var showsSetup = false
     @State private var draft = ""
+    /// Die Frage, die die App ins Eingabefeld zurückgelegt hat. Gilt, bis das Feld leer ist.
+    @State private var origin: CoachQuestion?
     /// Mitgebrachte Frage, die auf das Ende einer laufenden Antwort wartet.
     @State private var pending: CoachQuestion?
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -29,6 +32,7 @@ struct AssistentView: View {
     init() {}
 
     private var provider: AppSettings.CoachProvider { model.coach }
+    private var talk: CoachGespraech { talks.current }
 
     var body: some View {
         #if DEBUG
@@ -41,16 +45,25 @@ struct AssistentView: View {
                 #if DEBUG
                 .overlay(alignment: .topLeading) { RollZaehlerAnzeige() }
                 #endif
-                .pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
+                .pageBackground(isConfidential ? Theme.textSoft : Theme.sleep, trailing: isConfidential ? Theme.textFaint : Theme.load, strength: isConfidential ? 0.3 : 0.26)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { barItems }
                 .navigationDestination(isPresented: $showsSettings) { CoachEinstellungenView() }
+                .navigationDestination(isPresented: $showsTalks) { GespraecheView { talks.open($0, model); showsTalks = false } }
         }
         .sheet(isPresented: $showsSetup) { ClaudeEinrichtung { talk.allowRetry() } }
-        .onAppear { talk.prepare(for: model); takeQuestion() }
+        .onAppear { talks.isVisible = true; talks.prepare(for: model); talks.seen(model); takeQuestion() }
+        .onDisappear { talks.isVisible = false }
+        // Läuft ein vertrauliches Gespräch ab, während jemand liest, verschwindet es auch hier.
+        .task(id: model.data.talks.nextExpiry) {
+            guard let next = model.data.talks.nextExpiry else { return }
+            try? await Task.sleep(for: .seconds(max(1, next.timeIntervalSince(Gespraeche.now) + 1)))
+            if !Task.isCancelled { talks.prune(model) }
+        }
         .onChange(of: router.question) { takeQuestion() }
-        .onChange(of: showsSettings) { talk.prepare(for: model); askPending() }
-        .onChange(of: talk.returned) { if let question = talk.returned, trimmed.isEmpty { draft = question.text } }
+        .onChange(of: showsSettings) { talks.prepare(for: model); askPending() }
+        .onChange(of: talk.returned) { if let question = talk.returned, trimmed.isEmpty { fill(question) } }
+        .onChange(of: trimmed.isEmpty) { _, isEmpty in if isEmpty { origin = nil } }
         .onChange(of: talk.isAnswering) { _, answering in
             guard !answering else { return }
             if let last = talk.messages.last, last.role == .coach { announce(last.spoken) }
@@ -74,6 +87,8 @@ struct AssistentView: View {
     private func takeQuestion() {
         guard let question = router.question else { return }
         router.question = nil
+        // Text aus einer anderen KI kommt aus den Einstellungen und bekommt immer ein eigenes Gespräch.
+        if router.startsNewTalk { router.startsNewTalk = false; showsSettings = false; showsTalks = false; talks.startNew() }
         pending = question
         askPending()
     }
@@ -84,23 +99,24 @@ struct AssistentView: View {
     private func askPending() {
         guard let question = pending, !talk.isAnswering, !showsSettings else { return }
         pending = nil
-        talk.ask(question, model: model)
+        talks.ask(question, model)
     }
 
+    private func fill(_ question: CoachQuestion?) { origin = question; draft = question?.text ?? "" }
+
     private func send() {
-        // Unverändert zurückgekommen bleibt sie, was sie war.
-        let question = talk.returned.flatMap { $0.text == trimmed ? $0 : nil } ?? CoachQuestion(typed: trimmed)
+        let question = CoachQuestion(typed: trimmed, over: origin)
         draft = ""
         // Die Tastatur gäbe sonst zu wenig Höhe für Frage und Hilfe.
         isTyping = false
-        talk.ask(question, model: model)
+        talks.ask(question, model)
     }
 
     /// Was die App nach einem Fehler anbietet.
     private func help(_ remedy: ServerProblem.Remedy) {
         switch remedy {
-        case .retry: if let question = talk.returned { if trimmed == question.text { draft = "" }; talk.ask(question, model: model) } else { talk.retry(model) }
-        case .newChat: draft = talk.restart(model)
+        case .retry: if let question = talk.returned { if trimmed == question.text { draft = "" }; talks.ask(question, model) } else { talk.retry(model) }
+        case .newChat: fill(talks.restart(model))
         case .withoutClaude:
             if trimmed == talk.returned?.text { draft = "" }
             talk.answerWithoutClaude(model)
@@ -109,12 +125,45 @@ struct AssistentView: View {
         }
     }
 
+    // MARK: Vertraulich
+
+    private var isConfidential: Bool { talk.lifetime != nil }
+    private var hasUnread: Bool { model.data.talks.hasUnread }
+
+    /// Nur vor der ersten Frage.
+    private func toggleConfidential() {
+        let settings = model.data.settings
+        withAnimation(reduceMotion ? nil : .smooth) {
+            talk.lifetime = isConfidential ? nil : settings.confidentialLifetime
+            talk.usesMemory = isConfidential ? settings.confidentialUsesMemory : true
+        }
+        announce(isConfidential ? "Vertrauliches Gespräch" : "Normales Gespräch")
+    }
+
+    /// Steht im Gespräch die ganze Zeit über dem Eingabefeld, damit niemand ein vertrauliches für ein normales hält.
+    @ViewBuilder private var confidentialLine: some View {
+        if let lifetime = talk.lifetime, !talk.messages.isEmpty {
+            Label { Text.tidy(hidesExtras ? "Vertraulich" : "Vertraulich, noch \(lifetime.title) ohne Nutzung") } icon: { Image(systemName: "eye.slash.fill") }
+                .font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
+        }
+    }
+
     // MARK: Aufbau
 
     @ToolbarContentBuilder private var barItems: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } }
+        // Allein ganz links, wie auf jedem Blatt.
+        ToolbarItem(placement: .topBarLeading) { Button("Schließen", systemImage: "xmark") { dismiss() } }
+        ToolbarSpacer(.fixed, placement: .topBarLeading)
+        ToolbarItem(placement: .topBarLeading) {
+            Button { isTyping = false; showsTalks = true } label: { Image(systemName: "clock.arrow.circlepath").ungelesen(hasUnread) }
+                .accessibilityLabel(hasUnread ? "Gespräche, eine Antwort ist ungelesen" : "Gespräche")
+        }
         ToolbarItemGroup(placement: .topBarTrailing) {
-            Button("Neues Gespräch", systemImage: "square.and.pencil") { talk.reset() }.disabled(talk.messages.isEmpty)
+            if talk.messages.isEmpty {
+                Button(isConfidential ? "Vertraulich ausschalten" : "Vertrauliches Gespräch", systemImage: isConfidential ? "eye.slash.fill" : "eye.slash") { toggleConfidential() }
+            } else {
+                Button("Neues Gespräch", systemImage: "square.and.pencil") { talks.startNew() }
+            }
             Button("Assistent einstellen", systemImage: "slider.horizontal.3") { showsSettings = true }
         }
     }
@@ -147,12 +196,14 @@ struct AssistentView: View {
                     Spacer(minLength: 0)
                     // Mit Tastatur kleiner, sonst verdeckt das Eingabefeld auf dem kleinen iPhone die Begrüßung.
                     VStack(spacing: 0) {
-                        AssistentKopf(size: isTyping ? 72 : 136, note: provider.answerNote)
-                        if provider == .rules, !isTyping { modelLine }
+                        if isConfidential { VertraulichKopf(talk: talk, isSmall: isTyping) } else {
+                            AssistentKopf(size: isTyping ? 72 : 136, note: provider.answerNote)
+                            if provider == .rules, !isTyping { modelLine }
+                        }
                     }
                     .padding(.horizontal, Theme.Space.xl)
                     Spacer(minLength: 0)
-                    AssistentFragen { talk.ask($0, model: model) }
+                    AssistentFragen { talks.ask($0, model) }
                     if model.needsHealthAccess {
                         HealthZugriffHinweis(text: "Ohne Apple Health kennt Lichtstand deine Messwerte nicht und kann das meiste nur allgemein beantworten.").padding(.horizontal, Theme.Space.l)
                     }
@@ -172,9 +223,9 @@ struct AssistentView: View {
                         let isLast = message.id == talk.messages.last?.id
                         VStack(alignment: .leading, spacing: Theme.Space.xl) {
                             // Von einer gescheiterten Antwort ohne Inhalt bliebe nur eine Lücke vor der Fehlerkarte.
-                            if !message.isBlank { NachrichtZeile(message: message) { if let new = changed($0, heights[message.id]) { heights[message.id] = new } } }
+                            if !message.isBlank, !(isLast && message.isUnfinished && talk.failure != nil) { NachrichtZeile(message: message) { if let new = changed($0, heights[message.id]) { heights[message.id] = new } } }
                             if isLast, talk.failure == nil, !message.isEmergency, !message.suggestions.isEmpty {
-                                AssistentFragen(questions: message.suggestions) { talk.ask($0, model: model) }.padding(.horizontal, -Theme.Space.l)
+                                AssistentFragen(questions: message.suggestions) { talks.ask($0, model) }.padding(.horizontal, -Theme.Space.l)
                             }
                             // Innerhalb der gefüllten Höhe, sonst läge die Karte unter dem sichtbaren Bereich.
                             if isLast, message.role == .coach { failureCard }
@@ -260,13 +311,21 @@ struct AssistentView: View {
         }
     }
 
+    /// Sonst beginnt die nächste Frage ein neues Gespräch, und eine Anschlussfrage ginge dort ins Leere.
+    private var goesOn: Bool { talks.continuation(model) == .possible }
+
     private var input: some View {
         VStack(spacing: Theme.Space.m) {
             if showsStrip {
-                AssistentVorschlaege(isDisabled: talk.isAnswering) { talk.ask($0, model: model) }
+                AssistentVorschlaege(following: talk.isAnswering || !goesOn ? [] : talk.followUps(model.data.changes), isDisabled: talk.isAnswering, ask: { talks.ask($0, model) }, follow: { talks.ask(following: $0, model) })
                     .accessibilityElement(children: .contain).accessibilityIdentifier("vorschlaege")
             }
             if talk.restartNote != nil || talk.carry != nil, !hidesExtras, !talk.isAnswering { restartLine }
+            if let reason = talks.continuation(model).text, !hidesExtras {
+                Label { Text(reason) } icon: { Image(systemName: "info.circle") }.font(.footnote).foregroundStyle(Theme.textSoft)
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.l)
+            }
+            confidentialLine.padding(.horizontal, Theme.Space.l)
             AssistentEingabe(draft: $draft, isTyping: $isTyping, isAnswering: talk.isAnswering, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
             // Immer allein in der Zeile: Daneben läse sich jeder andere Text in sie hinein.
             Notrufzeile.talk.padding(.top, -Theme.Space.m)
@@ -317,6 +376,8 @@ private extension CoachGespraech.Message {
         guard calls.isEmpty, let reply, reply.parts.isEmpty, case .failed(_, false) = reply.state else { return false }
         return true
     }
+    /// Nach einem Neustart: Von dieser Antwort war noch nichts da.
+    var isUnfinished: Bool { role == .coach && state == .stopped && text.isEmpty && calls.isEmpty && change == nil && reply?.parts.isEmpty ?? true }
 }
 
 private struct Rollziel {
@@ -350,7 +411,7 @@ private struct AssistentKopf: View {
     var body: some View {
         VStack(spacing: Theme.Space.xs) {
             LightOrb(isMoving: true).frame(width: size, height: size).shadow(color: Theme.load.opacity(0.28), radius: size * 0.22, y: size * 0.1).padding(.bottom, Theme.Space.l)
-            Text(KoerperText.weekdayDate(.today)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+            Text(KoerperText.weekdayDate(model.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
             Text(greeting).font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             if let note { Text(note).font(.footnote).foregroundStyle(Theme.textFaint).padding(.top, Theme.Space.xs) }
         }
@@ -392,16 +453,53 @@ private struct AssistentFragen: View {
     }
 }
 
-/// Dieselben Fragen klein über dem Eingabefeld, sobald ein Gespräch läuft.
+/// Statt der Begrüßung: was „vertraulich“ heißt, und was sich dafür einstellen lässt.
+private struct VertraulichKopf: View {
+    @Bindable var talk: CoachGespraech
+    let isSmall: Bool
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(spacing: Theme.Space.m) {
+            Image(systemName: "eye.slash.fill").font(.system(size: isSmall ? 24 : 34, weight: .semibold)).foregroundStyle(Theme.text)
+                .frame(width: isSmall ? 56 : 84, height: isSmall ? 56 : 84).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
+            Text("Vertrauliches Gespräch").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            Text.tidy("Benutzt du es \(lifetime.wrappedValue.title) nicht, wird es gelöscht, spätestens beim nächsten Öffnen der App. Bis dahin steht es unter „Gespräche“, aber in keinem Export und in keiner Gerätesicherung. Gemerkt wird daraus nichts. Was der Assistent einträgt, bleibt unter „Änderungen“.").font(.footnote).foregroundStyle(Theme.textSoft)
+            if model.coach == .claude { Text("Anthropic kann die Nachrichten bis zu 30 Tage speichern.").font(.footnote.weight(.medium)).foregroundStyle(Theme.text) }
+            if !isSmall {
+                VStack(spacing: 0) {
+                    MenueFeld(title: "Verschwindet nach", selection: lifetime, options: Conversation.Lifetime.allCases.map { ($0, $0.title) }).frame(minHeight: 44)
+                    if model.coach == .claude, model.data.settings.usesMemory {
+                        Divider().overlay(Theme.line)
+                        Toggle("Gemerktes verwenden", isOn: $talk.usesMemory).toggleStyle(SchalterStil()).foregroundStyle(Theme.text).frame(minHeight: 44)
+                    }
+                }
+                .padding(.vertical, Theme.Space.xs).glassCard().tint(Theme.accent)
+            }
+        }
+        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
+    }
+
+    private var lifetime: Binding<Conversation.Lifetime> { Binding(get: { talk.lifetime ?? .hour }, set: { talk.lifetime = $0 }) }
+}
+
+/// Fragen klein über dem Eingabefeld, sobald ein Gespräch läuft: was zur letzten Antwort passt, sonst die festen.
 private struct AssistentVorschlaege: View {
     @Environment(AppModel.self) private var model
-    let isDisabled: Bool, ask: (CoachFrage) -> Void
+    let following: [String]
+    let isDisabled: Bool, ask: (CoachFrage) -> Void, follow: (String) -> Void
 
     var body: some View {
         ScrollView(.horizontal) {
             GlassEffectContainer(spacing: Theme.Space.s) {
                 HStack(spacing: Theme.Space.s) {
-                    ForEach(CoachFrage.allCases) { question in
+                    ForEach(following, id: \.self) { question in
+                        Button { follow(question) } label: {
+                            Label(question, systemImage: "arrow.turn.down.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(minHeight: 32)
+                        }
+                        .buttonStyle(.glass)
+                    }
+                    ForEach(following.isEmpty ? CoachFrage.allCases : []) { question in
                         Button { ask(question) } label: {
                             Label(question.title(model), systemImage: question.symbol).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(minHeight: 32)
                         }
@@ -479,6 +577,7 @@ private struct ClaudeAntwort: View {
                 }
                 case .read(let activity): beside(index == first) { Lesezeile(activity: activity) }
                 case .change(let id): if let record = model.data.changes.first(where: { $0.id == id }) { change(record) }
+                case .chart(let request): GespraechsDiagramm(request: request)
                 }
             }
             if hasFooter(parts) { beside(first == nil && !hasHelp) { footer(parts) } }

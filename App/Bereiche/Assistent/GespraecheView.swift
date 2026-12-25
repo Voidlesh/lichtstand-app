@@ -1,0 +1,172 @@
+import LichtstandKit
+import LichtstandUI
+import SwiftUI
+
+/// Alle Gespräche mit Suche und Filter. Gedrückt halten oder wischen: anheften, umbenennen, löschen.
+struct GespraecheView: View {
+    @Environment(AppModel.self) private var model
+    let open: (UUID) -> Void
+    @State private var search: ConversationSearch?
+    @State private var typed = ""
+    @State private var filter = ConversationSearch.Filter.all
+    @State private var renamed: Conversation?
+    @State private var name = ""
+    @State private var doomed: Conversation?
+    @State private var asksToDeleteUnreadable = false
+
+    private var stamps: [UUID] { [model.data.conversations.stamp, model.data.confidential.stamp] }
+
+    var body: some View {
+        let filters = search?.filters ?? [], found = search?.find(typed, filters.contains(filter) ? filter : .all) ?? []
+        VStack(spacing: 0) {
+            // Über der Liste statt darin: Dort endeten die Kapseln am Seitenabstand statt am Bildschirmrand.
+            if filters.count > 1 { PillPicker(filters, selection: $filter) { $0.rawValue }.padding(.horizontal, Theme.Space.l) }
+            list(found)
+        }
+        .lichtForm().ohneSilbentrennung().umbruchwache()
+        .searchable(text: $typed, placement: .navigationBarDrawer(displayMode: .always), prompt: "Gespräche durchsuchen")
+        .navigationTitle("Gespräche").navigationBarTitleDisplayMode(.inline)
+        .onAppear { Gespraeche.shared.prune(model) }
+        .onChange(of: stamps, initial: true) { search = ConversationSearch(model.data.talks) }
+        .alert("Gespräch umbenennen", isPresented: shown($renamed), presenting: renamed) { talk in
+            TextField(leise: "Name", text: $name)
+            Button("Sichern") { let new = name; change(talk) { $0.rename(new) } }
+            Button("Abbrechen", role: .cancel) { renamed = nil }
+        } message: { _ in Text("Höchstens \(Conversation.longestTitle) Zeichen. Leer steht wieder die erste Frage da.") }
+        .alert("Gespräch löschen?", isPresented: shown($doomed), presenting: doomed) { talk in
+            Button("Löschen", role: .destructive) { Gespraeche.shared.delete(talk.id, model) }
+            Button("Abbrechen", role: .cancel) { doomed = nil }
+        } message: { talk in
+            Text("„\(talk.shownTitle)“ wird auf diesem iPhone gelöscht. Was der Assistent eingetragen oder sich gemerkt hat, bleibt.\(talk.provider == .claude ? " Anthropic kann die Nachrichten noch bis zu 30 Tage speichern." : "")")
+        }
+    }
+
+    /// Beobachtet, damit „Heute“ um Mitternacht zu „Gestern“ wird.
+    private var today: DayKey { max(model.day, DayKey(Gespraeche.now)) }
+
+    /// Ab so vielen steht da, dass bald das älteste wegfällt.
+    private static let nearlyFull = ConversationList.most - 50
+
+    private func list(_ found: [Conversation]) -> some View {
+        List {
+            unreadable
+            if model.data.talks.isEmpty {
+                note(EmptyNote(symbol: "bubble.left.and.bubble.right", title: "Noch keine Gespräche", text: "Sobald du den Assistenten etwas fragst, findest du das Gespräch hier wieder."))
+            } else {
+                let count = model.data.conversations.all.count
+                if count >= Self.nearlyFull, typed.isEmpty {
+                    Label { Text.tidy("\(count) von \(ConversationList.most) Gesprächen. Sind es mehr, fällt das älteste weg. Angeheftete bleiben immer.") } icon: { Image(systemName: "info.circle") }
+                        .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                }
+                if found.isEmpty { note(EmptyNote(symbol: "magnifyingglass", title: "Nichts gefunden", text: "Gesucht wird in Titeln, Fragen und Antworten.")) }
+                ForEach(Abschnitt.all(found, today: today)) { section in
+                    Section { ForEach(section.talks) { talk in row(talk, hit: search?.excerpt(talk, typed)) } } header: { Text(section.title) }
+                }
+            }
+        }
+        .contentMargins(.top, Theme.Space.s, for: .scrollContent).unterLeisteAusblenden()
+    }
+
+    @ViewBuilder private var unreadable: some View {
+        let count = model.data.talks.unreadable
+        if count > 0, typed.isEmpty {
+            Section {
+                Label { Text.tidy(count == 1 ? "1 Gespräch kann diese Fassung der App nicht lesen. Es bleibt gespeichert." : "\(count) Gespräche kann diese Fassung der App nicht lesen. Sie bleiben gespeichert.") }
+                    icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
+                    .foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                Button { asksToDeleteUnreadable = true } label: { FarbLabel("Nicht lesbare löschen", "trash.fill", Theme.alert) }.formularZeile()
+                    .confirmationDialog(count == 1 ? "Nicht lesbares Gespräch löschen?" : "Nicht lesbare Gespräche löschen?", isPresented: $asksToDeleteUnreadable, titleVisibility: .visible) {
+                        Button("Löschen", role: .destructive) { Gespraeche.shared.deleteUnreadable(model) }
+                    } message: { Text("Das lässt sich nicht rückgängig machen. Eine neuere Fassung der App könnte sie vielleicht noch lesen.") }
+            }
+            .listRowBackground(Theme.card)
+        }
+    }
+
+    private func note(_ note: EmptyNote) -> some View { note.listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden) }
+
+    private func shown(_ item: Binding<Conversation?>) -> Binding<Bool> { Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } }) }
+
+    private func change(_ talk: Conversation, _ edit: @escaping (inout Conversation) -> Void) { model.update(\.talks, recompute: false) { $0.change(talk.id, edit) } }
+
+    // MARK: Zeile
+
+    private func row(_ talk: Conversation, hit: String?) -> some View {
+        Button { open(talk.id) } label: { GespraechZeile(talk: talk, hit: hit, today: today) }
+            .buttonStyle(.plain).formularZeile().listRowBackground(Theme.card)
+            .contextMenu {
+                Button(talk.isPinned ? "Lösen" : "Anheften", systemImage: talk.isPinned ? "pin.slash" : "pin") { pin(talk) }
+                Button("Umbenennen", systemImage: "pencil") { rename(talk) }
+                Button("Löschen", systemImage: "trash", role: .destructive) { doomed = talk }.tint(Theme.alert)
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                // Ohne die Rolle: Sonst verschwände die Zeile schon vor der Rückfrage.
+                Button("Löschen", systemImage: "trash") { doomed = talk }.tint(Theme.alert)
+                Button("Umbenennen", systemImage: "pencil") { rename(talk) }.tint(Theme.cardStrong)
+            }
+            .swipeActions(edge: .leading) { Button(talk.isPinned ? "Lösen" : "Anheften", systemImage: talk.isPinned ? "pin.slash" : "pin") { pin(talk) }.tint(Theme.accent) }
+    }
+
+    private func pin(_ talk: Conversation) { change(talk) { $0.isPinned.toggle() } }
+    private func rename(_ talk: Conversation) { name = talk.shownTitle; renamed = talk }
+
+    /// Angeheftet, Heute, Gestern, Letzte 7 Tage, Früher.
+    private struct Abschnitt: Identifiable {
+        let title: String, talks: [Conversation]
+        var id: String { title }
+
+        @MainActor static func all(_ talks: [Conversation], today: DayKey) -> [Abschnitt] {
+            let titles = ["Angeheftet", "Heute", "Gestern", "Letzte 7 Tage", "Früher"]
+            let groups = Dictionary(grouping: talks) { talk -> String in
+                if talk.isPinned { return titles[0] }
+                let day = DayKey(talk.updated)
+                return day >= today ? titles[1] : day == today.adding(-1) ? titles[2] : day > today.adding(-7) ? titles[3] : titles[4]
+            }
+            return titles.compactMap { title in groups[title].map { Abschnitt(title: title, talks: $0) } }
+        }
+    }
+}
+
+private struct GespraechZeile: View {
+    let talk: Conversation
+    /// Wo das gesuchte Wort steht, wenn nicht im Titel.
+    let hit: String?, today: DayKey
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Theme.Space.m) {
+            FarbSymbol(symbol: symbol, color: talk.isConfidential ? Theme.textFaint : Theme.sleep)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(talk.shownTitle).font(.body.weight(talk.isUnread ? .semibold : .regular)).foregroundStyle(Theme.text)
+                if let hit { Text(hit).font(.footnote).foregroundStyle(Theme.text) }
+                Text.tidy(detail).font(.footnote).foregroundStyle(Theme.textSoft)
+            }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            if talk.isUnread { Circle().fill(Theme.accent).frame(width: 10, height: 10).accessibilityHidden(true) }
+        }
+        .padding(.vertical, Theme.Space.xs).contentShape(.rect)
+        .accessibilityElement(children: .combine).accessibilityValue(talk.isUnread ? "Ungelesen" : "")
+    }
+
+    private var symbol: String {
+        if talk.isConfidential { return "eye.slash.fill" }
+        if case .checkIn = talk.origin { return "sunrise.fill" }
+        return "bubble.left.fill"
+    }
+
+    private var detail: String {
+        let day = DayKey(talk.updated), time = "\(Format.time(talk.updated)) Uhr"
+        let when = day == today ? time : KoerperText.date(day)
+        guard let end = talk.expires else { return when }
+        let left = max(1, Int((end.timeIntervalSince(Gespraeche.now) / 60).rounded(.up)))
+        return "\(when) · verschwindet in \(left > 90 ? "\(Int((Double(left) / 60).rounded())) Stunden" : left == 1 ? "1 Minute" : "\(left) Minuten")"
+    }
+}
+
+extension View {
+    /// Punkt oben rechts: Eine Antwort ist noch ungelesen. Für VoiceOver sagt es die Beschriftung daneben.
+    func ungelesen(_ isOn: Bool) -> some View {
+        overlay(alignment: .topTrailing) {
+            if isOn { Circle().fill(Theme.accent).frame(width: 10, height: 10).overlay { Circle().stroke(Theme.page, lineWidth: 2) }.offset(x: 3, y: -3).accessibilityHidden(true) }
+        }
+    }
+}

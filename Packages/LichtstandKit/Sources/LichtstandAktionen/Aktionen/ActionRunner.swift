@@ -55,12 +55,14 @@ public final class ActionRunner {
     // MARK: Aufrufen
 
     /// `callID`: Kennung des Aufrufs. Kommt derselbe Aufruf noch einmal, läuft er nicht erneut, sondern liefert den Stand von damals.
-    public func run(_ id: String, _ arguments: JSONValue, from source: ChangeRecord.Source, callID: UUID = UUID()) async -> Answer {
+    /// `asksFirst`: Auch was sonst gleich geschieht, wartet auf den Nutzer.
+    public func run(_ id: String, _ arguments: JSONValue, from source: ChangeRecord.Source, callID: UUID = UUID(), asksFirst: Bool = false) async -> Answer {
         await inOrder { [self] in
             if let earlier = change(callID) { return repeated(earlier, id, source) }
             var record = ChangeRecord(id: callID, date: host.clock, source: source, actionID: id, summary: "", state: .running, arguments: arguments)
             let channel: ActionSpec.Channel = if case .connection = source { .mcp } else { .assistant }
-            let context = host.editContext(for: callID, from: source)
+            var context = host.editContext(for: callID, from: source)
+            context.asksFirst = asksFirst
             switch ActionEngine.plan(id, arguments, channel: channel, in: context) {
             case .failure(let failure): return .failed(failure.userText, failure)
             case .success(let outcome):
@@ -149,6 +151,12 @@ public final class ActionRunner {
     public func review(_ record: ChangeRecord, skipping: Set<Int> = []) -> PlanReview? {
         guard record.actionID == "change_plan", let arguments = record.arguments else { return nil }
         return try? ActionEngine.review(arguments, skipping: skipping, in: host.editContext(for: record.id, from: record.source)).get()
+    }
+
+    /// Die Zeilen eines wartenden Vorschlags fürs Gedächtnis, `nil` bei anderen Aktionen.
+    public func memoryReview(_ record: ChangeRecord, skipping: Set<Int> = []) -> MemoryReview? {
+        guard record.actionID == "remember", let arguments = record.arguments else { return nil }
+        return MemoryReview(arguments, skipping: skipping, in: host.editContext(for: record.id, from: record.source))
     }
 
     /// Eine Rücknahme rechnet hier mit dem ganzen Stand: Ihr Ziel steht fest, und eine KI bekommt davon nichts zu sehen.

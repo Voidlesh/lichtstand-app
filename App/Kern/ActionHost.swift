@@ -15,9 +15,10 @@ extension AppModel: ActionHost {
     }
 
     // Für das Gespräch mit Claude.
-    var chatFacts: ChatFacts {
+    func chatFacts(usesMemory: Bool = true, isConfidential: Bool = false) -> ChatFacts {
         let isDemo = data.settings.demoMode
-        return ChatFacts(data, page: lastPage, valuesFrom: isDemo ? clock : lastRefresh, gap: isDemo ? nil : needsHealthAccess ? .noAccess : cache.loaded == nil ? .notLoaded : nil)
+        return ChatFacts(data, page: lastPage, valuesFrom: isDemo ? clock : lastRefresh, gap: isDemo ? nil : needsHealthAccess ? .noAccess : cache.loaded == nil ? .notLoaded : nil,
+                         usesMemory: usesMemory, isConfidential: isConfidential)
     }
 
     /// Die Werte von jetzt, samt allem, was eben erst eingetragen wurde.
