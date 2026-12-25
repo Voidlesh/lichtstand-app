@@ -256,4 +256,67 @@ import Testing
         #expect(text(12, 2).contains("12 Trainings und 2 andere Einträge, die nicht von der App stammen.") && text(3, 1).contains("und 1 anderer Eintrag, der nicht"))
         #expect(text(0, 1).contains("verschwindet 1 anderer Eintrag, der nicht von der App stammt.") && text(0, 0).contains("steht gerade nichts"))
     }
+
+    // MARK: Funde der ersten Prüfung
+
+    /// Ein Fehler ist kein Versuch, den der Kalender nicht behalten hat. Danach geht es ohne Neustart weiter.
+    @Test func fehlerZaehltNichtAlsVersuch() {
+        let own = start()
+        own.turnOn([])
+        store.failsToApply = true
+        for _ in 0..<5 {
+            own.sync(plans)
+            #expect(own.problem?.contains("ließen sich nicht eintragen") == true, "\(own.problem ?? "kein Hinweis")")
+        }
+        store.failsToApply = false
+        own.sync(plans)
+        #expect(own.problem == nil && titles().count == 5)
+    }
+
+    /// „Noch nicht gefragt“ ist kein Nein.
+    @Test func nochNichtGefragt() {
+        let own = start()
+        own.turnOn(plans)
+        store.access = .notAsked
+        own.sync([])
+        #expect(own.state != .noPermission && titles().count == 5)
+        store.access = .granted
+        own.sync(plans)
+        #expect(own.state == .on && titles().count == 5)
+    }
+
+    /// Eine verpasste Einheit, die auf einen späteren Tag rückt, steht danach nur dort. Vergangenes ohne neuen Tag bleibt.
+    @Test func verpassteEinheitNimmtIhrenEintragMit() {
+        let own = start()
+        own.turnOn(plans)
+        var late = plans, earlier = plans[0].weeks[1][0]
+        let done = plans[0].weeks[0][1]
+        store.calendars["neu1"]!["verpasst"] = .init(unit: earlier.id, day: lastDay.adding(-2), title: "Lauf 2a, 30 Minuten")
+        store.calendars["neu1"]!["erledigt"] = .init(unit: done.id, day: lastDay.adding(-6), title: "Lauf 1b, 30 Minuten")
+        own.sync(plans)
+        #expect(titles().count == 7, "Vergangenes bleibt, wie es war")
+        earlier.weekday = 5
+        late[0].weeks[1][0] = earlier
+        own.sync(late)
+        #expect(store.calendars["neu1"]!["verpasst"]?.day == lastDay.adding(2) && store.calendars["neu1"]!["erledigt"]?.day == lastDay.adding(-6) && titles().count == 7)
+    }
+
+    /// Eine beschädigte Plandatei räumt den Kalender nicht aus, auch nicht beim Start danach, wenn die leere Liste längst als heile Datei daliegt.
+    @Test func beschaedigterPlanRaeumtNichtsAus() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("plan-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        func files() -> FileStore { FileStore(folder: home, confidentialFolder: home.appendingPathComponent("vertraulich")) }
+        var first = files(), own = UserCollections()
+        own.plans = plans
+        try first.save(UserData(own: own))
+        start().turnOn(plans)
+        try Data("kaputt".utf8).write(to: home.appendingPathComponent("plaene.json"))
+        for _ in 0..<2 {
+            var next = files(), read = UserCollections()
+            do { read = try next.load() } catch let problem as FileStore.LoadProblem { read = problem.collections }
+            start().sync(read.plans)
+            try next.save(UserData(own: read))
+            #expect(read.plans.isEmpty && titles().count == 5)
+        }
+    }
 }

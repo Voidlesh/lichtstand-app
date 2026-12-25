@@ -168,4 +168,26 @@ import Testing
         fields.formUnion(Set((answer.fields ?? [:]).keys).subtracting(["from", "to", "today", "events"]))
         #expect(!fields.isEmpty && fields.allSatisfy { sentence($0) != nil } && Set(fields.compactMap(sentence)) == Set(SharedFromCalendar.allCases), "\(fields)")
     }
+
+    /// Die Zeile im Gespräch behauptet nichts über Kalender, die nicht ausgewählt sind, und zeigt keine Anweisung an das Sprachmodell.
+    @Test func leseZeileSagtNurWasStimmt() async throws {
+        func shown(_ answer: CalendarAnswer) async throws -> ReadActivity {
+            let app = app()
+            app.world.appointments = answer
+            let (engine, _) = engine(app, [Script.calls([("t1", "get_calendar", Self.week)]), Script.says("Gut.")])
+            let reply = await engine.ask(try ask("Was steht an?"), model: .standard) { _ in }
+            return try #require(reply.parts.compactMap { if case .read(let one) = $0 { one } else { nil } }.first)
+        }
+        #expect(try await shown(.read([], calendars: ["arbeit"])).lines.map(\.text) == ["In den ausgewählten Kalendern steht in diesem Zeitraum nichts."])
+        let closed = try await shown(.noPermission)
+        #expect(closed.title == "Kalender vom 17.6. bis 23.6. nicht gelesen" && closed.lines.map(\.text) == ["Lichtstand darf deinen Kalender nicht lesen."])
+        let call = ToolCall(id: "t1", name: "get_calendar", input: ["from": .string(lastDay.adding(3).description), "to": .string(lastDay.adding(5).description)])
+        #expect(ReadActivity(call, notRead: .conflict(.both("Nicht geladen."))).title == "Kalender vom 20.6. bis 22.6. nicht gelesen")
+    }
+
+    /// Ort und Namen bleiben nur hier, wenn sie in ihrem Feld stehen. Im Titel gehen sie mit, und die Zustimmung sagt das.
+    @Test func zustimmungNenntDenInhaltDerTitel() {
+        #expect(appointment("Mittagessen mit Anna, Hauptstr. 5").shareableTitle == "Mittagessen mit Anna, Hauptstr. 5")
+        #expect(SharedFromCalendar.title.text.contains("Was im Titel steht, geht mit hinaus"))
+    }
 }
