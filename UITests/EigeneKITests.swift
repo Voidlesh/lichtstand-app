@@ -265,7 +265,7 @@ final class EigeneKITests: XCTestCase {
         user.tap("Freigaben"); user.expect("Schlafwert, Dauer"); user.toggle("Schlafwert, Dauer"); user.expect("Wird gelöscht"); show("eigene-ki-wird-geloescht", user)
         XCTAssertFalse(user.element("Schlafwert, Dauer", in: .switch).isEnabled, "Vor der Bestätigung lässt sich der Bereich neu einschalten")
         user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
-        user.tap("ChatGPT"); user.expect("Verbunden seit"); user.toggle("Erholung"); user.expect("Nicht geändert", timeout: 15); user.settle(); user.photograph("eigene-ki-nicht-geaendert", in: self); XCTAssertFalse(isOn("Erholung", user))
+        user.tap("ChatGPT"); user.expect("Verbunden seit"); user.toggle("Erholung"); user.expect("Noch nicht bestätigt", timeout: 15); user.settle(); user.photograph("eigene-ki-nicht-geaendert", in: self); XCTAssertFalse(isOn("Erholung", user))
         user.tap("Trennen"); user.app.buttons["Verbindung trennen"].firstMatch.tap(); user.expect("Wird getrennt"); show("eigene-ki-wird-getrennt", user)
         user.tap("Übertragung beenden und Kopie löschen"); user.app.buttons["Beenden und löschen"].firstMatch.tap()
         user.expect("Deine Kopie ist noch nicht gelöscht", timeout: 40); show("eigene-ki-loeschen-offen", user)

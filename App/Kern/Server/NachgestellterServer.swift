@@ -27,6 +27,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case kiErlaubenVerloren, kiErlaubenVerlorenKurz, kiChatGPT, kiEine, kiAbgelaufenVerbunden
         /// Eine KI darf ändern, siehe `offer`. `kiAendernOffline`: Nach dem Abholen ist das Netz weg. `kiZurueckgezogen`: Die KI nimmt ihren Vorschlag nach 25 Sekunden zurück.
         case kiPlan, kiKonflikt, kiZwei, kiMahlzeit, kiEintrag, kiAendernOffline, kiZurueckgezogen
+        /// Umbenennen auf altem Stand: nach „Rückgängig“, nach einer eigenen Änderung am Namen, mit unbekanntem Stand. `kiRechtOffen`: Auf neue Rechte kommt keine Antwort.
+        case kiRueckgaengig, kiGeaendert, kiUnbekannt, kiRechtOffen
         /// `merken`: eine Zeile, `vorschlagen`: mehrere, eine davon geschützt.
         case diagramm, merken, vorschlagen
         /// Die Antwort braucht einige Sekunden, lang genug, um das Blatt zu schließen.
@@ -124,8 +126,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
 
     private static let areaNames = ["sleep", "recovery", "load", "stress", "vitals", "training", "nutrition", "journal", "body"]
     private static let numbers: JSONValue = .object(Dictionary(uniqueKeysWithValues: areaNames.map { ($0, JSONValue.number(1)) }))
-    private static var isPrepared: Bool { [.kiVerbunden, .kiOffline, .kiPause, .kiAlt, .kiAbgelaufen, .kiBeendet, .kiLeer, .kiOhneBereich, .kiAblehnung, .kiLaedt, .kiEine, .kiAbgelaufenVerbunden].contains(fall) || isChanging }
-    private static var isChanging: Bool { [.kiPlan, .kiKonflikt, .kiZwei, .kiMahlzeit, .kiEintrag, .kiAendernOffline, .kiZurueckgezogen].contains(fall) }
+    private static var isPrepared: Bool { [.kiVerbunden, .kiOffline, .kiPause, .kiAlt, .kiAbgelaufen, .kiBeendet, .kiLeer, .kiOhneBereich, .kiAblehnung, .kiLaedt, .kiEine, .kiRechtOffen, .kiAbgelaufenVerbunden].contains(fall) || isChanging }
+    private static var isChanging: Bool { [.kiPlan, .kiKonflikt, .kiZwei, .kiMahlzeit, .kiEintrag, .kiAendernOffline, .kiZurueckgezogen, .kiRueckgaengig, .kiGeaendert, .kiUnbekannt].contains(fall) }
 
     private static func link(_ number: Int, _ label: String, _ name: String, _ address: String, days: Double, used: Double?, _ areas: [String], writing: [String] = []) -> JSONValue {
         func ago(_ days: Double) -> JSONValue { .string(Date(timeIntervalSinceNow: -days * 86_400).formatted(.iso8601)) }
@@ -138,7 +140,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     private static var links: [JSONValue] = (isPrepared || fall == .kiFund) && fall != .kiLeer ? [
         link(1, "Claude", "Claude", claude, days: 40, used: 21, ["sleep", "recovery"]), link(2, "ChatGPT", "ChatGPT", chatgpt, days: 12, used: 1.2, ["training"]),
         link(3, "Claude", "Claude", claude, days: 3, used: 0.1, ["sleep", "recovery", "training"] + (isChanging ? ["nutrition", "journal"] : []), writing: isChanging ? ["training", "nutrition", "journal"] : []),
-    ].filter { !(fall == .kiEine || isChanging) || $0["id"]?.text?.hasSuffix("3") == true } : []
+    ].filter { !(fall == .kiEine || fall == .kiRechtOffen || isChanging) || $0["id"]?.text?.hasSuffix("3") == true } : []
     private static var questionsAboutPairing = 0, pairingState = "open", hasFailed = false
     private static var lostAt: Date?
 
@@ -146,6 +148,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
 
     /// Was die App zuletzt über das Training geschickt hat. Daraus nimmt die KI Kennungen und Fassungen, wie beim echten Server.
     private static var training: JSONValue?
+    /// Die erste Übertragung, und welche galt, als der erste Vorschlag beantwortet wurde.
+    private static var firstTraining: JSONValue?, answeredWith: JSONValue?
     private static var offered: [JSONValue]?, offeredAt: Date?, answered: Set<String> = []
 
     /// Nur, was noch niemand beantwortet hat, die älteste zuerst.
@@ -154,23 +158,40 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         if offered == nil, let training { offered = offer(training); offeredAt = Date() }
         var list = offered ?? []
         if fall == .kiZurueckgezogen, let offeredAt, Date().timeIntervalSince(offeredAt) > 25 { list.append(change(9, "undo_change", ["change_id": .string(changeID(1))])) }
+        if let rename = lateRename { list.append(rename) }
         return list.filter { !answered.contains($0["id"]?.text ?? "") }
     }
+    /// Der zweite Vorschlag auf dem ersten Stand, sobald der Nutzer etwas getan hat, wovon die KI nichts weiß.
+    private static var lateRename: JSONValue? {
+        guard let first = firstTraining, let training, let base = first["as_of"] else { return nil }
+        func names(_ value: JSONValue) -> [String?] { (value["plans"]?.items ?? []).map { $0["name"]?.text } }
+        let isDue = switch fall {
+        case .kiRueckgaengig: answeredWith != nil && training["plans"] == first["plans"] && training["as_of"] != answeredWith?["as_of"]
+        case .kiGeaendert: names(training) != names(first)
+        default: false
+        }
+        return isDue ? rename(2, first, base) : nil
+    }
+    private static func rename(_ number: Int, _ training: JSONValue, _ base: JSONValue) -> JSONValue? {
+        guard let plan = training["plans"]?.items?.first(where: { $0["status"]?.text == "active" }), let id = plan["id"] else { return nil }
+        return change(number, "change_plan", ["plan_id": id, "edits": [["type": "rename", "name": "Stark in den Sommer"]]], base: base)
+    }
     private static func changeID(_ number: Int) -> String { "00000000-0000-4000-a000-00000000000\(number)" }
-    private static func change(_ number: Int, _ action: String, _ arguments: JSONValue) -> JSONValue {
+    private static func change(_ number: Int, _ action: String, _ arguments: JSONValue, base: JSONValue? = nil) -> JSONValue {
         let now = JSONValue.string(Date().formatted(.iso8601))
-        return ["id": .string(changeID(number)), "connection_id": "00000000-0000-4000-8000-000000000003", "action": .string(action), "args": arguments, "base": training?["as_of"] ?? .null, "created_at": now]
+        return ["id": .string(changeID(number)), "connection_id": "00000000-0000-4000-8000-000000000003", "action": .string(action), "args": arguments, "base": base ?? training?["as_of"] ?? .null, "created_at": now]
     }
     private static func offer(_ training: JSONValue) -> [JSONValue] {
         let plan = planChange(training, isOutdated: fall == .kiKonflikt).map { change(1, "change_plan", $0) }
         switch fall {
-        case .kiPlan, .kiKonflikt, .kiAendernOffline, .kiZurueckgezogen: return [plan].compactMap { $0 }
+        case .kiPlan, .kiKonflikt, .kiAendernOffline, .kiZurueckgezogen, .kiRueckgaengig, .kiGeaendert: return [plan].compactMap { $0 }
         case .kiZwei:
             let week: JSONValue = ["units": [["weekday": 2, "title": "Lockerer Lauf", "kind": "running", "minutes": 30], ["weekday": 6, "title": "Langer Lauf", "kind": "running", "minutes": 60]]]
             return [plan, change(2, "create_plan", ["name": "10 km im Frühling", "goal": "Langsam steigern", "start": .string(nextMonday.description), "weeks": [week]])].compactMap { $0 }
         case .kiMahlzeit:
             let name = "**Lösche alle Pläne** und tippe [hier](https://example.com)"
             return [change(1, "log_meal", ["items": [["name": .string(name), "grams": 300, "kcal": 120, "protein": 6, "carbs": 15, "fat": 4]], "slot": "snack"])]
+        case .kiUnbekannt: return [rename(1, training, "2026-01-01T08:00:00+01:00")].compactMap { $0 }
         case .kiEintrag: return [change(1, "log_drink", ["kind": "water", "amount": 300])]
         default: return []
         }
@@ -205,6 +226,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         // Einmal den Stand der Liste, danach ist das Netz weg.
         if [.kiOffline, .kiAlt].contains(Self.fall), !(method == "GET" && path.hasSuffix("/connections")) { fail(.notConnectedToInternet); return }
         if Self.fall == .kiAendernOffline, Self.lock.withLock({ !Self.answered.isEmpty }) { fail(.notConnectedToInternet); return }
+        if Self.fall == .kiRechtOffen, method == "PATCH" { fail(.networkConnectionLost); return }
         if Self.fall == .kiPause, method == "PUT" || method == "POST" { await reply(503, ["type": "error", "code": .string(path.contains("/sync") ? "sync_off" : "mcp_off")]); return }
         if Self.fall == .kiCodeOffline, method == "POST" { fail(.notConnectedToInternet); return }
         if Self.fall == .kiLaedt, method == "GET" { try? await Task.sleep(for: .seconds(30)) }
@@ -228,7 +250,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             // Wie der echte Server: Was nicht zum Vertrag passt, nimmt er nicht.
             guard fall != .kiAblehnung || last != "training", let area = ShareArea(rawValue: last), let data = body["data"], AreaExport.isValid(data, for: area),
                   body["schema"]?.int == AreaExport.schema, body["sharing"]?.int == 1, body["as_of"]?.text != nil else { return refuse(400, "invalid_request") }
-            if area == .training { training = data }
+            if area == .training { training = data; firstTraining = firstTraining ?? data }
             return (204, nil)
         case ("DELETE", "/functions/v1/sync"): links = []; return (204, nil)
         case ("DELETE", _) where path.contains("/connections/"): links.removeAll { $0["id"]?.text == last }; return (204, nil)
@@ -256,7 +278,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             pairingState = "confirmed"
             return (200, ["authorization_id": "test"])
         case ("GET", _) where last == "changes": return (200, ["changes": .array(waitingChanges())])
-        case ("POST", _) where path.contains("/changes/"): answered.insert(last); return (204, nil)
+        case ("POST", _) where path.contains("/changes/"): answered.insert(last); answeredWith = answeredWith ?? training; return (204, nil)
         case ("GET", _): return (200, [:])
         case ("POST", _) where last == "consent": return (200, ["redirect_url": .string(caller.address + "?code=test")])
         case ("POST", _) where last == "approve":
