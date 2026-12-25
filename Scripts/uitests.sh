@@ -5,9 +5,9 @@ data=$1; out=$2; mkdir -p "$out"
 runs=("${3:+-only-testing:$3}")
 # Den Rechte-Dialog gibt es je Simulator nur einmal: Wer ihn ein zweites Mal braucht, läuft danach im zurückgesetzten.
 [ "${3:-}" = LichtstandUITests/ZyklusTests ] && runs+=("-only-testing:LichtstandUITests/ZyklusAblehnenTests")
-# Einzige Tests am echten Kalender von iOS, deshalb für sich im zurückgesetzten Simulator.
+# Einzige Tests am echten Kalender von iOS, deshalb für sich im zurückgesetzten Simulator. Sie laufen vor den Kalenderseiten auf dem kleinen iPhone, so dauern beide Teile gleich lang.
 real=-only-testing:LichtstandUITests/KalenderEchtTests
-[ "${3:-}" = LichtstandUITests/KalenderTests ] && runs+=("$real")
+[ "${3:-}" = LichtstandUITests/KalenderKleinTests ] && runs=("$real")
 # „KIServerKlein“ und „EigeneKIKlein“ sind dieselben Seiten nur auf dem kleinen iPhone, beides zusammen dauert zu lange.
 [[ "${3:-}" =~ ^LichtstandUITests/(KIServer|EigeneKI)KleinTests$ ]] && runs=()
 phone=$(xcrun simctl list devices available -j | python3 -c "
@@ -49,7 +49,7 @@ run_tests() {
 }
 result=0; : > uitests.log; start=$(mktemp)
 for ((n = 0; n < ${#runs[@]}; n++)); do
-  [ "$n" -gt 0 ] && xcrun simctl shutdown "$phone" && xcrun simctl erase "$phone"
+  if [ "$n" -gt 0 ] || [ "${runs[$n]}" = "$real" ]; then xcrun simctl shutdown "$phone" 2>/dev/null; xcrun simctl erase "$phone"; fi
   xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
   xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
   if [ "${runs[$n]}" = "$real" ]; then
@@ -72,7 +72,7 @@ case "${3:-}" in
   LichtstandUITests/GespraecheTests) for t in testVertraulich testVertraulichOhneNetz testVertraulichBleibt testZurueckgelegtBleibtLesbar testDiagramm testMerken testUngelesen testFremderTextAendertNichts testGedaechtnis; do pages+=("-only-testing:LichtstandUITests/GespraecheTests/$t"); done ;;
   LichtstandUITests/GespraecheBilderTests) for t in testSeiten testGrosseSchrift testGespeichert testUnlesbar; do pages+=("-only-testing:LichtstandUITests/GespraecheBilderTests/$t"); done ;;
   LichtstandUITests/WeckerTests) pages=(-only-testing:LichtstandUITests/WeckerTests/testHauptseiten -only-testing:LichtstandUITests/WeckerTests/testAbgelehnt -only-testing:LichtstandUITests/WeckerTests/testFehler) ;;
-  LichtstandUITests/KalenderTests) for t in testPlanLandetImKalender testEinschaltenUndBehalten testZustimmung testAssistentLiestTermine testBefehlImTermin testZustaende testFehlt testFehltNebenGleichemNamen testPlaeneUnlesbar testGrosseSchrift; do pages+=("-only-testing:LichtstandUITests/KalenderTests/$t"); done ;;
+  LichtstandUITests/KalenderKleinTests) for t in testPlanLandetImKalender testEinschaltenUndBehalten testZustimmung testAssistentLiestTermine testBefehlImTermin testZustaende testFehlt testFehltNebenGleichemNamen testPlaeneUnlesbar testGrosseSchrift; do pages+=("-only-testing:LichtstandUITests/KalenderTests/$t"); done ;;
   *) pages=() ;;
 esac
 if [ ${#pages[@]} -gt 0 ]; then
