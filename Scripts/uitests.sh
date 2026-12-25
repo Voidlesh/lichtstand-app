@@ -81,6 +81,8 @@ fi
 grep -E "Test Case .*failed|: error:" uitests.log | sed -E 's/^.*(UITests\/)/\1/' | sort -u
 "$(dirname "$0")/ruhe.sh" uitests.log
 "$(dirname "$0")/tipps.sh" uitests.log || result=1
+# Eine Auswahl, die xcodebuild nicht kennt, übergeht es. Ohne einen bestandenen Test wurde nichts geprüft.
+grep -q "Test Case .* passed" uitests.log || { echo "::error title=Nichts geprüft::Kein einziger Test hat bestanden. Stimmt die Auswahl „${3:-}“?"; result=1; }
 ls "$out" | wc -l
 # Bei Rot die Ursache ins Protokoll holen. Das Protokoll ist öffentlich, deshalb ohne Rechner- und Nutzernamen.
 if [ $result -ne 0 ]; then

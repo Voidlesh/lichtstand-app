@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Welche Mac-Teile ein CI-Lauf braucht. Die einzige Liste der Teile steht hier.
 # Aufruf in der CI: Scripts/teile.sh, Eingaben nur über EREIGNIS, AKTION, LABEL und TEILE. Ausgabe: liste=<Matrix als JSON> und alle=true|false.
-# Scripts/teile.sh pruefen [Ordner]   nennt Testklassen, die in der Liste fehlen, und Teile ohne Testklasse.
+# Scripts/teile.sh pruefen [Ordner] [uitests.sh]   nennt Testklassen, die in der Liste fehlen, und Teile, die nichts starten.
+# Scripts/teile.sh jobs [Ordner]                   nennt Mac-Jobs in den Workflows, die nicht an „kern“ und der gewählten Liste hängen.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -16,15 +17,49 @@ in_liste() { case " $2 " in *" $1 "*) return 0 ;; esac; return 1; }
 fehler() { echo "::error title=Eingabe teile::$1" >&2; exit 1; }
 
 if [ "${1:-}" = pruefen ]; then
-  tests=${2:-UITests}
-  klassen=$(grep -rhE '^[^/]*class +[A-Za-z0-9_]+ *: *XCTestCase' "$tests" | sed -E 's/.*class +([A-Za-z0-9_]+).*/\1/')
-  for klasse in $klassen; do
+  tests=${2:-UITests} bedienen=${3:-Scripts/uitests.sh}
+  paare=$(grep -rhE '^[^/]*class +[A-Za-z0-9_]+ *: *[A-Za-z0-9_]+' "$tests" | sed -E 's/.*class +([A-Za-z0-9_]+) *: *([A-Za-z0-9_]+).*/\1 \2/')
+  # Testklassen erben von XCTestCase, auch über eine eigene Basisklasse.
+  erben="XCTestCase" neu=1
+  while [ $neu = 1 ]; do
+    neu=0
+    while read -r name basis; do
+      [ -n "$name" ] && in_liste "$basis" "$erben" && ! in_liste "$name" "$erben" && { erben="$erben $name"; neu=1; }
+    done <<<"$paare"
+  done
+  klassen=""
+  for klasse in ${erben#XCTestCase}; do
+    # Eine reine Basisklasse heißt nicht auf „Tests“ und hat Erben.
+    [ "${klasse%Tests}" = "$klasse" ] && grep -q " $klasse\$" <<<"$paare" && continue
+    klassen="$klassen $klasse"
     teil=${klasse%Tests}
     [ "$teil" != "$klasse" ] && in_liste "$teil" "$ALLE $ZUSATZ" || echo "Testklasse ohne Teil: $klasse"
   done
+  code=$(grep -vE '^ *#' "$bedienen")
   for teil in $ALLE $ZUSATZ; do
-    in_liste "$teil" "$OHNE_KLASSE" || grep -qx "${teil}Tests" <<<"$klassen" || echo "Teil ohne Testklasse: $teil"
+    in_liste "$teil" "$OHNE_KLASSE" || in_liste "${teil}Tests" "$klassen" || echo "Teil ohne Testklasse: $teil"
   done
+  # Was keine eigene Klasse oder keinen eigenen Teil hat, muss uitests.sh selbst starten.
+  for teil in $OHNE_KLASSE; do
+    grep -qF "LichtstandUITests/${teil}Tests)" <<<"$code" || echo "Teil ohne Klasse, für den $bedienen keinen Zweig hat: $teil"
+  done
+  for teil in $ZUSATZ; do
+    grep -qF -- "-only-testing:LichtstandUITests/${teil}Tests" <<<"$code" || echo "Zusatzklasse, die $bedienen nicht startet: $teil"
+  done
+  exit 0
+fi
+
+if [ "${1:-}" = jobs ]; then
+  awk '
+    function melde() { if (job != "" && mac && !(kern && liste)) print datei ": " job; job = "" }
+    FNR == 1 { melde(); datei = FILENAME; injobs = 0 }
+    /^ *#/ { next }
+    /^[^ ]/ { melde(); injobs = /^jobs:/; next }
+    injobs && /^  [A-Za-z0-9_-]+:/ { melde(); job = $1; sub(/:$/, "", job); mac = kern = liste = 0; next }
+    /^    runs-on:.*[Mm]ac/ { mac = 1 }
+    /^    needs:.*[^A-Za-z0-9_]kern([^A-Za-z0-9_]|$)/ { kern = 1 }
+    /needs\.kern\.outputs\.liste/ { liste = 1 }
+    END { melde() }' "${2:-.github/workflows}"/*.yml
   exit 0
 fi
 
@@ -33,9 +68,11 @@ case "${EREIGNIS:-}" in
   pull_request) [ "${AKTION:-}" = labeled ] && [ "${LABEL:-}" = alle-teile ] && wahl=$ALLE ;;
   workflow_dispatch)
     eingabe=$(tr -d ' \t\r\n' <<<"${TEILE:-}")
+    # Leer wäre ein grüner Lauf ohne Mac, etwa aus einer leeren Variable.
+    [ -n "$eingabe" ] || fehler "Leer. Für „nur Linux“ [] angeben."
     if [ "$eingabe" = alle ]; then
       wahl=$ALLE
-    elif [ -n "$eingabe" ] && [ "$eingabe" != "[]" ]; then
+    elif [ "$eingabe" != "[]" ]; then
       muster='^\["[A-Za-z0-9_/]+"(,"[A-Za-z0-9_/]+")*\]$'
       [[ $eingabe =~ $muster ]] || fehler "Erwartet alle, [] oder eine JSON-Liste wie [\"Ablauf\", \"KIServer/testAbbrechen\"]."
       wahl=$(tr -d '["]' <<<"$eingabe" | tr ',' ' ')

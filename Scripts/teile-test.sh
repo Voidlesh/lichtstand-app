@@ -12,7 +12,8 @@ fall() {
   else got=Fehler; fi
   [ "$got" = "$5" ] || { echo "Ereignis '$1' '$2' '$3' teile='$4': erwartet '$5', bekommen '$got'"; fail=1; }
 }
-alle="Ablauf Bilder Schrift Unterseiten Uebungen Zyklus Labor Aktionen KIServer KIServerKlein Wecker"
+alle=$(sed -n 's/^ALLE="\(.*\)"$/\1/p' Scripts/teile.sh)
+[ -n "$alle" ] || { echo "ALLE in Scripts/teile.sh nicht gefunden"; exit 1; }
 
 fall push "" "" "" "|false"
 fall pull_request opened "" "" "|false"
@@ -22,7 +23,7 @@ fall pull_request labeled alle-teile "" "$alle|true"
 fall pull_request labeled bug "" "|false"
 fall pull_request synchronize alle-teile "" "|false"
 fall pull_request opened "" alle "|false"
-fall workflow_dispatch "" "" "" "|false"
+fall workflow_dispatch "" "" "" Fehler
 fall workflow_dispatch "" "" "[]" "|false"
 fall workflow_dispatch "" "" " [ ] " "|false"
 fall workflow_dispatch "" "" alle "$alle|true"
@@ -45,4 +46,53 @@ fall workflow_dispatch "" "" '["$(id)"]' Fehler
 got=$(EREIGNIS=workflow_dispatch TEILE='["KIServer/testAbbrechen"]' Scripts/teile.sh)
 want='liste=[{"teil":"KIServer/testAbbrechen","klasse":"KIServer","name":"KIServer-testAbbrechen","auswahl":"LichtstandUITests/KIServerTests/testAbbrechen"}]'
 [ "$(head -1 <<<"$got")" = "$want" ] || { echo "Matrix für einen Test falsch: $got"; fail=1; }
+
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+# Aufruf: gleich <Fall> <bekommen> <erwartet>
+gleich() { [ "$2" = "$3" ] || { echo "$1: erwartet '$3', bekommen '$2'"; fail=1; }; }
+
+# Testklassen und uitests.sh
+mkdir "$tmp/t"; cp UITests/*.swift "$tmp/t/"
+gleich "heutiger Stand" "$(Scripts/teile.sh pruefen)" ""
+: >"$tmp/leer.sh"
+got=$(Scripts/teile.sh pruefen UITests "$tmp/leer.sh")
+gleich "uitests.sh ohne Zweige" "$got" "Teil ohne Klasse, für den $tmp/leer.sh keinen Zweig hat: KIServerKlein
+Zusatzklasse, die $tmp/leer.sh nicht startet: ZyklusAblehnen"
+printf 'class Basis: XCTestCase {}\nfinal class NeuTests: Basis {}\n' >"$tmp/t/Neu.swift"
+gleich "Klasse mit eigener Basis" "$(Scripts/teile.sh pruefen "$tmp/t")" "Testklasse ohne Teil: NeuTests"
+
+# Mac-Jobs in den Workflows
+mkdir "$tmp/w"
+cat >"$tmp/w/x.yml" <<'YML'
+jobs:
+  gut:
+    needs: [kern]
+    if: needs.kern.outputs.liste != '[]'
+    runs-on: macos-26
+  linux:
+    runs-on: ubuntu-latest
+  archiv:
+    name: Archiv für TestFlight (macOS)
+    runs-on: ${{ inputs.mac || 'macos-26' }}
+    steps: [{ run: Scripts/testflight.sh archiv }]
+YML
+gleich "Mac-Job ohne kern" "$(Scripts/teile.sh jobs "$tmp/w")" "$tmp/w/x.yml: archiv"
+
+# Der Commit-Status: das Skript aus ci.yml, mit nachgestelltem gh.
+awk '/# <<< stand/{f=0} f{sub(/^          /,""); print} /# >>> stand/{f=1}' .github/workflows/ci.yml >"$tmp/stand.sh"
+[ -s "$tmp/stand.sh" ] || { echo "Skript „stand“ in ci.yml nicht gefunden"; fail=1; }
+printf '#!/bin/sh\ncase "$2" in */commits/*) echo "$SCHON" ;; *) echo "$2 $4" >>"$GESETZT" ;; esac\n' >"$tmp/gh"; chmod +x "$tmp/gh"
+# Aufruf: stand <alle> <Ergebnis der Mac-Teile> <Zahl vorhandener Status> <erwartet, leer = nichts gesetzt>
+stand() {
+  : >"$tmp/gesetzt"
+  PATH="$tmp:$PATH" GESETZT="$tmp/gesetzt" SCHON=$3 ALLE=$1 ERGEBNIS=$2 REPO=o/r SHA=abc LAUF=x sh "$tmp/stand.sh" || { echo "stand $*: Fehler"; fail=1; }
+  gleich "stand alle=$1 ergebnis=$2 vorhanden=$3" "$(cat "$tmp/gesetzt")" "$4"
+}
+stand false skipped 0 "repos/o/r/statuses/abc state=pending"
+stand false skipped 1 ""
+stand true success 0 "repos/o/r/statuses/abc state=success"
+stand true success 1 "repos/o/r/statuses/abc state=success"
+stand true failure 1 "repos/o/r/statuses/abc state=failure"
+stand true skipped 0 "repos/o/r/statuses/abc state=failure"
+stand true cancelled 0 "repos/o/r/statuses/abc state=failure"
 exit $fail
