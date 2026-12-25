@@ -51,7 +51,7 @@ struct GespraecheView: View {
         List {
             unreadable
             if model.data.talks.isEmpty {
-                note(EmptyNote(symbol: "bubble.left.and.bubble.right", title: "Noch keine Gespräche", text: "Sobald du den Assistenten etwas fragst, findest du das Gespräch hier wieder."))
+                if model.data.talks.unreadable == 0 { note(EmptyNote(symbol: "bubble.left.and.bubble.right", title: "Noch keine Gespräche", text: "Sobald du den Assistenten etwas fragst, findest du das Gespräch hier wieder.")) }
             } else {
                 let count = model.data.conversations.all.count
                 if count >= Self.nearlyFull, typed.isEmpty {

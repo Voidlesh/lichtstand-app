@@ -188,6 +188,10 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
         try decoder.countUnknown(c)
     }
 
+    /// Übernimmt den Verlauf, wie er gerade ist. Fehlt er in einem geladenen Gespräch, bleibt das so: Mit einem leeren ginge es weiter,
+    /// ohne dass Claude das Sichtbare kennt.
+    public mutating func keep(_ record: ChatRecord?, isLoaded: Bool) { chat = record ?? (provider == .claude && !isLoaded ? ChatRecord() : nil) }
+
     public var isConfidential: Bool { lifetime != nil }
     public var expires: Date? { lifetime.map { used.addingTimeInterval($0.seconds) } }
     public func isExpired(at now: Date) -> Bool { expires.map { $0 <= now } ?? false }

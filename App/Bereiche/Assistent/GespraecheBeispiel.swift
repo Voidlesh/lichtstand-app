@@ -194,6 +194,23 @@ struct Gespraechsprobe: View {
         await model.setDemoMode(false)
         guard model.data.talks[own]?.items.count == 2 else { return "das geladene Gespräch fehlt nach dem Wechsel" }
 
+        // Verlassen, während die App noch einträgt: Danach darf das vertrauliche Gespräch nicht für immer als benutzt gelten.
+        await model.setDemoMode(true)
+        let coach = model.data.settings.coach
+        model.update(\.settings, recompute: false) { $0.coach = .rules }
+        talks.prepare(for: model); talks.startNew(); talks.current.lifetime = .hour
+        let secret = talks.current.id
+        talks.ask(following: "300 ml Wasser", model)
+        guard talks.current.isAnswering else { return "das Eintragen war sofort fertig" }
+        talks.startNew()
+        try? await Task.sleep(for: .seconds(5))
+        guard model.data.talks[secret]?.items.last?.isCut == false else { return "das Eintragen wurde nicht fertig" }
+        talks.prune(model, at: Gespraeche.now.addingTimeInterval(7200))
+        guard model.data.talks[secret] == nil else { return "das vertrauliche Gespräch läuft nicht ab" }
+        model.update(\.settings, recompute: false) { $0.coach = coach }
+        await model.setDemoMode(false)
+        talks.prepare(for: model)
+
         guard await begin(model) != nil else { return silent }
         talks.forgetAll()
         await model.eraseAll(); await untilOver()
