@@ -67,8 +67,8 @@ struct ZugangsTresor: TokenStore {
 final class ServerZugang {
     static let shared = ServerZugang()
     /// Ändert sich, was übertragen wird, bekommt der Schlüssel eine neue Nummer, und die App fragt erneut.
-    private static let consentKey = "ki.server.zustimmung.2"
-    private static let olderKeys = ["ki.server.zustimmung.1"]
+    private static let consentKey = "ki.server.zustimmung.3"
+    private static let olderKeys = ["ki.server.zustimmung.1", "ki.server.zustimmung.2"]
 
     /// `nil`, wenn die App ohne Server gebaut ist.
     @ObservationIgnored let session: ServerSession?
@@ -77,6 +77,8 @@ final class ServerZugang {
     private(set) var hasConsent = false
     /// Hat schon einmal zugestimmt, seitdem geht mehr hinaus. Die Zustimmung sagt dann, was neu ist.
     private(set) var hadOlderConsent = false
+    /// Die älteste Zustimmung kannte auch Gedächtnis und Ton noch nicht.
+    private(set) var hadOldestConsent = false
     private(set) var access = ServerSession.Access.none
     private(set) var account: AccountState?
     private(set) var quota: Quota?
@@ -100,6 +102,7 @@ final class ServerZugang {
                                                               mayCopy: { await Abgleich.shared.engine?.allows($0) ?? false }) }
         hasConsent = UserDefaults.standard.bool(forKey: Self.consentKey)
         hadOlderConsent = Self.olderKeys.contains(where: UserDefaults.standard.bool)
+        hadOldestConsent = hadOlderConsent && !UserDefaults.standard.bool(forKey: Self.olderKeys[1])
         #if DEBUG
         if NachgestellterServer.isOn { hasConsent = NachgestellterServer.isSignedIn; hadOlderConsent = Pruefansicht.arguments.contains("-zustimmung-alt") }
         #endif
@@ -125,7 +128,7 @@ final class ServerZugang {
     func setConsent(_ isGiven: Bool) {
         hasConsent = isGiven; hadOlderConsent = false
         // Wer wieder zustimmt, will das Konto behalten, das nach „Nur hier löschen“ noch zu löschen war.
-        if isGiven { Abgleich.shared.engine?.keepAccount() }
+        if isGiven { Abgleich.shared.engine?.keepAccount() } else { Kartenvorrat.shared.clear(keepsCount: true); CheckInMitteilungen.removeAll() }
         #if DEBUG
         if NachgestellterServer.isOn { return }      // Kein Test hinterlässt eine Zustimmung.
         #endif

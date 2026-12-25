@@ -52,7 +52,8 @@ final class Gespraeche {
     }
 
     /// `plan` ohne Vorgabe: Jede Stelle sagt, ob das neue vertraulich bleibt.
-    func startNew(_ plan: ConversationStage.Plan) { leave(); current = CoachGespraech(plan) }
+    func startNew(_ plan: ConversationStage.Plan) { begin(CoachGespraech(plan)) }
+    func begin(_ talk: CoachGespraech) { leave(); current = talk }
 
     func open(_ id: UUID, _ model: AppModel) {
         guard id != current.id else { return seen(model) }

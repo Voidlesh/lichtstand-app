@@ -44,6 +44,8 @@ public struct CardStock: Codable, Sendable, Equatable {
     }
     /// Vor dem Senden: Endet die App mittendrin, zählt es trotzdem.
     public mutating func begin(_ turn: Turn) { used.insert(turn) }
+    /// Die Karten verschwinden, die Zählung bleibt.
+    public mutating func removeCards() { cards = []; made = nil }
     /// Eine leere Antwort lässt stehen, was da ist.
     public mutating func take(_ new: [AssistantCard], at date: Date) { if !new.isEmpty { cards = new; made = date } }
     /// Ging die Anfrage gar nicht hinaus, bleibt der Versuch übrig. Alles andere zählt, auch ein Fehler: Sonst fragte die App immer wieder.

@@ -52,7 +52,7 @@ struct AssistentView: View {
                 .navigationDestination(isPresented: $showsTalks) { GespraecheView { talks.open($0, model); showsTalks = false } }
         }
         .sheet(isPresented: $showsSetup) { ClaudeEinrichtung { talk.allowRetry() } }
-        .onAppear { talks.isVisible = true; talks.hasDraft = !trimmed.isEmpty; talks.prepare(for: model); talks.seen(model); takeBack(); takeQuestion() }
+        .onAppear { talks.isVisible = true; talks.hasDraft = !trimmed.isEmpty; talks.prepare(for: model); talks.seen(model); takeBack(); takeQuestion(); takeOther() }
         .onDisappear { talks.isVisible = false }
         // Läuft ein vertrauliches Gespräch ab, während jemand liest, verschwindet es auch hier.
         .task(id: model.data.talks.nextExpiry) {
@@ -61,6 +61,7 @@ struct AssistentView: View {
             if !Task.isCancelled { talks.prune(model) }
         }
         .onChange(of: router.question) { takeQuestion() }
+        .onChange(of: router.checkIn) { takeOther() }
         .onChange(of: showsSettings) { talks.prepare(for: model); askPending() }
         .onChange(of: talk.returned) { takeBack() }
         .onChange(of: trimmed.isEmpty) { _, isEmpty in talks.hasDraft = !isEmpty; if isEmpty { origin = nil } }
@@ -91,6 +92,12 @@ struct AssistentView: View {
         if router.startsNewTalk { router.startsNewTalk = false; showsSettings = false; showsTalks = false; talks.startNew(.normal) }
         pending = question
         askPending()
+    }
+
+    /// Check-in oder Karte: immer ein eigenes Gespräch. Was im Eingabefeld steht, bleibt dort, und eine laufende Antwort läuft weiter.
+    private func takeOther() {
+        if let target = router.checkIn { router.checkIn = nil; showsSettings = false; showsTalks = false; talks.open(target, model) }
+        if let card = router.card { router.card = nil; talks.begin(CoachGespraech(about: card)); talks.ask(CoachQuestion(about: card), model) }
     }
 
     /// Stellt die mitgebrachte Frage, sobald keine Antwort mehr läuft. Nichts steht davor: Fehlt dem gewählten Sprachmodell noch etwas,
@@ -211,6 +218,7 @@ struct AssistentView: View {
                         }
                         .padding(.horizontal, Theme.Space.xl)
                         Spacer(minLength: 0)
+                        if !isConfidential { OffeneCheckIns { talks.open($0, model) } }
                         AssistentFragen { talks.ask($0, model) }
                         if model.needsHealthAccess {
                             HealthZugriffHinweis(text: "Ohne Apple Health kennt Lichtstand deine Messwerte nicht und kann das meiste nur allgemein beantworten.").padding(.horizontal, Theme.Space.l)

@@ -91,7 +91,7 @@ struct HeuteView: View {
             HealthAccessCard()
             TodayNutrition(report: model.selected?.nutrition)
         } else if let report = model.selected {
-            HinweisStapel(briefings: report.briefings).id(report.day)
+            HinweisStapel(items: Kartenvorrat.shared.items(report.briefings, on: .overview, day: report.day, model)).id(report.day)
             StressAndEnergy(report: report)
             TodayNutrition(report: report.nutrition)
             TodayVitals(vitals: report.vitals)
@@ -133,6 +133,7 @@ struct HeuteView: View {
     private func reload() async {
         await Task {
             await model.refresh()
+            Kartenvorrat.shared.refresh(model, isPulled: true)
             if model.data.settings.weatherEnabled { await WeatherService.shared.refresh() }
         }.value
     }

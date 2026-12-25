@@ -65,6 +65,8 @@ public struct CoachQuestion: Sendable, Equatable {
         OutgoingText(text.hasPrefix(MemoryImport.heading) ? MemoryImport.request + text.dropFirst(MemoryImport.heading.count) : text, isForeign: true)
     }
     public var isForeign: Bool { outgoing?.isForeign ?? false }
+    /// Die Aufgabe eines Check-ins. Darauf trägt auch die App selbst nichts ein.
+    public var isCheckIn: Bool { outgoing?.isCheckIn ?? false }
 
     /// Die Aufgabe eines Check-ins, wie sie sichtbar im Gespräch steht. Nennt sie etwas Geschütztes, bleibt sie hier, auch wenn sie vor
     /// einer strengeren Wortliste entstanden ist.

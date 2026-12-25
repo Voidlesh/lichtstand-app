@@ -22,6 +22,7 @@ struct CoachEinstellungenView: View {
                 quotaSection
             }
             talkSection
+            checkInSection
             if server.isConfigured, server.hasConsent || server.access != .none { connectionSection }
         }
         .unterLeisteAusblenden().lichtForm()
@@ -70,6 +71,27 @@ struct CoachEinstellungenView: View {
             }
         } header: { Text("Gespräche") } footer: { Text("Ein vertrauliches Gespräch schaltest du vor der ersten Frage oben rechts ein. Benutzt du es so lange nicht, wird es gelöscht, spätestens beim nächsten Öffnen der App.") }
         .listRowBackground(Theme.card)
+    }
+
+    // MARK: Check-ins und Karten
+
+    /// Vorhandene Check-ins lassen sich immer ansehen und löschen, auch wenn gerade ein anderer antwortet.
+    @ViewBuilder private var checkInSection: some View {
+        let isClaude = model.coach == .claude
+        if isClaude || !model.data.checkIns.isEmpty {
+            Section {
+                NavigationLink { CheckInsView() } label: { Einstellwert(title: "Check-ins", value: activeCheckIns) }.formularZeile()
+                if isClaude { Toggle("Karten vom Assistenten", isOn: setting(\.assistantCards)).foregroundStyle(Theme.text) }
+            } header: { Text("Regelmäßig") } footer: {
+                if isClaude { Text("Mit Karten schreibt Claude Hinweise für Übersicht und Fitness. Dafür gehen dein heutiger Tag und Mittelwerte der letzten Wochen an Claude, höchstens einmal am Tag von selbst und einmal, wenn du eine der Seiten nach unten ziehst. Das zählt zu deinem Kontingent. Ohne Karten stehen dort die Texte der App.") }
+            }
+            .listRowBackground(Theme.card)
+        }
+    }
+
+    private var activeCheckIns: String {
+        let count = model.data.checkIns.filter { $0.isActive(at: Gespraeche.now) }.count
+        return model.data.checkIns.isEmpty ? "Keine" : "\(count) aktiv"
     }
 
     private var remembered: String {

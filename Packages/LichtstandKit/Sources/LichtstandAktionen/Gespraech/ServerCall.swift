@@ -109,7 +109,8 @@ public struct ServerCall: Sendable, Equatable {
 
     /// Karten für Übersicht und Fitness. Hinaus geht nur, was `CardBrief` kennt.
     static func cards(_ brief: CardBrief) -> ServerCall {
-        ServerCall(.cards, "POST", "/functions/v1/ai", ["kind": "cards", "contract": .number(Double(ActionCatalog.contract)), "messages": [["role": "user", "content": [["type": "text", "text": .string(brief.json.string)]]]]])
+        let text = String(decoding: brief.json.encoded(), as: UTF8.self)
+        return ServerCall(.cards, "POST", "/functions/v1/ai", ["kind": "cards", "contract": .number(Double(ActionCatalog.contract)), "messages": [["role": "user", "content": [["type": "text", "text": .string(text)]]]]])
     }
 }
 

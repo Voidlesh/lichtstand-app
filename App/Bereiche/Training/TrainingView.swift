@@ -17,7 +17,7 @@ struct TrainingView: View {
         @Bindable var flow = flow
         return NavigationStack {
             TrainingSeite { content }
-                .refreshable { await model.refresh() }
+                .refreshable { await model.refresh(); Kartenvorrat.shared.refresh(model, isPulled: true) }
                 .trainingScreen()
                 .shownPage(.training)
                 .navigationBarTitleDisplayMode(.inline)
@@ -61,8 +61,7 @@ struct TrainingView: View {
         .padding(.bottom, Theme.Space.s)
         notes
         FremdeKarten(areas: [.training])
-        let briefings = model.trainingBriefings(on: day)
-        if !briefings.isEmpty { HinweisStapel(briefings: briefings).id(day) }
+        HinweisStapel(items: Kartenvorrat.shared.items(model.trainingBriefings(on: day), on: .fitness, day: day, model)).id(day)
         TrainingPlanAbschnitt(day: day)
         TrainingTag(day: day)
         TrainingRoutinen()
