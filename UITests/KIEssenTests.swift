@@ -190,9 +190,12 @@ final class KIEssenTests: XCTestCase {
     /// Korb, Foto, Tastatur: In jeder Schriftgröße bleiben Feld und 112 frei. Läuft auch auf dem kleinen iPhone.
     func testPlatz() {
         for (name, options) in [("", [String]()), ("gross-", Self.large), ("riesig-", Self.largest)] {
-            let user = open("neueMengen", more: ["-foto-probe", "teller"] + options)
+            let user = open("neueMengen", more: ["-foto-probe", "teller", "-rollzaehler"] + options), start = Date()
             // Ohne Notrufhinweis. Der ginge in großer Schrift dem Korb vor.
-            ask("Ich hatte heute eine Banane und Eier", user); user.expect("3\u{A0}Lebensmittel", timeout: 20); user.settle(); user.photograph(name + "platz-korb", in: self); seeInput(user, name + "Korb")
+            ask("Ich hatte heute eine Banane und Eier", user)
+            // Einmal kam die App hier auf dem kleinen iPhone nie zur Ruhe, 17 Wiederholungen danach schon. Beim nächsten Mal zeigen Zähler und Stichprobe (`uitests.sh`), was lief.
+            guard Date().timeIntervalSince(start) < 60 else { XCTFail(name + "Die App kommt nicht zur Ruhe: \(user.app.descendants(matching: .any)["rollzaehler"].label)"); return }
+            user.expect("3\u{A0}Lebensmittel", timeout: 20); user.settle(); user.photograph(name + "platz-korb", in: self); seeInput(user, name + "Korb")
             let check = user.app.buttons["Prüfen"].firstMatch
             XCTAssertTrue(check.isHittable && check.frame.height >= 43.5, name + "„Prüfen“ ist nicht zu erreichen")
             field(user).tap(); user.settle(); user.photograph(name + "platz-korb-tastatur", in: self); seeInput(user, name + "Korb mit Tastatur")
