@@ -63,6 +63,8 @@ public final class SyncEngine {
     /// Zählt getrennte Verbindungen, gelöschte Bereiche und jedes Erlauben. Eine Liste von vorher gilt danach nicht mehr.
     @ObservationIgnored private var cuts = 0
     @ObservationIgnored private var isApproving = false
+    /// Eine KI wird gerade verbunden. Ihre neue Zustimmung darf kein alter Widerruf treffen.
+    @ObservationIgnored var isConnecting = false
     /// Eine alte Kopie wird gerade von selbst gelöscht. Das träfe auch einen neuen Code und eine neue Verbindung.
     @ObservationIgnored private var isClearing = false
     @ObservationIgnored private var listsWanted = 0
@@ -141,12 +143,14 @@ public final class SyncEngine {
     private func attach() async throws {
         try readRemovals()
         let found = try await session.signIn()
+        // Nie eine eigene KI eingerichtet: Dann gibt es nach dem Ablaufen auch nichts mehr zu prüfen.
+        if let found, found.isExpired, !found.hadCopy, state.signIn == found.id, isUnchecked, removals.order == nil { change { $0 = SyncState(signIn: found.id, connections: []) } }
         // Mit abgelaufener Anmeldung lässt sich der Rest nicht mehr löschen.
         let isLost = found?.isExpired == true && isStopping
         let losesOrder = removals.order.map { $0.signIn != found?.id || isLost } ?? false, losesState = state.signIn.map { $0 != found?.id || isLost } ?? false
         if losesOrder || losesState { leaveBehind(found) }
         // Die Anmeldung gab es schon, der Stand fehlt: Was dort besteht, sagt nur der Server.
-        if state.signIn == nil, let found, !found.isExpired { change { $0 = SyncState(signIn: found.id, mayHoldOldCopy: true) } }
+        if state.signIn == nil, let found, !found.isExpired { change { $0 = SyncState(signIn: found.id, mayHoldOldCopy: true); $0.wasSetUp = found.hadCopy } }
         // Ist sie dazu abgelaufen, sagt es niemand mehr.
         if state.signIn == nil, let found, found.isExpired {
             // Wer nie eine eigene KI eingerichtet hat, bekommt keinen Hinweis: Dort kann nichts liegen.
@@ -158,7 +162,7 @@ public final class SyncEngine {
     /// Kopie und Verbindungen bestehen weiter, sind von hier aber nicht mehr zu erreichen. Das sagt die App, bis der Nutzer es gelesen hat.
     /// `found`: was jetzt im Schlüsselbund liegt. Ist es abgelaufen, gilt der Hinweis dafür schon als gegeben.
     private func leaveBehind(_ found: ServerSession.SignIn?) {
-        let isKnown = state.hasCopy || removals.order?.hasCopy == true, isThere = isKnown || (state.mayHoldOldCopy && !state.hasConsent)
+        let isKnown = state.hasCopy || removals.order?.hasCopy == true, isThere = isKnown || (state.mayHoldOldCopy && !state.hasConsent && state.wasSetUp)
         let until = ([state.lastSent, removals.order?.lastSent].compactMap { $0 }.max() ?? host.now()).addingTimeInterval(SyncText.keepingTime)
         note { $0.giveUp(until: isThere && until > host.now() ? until : nil, isUnsure: !isKnown) }
         restart()
@@ -273,7 +277,7 @@ public final class SyncEngine {
                 var seen: Int
                 repeat {
                     seen = listsWanted
-                    do { try await attach(); try await fetchConnections(); connectionProblem = nil } catch { if let problem = error as? ServerProblem { connectionProblem = problem; if problem.code == .unauthorized { host.signInLost() } } }
+                    do { try await attach(); try await fetchConnections(); connectionProblem = nil } catch { if let problem = error as? ServerProblem { connectionProblem = problem; if problem.code == .unauthorized { try? await attach(); host.signInLost() } } }
                 } while seen != listsWanted
                 listing = nil
             }
@@ -316,13 +320,17 @@ public final class SyncEngine {
     /// Erledigt, was sonst eine neue Verbindung träfe: Dieselbe KI behält ihre Kennung, ein altes Trennen gälte also auch der neuen.
     func finishCuts() async throws {
         var isOpen: Bool { isWithdrawing || isClearing || removals.order?.connections.isEmpty == false }
-        guard isOpen else { return }
+        // Auf einen alten Widerruf wartet es nur: Geht er wieder nicht, hält ihn `delete` zurück, bis die neue Verbindung feststeht.
+        guard isOpen || removals.order?.clients.isEmpty == false else { return }
         await run()
         if isOpen { throw problem ?? ServerProblem(.unavailable) }
     }
 
     /// Das Erlauben selbst. Vorher gesichert: Bleibt die Antwort aus, weiß es auch der nächste Start der App.
     func approve(_ areas: [ShareArea], redirect: String) async throws {
+        // Solange der Löschauftrag nicht gesichert ist, wird auch der Stand nicht gesichert. Dann geht kein Erlauben hinaus.
+        if isUnsaved { saveRemovals() }
+        guard !isUnsaved else { throw ServerProblem(.notSaved) }
         let wasOpen = state.isApprovalOpen
         change { $0.isApprovalOpen = true }
         isApproving = true
@@ -501,7 +509,12 @@ public final class SyncEngine {
             hasWithdrawn = !isWithdrawing
         }
         // Getrennt ist die KI schon. Der Widerruf räumt nur auf und hält deshalb nichts auf.
+        // Dieselbe KI kann inzwischen neu verbunden sein. Dann gälte ein alter Widerruf ihr, und die Liste hebt ihn auf.
+        if state.isApprovalOpen, removals.order?.clients.isEmpty == false {
+            guard (try? await fetchConnections()) != nil, started == round, !state.isApprovalOpen else { return }
+        }
         for client in (removals.order?.clients ?? []).sorted() {
+            guard !isConnecting else { return }
             guard let call = ServerCall.revokeClient(client) else { note { $0.confirm(clients: [client]) }; continue }
             guard let (status, _) = try? await session.authorized(call) else { return }
             guard started == round else { return }

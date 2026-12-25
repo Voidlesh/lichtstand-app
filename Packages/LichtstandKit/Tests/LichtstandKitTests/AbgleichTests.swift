@@ -23,6 +23,7 @@ private final class CopyServer: ServerTransport, TokenStore, @unchecked Sendable
 
     init() { token = ServerToken(["access_token": "a", "refresh_token": "r", "expires_in": 3600], now: Date()); token?.signIn = "konto" }
     func read() throws -> ServerToken? { if isLocked { throw CocoaError(.fileReadNoPermission) }; return lock.withLock { token } }
+    func markSetUp() { lock.withLock { token?.hadCopy = true } }
     /// `hadCopy`: Mit dieser Anmeldung war schon eine eigene KI eingerichtet. `nil` lässt stehen, was die App sich gemerkt hat.
     func expire(hadCopy: Bool? = true) { lock.withLock { token?.isExpired = true; if let hadCopy { token?.hadCopy = hadCopy } } }
     func save(_ token: ServerToken) throws { lock.withLock { self.token = token } }
@@ -469,7 +470,7 @@ private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
         #expect(phone.engine.leftover == nil, "Gelesen ist gelesen")
         // Geprüft war noch nichts, und dann ist die Anmeldung ganz weg.
         let other = Phone(SyncState())
-        other.offline(.connections); await other.engine.run()
+        other.server.markSetUp(); other.offline(.connections); await other.engine.run()
         #expect(other.engine.isUnchecked)
         try other.server.delete(); try other.restart(); await other.engine.run()
         #expect(other.engine.leftover?.isUnsure == true)
@@ -816,6 +817,66 @@ private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
         #expect(other.server.count(.refresh) == 1)
         other.server.expire(hadCopy: nil); other.saved = nil; try other.restart(); await other.engine.run()
         #expect(other.engine.leftover?.isUnsure == true)
+    }
+
+    /// Getrennt, nur der Widerruf danach blieb liegen. Dieselbe KI verbindet sich neu: Er darf ihre neue Zustimmung nicht zurücknehmen.
+    @Test func alterWiderrufTrifftNieDieNeueVerbindung() async throws {
+        func waiting() async throws -> Phone {
+            let phone = Phone()
+            phone.server.connections = [connection(1)]
+            await phone.share([.sleep]); await phone.engine.loadConnections()
+            phone.offline(.revokeClient, 1)
+            phone.engine.disconnect(try #require(phone.engine.state.connections?.first)); await phone.engine.run()
+            #expect(phone.server.connections.isEmpty && phone.server.revoked.isEmpty && phone.savedOrder?.isEmpty == false)
+            return phone
+        }
+        // Mit Netz geht er vor dem neuen Code hinaus.
+        let phone = try await waiting(), flow = PairingFlow(engine: phone.engine, page: "seite.invalid")
+        await flow.requestCode()
+        #expect(phone.server.kinds.last == .newPairing && phone.server.revoked == [id(5)])
+        // Geht er weiter nicht, hält das niemanden auf. Er ruht, bis die Verbindung feststeht, und fällt dann weg.
+        for isLost in [false, true] {
+            let phone = try await waiting(), engine = phone.engine!
+            phone.offline(.revokeClient, 2)
+            let flow = PairingFlow(engine: engine, page: "seite.invalid")
+            await flow.requestCode(); phone.server.pairing = claimed; await flow.poll()
+            #expect(flow.phase == .asking(AIService(claimed)))
+            phone.server.before[.approvePairing] = { await engine.run() }
+            if isLost { phone.server.lostReplies[.approvePairing] = 1 }
+            await flow.approve(number: 42, areas: [.sleep])
+            #expect(flow.isUnclear == isLost)
+            await engine.run(); await flow.poll(); await engine.run()
+            #expect(flow.phase == .connected(AIService(claimed)) && phone.server.connections.count == 1)
+            #expect(phone.server.revoked.isEmpty && phone.savedOrder?.isEmpty == true, "Verloren: \(isLost)")
+        }
+    }
+
+    /// Lässt sich das offene Erlauben nicht sichern, geht es nicht hinaus: Nach einem Neustart wüsste niemand davon.
+    @Test func erlaubenOhneSpeicherplatz() async throws {
+        let phone = Phone(), flow = await asking(phone)
+        phone.failsToSaveOrder = true; phone.offline(.deleteArea)
+        phone.engine.stopSharing(.load); await phone.engine.run()
+        await flow.approve(number: 42, areas: [.sleep])
+        #expect(flow.problem?.code == .notSaved && !flow.isUnclear && phone.server.count(.approvePairing) == 0)
+        phone.failsToSaveOrder = false
+        await flow.approve(number: 42, areas: [.sleep])
+        #expect(flow.phase == .connected(AIService(claimed)) && phone.server.count(.approvePairing) == 1)
+    }
+
+    /// Nur den Assistenten benutzt, und erst der Server sagt, dass die Anmeldung nicht mehr gilt: Auch dann warnt niemand vor einer Kopie.
+    @Test func ablaufenFaelltErstJetztAuf() async throws {
+        let phone = Phone(SyncState())
+        phone.server.refusals[.connections] = [(401, "unauthorized")]; phone.server.isRefreshRefused = true
+        await phone.engine.run()
+        #expect(phone.engine.leftover == nil && !phone.engine.isUnchecked && !phone.engine.hasSomething)
+        try await phone.signUp()
+        #expect(phone.engine.leftover == nil)
+        // Oder der Assistent bekommt einen neuen Zugang, bevor hier jemand nachgesehen hat.
+        let other = Phone(SyncState())
+        other.offline(.connections, 1); await other.engine.run()
+        #expect(other.engine.isUnchecked)
+        try await other.signUp()
+        #expect(other.engine.leftover == nil)
     }
 
     @Test func ablehnungenGebenNichtsFrei() async throws {

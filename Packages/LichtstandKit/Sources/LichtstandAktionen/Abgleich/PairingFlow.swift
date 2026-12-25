@@ -69,6 +69,7 @@ public final class PairingFlow {
         round += 1; phase = next; problem = nil
         hasSentNumber = false; authorization = nil; redirect = nil
         isUnclear = false; known = [:]; sentAreas = []
+        engine.isConnecting = false
     }
 
     public func text(of ending: Ending) -> String {
@@ -163,6 +164,12 @@ public final class PairingFlow {
         let started = round
         phase = .approving(who); problem = nil
         do {
+            // Vor der Zustimmung bei der Anmeldung, denn ein alter Widerruf nähme sie zurück.
+            if redirect == nil {
+                try await engine.finishCuts()
+                guard started == round else { return }
+                engine.isConnecting = true
+            }
             if authorization == nil {
                 let isSecond = hasSentNumber
                 hasSentNumber = true
@@ -183,7 +190,6 @@ public final class PairingFlow {
             }
             guard let redirect else { throw ServerProblem(.unavailable) }
             if !isUnclear {
-                try await engine.finishCuts()
                 let before = try await engine.knownConnections()
                 guard started == round else { return }
                 known = before; sentAreas = areas
