@@ -509,6 +509,13 @@ import Testing
         }
     }
 
+    @Test func nachweisLaborwerte() {
+        for marker in LabCatalog.all { #expect(QuestionTopic.priority("Mein \(marker.name) liegt bei 45", calendarOn: false) != nil, "Liste: \(marker.name)") }
+        for text in ["Mein Cholesterin ist 240, was kann ich essen?", "Mein Kalium liegt bei 5,6, darf ich Bananen essen?"] { #expect(QuestionTopic.priority(text, calendarOn: false) == .report, "frei: \(text)") }
+        for text in ["Cholesterin bei mir 240", "Eisen seit Montag 45", "Chol 240"] { #expect(QuestionTopic.mealPriority(text, calendarOn: false) == .report, "Essen: \(text)") }
+        for text in ["2 Zink-Tabletten", "Haferflocken mit Eisen und Blütenhonig"] { #expect(QuestionTopic.mealPriority(text, calendarOn: false) == nil, "Fehlalarm: \(text)") }
+    }
+
     /// Wechselt die Person das Gespräch, geht nie ein Foto mit und aus einem vertraulichen nichts. Setzt die App es fort, geht das Feld mit.
     @Test func wasInsAndereGespraechMitgeht() {
         for isConfidential in [false, true] {
