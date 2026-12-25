@@ -75,10 +75,12 @@ final class KIServerTests: XCTestCase {
         var user = open("coach", "text")
         // Das Kontingent kommt nach und schiebt den Knopf nach unten.
         user.expect("dieser Woche genutzt"); user.settle()
+        // Der Abschnitt liegt unter dem Rand. Ohne Rollen wäre auch der Nachweis danach nichts wert.
+        XCTAssertTrue(user.scroll(to: user.element("Verbindung zu Claude")), "Der Abschnitt fehlt")
         user.tap("Verbindung zum Server löschen"); user.app.buttons["Löschen"].firstMatch.tap(); user.settle()
         XCTAssertFalse(user.element("Verbindung zu Claude").exists, "Die Verbindung steht noch da")
         user = open("coach", "loeschenOffline")
-        user.expect("Verbindung zu Claude"); user.settle()
+        user.expect("dieser Woche genutzt"); user.settle()
         user.tap("Verbindung zum Server löschen"); user.app.buttons["Löschen"].firstMatch.tap()
         user.expect("Die Verbindung besteht noch"); user.settle()
         user.photograph("coach-loeschen-offline", pages: 2, in: self)
@@ -638,8 +640,8 @@ final class KIServerTests: XCTestCase {
         let bar = given ?? user.app.navigationBars.firstMatch.frame, screen = user.app.frame
         guard let picture = user.app.screenshot().image.cgImage, bar.height > 20 else { XCTFail("\(place): Kein Bild der Kopfleiste", file: file, line: line); return }
         let scale = CGFloat(picture.width) / screen.width
-        // Rechts und links davon liegen die Knöpfe, ganz unten beginnt der Übergang.
-        let area = CGRect(x: screen.width * 0.26, y: bar.minY, width: screen.width * 0.36, height: bar.height - 13).applying(CGAffineTransform(scaleX: scale, y: scale)).integral
+        // Links stehen zwei Knöpfe, rechts zwei, ganz unten beginnt der Übergang.
+        let area = CGRect(x: screen.width * 0.32, y: bar.minY, width: screen.width * 0.30, height: bar.height - 13).applying(CGAffineTransform(scaleX: scale, y: scale)).integral
         guard let part = picture.cropping(to: area) else { XCTFail("\(place): Kein Ausschnitt der Kopfleiste", file: file, line: line); return }
         var bytes = [UInt8](repeating: 0, count: part.width * part.height * 4)
         let isDrawn = bytes.withUnsafeMutableBytes { buffer in

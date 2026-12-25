@@ -48,7 +48,6 @@
       "wrist_temp_c" : 35.53
     }
   ],
-  "guide" : "Fehlende Werte wurden nicht gemessen, sie sind nicht 0. Einheiten stehen im Feldnamen. Heute ist noch nicht vollständig. usual ist der persönliche übliche Bereich. Keine Diagnose daraus ableiten.",
   "is_demo" : false,
   "overview" : {
     "body_fat_pct" : 13.8,
@@ -73,6 +72,6 @@
     "weight_kg" : 74.3,
     "wrist_temp_c" : 35.53
   },
-  "schema" : 1,
+  "schema" : 2,
   "today" : "2026-06-17"
 }

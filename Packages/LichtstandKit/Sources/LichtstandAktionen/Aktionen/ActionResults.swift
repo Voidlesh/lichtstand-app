@@ -35,16 +35,14 @@ enum ActionResults {
             let mean = ActionSchema.object([Field("tag_id", .id(.tag)), Field("days", count), Field("mean", .number(min: nil, max: nil))])
             return period([list("tags", Tables.tag), list("insights", Tables.insight), Field("not_shared", count), list("entries", Tables.entry, isRequired: false),
                            weeks([Field("tags", .list(mean, min: 0, max: nil))])])
-        case "log_drink", "set_journal_entry": return .object([summary, change])
-        case "log_workout": return .object([summary, change, Field("hint", .text(max: longestSummary), isRequired: false, note: "zur selben Zeit gab es schon ein Training")])
+        case "log_drink", "set_journal_entry", "forget", "undo_change": return either([])
+        case "log_workout": return either([Field("hint", .text(max: longestSummary), isRequired: false, note: "zur selben Zeit gab es schon ein Training")])
         case "log_meal": return waiting([Field("kcal", count)])
         case "create_plan": return waiting([Field("plan_id", .id(.object))])
         case "change_plan": return waiting([Field("changes", .list(.text(max: longestSummary), min: 1, max: PlanLimits.unitsPerCall))])
         case "set_plan_status": return waiting([])
         case "save_routine": return either([Field("routine_id", .id(.object))])
-        case "undo_change": return either([])
         case "remember": return memory
-        case "forget": return .object([summary, change])
         case "show_chart":
             return .object([Field("metric", .choice(ChartMetric.allCases.map(\.rawValue))), Field("from", .date), Field("to", .date),
                             Field("days", .integer(min: ChartMetric.fewestDays, max: nil), note: "Tage mit Wert. Die Person sieht das Diagramm schon")])
@@ -112,12 +110,13 @@ enum ActionResults {
 
     // MARK: Ändern
 
-    private static let summary = Field("summary", .text(max: longestSummary), note: "ist ausgeführt")
-    private static let change = Field("change_id", .id(.object), note: "für undo_change")
+    private static let summary = Field("summary", .text(max: longestSummary)), change = Field("change_id", .id(.object))
     private static let state = Field("state", .choice(["shown_to_user"]), note: "wartet auf die Zustimmung der Person, noch ist nichts geändert")
     private static func waiting(_ extra: [Field]) -> ActionSchema { .object([state] + extra) }
-    /// Je nach Fall ausgeführt oder wartend.
+    /// Je nach Fall ausgeführt oder wartend, nie beides.
     private static func either(_ extra: [Field]) -> ActionSchema {
-        .object([summary, change, state].map { Field($0.name, $0.schema, isRequired: false, note: $0.note) } + extra)
+        .object([Field("summary", summary.schema, isRequired: false, note: "ist ausgeführt. Fehlt, solange es nur vorgeschlagen ist"),
+                 Field("change_id", change.schema, isRequired: false, note: "für undo_change, nur wenn es ausgeführt ist"),
+                 Field("state", state.schema, isRequired: false, note: "nur vorgeschlagen: wartet auf die Zustimmung der Person, noch ist nichts geändert. Dann fehlen summary und change_id")] + extra)
     }
 }

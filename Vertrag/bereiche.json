@@ -21,12 +21,11 @@
         "confidence_pct" : {
           "type" : "integer"
         },
-        "guide" : {
-          "maxLength" : 600,
-          "minLength" : 1,
-          "type" : "string"
-        },
         "is_demo" : {
+          "type" : "boolean"
+        },
+        "is_shortened" : {
+          "description" : "true: Gekürzt, weil es sonst zu viel wäre. Ältere Einträge und Mahlzeiten oder die Kraftwerte können fehlen, obwohl es sie gibt",
           "type" : "boolean"
         },
         "markers" : {
@@ -35,8 +34,20 @@
             "additionalProperties" : false,
             "properties" : {
               "name" : {
-                "maxLength" : 80,
-                "minLength" : 1,
+                "enum" : [
+                  "Schlafdauer",
+                  "Schlafregelmäßigkeit",
+                  "Schritte",
+                  "Moderate Bewegung",
+                  "Intensive Bewegung",
+                  "Krafttraining",
+                  "VO₂max",
+                  "Ruhepuls",
+                  "Körperfett",
+                  "Magermasse",
+                  "Alkohol",
+                  "Rauchen"
+                ],
                 "type" : "string"
               },
               "target" : {
@@ -81,8 +92,8 @@
           "type" : "object"
         },
         "schema" : {
-          "maximum" : 1,
-          "minimum" : 1,
+          "maximum" : 2,
+          "minimum" : 2,
           "type" : "integer"
         },
         "today" : {
@@ -97,7 +108,6 @@
         "schema",
         "as_of",
         "is_demo",
-        "guide",
         "today",
         "overview"
       ],
@@ -135,11 +145,6 @@
             "type" : "object"
           },
           "type" : "array"
-        },
-        "guide" : {
-          "maxLength" : 600,
-          "minLength" : 1,
-          "type" : "string"
         },
         "insights" : {
           "items" : {
@@ -184,6 +189,10 @@
         "is_demo" : {
           "type" : "boolean"
         },
+        "is_shortened" : {
+          "description" : "true: Gekürzt, weil es sonst zu viel wäre. Ältere Einträge und Mahlzeiten oder die Kraftwerte können fehlen, obwohl es sie gibt",
+          "type" : "boolean"
+        },
         "not_shared" : {
           "minimum" : 0,
           "type" : "integer"
@@ -224,8 +233,8 @@
           "type" : "object"
         },
         "schema" : {
-          "maximum" : 1,
-          "minimum" : 1,
+          "maximum" : 2,
+          "minimum" : 2,
           "type" : "integer"
         },
         "tags" : {
@@ -274,7 +283,6 @@
         "schema",
         "as_of",
         "is_demo",
-        "guide",
         "today",
         "overview",
         "tags",
@@ -349,12 +357,11 @@
           },
           "type" : "array"
         },
-        "guide" : {
-          "maxLength" : 600,
-          "minLength" : 1,
-          "type" : "string"
-        },
         "is_demo" : {
+          "type" : "boolean"
+        },
+        "is_shortened" : {
+          "description" : "true: Gekürzt, weil es sonst zu viel wäre. Ältere Einträge und Mahlzeiten oder die Kraftwerte können fehlen, obwohl es sie gibt",
           "type" : "boolean"
         },
         "overview" : {
@@ -412,8 +419,8 @@
           "type" : "object"
         },
         "schema" : {
-          "maximum" : 1,
-          "minimum" : 1,
+          "maximum" : 2,
+          "minimum" : 2,
           "type" : "integer"
         },
         "today" : {
@@ -425,7 +432,6 @@
         "schema",
         "as_of",
         "is_demo",
-        "guide",
         "today",
         "overview",
         "days"
@@ -550,12 +556,11 @@
           },
           "type" : "array"
         },
-        "guide" : {
-          "maxLength" : 600,
-          "minLength" : 1,
-          "type" : "string"
-        },
         "is_demo" : {
+          "type" : "boolean"
+        },
+        "is_shortened" : {
+          "description" : "true: Gekürzt, weil es sonst zu viel wäre. Ältere Einträge und Mahlzeiten oder die Kraftwerte können fehlen, obwohl es sie gibt",
           "type" : "boolean"
         },
         "overview" : {
@@ -624,8 +629,8 @@
           "type" : "object"
         },
         "schema" : {
-          "maximum" : 1,
-          "minimum" : 1,
+          "maximum" : 2,
+          "minimum" : 2,
           "type" : "integer"
         },
         "today" : {
@@ -637,7 +642,6 @@
         "schema",
         "as_of",
         "is_demo",
-        "guide",
         "today",
         "overview",
         "days"
@@ -670,8 +674,15 @@
                   "additionalProperties" : false,
                   "properties" : {
                     "name" : {
-                      "maxLength" : 80,
-                      "minLength" : 1,
+                      "enum" : [
+                        "Variabilität (HRV)",
+                        "Puls im Schlaf",
+                        "Ruhepuls",
+                        "Schlaf",
+                        "Atemfrequenz",
+                        "Handgelenktemperatur",
+                        "Sauerstoffsättigung"
+                      ],
                       "type" : "string"
                     },
                     "points" : {
@@ -701,12 +712,11 @@
           },
           "type" : "array"
         },
-        "guide" : {
-          "maxLength" : 600,
-          "minLength" : 1,
-          "type" : "string"
-        },
         "is_demo" : {
+          "type" : "boolean"
+        },
+        "is_shortened" : {
+          "description" : "true: Gekürzt, weil es sonst zu viel wäre. Ältere Einträge und Mahlzeiten oder die Kraftwerte können fehlen, obwohl es sie gibt",
           "type" : "boolean"
         },
         "overview" : {
@@ -726,8 +736,15 @@
                 "additionalProperties" : false,
                 "properties" : {
                   "name" : {
-                    "maxLength" : 80,
-                    "minLength" : 1,
+                    "enum" : [
+                      "Variabilität (HRV)",
+                      "Puls im Schlaf",
+                      "Ruhepuls",
+                      "Schlaf",
+                      "Atemfrequenz",
+                      "Handgelenktemperatur",
+                      "Sauerstoffsättigung"
+                    ],
                     "type" : "string"
                   },
                   "points" : {
@@ -756,8 +773,8 @@
           "type" : "object"
         },
         "schema" : {
-          "maximum" : 1,
-          "minimum" : 1,
+          "maximum" : 2,
+          "minimum" : 2,
           "type" : "integer"
         },
         "today" : {
@@ -769,7 +786,6 @@
         "schema",
         "as_of",
         "is_demo",
-        "guide",
         "today",
         "overview",
         "days"
@@ -847,12 +863,11 @@
           },
           "type" : "array"
         },
-        "guide" : {
-          "maxLength" : 600,
-          "minLength" : 1,
-          "type" : "string"
-        },
         "is_demo" : {
+          "type" : "boolean"
+        },
+        "is_shortened" : {
+          "description" : "true: Gekürzt, weil es sonst zu viel wäre. Ältere Einträge und Mahlzeiten oder die Kraftwerte können fehlen, obwohl es sie gibt",
           "type" : "boolean"
         },
         "overview" : {
@@ -916,8 +931,8 @@
           "type" : "object"
         },
         "schema" : {
-          "maximum" : 1,
-          "minimum" : 1,
+          "maximum" : 2,
+          "minimum" : 2,
           "type" : "integer"
         },
         "today" : {
@@ -929,7 +944,6 @@
         "schema",
         "as_of",
         "is_demo",
-        "guide",
         "today",
         "overview",
         "days"
@@ -985,12 +999,11 @@
           },
           "type" : "array"
         },
-        "guide" : {
-          "maxLength" : 600,
-          "minLength" : 1,
-          "type" : "string"
-        },
         "is_demo" : {
+          "type" : "boolean"
+        },
+        "is_shortened" : {
+          "description" : "true: Gekürzt, weil es sonst zu viel wäre. Ältere Einträge und Mahlzeiten oder die Kraftwerte können fehlen, obwohl es sie gibt",
           "type" : "boolean"
         },
         "overview" : {
@@ -1032,8 +1045,8 @@
           "type" : "object"
         },
         "schema" : {
-          "maximum" : 1,
-          "minimum" : 1,
+          "maximum" : 2,
+          "minimum" : 2,
           "type" : "integer"
         },
         "today" : {
@@ -1045,7 +1058,6 @@
         "schema",
         "as_of",
         "is_demo",
-        "guide",
         "today",
         "overview",
         "days"
@@ -1060,12 +1072,11 @@
           "minLength" : 1,
           "type" : "string"
         },
-        "guide" : {
-          "maxLength" : 600,
-          "minLength" : 1,
-          "type" : "string"
-        },
         "is_demo" : {
+          "type" : "boolean"
+        },
+        "is_shortened" : {
+          "description" : "true: Gekürzt, weil es sonst zu viel wäre. Ältere Einträge und Mahlzeiten oder die Kraftwerte können fehlen, obwohl es sie gibt",
           "type" : "boolean"
         },
         "overview" : {
@@ -1077,9 +1088,14 @@
               "type" : "string"
             },
             "phase" : {
-              "description" : "building, maintaining, peaking, recovering, overreaching oder detraining",
-              "maxLength" : 80,
-              "minLength" : 1,
+              "enum" : [
+                "building",
+                "maintaining",
+                "peaking",
+                "recovering",
+                "overreaching",
+                "detraining"
+              ],
               "type" : "string"
             },
             "units" : {
@@ -1421,8 +1437,8 @@
           "type" : "array"
         },
         "schema" : {
-          "maximum" : 1,
-          "minimum" : 1,
+          "maximum" : 2,
+          "minimum" : 2,
           "type" : "integer"
         },
         "strength" : {
@@ -1614,7 +1630,6 @@
         "schema",
         "as_of",
         "is_demo",
-        "guide",
         "today",
         "overview",
         "workouts",
@@ -1723,12 +1738,11 @@
           },
           "type" : "array"
         },
-        "guide" : {
-          "maxLength" : 600,
-          "minLength" : 1,
-          "type" : "string"
-        },
         "is_demo" : {
+          "type" : "boolean"
+        },
+        "is_shortened" : {
+          "description" : "true: Gekürzt, weil es sonst zu viel wäre. Ältere Einträge und Mahlzeiten oder die Kraftwerte können fehlen, obwohl es sie gibt",
           "type" : "boolean"
         },
         "overview" : {
@@ -1821,8 +1835,8 @@
           "type" : "object"
         },
         "schema" : {
-          "maximum" : 1,
-          "minimum" : 1,
+          "maximum" : 2,
+          "minimum" : 2,
           "type" : "integer"
         },
         "today" : {
@@ -1834,7 +1848,6 @@
         "schema",
         "as_of",
         "is_demo",
-        "guide",
         "today",
         "overview",
         "days"
@@ -1843,5 +1856,5 @@
     }
   },
   "maximum_bytes" : 262144,
-  "schema" : 1
+  "schema" : 2
 }

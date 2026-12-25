@@ -1,8 +1,9 @@
 import SwiftUI
 
 extension View {
-    /// Schaltet die Silbentrennung ab, einmal an der Wurzel für die ganze App. SwiftUI misst deutschen Text sonst mit Trennung
-    /// („einge-/schlafen“), zeichnet ihn aber ohne. Dann fehlt manchmal eine Zeile, und der Text endet mit „…“.
+    /// Schaltet die Silbentrennung beim Ausmessen ab, an der Wurzel und über `umbruchwache()` auf jeder Seite mit viel Text. SwiftUI misst
+    /// deutschen Text sonst mit Trennung („einge-/schlafen“). Dann fehlt manchmal eine Zeile, und der Text endet mit „…“.
+    /// Gezeichnet wird trotzdem mit Trennung, das ändert nur `Text.ganz`.
     func ohneSilbentrennung() -> some View {
         #if DEBUG
         typesettingLanguage(Umbruchwache.language, isEnabled: !Pruefansicht.keepsHyphens)
@@ -11,14 +12,20 @@ extension View {
         #endif
     }
 
-    /// Meldet im Bedientest (`-umbruch`), wenn auf dieser Seite wieder mit Silbentrennung gemessen wird. `Bediener.photograph` schlägt dann fehl.
+    /// Schaltet die Silbentrennung hier noch einmal ab und meldet im Bedientest (`-umbruch`), wenn auf dieser Seite wieder mit Silbentrennung gemessen wird. `Bediener.photograph` schlägt dann fehl.
     @ViewBuilder func umbruchwache() -> some View {
         #if DEBUG
-        if Pruefansicht.watchesText { overlay(alignment: .topLeading) { Umbruchwache.Probe() } } else { self }
+        if Pruefansicht.watchesText { overlay(alignment: .topLeading) { Umbruchwache.Probe() }.ohneSilbentrennung() } else { ohneSilbentrennung() }
         #else
-        self
+        ohneSilbentrennung()
         #endif
     }
+}
+
+extension Text {
+    /// Text ohne Silbentrennung, gemessen und gezeichnet. Die Einstellung der umgebenden Ansicht gilt nur fürs Messen: Mit ihr allein stand
+    /// „Herz-/frequenz“ da, oder ein Satz endete mit „Kalor…“, obwohl er passt.
+    static func ganz(_ text: String) -> Text { Text(text).typesettingLanguage(Umbruchwache.language) }
 }
 
 enum Umbruchwache {

@@ -16,7 +16,10 @@ final class AppModel {
     /// Apple Health wurde noch nie um Zugriff gebeten. Eigene Einträge funktionieren trotzdem. In den Beispieldaten immer `false`.
     private(set) var needsHealthAccess = false
     /// Letzter Fehler beim Speichern oder Schreiben nach Apple Health; die Oberfläche zeigt ihn als Hinweis.
-    var notice: String?
+    var notice: String? { didSet { noticeTitle = nil } }
+    /// Überschrift über genau diesem `notice`, sonst „Hinweis“. Nur `tell` setzt sie, jeder weitere Hinweis beginnt ohne.
+    private(set) var noticeTitle: String?
+    func tell(_ text: String, title: String) { notice = text; noticeTitle = title }
     /// Eine Antwort des Assistenten ist da, und niemand hat sie gesehen. Eigener Hinweis mit einem Knopf dorthin.
     var finishedAnswer: FinishedAnswer?
 
@@ -147,7 +150,7 @@ final class AppModel {
     /// Beispieldaten gehen nie an den Server.
     var isServerBlocked: Bool {
         #if DEBUG
-        if NachgestellterServer.isOn { return false }
+        if NachgestellterServer.isOn { return NachgestellterServer.isDemo }
         #endif
         return data.settings.demoMode
     }
@@ -161,6 +164,7 @@ final class AppModel {
         // Gesperrte Dateien heißt meist auch gesperrter Schlüsselbund. Dann entscheidet der nächste Start.
         guard isLoaded else { return }
         await ServerZugang.shared.connect { [weak self] in self?.isServerBlocked ?? true }
+        Abgleich.shared.connect(self)
         #if DEBUG
         // Die Einstellung eines früheren Tests bleibt auf dem Simulator liegen.
         if NachgestellterServer.isOn { userData.change(\.settings) { $0.coach = NachgestellterServer.isSignedIn || NachgestellterServer.isMoved ? .claude : .rules } }
@@ -330,6 +334,7 @@ final class AppModel {
         let routines = data.routines.map { StrengthMath.filled($0, from: done.input.strength) }
         SnapshotPublisher.publish(snapshot, from: loaded, routines: routines, exercises: exercises,
                                   maxHeartRate: HeartZones.maxHeartRate(profile: done.input.profile, workouts: allWorkouts, on: done.now))
+        Abgleich.shared.changed()
     }
 
     /// Wartet, bis geladen ist und alles Eingetragene in den Berichten steckt. Ohne diesen Beleg liest der Assistent keine Werte.
@@ -369,6 +374,7 @@ final class AppModel {
 
     func save() {
         saveNumber += 1
+        Abgleich.shared.changed()      // Pläne und Freigaben im Journal ändern sich, ohne dass neu gerechnet wird.
         let copy = userData, number = saveNumber
         Task {
             do { try await store.save(copy, number: number) } catch { notice = "Sichern fehlgeschlagen: \(error.localizedDescription)" }

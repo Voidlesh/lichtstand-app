@@ -61,6 +61,7 @@ struct PlanVorschlag: View {
     private func title(_ review: PlanReview?, _ preview: Result<ActionOutcome, ActionFailure>) -> String {
         if let review { return "Plan „\(review.before.name)“ ändern" }
         if record.actionID == "remember" { return "Soll ich mir das merken?" }
+        if record.actionID == "forget" { return "Soll ich das vergessen?" }
         return (try? preview.get())?.proposal ?? record.summary
     }
 
@@ -175,14 +176,24 @@ struct Vorschlagsinhalt: View {
             case .plan(let before?, let after?) where before.status == .active && after.status == .paused && edits.count > 1:
                 Text("„\(before.name)“ pausiert dann.").font(.subheadline).foregroundStyle(Theme.textSoft)
             case .routine(_, let routine?): Routineninhalt(routine: routine)
+            case .drink(let value, isAdded: true): when(DayKey(value.date), value.date)
+            case .workout(nil, let workout?): when(DayKey(workout.start), workout.start)
+            case .journal(let day, _, let before, _):
+                when(day, nil)
+                if before != nil { Text("Dafür gibt es schon eine Antwort. Sie wird dabei ersetzt oder geleert.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+            case .memory(let before?, nil): Text(before.text).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
             default: EmptyView()
             }
         }
         let meals = edits.compactMap { edit -> MealEntry? in if case .meal(nil, let meal) = edit { meal } else { nil } }
         if let first = meals.first {
-            Label("Eintrag für \(TagebuchDatum.inSentence(DayKey(first.date), today: model.day)), \(Format.time(first.date)) Uhr", systemImage: "calendar").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
+            when(DayKey(first.date), first.date)
             Mahlzeitinhalt(meals: meals)
         }
+    }
+
+    private func when(_ day: DayKey, _ time: Date?) -> some View {
+        Label("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))\(time.map { ", \(Format.time($0))\u{A0}Uhr" } ?? "")", systemImage: "calendar").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
     }
 }
 

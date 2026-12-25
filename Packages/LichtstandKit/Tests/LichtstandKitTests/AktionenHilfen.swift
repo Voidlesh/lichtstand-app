@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 @testable import LichtstandAktionen
 @testable import LichtstandKit
 
@@ -26,6 +27,9 @@ struct World: Sendable {
         own.wakeAlarm = own.wakeAlarm.armed(at: now, calendar: berlin)
     }
 
+    /// Kommen Blutdruck, Blutzucker und Laborwert dort an, wo gerechnet und exportiert wird? Sonst wäre eine Probe blind.
+    func carriesMarks(on day: DayKey) -> Bool { records[day]?.carriesMarks(until: now) == true && own.labResults.contains { $0.value == CanaryValue.lab.value } }
+
     var read: ReadContext {
         ReadContext(own, Settled(), records: records, output: output, completed: Set(own.plans.flatMap { Array($0.doneUnits) }), now: now, calendar: berlin, isDemo: false)
     }
@@ -34,6 +38,12 @@ struct World: Sendable {
     }
     func get(_ id: String, _ arguments: JSONValue = [:], _ channel: ActionSpec.Channel = .assistant) -> JSONValue {
         switch ActionReader.run(id, arguments, channel: channel, in: read) { case .success(let value): value; case .failure(let failure): .string("Fehler: \(failure)") }
+    }
+}
+
+extension AreaExport {
+    static func data(_ area: ShareArea, in context: ReadContext) -> JSONValue {
+        do { return try content(area, in: context) } catch { Issue.record("Export \(area): \(error)"); return [:] }
     }
 }
 

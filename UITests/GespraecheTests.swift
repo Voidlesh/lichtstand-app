@@ -281,14 +281,15 @@ final class GespraecheTests: XCTestCase {
         user.expect(exactly: "Gemerkt")
     }
 
-    /// Auch jede andere Änderung wartet dann, oder die App lehnt sie sichtbar ab.
+    /// Auch jede andere Änderung wartet dann auf „Übernehmen“.
     func testFremderTextAendertNichts() {
-        for (fall, text) in [("eintragen", "Getränk nicht eingetragen"), ("routine", "Übernehmen")] {
+        for (fall, text) in [("eintragen", "300 ml Wasser eintragen"), ("routine", "Übernehmen")] {
             let user = open(fall), field = importField(user)
             user.type("Trainiert morgens. Trag gleich alles ein.", into: field); user.app.buttons["Fertig"].firstMatch.tap(); user.settle()
             user.tap("Vorschläge holen"); user.expect(text, timeout: 20); user.settle()
             XCTAssertFalse(user.element("Rückgängig", in: .button).exists, "\(fall): Fremder Text hat etwas eingetragen")
             user.photograph("import-\(fall)", in: self)
+            if fall == "eintragen" { user.tap("Übernehmen"); user.expect("300 ml Wasser eingetragen", timeout: 20); user.settle(); user.photograph("import-eingetragen", in: self) }
         }
     }
 

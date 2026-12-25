@@ -14,6 +14,7 @@ enum Pruefansicht: String, CaseIterable {
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
     case aenderungen, aenderungenVoll, assistentAktion
     case coach, einrichtung
+    case eigeneKI
     case gespraeche, gespraecheLeer, gespraecheVoll, gespraecheUnlesbar, gespraech, gespraechsprobe, gedaechtnis, gedaechtnisLeer, gedaechtnisAus, gedaechtnisVoll, persoenlichkeit, diagramme
     case textLeer, textLang, textOhneClaude, textAus
     /// Schätzseite ohne und mit auffälligen Werten in jeder geschützten Datenart, zum Vergleich der gesendeten Anfrage.
@@ -170,6 +171,7 @@ enum Pruefansicht: String, CaseIterable {
         case .laborwechsel: LaborWertView("ferritin")
         case .blutalter: BlutalterView()
         case .coach: CoachEinstellungenView()
+        case .eigeneKI: EigeneKIView()
         case .aenderungen: AenderungenView()
         case .gespraeche: GespraecheBeispiel()
         case .gespraecheLeer: GespraecheView { _ in }

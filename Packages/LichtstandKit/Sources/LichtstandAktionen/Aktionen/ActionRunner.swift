@@ -55,7 +55,7 @@ public final class ActionRunner {
     // MARK: Aufrufen
 
     /// `callID`: Kennung des Aufrufs. Kommt derselbe Aufruf noch einmal, läuft er nicht erneut, sondern liefert den Stand von damals.
-    /// `asksFirst`: Auch ein einzelner Eintrag fürs Gedächtnis wartet auf den Nutzer.
+    /// `asksFirst`: Auch was sonst gleich geschieht, wartet auf den Nutzer.
     public func run(_ id: String, _ arguments: JSONValue, from source: ChangeRecord.Source, callID: UUID = UUID(), asksFirst: Bool = false) async -> Answer {
         await inOrder { [self] in
             if let earlier = change(callID) { return repeated(earlier, id, source) }

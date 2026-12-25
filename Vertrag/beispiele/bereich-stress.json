@@ -22,7 +22,6 @@
       "stress_high" : 74
     }
   ],
-  "guide" : "Fehlende Werte wurden nicht gemessen, sie sind nicht 0. Einheiten stehen im Feldnamen. Heute ist noch nicht vollständig. stress 0 bis 100, niedriger ist ruhiger. energy 0 bis 100, höher ist besser.",
   "is_demo" : false,
   "overview" : {
     "date" : "2026-06-17",
@@ -34,6 +33,6 @@
     "stress_avg" : 34,
     "stress_high" : 74
   },
-  "schema" : 1,
+  "schema" : 2,
   "today" : "2026-06-17"
 }

@@ -57,6 +57,8 @@ public struct ReadContext: Sendable {
     public let now: Date, calendar: Calendar, isDemo: Bool
     /// Bereiche, die der Kanal sehen darf.
     public var shared: Set<ShareArea> = Set(ShareArea.allCases)
+    /// Wann Apple Health zuletzt gelesen wurde. Die Kopie darf nicht frischer aussehen als ihre Werte.
+    public var valuesFrom: Date?
     var days: [DayKey: ShareableDay] = [:]
     var bodyAge: ShareableBodyAge?
     var phase: String?

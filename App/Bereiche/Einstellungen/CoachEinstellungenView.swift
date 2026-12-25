@@ -135,13 +135,16 @@ struct CoachEinstellungenView: View {
             if server.access != .none {
                 Button { asksToDelete = true } label: { warned("Verbindung zum Server löschen", "trash.fill") }.disabled(isDeleting).padding(.vertical, Theme.Space.s).formularZeile()
                     .confirmationDialog("Verbindung löschen?", isPresented: $asksToDelete, titleVisibility: .visible) { Button("Löschen", role: .destructive, action: disconnect) } message: {
-                        Text(server.access == .expired ? "Die Verbindung wird auf diesem iPhone gelöscht. \(ServerZugang.accountRemains)" : "Dein Zugang auf dem Server wird gelöscht. Für einen neuen brauchst du wieder einen Einladungscode.")
+                        Text(server.access == .expired ? "Die Verbindung wird auf diesem iPhone gelöscht. \(ServerZugang.accountRemains)\(leftover)" : "Dein Zugang auf dem Server wird gelöscht\(Abgleich.shared.engine?.hasSomething == true ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : ""). Für einen neuen brauchst du wieder einen Einladungscode.")
                     }
             }
             if let message { Text(message).font(.footnote).foregroundStyle(Theme.text) }
         } header: { Text("Verbindung zu Claude") }
         .listRowBackground(Theme.card)
     }
+
+    /// Die eigene KI hängt an derselben Anmeldung.
+    private var leftover: String { Abgleich.shared.engine.flatMap { $0.hasSomething ? " Für deine eigene KI gilt: \(SyncText.expired($0.state, now: Date()))" : nil } ?? "" }
 
     /// Rote Schrift hätte auf der Karte zu wenig Kontrast.
     private func warned(_ title: String, _ symbol: String) -> some View {

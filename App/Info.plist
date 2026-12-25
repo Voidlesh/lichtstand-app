@@ -24,6 +24,8 @@
 	<string>$(SERVER_HOST)</string>
 	<key>LSServerKey</key>
 	<string>$(SERVER_KEY)</string>
+	<key>LSServerPage</key>
+	<string>$(SERVER_PAGE)</string>
 	<key>LSAppGroup</key>
 	<string>group.$(BUNDLE_PREFIX).lichtstand</string>
 	<key>UILaunchScreen</key>

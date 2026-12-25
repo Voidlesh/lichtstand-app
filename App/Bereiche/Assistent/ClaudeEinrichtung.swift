@@ -7,16 +7,12 @@ import SwiftUI
 struct ClaudeEinrichtung: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Nach einer erfolgreichen Anmeldung.
     var done: () -> Void = {}
     @State private var server = ServerZugang.shared
-    @State private var code = ""
     @State private var isSending = false
-    @State private var problem: ServerProblem?
     @State private var isFinished = false
-    @FocusState private var isTyping: Bool
-    private static let connectID = "verbinden"
+    @State private var isTyping = false
 
     var body: some View {
         NavigationStack {
@@ -25,15 +21,12 @@ struct ClaudeEinrichtung: View {
                     VStack(spacing: Theme.Space.xl) {
                         // Mit Tastatur stünde sonst nur ihr unterer Teil unter dem X.
                         if !isTyping { LightOrb(isMoving: true).frame(width: 84, height: 84).padding(.top, Theme.Space.s).accessibilityHidden(true) }
-                        if isFinished { finished } else if !server.hasConsent { consent } else { invitation }
+                        if isFinished { finished } else if !server.hasConsent { consent } else {
+                            heading(server.access == .expired ? "Anmeldung abgelaufen" : "Einladungscode", EinladungsCode.note(isExpired: server.access == .expired))
+                            EinladungsCode(reader: reader, isSending: $isSending, showsKeyboard: $isTyping, done: finish)
+                        }
                     }
                     .padding(Theme.Space.l)
-                }
-                // Auf einem kleinen iPhone lägen Meldung und Knopf sonst hinter der Tastatur.
-                .task(id: "\(isTyping) \(problem?.text() ?? "")") {
-                    guard isTyping || problem != nil else { return }
-                    try? await Task.sleep(for: .milliseconds(400))      // bis die Tastatur steht
-                    if !Task.isCancelled { withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(Self.connectID) } }
                 }
             }
             .scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden().umbruchwache()
@@ -47,38 +40,29 @@ struct ClaudeEinrichtung: View {
 
     private func heading(_ title: String, _ text: String) -> some View {
         VStack(spacing: Theme.Space.s) {
-            Text(title).font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            Text.tidy(text).font(.subheadline).foregroundStyle(Theme.textSoft)
+            Text.ganz(title).font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft)
         }
         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
     }
 
     // MARK: Zustimmung
 
-    private static let kept = [
-        "Name und Geburtsdatum", "Laborwerte und Zyklus", "Blutzucker und Blutdruck", "deine gestellten Weckzeiten", "„Krank gefühlt“ und „Schmerzen“ aus dem Journal", "eigene Journal-Einträge, die du nicht einzeln freigibst",
-    ]
-
     @ViewBuilder private var consent: some View {
         heading("Darf Claude mitlesen?", "Claude ist die KI von Anthropic. Damit Claude antworten kann, verlassen diese Angaben dein iPhone.")
         if server.hadOlderConsent {
-            Label { Text("Du hast schon einmal zugestimmt. Neu ist: Was der Assistent sich über dich merkt und dein Wunsch, wie er mit dir reden soll, gehen jetzt mit. Deshalb fragen wir noch einmal.").foregroundStyle(Theme.text) }
+            Label { Text.ganz("Du hast schon einmal zugestimmt. Neu ist: Was der Assistent sich über dich merkt und dein Wunsch, wie er mit dir reden soll, gehen jetzt mit. Deshalb fragen wir noch einmal.").foregroundStyle(Theme.text) }
                 icon: { Image(systemName: "info.circle.fill").foregroundStyle(Theme.accent) }
                 .font(.subheadline).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).glassCard()
         }
-        VStack(alignment: .leading, spacing: Theme.Space.l) {
-            list("Das geht hinaus", SharedWithClaude.allCases.map(\.text), "arrow.up.right", Theme.accent)
-            Divider().overlay(Theme.line)
-            list("Das geht nie hinaus", Self.kept, "lock.fill", Theme.textSoft)
-            Text("Das gilt für die Daten in der App. Was du selbst in eine Frage schreibst oder fotografierst, geht mit hinaus.").font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .glassCard(padding: Theme.Space.xl)
+        Hinausliste(leaves: SharedWithClaude.allCases.map(\.text), stays: Hinausliste.never + ["„Krank gefühlt“ und „Schmerzen“ aus dem Journal", Hinausliste.ownEntries],
+                    note: "Das gilt für die Daten in der App. Was du selbst in eine Frage schreibst oder fotografierst, geht mit hinaus.")
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            Text("Alles geht verschlüsselt über unseren Server in Frankfurt an Anthropic in den USA. Unser Server speichert keine Inhalte. Anthropic löscht sie in der Regel nach 30 Tagen, nur bei einem Verstoß gegen die Nutzungsregeln später.")
-            Text("Claude ist eine KI und kann sich irren. Kein Ersatz für ärztlichen Rat.").foregroundStyle(Theme.text)
-            Text("Du kannst die Zustimmung jederzeit in den Einstellungen unter „Assistent“ zurückziehen.")
+            Text.ganz("Alles geht verschlüsselt über unseren Server in Frankfurt an Anthropic in den USA. Unser Server speichert keine Inhalte. Anthropic löscht sie in der Regel nach 30 Tagen, nur bei einem Verstoß gegen die Nutzungsregeln später.")
+            Text.ganz("Claude ist eine KI und kann sich irren. Kein Ersatz für ärztlichen Rat.").foregroundStyle(Theme.text)
+            Text.ganz("Du kannst die Zustimmung jederzeit in den Einstellungen unter „Assistent“ zurückziehen.")
             Link(destination: URL(string: "https://www.anthropic.com/legal/privacy")!) {
-                Text("Datenschutz bei Anthropic").underline().foregroundStyle(Theme.text).frame(minHeight: 44)
+                Text.ganz("Datenschutz bei Anthropic").underline().foregroundStyle(Theme.text).frame(minHeight: 44)
             }
         }
         .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
@@ -88,40 +72,65 @@ struct ClaudeEinrichtung: View {
         }
     }
 
-    private func list(_ title: String, _ items: [String], _ symbol: String, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Text(title).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            ForEach(items, id: \.self) { item in
-                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
-                    Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(color).frame(width: 18).accessibilityHidden(true)
-                    // Breite direkt am Text: Sonst misst er in voller Breite, wird in einer knapperen gezeichnet und verliert die letzte Zeile.
-                    Text(item).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    // MARK: Fertig
+
+    private func finish() {
+        guard !isFinished else { return }
+        model.update(\.settings, recompute: false) { $0.coach = .claude }
+        isFinished = true
+        done()
     }
 
-    // MARK: Code
+    @ViewBuilder private var finished: some View {
+        heading("Alles bereit", "Frag, was du wissen willst, lass etwas eintragen oder einen Trainingsplan vorschlagen. Pläne und Mahlzeiten übernimmst immer du.")
+        Button("Los geht’s") { dismiss() }.buttonStyle(.main)
+    }
+}
 
-    @ViewBuilder private var invitation: some View {
-        heading(server.access == .expired ? "Anmeldung abgelaufen" : "Einladungscode", "Gib den Code mit 10 Zeichen ein, den du bekommen hast. Er gilt für dieses iPhone.")
+/// Feld für den Einladungscode mit „Verbinden“. Meldet das iPhone beim Server an, für den Assistenten und für die eigene KI.
+struct EinladungsCode: View {
+    static func note(isExpired: Bool) -> String {
+        isExpired ? "Dein alter Code gilt nicht mehr. Bitte die Person, die dich eingeladen hat, um einen neuen." : "Gib den Code mit 10 Zeichen ein, den du bekommen hast. Er gilt für dieses iPhone."
+    }
+    /// Der Verlauf, in dem das Feld liegt.
+    let reader: ScrollViewProxy
+    @Binding var isSending: Bool
+    /// Ob gerade getippt wird, für die Seite darum.
+    var showsKeyboard = Binding.constant(false)
+    let done: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var code = ""
+    @State private var problem: ServerProblem?
+    @FocusState private var isTyping: Bool
+    private static let connectID = "verbinden"
+
+    var body: some View {
         VStack(spacing: Theme.Space.m) {
             TextField(leise: "XXXXX-XXXXX", text: $code)
                 .font(.system(.title2, design: .monospaced).weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
                 .textInputAutocapitalization(.characters).autocorrectionDisabled().keyboardType(.asciiCapable).textContentType(.oneTimeCode)
-                .submitLabel(.go).onSubmit(send).focused($isTyping).accessibilityLabel("Einladungscode")
+                .submitLabel(.go).onSubmit(send).focused($isTyping).onChange(of: isTyping) { showsKeyboard.wrappedValue = isTyping }.accessibilityLabel("Einladungscode")
                 .onChange(of: code) { let tidy = InviteCode.tidied(code); if tidy != code { code = tidy }; problem = nil }
                 .frame(minHeight: 56).glassCard(padding: Theme.Space.s)
+            // Mit dem neuen Code ist die alte Kopie von hier nicht mehr zu erreichen. Das gehört vor den Knopf.
+            if ServerZugang.shared.access == .expired, let engine = Abgleich.shared.engine, engine.hasSomething {
+                Text.ganz(SyncText.expired(engine.state, now: Date())).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            }
             if let problem {
-                Label { Text(problem.text()).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
+                Label { Text.ganz(problem.text()).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
                     .font(.subheadline).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             } else if InviteCode.hasForeign(code) {
-                Text("Im Code kommen nur Buchstaben und Ziffern vor, aber kein I, L, O, 0 und 1.").font(.subheadline).foregroundStyle(Theme.text)
+                Text.ganz("Im Code kommen nur Buchstaben und Ziffern vor, aber kein I, L, O, 0 und 1.").font(.subheadline).foregroundStyle(Theme.text)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        Button(action: send) { if isSending { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird geprüft") } else { Text("Verbinden") } }
+        // Auf einem kleinen iPhone lägen Meldung und Knopf sonst hinter der Tastatur.
+        .task(id: "\(isTyping) \(problem?.text() ?? "")") {
+            guard isTyping || problem != nil else { return }
+            try? await Task.sleep(for: .milliseconds(400))      // bis die Tastatur steht
+            if !Task.isCancelled { withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(Self.connectID) } }
+        }
+        Button(action: send) { if isSending { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird geprüft") } else { Text.ganz("Verbinden") } }
             .buttonStyle(.main).disabled(isSending || InviteCode(code) == nil)
             // Beim Rollen bleibt so etwas Luft zur Tastatur.
             .padding(.bottom, Theme.Space.m).id(Self.connectID)
@@ -133,23 +142,8 @@ struct ClaudeEinrichtung: View {
         isSending = true; problem = nil
         Task {
             defer { isSending = false }
-            do { try await server.signUp(invite); finish() } catch { problem = error as? ServerProblem ?? ServerProblem(.unavailable) }
+            do { try await ServerZugang.shared.signUp(invite); isTyping = false; done() } catch { problem = error as? ServerProblem ?? ServerProblem(.unavailable) }
         }
-    }
-
-    private func finish() {
-        guard !isFinished else { return }
-        isTyping = false
-        model.update(\.settings, recompute: false) { $0.coach = .claude }
-        isFinished = true
-        done()
-    }
-
-    // MARK: Fertig
-
-    @ViewBuilder private var finished: some View {
-        heading("Alles bereit", "Frag, was du wissen willst, lass etwas eintragen oder einen Trainingsplan vorschlagen. Pläne und Mahlzeiten übernimmst immer du.")
-        Button("Los geht’s") { dismiss() }.buttonStyle(.main)
     }
 }
 

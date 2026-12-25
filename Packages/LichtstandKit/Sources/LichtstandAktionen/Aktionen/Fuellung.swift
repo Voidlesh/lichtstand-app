@@ -19,11 +19,12 @@ public extension ReadContext {
             ShareableBodyAge(ageYears: Int(age.chronological), biological: age.biological, confidence: age.confidence, weekChange: age.weekChange,
                              markers: age.markers, asOf: age.asOf, nextUpdate: age.nextUpdate)
         }
+        // Selbst vergebene Namen, die etwas Geschütztes nennen, fallen schon hier heraus. Danach kennt sie kein Weg nach außen mehr.
         self.workouts = (workouts ?? records.values.flatMap(\.workouts)).map(Self.workout).sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }
-        meals = own.meals.filter { $0.grams.isFinite && $0.nutrients.kcal.isFinite }.sorted { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
+        meals = own.meals.filter { $0.grams.isFinite && $0.nutrients.kcal.isFinite }.map(\.shareable).sorted { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
         journal = ShareableJournal(tags: own.tags, entries: own.journal, insights: output.insights)
-        plans = own.plans; routines = own.routines; self.completed = completed
-        customExercises = own.customExercises; sessions = own.sessions.filter { $0.end != nil }; strength = output.strength
+        plans = own.plans.map(\.shareable); routines = own.routines.map(\.shareable); self.completed = completed
+        customExercises = own.customExercises.map(\.shareable); sessions = own.sessions.filter { $0.end != nil }; strength = output.strength
         for metric in ChartMetric.allCases {
             chartDays[metric] = Set(Set(records.keys).union(output.days.keys).filter { Self.hasValue(metric, output.days[$0], records[$0]) })
         }
@@ -73,7 +74,7 @@ public extension ReadContext {
     }
 
     private static func workout(_ workout: Workout) -> ShareableWorkout {
-        ShareableWorkout(id: workout.id, kind: workout.kind, title: workout.title, start: workout.start, minutes: workout.minutes,
+        ShareableWorkout(id: workout.id, kind: workout.kind, title: workout.title?.shareable, start: workout.start, minutes: workout.minutes,
                          energyKcal: workout.energyKcal, distanceMeters: workout.distanceMeters, averageHeartRate: workout.averageHeartRate,
                          maxHeartRate: workout.maxHeartRate, effort: workout.effort, isManual: workout.isManual)
     }
@@ -104,7 +105,7 @@ public extension CoachValues {
                             restingHeartRate: vital(.restingHeartRate) ?? records[key]?.restingHeartRate)
         }
         training = output.training
-        plan = own.plans.first { $0.status == .active }; self.completed = completed
+        plan = own.plans.first { $0.status == .active }?.shareable; self.completed = completed
         insights = ShareableJournal(tags: own.tags, entries: [], insights: output.insights).readable(in: .assistant).insights
         biologicalAge = output.bioAge.map { ($0.biological, $0.chronological) }
     }
@@ -144,6 +145,23 @@ private extension EnergyReport {
     var withoutAlarm: EnergyReport { var copy = self; copy.forecast = []; return copy }
 }
 
+// MARK: Selbst vergebene Namen
+
+extension String {
+    /// Leer, wenn der Text etwas Geschütztes nennt. Ein leerer Name fehlt in jeder Antwort.
+    var shareable: String { PrivateWords.hide(text: self) ? "" : self }
+}
+private extension TrainingPlan {
+    var shareable: TrainingPlan {
+        var copy = self
+        copy.name = name.shareable; copy.goal = goal.shareable
+        for week in copy.weeks.indices { for unit in copy.weeks[week].indices { copy.weeks[week][unit].title = copy.weeks[week][unit].title.shareable } }
+        return copy
+    }
+}
+private extension Routine { var shareable: Routine { var copy = self; copy.name = name.shareable; copy.note = note.shareable; return copy } }
+private extension Exercise { var shareable: Exercise { var copy = self; copy.name = name.shareable; copy.hint = hint.shareable; return copy } }
+private extension MealEntry { var shareable: MealEntry { var copy = self; copy.food.name = food.name.shareable; copy.food.brand = food.brand?.shareable; return copy } }
 /// Fingerabdruck der Freigaben. Ändert er sich, stammen Werte und Verlauf eines Gesprächs noch von vorher.
 public enum ChatSharing {
     public static func mark(_ tags: [JournalTag]) -> String {

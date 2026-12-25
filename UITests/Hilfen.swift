@@ -70,8 +70,9 @@ struct Bediener {
     }
 
     /// Vereinzelt kommt ein Tipp nicht an, die Ursache ist offen. Genau ein zweiter ist erlaubt. `Scripts/tipps.sh` macht daraus eine Warnung am Lauf, ab dem dritten je Teil wird er rot.
-    func tap(_ target: XCUIElement, until hasArrived: () -> Bool) {
-        target.tap()
+    /// `place`: getippt wird dort statt in der Mitte.
+    func tap(_ target: XCUIElement, at place: XCUICoordinate? = nil, until hasArrived: () -> Bool) {
+        if let place { place.tap() } else { target.tap() }
         guard !hasArrived() else { return }
         Self.repeated += 1
         let name = target.identifier.isEmpty ? target.label : target.identifier
@@ -80,7 +81,7 @@ struct Bediener {
             picture.name = "nachgetippt-\(Self.repeated)"; picture.lifetime = .keepAlways
             step.add(picture)
         }
-        target.tap()
+        if let place { place.tap() } else { target.tap() }
     }
 
     /// Wartet, bis geladen ist und Balken und Bögen eingelaufen sind.
@@ -105,12 +106,35 @@ struct Bediener {
     }
 
     /// Legt einen Schalter in einer Liste um. Getippt wird rechts auf den Schalter, die Beschriftung daneben reagiert nicht.
-    func toggle(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+    /// `isLarge`: In sehr großer Schrift steht der Schalter unten rechts unter dem Text.
+    /// `turnsOn`: Der Schalter muss danach an sein, sonst gilt der Tipp als verloren. Nicht setzen, wo die App ihn von selbst zurückstellen darf.
+    func toggle(_ text: String, isLarge: Bool = false, turnsOn: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         let target = element(text, in: .switch)
-        guard target.waitForExistence(timeout: 8) || scroll(to: target), isFree(target) || scroll(to: target) else {
-            XCTFail("Schalter „\(text)“ fehlt", file: file, line: line); return
+        let place = isLarge ? target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 1)).withOffset(CGVector(dx: 0, dy: -22)) : target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))
+        _ = target.waitForExistence(timeout: 8)
+        guard reach(target, at: place) else { XCTFail("Schalter „\(text)“ fehlt", file: file, line: line); return }
+        if isLarge { settle() }
+        guard turnsOn else { place.tap(); return }
+        tap(target, at: place) { XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: target)], timeout: 4) == .completed }
+    }
+
+    /// Rollt, bis `place` frei zwischen Kopfleiste und unterem Rand liegt. Ein ganzer Wisch schöbe ein Ziel knapp unter dem Rand auf dem kleinen
+    /// iPhone bis unter die Kopfleiste, wo kein Tipp ankommt. Deshalb kleine Schritte, die am Ende halten, und notfalls einer zurück.
+    private func reach(_ target: XCUIElement, at place: XCUICoordinate) -> Bool {
+        func drag(from start: CGFloat, to end: CGFloat) {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: start)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: end))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3)
         }
-        target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        for _ in 0..<40 {
+            if target.exists {
+                let top = app.navigationBars.allElementsBoundByIndex.map(\.frame.maxY).max() ?? 0, height = place.screenPoint.y
+                if height > top + 16, isFree(target) { return true }
+                if height <= top + 16 { drag(from: 0.4, to: 0.6); continue }
+            }
+            drag(from: 0.7, to: 0.35)
+        }
+        // Am Ende der Seite geht es nicht weiter.
+        return target.exists && target.isHittable
     }
 
     /// So lange darf iOS für seinen Rechte-Dialog brauchen. Auf einem frisch gestarteten Simulator waren 21 Sekunden schon zu wenig.
@@ -166,7 +190,8 @@ struct Bediener {
     }
 
     func scroll(to target: XCUIElement) -> Bool {
-        for _ in 0..<8 { if isFree(target) { return true }; app.swipeUp(velocity: .slow) }
+        // In größter Schrift ist eine Seite auf dem kleinen iPhone über zehn Bildschirme lang.
+        for _ in 0..<20 { if isFree(target) { return true }; app.swipeUp(velocity: .slow) }
         return target.exists && target.isHittable
     }
 

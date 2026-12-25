@@ -1,3 +1,4 @@
+import LichtstandAktionen
 import LichtstandHealth
 import LichtstandKit
 import LichtstandUI
@@ -56,6 +57,9 @@ struct EinstellungenView: View {
         Section {
             NavigationLink { HealthEinstellungenView() } label: { FarbLabel("Apple Health", "heart.fill", Theme.food, detail: healthText) }
             NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Assistent", "bubble.left.and.text.bubble.right.fill", Theme.sleep, detail: model.coach.coachName) }
+            if Abgleich.shared.isOffered {
+                NavigationLink { EigeneKIView() } label: { FarbLabel("Deine eigene KI", "point.3.connected.trianglepath.dotted", Theme.accent, detail: Abgleich.shared.summary) }
+            }
             NavigationLink { WeckerView() } label: { FarbLabel("Wecker", "alarm.fill", Theme.load, detail: model.wecker.display.settings(now: model.wecker.now(Date()))) }
             NavigationLink { ZyklusEinstellungenView() } label: { FarbLabel("Zyklus", "calendar", Theme.food, detail: model.data.settings.cycle.isOn ? "An" : "Aus") }
         }
@@ -98,17 +102,17 @@ struct FarbSymbol: View {
 /// Zeilentitel mit farbigem Kästchen davor, auf Wunsch mit einer zweiten Zeile.
 /// Kein `Label`: Bei großer Schrift rückt iOS dessen Text sonst unter das Kästchen oder weit nach rechts.
 struct FarbLabel: View {
-    let title: String, symbol: String, color: Color, detail: String?, titleColor: Color
-    init(_ title: String, _ symbol: String, _ color: Color, detail: String? = nil, titleColor: Color = Theme.text) {
-        self.title = title; self.symbol = symbol; self.color = color; self.detail = detail; self.titleColor = titleColor
+    let title: String, symbol: String, color: Color, detail: String?, titleColor: Color, detailColor: Color
+    init(_ title: String, _ symbol: String, _ color: Color, detail: String? = nil, titleColor: Color = Theme.text, detailColor: Color = Theme.textSoft) {
+        self.title = title; self.symbol = symbol; self.color = color; self.detail = detail; self.titleColor = titleColor; self.detailColor = detailColor
     }
     var body: some View {
         HStack(spacing: 14) {
             FarbSymbol(symbol: symbol, color: color)
             VStack(alignment: .leading, spacing: 2) {
                 // Bei großer Schrift wachsen beide in die Höhe statt mit „…“ zu enden.
-                Text(title).foregroundStyle(titleColor).fixedSize(horizontal: false, vertical: true)
-                if let detail { Text(detail).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+                Text.ganz(title).foregroundStyle(titleColor).fixedSize(horizontal: false, vertical: true)
+                if let detail { Text.ganz(detail).font(.footnote).foregroundStyle(detailColor).fixedSize(horizontal: false, vertical: true) }
             }
             .lineLimit(nil)
         }
@@ -220,6 +224,9 @@ private struct DatenAbschnitt: View {
     @State private var document: JSONDokument?
     @State private var isExporting = false
     @State private var asksToErase = false
+    @State private var isErasing = false
+    /// Der Server ließ sich nicht erreichen: später oder nur hier löschen?
+    @State private var asksForPhoneOnly = false
     @State private var message: String?
 
     var body: some View {
@@ -256,14 +263,21 @@ private struct DatenAbschnitt: View {
 
         Section {
             Button(role: .destructive) { asksToErase = true } label: {
-                FarbLabel("Alle eigenen Daten löschen", "trash.fill", Theme.alert, titleColor: Theme.alert)
+                HStack { FarbLabel("Alle eigenen Daten löschen", "trash.fill", Theme.alert, titleColor: Theme.alert); Spacer(minLength: 0); if isErasing { ProgressView().accessibilityLabel("Wird gelöscht") } }
             }
+                .disabled(isErasing)
                 .alert("Alle eigenen Daten löschen?", isPresented: $asksToErase) {
-                    Button("Löschen", role: .destructive, action: erase)
+                    Button("Löschen", role: .destructive) { Task { await erase() } }
                     Button("Abbrechen", role: .cancel) { asksToErase = false }
                 } message: { Text("\(eraseList.dropLast(2)) und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
+                .alert(hasCopy ? "Deine Kopie auf dem Server lässt sich gerade nicht löschen." : "Dein Zugang auf dem Server lässt sich gerade nicht löschen.", isPresented: $asksForPhoneOnly) {
+                    Button("Nur hier löschen", role: .destructive) { Task { await erase(onlyHere: true) } }
+                    Button("Später nochmal", role: .cancel) { asksForPhoneOnly = false }
+                } message: {
+                    Text(hasCopy ? "Bisher ist nichts gelöscht. Löschst du nur hier, löscht Lichtstand die Kopie und deinen Zugang auf dem Server, sobald er erreichbar ist. Bis dahin kann eine verbundene KI weiter lesen." : "Bisher ist nichts gelöscht. Löschst du nur hier, löscht Lichtstand deinen Zugang auf dem Server, sobald er erreichbar ist.")
+                }
         } footer: {
-            Text("Löscht alles, was Lichtstand gespeichert hat\(ServerZugang.shared.access == .ready ? ", auch deinen Zugang auf dem Server" : ""). Was in Apple Health steht, bleibt dort.")
+            Text("Löscht alles, was Lichtstand gespeichert hat\(ServerZugang.shared.access == .ready ? ", auch deinen Zugang\(hasCopy ? " und die Kopie deiner Werte" : "") auf dem Server" : ""). Was in Apple Health steht, bleibt dort.")
         }
         .listRowBackground(Theme.card)
     }
@@ -308,20 +322,34 @@ private struct DatenAbschnitt: View {
         }
     }
 
-    private func erase() {
-        let app = model
-        Gespraeche.shared.forgetAll(keepsPlan: false)
+    private var hasCopy: Bool { Abgleich.shared.engine?.hasSomething == true }
+
+    /// Zuerst der Server, dann das iPhone. Andersherum bliebe die Kopie dort liegen, ohne dass hier noch jemand davon weiß.
+    private func erase(onlyHere: Bool = false) async {
+        guard !isErasing else { return }
+        isErasing = true; defer { isErasing = false }
+        let app = model, server = ServerZugang.shared, hadCopy = hasCopy, hadAccess = server.access == .ready || server.access == .expired
+        var rest: String?
+        if onlyHere {
+            // Vor allem anderen: Bricht iOS die App hier ab, ist der Auftrag schon gesichert.
+            do { try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) } catch { message = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; return }
+            rest = hadCopy ? "Die Kopie und dein Zugang auf dem Server werden gelöscht, sobald er erreichbar ist. \(SyncText.expiry)" : "Dein Zugang auf dem Server wird gelöscht, sobald er erreichbar ist."
+        } else {
+            do { if try await !server.deleteAccount() { rest = ServerZugang.accountRemains } } catch { asksForPhoneOnly = true; return }
+            if let left = Abgleich.shared.engine?.leftover { rest = SyncText.leftover(left) }
+        }
+        Gespraeche.shared.forgetAll(keepsPlan: false); Abgleich.shared.pairing?.reset()
         router.sheet = nil; router.section = .heute
         Reminders.cancelAll()
         KraftMitteilung.cancel(); KraftAnzeige.end(except: nil)
-        Task {
-            let server = ServerZugang.shared
-            server.setConsent(false)
-            await app.eraseAll()
-            // Ohne Netz bleibt das Konto auf dem Server. Der Zugang bleibt dann hier, damit es sich später noch löschen lässt.
-            do {
-                if try await !server.deleteAccount() { app.notice = "Deine Daten auf diesem iPhone sind gelöscht. \(ServerZugang.accountRemains)" }
-            } catch { app.notice = "Deine Daten auf diesem iPhone sind gelöscht. Dein Zugang auf dem Server besteht noch, weil er gerade nicht erreichbar ist. Lösche ihn später in den Einstellungen unter „Assistent“." }
+        server.setConsent(false)
+        await app.eraseAll()
+        // Ging es hier schief, steht das schon da.
+        guard app.notice == nil else { return }
+        if let rest {
+            app.tell("Deine Daten auf diesem iPhone sind gelöscht. \(rest)", title: "Nur hier gelöscht")
+        } else if hadCopy || hadAccess {
+            app.tell("Deine Daten auf diesem iPhone und \(hadCopy ? "die Kopie" : "dein Zugang") auf dem Server sind gelöscht.", title: "Alles gelöscht")
         }
     }
 }

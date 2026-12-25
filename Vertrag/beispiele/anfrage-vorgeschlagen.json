@@ -1,5 +1,5 @@
 {
-  "contract" : 2,
+  "contract" : 3,
   "kind" : "chat",
   "messages" : [
     {
@@ -58,5 +58,5 @@
   ],
   "model" : "standard",
   "persona" : "calm",
-  "revision" : "2.1"
+  "revision" : "3.1"
 }

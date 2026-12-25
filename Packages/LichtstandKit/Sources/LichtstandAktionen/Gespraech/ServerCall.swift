@@ -1,10 +1,17 @@
 import Foundation
 import LichtstandKit
 
-/// Eine Anfrage an unseren Server. Es gibt genau diese sechs, und nur hier entstehen sie. Eine siebte braucht einen Fall in `Kind`
+/// Eine Anfrage an unseren Server. Es gibt genau diese, und nur hier entstehen sie. Eine weitere braucht einen Fall in `Kind`
 /// und damit eine Zeile im Kanarientest.
 public struct ServerCall: Sendable, Equatable {
-    public enum Kind: String, Sendable, CaseIterable { case signUp, refresh, account, deleteAccount, chat, meal }
+    public enum Kind: String, Sendable, CaseIterable {
+        case signUp, refresh, account, deleteAccount, chat, meal
+        // Deine eigene KI: Kopie der freigegebenen Bereiche, Verbinden, Verbindungen.
+        case putArea, deleteArea, deleteCopy, newPairing, pairing, confirmPairing, authorization, consentToClient, approvePairing, denyPairing
+        case connections, changeConnection, deleteConnection, revokeClient
+    }
+    /// Welche Zustimmung eine Anfrage braucht.
+    enum Consent { case none, claude, copy, any }
 
     public let kind: Kind
     public let method: String
@@ -13,15 +20,61 @@ public struct ServerCall: Sendable, Equatable {
     let content: JSONValue?
     public var body: Data? { content?.encoded() }
 
+    /// Nur bei `putArea`.
+    private(set) var area: ShareArea?
+
     private init(_ kind: Kind, _ method: String, _ path: String, _ content: JSONValue? = nil) { self.kind = kind; self.method = method; self.path = path; self.content = content }
 
-    /// Alles außer dem Löschen und dem Erneuern dafür braucht die Zustimmung.
-    var needsConsent: Bool { kind != .deleteAccount && kind != .refresh }
+    /// Löschen, Trennen und Ablehnen gehen immer, auch das Erneuern und die Liste, die man dafür braucht.
+    var consent: Consent {
+        switch kind {
+        case .chat, .meal: .claude
+        case .signUp, .account: .any
+        case .putArea, .newPairing, .pairing, .confirmPairing, .authorization, .consentToClient, .approvePairing, .changeConnection: .copy
+        case .refresh, .deleteAccount, .deleteArea, .deleteCopy, .denyPairing, .connections, .deleteConnection, .revokeClient: .none
+        }
+    }
 
     static func signUp(_ invite: InviteCode) -> ServerCall { ServerCall(.signUp, "POST", "/auth/v1/signup", ["data": ["invite": .string(invite.text)]]) }
     static func refresh(_ token: String) -> ServerCall { ServerCall(.refresh, "POST", "/auth/v1/token?grant_type=refresh_token", ["refresh_token": .string(token)]) }
     static let account = ServerCall(.account, "GET", "/functions/v1/account")
     static let deleteAccount = ServerCall(.deleteAccount, "DELETE", "/functions/v1/account")
+
+    // MARK: Deine eigene KI
+
+    /// `data` kommt nur aus `AreaExport`. `nil`, wenn Fassung oder Zeitpunkt fehlen oder es Beispieldaten sind.
+    static func putArea(_ area: ShareArea, _ data: JSONValue, sharing: Int) -> ServerCall? {
+        guard let schema = data["schema"], let time = data["as_of"], data["is_demo"]?.flag == false else { return nil }
+        var call = ServerCall(.putArea, "PUT", "/functions/v1/sync/areas/\(area.rawValue)", ["schema": schema, "as_of": time, "sharing": .number(Double(sharing)), "data": data])
+        call.area = area
+        return call
+    }
+    static func deleteArea(_ area: ShareArea) -> ServerCall { ServerCall(.deleteArea, "DELETE", "/functions/v1/sync/areas/\(area.rawValue)") }
+    static let deleteCopy = ServerCall(.deleteCopy, "DELETE", "/functions/v1/sync")
+
+    static let newPairing = ServerCall(.newPairing, "POST", "/functions/v1/connect/pairings")
+    static let pairing = ServerCall(.pairing, "GET", "/functions/v1/connect/pairings/current")
+    static func confirmPairing(_ number: Int) -> ServerCall { ServerCall(.confirmPairing, "POST", "/functions/v1/connect/confirm", ["number": .number(Double(number))]) }
+    static let denyPairing = ServerCall(.denyPairing, "POST", "/functions/v1/connect/deny")
+    /// `redirect`: Dorthin springt nur das Browserfenster mit der Zahl, nie die App. Ändern darf eine KI noch nichts.
+    static func approvePairing(_ areas: [ShareArea], redirect: String) -> ServerCall {
+        ServerCall(.approvePairing, "POST", "/functions/v1/connect/approve", ["areas": names(areas), "write_areas": [], "redirect_url": .string(redirect)])
+    }
+    /// Die Kennung stammt vom Server und landet im Pfad, deshalb nur harmlose Zeichen.
+    static func authorization(_ id: String) -> ServerCall? { isPlain(id) ? ServerCall(.authorization, "GET", "/auth/v1/oauth/authorizations/\(id)") : nil }
+    static func consentToClient(_ id: String) -> ServerCall? { isPlain(id) ? ServerCall(.consentToClient, "POST", "/auth/v1/oauth/authorizations/\(id)/consent", ["action": "approve"]) : nil }
+
+    static let connections = ServerCall(.connections, "GET", "/functions/v1/connect/connections")
+    static func changeConnection(_ connection: AIConnection, _ areas: [ShareArea]) -> ServerCall {
+        ServerCall(.changeConnection, "PATCH", "/functions/v1/connect/connections/\(connection.id)", ["areas": names(areas), "write_areas": []])
+    }
+    static func deleteConnection(_ id: String) -> ServerCall? { isPlain(id) ? ServerCall(.deleteConnection, "DELETE", "/functions/v1/connect/connections/\(id)") : nil }
+    static func revokeClient(_ id: String) -> ServerCall? { isPlain(id) ? ServerCall(.revokeClient, "DELETE", "/auth/v1/user/oauth/grants?client_id=\(id)") : nil }
+
+    private static func names(_ areas: [ShareArea]) -> JSONValue { .array(areas.map { .string($0.rawValue) }) }
+    private static func isPlain(_ id: String) -> Bool { !id.isEmpty && id.count <= 100 && id.utf8.allSatisfy { $0 == 45 || $0 == 95 || (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) } }
+
+    // MARK: Assistent
 
     static func chat(_ log: ChatLog, model: AssistantModel) -> ServerCall {
         var body: [String: JSONValue] = ["kind": "chat", "contract": .number(Double(ActionCatalog.contract)), "model": .string(model.rawValue), "persona": .string(log.persona.rawValue), "messages": .array(log.messages)]

@@ -4,4 +4,6 @@ DEVELOPMENT_TEAM =
 // Server für den Assistenten mit Claude: Rechnername ohne „https:“ und der öffentliche Schlüssel. Leer heißt: Claude gibt es in der App nicht.
 SERVER_HOST =
 SERVER_KEY =
+// Rechnername der Seite, auf der man den Code für die eigene KI eingibt. Lichtstand zeigt ihn neben der Zahl. Leer heißt: ohne Adresse.
+SERVER_PAGE =
 #include? "Local.xcconfig"

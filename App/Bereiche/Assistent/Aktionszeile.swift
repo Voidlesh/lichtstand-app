@@ -178,7 +178,9 @@ extension ChangeRecord {
     var look: (symbol: String, color: Color) {
         switch actionID {
         case "log_drink":
+            // Ein Vorschlag hat noch keine `edits`.
             if case .drink(let value, _) = edits.first, value.kind == .caffeine { return ("cup.and.saucer.fill", Theme.goldEdge) }
+            if arguments?["kind"]?.text == "caffeine" { return ("cup.and.saucer.fill", Theme.goldEdge) }
             return ("drop.fill", Theme.water)
         case "log_meal": return ("fork.knife", Theme.food)
         case "set_journal_entry": return ("book.closed.fill", Theme.sleep)
@@ -195,8 +197,8 @@ extension ChangeRecord {
     /// Was aus einem Vorschlag geworden ist. Alles andere sagt es schon in seiner Zeile, etwa „300 ml Wasser eingetragen“.
     var doneText: String? {
         guard state == .applied, isProposal else { return nil }
-        // „Gemerkt“ und „2 Zeilen gemerkt“ sagen es schon.
-        if actionID == "remember" { return nil }
+        // „Gemerkt“, „Vergessen“ und „300 ml Wasser eingetragen“ sagen es schon.
+        if ["remember", "forget", "log_drink", "set_journal_entry", "log_workout"].contains(actionID) { return nil }
         if actionID == "log_meal" { return "Eingetragen" }
         let isDraft = edits.contains { if case .plan(nil, let plan?) = $0 { plan.status == .draft } else { false } }
         return isDraft ? "Als Entwurf gesichert" : "Übernommen"

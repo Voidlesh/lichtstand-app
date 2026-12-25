@@ -33,6 +33,17 @@ enum Format {
         }
         return HiddenText.hasVisible(short) && !HiddenText.isIn(short) ? short : nil
     }
+
+    /// Für Sätze an ein Modell: „Der Plan „…“ ist beendet“ ohne den Namen, wenn er etwas Geschütztes nennt.
+    static func withoutPrivateNames(_ text: String) -> String {
+        var result = "", rest = Substring(text)
+        while let open = rest.firstIndex(of: "„") {
+            let after = rest.index(after: open), next = rest[after...].firstIndex { $0 == "„" || $0 == "“" }
+            guard let next, rest[next] == "“", PrivateWords.hide(text: String(rest[after..<next])) else { result += rest[...open]; rest = rest[after...]; continue }
+            result += rest[..<after] + "Ohne Namen"; rest = rest[next...]
+        }
+        return result + rest
+    }
 }
 
 /// Zeichen, die man nicht sieht. Der Server prüft wörtlich dieselbe Regel (07, Abschnitt 9): Zeilenumbrüche, Steuer- und

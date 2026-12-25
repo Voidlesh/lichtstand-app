@@ -35,18 +35,8 @@ struct TagebuchVerwaltenView: View {
                 .listRowBackground(Theme.card)
                 if !own.isEmpty {
                     Section {
-                        ForEach(own) { tag in
-                            if PrivateWords.hide(entryNamed: tag.name) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(tag.name).foregroundStyle(Theme.text)
-                                    Text(FreigabeText.never).font(.footnote).foregroundStyle(Theme.textSoft)
-                                }
-                                .accessibilityElement(children: .combine)
-                            } else {
-                                Toggle(tag.name, isOn: shared(tag)).accessibilityLabel("\(tag.name) für KI freigeben")
-                            }
-                        }
-                    } header: { Text("Für KI freigeben") } footer: { Text(FreigabeText.note) }
+                        FreigabeSchalter()
+                    } header: { Text("Für KI freigeben") } footer: { Text(FreigabeSchalter.note) }
                     .listRowBackground(Theme.card)
                 }
                 Section {
@@ -96,10 +86,6 @@ struct TagebuchVerwaltenView: View {
         Binding(get: { tag.isActive }, set: { on in change(tag.id) { $0.isActive = on } })
     }
 
-    private func shared(_ tag: JournalTag) -> Binding<Bool> {
-        Binding(get: { tag.isShared }, set: { on in change(tag.id) { $0.isShared = on } })
-    }
-
     private func change(_ id: String, _ edit: (inout JournalTag) -> Void) {
         model.update(\.tags, recompute: false) { list in
             if let index = list.firstIndex(where: { $0.id == id }) { edit(&list[index]) }
@@ -111,11 +97,6 @@ struct TagebuchVerwaltenView: View {
         model.update(\.tags) { $0.removeAll { $0.id == tag.id } }
         pendingDelete = nil
     }
-}
-
-private enum FreigabeText {
-    static let note = "Nur freigegebene Einträge kann ein Sprachmodell lesen, auch das auf deinem iPhone. Sonst weiß es nicht, dass es sie gibt."
-    static let never = "Solche Einträge gibt Lichtstand nie weiter."
 }
 
 private enum TagebuchArt: String, CaseIterable, Identifiable {
@@ -136,7 +117,7 @@ struct TagebuchNeuView: View {
     @State private var isShared = false
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var isPrivate: Bool { PrivateWords.hide(entryNamed: trimmedName) }
+    private var isPrivate: Bool { PrivateWords.hide(draft) }
     private var step: Double? { TagebuchZahl.parse(stepText).flatMap { $0 > 0 ? $0 : nil } }
     private var isValid: Bool {
         !trimmedName.isEmpty && (kind != .amount || (step != nil && !unit.trimmingCharacters(in: .whitespaces).isEmpty))
@@ -161,8 +142,8 @@ struct TagebuchNeuView: View {
                 }
                 .listRowBackground(Theme.card)
                 Section {
-                    if isPrivate { Text(FreigabeText.never).foregroundStyle(Theme.textSoft) } else { Toggle("Für KI freigeben", isOn: $isShared) }
-                } footer: { if !isPrivate { Text(FreigabeText.note) } }
+                    if isPrivate { Text(FreigabeSchalter.never).foregroundStyle(Theme.textSoft) } else { Toggle("Für KI freigeben", isOn: $isShared) }
+                } footer: { if !isPrivate { Text(FreigabeSchalter.note) } }
                 .listRowBackground(Theme.card)
             }
             .lichtForm(Theme.accent)
@@ -194,14 +175,17 @@ struct TagebuchNeuView: View {
         }
     }
 
-    private func create() {
-        let input: JournalTag.Input
-        switch kind {
-        case .yesNo: input = .yesNo
-        case .amount: input = .amount(unit: unit.trimmingCharacters(in: .whitespaces), step: step ?? 1)
-        case .scale: input = .scale
+    private var draft: JournalTag {
+        let input: JournalTag.Input = switch kind {
+        case .yesNo: .yesNo
+        case .amount: .amount(unit: unit.trimmingCharacters(in: .whitespaces), step: step ?? 1)
+        case .scale: .scale
         }
-        var tag = JournalTag(id: "custom-\(UUID().uuidString)", name: trimmedName, symbol: symbol, input: input, daypart: daypart, isCustom: true)
+        return JournalTag(id: "custom-\(UUID().uuidString)", name: trimmedName, symbol: symbol, input: input, daypart: daypart, isCustom: true)
+    }
+
+    private func create() {
+        var tag = draft
         tag.isShared = isShared && !isPrivate
         model.update(\.tags, recompute: false) { $0.append(tag) }
         dismiss()

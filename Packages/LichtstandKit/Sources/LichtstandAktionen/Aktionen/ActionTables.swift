@@ -27,8 +27,8 @@ struct Column<Row>: Sendable {
     }
     static func date(_ name: String, _ value: @escaping @Sendable (Row) -> DayKey) -> Column { Column(name, .date, required: true) { .string(value($0).description) } }
     static func flag(_ name: String, note: String? = nil, _ value: @escaping @Sendable (Row) -> Bool) -> Column { Column(name, .boolean, required: true, note: note) { .bool(value($0)) } }
-    static func choice(_ name: String, _ allowed: [String], note: String? = nil, _ value: @escaping @Sendable (Row) -> String) -> Column {
-        Column(name, .choice(allowed), required: true, note: note) { .string(value($0)) }
+    static func choice(_ name: String, _ allowed: [String], required: Bool = true, note: String? = nil, _ value: @escaping @Sendable (Row) -> String?) -> Column {
+        Column(name, .choice(allowed), required: required, note: note) { value($0).map(JSONValue.string) }
     }
     static func list<Item>(_ name: String, _ table: Table<Item>, required: Bool = false, note: String? = nil, _ value: @escaping @Sendable (Row) -> [Item]?) -> Column {
         Column(name, .list(table.schema, min: 0, max: nil), required: required, note: note) { row in value(row).map { .array($0.map(table.object)) } }
@@ -103,7 +103,7 @@ enum Tables {
         Column("wake_time", .time) { $0.sleepClock($0.day.sleep?.wakeTime) },
     ])
 
-    static let part = Table<ScorePart>([.text("name", required: true) { $0.name }, .whole("points", note: score) { $0.points }])
+    static let part = Table<ScorePart>([.choice("name", RecoveryReport.PartName.allCases.map(\.rawValue)) { $0.name }, .whole("points", note: score) { $0.points }])
     static let recovery = Table<DayRow>([
         date,
         .whole("score", note: score) { $0.day.recovery?.score },
@@ -284,7 +284,7 @@ enum Tables {
         .whole("certainty_pct") { $0.certainty * 100 },
     ])
     static let marker = Table<BioAgeReport.Marker>([
-        .text("name", required: true) { $0.name },
+        .choice("name", BioAgeReport.Marker.Name.allCases.map(\.rawValue)) { $0.name },
         .text("value") { $0.valueText },
         .text("target") { $0.targetText },
         .decimal("years", note: "negativ macht jünger") { $0.years },
@@ -308,7 +308,7 @@ enum Tables {
         .text("active_plan") { $0.plan },
         .list("units", unit, required: true, note: "heute geplant") { $0.units },
         .list("workouts", workout, required: true, note: "heute erledigt") { $0.workouts },
-        .text("phase", note: "building, maintaining, peaking, recovering, overreaching oder detraining") { $0.phase },
+        .choice("phase", TrainingStatusReport.Phase.allCases.map(\.rawValue), required: false) { $0.phase },
     ])
     static let journalToday = Table<[JournalEntry]>([.list("entries", entry, required: true, note: "heute beantwortet") { $0 }])
 }
@@ -323,8 +323,9 @@ extension JournalTag {
     }
 }
 extension PlannedWorkout {
-    /// Ändert sich, sobald sich an der Einheit etwas ändert. Erledigt zählt nicht mit.
+    /// Ändert sich, sobald sich an der Einheit etwas ändert. Erledigt zählt nicht mit. Ein Name, der nicht hinausgeht, zählt auch hier
+    /// nicht: Alles Übrige ist bekannt, er ließe sich sonst aus der Kennung erraten.
     public func revision(week: Int) -> String {
-        Stable.short([title, kind.rawValue, String(targetMinutes), routineID?.uuidString ?? "-", String(week), String(weekday)].joined(separator: "\u{1F}"))
+        Stable.short([title.shareable, kind.rawValue, String(targetMinutes), routineID?.uuidString ?? "-", String(week), String(weekday)].joined(separator: "\u{1F}"))
     }
 }

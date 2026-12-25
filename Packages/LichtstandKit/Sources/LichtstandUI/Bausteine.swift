@@ -50,7 +50,7 @@ public struct PageTitle: View {
     let title: String, subtitle: String?, alignment: HorizontalAlignment
     public init(_ title: String, subtitle: String? = nil, alignment: HorizontalAlignment = .leading) { self.title = title; self.subtitle = subtitle; self.alignment = alignment }
     public var body: some View {
-        VStack(alignment: alignment, spacing: 2) {
+        VStack(alignment: alignment, spacing: alignment == .center ? Theme.Space.s : 2) {
             Text(title).scaledTitle().foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             if let subtitle { Text(subtitle).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft) }
         }
@@ -153,7 +153,7 @@ public struct PillPicker<Item: Hashable>: View {
     let items: [Item], wraps: Bool, name: (Item) -> String
     @Binding var selection: Item
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// `wraps`: Reicht die Breite nicht, stehen die Kapseln in zwei Reihen, statt seitlich zu laufen.
+    /// `wraps`: Reicht die Breite nicht, stehen die Kapseln in zwei Reihen oder untereinander, statt seitlich zu laufen.
     public init(_ items: [Item], selection: Binding<Item>, wraps: Bool = false, name: @escaping (Item) -> String) {
         self.items = items; self._selection = selection; self.wraps = wraps; self.name = name
     }
@@ -162,7 +162,9 @@ public struct PillPicker<Item: Hashable>: View {
             if wraps {
                 ViewThatFits(in: .horizontal) {
                     row(items).fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading, spacing: typeSize.isAccessibilitySize ? Theme.Space.s : 0) { row(Array(items.prefix((items.count + 1) / 2))); row(Array(items.suffix(items.count / 2))) }
+                    VStack(alignment: .leading, spacing: typeSize.isAccessibilitySize ? Theme.Space.s : 0) { row(Array(items.prefix((items.count + 1) / 2))); row(Array(items.suffix(items.count / 2))) }.fixedSize(horizontal: true, vertical: false)
+                    // Sehr große Schrift: jede in einer eigenen Reihe, sonst bricht der Name mitten im Wort.
+                    VStack(alignment: .leading, spacing: Theme.Space.s) { ForEach(items, id: \.self) { row([$0]) } }
                 }
             } else {
                 ScrollView(.horizontal) { row(items) }.scrollIndicators(.hidden).scrollClipDisabled()

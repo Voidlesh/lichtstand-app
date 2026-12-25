@@ -47,7 +47,7 @@ public enum ActionFailure: Error, Equatable, Sendable {
     /// Antwort an das Modell, wenn eine Aktion nicht ging.
     public var reply: JSONValue {
         if case .refused(let reply, _) = self { return reply }
-        return ["error": .string(code), "message": .string(Format.outgoing(reason.model, max: Self.longestText) ?? code)]
+        return ["error": .string(code), "message": .string(Format.outgoing(Format.withoutPrivateNames(reason.model), max: Self.longestText) ?? code)]
     }
     static let longestText = 600
     static let form: ActionSchema = {

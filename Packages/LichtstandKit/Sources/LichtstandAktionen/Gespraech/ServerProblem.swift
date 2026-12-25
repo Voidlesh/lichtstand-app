@@ -8,6 +8,10 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case invalidRequest = "invalid_request", unauthorized, blocked, modelNotAllowed = "model_not_allowed", revisionChanged = "revision_changed"
         case appOutdated = "app_outdated", conversationTooLong = "conversation_too_long", busy, photoLimit = "photo_limit", quotaUsed = "quota_used"
         case unavailable, aiOff = "ai_off", budgetUsed = "budget_used", overloaded, timeout, `internal`
+        // Deine eigene KI.
+        case syncOff = "sync_off", mcpOff = "mcp_off", sharingStopped = "sharing_stopped", areaTooLarge = "area_too_large", notFound = "not_found"
+        case wrongNumber = "wrong_number", usedTwice = "used_twice", codeExpired = "code_expired", requestExpired = "request_expired", denied
+        case notReady = "not_ready", addressNotAllowed = "address_not_allowed", startedBefore = "started_before"
         // Auf dem iPhone festgestellt.
         case offline, notLoaded, interrupted, noConsent, inviteInvalid, tooManyTries, notSaved, refused, schemaFailed, cut, empty, tooManySteps, unusable, memoryChanged
     }
@@ -40,7 +44,9 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .appOutdated, .quotaUsed, .budgetUsed, .aiOff, .blocked, .refused, .schemaFailed, .cut: [.withoutClaude]
         case .overloaded, .unavailable, .internal, .timeout, .empty, .offline, .interrupted: [.retry, .withoutClaude]
         case .busy, .notLoaded, .notSaved, .unusable, .revisionChanged: [.retry]
-        case .photoLimit, .tooManySteps, .tooManyTries: []
+        case .syncOff, .mcpOff: [.retry]
+        case .photoLimit, .tooManySteps, .tooManyTries, .sharingStopped, .areaTooLarge, .notFound, .wrongNumber, .usedTwice, .codeExpired, .requestExpired, .denied, .notReady,
+             .addressNotAllowed, .startedBefore: []
         }
     }
 
@@ -72,10 +78,35 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .cut: "Die Antwort wurde zu lang und bricht hier ab. Was fehlt, wurde nicht ausgeführt. Frag nach einem kleineren Teil."
         case .empty: "Claude hat keine Antwort geliefert."
         case .tooManySteps: "Dafür müsste Claude zu viel nachlesen. Frag bitte genauer."
+        case .syncOff, .mcpOff: "Unser Server macht gerade Pause. Versuche es später noch einmal."
+        case .sharingStopped: "Die Freigabe wurde beendet. Schalte sie bitte neu ein."
+        case .areaTooLarge: "Der Bereich ist zu groß für die Übertragung. Die übrigen gehen weiter hinaus."
+        case .notFound: "Das gibt es auf dem Server nicht mehr."
+        case .wrongNumber: "Die Zahl war falsch. Es wurde nichts freigegeben. Hol dir einen neuen Code."
+        case .usedTwice: "Dein Code wurde zweimal benutzt. Es wurde nichts freigegeben. Hol dir einen neuen."
+        case .codeExpired, .requestExpired: "Der Code ist abgelaufen. Hol dir einen neuen."
+        case .denied: "Abgelehnt. Es wurde nichts freigegeben."
+        case .notReady: "Die Bestätigung ging unterwegs verloren. Hol dir einen neuen Code."
+        case .addressNotAllowed: "Lichtstand unterstützt diese KI noch nicht. Es wurde nichts freigegeben."
+        case .startedBefore: "Die Verbindung war schon vor dem Code gestartet. Hol dir einen neuen Code und starte sie danach neu."
         case .memoryChanged: "Dieses Gespräch kennt Gemerktes, das du gelöscht, geändert oder ausgeschaltet hast. Davon geht nichts mehr an Claude. Beginne ein neues."
         case .unusable: "Es kam keine brauchbare Schätzung zurück. Versuche es noch einmal."
         }
     }
+
+    /// Derselbe Grund auf den Seiten für die eigene KI. Dort antwortet nicht Claude, sondern unser Server.
+    public func copyText(calendar: Calendar = .current) -> String {
+        switch code {
+        case .appOutdated: "Diese Version kann nicht mehr übertragen. Bitte aktualisiere Lichtstand."
+        case .invalidRequest, .modelNotAllowed: "Der Server hat das nicht angenommen. Aktualisiere Lichtstand und versuche es noch einmal."
+        case .unavailable, .internal, .revisionChanged, .overloaded, .busy, .empty: "Der Server ist gerade nicht erreichbar. Versuche es später noch einmal."
+        case .timeout, .interrupted: "Die Verbindung zum Server ist abgebrochen."
+        case .noConsent: "Ohne deine Zustimmung wird nichts übertragen."
+        default: text(calendar: calendar)
+        }
+    }
+    /// Ein neuer Versuch in ein paar Sekunden kann helfen.
+    var isPassing: Bool { [.unavailable, .internal, .timeout, .interrupted, .offline, .overloaded, .busy].contains(code) }
 
     /// „Montag, 0 Uhr“, Zahl und „Uhr“ bleiben in einer Zeile.
     static func moment(_ date: Date, _ calendar: Calendar) -> String {
@@ -115,8 +146,14 @@ public struct Quota: Codable, Sendable, Equatable {
 /// Was der Zugang darf und was noch übrig ist (`GET /account`).
 public struct AccountState: Sendable, Equatable {
     public let hasAI: Bool, models: [AssistantModel], quota: Quota, photosLeft: Int
+    /// Übertragen und Verbinden sind auf dem Server eingeschaltet. Ältere Antworten ohne Angabe heißen nein.
+    public let hasSync: Bool, hasReadAccess: Bool
+    /// Nummer der laufenden Freigabe je Bereich.
+    let sharing: [String: Int]
     init?(_ value: JSONValue?) {
         guard let ai = value?["features"]?["ai"]?.flag, let names = value?["models"]?.items, let quota = Quota(value?["quota"]), let photos = value?["photos_left"]?.int else { return nil }
+        hasSync = value?["features"]?["sync"]?.flag ?? false; hasReadAccess = value?["features"]?["mcp_read"]?.flag ?? false
+        sharing = (value?["sharing"]?.fields ?? [:]).compactMapValues(\.int)
         hasAI = ai; models = names.compactMap { $0.text.flatMap(AssistantModel.init(rawValue:)) }; self.quota = quota; photosLeft = max(photos, 0)
     }
 }

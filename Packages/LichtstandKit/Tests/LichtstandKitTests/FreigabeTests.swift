@@ -29,7 +29,7 @@ import Testing
     }
 
     /// Auffällige Werte in allem, was geschützt ist, danach neu gerechnet.
-    private func marked(_ given: World? = nil, on lastDay: DayKey = lastDay) -> World {
+    func marked(_ given: World? = nil, on lastDay: DayKey = lastDay) -> World {
         var world = given ?? world
         let lab = CanaryValue.lab.value
         for day in world.records.keys { world.records[day]?.markBlood(true) }
@@ -61,6 +61,7 @@ import Testing
         clean.records[lastDay.adding(-118)] = nil
         clean.compute()
         let before = outputs(clean), marked = marked(), after = outputs(marked)
+        #expect(marked.carriesMarks(on: lastDay))
         #expect(before.count > 60 && before.keys.sorted() == after.keys.sorted())
         // Gleicher Text heißt: kein geschützter Wert kommt vor und keiner hat etwas verschoben.
         for (name, text) in after {
@@ -86,7 +87,7 @@ import Testing
         for back in 0..<80 { filled.own.journal.append(JournalEntry(day: day.adding(-back), tagID: secret.id, value: Double(back % 2))) }
         clean.compute()
         let marked = marked(filled, on: day)
-        #expect(marked.records[day]?.carriesMarks(until: now) == true)
+        #expect(marked.carriesMarks(on: day))
         let before = try await everything(clean, on: day), after = try await everything(marked, on: day)
         #expect(before.count == after.count && before.count > 4 && (before.last?.count ?? 0) > 100_000)
         for (index, (old, new)) in zip(before, after).enumerated() {
@@ -129,7 +130,7 @@ import Testing
         #expect(CanaryCompare.differences([many], [changed]).count == 10)
     }
 
-    /// Was der Assistent liest und jede Anfrage eines Gesprächs, wie in der Kanarienprobe der App.
+    /// Was der Assistent liest, der Export für die eigene KI und jede Anfrage eines Gesprächs, wie in der Kanarienprobe der App.
     @MainActor private func everything(_ world: World, on day: DayKey) async throws -> [String] {
         let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
         let app = FakeApp(world), questions = ["Wie geht es mir?"].compactMap { CoachQuestion(typed: $0).outgoing }
@@ -143,7 +144,8 @@ import Testing
         }
         let server = ScriptedServer([Script.calls(calls)] + questions.map { _ in Script.says("Gut.") }), engine = ChatEngine(server: server, host: app, runner: app.actions)
         for question in questions { #expect(await engine.ask(question, model: .standard) { _ in }.state == .done) }
-        return [rendered(coach.days), rendered(coach.insights)] + server.bodies.map(\.string)
+        let export = ShareArea.allCases.map { AreaExport.data($0, in: world.read).string }
+        return [rendered(coach.days), rendered(coach.insights)] + export + server.bodies.map(\.string)
     }
 
     /// Was der Coach an ein Sprachmodell gibt, auf dem Gerät oder bei Claude.
@@ -234,9 +236,9 @@ import Testing
     /// Namen, die keine Wortliste kennt: Ein eigener Eintrag geht nur freigegeben an ein Sprachmodell.
     @Test func nichtFreigegebeneEinblickeBleibenHier() {
         var world = world
-        let names = ["Regelbeschwerden", "Insulin", "Lesen"]
+        let names = ["Zwirbelkur", "Kurbad", "Lesen"]
         for name in names { world.own.tags.append(JournalTag(id: "custom-" + UUID().uuidString, name: name, symbol: "book", isCustom: true, isShared: name == "Lesen")) }
-        #expect(!PrivateWords.hide(entryNamed: "Regelbeschwerden") && !PrivateWords.hide(entryNamed: "Insulin"))
+        #expect(!PrivateWords.hide(entryNamed: "Zwirbelkur") && !PrivateWords.hide(entryNamed: "Kurbad"))
         world.output.insights += world.own.tags.suffix(names.count).map(insight)
         let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
         #expect(coach.insights.map(\.tagName).filter(names.contains) == ["Lesen"])
@@ -333,7 +335,7 @@ import Testing
         return server.bodies.map(\.string)
     }
 
-    /// Es gibt genau sechs Anfragen an den Server. Hier steht zu jeder, was hinausgeht. Ein neuer Fall ohne Zeile übersetzt nicht.
+    /// Alle Anfragen an den Server. Hier steht zu jeder, was hinausgeht. Ein neuer Fall ohne Zeile übersetzt nicht.
     @MainActor @Test func jederAusgangZumServer() async throws {
         var clean = world
         clean.records[lastDay.adding(-118)] = nil
@@ -353,6 +355,32 @@ import Testing
             case .deleteAccount: #expect(ServerCall.deleteAccount.content == nil && ServerCall.deleteAccount.method == "DELETE")
             case .signUp: #expect(ServerCall.signUp(try #require(InviteCode("ABCDEFGH23"))).content == ["data": ["invite": "ABCDEFGH23"]])
             case .refresh: #expect(ServerCall.refresh("r").content == ["refresh_token": "r"])
+            case .putArea: // Alle Bereiche im Wortlaut, samt dem Kennzeichen für den Vergleich.
+                let other = marked()
+                #expect(other.carriesMarks(on: lastDay))
+                for area in ShareArea.allCases {
+                    let old = AreaExport.data(area, in: clean.read), new = AreaExport.data(area, in: other.read)
+                    #expect(ServerCall.putArea(area, old, sharing: 3) == ServerCall.putArea(area, new, sharing: 3) && SyncState.mark(old) == SyncState.mark(new), "\(area)")
+                    let call = try #require(ServerCall.putArea(area, new, sharing: 3))
+                    #expect(Set(call.content?.fields?.keys.map { $0 } ?? []) == ["schema", "as_of", "sharing", "data"] && call.path == "/functions/v1/sync/areas/\(area.rawValue)")
+                }
+            // Alles Weitere kennt nur Kennungen des Servers, Namen von Bereichen und die Zahl von der Seite.
+            case .deleteArea: #expect(ServerCall.deleteArea(.sleep).content == nil && ServerCall.deleteArea(.sleep).path == "/functions/v1/sync/areas/sleep")
+            case .deleteCopy: #expect(ServerCall.deleteCopy.content == nil && ServerCall.deleteCopy.path == "/functions/v1/sync")
+            case .newPairing: #expect(ServerCall.newPairing.content == nil)
+            case .pairing: #expect(ServerCall.pairing.content == nil)
+            case .confirmPairing: #expect(ServerCall.confirmPairing(42).content == ["number": 42])
+            case .authorization: #expect(ServerCall.authorization("a-1")?.content == nil && ServerCall.authorization("a/../b") == nil && ServerCall.authorization("") == nil)
+            case .consentToClient: #expect(ServerCall.consentToClient("a-1")?.content == ["action": "approve"])
+            case .approvePairing: #expect(ServerCall.approvePairing([.sleep, .body], redirect: "r").content == ["areas": ["sleep", "body"], "write_areas": [], "redirect_url": "r"])
+            case .denyPairing: #expect(ServerCall.denyPairing.content == nil)
+            case .connections: #expect(ServerCall.connections.content == nil)
+            case .changeConnection:
+                let raw: JSONValue = ["id": "3F2504E0-4F89-11D3-9A0C-0305E82C3301", "client_id": "3f2504e0-4f89-11d3-9a0c-0305e82c3302", "created_at": "2026-06-17T10:00:00Z"]
+                let call = ServerCall.changeConnection(try #require(AIConnection(raw)), [.load])
+                #expect(call.content == ["areas": ["load"], "write_areas": []] && call.path == "/functions/v1/connect/connections/3f2504e0-4f89-11d3-9a0c-0305e82c3301")
+            case .deleteConnection: #expect(ServerCall.deleteConnection("a")?.content == nil)
+            case .revokeClient: #expect(ServerCall.revokeClient("a")?.path == "/auth/v1/user/oauth/grants?client_id=a" && ServerCall.revokeClient("a&b=c") == nil)
             }
         }
     }
@@ -432,6 +460,101 @@ import Testing
     @Test func verborgeneNamen() {
         for name in hiddenNames + ["REGEL", "regel", "Mens", "Schwangerschaftstest", "Hämoglobin", "HbA1c", "Zwischenblutung"] { #expect(PrivateWords.hide(entryNamed: name), "\(name)") }
         for name in ["Sauna", "Regelmäßig gegessen", "Tagebuch", "Arbeit", "Schlafzyklus App", "Vitamin D", "Eisen", "Menschen getroffen"] { #expect(!PrivateWords.hide(entryNamed: name), "\(name)") }
+        for name in ["Mens", "Pille", "Blutung", "Blutungen", "Tage", "Regel", "Meine Tage", "Meine Regel stark", "Lauf mit Mens-Schmerzen"] { #expect(PrivateWords.hide(text: name), "\(name)") }
+        for name in ["5 Tage Split", "Regel Nummer 1", "Drei-Tage-Plan", "Menschenkette", "Pillen sortieren"] { #expect(!PrivateWords.hide(text: name), "\(name)") }
+        // Eine Liste für Namen und Gedächtnis: Was dort hierbleibt, bleibt es auch als Name von Eintrag, Mahlzeit, Training oder Plan.
+        for name in ["Antibabypille", "Minipille", "Regelbeschwerden", "Regelkrämpfe", "Nüchternzucker 95", "Langzeitzucker", "RR 140/90", "140 zu 90", "Insulin", "Mein Zucker", "Wecker 6:10", "Arztbefund", "Glucose 95 mg/dl"] {
+            #expect(PrivateWords.hide(entryNamed: name) && PrivateWords.hide(text: name) && PrivateWords.hide(memory: name), "\(name)")
+        }
+        for name in ["Periodisierung", "Regeneration", "Regelmäßig laufen", "Zuckerfreier Joghurt", "Apfel mit Zimtzucker", "Blutorangensaft", "Blutsauerstoff", "Laugenweckle", "Pupillen", "5/3/1 Kniebeuge", "Kamillentee", "Schlafpille"] {
+            #expect(!PrivateWords.hide(entryNamed: name) && !PrivateWords.hide(text: name) && !PrivateWords.hide(memory: name), "\(name)")
+        }
+        // Die Einheit verrät es auch hinter einem harmlosen Namen.
+        func tag(_ unit: String) -> JournalTag { JournalTag(id: "custom-x", name: "Oberer Wert", symbol: "book", input: .amount(unit: unit, step: 1), isCustom: true, isShared: true) }
+        for unit in ["mmHg", "mg/dl", "mg / dL", "mmol/l"] { #expect(PrivateWords.hide(tag(unit)), "\(unit)") }
+        for unit in ["Min.", "Seiten", "mg", "ml", "km"] { #expect(!PrivateWords.hide(tag(unit)), "\(unit)") }
+    }
+
+    /// Fremder Text kann in keinem festen Feld stehen: Die Form lässt nur die Namen der App durch.
+    @Test func festeNamenStattFreitext() throws {
+        for (area, list) in [(ShareArea.body, "markers"), (.recovery, "days")] {
+            let good = AreaExport.data(area, in: world.read), first = try #require(good[list]?.items?.first)
+            let foreign: JSONValue = ["name": "Blutzucker nüchtern", "points": 128]
+            let bad = area == .body ? first.with("name", "Blutzucker nüchtern") : first.with("parts", [foreign])
+            #expect(throws: ActionFailure.self, "\(area)") { try AreaExport.form(area).check(good.with(list, [bad])) }
+        }
+        let training = AreaExport.data(.training, in: world.read), today = try #require(training["overview"])
+        #expect(throws: ActionFailure.self) { try AreaExport.form(.training).check(training.with("overview", today.with("phase", "Zyklustag 14"))) }
+    }
+
+    /// Das Ziel eines Plans ist eigener Text. Nennt es etwas Geschütztes, geht es nicht hinaus, der Plan schon.
+    @Test func planzielOhneGeschuetztes() throws {
+        for (goal, stays) in [("Locker an drei Tagen", true), ("Blutdruck senken", false), ("Training nach Zyklus", false)] {
+            var world = planWorld()
+            world.own.plans[0].goal = goal
+            let plan = try #require(AreaExport.data(.training, in: world.read)["plans"]?.items?.first { $0["name"] == "Laufplan" })
+            #expect((plan["goal"]?.text == goal) == stays, "\(goal)")
+        }
+    }
+
+    /// Auch Namen, die man selbst vergibt, auf beiden Wegen: Export und jede lesende Aktion, für den Assistenten wie für die eigene KI.
+    @Test func eigeneNamenOhneGeschuetztes() throws {
+        for word in ["Zyklus", "Blutdruck", "Menstruation", "Mens", "Pille", "Blutung", "Blutungen", "Meine Tage", "Ferritin"] {
+            let world = named("\(word) Zwirbel"), all = outputs(world)
+            #expect(all.count > 60)
+            for (name, text) in all { #expect(!text.contains("Zwirbel"), "\(word) in \(name)") }
+            let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
+            #expect(!rendered(coach.days).contains("Zwirbel") && !rendered(coach.training as Any).contains("Zwirbel") && !rendered(coach.plan as Any).contains("Zwirbel"), "\(word) im Assistenten")
+        }
+        // Harmlose Namen bleiben, sonst prüfte das hier nichts.
+        let all = outputs(named("5 Tage Zwirbel"))
+        for name in ["Export training", "Export nutrition", "get_plans assistant 0", "get_nutrition mcp 7", "get_overview mcp 0"] { #expect(all[name]?.contains("Zwirbel") == true, "\(name)") }
+    }
+
+    /// Alles, was einen Namen vom Nutzer trägt.
+    private func named(_ name: String) -> World {
+        var world = world
+        world.own.plans = planWorld().own.plans
+        world.own.plans[0].name = "\(name) Plan"; world.own.plans[0].goal = "\(name) Ziel"
+        for week in world.own.plans[0].weeks.indices { for unit in world.own.plans[0].weeks[week].indices { world.own.plans[0].weeks[week][unit].title = "\(name) Einheit" } }
+        world.own.routines = [Routine(name: "\(name) Routine", blocks: [])]
+        for index in world.own.meals.indices.suffix(20) { world.own.meals[index].food.name = "\(name) Essen"; world.own.meals[index].food.brand = "\(name) Marke" }
+        world.own.customExercises = [Exercise(id: "custom-" + UUID().uuidString, name: "\(name) Übung", primary: [.chest], equipment: .bodyweight)]
+        for day in world.records.keys { for index in world.records[day]?.workouts.indices ?? 0..<0 { world.records[day]?.workouts[index].title = "\(name) Training" } }
+        world.compute()
+        return world
+    }
+
+    /// Auch was eine Änderung zurückmeldet, nennt sie nicht, weder im Ergebnis noch im Grund einer Ablehnung. Die Karte für den Nutzer schon.
+    @Test func geschuetzteNamenBeimAendernBleibenHier() throws {
+        var world = planWorld()
+        world.own.plans[0].name = "Zyklus Zwirbel"; world.own.plans[0].weeks[1][1].title = "Pille Zwirbel"
+        let plan = try #require(world.get("get_plans")["plans"]?.items?.first), unit = try #require(plan["weeks"]?.items?[1]["units"]?.items?.last)
+        #expect(plan["name"] == nil && unit["title"] == nil)
+        let edit: JSONValue = ["type": "update", "unit_id": unit["id"] ?? .null, "revision": unit["revision"] ?? .null, "minutes": 45]
+        for (edits, isFine) in [([edit], true), ([edit.with("revision", "00000000")], false), ([edit, ["type": "remove_week", "week": 9]], false)] {
+            let input: JSONValue = ["plan_id": plan["id"] ?? .null, "edits": .array(edits)]
+            for channel in ActionSpec.Channel.allCases where ActionCatalog.find("change_plan")?.channels.contains(channel) == true {
+                switch ActionEngine.plan("change_plan", input, channel: channel, in: world.edit()) {
+                case .success(let outcome): #expect(isFine && !outcome.reply.string.contains("Zwirbel"), "\(outcome.reply.string)")
+                case .failure(let failure): #expect(!isFine && !failure.reply.string.contains("Zwirbel"), "\(failure.reply.string)")
+                }
+            }
+        }
+    }
+
+    /// Ein gestrichener Titel steckt auch nicht in der Kennung der Einheit. Alles Übrige ist bekannt, er ließe sich sonst erraten.
+    @Test func gestricheneNamenStehenInKeinerKennung() throws {
+        func revisions(_ title: String) throws -> (export: [String], unit: PlannedWorkout) {
+            var world = planWorld()
+            world.own.plans[0].weeks[1][0].title = title
+            let units = AreaExport.data(.training, in: world.read)["plans"]?.items?.first { $0["name"] == "Laufplan" }?["weeks"]?.items?.flatMap { $0["units"]?.items ?? [] } ?? []
+            return (units.compactMap { $0["revision"]?.text }, world.own.plans[0].weeks[1][0])
+        }
+        let first = try revisions("Lauf trotz Zyklus"), second = try revisions("Pille danach"), open = try revisions("Lauf 2a")
+        #expect(first.export.count == 8 && first.export == second.export && open.export != first.export)
+        // Dieselbe Rechnung prüft beim Ändern, ob die Einheit noch die gelesene ist.
+        #expect(first.export.contains(first.unit.revision(week: 2)))
     }
 
     // MARK: Werte
@@ -475,7 +598,7 @@ import Testing
             let data = AreaExport.data(area, in: world.read), bytes = data.encoded().count
             #expect(bytes < AreaExport.maximumBytes, "\(area): \(bytes) Byte")
             #expect(data["overview"] == overview["areas"]?[area.rawValue], "\(area)")
-            #expect(data["is_demo"] == false && data["as_of"] == "2026-06-17T19:00:00+02:00" && data["schema"] == 1)
+            #expect(data["is_demo"] == false && data["as_of"] == "2026-06-17T19:00:00+02:00" && data["schema"] == 2 && data["guide"] == nil)
         }
         #expect(AreaExport.data(.sleep, in: world.read)["days"]?.items?.count == 90)
         #expect(throws: ActionFailure.self) { try AreaExport.form(.sleep).check(AreaExport.data(.sleep, in: world.read).with("bloodPressure", 120)) }
@@ -491,13 +614,21 @@ import Testing
         #expect(training["strength"] != nil && AreaExport.fitted(training.fields ?? [:], today: lastDay, limit: 10)["strength"] == nil)
     }
 
+    /// Was fehlt, kann auch gekürzt sein: Keine Beschreibung für die eigene KI sagt, es sei nicht gemessen oder eingetragen, ohne das zu nennen.
+    @Test func gekuerztHeisstNichtNichtEingetragen() {
+        let summaries = ActionCatalog.all.filter { $0.access != .ownChanges && $0.channels.contains(.mcp) && $0.kind == .read }.map(\.summary)
+        let gaps = summaries.filter { $0.contains(#/(nicht|nichts|nie|kein\w*) (gemessen|eingetragen|erfasst|vorhanden|getrackt)/#) }
+        #expect(gaps.count >= 2 && gaps.allSatisfy { $0.contains("gekürzt") }, "\(gaps)")
+        #expect(!summaries.contains { $0.contains(#/\b[Aa]lle Trainings/#) })
+    }
+
     /// Journal und Pläne verlieren zuerst das Älteste, der laufende Plan bleibt ganz, und der Text sagt es dazu.
     @Test func zuGrosserExportVerliertDasAeltesteZuerst() throws {
         let journal = AreaExport.data(.journal, in: world.read), all = try #require(journal["entries"]?.items)
         let limit = journal.encoded().count * 2 / 3, short = AreaExport.fitted(journal.fields ?? [:], today: lastDay, limit: limit)
         let left = try #require(short["entries"]?.items)
         #expect(short.encoded().count <= limit && !left.isEmpty && left == Array(all.suffix(left.count)) && short["tags"] == journal["tags"])
-        #expect(short["guide"]?.text?.contains("Ältere Einträge fehlen") == true && journal["guide"]?.text?.contains("fehlen, weil") == false)
+        #expect(short["is_shortened"] == true && journal["is_shortened"] == nil)
 
         var world = planWorld()
         for weeks in 1...4 {
@@ -526,7 +657,7 @@ import Testing
 
     /// Je Fassung der Fingerabdruck von Katalog und Bereichen. Liegt eine Fassung auf `main`, bleibt ihre Zeile für immer:
     /// Dann braucht jede Änderung die nächste Nummer und eine neue Zeile. `Scripts/pruefe.sh` vergleicht zusätzlich mit `main`.
-    private static let fingerprints = [1: "2e6d883b", 2: "65bef429"]
+    private static let fingerprints = [1: "2e6d883b", 2: "65bef429", 3: "6a21fcff"]
     @Test func geaenderterVertragBrauchtEineNeueNummer() {
         let print = Stable.short(Contract.actions.string + Contract.areas.string)
         #expect(Self.fingerprints[ActionCatalog.contract] == print,

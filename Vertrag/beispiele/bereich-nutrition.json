@@ -228,7 +228,6 @@
       "water_ml" : 2000
     }
   ],
-  "guide" : "Fehlende Werte wurden nicht gemessen, sie sind nicht 0. Einheiten stehen im Feldnamen. Heute ist noch nicht vollständig. Ein Tag ohne kcal wurde nicht eingetragen, er heißt nicht gefastet. goals sind die Tagesziele.",
   "is_demo" : false,
   "overview" : {
     "caffeine_mg" : 240,
@@ -249,6 +248,6 @@
     "sugar_g" : 65,
     "water_ml" : 2000
   },
-  "schema" : 1,
+  "schema" : 2,
   "today" : "2026-06-17"
 }
