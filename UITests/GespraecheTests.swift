@@ -90,6 +90,8 @@ final class GespraecheTests: XCTestCase {
         user.tap("Verschwindet nach"); user.app.buttons["6 Stunden"].firstMatch.tap(); user.settle()
         focus(user); user.settle(); user.photograph("vertraulich-tastatur", in: self)
         XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt über der Tastatur")
+        let title = user.app.staticTexts["Vertrauliches Gespräch"].firstMatch, top = user.app.navigationBars.firstMatch.frame.maxY
+        XCTAssertTrue(title.exists && title.frame.minY >= top - 1 && title.frame.maxY <= (input(user)?.frame.minY ?? 0) - 20, "Mit Tastatur ist nicht ganz zu lesen, dass es vertraulich ist")
         ask("Wie war mein Training?", user); user.expect("geh früher ins Bett", timeout: 20); user.expect("noch 6 Stunden ohne Nutzung"); user.settle()
         XCTAssertTrue(user.element("noch 6 Stunden ohne Nutzung").isHittable, "Im Gespräch ist nicht zu sehen, dass es vertraulich ist")
         XCTAssertFalse(user.element("Vertraulich ausschalten").exists, "Mitten im Gespräch lässt es sich noch umschalten")

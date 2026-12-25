@@ -73,6 +73,9 @@ enum Pruefansicht: String, CaseIterable {
     /// `-langsam`: Nach dem ersten Laden dauert jedes Rechnen 15 Sekunden länger, jedes Zurücknehmen drei.
     static let isSlow = arguments.contains("-langsam")
 
+    /// `-vortag`: Die App läuft seit gestern, als hätte iOS sie am Vorabend im Hintergrund gestartet.
+    static let startsYesterday = arguments.contains("-vortag")
+
     /// `-weckerprobe <zustand>`: ersetzt die Wecker des Systems, siehe `WeckerProbe`.
     static let alarmProbe: String? = {
         guard let i = arguments.firstIndex(of: "-weckerprobe"), arguments.indices.contains(i + 1) else { return nil }
@@ -84,12 +87,12 @@ enum Pruefansicht: String, CaseIterable {
     /// Für die Kanarienprobe: Die Uhr der Beispieldaten läuft ab 19 Uhr mit. Steht sie nicht, unterscheiden sich zwei Texte schon durch die Uhrzeit.
     @MainActor static var fixedClock: Date?
 
-    /// Für die Kanarienprobe: Blutdruck und Blutzucker aller Beispieltage, `.some(nil)` heißt keine Messung.
-    @MainActor static var blood: Double??
+    /// Für die Kanarienprobe: Blutdruck und Blutzucker aller Beispieltage auffällig (`true`) oder nicht gemessen (`false`).
+    @MainActor static var blood: Bool?
 
     @MainActor static func markBlood(_ records: inout [DayKey: DayRecord]) {
-        guard let value = blood else { return }
-        for day in records.keys { records[day]?.systolic = value; records[day]?.diastolic = value; records[day]?.bloodGlucose = value }
+        guard let isMarked = blood else { return }
+        for day in records.keys { records[day]?.markBlood(isMarked) }
     }
 
     var section: AppRouter.Section? {

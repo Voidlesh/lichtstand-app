@@ -33,7 +33,7 @@ final class Gespraeche {
     func prepare(for model: AppModel) {
         prune(model)
         let settings = model.data.settings
-        let base = "\(model.coach == .claude ? "" : "\(DayKey.today)")|\(model.coach.rawValue)|\(settings.demoMode)|\(Self.sharing(model))|", new = base + "\(settings.thoroughModel)"
+        let base = "\(model.coach == .claude ? "" : "\(model.day)")|\(model.coach.rawValue)|\(settings.demoMode)|\(Self.sharing(model))|", new = base + "\(settings.thoroughModel)"
         guard new != identity else { return }
         // Ein anderes Modell gilt ab dem nächsten Gespräch, laufende Antworten bleiben dabei.
         if identity.hasPrefix(base) { startNew() } else if !identity.isEmpty { forgetAll() }

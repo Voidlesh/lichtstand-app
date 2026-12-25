@@ -42,7 +42,7 @@ struct GespraecheView: View {
     }
 
     /// Beobachtet, damit „Heute“ um Mitternacht zu „Gestern“ wird.
-    private var today: DayKey { max(model.day, DayKey(Gespraeche.now)) }
+    private var today: DayKey { model.day }
 
     /// Ab so vielen steht da, dass bald das älteste wegfällt.
     private static let nearlyFull = ConversationList.most - 50

@@ -619,6 +619,28 @@ import Testing
         #expect(shown.isRefusal && shown.title == "Nicht gemerkt" && shown.lines.first?.text == "Das Gedächtnis ist ausgeschaltet." && texts(app).isEmpty)
     }
 
+    /// Käme ein Markierwert unterwegs anders heraus, wäre die Kanarienprobe an diesem Weg blind. Neben einem harmlosen Wort muss er deshalb
+    /// unverändert hinausgehen, über Gedächtnis, Wunsch, fremden Text und ein wieder geladenes Gespräch, neben einem geschützten nie.
+    @MainActor @Test(arguments: ["Rekord", "Blutzucker"]) func markierwerteUeberstehenDenWeg(word: String) async throws {
+        let lab = "\(CanaryValue.lab.value)", glucose = "\(CanaryValue.glucose.value)", app = FakeApp()
+        app.world.own.memories = try JSONDecoder().decode(MemoryBook.self, from: Data(#"{"lines":[{"number":1,"text":"\#(word) zuletzt \#(lab)","date":0,"isOwn":true}],"last":1}"#.utf8))
+        app.world.own.settings.toneWish = "Nenne \(word) \(glucose)"
+        let foreign = MemoryImport("Fährt gern Rad.\n\(word) war \(glucose).\n\n\(word):\n\(lab) am Morgen"), question = try #require(foreign.question?.outgoing)
+        let server = ScriptedServer([Script.says("Gut."), Script.says("Gut.")]), first = ChatEngine(server: server, host: app, runner: app.actions)
+        _ = await first.ask(question, model: .standard) { _ in }
+        let saved = try JSONDecoder().decode(ChatRecord.self, from: JSONEncoder().encode(first.record))
+        _ = await ChatEngine(server: server, host: app, runner: app.actions, record: saved).ask(try #require(CoachQuestion(typed: "Und jetzt?").outgoing), model: .standard) { _ in }
+        #expect(server.bodies.count == 2 && !foreign.isCut)
+        for text in server.bodies.map(\.string) {
+            if word == "Rekord" {
+                #expect(text.components(separatedBy: lab).count >= 3 && text.components(separatedBy: glucose).count >= 3, "Markierwerte fehlen")
+            } else {
+                #expect(text.contains("Fährt gern Rad."))
+                for mark in CanaryValue.allCases.flatMap(\.words) { #expect(!text.contains(mark), "\(mark) geht hinaus") }
+            }
+        }
+    }
+
     @Test func jedeAblehnungNenntDieSache() {
         for spec in ActionCatalog.all where spec.kind == .write { #expect(ReadActivity.refusal(spec.id) != nil, "\(spec.id) hat keinen Text für eine Ablehnung") }
         for spec in ActionCatalog.all where spec.kind == .read { #expect(ReadActivity.refusal(spec.id) == nil) }

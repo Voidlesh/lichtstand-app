@@ -204,7 +204,7 @@ final class CoachGespraech {
             switch coach {
             // Mit Claude kommen viele Fragen. Der Hinweis steht dort nur beim ersten Anlass im Gespräch, am nächsten Tag und nach einem klaren Fall wieder, bei eingenommenen Mitteln immer.
             // Lehnt Claude ab, setzt ihn `finish` auf jeden Fall.
-            case .claude: askClaude(outgoing, note: hints.next(note, for: question.text, on: .today), model)
+            case .claude: askClaude(outgoing, note: hints.next(note, for: question.text, on: model.day), model)
             default: askDevice(outgoing, note: note, model)
             }
         }

@@ -14,13 +14,13 @@ extension Kanarienprobe {
             var own = LabMarker.own(name: "Kanarienstoff", unit: "µg/dl")
             own.id = "eigen-00000000-0000-4000-8000-000000000099"
             var field = LabDraft(marker: own)
-            field.text = "\(CanaryValue.lab.rawValue)"
+            field.text = "\(CanaryValue.lab.value)"
             guard let marked = field.result(on: .today, last: nil) else { return false }
             (demo.own + [own]).forEach(model.addLabMarker)
             model.saveLab(demo.results + [marked])
             // Ohne berechnetes Alter wäre die Probe dafür wertlos.
             guard case .ready = PhenoAge.state(model.data.labResults, birthDate: model.data.profile.birthDate) else { return false }
-            return model.data.labResults.count > demo.results.count
+            return model.data.labResults.contains { $0.markerID == own.id && $0.value == CanaryValue.lab.value }
         },
         words: CanaryValue.lab.words + ["Kanarienstoff", "PhenoAge", "Ferritin", "LDL-Cholesterin", "Alter aus Blutwerten"])
 }

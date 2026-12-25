@@ -24,7 +24,7 @@ struct CoachEinstellungenView: View {
             talkSection
             if server.isConfigured, server.hasConsent || server.access != .none { connectionSection }
         }
-        .lichtForm()
+        .unterLeisteAusblenden().lichtForm()
         .navigationTitle("Assistent").navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showsSetup) { ClaudeEinrichtung() }
         .task { await server.refreshAccess(); await server.loadAccount() }
@@ -102,7 +102,7 @@ struct CoachEinstellungenView: View {
         Section {
             if server.access == .expired {
                 Text("Deine Anmeldung ist abgelaufen.").foregroundStyle(Theme.text)
-                Button("Neuen Code eingeben") { showsSetup = true }.formularZeile()
+                Button(server.codeTitle) { showsSetup = true }.formularZeile()
             } else if let quota = server.quota {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     Text("\(quota.percent)\u{A0}% dieser Woche genutzt").foregroundStyle(Theme.text)

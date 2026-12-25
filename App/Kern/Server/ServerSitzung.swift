@@ -86,6 +86,8 @@ final class ServerZugang {
     var isConfigured: Bool { session != nil }
     /// Alles da, um Claude zu fragen.
     var isReady: Bool { isConfigured && hasConsent && access == .ready }
+    /// Die Taste zum Einladungscode, überall gleich benannt.
+    var codeTitle: String { access == .expired ? "Neuen Code eingeben" : "Code eingeben" }
     /// Zustimmung und keine Beispieldaten. `ServerSession` fragt das direkt vor jeder Anfrage.
     private var mayAsk: Bool { hasConsent && !isDemo() }
 
@@ -111,7 +113,10 @@ final class ServerZugang {
     /// `nil`, solange der Schlüsselbund gesperrt ist. Ohne Server gibt es keinen Zugang.
     func knownAccess() async -> ServerSession.Access? {
         guard let session else { return ServerSession.Access.none }
-        return await session.knownAccess()
+        let known = await session.knownAccess()
+        // Sonst zeigte die Oberfläche weiter den Stand vom Start, etwa aus der Zeit vor dem ersten Entsperren.
+        if let known, known != access { access = known }
+        return known
     }
 
     func refreshAccess() async { access = await session?.access() ?? ServerSession.Access.none }
