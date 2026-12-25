@@ -39,14 +39,18 @@ final class CheckInTests: XCTestCase {
         user.expect("1 von 5 aktiv", timeout: 20)
         for text in ["Nächster:", "Pausiert", "Beendet", "um geschützte Werte"] { user.expect(text) }
         user.settle(); user.photograph("checkins", pages: 2, in: self)
+        // Die Bilder enden unten auf der Seite.
+        user.app.swipeDown(velocity: .fast); user.app.swipeDown(velocity: .fast); user.settle()
         let first = user.app.descendants(matching: .any).matching(identifier: "check-in-zeile").firstMatch
-        _ = user.scroll(to: first)
+        XCTAssertTrue(first.isHittable && first.label.contains("Morgen"), first.label)
         first.swipeLeft(); user.settle(); user.photograph("checkins-wischen", in: self)
         user.app.buttons["Pausieren"].firstMatch.tap(); user.expect("0 von 5 aktiv")
         first.swipeLeft(); user.app.buttons["Löschen"].firstMatch.tap(); user.expect("Check-in löschen?"); user.settle(); user.photograph("checkin-loeschen", in: self)
-        user.app.alerts.buttons["Abbrechen"].tap(); user.expect("Täglich um 08:00")
+        user.app.alerts.buttons["Abbrechen"].tap(); user.settle(); XCTAssertTrue(first.label.contains("Morgen"), "Abgebrochen und doch gelöscht")
         first.swipeLeft(); user.app.buttons["Löschen"].firstMatch.tap(); user.app.alerts.buttons["Löschen"].tap()
-        XCTAssertTrue(user.element("Täglich um 08:00").waitForNonExistence(timeout: 8), "Der Check-in ist noch da")
+        // „Täglich um 08:00“ steht auch an der Vorlage darunter, deshalb zählt die erste Zeile.
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'Woche'"), object: first)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 8), .completed, "Der Check-in ist noch da")
     }
 
     /// Ohne Claude und mit Beispieldaten kommt nichts, und die Seite sagt es.
@@ -119,7 +123,8 @@ final class CheckInTests: XCTestCase {
         let due = user.app.descendants(matching: .any).matching(identifier: "check-in-offen").firstMatch
         XCTAssertTrue(due.waitForExistence(timeout: 10)); user.settle(); user.photograph("groesste-checkin-im-gespraech", in: self)
         XCTAssertTrue(due.isHittable && due.label.contains("noch 1 offen"), due.label); XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt")
-        XCTAssertLessThan(due.frame.height, user.app.frame.height / 4, "Die Zeile verdeckt das Gespräch")
+        let input = user.app.descendants(matching: .any).matching(identifier: "eingabe").firstMatch
+        XCTAssertLessThan(due.frame.height, user.app.frame.height / 4, "Die Zeile verdeckt das Gespräch"); XCTAssertGreaterThan(input.frame.minY, user.app.frame.height * 0.45, "Vom Gespräch bleibt zu wenig")
     }
 
     private func ask(_ user: Bediener) {
@@ -186,6 +191,7 @@ final class CheckInTests: XCTestCase {
         user.tap("Woche"); user.expect("Neuer Check-in"); user.settle(); user.photograph("gross-checkin-bearbeiten", pages: 4, in: self)
         user = Bediener("heute", options: server("text") + ["-check-in-offen"] + Self.large)
         user.tap("Frag Lichtstand"); user.expect("Check-in von"); user.settle(); user.photograph("gross-checkin-offen", in: self)
+        XCTAssertTrue(user.app.descendants(matching: .any).matching(identifier: "check-in-offen").firstMatch.isHittable, "Der offene Check-in ist nicht zu sehen")
         user = Bediener("heute", options: server("text") + ["-karten"] + Self.large)
         user.expect("Deine Nacht im Blick", timeout: 40); user.app.descendants(matching: .any).matching(identifier: "karte").firstMatch.tap()
         user.expect("kann sich irren"); user.settle(); user.photograph("gross-karte", pages: 2, in: self)

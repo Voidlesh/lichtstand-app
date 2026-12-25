@@ -9,7 +9,9 @@ import LichtstandKit
 
     static func prepare(_ model: AppModel) {
         let arguments = Pruefansicht.arguments, now = Gespraeche.now, isTapped = arguments.contains("-check-in-getippt")
-        if arguments.contains("-karten") { model.update(\.settings, recompute: false) { $0.assistantCards = true } }
+        // Auch ausschalten: Die Einstellung bleibt gespeichert, sonst gälte sie im nächsten Test weiter.
+        let hasCards = arguments.contains("-karten")
+        if hasCards || NachgestellterServer.isOn { model.update(\.settings, recompute: false) { $0.assistantCards = hasCards } }
         if Pruefansicht.current == .checkIns { model.update(\.checkIns, recompute: false) { $0 = all(now) } }
         if arguments.contains("-check-in-gleich") { Task { await makeDueSoon(model) } }
         let isDouble = arguments.contains("-check-in-zwei")

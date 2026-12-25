@@ -87,6 +87,7 @@ private extension HintItem { var isFixed: Bool { if case .fixed = self { true } 
 private struct KartenBlatt: View {
     let card: AssistantCard, made: Date, ask: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack {
@@ -110,7 +111,8 @@ private struct KartenBlatt: View {
             .pageBackground(card.topic.color, strength: 0.16)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        // Auf halber Höhe verdeckte der Knopf in sehr großer Schrift den Text.
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
     }
 }
 
