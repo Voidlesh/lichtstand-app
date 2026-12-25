@@ -3,7 +3,7 @@ import Foundation
 import LichtstandKit
 
 /// Füllt Check-ins und Karten für Tests im Simulator. Start: `-check-in-offen` (einer ist fällig), `-check-in-getippt` (seine Mitteilung
-/// wurde angetippt), `-karten` (Karten vom Assistenten an), dazu die Ansicht `checkIns` mit einem Beispiel für jeden Zustand.
+/// wurde angetippt), `-check-in-gleich` (wird nach der ersten Antwort fällig), `-check-in-zwei` (zwei sind fällig), `-karten` (Karten vom Assistenten an), dazu die Ansicht `checkIns` mit einem Beispiel für jeden Zustand.
 @MainActor enum CheckInBeispiel {
     static let task = "Fass meinen Tag kurz zusammen und sag mir, was heute noch guttut."
 
@@ -11,8 +11,7 @@ import LichtstandKit
         let arguments = Pruefansicht.arguments, now = Gespraeche.now, isTapped = arguments.contains("-check-in-getippt")
         if arguments.contains("-karten") { model.update(\.settings, recompute: false) { $0.assistantCards = true } }
         if Pruefansicht.current == .checkIns { model.update(\.checkIns, recompute: false) { $0 = all(now) } }
-        // Wird erst fällig, während das Gespräch schon offen ist.
-        if arguments.contains("-check-in-gleich") { let soon = due(now.addingTimeInterval(3600 + 150), since: now); model.update(\.checkIns, recompute: false) { $0 = [soon] } }
+        if arguments.contains("-check-in-gleich") { Task { await makeDueSoon(model) } }
         let isDouble = arguments.contains("-check-in-zwei")
         guard isTapped || isDouble || arguments.contains("-check-in-offen") else { return }
         var one = due(now)
@@ -20,6 +19,13 @@ import LichtstandKit
         let list = isDouble ? [one, due(now.addingTimeInterval(-1800))] : [one]
         model.update(\.checkIns, recompute: false) { $0 = list }
         if isTapped, let term = one.due(at: now) { Mitteilungsziel.shared.checkIn = CheckInNotice.Target(checkIn: term.checkIn, day: term.day) }
+    }
+
+    /// Wird 30 bis 90 Sekunden nach der ersten Antwort fällig. Gezählt wird ab der Antwort statt ab dem Start, damit ein langsamer Mac nichts ändert.
+    private static func makeDueSoon(_ model: AppModel) async {
+        while Gespraeche.shared.current.messages.count < 2 || Gespraeche.shared.current.isAnswering { try? await Task.sleep(for: .milliseconds(200)) }
+        let now = Gespraeche.now, soon = due(now.addingTimeInterval(3600 + 90), since: now)
+        model.update(\.checkIns, recompute: false) { $0 = [soon] }
     }
 
     /// Vor einer Stunde fällig.

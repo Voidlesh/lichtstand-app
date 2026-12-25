@@ -103,7 +103,7 @@ final class CheckInTests: XCTestCase {
         user.expect("Fass meinen Tag kurz zusammen", timeout: 30)
     }
 
-    /// Wird ein Check-in fällig, während das Gespräch offen ist, erscheint die Zeile von selbst.
+    /// Wird ein Check-in fällig, während das Gespräch offen ist, erscheint die Zeile von selbst. Fällig wird er frühestens 30 Sekunden nach der Antwort.
     func testWirdImGespraechFaellig() {
         let user = Bediener("heute", options: server("text") + ["-check-in-gleich"])
         ask(user)

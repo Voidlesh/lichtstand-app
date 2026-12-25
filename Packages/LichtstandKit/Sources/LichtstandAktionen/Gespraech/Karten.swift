@@ -93,7 +93,7 @@ struct CardCheck {
         /// Auch ohne Einheit im Text erkennbar: „dein Schlafwert liegt bei 94“.
         var isPoints = false
     }
-    private struct Token { var value: Double, digits: Int, unit: Unit?, isRangeStart = false }
+    private struct Token { var value: Double, digits: Int, unit: Unit?, isRangeStart = false, isShare = false }
 
     private var facts: [Fact] = [], times: Set<String> = [], days: Set<DayKey> = [], weekCount = 0
 
@@ -140,7 +140,7 @@ struct CardCheck {
         }
     }
     /// Punktzahlen von 0 bis 100, die auch die App ohne Einheit nennt.
-    private static let points: Set<String> = ["score", "stress_avg", "energy_wake", "energy_now"]
+    private static let points: Set<String> = ["score", "target_low", "target_high", "stress_avg", "stress_high", "energy_wake", "energy_now"]
     private static func unit(of key: String) -> Unit? {
         switch key {
         case "score", "points", "target_low", "target_high", "stress_avg", "stress_high", "energy_wake", "energy_now": return .percent
@@ -191,7 +191,7 @@ struct CardCheck {
     }
 
     /// Dahinter ist die Zahl eine Aufzählung im Text und kein Wert: „Zwei Dinge fallen auf“.
-    private static let listed: Set<String> = ["dinge", "dingen", "sachen", "tipps", "ideen"]
+    private static let listed: Set<String> = ["dinge", "dingen", "werte", "werten", "sachen", "tipps", "ideen"]
     /// „In der zweiten Nachthälfte“ zählt nichts. „Die zweite Nacht in Folge“ schon, deshalb nur vor diesen Wörtern.
     private static let orders: Set<String> = ["erste", "ersten", "erster", "zweite", "zweiten", "zweiter"], ordered: Set<String> = ["punkt", "hinweis", "grund", "tipp"]
     private static func isOrder(_ word: String, _ text: [Character], _ end: Int) -> Bool {
@@ -201,6 +201,8 @@ struct CardCheck {
     }
     /// Beginnt nach einer Zahl etwas Neues: „94 nach dieser Nacht“ sind keine 94 Nächte.
     private static let apart: Set<String> = ["heute", "gestern", "diese", "dieser", "diesen", "nach", "am", "in", "im", "pro", "je", "jede", "und"]
+    /// Mehr Tage am Stück behauptet niemand: „Mit 94 war die Nacht stark“ nennt eine Punktzahl.
+    private static let mostSpan: Double = 31
     /// Tag, Nacht, Woche oder Monat hinter bis zu zwei Wörtern: „drei kurze Nächte“ zählt wie „drei Nächte“.
     private static func span(_ text: [Character], _ end: Int, words most: Int = 2) -> (Unit, Int)? {
         var at = end
@@ -248,7 +250,7 @@ struct CardCheck {
                     if Self.isUnreadable(word) { return nil }
                     continue
                 }
-                let isRange = unit == nil && Self.continues(text, end)
+                let isRange = unit == nil && Self.continues(text, start, end)
                 if Self.articles.contains(word), !isRange, unit.map({ [.days, .weeks, .months, .clock].contains($0.0) }) ?? true || Self.isFigure(text, end, before) { continue }
                 at = Self.add(value, value.rounded() == value ? 0 : 1, text, start, end, to: &found)
                 continue
@@ -269,15 +271,18 @@ struct CardCheck {
             guard let (value, digits) = Self.number(raw) else { return nil }
             at = Self.add(value, digits, text, at, end, to: &found)
         }
-        // „57 bis 77 %“: Die erste Zahl hat die Einheit der zweiten.
-        for index in found.indices.dropLast().reversed() where found[index].isRangeStart && found[index].unit == nil { found[index].unit = found[index + 1].unit }
+        // „57 bis 77 %“ und „1.847 von 2.790 kcal“: Die erste Zahl hat die Einheit der zweiten. Nur „7 von 14 Nächten“ zählt etwas Eigenes.
+        for index in found.indices.dropLast().reversed() where found[index].isRangeStart && found[index].unit == nil {
+            let unit = found[index + 1].unit, isCount = unit == .days || unit == .weeks || unit == .months
+            if !found[index].isShare || !isCount { found[index].unit = unit }
+        }
         return found
     }
 
     /// Ziffern und Zahlwörter gehen denselben Weg. Liefert, wo es im Text weitergeht.
     private static func add(_ value: Double, _ digits: Int, _ text: [Character], _ start: Int, _ end: Int, to found: inout [Token]) -> Int {
         var token = Token(value: value, digits: digits, unit: nil), next = end
-        if let (unit, after) = Self.unit(text, end) { token.unit = unit; next = after } else if continues(text, end) { token.isRangeStart = true } else if end + 1 < text.count, text[end] == " ", listed.contains(word(text, end + 1)) { return end } else if let (unit, after) = span(text, end) { token.unit = unit; next = after }
+        if let (unit, after) = Self.unit(text, end) { token.unit = unit; next = after } else if continues(text, start, end) { token.isRangeStart = true; token.isShare = Self.word(text, min(end + 1, text.count)) == "von" } else if end + 1 < text.count, text[end] == " ", listed.contains(word(text, end + 1)) { return end } else if value <= mostSpan, let (unit, after) = span(text, end) { token.unit = unit; next = after }
         // „8 Std. 5 Min.“ ist eine Angabe.
         if token.unit == .minutes, let last = found.last, last.unit == .hours, last.digits == 0, isJoined(text, before: start), value < 60 {
             found[found.count - 1] = Token(value: last.value * 60 + value, digits: digits, unit: .minutes)
@@ -303,8 +308,11 @@ struct CardCheck {
         guard let unit = units[word.lowercased()] else { return nil }
         return (unit, end < text.count && text[end] == "." && ["std", "min"].contains(word.lowercased()) ? end + 1 : end)
     }
-    private static func continues(_ text: [Character], _ end: Int) -> Bool {
-        [" bis ", " – ", "–", "-"].contains { mark in
+    /// „57 bis 77 %“, „zwischen 57 und 77 %“ und „1.847 von 2.790 kcal“.
+    private static func continues(_ text: [Character], _ start: Int, _ end: Int) -> Bool {
+        let isBetween = String(text[..<start]).lowercased().hasSuffix("zwischen ")
+        let marks: [String] = isBetween ? [" und "] : [" bis ", " von ", " – ", "–", "-"]
+        return marks.contains { mark in
             let next = end + mark.count
             guard next < text.count, String(text[end..<next]) == mark else { return false }
             return text[next].isNumber || words[word(text, next)] != nil

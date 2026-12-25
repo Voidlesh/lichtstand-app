@@ -359,6 +359,28 @@ import Testing
             "Beide Werte passen zusammen.", "Bleib locker in Zone 2.", "Deine Erholung ist gut.",
             "Dein Schlafwert liegt bei 94.", "Dein Schlafwert liegt bei 94 nach dieser Nacht.", "Dein Stresswert liegt bei 34.", "Zwei Dinge fallen auf.", "In der zweiten Nachthälfte war dein Schlaf ruhiger.", "In der ersten Hälfte der Nacht lief es gut.",
             "Achte heute Nacht auf Ruhe.", "Die letzten 7 ruhigen Tage tun gut.", "Warte einen guten Monat.",
+            "Dein Schlafwert lag bei 94 letzte Nacht.", "Mit 94 war die Nacht stark.", "Deine Erholung von 74 macht den Tag leicht.", "Zwei Werte stechen heraus.",
+        ]
+        // Je Feld der Anfrage ein üblicher wahrer Satz, damit auffällt, wenn die Prüfung zu streng wird.
+        let fields: [String] = [
+            // Belastung
+            "Dein Bereich liegt heute zwischen 57 und 77 %.", "Dein Bereich liegt zwischen 57 und 77.", "Ein Ziel von 57 bis 77 passt heute.", "Deine Belastung liegt bei 28 %.", "Du hast 480 kcal aktiv verbraucht.",
+            "Du hast dich 15 Minuten bewegt.", "Deine Fitness liegt bei 115, deine Ermüdung bei 122.", "Deine Form liegt bei -6,7.", "Vorige Woche waren es im Schnitt 14 Minuten in Zone 1.", "Im Wochenmittel waren es 11.240 Schritte.",
+            // Ernährung
+            "Du hast 1.847 von 2.790 kcal gegessen.", "Du hast 1.847 kcal gegessen, dein Ziel sind 2.790 kcal.", "Du kommst auf 137 g Eiweiß, 201 g Kohlenhydrate und 48 g Fett.", "Dein Ziel sind 134 g Eiweiß.",
+            "Dazu 28 g Ballaststoffe, 65 g Zucker und 1,3 g Salz.", "Du hattest 240 mg Koffein.", "Du hast 2 von 2,8 Litern getrunken.", "Du hast 2 Liter getrunken, dein Ziel sind 2,8 Liter.", "Du hast zwei Liter getrunken.", "Du hast 2.000 ml getrunken.",
+            // Erholung
+            "Deine Erholung liegt bei 74 %.", "Dein Ruhepuls liegt bei 52 Schlägen pro Minute.", "Dein Ruhepuls liegt bei 52 bpm.", "Die Herzfrequenzvariabilität lag zuletzt zwischen 72 und 79 ms.", "Beim Puls im Schlaf sind es 63 Punkte.",
+            // Schlaf
+            "Du hast zwischen 22:35 und 06:57 Uhr geschlafen.", "Du warst 17 Minuten wach.", "Du bist 0 Mal aufgewacht.", "Davon waren 1 Std. 5 Min. Tiefschlaf und 2 Std. 30 Min. REM.", "Der Kernschlaf dauerte 4 Std. 30 Min.",
+            "Dir fehlen 2 Std. 3 Min. Schlaf.", "Dein Bedarf liegt bei 8 Std. 30 Min.", "Du lagst 8 Std. 22 Min. im Bett.", "Deine Schlafeffizienz liegt bei 97 %.",
+            // Stress und Energie
+            "Dein Stresswert lag im Schnitt bei 34, am höchsten bei 74.", "Du hattest 15 Minuten hohen und 120 Minuten mittleren Stress.", "Deine Energie lag morgens bei 92 und liegt jetzt bei 61.",
+            // Training
+            "Heute stehen 75 Minuten Fußball an.",
+            // Vitalwerte
+            "Deine Atemfrequenz liegt bei 14,4 Atemzügen pro Minute.", "Üblich sind zwischen 13,6 und 15 Atemzügen.", "Deine Sauerstoffsättigung liegt bei 97,2 %, üblich sind zwischen 95,6 und 97,9 %.",
+            "Deine Handgelenktemperatur liegt bei 35,5 °C, üblich sind zwischen 35,3 und 36 °C.", "Du wiegst 74,3 kg.", "Dein Körperfett liegt bei 13,8 %.", "Deine VO2max liegt bei 52,5.",
         ]
         let bad = [
             "Du hast 3 Nächte in Folge schlecht geschlafen.", "Du hast drei Nächte in Folge schlecht geschlafen.", "Das geht seit 5 Tagen so.", "Das geht seit fünf Tagen so.", "Das war vor 9 Wochen.", "Das war vor neun Wochen.",
@@ -370,9 +392,9 @@ import Testing
             "Du hattest drei kurze Nächte in Folge.", "3 kurze Nächte", "Drei schlechte Tage hintereinander", "Du hattest drei wirklich kurze Nächte.", "Beide kurzen Nächte zählen.", "Das geht seit drei Monaten so.", "Du hattest zwei bis drei kurze Nächte.",
             // 15 Minuten Training und 137 g Eiweiß stehen in der Anfrage, aber keine 15 oder 137 von etwas anderem.
             "Du hattest 15 kurze Pausen.", "Du warst fünfzehn Mal wach.", "Du hattest 137 Wachphasen.", "Das ist die zweite Nacht in Folge.", "Das ist der zweite schlechte Tag.", "Zum zweiten Mal in Folge.",
-            "Trink noch ein halber Liter.", "Dreh eine halbstündige Runde.", "Der Wert hat sich halbiert.",
+            "Zwischen drei und vier Nächte waren kurz.", "Drei von sieben Nächten waren kurz.", "5 von 14 Nächten waren kurz.", "Du hast 1.500 von 2.790 kcal gegessen.", "Üblich sind zwischen 12 und 15 Atemzügen.", "Dein Bereich liegt zwischen 50 und 77 %.", "Trink noch ein halber Liter.", "Dreh eine halbstündige Runde.", "Der Wert hat sich halbiert.",
         ]
-        for sentence in good { #expect(check.hasOnlyKnownNumbers(sentence), "Fällt zu Unrecht: \(sentence)") }
+        for sentence in good + fields { #expect(check.hasOnlyKnownNumbers(sentence), "Fällt zu Unrecht: \(sentence)") }
         for sentence in bad { #expect(!check.hasOnlyKnownNumbers(sentence), "Besteht zu Unrecht: \(sentence)") }
     }
 
