@@ -146,7 +146,10 @@ struct AssistentView: View {
             talk.answerWithoutClaude(model)
         case .signIn: showsSetup = true
         case .settings: showsSettings = true
-        case .describe: attached = nil; isDescribing = true; isTyping = true
+        case .describe:
+            // Ohne Netz steht die Frage zum Foto wieder im Feld. Ohne Foto passt sie nicht mehr.
+            if trimmed == talk.returned?.text { draft = "" }
+            attached = nil; isDescribing = true; isTyping = true
         case .byHand: isTyping = false; addsByHand = true
         }
     }

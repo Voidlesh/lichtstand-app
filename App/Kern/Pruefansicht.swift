@@ -12,6 +12,8 @@ enum Pruefansicht: String, CaseIterable {
     case wecker, weckerStellen
     case labor, laborwert, laborwechsel, blutalter, laborEintrag, laborlang, laborpunkt, laborgeburt
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
+    /// Sucht im Speicher der App nach Fotos.
+    case fotospuren
     case aenderungen, aenderungenVoll, assistentAktion
     case coach, einrichtung
     case gespraeche, gespraecheLeer, gespraecheVoll, gespraecheUnlesbar, gespraech, gespraechsprobe, gedaechtnis, gedaechtnisLeer, gedaechtnisAus, gedaechtnisVoll, persoenlichkeit, diagramme
@@ -127,6 +129,7 @@ enum Pruefansicht: String, CaseIterable {
         case .weckerStellen: WeckerStellenSheet()
         case .laborEintrag: LaborEintragView()
         case .kanarie: KanarienView()
+        case .fotospuren: FotospurenView()
         default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }.environment(TrainingAblauf())
         }
     }

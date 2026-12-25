@@ -6,9 +6,9 @@ import UIKit
 /// Ein Gespräch mit Claude: verbindet den Ablauf aus dem Rechenkern mit den Daten der App und dem Server.
 @MainActor
 final class ClaudeLeitung: ChatHost {
-    let chatID: UUID
+    let chatID: UUID, isConfidential: Bool
     private unowned let model: AppModel
-    private let server: any ChatServer, record: ChatRecord, persona: Persona, usesMemory: Bool, isConfidential: Bool
+    private let server: any ChatServer, record: ChatRecord, persona: Persona, usesMemory: Bool
     private(set) lazy var engine = ChatEngine(server: server, host: self, runner: model.actions, persona: persona, record: record)
 
     /// `record`: der Verlauf eines gespeicherten Gesprächs, sonst leer.

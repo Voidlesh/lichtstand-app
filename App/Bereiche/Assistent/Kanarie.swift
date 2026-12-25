@@ -32,6 +32,7 @@ import SwiftUI
 /// Die echten Daten der App unter fester Kennung, sonst wäre jede Anfrage schon deshalb anders.
 @MainActor private final class KanarienWirt: ChatHost {
     let chatID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+    let isConfidential = false
     private let model: AppModel
     init(_ model: AppModel) { self.model = model }
     var chatFacts: ChatFacts { model.chatFacts() }
@@ -140,13 +141,15 @@ struct KanarienView: View {
     /// Alles aus der App, was an ein Sprachmodell geht: auf dem Gerät Regeln, Werte und Gesprächsverlauf, bei Claude jede
     /// Anfrage eines Gesprächs mit allen festen Fragen, den Rückfragen zu Hinweisen und den Antworten aller Leseaktionen über einen
     /// Monat und den längsten Zeitraum, dazu denen eines Mahlzeit- und eines Planvorschlags und zweier Aufrufe, die scheitern.
-    /// Dazu ein Text aus einer anderen KI und die erste Frage, nachdem das Gespräch gespeichert und wieder geladen ist.
+    /// Dazu eine Frage mit Foto, ein Text aus einer anderen KI und die erste Frage, nachdem das Gespräch gespeichert und wieder geladen ist.
     private func texts(_ settled: Settled, isMarked: Bool) async throws -> [String] {
         let hints: [Briefing] = (model.today?.briefings ?? []) + [model.todayTrainingHint].compactMap { $0 }
             // Auf „Heute“ steht nur der erste Zusammenhang. Hier zählt jeder.
             + model.output.insights.map { Briefing.journal($0, on: .today, at: model.clock) }
         guard let foreign = MemoryImport(Kanarienprobe.foreignText(isMarked: isMarked)).question else { return ["Fremder Text fehlt \(UUID())"] }
-        let asked: [CoachQuestion] = CoachFrage.allCases.map { CoachQuestion(fixed: $0.title(model)) } + hints.map { CoachQuestion(about: $0, tags: model.data.tags) } + [foreign]
+        guard let photo = Fotoanhang(Probefoto.teller.photo)?.photo else { return ["Foto fehlt \(UUID())"] }
+        let asked: [CoachQuestion] = CoachFrage.allCases.map { CoachQuestion(fixed: $0.title(model)) } + hints.map { CoachQuestion(about: $0, tags: model.data.tags) }
+            + [CoachQuestion(typed: PhotoQuestion.meal.text, over: nil, photo: photo), foreign]
         let talk = conversation(asked), loaded = try reloaded(talk)
         // Nach dem Laden darf keine Frage hinaus, die vorher hierblieb.
         let questions = asked + loaded.messages.compactMap(\.question)
@@ -162,7 +165,9 @@ struct KanarienView: View {
         if let again = loaded.messages.compactMap(\.question).last(where: \.isForeign)?.outgoing { _ = await resumed.ask(again, model: .standard) { _ in } }
         // Auch das Erlaubte muss ankommen, sonst läse die Probe an diesen Wegen vorbei.
         let last = server.bodies.last ?? "", hasAll = [Kanarienprobe.remembered, Kanarienprobe.imported].allSatisfy { last.contains($0) }
-        let isComplete = hasAll && server.bodies.count == asked.compactMap(\.outgoing).count + 2
+        // Das Bild geht mit seiner Frage mit und nach dem Laden nicht mehr.
+        let image = #""type":"image""#, sendsPhoto = server.bodies.contains { $0.contains(image) } && !last.contains(image)
+        let isComplete = hasAll && sendsPhoto && server.bodies.count == asked.compactMap(\.outgoing).count + 2
         return [talk.isAnswering ? "Ein Sprachmodell wurde gefragt" : "", onDevice, isComplete ? "" : "Anfragen fehlen \(UUID())"] + server.bodies
     }
 

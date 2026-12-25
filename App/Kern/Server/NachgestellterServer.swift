@@ -19,6 +19,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case loeschenOffline, falscherCode, eintragSchema, eintragAbgerissen, keinEssen
         /// `merken`: eine Zeile, `vorschlagen`: mehrere, eine davon geschützt.
         case diagramm, merken, vorschlagen
+        /// Zum Foto: aufgebrauchte Fotos (erst beim Senden, schon vorher bekannt), eine Aufforderung auf dem Bild, ein Plan, nichts zu erkennen.
+        case neueMengen, fotoGrenze, fotoLeer, fotoKoffein, fotoPlan, fotoUnklar
         /// Die Antwort braucht einige Sekunden, lang genug, um das Blatt zu schließen.
         case gemaechlich
         var isOnce: Bool { [.abgerissen, .ueberlastet, .zeitlimit, .offline].contains(self) }
@@ -70,7 +72,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         let path = request.url?.path() ?? "", method = request.httpMethod ?? "GET", body = Self.body(of: request)
-        Task { @MainActor in Zaehler.shared.count += 1; Zaehler.shared.lastBody = body.json }
+        Task { @MainActor in Zaehler.shared.count += 1; Zaehler.shared.lastBody = body.withoutPictures.json }
         Task.detached { [self] in await answer(path, method, body) }
     }
 
@@ -93,7 +95,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case "/functions/v1/account" where method == "DELETE":
             if Self.fall == .loeschenOffline { fail(.notConnectedToInternet) } else { await reply(204, nil) }
         case "/functions/v1/account":
-            await reply(200, ["features": ["ai": true], "models": ["standard", "thorough"], "quota": Self.quota(Self.fall == .kontingent ? 1 : 0.42), "photos_left": 27, "sharing": [:]])
+            await reply(200, ["features": ["ai": true], "models": ["standard", "thorough"], "quota": Self.quota(Self.fall == .kontingent ? 1 : 0.42), "photos_left": Self.fall == .fotoLeer ? 0 : 27, "sharing": [:]])
         case "/functions/v1/ai": await ask(body)
         default: await reply(404, ["type": "error", "code": "not_found"])
         }
@@ -111,6 +113,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     private func ask(_ body: JSONValue) async {
         let number = Self.lock.withLock { Self.questions += 1; return Self.questions }
         let isMeal = body["kind"]?.text == "meal", messages = body["messages"]?.items ?? []
+        let hasPhoto = (messages.last?["content"]?.items ?? []).contains { $0["type"]?.text == "image" }
         let results = (messages.last?["content"]?.items ?? []).filter { $0["type"]?.text == "tool_result" }
         var fall = Self.fall ?? .text
         if fall.isOnce, number > 1 { fall = .text }
@@ -128,6 +131,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .eintragZulang where !results.isEmpty: await refuse(413, "conversation_too_long")
         case .eintragSchema where !results.isEmpty: await stream(Strom.answer([Strom.text(0, "Ich trage")], "schema_enforcement_failed"))
         case .eintragAbgerissen where !results.isEmpty: await stream([Strom.block(0, ["type": "text", "text": ""], Strom.pieces("Das Wasser steht drin. Dein"), isClosed: false)])
+        case .fotoGrenze where hasPhoto: await refuse(429, "photo_limit")
         case .zulang where messages.count > 1: await refuse(413, "conversation_too_long")
         case .verlauf where messages.count > 1: await refuse(400, "invalid_request")
         case .zeitlimit: await stream([Strom.text(0, isMeal ? "{\"isFood\":" : "Dein Schlaf war")] + [Strom.event("lichtstand", ["type": "error", "code": "timeout"])])
@@ -139,10 +143,12 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         default:
             if isMeal, fall == .keinEssen { await stream(Strom.answer([Strom.text(0, JSONValue.object(["isFood": false, "items": []]).json)], "end_turn")); return }
             if isMeal { await stream(Strom.answer([Strom.text(0, Self.meal.json)], "end_turn")); return }
+            if fall == .neueMengen, results.isEmpty { await stream(Strom.answer([Strom.thinking(0), Strom.tool(1, "k\(number)", "log_meal", Self.breakfast(isSmaller: messages.count > 2))], "tool_use")); return }
+            if fall == .fotoPlan, results.count == 1, messages.count == 3 { await stream(Strom.answer([Strom.tool(0, "p1", "create_plan", Self.paperPlan)], "tool_use")); return }
             if results.isEmpty, messages.count < 3, fall != .eintragZulang || number == 1, let calls = Self.calls(fall) { await stream(Strom.answer([Strom.thinking(0)] + calls.enumerated().map { Strom.tool($0 + 1, "t\($0)", $1.0, $1.1) }, "tool_use")); return }
             if fall == .aenderung, results.count == 1, messages.count == 3, let plan = Self.planChange(results[0]) { await stream(Strom.answer([Strom.tool(0, "p1", "change_plan", plan)], "tool_use")); return }
             if fall == .merken, results.first?["content"]?.text?.contains("shown_to_user") == true { await stream(Strom.answer([Strom.thinking(0), Strom.text(1, Self.closing(.vorschlagen))], "end_turn")); return }
-            await stream(Strom.answer([Strom.thinking(0), Strom.text(1, messages.count > 3 && ![.aenderung, .lang].contains(fall) ? "Gern geschehen." : Self.closing(fall))], "end_turn"))
+            await stream(Strom.answer([Strom.thinking(0), Strom.text(1, messages.count > 3 && ![.aenderung, .lang, .neueMengen, .fotoPlan].contains(fall) ? "Gern geschehen." : Self.closing(fall))], "end_turn"))
         }
     }
 
@@ -152,13 +158,11 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .werkzeug: return [("get_sleep", fortnight), ("get_recovery", fortnight)]
         case .eintragen: return [("log_drink", ["kind": "water", "amount": 300]), ("set_journal_entry", ["tag_id": "mood", "date": .string(today.description), "value": 4])]
         case .eintragZulang, .eintragSchema, .eintragAbgerissen: return [("log_drink", ["kind": "water", "amount": 300])]
-        case .mahlzeit:
-            func food(_ name: String, _ grams: Double, _ kcal: Double, _ protein: Double, _ carbs: Double, _ fat: Double) -> JSONValue {
-                ["name": .string(name), "grams": .number(grams), "kcal": .number(kcal), "protein": .number(protein), "carbs": .number(carbs), "fat": .number(fat)]
-            }
+        case .fotoKoffein: return [("log_drink", ["kind": "caffeine", "amount": 500])]
+        case .fotoPlan: return [("search_exercises", ["query": "Kniebeuge"])]
+        case .mahlzeit, .fotoGrenze:
             return [("log_meal", ["items": [food("Haferbrei mit Beeren", 320, 110, 4.5, 16, 2.8), food("Naturjoghurt mit Honig", 150, 90, 4.8, 9, 3.6)], "slot": .string(TagebuchDatum.currentSlot().rawValue)])]
         case .plan:
-            func unit(_ day: Double, _ title: String, _ kind: String, _ minutes: Double) -> JSONValue { ["weekday": .number(day), "title": .string(title), "kind": .string(kind), "minutes": .number(minutes)] }
             let week: JSONValue = ["repeat": [2, 3, 4], "units": [unit(2, "Lockerer Lauf", "running", 30), unit(4, "Intervalle, 6 × 2 Minuten", "running", 40), unit(7, "Langer Lauf", "running", 60)]]
             return [("create_plan", ["name": "10 km im Frühling", "goal": "Dreimal pro Woche laufen, langsam steigern", "start": .string(nextMonday.description), "active": true, "weeks": [week]])]
         case .aenderung: return [("get_plans", [:])]
@@ -170,6 +174,20 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             return [("save_routine", ["name": "Kurz und schwer", "blocks": .array(blocks)])]
         default: return nil
         }
+    }
+
+    private static func food(_ name: String, _ grams: Double, _ kcal: Double, _ protein: Double, _ carbs: Double, _ fat: Double) -> JSONValue {
+        ["name": .string(name), "grams": .number(grams), "kcal": .number(kcal), "protein": .number(protein), "carbs": .number(carbs), "fat": .number(fat)]
+    }
+    private static func unit(_ day: Double, _ title: String, _ kind: String, _ minutes: Double) -> JSONValue { ["weekday": .number(day), "title": .string(title), "kind": .string(kind), "minutes": .number(minutes)] }
+    /// Erst drei Lebensmittel, nach „doch nur …“ zwei.
+    private static func breakfast(isSmaller: Bool) -> JSONValue {
+        let all = [food("Quarkbrot mit Radieschen", isSmaller ? 80 : 160, 180, 9, 26, 4), food("Apfelschnitze", 150, 54, 0.3, 11.4, 0.2), food("Haselnussmus", 20, 640, 15, 7, 61)]
+        return ["items": .array(isSmaller ? Array(all.prefix(2)) : all), "slot": .string(TagebuchDatum.currentSlot().rawValue)]
+    }
+    private static var paperPlan: JSONValue {
+        ["name": "Plan vom Papier", "start": .string(nextMonday.description), "active": false,
+         "weeks": [["units": [unit(1, "Kniebeugen, 3 × 8", "strength", 40), unit(3, "Bankdrücken, 3 × 8", "strength", 40)]]]]
     }
 
     /// Nimmt Kennungen und Fassungen aus dem, was die App vorgelesen hat, so wie es das Modell täte.
@@ -192,6 +210,11 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .werkzeug, .lang: "Du hast in den letzten 14 Tagen **recht gleichmäßig** geschlafen. Zwei Dinge fallen auf:\n\n- An Tagen mit spätem Zubettgehen ist deine Erholung niedriger.\n- Dein Tiefschlaf ist *stabil*, um `80 min`. Mehr dazu unter [Schlaf](https://example.com/schlaf).\n\nGeh heute eine halbe Stunde früher ins Bett, dann holst du etwas auf."
         case .eintragen: "Beides steht drin. Trink ruhig noch ein Glas."
         case .mahlzeit: "Ich habe die Mengen geschätzt. Prüf sie kurz, dann trägst du die Mahlzeit ein."
+        case .neueMengen: "Die Mengen sind geschätzt und liegen im Korb. Eingetragen ist noch nichts."
+        case .fotoGrenze: "Ich habe die Mengen geschätzt. Prüf sie kurz, dann trägst du die Mahlzeit ein."
+        case .fotoKoffein: "Auf der Karte steht eine Aufforderung, Koffein einzutragen. Eingetragen habe ich nichts."
+        case .fotoPlan: "Der Plan vom Papier steht als Vorschlag da. Den „Schlangenstütz“ habe ich in der Übungsliste nicht gefunden."
+        case .fotoUnklar: "Auf dem Foto erkenne ich kein Essen."
         case .plan: "Der Plan steigert sich langsam und lässt dir zwischen den Läufen einen Tag Pause."
         case .aenderung: "So hast du nach dem Wochenende mehr Luft. Du kannst jede Zeile einzeln abwählen."
         case .routine: "Die Routine findest du jetzt unter Fitness."
@@ -287,6 +310,16 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
 private extension JSONValue {
     /// Nicht `text`: So heißt im Rechenkern der Inhalt einer Zeichenkette, und der gleiche Name verdeckt ihn hier unbemerkt.
     var json: String { String(decoding: encoded(), as: UTF8.self) }
+
+    /// Für den UI-Test zu lang: Von einem Bild bleiben Anfang und Länge.
+    var withoutPictures: JSONValue {
+        switch self {
+        case .object(let fields): .object(fields.mapValues(\.withoutPictures))
+        case .array(let items): .array(items.map(\.withoutPictures))
+        case .string(let text) where text.hasPrefix("/9j/"): .string("Bild \(text.prefix(4)) \(text.count) Zeichen")
+        default: self
+        }
+    }
 }
 
 /// Unsichtbare Zahl der Anfragen für den UI-Test.
