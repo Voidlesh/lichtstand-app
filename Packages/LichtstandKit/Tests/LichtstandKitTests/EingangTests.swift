@@ -723,7 +723,8 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         #expect(!String(decoding: phone.saved ?? Data(), as: UTF8.self).contains(word) && phone.saved != nil)
         let cards = try phone.app.changes.filter { $0.outside != nil }.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
         #expect(cards.count == 2 && !cards.contains { $0.contains(word) })
-        for call in phone.server.calls where call.kind == .reportChange { #expect(Set((call.content?.fields ?? [:]).keys).isSubset(of: ["state", "reason"])) }
+        let named = Set(phone.server.calls.filter { $0.kind == .reportChange }.flatMap { $0.content?.fields?.keys.map { $0 } ?? [] })
+        #expect(named.contains("state") && named.isSubset(of: ["state", "reason"]))
     }
 
     /// Die Karte sagt nur, was sicher ist. Zeigt eine Zeile den Konflikt schon selbst, steht es dort.
