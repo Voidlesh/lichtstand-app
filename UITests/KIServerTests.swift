@@ -199,11 +199,16 @@ final class KIServerTests: XCTestCase {
         user.photograph("gross-gespraech-tastatur", in: self)
         seeFixedCall(user, "Gespräch, große Schrift und Tastatur")
         XCTAssertTrue(field(user).isHittable, "Gespräch, große Schrift und Tastatur: Das Feld ist verdeckt")
-        user = open("schaetzung", "text", more: Self.large)
-        user.expect("Was hast du gegessen?"); mealField(user).tap(); user.settle()
-        user.photograph("gross-essen-tastatur", in: self)
-        seeFixedCall(user, "Essen, große Schrift und Tastatur")
-        XCTAssertTrue(mealField(user).isHittable, "Essen, große Schrift und Tastatur: Das Feld ist verdeckt")
+        for (name, options) in [("gross", Self.large), ("riesig", Self.largest)] {
+            user = open("schaetzung", "text", more: options)
+            user.expect("Was hast du gegessen?"); user.settle()
+            user.photograph("\(name)-essen-start", pages: 3, in: self)
+            for _ in 0..<4 where !mealField(user).isHittable { user.app.swipeDown() }
+            mealField(user).tap(); user.settle()
+            user.photograph("\(name)-essen-tastatur", in: self)
+            seeFixedCall(user, "Essen, \(name) und Tastatur")
+            XCTAssertTrue(mealField(user).isHittable, "Essen, \(name) und Tastatur: Das Feld ist verdeckt")
+        }
     }
 
     /// Eine Karte, ein Fehler und die Krise auch auf dem kleinsten iPhone.
@@ -466,12 +471,25 @@ final class KIServerTests: XCTestCase {
             if fall == "text" { field(user).tap(); user.settle(); user.photograph("notruf-gespraech-tastatur", in: self); seeFixedCall(user, "Gespräch, Tastatur") }
         }
         // Mit Tastatur und in großer Schrift bleiben Feld und Zeile frei.
-        for (name, options) in [("", [String]()), ("gross-", Self.large)] {
+        for (name, options) in [("", [String]()), ("gross-", Self.large), ("riesig-", Self.largest)] {
             let user = open("assistent", "text", more: options)
-            XCTAssertTrue(field(user).waitForExistence(timeout: 20)); field(user).tap(); user.settle()
+            XCTAssertTrue(field(user).waitForExistence(timeout: 20)); user.settle()
+            user.photograph(name + "ki-startseite", in: self)
+            field(user).tap(); user.settle()
             user.photograph(name + "notruf-tastatur", in: self)
+            seeWholeStart(user, name + "Tastatur")
             seeFixedCall(user, name + "Tastatur")
             XCTAssertTrue(field(user).isHittable, name + "Tastatur: Das Feld ist verdeckt")
+        }
+    }
+
+    /// Mit Tastatur steht auf der Startseite nur Text, der ganz zu lesen ist: nichts unter der Kopfleiste, nichts im Übergang über dem Eingabefeld.
+    private func seeWholeStart(_ user: Bediener, _ place: String, file: StaticString = #filePath, line: UInt = #line) {
+        let top = user.app.navigationBars.firstMatch.frame.maxY, bottom = field(user).frame.minY
+        for text in ["Hallo Demo!", "kann sich irren", "aus deinen Berichten"] {
+            let shown = user.element(text, in: .staticText)
+            guard shown.exists else { continue }
+            XCTAssertTrue(shown.frame.minY >= top - 1 && shown.frame.maxY <= bottom - 20, "\(place): „\(text)“ ist angeschnitten, \(shown.frame) zwischen \(top) und \(bottom)", file: file, line: line)
         }
     }
 
@@ -546,6 +564,7 @@ final class KIServerTests: XCTestCase {
             seeFixedCall(user, name + "ohne Sprachmodell, Startseite")
             field(user).tap(); user.settle()
             user.photograph(name + "ohne-server-tastatur", in: self)
+            seeWholeStart(user, name + "ohne Sprachmodell, Tastatur")
             seeFixedCall(user, name + "ohne Sprachmodell, Tastatur")
             ask("Wie war mein Schlaf?", user); user.expect("Schlafwert", timeout: 15); user.settle()
             XCTAssertFalse(user.element("Ausführlicher mit Sprachmodell").exists, name + "Im Gespräch steht der Weg zum Sprachmodell noch da")

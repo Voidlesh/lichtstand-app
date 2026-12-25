@@ -44,10 +44,10 @@ private extension Kanarienprobe {
 
     /// Blutdruck und Blutzucker an jedem Tag.
     static let blut = Kanarienprobe(
-        clear: { _ in Pruefansicht.blood = .some(nil) },
-        fill: { _ in Pruefansicht.blood = CanaryValue.blood.value; return true },
-        arrived: { model in model.record(.today)?.bloodGlucose == CanaryValue.blood.value && model.record(.today)?.systolic == CanaryValue.blood.value },
-        words: CanaryValue.blood.words + ["Blutdruck", "Blutzucker"])
+        clear: { _ in Pruefansicht.blood = false },
+        fill: { _ in Pruefansicht.blood = true; return true },
+        arrived: { model in model.record(.today)?.carriesMarks(until: model.clock) == true },
+        words: [CanaryValue.glucose, .systolic, .diastolic].flatMap(\.words) + ["Blutdruck", "Blutzucker"])
 }
 
 private extension AppModel {

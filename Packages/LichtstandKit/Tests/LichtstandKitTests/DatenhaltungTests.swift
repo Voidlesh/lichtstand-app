@@ -13,6 +13,17 @@ import Testing
         #expect(chosen.following(from: evening, to: morning) == chosen)
     }
 
+    /// iOS startet die App am Vorabend im Hintergrund, geöffnet wird sie erst am Morgen: Schon der erste Blick muss den neuen Tag bringen.
+    @Test func startAmVorabend() {
+        let morning = lastDay.adding(1)
+        var days = ShownDays(today: lastDay)
+        #expect(!days.move(to: lastDay))
+        #expect(days.move(to: morning) && days.today == morning && days.selected == morning)
+        #expect(!days.move(to: morning))
+        days.selected = lastDay.adding(-3)
+        #expect(days.move(to: lastDay.adding(2)) && days.today == lastDay.adding(2) && days.selected == lastDay.adding(-3))
+    }
+
     /// Die App sieht kurz nach Mitternacht selbst nach, auch an den Tagen mit Zeitumstellung.
     @Test func naechsterBlickAufDenTag() {
         for day in [lastDay, DayKey(year: 2026, month: 3, day: 29), DayKey(year: 2026, month: 10, day: 25), DayKey(year: 2026, month: 12, day: 31)] {

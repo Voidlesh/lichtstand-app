@@ -43,7 +43,8 @@ struct Aktionszeile: View {
                 }
                 if showsContent, record.state == .applied, record.actionID == "save_routine" { Vorschlagsinhalt(edits: record.edits).padding(.vertical, Theme.Space.xs) }
                 if let done = record.doneText {
-                    Label { Text(done).foregroundStyle(Theme.text) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.font(.footnote.weight(.medium))
+                    // Ein einzelnes Wort wird in den größten Schriften eher kleiner als getrennt.
+                    Label { Text(done).foregroundStyle(Theme.text).lineLimit(done.contains(" ") ? nil : 1).minimumScaleFactor(0.6) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.font(.footnote.weight(.medium))
                 }
                 if let state = record.stateText { Text(state).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
                 if let note = record.note {

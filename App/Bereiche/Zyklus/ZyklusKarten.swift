@@ -12,7 +12,7 @@ struct ZyklusAuswahl: View {
         let isForeign = report?.foreignOnly.contains(day) ?? false
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(day == .today ? "Heute" : TagebuchDatum.long(day)).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                Text(day == model.day ? "Heute" : TagebuchDatum.long(day)).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                 if let line = report.flatMap({ ZyklusText.dayLine($0, day) }) {
                     Text(line).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }

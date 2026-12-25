@@ -41,3 +41,20 @@ public struct DayKey: Hashable, Comparable, Codable, Sendable, CustomStringConve
 
     public static func < (a: DayKey, b: DayKey) -> Bool { a.id < b.id }
 }
+
+/// Der laufende und der gezeigte Tag, die einzige Stelle, an der die App sich beide merkt.
+/// Ein zweiter gemerkter Tag wäre beim Start im Hintergrund am Vorabend schon neu, und der gezeigte bliebe stehen.
+public struct ShownDays: Equatable, Sendable {
+    public private(set) var today: DayKey
+    public var selected: DayKey
+
+    public init(today: DayKey) { self.today = today; selected = today }
+
+    /// `true`, wenn ein neuer Tag begonnen hat.
+    public mutating func move(to day: DayKey) -> Bool {
+        guard day != today else { return false }
+        selected = selected.following(from: today, to: day)
+        today = day
+        return true
+    }
+}

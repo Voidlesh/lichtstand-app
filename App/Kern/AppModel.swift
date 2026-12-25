@@ -23,9 +23,10 @@ final class AppModel {
     var data: UserCollections { userData.shown }
     private(set) var records: [DayKey: DayRecord] = [:]
     private(set) var output = EngineOutput()
-    var selectedDay = DayKey.today
+    private var days = ShownDays(today: AppModel.startDay)
+    var selectedDay: DayKey { get { days.selected } set { days.selected = newValue } }
     /// Der laufende Tag, beobachtet: `DayKey.today` allein zeichnet um Mitternacht nichts neu.
-    private(set) var day = DayKey.today
+    var day: DayKey { days.today }
     let cycle = ZyklusStand()
     @ObservationIgnored private(set) lazy var actions = ActionRunner(host: self)
 
@@ -55,10 +56,18 @@ final class AppModel {
 
     init(health: HealthGateway = HealthGateway(), store: LocalStore = LocalStore()) { self.health = health; self.store = store }
 
-    /// Um Mitternacht oder beim ersten Öffnen am neuen Tag.
-    func changeDay(from previous: DayKey) {
-        day = .today
-        selectedDay = selectedDay.following(from: previous, to: day)
+    private static var startDay: DayKey {
+        #if DEBUG
+        if Pruefansicht.startsYesterday { return DayKey.today.adding(-1) }
+        #endif
+        return .today
+    }
+
+    /// Um Mitternacht oder beim ersten Öffnen am neuen Tag. Lädt neu, wenn schon etwas geladen ist oder gerade lädt.
+    func checkDay() async {
+        guard days.move(to: .today), phase != .loading || isRefreshing else { return }
+        await refresh()
+        if data.settings.weatherEnabled { await WeatherService.shared.refresh() }
     }
 
     // MARK: Lesen
