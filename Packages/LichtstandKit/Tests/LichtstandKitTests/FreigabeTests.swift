@@ -79,8 +79,14 @@ import Testing
         var clean = World(own: UserCollections(demo: demo), records: demo.input.records)
         clean.now = now
         clean.records[day.adding(-118)] = nil
+        // Die Anzahl nicht freigegebener Einträge geht hinaus. Beide Seiten haben deshalb einen, verschieden sind Name und Antworten.
+        var filled = clean
+        clean.own.tags.append(JournalTag(id: "custom-" + UUID().uuidString, name: "Fenster geputzt", symbol: "leaf", isCustom: true))
+        let secret = JournalTag(id: "custom-" + UUID().uuidString, name: "Zwirbelkur", symbol: "leaf", isCustom: true)
+        filled.own.tags.append(secret)
+        for back in 0..<80 { filled.own.journal.append(JournalEntry(day: day.adding(-back), tagID: secret.id, value: Double(back % 2))) }
         clean.compute()
-        let marked = marked(clean, on: day)
+        let marked = marked(filled, on: day)
         #expect(marked.records[day]?.bloodGlucose == CanaryValue.blood.value)
         let before = try await everything(clean, on: day), after = try await everything(marked, on: day)
         #expect(before.count == after.count && before.count > 4 && (before.last?.count ?? 0) > 100_000)
@@ -89,10 +95,23 @@ import Testing
                 #expect(!old.contains(word), "Text \(index): „\(word)“ steht auch ohne geschützte Werte da")
                 #expect(!new.contains(word), "Text \(index): „\(word)“ geht hinaus")
             }
-            guard old != new else { continue }
-            let at = max(0, zip(new, old).prefix { $0 == $1 }.count - 80)
-            Issue.record("Text \(index) ändert sich durch geschützte Werte: „\(old.dropFirst(at).prefix(160))“ wird „\(new.dropFirst(at).prefix(160))“")
+            for word in ["Zwirbelkur", secret.id] { #expect(!new.contains(word), "Text \(index): „\(word)“ geht hinaus") }
         }
+        for difference in CanaryCompare.differences(before, after) { Issue.record("Geschützte Werte ändern \(difference)") }
+        #expect(before == after)
+    }
+
+    /// Alle Abweichungen, jede einmal, höchstens zehn, auch wenn dazwischen etwas dazukam oder fehlt.
+    @Test func alleAbweichungen() {
+        let old = #"{"a":1,"b":2,"c":3,"d":4,"e":5,"f":6,"g":7,"h":8,"i":9}"#
+        #expect(CanaryCompare.differences([old], [old]).isEmpty)
+        #expect(CanaryCompare.differences([old], [old, old]) == ["Statt 1 Texten 2"])
+        let new = old.replacingOccurrences(of: #""b":2"#, with: #""b":20"#).replacingOccurrences(of: #""g":7,"#, with: "")
+        let found = CanaryCompare.differences([old, old], [new, new])
+        #expect(found.count == 2 && found[0].contains(#""b":20,“"#) && found[1].contains(#""g":7,“ wird"#), "\(found)")
+        #expect(CanaryCompare.differences([old], [old + "x"]).count == 1 && CanaryCompare.differences([""], [old]).count == 1)
+        let many = (0..<100).map { "\($0),a,b,c," }.joined(), changed = (0..<100).map { "\($0 + 1000),a,b,c," }.joined()
+        #expect(CanaryCompare.differences([many], [changed]).count == 10)
     }
 
     /// Was der Assistent liest und jede Anfrage eines Gesprächs, wie in der Kanarienprobe der App.

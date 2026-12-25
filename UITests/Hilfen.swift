@@ -56,7 +56,7 @@ struct Bediener {
         return ["TZ": offset == 0 ? "GMT" : "Etc/GMT\(offset > 0 ? "-" : "+")\(abs(offset))"]
     }
 
-    /// Für `-pruefansicht kanarie`. Die Meldung nennt Wort, Fundstelle und die erste Abweichung.
+    /// Für `-pruefansicht kanarie`. Die Meldung nennt Wort, Fundstelle und die Abweichungen.
     func expectCleanCanary(timeout: TimeInterval = 40, file: StaticString = #filePath, line: UInt = #line) {
         guard !app.staticTexts["Kanarie: sauber"].waitForExistence(timeout: timeout) else { return }
         let shown = element("Kanarie:")

@@ -40,7 +40,7 @@ import SwiftUI
 
 private extension Kanarienprobe {
     /// Eine weitere geschützte Datenart ist eine weitere Zeile.
-    static let all: [Kanarienprobe] = [.befund, .periode, .journal, .blut, .weckzeit]
+    static let all: [Kanarienprobe] = [.befund, .periode, .journal, .gesperrt, .blut, .weckzeit]
 
     /// Blutdruck und Blutzucker an jedem Tag.
     static let blut = Kanarienprobe(
@@ -108,21 +108,12 @@ struct KanarienView: View {
             if clean == marked, found.isEmpty { result = "sauber"; return }
             // Mit den Fundstellen: Sonst ließe sich ein Zufallstreffer nicht von einem Leck unterscheiden.
             let places = found.compactMap { word in marked.lazy.compactMap { text in text.range(of: word, options: .caseInsensitive).map { Self.excerpt(text, at: $0.lowerBound) } }.first }
-            result = "Leck \(found.joined(separator: ", ")) \(places.joined(separator: " | ")) \(Self.difference(clean, marked))"
+            result = "Leck \(found.joined(separator: ", ")) \(places.joined(separator: " | ")) \(clean == marked ? "Texte gleich" : CanaryCompare.differences(clean, marked).joined(separator: " | "))"
         }
     }
 
     private static func excerpt(_ text: String, at place: String.Index) -> String {
         String(text[(text.index(place, offsetBy: -60, limitedBy: text.startIndex) ?? text.startIndex)..<(text.index(place, offsetBy: 40, limitedBy: text.endIndex) ?? text.endIndex)])
-    }
-
-    /// Die erste Stelle, an der sich die Texte ohne und mit geschützten Werten unterscheiden.
-    private static func difference(_ clean: [String], _ marked: [String]) -> String {
-        guard clean.count == marked.count else { return "Statt \(clean.count) Texten \(marked.count)" }
-        guard let index = clean.indices.first(where: { clean[$0] != marked[$0] }) else { return "Texte gleich" }
-        let shared = clean[index].commonPrefix(with: marked[index]).count
-        func part(_ text: String) -> String { excerpt(text, at: text.index(text.startIndex, offsetBy: shared, limitedBy: text.endIndex) ?? text.endIndex) }
-        return "Text \(index) ohne: \(part(clean[index])) mit: \(part(marked[index]))"
     }
 
     /// Alles aus der App, was an ein Sprachmodell geht: auf dem Gerät Regeln, Werte und Gesprächsverlauf, bei Claude jede
