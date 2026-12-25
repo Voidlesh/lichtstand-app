@@ -1,0 +1,149 @@
+import XCTest
+
+/// Check-ins anlegen, öffnen und verwalten, dazu die Karten vom Assistenten auf Übersicht und Fitness.
+@MainActor
+final class CheckInTests: XCTestCase {
+    private static let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+    private func server(_ fall: String) -> [String] { ["-umbruch", "-server-nachgestellt", fall] }
+    private func sent(_ user: Bediener) -> String { user.element("Anfragen an den Server:").value as? String ?? "" }
+    private func field(_ label: String, _ user: Bediener) -> XCUIElement {
+        user.app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN {49, 52}", label)).firstMatch
+    }
+
+    override func setUp() { continueAfterFailure = true }
+
+    // MARK: Verwalten
+
+    /// Leer, Vorlage, geschützte Aufgabe, eigener Check-in, Verwerfen.
+    func testAnlegen() {
+        let user = Bediener("checkInsLeer", options: server("text"))
+        user.expect("Noch keine Check-ins", timeout: 20); user.settle(); user.photograph("checkins-leer", in: self)
+        user.tap("Trainingstag"); user.expect("Neuer Check-in"); user.expect("geht Wort für Wort an Claude"); user.settle(); user.photograph("checkin-vorlage", pages: 2, in: self)
+        user.app.buttons["Sichern"].firstMatch.tap()
+        user.expect("1 von 5 aktiv"); user.expect("Nächster:")
+
+        user.tap("Eigener Check-in"); user.expect("Neuer Check-in")
+        user.app.buttons["Sichern"].firstMatch.tap(); user.expect("Gib dem Check-in einen Namen"); user.settle(); user.photograph("checkin-ohne-namen", in: self)
+        user.type("Blut", into: field("Name", user)); user.type("Was sagen meine Blutwerte?", into: field("Aufgabe", user))
+        user.app.buttons["Sichern"].firstMatch.tap(); user.expect("kennt der Assistent nicht"); user.settle(); user.photograph("checkin-geschuetzt", in: self)
+        // Getipptes geht nicht still verloren.
+        user.tap("Abbrechen"); user.expect("Änderungen verwerfen?"); user.settle(); user.photograph("checkin-verwerfen", in: self)
+        user.app.buttons["Verwerfen"].firstMatch.tap()
+        XCTAssertTrue(user.element("Neuer Check-in").waitForNonExistence(timeout: 8), "Das Blatt ist noch offen")
+        user.expect("1 von 5 aktiv")
+    }
+
+    /// Jeder Zustand in der Liste, pausieren und löschen erst nach der Rückfrage.
+    func testListe() {
+        let user = Bediener("checkIns", options: server("text"))
+        user.expect("1 von 5 aktiv", timeout: 20)
+        for text in ["Nächster:", "Pausiert", "Beendet", "um geschützte Werte"] { user.expect(text) }
+        user.settle(); user.photograph("checkins", pages: 2, in: self)
+        let first = user.app.descendants(matching: .any).matching(identifier: "check-in-zeile").firstMatch
+        _ = user.scroll(to: first)
+        first.swipeLeft(); user.settle(); user.photograph("checkins-wischen", in: self)
+        user.app.buttons["Pausieren"].firstMatch.tap(); user.expect("0 von 5 aktiv")
+        first.swipeLeft(); user.app.buttons["Löschen"].firstMatch.tap(); user.expect("Check-in löschen?"); user.settle(); user.photograph("checkin-loeschen", in: self)
+        user.app.alerts.buttons["Abbrechen"].tap(); user.expect("Täglich um 08:00")
+        first.swipeLeft(); user.app.buttons["Löschen"].firstMatch.tap(); user.app.alerts.buttons["Löschen"].tap()
+        XCTAssertTrue(user.element("Täglich um 08:00").waitForNonExistence(timeout: 8), "Der Check-in ist noch da")
+    }
+
+    /// Ohne Claude und mit Beispieldaten kommt nichts, und die Seite sagt es.
+    func testOhneClaude() {
+        let user = Bediener("checkIns", options: ["-umbruch"])
+        user.expect("Nicht mit Beispieldaten", timeout: 20); user.settle(); user.photograph("checkins-beispieldaten", in: self)
+        XCTAssertFalse(user.element("Eigener Check-in").exists, "Anlegen geht, obwohl nichts käme")
+        Bediener("checkIns", options: server("text") + ["-server-neu"]).expect("Check-ins beantwortet nur Claude", timeout: 20)
+    }
+
+    // MARK: Lauf
+
+    /// Die angetippte Mitteilung führt in ein eigenes Gespräch. Darin ändert die App nichts, danach gelten die normalen Regeln.
+    func testMitteilungAngetippt() {
+        let user = Bediener("heute", options: server("checkInLauf") + ["-check-in-getippt"])
+        user.expect("Fass meinen Tag kurz zusammen", timeout: 30); user.expect("Trink noch ein Glas Wasser", timeout: 30)
+        user.expect("In einem Check-in"); user.settle(); user.photograph("checkin-lauf", in: self)
+        XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt")
+        XCTAssertFalse(user.element("Wasser eingetragen").exists, "Der Lauf hat etwas eingetragen")
+        XCTAssertTrue(sent(user).contains("Fass meinen Tag kurz zusammen"), "Die Aufgabe ging nicht hinaus")
+        user.tap("Gespräche"); user.expect("Abend"); user.settle(); user.photograph("checkin-gespraeche", in: self)
+    }
+
+    /// Von selbst fragt niemand: Erst der Tipp auf den offenen Check-in stellt die Aufgabe.
+    func testOffenerCheckIn() {
+        let user = Bediener("heute", options: server("text") + ["-check-in-offen"])
+        user.settle()
+        XCTAssertTrue(user.app.buttons["Frag Lichtstand etwas"].waitForExistence(timeout: 20))
+        XCTAssertEqual(user.app.buttons["Frag Lichtstand etwas"].value as? String, "Ein Check-in ist offen"); user.photograph("checkin-punkt", in: self)
+        user.tap("Frag Lichtstand"); user.expect("Check-in von"); user.settle(); user.photograph("checkin-offen", in: self)
+        XCTAssertTrue(user.element("Anfragen an den Server: 0").exists || !sent(user).contains("Fass meinen Tag"), "Gefragt ohne Tipp")
+        user.app.descendants(matching: .any).matching(identifier: "check-in-offen").firstMatch.tap()
+        user.expect("geh früher ins Bett", timeout: 30)
+        user.tap("Neues Gespräch"); user.settle()
+        XCTAssertFalse(user.element("Check-in von").exists, "Nach dem Lauf steht er noch als offen da")
+    }
+
+    /// Ohne Netz bleibt die Aufgabe im Gespräch und lässt sich noch einmal stellen.
+    func testLaufOhneNetz() {
+        let user = Bediener("heute", options: server("offline") + ["-check-in-getippt"])
+        user.expect("Fass meinen Tag kurz zusammen", timeout: 30); user.expect("Nochmal versuchen", timeout: 20); user.settle(); user.photograph("checkin-offline", in: self)
+        user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 30)
+    }
+
+    /// Im Gespräch angelegt: Zeitpunkt und ganze Aufgabe stehen da, „Rückgängig“ nimmt ihn zurück.
+    func testImGespraech() {
+        let user = Bediener("assistent", options: server("checkIn"))
+        let input = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 20)); user.type("Erinnere mich jeden Abend", into: input); user.tap("Senden")
+        user.expect("Ich melde mich jeden Abend", timeout: 30); user.expect("Täglich um 20:00 Uhr"); user.expect("Wie war mein Tag?"); user.expect("geht bei jedem Öffnen an Claude")
+        user.settle(); user.photograph("checkin-im-gespraech", in: self)
+        user.tap("Rückgängig"); user.expect("Zurückgenommen", timeout: 15)
+    }
+
+    /// Dreizehn Läufe verdecken die anderen Gespräche nicht.
+    func testGruppe() {
+        let user = Bediener("gespraecheCheckIns", options: server("text"))
+        user.expect("Check-in, 10 Gespräche", timeout: 20); user.expect("Welches Frühstück"); user.settle(); user.photograph("gespraeche-gruppe", in: self)
+        user.app.descendants(matching: .any).matching(identifier: "check-in-gruppe").firstMatch.tap(); user.settle(); user.photograph("gespraeche-gruppe-offen", pages: 2, in: self)
+    }
+
+    // MARK: Karten
+
+    /// Nur eingeschaltet, nur mit bekannten Zahlen, und die Frage dazu ist vor dem Senden zu lesen.
+    func testKarten() {
+        let user = Bediener("heute", options: server("text") + ["-karten"])
+        user.expect("Deine Nacht im Blick", timeout: 40); user.settle(); user.photograph("karten-uebersicht", in: self)
+        XCTAssertFalse(user.element("Erfundene Karte").exists, "Eine erfundene Zahl steht da")
+        user.app.descendants(matching: .any).matching(identifier: "karte").firstMatch.tap()
+        user.expect("kann sich irren"); user.expect("Was hilft mir heute Abend beim Einschlafen?"); user.settle(); user.photograph("karte", in: self)
+        user.tap("Dazu nachfragen"); user.expect("geh früher ins Bett", timeout: 30); user.settle(); user.photograph("karte-nachgefragt", in: self)
+        XCTAssertTrue(sent(user).contains("Was hilft mir heute Abend beim Einschlafen?"), "Die Frage ging nicht hinaus")
+        user.tap("Schließen"); user.open(tab: "Fitness"); user.expect("Heute lieber locker"); user.settle(); user.photograph("karten-fitness", in: self)
+    }
+
+    /// Ausgeschaltet, ohne Zustimmung, ohne Kontingent, ohne Netz und mit Beispieldaten stehen die festen Texte da, ohne Meldung.
+    func testKartenFehlen() {
+        for (name, options) in [("aus", server("text")), ("ohne-zustimmung", server("text") + ["-server-neu", "-karten"]), ("kontingent", server("kontingent") + ["-karten"]),
+                                ("offline", server("offline") + ["-karten"]), ("beispiel", ["-umbruch", "-karten"])] {
+            let user = Bediener("heute", options: options)
+            XCTAssertTrue(user.app.descendants(matching: .any).matching(identifier: "hinweis").firstMatch.waitForExistence(timeout: 30), "\(name): Der feste Hinweis fehlt")
+            user.settle(); Thread.sleep(forTimeInterval: 4)
+            XCTAssertFalse(user.app.descendants(matching: .any).matching(identifier: "karte").firstMatch.exists, "\(name): Eine Karte steht da")
+            XCTAssertFalse(user.app.alerts.firstMatch.exists, "\(name): Eine Meldung stört"); user.photograph("karten-\(name)", in: self)
+        }
+    }
+
+    // MARK: Schrift und kleines iPhone
+
+    func testGrosseSchrift() {
+        showScreens(["checkIns", "checkInsLeer", "gespraecheCheckIns", "coach"], pages: 3, prefix: "gross-", options: server("text") + Self.large)
+        var user = Bediener("checkInsLeer", options: server("text") + Self.large)
+        user.tap("Woche"); user.expect("Neuer Check-in"); user.settle(); user.photograph("gross-checkin-bearbeiten", pages: 4, in: self)
+        user = Bediener("heute", options: server("text") + ["-check-in-offen"] + Self.large)
+        user.tap("Frag Lichtstand"); user.expect("Check-in von"); user.settle(); user.photograph("gross-checkin-offen", in: self)
+        user = Bediener("heute", options: server("text") + ["-karten"] + Self.large)
+        user.expect("Deine Nacht im Blick", timeout: 40); user.app.descendants(matching: .any).matching(identifier: "karte").firstMatch.tap()
+        user.expect("kann sich irren"); user.settle(); user.photograph("gross-karte", pages: 2, in: self)
+    }
+}

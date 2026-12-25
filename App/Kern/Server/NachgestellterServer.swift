@@ -35,6 +35,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case diagramm, merken, vorschlagen
         /// Die Antwort braucht einige Sekunden, lang genug, um das Blatt zu schließen.
         case gemaechlich
+        /// `checkIn`: legt einen Check-in an. `checkInLauf`: will in einem Lauf etwas eintragen.
+        case checkIn, checkInLauf
         var isOnce: Bool { [.abgerissen, .ueberlastet, .zeitlimit, .offline, .offlineSpaet].contains(self) }
     }
 
@@ -327,6 +329,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .schema: await stream(Strom.answer([Strom.text(0, isMeal ? "{" : "Ich trage")], "schema_enforcement_failed"))
         default:
             if isMeal, fall == .keinEssen { await stream(Strom.answer([Strom.text(0, JSONValue.object(["isFood": false, "items": []]).json)], "end_turn")); return }
+            if body["kind"]?.text == "cards" { await stream(Strom.answer([Strom.text(0, Self.cards(body).json)], "end_turn")); return }
             if isMeal { await stream(Strom.answer([Strom.text(0, Self.meal.json)], "end_turn")); return }
             if results.isEmpty, messages.count < 3, fall != .eintragZulang || number == 1, let calls = Self.calls(fall) { await stream(Strom.answer([Strom.thinking(0)] + calls.enumerated().map { Strom.tool($0 + 1, "t\($0)", $1.0, $1.1) }, "tool_use")); return }
             if fall == .aenderung, results.count == 1, messages.count == 3, let text = results[0]["content"]?.text, let read = try? JSONValue(data: Data(text.utf8)), let plan = Self.planChange(read) { await stream(Strom.answer([Strom.tool(0, "p1", "change_plan", plan)], "tool_use")); return }
@@ -354,6 +357,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .diagramm: return [("show_chart", .object(["metric": "sleep_duration", "from": .string(today.adding(-13).description), "to": .string(today.description)]))]
         case .merken: return [("remember", ["entries": ["Trainiert am liebsten morgens."]])]
         case .vorschlagen: return [("remember", ["entries": ["Trainiert am liebsten morgens.", "Isst kein Fleisch.", "Der Ferritinwert ist niedrig.", "Will im Herbst eine Radtour machen."]])]
+        case .checkIn: return checkInCall
+        case .checkInLauf: return [("log_drink", ["kind": "water", "amount": 300])]
         case .routine:
             let blocks: [JSONValue] = ["barbell-back-squat", "barbell-bench-press"].map { ["exercise_id": .string($0), "sets": 3, "reps": 8, "weight_kg": 40, "rest_seconds": 120] }
             return [("save_routine", ["name": "Kurz und schwer", "blocks": .array(blocks)])]
@@ -385,6 +390,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .aenderung: "So hast du nach dem Wochenende mehr Luft. Du kannst jede Zeile einzeln abwählen."
         case .routine: "Die Routine findest du jetzt unter Fitness."
         case .diagramm: "Du schläfst recht gleichmäßig. Nur am Wochenende wird es etwas länger."
+        case .checkIn: "Ich melde mich jeden Abend."
+        case .checkInLauf: "Du hast dich heute gut bewegt. Trink noch ein Glas Wasser, soll ich es eintragen?"
         case .merken: "Gemerkt. Ich plane deine Einheiten eher morgens."
         case .vorschlagen: "Das würde ich mir merken. Wähl ab, was nicht stimmt."
         default: "Dein Schlaf war gestern **etwas kürzer** als sonst. Mach heute eher etwas Lockeres und geh früher ins Bett."

@@ -154,6 +154,14 @@ hits=$(grep -rnE '"[^"]*\bCoach\b[^"]*"' "${src[@]}" --include='*.swift')
 hits=$(grep -rnE 'CoachQuestion\((typed|fixed|stored):' App --include='*.swift' | grep -vE '^App/Bereiche/Assistent/(AssistentView|CoachGespraech|Kanarie)\.swift:')
 [ -n "$hits" ] && report "Vorbereiteter Text als eigene Frage. Lösung: CoachQuestion(about:dated:tags:) benutzen, dann bleiben nicht freigegebene Einträge auf dem iPhone." "$hits"
 
+# Die Aufgabe eines Check-ins geht nur im Lauf hinaus, Karten holt nur der Vorrat: Dort stehen Zustimmung, Beispieldaten und die Grenze je Tag.
+hits=$(grep -rnE 'CoachQuestion\(checkIn:' App --include='*.swift' | grep -vE '^App/Bereiche/Assistent/(CheckInLauf|CoachGespraech|Kanarie)\.swift:'
+  grep -rnE 'CardServer|CardBrief' App --include='*.swift' | grep -vE '^App/(Kern/Server/Kartenvorrat|Bereiche/Assistent/Kanarie)\.swift:')
+[ -n "$hits" ] && report "Check-in oder Karten an der Prüfung vorbei. Lösung: Gespraeche.open(_:_:) oder Kartenvorrat.refresh benutzen." "$hits"
+# Mitteilungen stehen auf dem Sperrbildschirm. Name und Text eines Check-ins kommen fertig geprüft aus CheckInNotice.
+hits=$(grep -nE 'content\.|shareable|\.task([^A-Za-z(]|$)|checkIn\.title' App/Kern/CheckInMitteilungen.swift | grep -vE ':  *content\.title = notice\.title; content\.body = CheckInNotice\.body; content\.sound = \.default$')
+[ -n "$hits" ] && report "Eigener Text in der Mitteilung eines Check-ins. Lösung: nur notice.title und CheckInNotice.body zeigen." "$hits"
+
 # Claude antwortet nur über unseren Server, dessen Adresse aus der Bau-Einstellung kommt. Ins Netz für Claude geht nur ServerClient.swift.
 hits=$(grep -rnE 'api\.anthropic\.com|x-api-key|anthropic-version|sk-ant-' "${src[@]}" Vertrag Config --include='*' | grep -v 'https://www.anthropic.com/legal')
 [ -n "$hits" ] && report "Direkter Weg zu Anthropic. Lösung: ServerCall benutzen, die App kennt keinen Schlüssel." "$hits"

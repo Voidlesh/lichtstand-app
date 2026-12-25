@@ -58,6 +58,9 @@ struct RootView: View {
                 if old.isOn, !new.isOn { Kartenvorrat.shared.clear(keepsCount: true) }
                 if new.isOn, new.isActive { Kartenvorrat.shared.refresh(model, isPulled: false) }
             }
+            #if DEBUG
+            .task(id: model.phase == .ready) { if model.phase == .ready { CheckInBeispiel.prepare(model) } }
+            #endif
             .onChange(of: model.notice) { showNotice() }
             .onChange(of: model.finishedAnswer) { showNotice() }
     }

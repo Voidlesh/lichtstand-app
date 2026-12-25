@@ -12,6 +12,8 @@ struct GespraecheBeispiel: View {
     var isNearlyFull = false
     /// Dazu zwei aus einer Fassung, die es noch nicht gibt.
     var hasUnreadable = false
+    /// Dazu mehr Läufe eines Check-ins, als bleiben, und einer eines anderen.
+    var hasRuns = false
     @State private var isFilled = false
 
     var body: some View {
@@ -35,9 +37,17 @@ struct GespraecheBeispiel: View {
                 talk.items = [Conversation.Item(isQuestion: true, text: "Frage \(index + 1)")]
                 return talk
             }
+            let morning = UUID(), week = UUID()
+            let runs: [Conversation] = (0..<(hasRuns ? 13 : 0)).map { index in
+                let isWeek = index == 12
+                var talk = Conversation(at: now.addingTimeInterval(-(Double(index) * 24 + 1) * 3600), origin: .checkIn(isWeek ? week : morning), usesMemory: true, provider: .claude, isThorough: false, persona: .calm, sharing: "")
+                talk.rename(isWeek ? "Woche" : "Morgen"); talk.isUnread = index == 0
+                talk.items = [Conversation.Item(isQuestion: true, text: "Wie habe ich geschlafen?"), Conversation.Item(isQuestion: false, text: "Recht gleichmäßig.")]
+                return talk
+            }
             model.update(\.talks, recompute: false) { $0.removeAll() }
             if hasUnreadable, let strange = try? JSONDecoder().decode(ConversationList.self, from: Data(#"[{"id":"a"},{"id":"b"}]"#.utf8)) { model.update(\.conversations, recompute: false) { $0 = strange } }
-            model.update(\.talks, recompute: false) { talks in for talk in list + more { talks.put(talk) } }
+            model.update(\.talks, recompute: false) { talks in for talk in list + more + runs { talks.put(talk) } }
         }
     }
 }

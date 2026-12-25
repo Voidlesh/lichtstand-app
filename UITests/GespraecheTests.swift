@@ -285,7 +285,7 @@ final class GespraecheTests: XCTestCase {
     /// Wer schon zugestimmt hatte, erfährt, was neu ist.
     func testZustimmungErneut() {
         let user = Bediener("coach", options: ["-umbruch", "-server-neu", "-zustimmung-alt"] + server("text"))
-        user.tap("Lichtstand mit Claude"); user.expect("Du hast schon einmal zugestimmt"); user.settle()
+        user.tap("Lichtstand mit Claude"); user.expect("Du hast schon einmal zugestimmt"); user.expect("Check-ins und Karten vom Assistenten"); user.settle()
         user.photograph("zustimmung-erneut", in: self)
     }
 

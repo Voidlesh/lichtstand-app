@@ -260,6 +260,10 @@ import Testing
     private static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../Vertrag/beispiele").standardizedFileURL
     private func text(_ name: String) throws -> String { String(decoding: try Data(contentsOf: Self.folder.appendingPathComponent(name)), as: UTF8.self) }
     private func brief() throws -> CardBrief { try #require(CardBrief(World.shared.read)) }
+    private func cards() throws -> [AssistantCard] {
+        let brief = try brief(), answer = Data(try text("karten-antwort.json").utf8)
+        return try #require(brief.cards(in: answer))
+    }
 
     @Test func anfrageWieImVertrag() throws {
         let example = try JSONValue(data: Data(text("anfrage-karten.json").utf8)), call = ServerCall.cards(try brief())
@@ -277,12 +281,13 @@ import Testing
         // Eine erfundene Zahl kostet genau diese Karte.
         #expect(try await make([Script.answer([Script.text(0, answer.replacingOccurrences(of: "79 ms", with: "83 ms"))], "end_turn")]).get().map(\.title) == ["Starke Nacht", "Noch Luft bis zum Ziel"])
         #expect(await make([Script.answer([Script.text(0, String(answer.prefix(300)))], "end_turn")]) == .failure(ServerProblem(.unusable)))
-        #expect(await make([Script.answer([Script.text(0, answer)], "max_tokens")]) == .failure(ServerProblem(.unusable)) && make([Script.answer([], "refusal")]) == .failure(ServerProblem(.refused)))
+        #expect(await make([Script.answer([Script.text(0, answer)], "max_tokens")]) == .failure(ServerProblem(.unusable)))
+        #expect(await make([Script.answer([], "refusal")]) == .failure(ServerProblem(.refused)))
         #expect(await make([.problem(ServerProblem(.quotaUsed))]) == .failure(ServerProblem(.quotaUsed)))
     }
 
     @Test func hoechstensZweimalAmTag() throws {
-        let cards = try #require(brief().cards(in: Data(text("karten-antwort.json").utf8)))
+        let cards = try cards()
         var stock = CardStock(day: lastDay)
         #expect(stock.next(isPulled: false, hasSleep: false) == nil && stock.next(isPulled: true, hasSleep: false) == .pull)
         #expect(stock.next(isPulled: false, hasSleep: true) == .automatic && stock.next(isPulled: true, hasSleep: true) == .automatic)
@@ -295,11 +300,13 @@ import Testing
         #expect(stock.next(isPulled: true, hasSleep: true) == nil && stock.cards == cards && stock.made == at(lastDay, 8))
         stock.take([], at: at(lastDay, 9)); #expect(stock.cards == cards && stock.made == at(lastDay, 8))
         stock.move(to: lastDay); #expect(stock.cards == cards)
+        var off = stock
+        off.removeCards(); #expect(off.cards.isEmpty && off.made == nil && off.next(isPulled: true, hasSleep: true) == nil, "Aus und wieder an gibt keinen weiteren Versuch")
         stock.move(to: lastDay.adding(1)); #expect(stock == CardStock(day: lastDay.adding(1)))
     }
 
     @Test func reihenfolge() throws {
-        let cards = try #require(brief().cards(in: Data(text("karten-antwort.json").utf8))).filter { $0.page == .overview }
+        let cards = try cards().filter { $0.page == .overview }
         let fixed = [Briefing.Topic.sleep, .vitals, .journal, .recovery].map { Briefing(id: "\(lastDay)-\($0.rawValue)", topic: $0, title: "Fest", text: "Text.", date: at(lastDay, 8)) }
         #expect(HintItem.stack(fixed, [], made: nil).map(\.id) == fixed.map(\.id))
         let items = HintItem.stack(fixed, cards, made: at(lastDay, 8))
@@ -307,7 +314,7 @@ import Testing
     }
 
     @Test func nachfragen() throws {
-        let card = try #require(brief().cards(in: Data(text("karten-antwort.json").utf8)))[0], question = CoachQuestion(about: card)
+        let card = try cards()[0], question = CoachQuestion(about: card)
         #expect(question.outgoing?.text == question.text && question.text.hasPrefix(card.question) && question.text.contains(card.text))
         #expect(CoachQuestion(about: AssistantCard(page: .overview, topic: .sleep, title: "Blutwerte", text: "Text", question: "Warum?")).outgoing == nil)
     }

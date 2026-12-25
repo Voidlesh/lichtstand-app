@@ -63,6 +63,7 @@ case "${3:-}" in
   LichtstandUITests/FremdeAenderungTests) for t in testPlanUebernehmenUndZurueck testKonflikt testHinweisZurueckgenommen testRechte testRechtNichtBestaetigt testGroessteSchrift; do pages+=("-only-testing:LichtstandUITests/FremdeAenderungTests/$t"); done ;;
   LichtstandUITests/GespraecheTests) for t in testVertraulich testVertraulichOhneNetz testVertraulichBleibt testZurueckgelegtBleibtLesbar testDiagramm testMerken testUngelesen testFremderTextAendertNichts testGedaechtnis; do pages+=("-only-testing:LichtstandUITests/GespraecheTests/$t"); done ;;
   LichtstandUITests/GespraecheBilderTests) for t in testSeiten testGrosseSchrift testGespeichert testUnlesbar; do pages+=("-only-testing:LichtstandUITests/GespraecheBilderTests/$t"); done ;;
+  LichtstandUITests/CheckInTests) for t in testAnlegen testListe testMitteilungAngetippt testOffenerCheckIn testKarten testGrosseSchrift; do pages+=("-only-testing:LichtstandUITests/CheckInTests/$t"); done ;;
   LichtstandUITests/WeckerTests) pages=(-only-testing:LichtstandUITests/WeckerTests/testHauptseiten -only-testing:LichtstandUITests/WeckerTests/testAbgelehnt -only-testing:LichtstandUITests/WeckerTests/testFehler) ;;
   *) pages=() ;;
 esac

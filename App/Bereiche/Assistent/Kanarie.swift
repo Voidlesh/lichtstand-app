@@ -153,6 +153,7 @@ struct KanarienView: View {
         // Weggefallen sind die Werte nur wegen der Wortliste, nicht weil der Text zu lang war.
         guard let foreign = text.question, !text.isCut, (text.hidden > 0) == isMarked else { return ["Fremder Text fehlt \(UUID())"] }
         let asked: [CoachQuestion] = CoachFrage.allCases.map { CoachQuestion(fixed: $0.title(model)) } + hints.map { CoachQuestion(about: $0, tags: model.data.tags) } + [foreign]
+            + model.data.checkIns.map { CoachQuestion(checkIn: $0.task) }
         let talk = conversation(asked), loaded = try reloaded(talk)
         guard !isMarked || loaded.messages.compactMap(\.question).contains(where: { $0.outgoing == nil }) else { return ["Private Frage fehlt im geladenen Gespräch \(UUID())"] }
         // Nach dem Laden darf keine Frage hinaus, die vorher hierblieb.
@@ -167,10 +168,16 @@ struct KanarienView: View {
         let record = try JSONDecoder().decode(ChatRecord.self, from: JSONEncoder().encode(engine.record))
         let resumed = ChatEngine(server: server, host: host, runner: model.actions, record: record)
         if let again = loaded.messages.compactMap(\.question).last(where: \.isForeign)?.outgoing { _ = await resumed.ask(again, model: .standard) { _ in } }
+        // Karten für Übersicht und Fitness, und was in der Mitteilung eines Check-ins steht.
+        let cardServer = MitschreibServer()
+        if let brief = CardBrief(try await model.readContext()) { _ = try? await CardServer.make(brief, on: cardServer) }
+        guard model.isServerBlocked || cardServer.bodies.count == 1 else { return ["Anfrage für die Karten fehlt \(UUID())"] }
+        let notices = CheckInNotice.planned(model.data.checkIns, after: model.clock, others: 0).map { "\($0.title) \(CheckInNotice.body)" }
+        guard !notices.isEmpty, server.bodies.contains(where: { $0.contains(Kanarienprobe.harmlessTask) }) else { return ["Check-in fehlt \(UUID())"] }
         // Auch das Erlaubte muss ankommen, sonst läse die Probe an diesen Wegen vorbei.
         let last = server.bodies.last ?? "", hasAll = [Kanarienprobe.remembered, Kanarienprobe.imported].allSatisfy { last.contains($0) }
         let isComplete = hasAll && server.bodies.count == asked.compactMap(\.outgoing).count + 2
-        return [talk.isAnswering ? "Ein Sprachmodell wurde gefragt" : "", onDevice, isComplete ? "" : "Anfragen fehlen \(UUID())"] + server.bodies
+        return [talk.isAnswering ? "Ein Sprachmodell wurde gefragt" : "", onDevice, isComplete ? "" : "Anfragen fehlen \(UUID())"] + server.bodies + cardServer.bodies + notices
     }
 
     /// Dasselbe Gespräch, wie es nach einem Neustart aus der Datei käme.
