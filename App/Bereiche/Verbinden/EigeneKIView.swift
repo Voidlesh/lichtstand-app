@@ -104,7 +104,7 @@ private struct EigeneKIInhalt: View {
     /// Was auf dem Server liegen bleibt. Steht da, bis es jemand gelesen hat.
     @ViewBuilder private func rest(_ left: Removals.Leftover) -> some View {
         Hinweiszeile(text: SyncText.leftover(left))
-        Button("Verstanden") { engine.dismissLeftover() }.buttonStyle(TextButtonStyle(alignment: .leading)).foregroundStyle(Theme.text).font(.body.weight(.semibold))
+        Button("Verstanden") { engine.dismissLeftover() }.buttonStyle(TextButtonStyle(alignment: .leading)).foregroundStyle(Theme.accent).font(.body.weight(.semibold))
     }
 
     // MARK: Übersicht
@@ -162,7 +162,8 @@ private struct EigeneKIInhalt: View {
                     Wartezeile(text: "Wird geprüft, ob von früher eine KI verbunden ist")
                 }
             } else {
-                Hinweiszeile(text: "Von früher ist noch eine KI verbunden. Sie kann deine alte Kopie auf dem Server lesen.")
+                let count = state.connections?.count ?? 0
+                Hinweiszeile(text: count > 1 ? "Von früher bestehen noch \(count)\u{A0}Verbindungen. Darüber lässt sich deine alte Kopie auf dem Server lesen." : "Von früher ist noch eine KI verbunden. Sie kann deine alte Kopie auf dem Server lesen.")
                 if flow.canConnect { Button("Neu einrichten") { showsSetup = true }.formularZeile() }
             }
         } footer: { if !engine.isUnchecked { Text.ganz("Beim Einrichten wählst du neu aus, was deine KI sehen darf. Was du nicht auswählst, löscht Lichtstand aus der alten Kopie. \(SyncText.expiry)") } }
@@ -177,7 +178,7 @@ private struct EigeneKIInhalt: View {
             } else {
                 Wartezeile(text: "Kopie wird gelöscht, alle Verbindungen werden getrennt")
             }
-        } footer: { Text.ganz("Übertragen wird schon nichts mehr. Bis der Server das Löschen bestätigt, kann eine verbundene KI weiter lesen. Klappt es nicht gleich, holt Lichtstand es beim nächsten Öffnen nach. \(SyncText.expiry)") }
+        } footer: { Text.ganz("Übertragen wird schon nichts mehr. Bis der Server das Löschen bestätigt, kann eine verbundene KI weiter lesen. Klappt es nicht gleich, holt Lichtstand es beim nächsten Öffnen nach. \(SyncText.expiryOtherwise)") }
         .listRowBackground(Theme.card)
     }
 
@@ -192,11 +193,14 @@ private struct EigeneKIInhalt: View {
     private var transfer: some View {
         Section {
             // „Heute“ veraltet um Mitternacht.
-            TimelineView(.everyMinute) { time in
-                let fresh = SyncText.freshness(state.lastSent, now: time.date, today: model.day)
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    ValueLine("Zuletzt übertragen", fresh.text, color: fresh.isOld ? Theme.textSoft : Theme.text)
-                    if let hint = fresh.hint { Text.ganz(hint).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+            if SyncText.freshness(of: state, now: Date(), today: model.day) != nil {
+                TimelineView(.everyMinute) { time in
+                    if let fresh = SyncText.freshness(of: state, now: time.date, today: model.day) {
+                        VStack(alignment: .leading, spacing: Theme.Space.s) {
+                            ValueLine("Zuletzt übertragen", fresh.text, color: fresh.isOld ? Theme.textSoft : Theme.text)
+                            if let hint = fresh.hint { Text.ganz(hint).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+                        }
+                    }
                 }
             }
             if engine.isWorking { Wartezeile(text: engine.deleting.isEmpty ? "Wird übertragen" : "Wird gelöscht") } else {
@@ -235,7 +239,7 @@ private struct EigeneKIInhalt: View {
             }
             if !isDemo, !isExpired {
                 if let problem = engine.connectionProblem {
-                    Hinweiszeile(text: state.connections == nil ? problem.copyText() : "Stand von vorhin. \(problem.copyText())")
+                    Hinweiszeile(text: state.connections?.isEmpty != false ? problem.copyText() : "Stand von vorhin. \(problem.copyText())")
                     Button("Erneut laden") { Task { await engine.loadConnections() } }.formularZeile()
                 }
                 if flow.canConnect, state.hasConsent { Button { showsConnect = true } label: { Text.ganz("KI verbinden") }.disabled(state.shared.isEmpty).formularZeile() }
@@ -261,7 +265,7 @@ private struct EigeneKIInhalt: View {
                 FarbLabel("Freigaben", "eye.fill", Theme.accent, detail: "\(state.shared.count) von \(ShareArea.allCases.count) Bereichen")
             }
             ForEach(ShareArea.allCases.filter { state[$0]?.phase == .ended }, id: \.self) { area in
-                Hinweiszeile(text: "Der Server hat die Freigabe für „\(area.title)“ beendet. Deine KI sieht den Bereich nicht mehr. Schalte ihn neu ein, wenn sie ihn weiter lesen soll.")
+                Hinweiszeile(text: "Der Server hat die Freigabe für „\(area.title)“ beendet. Deine KI sieht den Bereich nicht mehr. Soll sie ihn weiter lesen, schalte ihn neu ein und erlaube ihn dann auch bei ihr unter „Verbunden“.")
             }
         }
         .listRowBackground(Theme.card)

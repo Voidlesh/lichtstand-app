@@ -157,7 +157,7 @@ struct EigeneKIEinrichtung: View {
             }
             .padding(Theme.Space.l)
         }
-        .umbruchwache().pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
+        .unterLeisteAusblenden().umbruchwache().pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
     }
 
     /// Je Bereich, was darin steht. Beim Journal gehört dazu mehr als beim Assistenten.
@@ -182,7 +182,7 @@ struct EigeneKIEinrichtung: View {
                 .padding(Theme.Space.l)
             }
         }
-        .scrollDismissesKeyboard(.interactively).umbruchwache().pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
+        .scrollDismissesKeyboard(.interactively).unterLeisteAusblenden().umbruchwache().pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
     }
 
     /// Zustimmung und Auswahl gelten ab hier, für genau diese Anmeldung.

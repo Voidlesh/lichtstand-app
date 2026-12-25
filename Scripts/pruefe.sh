@@ -25,6 +25,10 @@ hits=$(grep -rnE '(^|[^A-Za-z])TextField\(' App --include='*.swift' | grep -vE '
 hits=$(grep -rnE '(^|[^.A-Za-z])Text\(' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung,RechercheKarte}.swift --include='*.swift')
 [ -n "$hits" ] && report "Text mit Silbentrennung auf einer Seite zur Zustimmung, zur eigenen KI oder zur Suche im Netz. Lösung: Text.ganz(…) benutzen." "$hits"
 
+# Nach einem schließenden Anführungszeichen bricht iOS vor einer Klammer nicht um. Beides zusammen gilt als ein Wort und wird mitten darin getrennt.
+hits=$(grep -rnF '“ (' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung}.swift --include='*.swift')
+[ -n "$hits" ] && report "Klammer direkt hinter „…“, das bricht falsch um. Lösung: „…“ oder „…“ schreiben oder ein Wort dazwischensetzen." "$hits"
+
 # Das fällt sonst erst beim Bau auf dem Mac auf: `swiftc -parse` lässt es durch. Klammerinhalt zählt nicht, darin stehen auch sonst Kommas.
 hits=$(grep -rnE '@(ObservationIgnored|State|Binding|Bindable|FocusState|GestureState|ScaledMetric|Environment|AppStorage|SceneStorage|AccessibilityFocusState)\b.*\bvar ' "${src[@]}" --include='*.swift' \
   | sed -E -e 's#//.*##' -e ':a' -e 's/\([^()]*\)|\[[^][]*\]|<[^<>]*>|"[^"]*"//g' -e 'ta' | grep -E '\bvar [^{;]*,')

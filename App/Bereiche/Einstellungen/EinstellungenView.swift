@@ -334,7 +334,7 @@ private struct DatenAbschnitt: View {
         if onlyHere {
             // Vor allem anderen: Bricht iOS die App hier ab, ist der Auftrag schon gesichert.
             do { try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) } catch { message = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; return }
-            rest = hadCopy ? "Die Kopie und dein Zugang auf dem Server werden gelöscht, sobald er erreichbar ist. \(SyncText.expiry)" : "Dein Zugang auf dem Server wird gelöscht, sobald er erreichbar ist."
+            rest = hadCopy ? "Die Kopie und dein Zugang auf dem Server werden gelöscht, sobald er erreichbar ist. \(SyncText.expiryOtherwise)" : "Dein Zugang auf dem Server wird gelöscht, sobald er erreichbar ist."
         } else {
             do { if try await !server.deleteAccount() { rest = ServerZugang.accountRemains } } catch { asksForPhoneOnly = true; return }
             if let left = Abgleich.shared.engine?.leftover { rest = SyncText.leftover(left) }

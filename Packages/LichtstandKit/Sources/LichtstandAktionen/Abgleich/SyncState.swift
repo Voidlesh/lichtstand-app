@@ -107,6 +107,20 @@ public extension ShareArea {
         case .body: "Biologisches Alter, dein Alter in Jahren und die Werte dahinter"
         }
     }
+    /// Beispielfrage, die sich allein mit diesem Bereich beantworten lässt.
+    var question: String {
+        switch self {
+        case .sleep: "Wie habe ich diese Woche geschlafen?"
+        case .recovery: "Wie gut bin ich heute erholt?"
+        case .load: "Wie hoch war meine Belastung diese Woche?"
+        case .stress: "Wie gestresst war ich heute?"
+        case .vitals: "Wie haben sich meine Vitalwerte entwickelt?"
+        case .training: "Was habe ich zuletzt trainiert?"
+        case .nutrition: "Was habe ich heute gegessen?"
+        case .journal: "Was habe ich diese Woche ins Journal eingetragen?"
+        case .body: "Wie hoch ist mein biologisches Alter?"
+        }
+    }
     /// Was man vor dem Einschalten wissen muss.
     var caution: String? {
         switch self {
@@ -202,6 +216,8 @@ public enum SyncText {
     public static let schedule = "Deine KI sieht den Stand der letzten Übertragung. Übertragen wird, wenn Lichtstand offen ist, und ab und zu im Hintergrund. Wann genau, entscheidet iOS."
     public static let neverShared = "Laborwerte, Zyklus, Blutdruck und Blutzucker gibt Lichtstand nie frei."
     public static let expiry = "Die Werte dort verschwinden, wenn 30\u{A0}Tage lang nichts übertragen wurde."
+    /// Nach einem Satz, der das Löschen ankündigt.
+    public static let expiryOtherwise = "Gelingt das nicht, verschwinden die Werte dort, wenn 30\u{A0}Tage lang nichts übertragen wurde."
 
     /// So lange behält der Server Werte nach der letzten Übertragung höchstens: 30 Tage, gelöscht wird im Nachtlauf danach.
     static let keepingTime: TimeInterval = 31 * 86_400
@@ -230,8 +246,12 @@ public enum SyncText {
 
     public struct Freshness: Equatable, Sendable { public let text: String, hint: String?, isOld: Bool }
 
+    /// `nil` ohne freigegebenen Bereich: Mit einem Bereich geht hier auch seine Zeit, „Noch nichts übertragen“ wäre dann falsch.
+    public static func freshness(of state: SyncState, now: Date, today: DayKey, calendar: Calendar = .current) -> Freshness? {
+        state.shared.isEmpty ? nil : freshness(state.lastSent, now: now, today: today, calendar: calendar)
+    }
     /// `today`: der Tag, den die App gerade zeigt, damit alle Seiten gleichzeitig wechseln.
-    public static func freshness(_ last: Date?, now: Date, today: DayKey, calendar: Calendar = .current) -> Freshness {
+    static func freshness(_ last: Date?, now: Date, today: DayKey, calendar: Calendar = .current) -> Freshness {
         guard let last else { return Freshness(text: "Noch nichts übertragen", hint: nil, isOld: false) }
         let hours = now.timeIntervalSince(last) / 3600
         guard hours >= 24 else { return Freshness(text: moment(last, today: today, calendar: calendar), hint: nil, isOld: false) }

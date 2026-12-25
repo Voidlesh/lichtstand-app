@@ -25,7 +25,7 @@ struct VerbindenView: View {
                     // Ein Fall für beides: Sonst vergäße die Ansicht nach einer Störung die Auswahl.
                     case .asking(let who), .approving(let who): ErlaubenView(engine: engine, flow: flow, who: who, isSending: flow.phase == .approving(who), reader: reader)
                     case .connected(let who): connected(who)
-                    case .ended(let ending): stopped(flow.isCertain(ending) ? "Nicht verbunden" : "Noch nicht sicher", flow.text(of: ending), "Neuer Code", isOver: [.noNumber, .withdrawn, .server(.addressNotAllowed)].contains(ending))
+                    case .ended(let ending): stopped(flow.isCertain(ending) ? "Nicht verbunden" : "Noch nicht sicher", flow.text(of: ending), "Neuer Code", isOver: [.declined, .noNumber, .withdrawn, .server(.addressNotAllowed)].contains(ending))
                     case .failed(let problem): stopped("Gerade kein Code", problem.copyText(), "Nochmal versuchen")
                     }
                 }
@@ -105,7 +105,7 @@ struct VerbindenView: View {
                     }
                     .accessibilityElement(children: .combine)
                     switch step.address {
-                    case .page(let page): Adresse(text: page, action: "Seite kopieren")
+                    case .page(let page): Adresse(text: page, action: "Link kopieren")
                     case .lichtstand: if let address = Abgleich.address { Adresse(text: address, action: "Adresse kopieren") }
                     case nil: EmptyView()
                     }
@@ -134,7 +134,9 @@ struct VerbindenView: View {
     private func heading(_ symbol: String, _ color: Color, _ title: String, _ text: String?) -> some View {
         VStack(spacing: Theme.Space.s) {
             LightOrb(isMoving: true).frame(width: 84, height: 84).accessibilityHidden(true)
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) { Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true); Text.ganz(title) }
+            // In sehr großer Schrift bricht der Titel um, daneben sähe das Zeichen verrutscht aus.
+            let line = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Theme.Space.s)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Theme.Space.s))
+            line { Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true); Text.ganz(title) }
                 .font(.pageTitle).foregroundStyle(Theme.text).multilineTextAlignment(.center).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
             if let text { Text.ganz(text).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center) }
         }
@@ -164,8 +166,8 @@ struct VerbindenView: View {
         heading("checkmark.circle.fill", Theme.good, "\(who.title) ist verbunden", nil)
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             if let use = use(who) { paragraph("Bevor du fragst", use) }
-            paragraph("Frag zum Beispiel", "„Wie habe ich diese Woche geschlafen?“")
-            paragraph("Welche Werte sie sieht", SyncText.schedule)
+            if let example = flow.example { paragraph("Frag zum Beispiel", "„\(example)“") }
+            paragraph("Welche Werte deine KI sieht", SyncText.schedule)
         }
         .glassCard(padding: Theme.Space.l)
         let old = older(who)
@@ -182,8 +184,8 @@ struct VerbindenView: View {
     /// Verbunden heißt nicht, dass jede Unterhaltung Lichtstand schon benutzt.
     private func use(_ who: AIService) -> String? {
         switch who.kind {
-        case .claude: "Schalte Lichtstand in jeder Unterhaltung ein: Tippe auf „+“, dann auf „Connectoren“ (Connectors)."
-        case .chatgpt: "Installiere das Plugin, falls es noch fehlt. Beginne dann ein neues Gespräch, tippe „@“ ein und wähle das Plugin."
+        case .claude: "Schalte Lichtstand in jeder Unterhaltung ein: Tippe auf „+“, dann auf „Connectoren“ oder „Connectors“."
+        case .chatgpt: "Installiere das Plugin, falls es noch fehlt. Beginne dann ein neues Gespräch, tippe „@“ ein und wähle das Plugin. Mach das auch später bei jeder Frage nach neuen Werten."
         case .computer: nil
         }
     }
@@ -223,7 +225,8 @@ private struct Adresse: View {
             Button { UIPasteboard.general.string = text; isCopied = true } label: { Label(isCopied ? "Kopiert" : action, systemImage: isCopied ? "checkmark" : "doc.on.doc") }
                 .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
         }
-        .padding(Theme.Space.m).background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.small, style: .continuous))
+        // Der Knopf bringt unten schon Luft mit.
+        .padding([.top, .horizontal], Theme.Space.m).background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.small, style: .continuous))
         .task(id: isCopied) { if isCopied { try? await Task.sleep(for: .seconds(3)); isCopied = false } }
     }
 }

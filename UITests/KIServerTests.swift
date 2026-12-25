@@ -635,25 +635,6 @@ final class KIServerTests: XCTestCase {
         XCTAssertLessThan(own - top, 60, "Die Frage steht nicht oben, sondern \(own - top) Punkte darunter", file: file, line: line)
     }
 
-    /// Zwischen den Knöpfen der Kopfleiste liegt nur der dunkle Seitengrund. Text oder eine weiße Frage dahinter wäre viel heller.
-    private func seeCleanHead(_ user: Bediener, _ place: String, bar given: CGRect? = nil, file: StaticString = #filePath, line: UInt = #line) {
-        let bar = given ?? user.app.navigationBars.firstMatch.frame, screen = user.app.frame
-        guard let picture = user.app.screenshot().image.cgImage, bar.height > 20 else { XCTFail("\(place): Kein Bild der Kopfleiste", file: file, line: line); return }
-        let scale = CGFloat(picture.width) / screen.width
-        // Links stehen zwei Knöpfe, rechts zwei, ganz unten beginnt der Übergang.
-        let area = CGRect(x: screen.width * 0.32, y: bar.minY, width: screen.width * 0.30, height: bar.height - 13).applying(CGAffineTransform(scaleX: scale, y: scale)).integral
-        guard let part = picture.cropping(to: area) else { XCTFail("\(place): Kein Ausschnitt der Kopfleiste", file: file, line: line); return }
-        var bytes = [UInt8](repeating: 0, count: part.width * part.height * 4)
-        let isDrawn = bytes.withUnsafeMutableBytes { buffer in
-            guard let context = CGContext(data: buffer.baseAddress, width: part.width, height: part.height, bitsPerComponent: 8, bytesPerRow: part.width * 4,
-                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
-            context.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
-            return true
-        }
-        let brightest = stride(from: 0, to: bytes.count, by: 4).map { min(bytes[$0], bytes[$0 + 1], bytes[$0 + 2]) }.max() ?? 255
-        XCTAssertTrue(isDrawn && brightest < 100, "\(place): In der Kopfleiste scheint etwas durch, hellster Punkt \(brightest) von 255", file: file, line: line)
-    }
-
     /// Auch auf dem kleinsten iPhone steht der Knopf mit etwas Luft über der Tastatur.
     private func seeConnect(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         let button = user.app.buttons["Verbinden"].frame, keyboard = user.app.keyboards.firstMatch

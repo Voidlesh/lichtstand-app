@@ -117,7 +117,7 @@ struct VerbindungView: View {
                 .confirmationDialog("\(connection.who.title) trennen?", isPresented: $asksToLeave, titleVisibility: .visible) { Button("Verbindung trennen", role: .destructive) { engine.disconnect(connection) } } message: {
                     Text.ganz("Diese KI bekommt dann keine Werte mehr. Was sie schon gelesen hat, kann Lichtstand nicht zurückholen. Offene Vorschläge von ihr verschwinden.")
                 }
-        } footer: { Text.ganz(isExpired ? "Deine Anmeldung ist abgelaufen, trennen geht von hier nicht mehr. Entferne Lichtstand in dieser KI." : "Danach kannst du sie auch in deiner KI entfernen.") }
+        } footer: { Text.ganz(isExpired ? "Deine Anmeldung ist abgelaufen, trennen geht von hier nicht mehr. Entferne Lichtstand in dieser KI." : "Danach kannst du Lichtstand auch \(connection.who.kind == .computer ? "in diesem Programm" : "in \(connection.who.title)") entfernen.") }
         .listRowBackground(Theme.card)
     }
 }

@@ -39,6 +39,11 @@ public final class PairingFlow {
     /// Ein Erlauben ging hinaus, die Antwort fehlt. Bis der Server es sagt, darf niemand „nichts freigegeben“ behaupten.
     public private(set) var isUnclear = false
 
+    /// Was die KI mit diesem Verbinden lesen darf.
+    public private(set) var granted: [ShareArea] = []
+    /// Steht nach dem Verbinden da. Nur eine Frage, die sich mit dieser Verbindung beantworten lässt.
+    public var example: String? { granted.first?.question }
+
     /// Dort gibt man den Code ein und liest die Zahl ab. Ohne diese Adresse könnte niemand eine nachgebaute Seite erkennen,
     /// deshalb gibt es ohne sie kein Verbinden.
     public let page: String?
@@ -69,7 +74,7 @@ public final class PairingFlow {
     private func begin(_ next: Phase) {
         round += 1; phase = next; problem = nil
         hasSentNumber = false; authorization = nil; redirect = nil
-        isUnclear = false; known = [:]; sentAreas = []; sentWriting = []
+        isUnclear = false; known = [:]; sentAreas = []; sentWriting = []; granted = []
         engine.isConnecting = false
     }
 
@@ -233,7 +238,8 @@ public final class PairingFlow {
     }
 
     private func succeed(_ who: AIService) async {
-        begin(.connected(who))
+        let areas = sentAreas.filter { engine.state.shared.contains($0) }
+        begin(.connected(who)); granted = areas
         await engine.loadConnections()
         engine.changed(after: .zero)
     }
