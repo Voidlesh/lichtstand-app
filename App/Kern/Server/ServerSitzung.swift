@@ -38,9 +38,23 @@ struct ZugangsTresor: TokenStore {
     func delete() throws { try Self.remove(Self.query) }
 
     /// Bis Fassung 1.0 lag hier der eigene Claude-Schlüssel des Nutzers. Ihn braucht nichts mehr.
-    static func removeOldKey() {
-        try? remove([kSecClass as String: kSecClassGenericPassword as String, kSecAttrService as String: "lichtstand.coach", kSecAttrAccount as String: "claude-api-key"])
+    private static let oldKey: [String: any Sendable] = [
+        kSecClass as String: kSecClassGenericPassword as String, kSecAttrService as String: "lichtstand.coach", kSecAttrAccount as String: "claude-api-key",
+    ]
+
+    /// `nil`, wenn der Schlüsselbund keine Auskunft gibt.
+    static func hasOldKey() -> Bool? {
+        #if DEBUG
+        if NachgestellterServer.isOn { return NachgestellterServer.hasOldKey }
+        #endif
+        switch SecItemCopyMatching(oldKey as CFDictionary, nil) {
+        case errSecSuccess: return true
+        case errSecItemNotFound: return false
+        default: return nil
+        }
     }
+
+    static func removeOldKey() { try? remove(oldKey) }
 
     private static func remove(_ query: [String: any Sendable]) throws {
         let status = SecItemDelete(query as CFDictionary)
@@ -92,6 +106,12 @@ final class ServerZugang {
     func connect(isDemo: @escaping () -> Bool) async {
         self.isDemo = isDemo
         await refreshAccess()
+    }
+
+    /// `nil`, solange der Schlüsselbund gesperrt ist. Ohne Server gibt es keinen Zugang.
+    func knownAccess() async -> ServerSession.Access? {
+        guard let session else { return ServerSession.Access.none }
+        return await session.knownAccess()
     }
 
     func refreshAccess() async { access = await session?.access() ?? ServerSession.Access.none }

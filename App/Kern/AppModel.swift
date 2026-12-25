@@ -3,6 +3,7 @@ import LichtstandAktionen
 import LichtstandHealth
 import LichtstandKit
 import Observation
+import UIKit
 
 /// Zentraler Zustand der iPhone-App. Oberflächen lesen hier und rufen die Methoden auf; sie speichern nie selbst.
 @MainActor @Observable
@@ -25,6 +26,8 @@ final class AppModel {
     private(set) var records: [DayKey: DayRecord] = [:]
     private(set) var output = EngineOutput()
     var selectedDay = DayKey.today
+    /// Der laufende Tag, beobachtet: `DayKey.today` allein zeichnet um Mitternacht nichts neu.
+    private(set) var day = DayKey.today
     let cycle = ZyklusStand()
     @ObservationIgnored private(set) lazy var actions = ActionRunner(host: self)
 
@@ -39,6 +42,8 @@ final class AppModel {
     var cache = RecordCache()
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var isStarting = false
+    @ObservationIgnored private var isServerConnected = false
+    @ObservationIgnored private var isSettlingAccess = false
     /// Nummer der letzten Speicherung, damit eine ältere keine neuere überholt.
     @ObservationIgnored private var saveNumber = 0
     @ObservationIgnored private var observer: Task<Void, Never>?
@@ -51,6 +56,12 @@ final class AppModel {
     @ObservationIgnored var lastPage: ShownPage?
 
     init(health: HealthGateway = HealthGateway(), store: LocalStore = LocalStore()) { self.health = health; self.store = store }
+
+    /// Um Mitternacht oder beim ersten Öffnen am neuen Tag.
+    func changeDay(from previous: DayKey) {
+        day = .today
+        selectedDay = selectedDay.following(from: previous, to: day)
+    }
 
     // MARK: Lesen
 
@@ -133,18 +144,29 @@ final class AppModel {
     private func connectServer() async {
         // Gesperrte Dateien heißt meist auch gesperrter Schlüsselbund. Dann entscheidet der nächste Start.
         guard isLoaded else { return }
-        let server = ServerZugang.shared
-        ZugangsTresor.removeOldKey()
-        await server.connect { [weak self] in self?.isServerBlocked ?? true }
+        await ServerZugang.shared.connect { [weak self] in self?.isServerBlocked ?? true }
         #if DEBUG
         // Die Einstellung eines früheren Tests bleibt auf dem Simulator liegen.
-        if NachgestellterServer.isOn { userData.change(\.settings) { $0.coach = NachgestellterServer.isSignedIn ? .claude : .rules } }
+        if NachgestellterServer.isOn { userData.change(\.settings) { $0.coach = NachgestellterServer.isSignedIn || NachgestellterServer.isMoved ? .claude : .rules } }
         else if Pruefansicht.current != nil { userData.change(\.settings) { $0.coach = .rules } }
         #endif
-        guard userData.own.settings.coach == .claude, server.access == .none else { return }
-        // Bis Fassung 1.0 fragte die App mit dem eigenen Schlüssel des Nutzers.
-        changeUserData { $0.change(\.settings) { $0.coach = .rules } }
-        notice = "Dein eigener API-Schlüssel wird nicht mehr benutzt, deshalb antwortet Lichtstand wieder selbst aus deinen Berichten. Ändern kannst du das in den Einstellungen unter „Assistent“."
+        isServerConnected = true
+        await settleAccess()
+    }
+
+    /// Fehlt der Zugang zu Claude, antwortet Lichtstand selbst und sagt warum. Im Hintergrund wartet das: Dort sähe den Hinweis niemand.
+    func settleAccess() async {
+        guard isServerConnected, !isSettlingAccess, UIApplication.shared.applicationState != .background else { return }
+        isSettlingAccess = true; defer { isSettlingAccess = false }
+        let access = await ServerZugang.shared.knownAccess()
+        let lost = LostAccess(isClaudeChosen: userData.own.settings.coach == .claude, hasServer: ServerZugang.shared.isConfigured, access: access, hasOldKey: ZugangsTresor.hasOldKey())
+        if let note = lost.note {
+            userData.change(\.settings) { $0.coach = .rules }
+            notice = note
+            // Endet die App vor dem Sichern, ist der alte Schlüssel noch da und das nächste Öffnen sagt dasselbe.
+            do { try await saveNow() } catch { notice = "Sichern fehlgeschlagen: \(error.localizedDescription)"; return }
+        }
+        if lost.mayForgetOldKey { ZugangsTresor.removeOldKey() }
     }
 
     func observeHealth() {

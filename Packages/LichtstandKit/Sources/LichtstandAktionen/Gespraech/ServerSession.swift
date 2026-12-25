@@ -53,7 +53,12 @@ public actor ServerSession: ChatServer {
 
     // MARK: Zugang
 
-    public func access() -> Access { (try? current()).map { $0.isExpired ? .expired : .ready } ?? .none }
+    public func access() -> Access { knownAccess() ?? Access.none }
+
+    /// `nil`, wenn der Schlüsselbund gesperrt ist. Dann steht nicht fest, ob ein Zugang da ist.
+    public func knownAccess() -> Access? {
+        do { return try current().map { $0.isExpired ? Access.expired : Access.ready } ?? Access.none } catch { return nil }
+    }
 
     /// Der Schlüsselbund kann beim ersten Mal noch gesperrt sein, dann fragt der nächste Aufruf wieder.
     private func current() throws -> ServerToken? {

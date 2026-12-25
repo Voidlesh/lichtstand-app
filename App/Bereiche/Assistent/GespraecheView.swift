@@ -40,6 +40,9 @@ struct GespraecheView: View {
         }
     }
 
+    /// Beobachtet, damit „Heute“ um Mitternacht zu „Gestern“ wird.
+    private var today: DayKey { max(model.day, DayKey(Gespraeche.now)) }
+
     /// Ab so vielen steht da, dass bald das älteste wegfällt.
     private static let nearlyFull = ConversationList.most - 50
 
@@ -54,7 +57,7 @@ struct GespraecheView: View {
                         .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
                 if found.isEmpty { note(EmptyNote(symbol: "magnifyingglass", title: "Nichts gefunden", text: "Gesucht wird in Titeln, Fragen und Antworten.")) }
-                ForEach(Abschnitt.all(found)) { section in
+                ForEach(Abschnitt.all(found, today: today)) { section in
                     Section { ForEach(section.talks) { talk in row(talk, hit: search?.excerpt(talk, typed)) } } header: { Text(section.title) }
                 }
             }
@@ -71,7 +74,7 @@ struct GespraecheView: View {
     // MARK: Zeile
 
     private func row(_ talk: Conversation, hit: String?) -> some View {
-        Button { open(talk.id) } label: { GespraechZeile(talk: talk, hit: hit) }
+        Button { open(talk.id) } label: { GespraechZeile(talk: talk, hit: hit, today: today) }
             .buttonStyle(.plain).formularZeile().listRowBackground(Theme.card)
             .contextMenu {
                 Button(talk.isPinned ? "Lösen" : "Anheften", systemImage: talk.isPinned ? "pin.slash" : "pin") { pin(talk) }
@@ -94,8 +97,8 @@ struct GespraecheView: View {
         let title: String, talks: [Conversation]
         var id: String { title }
 
-        @MainActor static func all(_ talks: [Conversation]) -> [Abschnitt] {
-            let titles = ["Angeheftet", "Heute", "Gestern", "Letzte 7 Tage", "Früher"], today = DayKey(Gespraeche.now)
+        @MainActor static func all(_ talks: [Conversation], today: DayKey) -> [Abschnitt] {
+            let titles = ["Angeheftet", "Heute", "Gestern", "Letzte 7 Tage", "Früher"]
             let groups = Dictionary(grouping: talks) { talk -> String in
                 if talk.isPinned { return titles[0] }
                 let day = DayKey(talk.updated)
@@ -109,7 +112,7 @@ struct GespraecheView: View {
 private struct GespraechZeile: View {
     let talk: Conversation
     /// Wo das gesuchte Wort steht, wenn nicht im Titel.
-    let hit: String?
+    let hit: String?, today: DayKey
 
     var body: some View {
         HStack(alignment: .center, spacing: Theme.Space.m) {
@@ -134,7 +137,7 @@ private struct GespraechZeile: View {
 
     private var detail: String {
         let day = DayKey(talk.updated), time = "\(Format.time(talk.updated)) Uhr"
-        let when = day == DayKey(Gespraeche.now) ? time : KoerperText.date(day)
+        let when = day == today ? time : KoerperText.date(day)
         guard let end = talk.expires else { return when }
         let left = max(1, Int((end.timeIntervalSince(Gespraeche.now) / 60).rounded(.up)))
         return "\(when) · verschwindet in \(left > 90 ? "\(Int((Double(left) / 60).rounded())) Stunden" : left == 1 ? "1 Minute" : "\(left) Minuten")"

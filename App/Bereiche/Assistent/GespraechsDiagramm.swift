@@ -11,7 +11,7 @@ struct GespraechsDiagramm: View {
 
     private var metric: TrendMetric { TrendMetric(request.metric) }
     /// Der laufende Tag stünde bei Tagessummen als Einbruch am Ende.
-    private var last: DayKey { metric.needsFullDay ? min(request.to, DayKey.today.adding(-1)) : request.to }
+    private var last: DayKey { metric.needsFullDay ? min(request.to, model.day.adding(-1)) : request.to }
     private var days: Int { max(1, last.days(since: request.from) + 1) }
 
     var body: some View {

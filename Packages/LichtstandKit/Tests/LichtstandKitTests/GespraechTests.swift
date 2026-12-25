@@ -584,9 +584,10 @@ enum Script {
             ("Zyklus eingeschaltet", { $0.own.settings.cycle.isOn = true }),
             ("Periode", { $0.own.cycle += [CycleEntry(day: lastDay, mark: .heavy), CycleEntry(day: yesterday, mark: .heavy)] }),
             ("Eigener Laborwert", { $0.own.labMarkers.append(marker) }),
-            ("Befund", { $0.own.labResults += [LabResult(markerID: "ldl", day: lastDay, value: 7774, unit: "mg/dl"), LabResult(markerID: marker.id, day: yesterday, value: 7775, unit: "mg/dl")] }),
+            ("Befund", { $0.own.labResults += [LabResult(markerID: "ldl", day: lastDay, value: CanaryValue.lab.value, unit: "mg/dl"), LabResult(markerID: marker.id, day: yesterday, value: CanaryValue.lab.value, unit: "mg/dl")] }),
             ("Blutdruck und Blutzucker", { world in
-                for day in [lastDay, yesterday] { world.records[day]?.systolic = 7771; world.records[day]?.diastolic = 7772; world.records[day]?.bloodGlucose = 7773 }
+                let blood = CanaryValue.blood.value
+                for day in [lastDay, yesterday] { world.records[day]?.systolic = blood; world.records[day]?.diastolic = blood; world.records[day]?.bloodGlucose = blood }
             }),
             ("Wecker gestellt", { $0.setAlarm(6, 7) }),
             ("Wecker verstellt", { $0.setAlarm(7, 53) }),
@@ -601,7 +602,7 @@ enum Script {
             #expect(texts(server) == ["Und jetzt?"], "\(name): \(texts(server))")
         }
         let sent = server.bodies.map(\.string).joined()
-        for word in ["Kanarienwert", marker.id] + (7771...7775).map(String.init) { #expect(!sent.contains(word), "\(word)") }
+        for word in ["Kanarienwert", marker.id] + CanaryValue.allCases.flatMap(\.words) { #expect(!sent.contains(word), "\(word)") }
         check(server)
     }
 
@@ -916,6 +917,31 @@ private let accountText = #"{"features":{"ai":true},"models":["standard"],"quota
         try await session.signUp(code)
         #expect(transport.kinds == [.signUp] && store.token?.access == "neu")
         #expect(try await session.account().hasAI)
+    }
+
+    /// Vom eigenen Schlüssel spricht die App nur, wenn es einen gab. Gesperrt heißt nicht verloren.
+    @Test func zugangBeimOeffnen() async {
+        typealias Access = ServerSession.Access
+        func lost(_ access: Access?, key: Bool?, chosen: Bool = true, server: Bool = true) -> LostAccess {
+            LostAccess(isClaudeChosen: chosen, hasServer: server, access: access, hasOldKey: key)
+        }
+        #expect(lost(Access.none, key: true) == .oldKey && lost(Access.none, key: true, server: false) == .oldKey)
+        #expect(lost(Access.none, key: false) == .missing)
+        #expect(lost(Access.none, key: false, server: false) == .nothing, "Ohne Server nennt die App Claude nicht")
+        for access in [Access.ready, .expired] { for key in [true, false] { #expect(lost(access, key: key) == .nothing) } }
+        #expect(lost(nil, key: false) == .later && lost(nil, key: true) == .later && lost(Access.none, key: nil) == .later)
+        for key in [true, false, nil] { #expect(lost(Access.none, key: key, chosen: false) == .nothing) }
+
+        #expect(!LostAccess.later.mayForgetOldKey && LostAccess.nothing.mayForgetOldKey && LostAccess.oldKey.mayForgetOldKey)
+        #expect(LostAccess.nothing.note == nil && LostAccess.later.note == nil)
+        #expect(LostAccess.oldKey.note?.contains("API-Schlüssel") == true && LostAccess.missing.note?.contains("Schlüssel") == false)
+        #expect(LostAccess.missing.note?.contains("neuen Einladungscode") == true && LostAccess.missing.note?.contains("„Assistent“") == true)
+
+        let store = FakeStore(); store.isLocked = true
+        let session = ServerSession(transport: FakeTransport { _ in (500, "") }, store: store, isAllowed: { true })
+        #expect(await session.knownAccess() == nil)
+        store.isLocked = false
+        #expect(await session.knownAccess() == Optional(Access.none))
     }
 
     @Test func falscherCode() async throws {

@@ -6,7 +6,8 @@ import Observation
 import SwiftUI
 
 /// Nur für Tests im Simulator: antwortet an Stelle des Servers, ohne Netz. Start: `-server-nachgestellt <Fall>`, dazu
-/// `-server-neu` für einen iPhone-Stand ohne Zustimmung und Anmeldung. Die Ströme sind gebaut wie die in `Vertrag/beispiele`.
+/// `-server-neu` für einen iPhone-Stand ohne Zustimmung und Anmeldung, `-server-umzug`, wenn dabei Claude noch gewählt ist, und
+/// `-alter-schluessel`, wenn außerdem ein eigener Schlüssel aus Fassung 1.0 da ist. Die Ströme sind gebaut wie die in `Vertrag/beispiele`.
 final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     /// Fälle bis `offline` scheitern nur beim ersten Mal, damit „Nochmal versuchen“ etwas findet.
     enum Fall: String {
@@ -29,7 +30,9 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         return Fall(rawValue: args[i + 1]) ?? .text
     }()
     static let isOn = fall != nil
-    static let isSignedIn = isOn && !Pruefansicht.arguments.contains("-server-neu")
+    static let isMoved = isOn && Pruefansicht.arguments.contains("-server-umzug")
+    static let isSignedIn = isOn && !isMoved && !Pruefansicht.arguments.contains("-server-neu")
+    static let hasOldKey = Pruefansicht.arguments.contains("-alter-schluessel")
 
     /// Schlüsselbund im Arbeitsspeicher, damit kein Test etwas auf dem Simulator hinterlässt.
     static let store = Speicher()

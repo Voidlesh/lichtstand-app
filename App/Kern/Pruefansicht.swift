@@ -67,6 +67,9 @@ enum Pruefansicht: String, CaseIterable {
     /// `-eigene`: eigene Daten statt der Beispiele, damit ein zweiter Start sie wiederfindet.
     static let usesOwnData = arguments.contains("-eigene")
 
+    /// `-ohne-modell`: Apples Sprachmodell gilt als nicht verfügbar, auch wenn der Simulator es hat.
+    static let lacksModel = arguments.contains("-ohne-modell")
+
     /// `-langsam`: Nach dem ersten Laden dauert jedes Rechnen 15 Sekunden länger, jedes Zurücknehmen drei.
     static let isSlow = arguments.contains("-langsam")
 

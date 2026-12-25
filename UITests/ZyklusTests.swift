@@ -32,7 +32,7 @@ final class ZyklusTests: XCTestCase {
 
     /// Auffällige Zykluswerte ändern nichts am Text für ein Sprachmodell.
     func testKanarie() {
-        Bediener("kanarie").expect("Kanarie: sauber", timeout: 40)
+        Bediener("kanarie").expectCleanCanary()
     }
 
     func testAusBleibtUnsichtbar() {
@@ -164,7 +164,10 @@ private extension XCTestCase {
     }
 
     func enable(_ user: Bediener) {
-        user.tap("Einstellungen")
+        let settings = user.element("Einstellungen", in: .button)
+        XCTAssertTrue(settings.waitForExistence(timeout: 20), "Der Knopf „Einstellungen“ fehlt")
+        user.settle()
+        user.tap(settings) { user.app.navigationBars["Einstellungen"].waitForExistence(timeout: 15) }
         user.tap("Zyklus")
         user.tap("Zyklus einschalten")
         Thread.sleep(forTimeInterval: 5)

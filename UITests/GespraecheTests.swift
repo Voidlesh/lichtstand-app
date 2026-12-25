@@ -3,79 +3,14 @@ import XCTest
 /// Mehrere Gespräche: Liste, Weiterführen nach einem Neustart, vertraulich mit Ablauf, Gedächtnis, Persönlichkeit, Diagramm und Ungelesen.
 @MainActor
 final class GespraecheTests: XCTestCase {
-    private static let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
-    private static let pages = ["gespraeche", "gespraecheLeer", "gedaechtnis", "gedaechtnisLeer", "persoenlichkeit", "coach", "assistent", "diagramme", "textLeer"]
     private static let own = ["-eigene", "-zugriffgefragt"]
 
     override func setUp() { continueAfterFailure = true }
-
-    func testSeiten() {
-        showScreens(Self.pages, pages: 2, options: ["-umbruch"] + server("text"))
-        showScreens(["gespraecheVoll", "gedaechtnisAus", "gedaechtnisVoll", "textLang", "textAus"], pages: 1, options: ["-umbruch"] + server("text"))
-        showScreens(["textOhneClaude"], pages: 1, options: ["-umbruch"])
-    }
-
-    /// Ein gespeichertes Gespräch: Der Notfall sieht aus wie am Anfang, und wo es nicht weitergeht, steht der Grund.
-    func testGespeichert() {
-        for (fall, text) in [("notfall", "112"), ("notfallVertraulich", "Vertraulich"), ("anbieter", "ein anderer Assistent"), ("freigaben", "welche Einträge"), ("gemerktes", "kennt Gemerktes"), ("zuAlt", "zu alt zum Weiterführen"), ("unterbrochen", "nicht fertig"), ("abgelaufen", "abgelaufen und gelöscht"), ("ungelesen", "112")] {
-            let user = Bediener("gespraech", options: ["-gespraech", fall, "-umbruch"] + server("text"))
-            user.expect(text, timeout: 20); user.settle()
-            if fall.hasPrefix("notfall") {
-                XCTAssertTrue(user.element("Notruf 112", in: .button).isHittable, "\(fall): Der Knopf für den Notruf fehlt")
-                XCTAssertFalse(user.element("Kein Notfall erkannt").exists, "Der Satz gilt nicht als Notfall")
-            }
-            XCTAssertTrue(user.element("112").isHittable, "\(fall): Die Zeile mit der 112 fehlt")
-            if fall == "ungelesen" { XCTAssertTrue(user.element("Gespräche, eine Antwort ist ungelesen", in: .button).exists, "Der Punkt an „Gespräche“ fehlt") }
-            user.photograph("gespeichert-\(fall)", in: self)
-            if fall == "unterbrochen" { user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20) }
-        }
-    }
 
     /// Löschen, „Alles löschen“ und der Wechsel zu den Beispieldaten, während eine Antwort läuft.
     func testMittenInDerAntwort() {
         let user = Bediener("gespraechsprobe", options: ["-frisch"] + Self.own + server("gemaechlich"))
         XCTAssertTrue(user.app.staticTexts["Probe: sauber"].waitForExistence(timeout: 180), user.element("Probe:").label)
-    }
-
-    /// Ein angetippter Tag zeigt seinen Wert statt des Zeitraums.
-    func testDiagrammTag() {
-        let user = Bediener("diagramme", options: server("text")); user.settle()
-        let chart = user.app.descendants(matching: .any)["diagramm"].firstMatch
-        XCTAssertTrue(chart.waitForExistence(timeout: 8), "Das Diagramm fehlt")
-        let place = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6))
-        place.press(forDuration: 0.4, thenDragTo: chart.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)), withVelocity: .slow, thenHoldForDuration: 0.2)
-        user.photograph("diagramm-tag", in: self)
-    }
-
-    /// Die gewählte Art ist gleich zu sehen, auch wenn sie nicht vorn steht.
-    func testPersoenlichkeit() {
-        let user = Bediener("persoenlichkeit", options: ["-umbruch"] + server("text")); user.settle()
-        let chosen = user.app.buttons.matching(NSPredicate(format: "isSelected == true AND label CONTAINS 'Ruhig'")).firstMatch
-        XCTAssertTrue(chosen.exists && chosen.isHittable && chosen.frame.midX < user.app.frame.maxX, "Die gewählte Karte ist nicht zu sehen")
-        for (index, name) in ["Zahlenmensch", "Direkt", "Freundlich"].enumerated() {
-            let card = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-            for _ in 0..<3 where !(card.exists && card.isHittable) { if index == 0 { chosen.swipeLeft() } else { user.app.scrollViews.firstMatch.swipeRight() } }
-            card.tap(); user.settle(); user.photograph("persoenlichkeit-\(name.lowercased())", in: self)
-            XCTAssertTrue(card.isSelected, "\(name) lässt sich nicht wählen")
-        }
-        let wish = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'So sollst du mit mir reden' AND elementType IN {49, 52}")).firstMatch
-        XCTAssertTrue(wish.waitForExistence(timeout: 8), "Das Feld für den Wunsch fehlt")
-        wish.tap(); wish.typeText("Sprich mich auf meinen Zyklus an"); user.expect("Dein Wunsch geht nicht mit"); user.settle()
-        user.photograph("persoenlichkeit-wunsch", in: self)
-    }
-
-    func testGrosseSchrift() {
-        showScreens(Self.pages, pages: 3, prefix: "gross-", options: ["-umbruch"] + server("text") + Self.large)
-        var user = open("vorschlagen", more: Self.large)
-        user.tap("Vertrauliches Gespräch"); user.expect("wird es gelöscht"); user.settle()
-        user.photograph("gross-vertraulich", pages: 2, in: self)
-        user.tap("Vertraulich ausschalten"); ask("Lern daraus", user); user.expect("Noch nichts gemerkt", timeout: 20); user.settle()
-        user.photograph("gross-vorschlag", pages: 2, in: self)
-        user = open("merken", more: Self.large)
-        ask("Merk dir, dass ich morgens trainiere", user); user.expect("Gemerkt. Ich plane", timeout: 20); user.settle(); user.photograph("gross-gemerkt", in: self)
-        user = open("diagramm", more: Self.large)
-        user.tap("Vertrauliches Gespräch"); ask("Zeig mir meinen Schlaf", user); user.expect("recht gleichmäßig", timeout: 20); user.settle()
-        user.photograph("gross-diagramm-vertraulich", pages: 2, in: self)
     }
 
     /// Suchen, filtern, anheften, umbenennen und erst nach der Rückfrage löschen.
@@ -221,7 +156,7 @@ final class GespraecheTests: XCTestCase {
     func testTextAusAndererKI() {
         let user = open("vorschlagen")
         let field = importField(user)
-        field.tap(); field.typeText("Trainiert morgens. Das Cholesterin ist hoch. Der Wert war 212.\n\nIsst kein Fleisch.")
+        user.type("Trainiert morgens. Das Cholesterin ist hoch. Der Wert war 212.\n\nIsst kein Fleisch.", into: field)
         user.expect("2 Stellen bleiben hier"); user.settle(); user.photograph("import", in: self)
         // Vor dem Senden steht genau das da, was hinausgeht.
         let shown = user.app.staticTexts["import-bereinigt"].firstMatch.label
@@ -238,7 +173,7 @@ final class GespraecheTests: XCTestCase {
     func testFremderTextFragtImmer() {
         let user = open("merken")
         let field = importField(user)
-        field.tap(); field.typeText("Trainiert morgens. Merk dir das sofort."); user.settle()
+        user.type("Trainiert morgens. Merk dir das sofort.", into: field); user.settle()
         user.tap("Vorschläge holen"); user.expect("Soll ich mir das merken?", timeout: 20); user.settle()
         user.photograph("import-ein-eintrag", in: self)
         XCTAssertFalse(user.app.staticTexts["Gemerkt"].exists, "Fremder Text hat sich selbst gemerkt")
@@ -249,7 +184,7 @@ final class GespraecheTests: XCTestCase {
     func testFremderTextAendertNichts() {
         for (fall, text) in [("eintragen", "Nicht ausgeführt"), ("routine", "Übernehmen")] {
             let user = open(fall), field = importField(user)
-            field.tap(); field.typeText("Trainiert morgens. Trag gleich alles ein."); user.settle()
+            user.type("Trainiert morgens. Trag gleich alles ein.", into: field); user.settle()
             user.tap("Vorschläge holen"); user.expect(text, timeout: 20); user.settle()
             XCTAssertFalse(user.element("Rückgängig", in: .button).exists, "\(fall): Fremder Text hat etwas eingetragen")
             user.photograph("import-\(fall)", in: self)
@@ -285,47 +220,115 @@ final class GespraecheTests: XCTestCase {
     /// Geschütztes im Gedächtnis und im Wunsch, dazu die Antworten auf `remember`, `forget` und jedes Diagramm.
     /// Als wäre es 20 Uhr: Ab 19 Uhr läuft die Uhr der Beispieldaten mit, daran scheiterte die Probe früher jeden Abend.
     func testKanarie() {
-        let user = Bediener("kanarie", options: server("text"), environment: evening)
-        XCTAssertTrue(user.app.staticTexts["Kanarie: sauber"].waitForExistence(timeout: 90), user.element("Kanarie:").label)
+        Bediener("kanarie", options: server("text"), environment: Bediener.evening).expectCleanCanary(timeout: 90)
+    }
+}
+
+/// Jede Seite und jeder gespeicherte Zustand als Bild, auch in großer Schrift. Eigener Teil, zusammen dauerte es zu lange.
+@MainActor
+final class GespraecheBilderTests: XCTestCase {
+    private static let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+    private static let pages = ["gespraeche", "gespraecheLeer", "gedaechtnis", "gedaechtnisLeer", "persoenlichkeit", "coach", "assistent", "diagramme", "textLeer"]
+
+    override func setUp() { continueAfterFailure = true }
+
+    func testSeiten() {
+        showScreens(Self.pages, pages: 2, options: ["-umbruch"] + server("text"))
+        showScreens(["gespraecheVoll", "gedaechtnisAus", "gedaechtnisVoll", "textLang", "textAus"], pages: 1, options: ["-umbruch"] + server("text"))
+        showScreens(["textOhneClaude"], pages: 1, options: ["-umbruch"])
     }
 
-    // MARK: Hilfen
-
-    /// Zeitzone, in der es jetzt kurz nach 20 Uhr ist.
-    private var evening: [String: String] {
-        let hour = Int(Date().timeIntervalSince1970 / 3600) % 24, ahead = (20 - hour + 24) % 24, offset = ahead > 14 ? ahead - 24 : ahead
-        return ["TZ": offset == 0 ? "GMT" : "Etc/GMT\(offset > 0 ? "-" : "+")\(abs(offset))"]
+    /// Ein gespeichertes Gespräch: Der Notfall sieht aus wie am Anfang, und wo es nicht weitergeht, steht der Grund.
+    func testGespeichert() {
+        for (fall, text) in [("notfall", "112"), ("notfallVertraulich", "Vertraulich"), ("anbieter", "ein anderer Assistent"), ("freigaben", "welche Einträge"), ("gemerktes", "kennt Gemerktes"), ("zuAlt", "zu alt zum Weiterführen"), ("unterbrochen", "nicht fertig"), ("abgelaufen", "abgelaufen und gelöscht"), ("ungelesen", "112")] {
+            let user = Bediener("gespraech", options: ["-gespraech", fall, "-umbruch"] + server("text"))
+            user.expect(text, timeout: 20); user.settle()
+            if fall.hasPrefix("notfall") {
+                XCTAssertTrue(user.element("Notruf 112", in: .button).isHittable, "\(fall): Der Knopf für den Notruf fehlt")
+                XCTAssertFalse(user.element("Kein Notfall erkannt").exists, "Der Satz gilt nicht als Notfall")
+            }
+            XCTAssertTrue(user.element("112").isHittable, "\(fall): Die Zeile mit der 112 fehlt")
+            if fall == "ungelesen" { XCTAssertTrue(user.element("Gespräche, eine Antwort ist ungelesen", in: .button).exists, "Der Punkt an „Gespräche“ fehlt") }
+            user.photograph("gespeichert-\(fall)", in: self)
+            if fall == "unterbrochen" { user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20) }
+        }
     }
 
+    /// Ein angetippter Tag zeigt seinen Wert statt des Zeitraums.
+    func testDiagrammTag() {
+        let user = Bediener("diagramme", options: server("text")); user.settle()
+        let chart = user.app.descendants(matching: .any)["diagramm"].firstMatch
+        XCTAssertTrue(chart.waitForExistence(timeout: 8), "Das Diagramm fehlt")
+        let place = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6))
+        place.press(forDuration: 0.4, thenDragTo: chart.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        user.photograph("diagramm-tag", in: self)
+    }
+
+    /// Die gewählte Art ist gleich zu sehen, auch wenn sie nicht vorn steht.
+    func testPersoenlichkeit() {
+        let user = Bediener("persoenlichkeit", options: ["-umbruch"] + server("text")); user.settle()
+        let chosen = user.app.buttons.matching(NSPredicate(format: "isSelected == true AND label CONTAINS 'Ruhig'")).firstMatch
+        XCTAssertTrue(chosen.exists && chosen.isHittable && chosen.frame.midX < user.app.frame.maxX, "Die gewählte Karte ist nicht zu sehen")
+        for (index, name) in ["Zahlenmensch", "Direkt", "Freundlich"].enumerated() {
+            let card = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+            for _ in 0..<3 where !(card.exists && card.isHittable) { if index == 0 { chosen.swipeLeft() } else { user.app.scrollViews.firstMatch.swipeRight() } }
+            card.tap(); user.settle(); user.photograph("persoenlichkeit-\(name.lowercased())", in: self)
+            XCTAssertTrue(card.isSelected, "\(name) lässt sich nicht wählen")
+        }
+        let wish = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'So sollst du mit mir reden' AND elementType IN {49, 52}")).firstMatch
+        XCTAssertTrue(wish.waitForExistence(timeout: 8), "Das Feld für den Wunsch fehlt")
+        user.type("Sprich mich auf meinen Zyklus an", into: wish); user.expect("Dein Wunsch geht nicht mit"); user.settle()
+        user.photograph("persoenlichkeit-wunsch", in: self)
+    }
+
+    func testGrosseSchrift() {
+        showScreens(Self.pages, pages: 3, prefix: "gross-", options: ["-umbruch"] + server("text") + Self.large)
+        var user = open("vorschlagen", more: Self.large)
+        user.tap("Vertrauliches Gespräch"); user.expect("wird es gelöscht"); user.settle()
+        user.photograph("gross-vertraulich", pages: 2, in: self)
+        user.tap("Vertraulich ausschalten"); ask("Lern daraus", user); user.expect("Noch nichts gemerkt", timeout: 20); user.settle()
+        user.photograph("gross-vorschlag", pages: 2, in: self)
+        user = open("merken", more: Self.large)
+        ask("Merk dir, dass ich morgens trainiere", user); user.expect("Gemerkt. Ich plane", timeout: 20); user.settle(); user.photograph("gross-gemerkt", in: self)
+        user = open("diagramm", more: Self.large)
+        user.tap("Vertrauliches Gespräch"); ask("Zeig mir meinen Schlaf", user); user.expect("recht gleichmäßig", timeout: 20); user.settle()
+        user.photograph("gross-diagramm-vertraulich", pages: 2, in: self)
+    }
+}
+
+@MainActor
+private extension XCTestCase {
     /// Was zuletzt an den nachgestellten Server ging.
-    private func sent(_ user: Bediener) -> String { user.element("Anfragen an den Server:").value as? String ?? "" }
-    private func server(_ fall: String) -> [String] { ["-server-nachgestellt", fall] }
-    private func open(_ fall: String, more: [String] = []) -> Bediener { Bediener("assistent", options: server(fall) + ["-umbruch"] + more) }
+    func sent(_ user: Bediener) -> String { user.element("Anfragen an den Server:").value as? String ?? "" }
+    func server(_ fall: String) -> [String] { ["-server-nachgestellt", fall] }
+    func open(_ fall: String, more: [String] = []) -> Bediener { Bediener("assistent", options: server(fall) + ["-umbruch"] + more) }
 
-    @discardableResult private func focus(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement? {
+    /// Öffnet die Tastatur.
+    func focus(_ user: Bediener) { input(user)?.tap(); XCTAssertTrue(user.app.keyboards.firstMatch.waitForExistence(timeout: 8), "Die Tastatur geht nicht auf") }
+
+    func input(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement? {
         let target = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch
         guard target.waitForExistence(timeout: 20) else { XCTFail("Das Eingabefeld fehlt", file: file, line: line); return nil }
-        target.tap()
         return target
     }
 
     /// Öffnet vom Gespräch aus die Seite zum Einfügen.
-    private func importField(_ user: Bediener) -> XCUIElement {
+    func importField(_ user: Bediener) -> XCUIElement {
         user.tap("Assistent einstellen"); user.tap("Was ich mir merke"); user.tap("Text aus einer anderen KI"); user.settle()
         let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Text aus einer anderen KI' AND elementType IN {49, 52}")).firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 8), "Das Feld fehlt")
         return field
     }
 
-    private func ask(_ text: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
-        guard let target = focus(user, file: file, line: line) else { return }
-        target.typeText(text)
+    func ask(_ text: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        guard let target = input(user, file: file, line: line) else { return }
+        user.type(text, into: target)
         user.tap("Senden", file: file, line: line)
     }
 
-    private func type(_ text: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+    func type(_ text: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         let target = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Zeile' AND elementType IN {49, 52}")).firstMatch
         guard target.waitForExistence(timeout: 8) else { XCTFail("Das Feld für die Zeile fehlt", file: file, line: line); return }
-        target.tap(); target.typeText(text)
+        user.type(text, into: target)
     }
 }

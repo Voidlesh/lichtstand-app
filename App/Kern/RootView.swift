@@ -25,11 +25,20 @@ struct RootView: View {
                     showNotice()
                     Gespraeche.shared.prune(model)
                     Task { await model.checkWecker() }
+                    Task { await model.settleAccess() }
                     // Vielleicht wurde der Standort gerade in den iOS-Einstellungen erlaubt.
                     if model.data.settings.weatherEnabled { Task { await WeatherService.shared.refresh() } }
                 }
                 guard phase == .active, let last = model.lastRefresh, Date().timeIntervalSince(last) > 300 else { return }
                 Task { await model.refresh() }
+            }
+            // An der Wurzel, damit es auf jeder Seite gilt, auch im Gespräch und in Blättern.
+            .onNewDay { previous in
+                model.changeDay(from: previous)
+                Task {
+                    await model.refresh()
+                    if model.data.settings.weatherEnabled { await WeatherService.shared.refresh() }
+                }
             }
             .onChange(of: model.notice) { showNotice() }
             .onChange(of: model.finishedAnswer) { showNotice() }

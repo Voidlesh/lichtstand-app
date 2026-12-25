@@ -107,7 +107,7 @@ final class AblaufTests: XCTestCase {
 
     func testAssistentAntwortet() {
         let user = Bediener("assistent")
-        let question = user.app.scrollViews.buttons.firstMatch
+        let question = user.app.descendants(matching: .any)["vorschlaege"].buttons.firstMatch
         XCTAssertTrue(question.waitForExistence(timeout: 15))
         question.tap()
         user.expect("Du:")
@@ -120,7 +120,7 @@ final class AblaufTests: XCTestCase {
         let user = Bediener("assistent")
         let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Frag Lichtstand etwas")).firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 15))
-        field.tap(); field.typeText("Wie war mein Schlaf?")
+        user.type("Wie war mein Schlaf?", into: field)
         user.tap("Senden")
         user.expect("Schlafwert")
         XCTAssertFalse(user.element("TelefonSeelsorge").exists, "Unter einer harmlosen Frage steht kein Hinweis")
@@ -137,7 +137,7 @@ final class AblaufTests: XCTestCase {
                 let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue IN %@", ["Frag Lichtstand etwas", "Frag etwas"])).firstMatch
                 XCTAssertTrue(field.waitForExistence(timeout: 15))
                 XCTAssertTrue(user.element("Ausführlicher mit Sprachmodell").exists, "Zeile zum Sprachmodell auf der Startseite\(suffix)")
-                field.tap(); field.typeText(question)
+                user.type(question, into: field)
                 user.tap("Senden")
                 user.expect("Notruf 112 anrufen")
                 user.settle()

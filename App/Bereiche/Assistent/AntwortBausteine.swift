@@ -138,9 +138,9 @@ extension String {
         return replacingOccurrences(of: number, with: number.replacingOccurrences(of: " ", with: "\u{A0}")).tidyUnits
     }
 
-    /// Eine Zahl bleibt bei dem kurzen Wort danach: „4 Wochen“, „30 Min.“, „28. Dez.“, „4 von 5“, „110 kcal“. Lange Wörter dürfen in die nächste Zeile.
+    /// Eine Zahl bleibt bei dem kurzen Wort danach: „4 Wochen“, „30 Min.“, „28. Dez.“, „4 von 5“, „6 × 2“, „110 kcal“. Lange Wörter dürfen in die nächste Zeile.
     var tidyUnits: String {
-        replacing(#/(\d) von (\d)/#) { "\($0.1)\u{A0}von\u{A0}\($0.2)" }
+        replacing(#/(\d) (von|×) (\d)/#) { "\($0.1)\u{A0}\($0.2)\u{A0}\($0.3)" }
             .replacing(#/(\d\.) (Jan|Feb|März|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez)/#) { "\($0.1)\u{A0}\($0.2)" }
             .replacing(#/(\d) (%|°|\p{L}{1,10}(?!\p{L}))/#) { "\($0.1)\u{A0}\($0.2)" }
     }
