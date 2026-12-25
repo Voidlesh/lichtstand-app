@@ -164,10 +164,13 @@ final class RechercheTests: XCTestCase {
 
     /// Zustimmung während der Suche zurückgezogen: Die App lief durch, also behauptet die Karte nichts über ihr Ende, und sie sucht nicht mehr.
     func testZustimmungWaehrendDerSuche() {
-        let user = proposal("rechercheLangsam")
-        search(user); user.expect("Sucht im Netz")
-        user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt"); user.settle()
-        user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap(); user.expect("Zustimmung zurückgezogen"); user.settle()
+        let user = proposal("rechercheSehrLangsam"), go = button("Suchen", user), start = Date()
+        go.tap(); user.expect("Sucht im Netz")
+        user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt")
+        user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap(); user.expect("Zustimmung zurückgezogen")
+        // Das Ergebnis kommt nach 55 Sekunden. War der Weg länger, prüft der Rest nichts.
+        XCTAssertLessThan(Date().timeIntervalSince(start), 54, "Der Test war zu langsam, die Suche war schon fertig")
+        user.settle()
         user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
         let before = requests(user)
         user.tap("Gespräche"); user.tap("Hilft mir etwas beim Einschlafen?"); user.expect("Die Suche wurde nicht fertig."); user.settle()
@@ -175,7 +178,7 @@ final class RechercheTests: XCTestCase {
         user.expect("lässt sich hier nicht mehr suchen")
         XCTAssertFalse(button("Suchen", user).isEnabled, "Aus dem alten Gespräch lässt sich noch suchen")
         user.photograph("recherche-zustimmung-weg", pages: 2, in: self)
-        Thread.sleep(forTimeInterval: 25)
+        Thread.sleep(forTimeInterval: max(0, 65 - Date().timeIntervalSince(start)))
         XCTAssertFalse(user.element("Aus dem Netz").exists, "Das Ergebnis kam trotzdem noch an")
         XCTAssertEqual(requests(user), before, "Nach dem Zurückziehen ging etwas hinaus")
     }
@@ -195,8 +198,13 @@ final class RechercheTests: XCTestCase {
             let other = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch
             XCTAssertFalse(other.exists, "\(name): Das Feld des Gesprächs nimmt der Karte den Platz")
             XCTAssertTrue(user.app.descendants(matching: .any).matching(identifier: "notruf-fest").firstMatch.isHittable, "\(name): Die 112 fehlt beim Tippen")
-            if name == "normal" { XCTAssertLessThanOrEqual(field(user).frame.maxY, bar.frame.minY + 1, "Die letzte Zeile der Frage ist verdeckt") }
-            let start = button("Suchen", user)
+            if name == "normal" { XCTAssertLessThanOrEqual(field(user).frame.maxY, bar.frame.minY - 20, "Die letzte Zeile der Frage ist verdeckt") }
+            // Gerollt wird über der Tastatur: Auf dem kleinen iPhone läge ein Wischen in der Bildmitte auf ihren Tasten.
+            let start = user.app.buttons["Suchen"].firstMatch
+            for _ in 0..<12 where !start.isHittable || start.frame.midY > bar.frame.minY - 20 {
+                let from = user.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 8, dy: bar.frame.minY - 30))
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -150)), withVelocity: .slow, thenHoldForDuration: 0.2)
+            }
             XCTAssertTrue(start.isHittable, "\(name): „Suchen“ ist nicht zu erreichen"); start.tap()
             user.expect("Aus dem Netz", timeout: 20)
             XCTAssertTrue(other.waitForExistence(timeout: 5), "\(name): Das Feld des Gesprächs kam nicht zurück")

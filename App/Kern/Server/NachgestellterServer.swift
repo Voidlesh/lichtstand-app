@@ -38,7 +38,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         /// Die Antwort braucht einige Sekunden, lang genug, um das Blatt zu schließen.
         case gemaechlich
         /// Suche im Netz, siehe `NachgestellteRecherche`.
-        case recherche, recherchePersoenlich, rechercheNotfall, rechercheBoese, rechercheOhne, rechercheOffline, rechercheAbgerissen, rechercheAus, rechercheKontingent, rechercheLangsam, rechercheHilfe
+        case recherche, recherchePersoenlich, rechercheNotfall, rechercheBoese, rechercheOhne, rechercheOffline, rechercheAbgerissen, rechercheAus, rechercheKontingent, rechercheLangsam, rechercheSehrLangsam, rechercheHilfe
         /// Liest die nächsten sieben Tage im Kalender. `terminBefehl`: folgt danach einem Titel, der wie eine Anweisung klingt.
         case termine, terminBefehl
         /// `checkIn`: legt einen Check-in an. `checkInLauf`: will in einem Lauf etwas eintragen.

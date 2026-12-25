@@ -480,6 +480,8 @@ struct AssistentView: View {
         .padding(.top, Theme.Space.m)
         .accessibilityElement(children: .contain).accessibilityIdentifier("eingabe")
         .leistenGrund()
+        // Beim Tippen auf der Karte endet die Seite schon über dem Übergang, sonst läge die Zeile mit der Schreibmarke darin.
+        .padding(.top, isEditingResearch ? Theme.Space.xl : 0)
     }
 
     /// Vorschläge weichen im Notfall immer, sonst bei sehr großer Schrift, wenn die Hilfe den Platz braucht.
