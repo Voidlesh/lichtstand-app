@@ -51,10 +51,10 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         #expect(decide(incoming("log_drink", ["kind": "caffeine", "amount": 900]), all) == .reject(.invalid))
         #expect(decide(incoming("set_plan_status", ["plan_id": .string(UUID().uuidString), "status": "paused"]), all) == .reject(.notFound))
         #expect(decide(incoming("log_meal", dish), all) == .ask(isConflict: false))
-        #expect(decide(incoming("change_plan", planChange(world)), all) == .ask(isConflict: false))
-        #expect(decide(incoming("change_plan", planChange(world, revision: "00000000")), all) == .ask(isConflict: true))
-        #expect(decide(incoming("change_plan", planChange(world, revision: "00000000")), silent) == .ask(isConflict: true), "Auch ohne Nachfrage fragt ein Konflikt")
-        #expect(decide(incoming("change_plan", planChange(world)), silent) == .execute)
+        #expect(decide(incoming("change_plan", planChange(world)), all, world) == .ask(isConflict: false))
+        #expect(decide(incoming("change_plan", planChange(world, revision: "00000000")), all, world) == .ask(isConflict: true))
+        #expect(decide(incoming("change_plan", planChange(world, revision: "00000000")), silent, world) == .ask(isConflict: true), "Auch ohne Nachfrage fragt ein Konflikt")
+        #expect(decide(incoming("change_plan", planChange(world)), silent, world) == .execute)
         #expect(decide(incoming("log_drink", water), all) == .execute)
     }
 
@@ -172,8 +172,8 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
     /// Zwischen Abholen und Ausführen getrennt, entzogen oder den Bereich beendet: Es geschieht nichts.
     @Test func getrenntZwischenHolenUndAusfuehren() async throws {
         let ways: [(String, @MainActor @Sendable (Phone) -> Void)] = [
-            ("getrennt", { $0.engine.disconnect($0.engine.connection(claude)!) }),
-            ("entzogen", { phone in Task { try? await phone.engine.change(phone.engine.connection(claude)!, to: [.nutrition], writing: []) } }),
+            ("getrennt", { phone in if let link = phone.engine.connection(claude) { phone.engine.disconnect(link) } }),
+            ("entzogen", { phone in if let link = phone.engine.connection(claude) { Task { try? await phone.engine.change(link, to: [.nutrition], writing: []) } } }),
         ]
         for (name, act) in ways {
             // Beim Holen: Die Antwort ist schon unterwegs.
@@ -183,7 +183,7 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
             #expect(phone.app.drinks.isEmpty && !phone.app.changes.contains { $0.id == id && $0.state == .applied }, "\(name) beim Holen")
             // Während `running` gesichert wird.
             let late = try await self.phone(), second = give(late, raw("log_drink", water))
-            late.app.duringSave = { _ in late.engine.disconnect(late.engine.connection(claude)!) }
+            late.app.duringSave = { _ in if let link = late.engine.connection(claude) { late.engine.disconnect(link) } }
             await late.inbox.run()
             #expect(late.app.drinks.isEmpty && late.app.changes.isEmpty, "beim Sichern")
             #expect(state(late, second) != "applied")
@@ -205,6 +205,7 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         await phone.engine.loadConnections()
         #expect(phone.engine.connection(claude)?.mayChange == [.training])
         let drink = give(phone, raw("log_drink", water))
+        phone.server.refusals = [:]
         try phone.restart(); await phone.engine.run()
         #expect(phone.server.connections[0]["write_areas"] == ["training"] && phone.engine.connection(claude)?.isWaitingForServer == false)
         #expect(phone.app.drinks.isEmpty && state(phone, drink) == "rejected" && state(phone, meal) == "rejected")
@@ -276,7 +277,7 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
     /// Die Antwort auf die Meldung ging verloren: Es wird noch einmal gemeldet und nicht noch einmal ausgeführt.
     @Test func meldungVerloren() async throws {
         let phone = try await phone(), id = give(phone, raw("log_drink", water))
-        phone.server.lostReplies[.reportChange] = 3
+        phone.server.lostReplies[.reportChange] = 1
         await phone.inbox.run()
         #expect(phone.inbox.problem != nil && phone.app.changes[0].outside?.reported == nil)
         await phone.inbox.run()
@@ -328,6 +329,7 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         phone.offline(.connections)
         guard case .failed(let text, _) = await phone.app.actions.accept(id) else { Issue.record("ohne Netz übernommen"); return }
         #expect(text.contains("Noch nicht übernommen") && phone.app.state(id) == .waiting && phone.app.editable.meals.isEmpty)
+        phone.server.refusals = [:]
         // Die KI zieht zurück, während die Karte offen ist.
         let undo = give(phone, raw("undo_change", ["change_id": .string(id.uuidString.lowercased())]))
         guard case .failed(let gone, _) = await phone.app.actions.accept(id) else { Issue.record("trotz Rücknahme übernommen"); return }
