@@ -282,6 +282,36 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         #expect(await problem(try file("recherche-gestoert.sse")) == ServerProblem(.unavailable))
     }
 
+    /// Verweist Claude auf Hilfe, bleibt das auf der Karte, mit und ohne Quelle und nach dem Laden. Eine andere Form ändert nichts.
+    @Test func hilfeBleibtAuchOhneQuelle() async throws {
+        func ask(_ step: ScriptedServer.Step) async throws -> ResearchCard {
+            let zinc = try #require(ResearchQuestion("Hilft Zink?")), answer = try await ResearchServer.search(zinc, on: ScriptedServer([step]))
+            var card = ResearchCard("Hilft Zink?"); start(&card)
+            card.end(answer.findings.map { .found($0) } ?? .nothing, needsHelp: answer.needsHelp)
+            return try JSONDecoder().decode(ResearchCard.self, from: JSONEncoder().encode(card)).loaded
+        }
+        func done(_ source: String?, _ help: JSONValue?) -> ScriptedServer.Step {
+            let pages: [JSONValue] = source.map { [JSONValue.object(["url": .string($0)])] } ?? []
+            var answer: [String: JSONValue] = ["paragraphs": ["Text"], "sources": .array(pages), "is_cut": false]
+            answer["needs_help"] = help
+            return .stream(Script.event("lichtstand", ["type": "done", "answer": .object(answer), "quota": ["used": 0.42, "resets_at": "2026-06-21T22:00:00Z"]]))
+        }
+        let example = String(decoding: try Data(contentsOf: Self.folder.appendingPathComponent("recherche-notfall.sse")), as: UTF8.self)
+        let empty = try await ask(.stream(example)), full = try await ask(done("https://beispiel.de/a", true))
+        #expect(empty.needsHelp && empty.state == .nothing)
+        #expect(full.needsHelp && full.state != .nothing)
+        for other: JSONValue? in [nil, false, "true", 1, .null] {
+            let card = try await ask(done("https://beispiel.de/a", other)), nothing = try await ask(done(nil, other))
+            #expect(!card.needsHelp && !nothing.needsHelp && nothing.state == .nothing)
+        }
+        // Eine neue Suche ohne Verweis hebt ihn auf, eine gescheiterte nicht.
+        var again = empty
+        start(&again); again.end(.init(ServerProblem(.offline))); #expect(again.needsHelp)
+        start(&again); again.end(.nothing); #expect(!again.needsHelp)
+        // Eine Karte ohne das Feld lädt weiter.
+        #expect(try JSONDecoder().decode(ResearchCard.self, from: JSONEncoder().encode(ResearchCard("A"))) == ResearchCard("A"))
+    }
+
     /// Ein Abriss an jeder Stelle: nie ein Ergebnis.
     @Test func abrissAnJederStelle() async throws {
         let data = try Data(contentsOf: Self.folder.appendingPathComponent("recherche-mit-quellen.sse"))

@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Ein gespeichertes Gespräch mit einer Karte „Im Netz suchen“ in jedem Zustand. Start: `-pruefansicht recherche -recherche <Fall>`.
 struct RechercheBeispiel: View {
-    enum Fall: String { case offen, persoenlich, wert, notfall, zuLang, beendet, abgelehnt, ohneNetz, aus, kontingent, abgelaufen, nichts, gefunden, lang }
+    enum Fall: String { case offen, persoenlich, wert, notfall, zuLang, beendet, abgelehnt, ohneNetz, aus, kontingent, abgelaufen, nichts, gefunden, lang, hilfe, hilfeGefunden }
     static let fall: Fall = {
         let args = Pruefansicht.arguments
         guard let i = args.firstIndex(of: "-recherche"), args.indices.contains(i + 1) else { return .offen }
@@ -40,7 +40,7 @@ struct RechercheBeispiel: View {
 
     private func card(_ fall: Fall) -> ResearchCard {
         var card = ResearchCard(NachgestellteRecherche.question)
-        func end(_ state: ResearchCard.State) { _ = card.begin(card.question); card.end(state) }
+        func end(_ state: ResearchCard.State, needsHelp: Bool = false) { _ = card.begin(card.question); card.end(state, needsHelp: needsHelp) }
         switch fall {
         case .offen: break
         case .persoenlich: card.type("Was hilft bei niedrigem Ferritin?")
@@ -56,11 +56,12 @@ struct RechercheBeispiel: View {
         case .kontingent: end(.init(ServerProblem(.quotaUsed, resetsAt: DayKey.today.trainingMonday.adding(7).start())))
         case .abgelaufen: end(.init(ServerProblem(.unauthorized)))
         case .nichts: end(.nothing)
-        case .gefunden, .lang:
+        case .hilfe: end(.nothing, needsHelp: true)
+        case .gefunden, .lang, .hilfeGefunden:
             let pages = [("Magnesium und Schlaf: Was Studien zeigen", "https://www.example.org/magnesium-schlaf"), ("Nahrungsergänzungsmittelverordnung und Verbraucherinformationen", "https://gesundheitsinformationen.beispielverlagsgesellschaft.example.com/ratgeber/magnesium?ansicht=lang&seite=3")]
             let sources = pages.compactMap { title, text in WebAddress(text).map { WebSource(title: title, address: $0) } }
             let text = ["Ob Magnesium beim Einschlafen hilft, ist nicht sicher belegt.", "• Bei einem nachgewiesenen Mangel kann es sinnvoll sein.", "• Hohe Mengen können Durchfall auslösen."]
-            end(WebFindings(paragraphs: fall == .lang ? Array(repeating: text, count: 5).flatMap { $0 } : text, sources: sources, isCut: fall == .lang).map { .found($0) } ?? .nothing)
+            end(WebFindings(paragraphs: fall == .lang ? Array(repeating: text, count: 5).flatMap { $0 } : text, sources: sources, isCut: fall == .lang).map { .found($0) } ?? .nothing, needsHelp: fall == .hilfeGefunden)
         }
         return card
     }

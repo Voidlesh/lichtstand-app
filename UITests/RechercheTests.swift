@@ -92,6 +92,19 @@ final class RechercheTests: XCTestCase {
         user.photograph("recherche-notfall", in: self)
     }
 
+    /// Die Frage klingt harmlos, aber Claude verwies auf Hilfe, ohne eine Quelle: Der Verweis bleibt, auch nach einem Neustart.
+    func testHilfeOhneQuelle() {
+        var user = proposal("rechercheHilfe", more: ["-frisch"] + Self.own)
+        XCTAssertFalse(help(user).exists, "Ohne Grund steht die Hilfe schon vor der Suche da")
+        search(user); user.expect("kein Ergebnis mit einer Quelle", timeout: 20); user.settle()
+        XCTAssertTrue(help(user).exists, "Der Verweis auf Hilfe ging verloren")
+        XCTAssertFalse(user.element("Frag anders").exists)
+        user.photograph("recherche-hilfe", in: self); Thread.sleep(forTimeInterval: 2)
+        user = Bediener("assistent", options: server("recherche") + Self.own)
+        user.tap("Gespräche"); user.tap("Hilft mir etwas beim Einschlafen?"); user.expect("kein Ergebnis mit einer Quelle"); user.settle()
+        XCTAssertTrue(help(user).exists, "Nach dem Neustart fehlt die Hilfe")
+    }
+
     /// Hinweis und keine Sperre, auch erst nach dem Ändern.
     func testPersoenlich() {
         var user = proposal("recherchePersoenlich")
@@ -226,7 +239,7 @@ final class RechercheTests: XCTestCase {
     /// Jeder gespeicherte Zustand als Bild.
     func testZustaende() {
         for (fall, text) in [("offen", "Lies sie vorher durch"), ("wert", "Klingt nach einer persönlichen Angabe"), ("notfall", "112"), ("zuLang", "Zeichen zu viel"), ("beendet", "Die Suche wurde nicht fertig."), ("abgelehnt", "Doch suchen"),
-                             ("ohneNetz", "Keine Internetverbindung"), ("aus", "macht gerade Pause"), ("kontingent", "aufgebraucht"), ("nichts", "kein Ergebnis mit einer Quelle"), ("gefunden", "Quellen")] { show(fall, text) }
+                             ("ohneNetz", "Keine Internetverbindung"), ("aus", "macht gerade Pause"), ("kontingent", "aufgebraucht"), ("nichts", "kein Ergebnis mit einer Quelle"), ("gefunden", "Quellen"), ("hilfe", "kein Ergebnis mit einer Quelle"), ("hilfeGefunden", "Quellen")] { show(fall, text) }
         show("abgelaufen", "Neuen Code eingeben", server: "abgelaufen")
     }
     func testGrosseSchrift() {
@@ -239,7 +252,7 @@ final class RechercheTests: XCTestCase {
         let small = user.smallTargets()
         XCTAssertTrue(small.isEmpty, "\(fall): zu klein \(small)")
         XCTAssertTrue(user.element("112").exists, "\(fall): Die 112 fehlt")
-        XCTAssertEqual(help(user).exists, fall == "notfall", "\(fall): Hilfe auf der Karte")
+        XCTAssertEqual(help(user).exists, ["notfall", "hilfe", "hilfeGefunden"].contains(fall), "\(fall): Hilfe auf der Karte")
         if fall == "zuLang" { XCTAssertFalse(button("Suchen", user).isEnabled, "Eine zu lange Frage ließe sich senden") }
         user.photograph("\(prefix)recherche-\(fall)", pages: pages, in: self)
     }

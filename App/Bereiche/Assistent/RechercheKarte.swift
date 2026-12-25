@@ -79,7 +79,7 @@ struct RechercheKarte: View {
     /// Was beim Tippen neben dem Feld erscheint.
     private var warnings: [String] {
         guard card.isEditable else { return [] }
-        return [needsHelp ? QuestionTopic.hint : nil, isPersonal ? Self.personal : nil, tooMany > 0 ? "Die Frage ist zu lang." : nil].compactMap { $0 }
+        return [soundsUrgent ? QuestionTopic.hint : nil, isPersonal ? Self.personal : nil, tooMany > 0 ? "Die Frage ist zu lang." : nil].compactMap { $0 }
     }
 
     /// Was VoiceOver sagt, sobald sich der Zustand ändert, bei einem Fehler mit dem Grund.
@@ -87,8 +87,9 @@ struct RechercheKarte: View {
         switch card.state {
         case .open, .declined, .cut: nil
         case .searching: "Sucht im Netz"
-        case .failed, .nothing: status ?? "Die Suche hat nicht geklappt"
-        case .found(let findings): "Aus dem Netz: \(findings.paragraphs.joined(separator: " "))"
+        case .failed: status ?? "Die Suche hat nicht geklappt"
+        case .nothing: urgent + (status ?? "")
+        case .found(let findings): "\(urgent)Aus dem Netz: \(findings.paragraphs.joined(separator: " "))"
         }
     }
 
@@ -121,17 +122,20 @@ struct RechercheKarte: View {
     private var status: String? {
         switch card.state {
         case .cut: "Die Suche wurde nicht fertig."
-        case .nothing: "Dazu kam kein Ergebnis mit einer Quelle, die sich zeigen lässt. Frag anders."
+        case .nothing: "Dazu kam kein Ergebnis mit einer Quelle, die sich zeigen lässt." + (needsHelp ? "" : " Frag anders.")
         case .failed: needsSetup || ![.unauthorized, .noConsent].contains(card.problem?.code) ? card.problem?.researchText() : nil
         default: nil
         }
     }
 
-    /// Klingt die Frage nach einem Notfall, steht die Hilfe über allem, vor der Suche und danach.
+    /// Klingt die Frage nach einem Notfall oder verwies Claude bei der Suche auf Hilfe, steht sie über allem, vor der Suche und danach.
     @ViewBuilder private var help: some View {
         if needsHelp { Notrufblock(note: QuestionTopic.hint, calls: HelpLine.allCases) }
     }
-    private var needsHelp: Bool { QuestionTopic.needsHelpFirst(card.question) }
+    private var needsHelp: Bool { card.needsHelp || soundsUrgent }
+    private var soundsUrgent: Bool { QuestionTopic.needsHelpFirst(card.question) }
+    /// Was VoiceOver vor dem Ergebnis sagt, wenn Claude auf Hilfe verwies.
+    private var urgent: String { card.needsHelp ? QuestionTopic.hint + " " : "" }
 
     // MARK: Übrige Zustände
 

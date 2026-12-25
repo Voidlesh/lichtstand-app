@@ -17,6 +17,9 @@ public struct ResearchCard: Codable, Sendable, Equatable {
     public let proposed: String
     public private(set) var question: String
     public private(set) var state = State.open
+    /// Claude verwies bei der letzten Suche auf die 112 oder die TelefonSeelsorge. Fehlt in älteren Karten.
+    private var help: Bool?
+    public var needsHelp: Bool { help ?? false }
 
     public init(_ proposed: String) { self.proposed = proposed; question = proposed }
 
@@ -33,8 +36,12 @@ public struct ResearchCard: Codable, Sendable, Equatable {
         return true
     }
     public mutating func stop() { if isSearching { state = .open } }
-    /// Nur, solange gesucht wird: Nach „Abbrechen“ kommt nichts mehr an.
-    public mutating func end(_ new: State) { if isSearching { state = new } }
+    /// Nur, solange gesucht wird: Nach „Abbrechen“ kommt nichts mehr an. Eine gescheiterte Suche nimmt einen früheren Verweis auf Hilfe nicht weg.
+    public mutating func end(_ new: State, needsHelp: Bool = false) {
+        guard isSearching else { return }
+        state = new
+        switch new { case .found, .nothing: help = needsHelp ? true : nil; case .open, .searching, .cut, .declined, .failed: break }
+    }
     public mutating func decline() { if isEditable { state = .declined } }
     public mutating func reopen() { if state == .declined { state = .open } }
 
