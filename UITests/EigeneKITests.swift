@@ -163,7 +163,8 @@ final class EigeneKITests: XCTestCase {
     /// Das Erlauben hängt einmal, der zweite Versuch gelingt mit derselben Zahl.
     func testErlaubenOhneNetz() {
         let user = verbinden("kiErlaubenOffline", bis: "Claude möchte zugreifen")
-        type("42", user); user.tap("Erlauben"); user.expect("Es wurde noch nichts freigegeben", timeout: 20); show("eigene-ki-erlauben-offline", user, pages: 3)
+        type("42", user); user.tap("Erlauben"); user.expect("weiß noch nicht, ob dein Erlauben angekommen ist", timeout: 20)
+        XCTAssertFalse(user.element("nichts freigegeben").exists, "Die App behauptet etwas, das sie nicht weiß"); show("eigene-ki-erlauben-offline", user, pages: 3)
         user.tap("Erlauben"); user.expect("Claude ist verbunden", timeout: 20)
         // Hier hat es geklappt, nur die Antwort fehlte: Beim nächsten Nachsehen steht es fest.
         let second = verbinden("kiErlaubenVerlorenKurz", bis: "Claude möchte zugreifen")
