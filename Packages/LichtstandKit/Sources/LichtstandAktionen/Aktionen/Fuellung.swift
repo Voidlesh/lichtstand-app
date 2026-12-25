@@ -151,7 +151,7 @@ extension String {
     /// Leer, wenn der Text etwas Geschütztes nennt. Ein leerer Name fehlt in jeder Antwort.
     var shareable: String { PrivateWords.hide(text: self) ? "" : self }
 }
-private extension TrainingPlan {
+extension TrainingPlan {
     var shareable: TrainingPlan {
         var copy = self
         copy.name = name.shareable; copy.goal = goal.shareable
@@ -159,7 +159,7 @@ private extension TrainingPlan {
         return copy
     }
 }
-private extension Routine { var shareable: Routine { var copy = self; copy.name = name.shareable; copy.note = note.shareable; return copy } }
+extension Routine { var shareable: Routine { var copy = self; copy.name = name.shareable; copy.note = note.shareable; return copy } }
 private extension Exercise { var shareable: Exercise { var copy = self; copy.name = name.shareable; copy.hint = hint.shareable; return copy } }
 private extension MealEntry { var shareable: MealEntry { var copy = self; copy.food.name = food.name.shareable; copy.food.brand = food.brand?.shareable; return copy } }
 /// Fingerabdruck der Freigaben. Ändert er sich, stammen Werte und Verlauf eines Gesprächs noch von vorher.

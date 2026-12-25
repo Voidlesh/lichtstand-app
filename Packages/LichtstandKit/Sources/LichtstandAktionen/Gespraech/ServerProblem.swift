@@ -11,7 +11,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         // Deine eigene KI.
         case syncOff = "sync_off", mcpOff = "mcp_off", sharingStopped = "sharing_stopped", areaTooLarge = "area_too_large", notFound = "not_found"
         case wrongNumber = "wrong_number", usedTwice = "used_twice", codeExpired = "code_expired", requestExpired = "request_expired", denied
-        case notReady = "not_ready", addressNotAllowed = "address_not_allowed", startedBefore = "started_before"
+        case notReady = "not_ready", addressNotAllowed = "address_not_allowed", startedBefore = "started_before", changeClosed = "change_closed"
         // Auf dem iPhone festgestellt.
         case offline, notLoaded, interrupted, noConsent, inviteInvalid, tooManyTries, notSaved, refused, schemaFailed, cut, empty, tooManySteps, unusable, memoryChanged
     }
@@ -46,7 +46,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .busy, .notLoaded, .notSaved, .unusable, .revisionChanged: [.retry]
         case .syncOff, .mcpOff: [.retry]
         case .photoLimit, .tooManySteps, .tooManyTries, .sharingStopped, .areaTooLarge, .notFound, .wrongNumber, .usedTwice, .codeExpired, .requestExpired, .denied, .notReady,
-             .addressNotAllowed, .startedBefore: []
+             .addressNotAllowed, .startedBefore, .changeClosed: []
         }
     }
 
@@ -89,6 +89,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .notReady: "Die Bestätigung ging unterwegs verloren. Hol dir einen neuen Code."
         case .addressNotAllowed: "Lichtstand unterstützt diese KI noch nicht. Es wurde nichts freigegeben."
         case .startedBefore: "Die Verbindung war schon vor dem Code gestartet. Hol dir einen neuen Code und starte sie danach neu."
+        case .changeClosed: "Dieser Vorschlag ist nicht mehr offen."
         case .memoryChanged: "Dieses Gespräch kennt Gemerktes, das du gelöscht, geändert oder ausgeschaltet hast. Davon geht nichts mehr an Claude. Beginne ein neues."
         case .unusable: "Es kam keine brauchbare Schätzung zurück. Versuche es noch einmal."
         }
@@ -147,12 +148,13 @@ public struct Quota: Codable, Sendable, Equatable {
 public struct AccountState: Sendable, Equatable {
     public let hasAI: Bool, models: [AssistantModel], quota: Quota, photosLeft: Int
     /// Übertragen und Verbinden sind auf dem Server eingeschaltet. Ältere Antworten ohne Angabe heißen nein.
-    public let hasSync: Bool, hasReadAccess: Bool
+    public let hasSync: Bool, hasReadAccess: Bool, hasWriteAccess: Bool
     /// Nummer der laufenden Freigabe je Bereich.
     let sharing: [String: Int]
     init?(_ value: JSONValue?) {
         guard let ai = value?["features"]?["ai"]?.flag, let names = value?["models"]?.items, let quota = Quota(value?["quota"]), let photos = value?["photos_left"]?.int else { return nil }
         hasSync = value?["features"]?["sync"]?.flag ?? false; hasReadAccess = value?["features"]?["mcp_read"]?.flag ?? false
+        hasWriteAccess = value?["features"]?["mcp_write"]?.flag ?? false
         sharing = (value?["sharing"]?.fields ?? [:]).compactMapValues(\.int)
         hasAI = ai; models = names.compactMap { $0.text.flatMap(AssistantModel.init(rawValue:)) }; self.quota = quota; photosLeft = max(photos, 0)
     }

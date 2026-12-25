@@ -31,6 +31,14 @@ public protocol ActionHost: AnyObject {
     func writeMealToHealth(_ meal: MealEntry) async -> Bool
     /// Alle auf einmal, damit von einer Mahlzeit nicht nur ein Teil verschwindet.
     func deleteMealsFromHealth(_ ids: [UUID]) async throws
+
+    // Änderungen einer verbundenen KI.
+    /// Was sie in diesem Moment ändern darf. `nil`: getrennt oder nicht bekannt, dann geschieht nichts.
+    func rights(of connection: UUID) -> ConnectionRights?
+    /// Vor dem Übernehmen: fragt den Server, ob Verbindung und Vorschlag noch bestehen. Ein Text heißt: Es wird nichts ausgeführt.
+    func clearance(for record: ChangeRecord) async -> String?
+    /// Eine Änderung vom Server hat einen neuen Zustand, den er noch erfahren muss.
+    func outsideChanged()
 }
 
 /// Führt Aktionen aus: `running` sichern, ausführen, `applied` sichern. Bricht die App dazwischen ab, bringt `recover` es beim
@@ -86,15 +94,21 @@ public final class ActionRunner {
         switch earlier.state {
         case .applied, .undone: return .done(earlier)
         case .waiting: return .waiting(earlier)
-        case .running, .declined, .failed, .expired: return failed("„\(earlier.summary)“ \(earlier.state.explanation).")
+        case .running, .declined, .failed, .expired, .withdrawn: return failed("„\(earlier.summary)“ \(earlier.state.explanation).")
         }
     }
 
     /// Der Nutzer stimmt zu. `skipping`: abgewählte Zeilen einer Planänderung. `asDraft`: einen neuen Plan nur sichern, nicht starten.
     /// `meals`: die Lebensmittel, wie der Nutzer sie auf der Prüfseite berichtigt hat. Gerechnet wird mit dem Stand von jetzt.
     public func accept(_ id: UUID, skipping: Set<Int> = [], asDraft: Bool = false, meals: [MealEntry]? = nil) async -> Answer {
-        await inOrder { [self] in
-            guard var record = change(id), record.state == .waiting else { return .failed("Diese Änderung wartet nicht mehr.", .notFound(.both("Diese Änderung wartet nicht mehr."))) }
+        let isOutside = change(id)?.outside != nil
+        if let asked = change(id), isOutside, asked.state == .waiting, let refusal = await host.clearance(for: asked) { return .failed(refusal, .notSaved) }
+        defer { if isOutside { host.outsideChanged() } }
+        return await inOrder { [self] in
+            guard var record = change(id), record.state == .waiting else {
+                let text = change(id)?.state == .withdrawn ? "Die KI hat das inzwischen zurückgezogen. Es ist nichts geändert." : change(id)?.outside?.reason == ChangeReport.Reason.notAllowed.rawValue ? ActionFailure.notAllowed.userText : "Diese Änderung wartet nicht mehr."
+                return .failed(text, .notFound(.both(text)))
+            }
             if asDraft, record.actionID == "create_plan", var fields = record.arguments?.fields { fields["active"] = false; record.arguments = .object(fields) }
             if let meals, meals.isEmpty || record.actionID != "log_meal" { return .failed("Ohne Lebensmittel gibt es nichts einzutragen.", .invalid(.both("Ohne Lebensmittel gibt es nichts einzutragen."))) }
             return await execute(record, skipping: skipping, meals: meals, isConfirmed: true)
@@ -104,8 +118,9 @@ public final class ActionRunner {
     public func decline(_ id: UUID) async {
         await inOrder { [self] in
             guard var record = change(id), record.state == .waiting else { return }
-            record.state = .declined; record.arguments = nil; record.edits = []; record.note = nil
+            record.state = .declined; record.arguments = nil; record.edits = []; record.note = nil; record.outside?.reason = nil
             put(record)
+            if record.outside != nil { host.outsideChanged() }
         }
     }
 
@@ -116,6 +131,7 @@ public final class ActionRunner {
             var record = ChangeRecord(id: UUID(), date: host.clock, source: target.source, actionID: "undo_change", summary: "", state: .running,
                                       arguments: ["change_id": .string(id.uuidString)], target: id)
             record.isByUser = true
+            defer { if target.outside != nil { host.outsideChanged() } }
             return await execute(record, isConfirmed: force)
         }
     }
@@ -140,6 +156,108 @@ public final class ActionRunner {
                 _ = await carryOut(record, restoring: nil, isRepeated: true)
             }
         }
+    }
+
+    // MARK: Von außen
+
+    /// Was aus einer Änderung vom Server wurde. `closed`: Es gibt keine Zeile dazu, nur diese Meldung. `later`: Es ließ sich gerade nicht sichern.
+    enum Received: Equatable, Sendable { case logged(ChangeRecord), closed(ChangeReport), later }
+
+    /// Entscheidet und führt aus, beides mit dem Stand und den Rechten von jetzt. `name`: der Dienst, nie ein Name, den sich die KI selbst gab.
+    func receive(_ incoming: IncomingChange, name: String) async -> Received {
+        await inOrder { [self] in
+            guard host.isFullyLoaded else { return .later }
+            let source = ChangeRecord.Source.connection(id: incoming.connection, name: name), target = Inbox.target(of: incoming, in: host.changes)
+            // Während des Ausführens steht die Zeile schon im Verlauf, sie zählt dann nicht als „schon da“.
+            func decide(isRunning: Bool = false) -> Inbox.Decision {
+                Inbox.decide(incoming, rights: host.rights(of: incoming.connection), log: isRunning ? host.changes.filter { $0.id != incoming.id } : host.changes, in: host.editContext(for: incoming.id, from: source))
+            }
+            var decision = decide()
+            if decision == .execute {
+                var record = ChangeRecord(id: incoming.id, date: host.clock, source: source, actionID: incoming.actionID, summary: "", state: .running,
+                                          arguments: Inbox.arguments(of: incoming, host.editContext(for: incoming.id, from: source)), target: target?.id)
+                record.outside = .init()
+                switch await execute(record, isConfirmed: false, mayRun: { decide(isRunning: true) == .execute }) {
+                case .done(let done): return .logged(done)
+                // Eine Rücknahme scheitert auch, wenn Apple Health nicht löschen lässt. Das ändert sich nicht von selbst.
+                case .failed(_, .notSaved): return target == nil ? .later : .closed(ChangeReport(.rejected, .internal))
+                case .failed(_, .notAllowed): return .closed(ChangeReport(.rejected, .notAllowed))
+                case .failed, .waiting, .changedSince:
+                    decision = decide()
+                    // Es ändert sich gerade zu viel. Dann soll der Nutzer entscheiden.
+                    if decision == .execute { decision = .ask(isConflict: true) }
+                }
+            }
+            switch decision {
+            case .known:
+                host.updateChanges { list in if let i = list.firstIndex(where: { $0.id == incoming.id }) { list[i].outside?.reported = nil } }
+                return change(incoming.id).map(Received.logged) ?? .later
+            case .later, .execute: return .later
+            case .reject(let reason): return .closed(ChangeReport(.rejected, reason))
+            case .done: return .closed(ChangeReport(.applied))
+            case .withdraw(let id):
+                close(id, as: .withdrawn)
+                do { try await host.saveNow() } catch { return .later }
+                return .closed(ChangeReport(.applied))
+            case .ask(let isConflict): return await park(incoming, source, target, isConflict: isConflict)
+            }
+        }
+    }
+
+    /// Legt eine Änderung von außen als Karte ab. Ausführen kann sie danach nur noch `accept`.
+    private func park(_ incoming: IncomingChange, _ source: ChangeRecord.Source, _ target: ChangeRecord?, isConflict: Bool) async -> Received {
+        let context = host.editContext(for: incoming.id, from: source)
+        var record = ChangeRecord(id: incoming.id, date: min(incoming.created, host.clock), source: source, actionID: incoming.actionID, summary: "", state: .waiting,
+                                  arguments: Inbox.arguments(of: incoming, context), target: target?.id)
+        record.outside = .init(reason: isConflict ? ChangeReport.Reason.conflict.rawValue : nil)
+        record.summary = proposal(for: record)
+        // Bei einer Planänderung steht es an der Zeile, um die es geht.
+        if isConflict, record.actionID != "change_plan" { record.note = "Das hat sich inzwischen geändert. Beim Übernehmen geht die jetzige Fassung verloren." }
+        // Fragt dieselbe KI dasselbe noch einmal, gibt es trotzdem nur eine Karte.
+        for old in host.changes where old.state == .waiting && old.outside != nil && old.source.isSame(as: source) && old.actionID == record.actionID && old.arguments == record.arguments {
+            close(old.id, as: .withdrawn)
+        }
+        put(record)
+        do { try await host.saveNow() } catch { discard(record.id, restoring: nil); return .later }
+        return .logged(record)
+    }
+
+    private func proposal(for record: ChangeRecord) -> String {
+        let conflicts = Set((review(record)?.changes ?? []).filter { $0.issue?.isConflict == true }.map(\.id))
+        if case .success(let outcome) = plan(record, skipping: conflicts) { return outcome.proposal }
+        if let name = review(record)?.before.name { return "Plan „\(name)“ ändern" }
+        return ActionCatalog.find(record.actionID)?.title ?? "Änderung"
+    }
+
+    private func close(_ id: UUID, as state: ChangeRecord.State, _ reason: ChangeReport.Reason? = nil) {
+        guard var record = change(id), record.state == .waiting else { return }
+        record.state = state; record.arguments = nil; record.edits = []; record.note = nil; record.outside?.reason = reason?.rawValue
+        put(record)
+    }
+
+    /// Nach dem Trennen und nach jedem entzogenen Recht: Karten, die niemand mehr übernehmen darf, verschwinden. Abgelaufene auch.
+    func closeForbidden() async {
+        await inOrder { [self] in
+            guard host.isFullyLoaded, host.changes.contains(where: { $0.outside != nil && $0.state == .waiting }) else { return }
+            let now = host.clock
+            host.updateChanges { $0.tidy(now: now) }
+            for record in host.changes where record.state == .waiting && record.outside != nil && !isPermitted(record) { close(record.id, as: .declined, .notAllowed) }
+        }
+    }
+
+    /// `isGone`: Der Server führt die Änderung nicht mehr als offen. Eine wartende Karte dazu ist dann hinfällig.
+    func noteReported(_ report: ChangeReport, for id: UUID, isGone: Bool) async {
+        await inOrder { [self] in
+            host.updateChanges { list in if let i = list.firstIndex(where: { $0.id == id }) { list[i].outside?.reported = report.state.rawValue } }
+            if isGone, report.state == .needsConfirmation { close(id, as: .withdrawn) }
+        }
+    }
+
+    /// Änderungen vom Server gelten nur mit dem Recht von jetzt. Was der Nutzer selbst zurücknimmt, braucht keins.
+    private func isPermitted(_ record: ChangeRecord) -> Bool {
+        guard record.isByUser != true, case .connection(let id, _) = record.source else { return true }
+        guard let rights = host.rights(of: id), let area = Inbox.area(of: record.actionID, target: record.target.flatMap(change)) else { return false }
+        return rights.areas.contains(area)
     }
 
     // MARK: Vorschau
@@ -172,7 +290,8 @@ public final class ActionRunner {
     // MARK: Ausführen
 
     /// `changedSince`: Es bräuchte eine Zustimmung, und es gibt keine. Dann ist nichts geschehen.
-    private func execute(_ asked: ChangeRecord, skipping: Set<Int> = [], meals: [MealEntry]? = nil, isConfirmed: Bool) async -> Answer {
+    /// `mayRun`: Darf es trotz `needsConfirmation` ohne Rückfrage laufen? Wird mit jedem neuen Stand neu gefragt.
+    private func execute(_ asked: ChangeRecord, skipping: Set<Int> = [], meals: [MealEntry]? = nil, isConfirmed: Bool, mayRun: (() -> Bool)? = nil) async -> Answer {
         var record = asked
         let earlier = change(asked.id)
         // Während des Sicherns kann der Nutzer weiter ändern. Dann gilt der neue Stand, also noch einmal rechnen.
@@ -181,13 +300,16 @@ public final class ActionRunner {
             switch planned {
             case .failure(let failure): discard(record.id, restoring: earlier); return .failed(failure.userText, failure)
             case .success(let outcome):
-                guard isConfirmed || !outcome.needsConfirmation else { discard(record.id, restoring: earlier); return .changedSince }
+                guard isConfirmed || (mayRun?() ?? !outcome.needsConfirmation) else { discard(record.id, restoring: earlier); return .changedSince }
                 record.summary = outcome.summary; record.edits = outcome.edits
+                record.outside?.reason = outcome.reply["hint"] == nil ? nil : ChangeReport.Reason.overlap.rawValue
             }
             record.state = .running; record.note = nil
             put(record)
             do { try await host.saveNow() } catch { discard(record.id, restoring: earlier); return .failed(Self.unsaved(error), .notSaved) }
             guard change(record.id) != nil else { return .failed(Self.replaced, .notSaved) }
+            // Direkt davor, denn während des Sicherns kann der Nutzer die Verbindung getrennt haben.
+            guard isPermitted(record) else { discard(record.id, restoring: earlier); return .failed(ActionFailure.notAllowed.userText, .notAllowed) }
             // Auch `applied`: Hat der Nutzer das Objekt schon selbst entfernt, bleibt nur, den Verlauf abzuschließen.
             if host.editable.recovery(of: record) != .ask { return await carryOut(record, restoring: earlier, isRepeated: false) }
         }
@@ -221,6 +343,8 @@ public final class ActionRunner {
         }
         guard change(record.id) != nil else { return .failed(Self.replaced, .notSaved) }
         let now = host.clock
+        // „Geändert von …“ nennt, wann es geschah. Gefragt hat die KI vielleicht Tage vorher.
+        if record.outside != nil { record.date = now }
         // Die Daten sind geändert, und auf der Platte steht, was zu tun war. Ab hier stimmt die Bestätigung, auch nach einem Abbruch.
         // Im selben Schritt gemeldet: Wer sie sieht und gleich fragt, bekommt den neuen Stand.
         host.updateChanges { list in list.finish(record); list.tidy(now: now) }

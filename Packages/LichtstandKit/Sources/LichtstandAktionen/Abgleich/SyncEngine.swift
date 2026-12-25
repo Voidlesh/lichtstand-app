@@ -16,14 +16,19 @@ public struct SyncHost: Sendable {
     var accountDeleted: @MainActor @Sendable () -> Void
     /// Der Server nimmt die Anmeldung nicht mehr an. Das zeigt sich oft im Hintergrund, während eine ganz andere Seite offen ist.
     var signInLost: @MainActor @Sendable () -> Void
+    /// Holt vor dem Übertragen, was eine verbundene KI ändern möchte. So enthält die neue Kopie es schon.
+    var takeChanges: @MainActor @Sendable () async -> Void
+    /// Eine KI wurde getrennt oder darf weniger. Wartende Karten dazu müssen sofort weg.
+    var rightsShrank: @MainActor @Sendable () -> Void
     var now: @Sendable () -> Date, sleep: @Sendable (Duration) async throws -> Void
 
     public init(isBlocked: @escaping @MainActor @Sendable () -> Bool, values: @escaping @MainActor @Sendable () async throws -> ReadContext?, save: @escaping @MainActor @Sendable (SyncState) -> Void,
                 readRemovals: @escaping @MainActor @Sendable () throws -> Removals?, saveRemovals: @escaping @MainActor @Sendable (Removals) throws -> Void,
                 accountDeleted: @escaping @MainActor @Sendable () -> Void = {}, signInLost: @escaping @MainActor @Sendable () -> Void = {},
+                takeChanges: @escaping @MainActor @Sendable () async -> Void = {}, rightsShrank: @escaping @MainActor @Sendable () -> Void = {},
                 now: @escaping @Sendable () -> Date = { Date() }, sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.isBlocked = isBlocked; self.values = values; self.save = save; self.readRemovals = readRemovals; self.saveRemovals = saveRemovals
-        self.accountDeleted = accountDeleted; self.signInLost = signInLost; self.now = now; self.sleep = sleep
+        self.accountDeleted = accountDeleted; self.signInLost = signInLost; self.takeChanges = takeChanges; self.rightsShrank = rightsShrank; self.now = now; self.sleep = sleep
     }
 }
 
@@ -92,6 +97,7 @@ public final class SyncEngine {
     /// Dort besteht etwas, oder es könnte dort etwas bestehen.
     public var hasSomething: Bool { state.hasConsent || state.hasCopy || isStopping || isUnchecked }
     private var hasDeletions: Bool { removals.order != nil }
+    private var hasWithdrawnRights: Bool { (state.connections ?? []).contains(where: \.isWaitingForServer) }
     /// Von früher liegt dort vielleicht eine Kopie, die niemand liest und zu der es hier keine Freigabe gibt. Sie geht von selbst weg.
     private var mayHoldOrphan: Bool { state.mayHoldOldCopy && !state.hasConsent && state.connections?.isEmpty == true && !isStopping }
 
@@ -188,6 +194,8 @@ public final class SyncEngine {
         case .signUp: return hasAgreed || state.hasConsent
         // Nur Namen von Bereichen, vom Nutzer gerade umgeschaltet. Geht auch bei einer Verbindung, die er hier erst wiederfindet.
         case .changeConnection: return state.signIn != nil && !isStopping
+        // Hinaus geht dabei nichts. Gefragt wird nur, wenn eine KI ändern darf.
+        case .changes: return hasWriters
         default:
             guard state.hasConsent, !isStopping else { return false }
             guard let area = call.area else { return true }
@@ -226,6 +234,7 @@ public final class SyncEngine {
         // Was der Server selbst beendet hat, liegt dort nicht mehr. Doch dann stimmt vielleicht sein Stand nicht mit unserem überein: lieber einmal zu viel löschen.
         ask { $0.areas.insert(area) }
         change { $0[area] = nil }
+        host.rightsShrank()
         upload?.cancel()
         start()
     }
@@ -245,6 +254,7 @@ public final class SyncEngine {
         guard !isUnsaved else { removals = before; isUnsaved = wasUnsaved; throw ServerProblem(.notSaved) }
         hasAgreed = false
         change { $0 = SyncState(signIn: id, connections: $0.connections, mayHoldOldCopy: true) }
+        host.rightsShrank()
         upload?.cancel(); pause?.cancel()
         start()
     }
@@ -279,28 +289,78 @@ public final class SyncEngine {
         repeat { before = cuts; list = try await session.perform(.connections)?["connections"]?.items } while before != cuts && started == round
         guard started == round else { return }
         guard let list else { throw ServerProblem(.unavailable) }
-        let found = list.compactMap(AIConnection.init)
+        var found = list.compactMap(AIConnection.init)
+        for i in found.indices { found[i].keep(from: state.connections?.first { $0.id == found[i].id }) }
         change { $0.connections = found }
         // Mit demselben Programm neu verbunden: Dessen Zustimmung gilt wieder.
         let again = Set(found.map(\.clientID)).intersection(removals.order?.clients ?? [])
         if !again.isEmpty { note { $0.confirm(clients: again) } }
     }
 
-    /// Ändert die Rechte. Schlägt es fehl, bleibt der alte Stand sichtbar.
-    public func change(_ connection: AIConnection, to areas: [ShareArea]) async throws {
+    private func edit(_ id: String, _ change: (inout AIConnection) -> Void) {
+        self.change { state in if let i = state.connections?.firstIndex(where: { $0.id == id }) { change(&state.connections![i]) } }
+    }
+
+    /// Ändert die Rechte. Schlägt es fehl, bleibt der alte Stand sichtbar, bis auf entzogene Rechte zum Ändern: Ausgeführt wird nur auf
+    /// diesem iPhone, also gilt ein Entzug hier sofort und auch ohne Netz. Den Server fragt dann der nächste Durchgang.
+    public func change(_ connection: AIConnection, to areas: [ShareArea], writing: [ShareArea]) async throws {
         guard !host.isBlocked() else { throw ServerProblem(.noConsent) }
         guard !areas.isEmpty else { throw ServerProblem(.invalidRequest) }
-        do { try await session.perform(.changeConnection(connection, areas)) } catch let problem as ServerProblem where problem.code == .notFound {
+        let writing = ShareArea.changeable.filter { writing.contains($0) && areas.contains($0) }
+        let lost = connection.writeAreas.filter { !writing.contains($0) }
+        if !lost.isEmpty {
+            edit(connection.id) { $0.withdrawn = ShareArea.changeable.filter(Set($0.withdrawn + lost).contains) }
+            host.rightsShrank()
+        }
+        try await tell(connection, areas, writing)
+    }
+
+    private func tell(_ connection: AIConnection, _ areas: [ShareArea], _ writing: [ShareArea]) async throws {
+        let started = round
+        do { try await session.perform(.changeConnection(connection, areas, writing: writing)) } catch let problem as ServerProblem where problem.code == .notFound {
             change { $0.connections?.removeAll { $0.id == connection.id } }
+            host.rightsShrank()
             throw problem
         }
-        change { state in if let i = state.connections?.firstIndex(where: { $0.id == connection.id }) { state.connections?[i].areas = areas } }
+        guard started == round else { return }
+        // Eine Liste, die gerade unterwegs ist, nennt noch die alten Rechte.
+        cuts += 1
+        edit(connection.id) { $0.areas = areas; $0.writeAreas = writing; $0.withdrawn = $0.withdrawn.filter(writing.contains) }
     }
+
+    /// Rechte, die hier schon weg sind, auch auf dem Server beenden. Bis dahin lehnt dieses iPhone ab, was noch kommt.
+    private func tellWithdrawn() async throws {
+        for connection in state.connections ?? [] where connection.isWaitingForServer && !leaving.contains(connection.id) {
+            do { try await tell(connection, connection.areas, connection.mayChange) } catch let problem as ServerProblem where problem.code == .notFound {}
+        }
+    }
+
+    /// Gilt nur für Kommendes: Was schon wartet, wartet weiter auf den Nutzer.
+    public func setSkipsAsking(_ connection: AIConnection, _ isOn: Bool) { edit(connection.id) { $0.skipsAsking = isOn } }
 
     public func disconnect(_ connection: AIConnection) {
         ask { $0.connections.insert(connection.id) }
+        host.rightsShrank()
         start()
     }
+
+    // MARK: Ändern
+
+    var isBlocked: Bool { host.isBlocked() }
+    /// Mindestens eine KI darf etwas ändern. Sonst fragt die App nie nach Änderungen.
+    public var hasWriters: Bool { !isStopping && state.signIn != nil && (state.connections ?? []).contains { !rights($0).isEmpty } }
+    /// Was hier gilt, auch wenn der Server ein Trennen oder Löschen noch nicht bestätigt hat.
+    private func rights(_ connection: AIConnection) -> [ShareArea] {
+        isStopping || leaving.contains(connection.id) ? [] : connection.mayChange.filter { !deleting.contains($0) }
+    }
+    func connection(_ id: UUID) -> AIConnection? { state.connections?.first { $0.id == id.uuidString.lowercased() } }
+    public func rights(of id: UUID) -> ConnectionRights? {
+        guard let connection = connection(id) else { return nil }
+        let areas = rights(connection)
+        return areas.isEmpty ? nil : ConnectionRights(areas: Set(areas), skipsAsking: connection.skipsAsking && areas.contains(.training), seen: state.seen)
+    }
+    /// Frisch vom Server. Danach gilt, was er sagt, und was hier schon entzogen ist.
+    func refreshConnections() async throws { try await attach(); try await fetchConnections() }
 
     /// Frisch vom Server, direkt vor dem Erlauben: Kennung und Beginn jeder Verbindung.
     func knownConnections() async throws -> [String: Date] {
@@ -363,7 +423,7 @@ public final class SyncEngine {
             try await attach()
         } catch { problem = error as? ServerProblem ?? ServerProblem(.notSaved); return }
         let mayCopy = !host.isBlocked()
-        guard state.signIn != nil, hasDeletions || (mayCopy && (isUnchecked || mayHoldOrphan || !state.shared.isEmpty)) else { problem = nil; return }
+        guard state.signIn != nil, hasDeletions || (mayCopy && (isUnchecked || mayHoldOrphan || !state.shared.isEmpty || hasWriters || hasWithdrawnRights)) else { problem = nil; return }
         var started = round
         isWorking = true; defer { isWorking = false }
         do {
@@ -378,7 +438,10 @@ public final class SyncEngine {
                     guard started == round else { return }
                     change { $0.mayHoldOldCopy = false }
                 }
-                if !state.shared.isEmpty { left = try await transfer() }
+                try await tellWithdrawn()
+                await host.takeChanges()
+                guard started == round else { return }
+                if !host.isBlocked(), !state.shared.isEmpty { left = try await transfer() }
             }
             guard started == round else { return }
             settle(left)
@@ -442,7 +505,7 @@ public final class SyncEngine {
                 // Inzwischen wieder freigegeben: Der Server vergibt dafür eine neue Nummer.
                 if state[area] != nil { state[area] = SyncState.Area() }
                 // Er nimmt den Bereich auch aus den Rechten jeder Verbindung.
-                for i in (state.connections ?? []).indices { state.connections?[i].areas.removeAll { $0 == area } }
+                for i in (state.connections ?? []).indices { state.connections?[i].areas.removeAll { $0 == area }; state.connections?[i].writeAreas.removeAll { $0 == area } }
             }
         }
         while let id = removals.order?.connections.min() {
@@ -523,7 +586,10 @@ public final class SyncEngine {
                     try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
                 }
                 guard started == round else { return nil }
-                change { $0[area]?.sent = mark; $0[area]?.sentAt = host.now(); $0[area]?.refused = nil; $0[area]?.refusal = nil }
+                change { state in
+                    state[area]?.sent = mark; state[area]?.sentAt = host.now(); state[area]?.refused = nil; state[area]?.refusal = nil
+                    if area == .training, let time = data["as_of"]?.text.flatMap(Date.init(serverText:)) { state.seen.note(SeenObjects.marks(plans: context.plans, routines: context.routines), asOf: time) }
+                }
             } catch let problem as ServerProblem {
                 guard started == round else { return nil }
                 left = problem

@@ -27,6 +27,8 @@ public struct SyncState: Codable, Sendable, Equatable {
     /// Diese Anmeldung gab es schon, bevor es diesen Stand gab, etwa nach dem Löschen und Neuladen der App. Dann liegt dort vielleicht noch
     /// eine Kopie, von der dieses iPhone nichts mehr weiß.
     public internal(set) var mayHoldOldCopy = false
+    /// Welche Fassung der Pläne und Routinen eine KI gelesen haben kann.
+    var seen = SeenObjects()
 
     public init() {}
     init(signIn: String, connections: [AIConnection]? = nil, mayHoldOldCopy: Bool = false) { self.signIn = signIn; self.connections = connections; self.mayHoldOldCopy = mayHoldOldCopy }
@@ -37,6 +39,7 @@ public struct SyncState: Codable, Sendable, Equatable {
         areas = try c.decodeIfPresent([String: Area].self, forKey: .areas) ?? [:]
         connections = try? c.decodeIfPresent([AIConnection].self, forKey: .connections)
         mayHoldOldCopy = try c.decodeIfPresent(Bool.self, forKey: .mayHoldOldCopy) ?? false
+        seen = (try? c.decodeIfPresent(SeenObjects.self, forKey: .seen)) ?? SeenObjects()
     }
 
     public internal(set) subscript(area: ShareArea) -> Area? { get { areas[area.rawValue] } set { areas[area.rawValue] = newValue } }
@@ -110,8 +113,19 @@ public struct AIConnection: Codable, Sendable, Equatable, Identifiable {
     public let id: String
     let clientID: String
     public var areas: [ShareArea]
+    /// Wo sie laut Server ändern darf.
+    var writeAreas: [ShareArea]
+    /// Hier schon entzogen, der Server hat es noch nicht bestätigt.
+    var withdrawn: [ShareArea] = []
+    /// „Planänderungen ohne Nachfrage“. Weiß nur dieses iPhone, und es endet mit der Verbindung.
+    public internal(set) var skipsAsking = false
     public let created: Date, lastUsed: Date?
     public let who: AIService
+
+    /// Wo sie jetzt ändern darf.
+    public var mayChange: [ShareArea] { writeAreas.filter { !withdrawn.contains($0) } }
+    /// Ein Recht ist hier schon weg, und der Server weiß es noch nicht.
+    public var isWaitingForServer: Bool { !withdrawn.isEmpty }
 
     init?(_ value: JSONValue) {
         guard let id = value["id"]?.text?.lowercased(), UUID(uuidString: id) != nil, let client = value["client_id"]?.text, UUID(uuidString: client) != nil,
@@ -119,7 +133,27 @@ public struct AIConnection: Codable, Sendable, Equatable, Identifiable {
         self.id = id; clientID = client.lowercased(); self.created = created; lastUsed = value["last_used"]?.text.flatMap(Date.init(serverText:))
         let names = Set((value["areas"]?.items ?? []).compactMap(\.text))
         areas = ShareArea.allCases.filter { names.contains($0.rawValue) }
+        let writable = Set((value["write_areas"]?.items ?? []).compactMap(\.text))
+        writeAreas = ShareArea.changeable.filter { writable.contains($0.rawValue) && names.contains($0.rawValue) }
         who = AIService(value)
+    }
+
+    /// Ein Stand aus der Zeit vor dem Ändern kennt die neuen Felder nicht.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id); clientID = try c.decode(String.self, forKey: .clientID)
+        areas = try c.decode([ShareArea].self, forKey: .areas)
+        writeAreas = try c.decodeIfPresent([ShareArea].self, forKey: .writeAreas) ?? []
+        withdrawn = try c.decodeIfPresent([ShareArea].self, forKey: .withdrawn) ?? []
+        skipsAsking = try c.decodeIfPresent(Bool.self, forKey: .skipsAsking) ?? false
+        created = try c.decode(Date.self, forKey: .created); lastUsed = try c.decodeIfPresent(Date.self, forKey: .lastUsed)
+        who = try c.decode(AIService.self, forKey: .who)
+    }
+
+    /// Was nur dieses iPhone weiß, übersteht eine neue Liste vom Server.
+    mutating func keep(from old: AIConnection?) {
+        guard let old, old.created == created else { return }
+        skipsAsking = old.skipsAsking; withdrawn = old.withdrawn.filter(writeAreas.contains)
     }
 }
 
@@ -149,6 +183,8 @@ public struct AIService: Codable, Sendable, Equatable {
     }
 
     public var title: String { switch kind { case .claude: "Claude"; case .chatgpt: "ChatGPT"; case .computer: "Programm auf einem Computer" } }
+    /// Für eine Verbindung, die es nicht mehr gibt.
+    static let unknownName = "Eigene KI"
     public var request: String { kind == .computer ? "Ein Programm auf einem Computer möchte zugreifen" : "\(title) möchte zugreifen" }
 }
 
