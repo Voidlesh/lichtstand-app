@@ -83,7 +83,7 @@ private struct HinweisBlatt: View {
                 VStack(alignment: .leading, spacing: Theme.Space.m) {
                     Text(briefing.topic.emoji).font(.largeTitle).accessibilityHidden(true)
                     PageTitle(briefing.title, subtitle: HeuteText.titledDay(day) + (briefing.stamp.map { ", \($0) Uhr" } ?? ""))
-                    Text(briefing.text).font(.body).lineSpacing(5).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                    Text.tidy(briefing.text).font(.body).lineSpacing(5).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                         .padding(.top, Theme.Space.xs)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.xl).padding(.bottom, Theme.Space.xl)

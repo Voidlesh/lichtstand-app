@@ -10,6 +10,7 @@ import Testing
         for spec in ActionCatalog.all where spec.kind == .read && spec.id != "get_changes" {
             let hasPeriod = spec.schema.fields.contains { $0.name == "from" }
             let calls: [JSONValue] = switch spec.id {
+            case "show_chart": ChartMetric.allCases.flatMap { metric in [7, 92].map { period($0).with("metric", .string(metric.rawValue)) } }
             case _ where hasPeriod: [1, 7, 31, 32, 92].map(period)
             case "search_exercises": ["Kniebeuge", "Eigene", "gibt es nicht", "o"].map { ["query": .string($0)] }
             case "get_strength": [[:]] + context.sessions.flatMap(\.blocks).prefix(3).map { ["exercise_id": .string($0.exerciseID)] }.filter { (try? spec.schema.check($0)) != nil }
@@ -89,6 +90,7 @@ import Testing
             (.revision, ["0f1e2d3c"], [uuid, "0F1E2D3C"]),
             (.tag, ["mood", "illness", "custom-" + uuid], ["periode", "custom-", "custom-lesen", uuid, "mood ", "mood\n", "xmood"]),
             (.exercise, ["barbell-back-squat", "plank", "eigen-" + uuid], ["Böse", "eigen-" + uuid + "x", "a b", "-a", "a-", "plank\n"]),
+            (.memory, ["m1", "m7", "m120"], ["m0", "m07", "7", "M7", "m", "m7\n", "m-1", "m1234567890"]),
         ] {
             for text in good { #expect(form.fits(text), "\(form) \(text)") }
             for text in bad { #expect(!form.fits(text), "\(form) \(text)") }

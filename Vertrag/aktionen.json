@@ -2749,6 +2749,119 @@
       "title" : "Eigene Änderungen"
     },
     {
+      "access" : "phone_only",
+      "channels" : [
+        "assistant"
+      ],
+      "confirmation" : "none",
+      "id" : "show_chart",
+      "kind" : "read",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "days" : {
+            "description" : "Tage mit Wert. Die Person sieht das Diagramm schon",
+            "minimum" : 2,
+            "type" : "integer"
+          },
+          "from" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "metric" : {
+            "enum" : [
+              "sleep_score",
+              "recovery",
+              "load",
+              "energy",
+              "stress",
+              "resting_hr",
+              "hrv",
+              "walking_hr",
+              "vo2max",
+              "sleep_duration",
+              "respiratory_rate",
+              "spo2",
+              "wrist_temp",
+              "steps",
+              "distance",
+              "walking_speed",
+              "exercise_min",
+              "active_kcal",
+              "stand_hours",
+              "daylight",
+              "weight",
+              "body_fat",
+              "lean_mass"
+            ],
+            "type" : "string"
+          },
+          "to" : {
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "metric",
+          "from",
+          "to",
+          "days"
+        ],
+        "type" : "object"
+      },
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "from" : {
+            "description" : "erster Tag, JJJJ-MM-TT",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "metric" : {
+            "enum" : [
+              "sleep_score",
+              "recovery",
+              "load",
+              "energy",
+              "stress",
+              "resting_hr",
+              "hrv",
+              "walking_hr",
+              "vo2max",
+              "sleep_duration",
+              "respiratory_rate",
+              "spo2",
+              "wrist_temp",
+              "steps",
+              "distance",
+              "walking_speed",
+              "exercise_min",
+              "active_kcal",
+              "stand_hours",
+              "daylight",
+              "weight",
+              "body_fat",
+              "lean_mass"
+            ],
+            "type" : "string"
+          },
+          "to" : {
+            "description" : "letzter Tag, JJJJ-MM-TT, höchstens 92 Tage",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "metric",
+          "from",
+          "to"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Zeigt der Person im Gespräch ein Diagramm mit einem Wert je Tag. Benutzen, wenn ein Verlauf mehr sagt als einzelne Zahlen oder wenn sie ein Diagramm möchte. Zurück kommt nur, an wie vielen Tagen es Werte gibt (days). Brauchst du die Zahlen selbst, lies sie mit der passenden Aktion.",
+      "title" : "Diagramm"
+    },
+    {
       "access" : "area",
       "area" : "nutrition",
       "channels" : [
@@ -3886,11 +3999,154 @@
         ],
         "type" : "object"
       },
-      "summary" : "Nimmt eine eigene Änderung der letzten 30 Tage zurück. Getränk, Journal, Training und eine neu angelegte Routine gehen sofort. Bei Mahlzeiten, Plänen und geänderten Routinen bestätigt die Person, ebenso, wenn sie danach selbst etwas daran geändert hat.",
+      "summary" : "Nimmt eine eigene Änderung der letzten 30 Tage zurück. Getränk, Journal, Training, Gemerktes und eine neu angelegte Routine gehen sofort. Bei Mahlzeiten, Plänen und geänderten Routinen bestätigt die Person, ebenso, wenn sie danach selbst etwas daran geändert hat.",
       "title" : "Änderung zurücknehmen"
+    },
+    {
+      "access" : "phone_only",
+      "channels" : [
+        "assistant"
+      ],
+      "confirmation" : "by_size",
+      "id" : "remember",
+      "kind" : "write",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "change_id" : {
+            "description" : "nur bei remembered, für undo_change",
+            "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "type" : "string"
+          },
+          "entries" : {
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "id" : {
+                  "description" : "für forget, bei known der vorhandene Eintrag",
+                  "pattern" : "^m[1-9][0-9]{0,8}$",
+                  "type" : "string"
+                },
+                "message" : {
+                  "description" : "nur bei refused",
+                  "maxLength" : 300,
+                  "minLength" : 1,
+                  "type" : "string"
+                },
+                "reason" : {
+                  "description" : "nur bei refused",
+                  "enum" : [
+                    "private",
+                    "known",
+                    "full"
+                  ],
+                  "type" : "string"
+                },
+                "status" : {
+                  "enum" : [
+                    "remembered",
+                    "shown_to_user",
+                    "refused"
+                  ],
+                  "type" : "string"
+                }
+              },
+              "required" : [
+                "status"
+              ],
+              "type" : "object"
+            },
+            "maxItems" : 10,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "state" : {
+            "description" : "remembered: gemerkt. shown_to_user: nur vorgeschlagen, bis die Person übernimmt. refused: kein Eintrag ging",
+            "enum" : [
+              "remembered",
+              "shown_to_user",
+              "refused"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "state",
+          "entries"
+        ],
+        "type" : "object"
+      },
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "entries" : {
+            "description" : "je Eintrag ein kurzer Satz in der Ich-Form, z. B. „Ich trainiere am liebsten morgens.“",
+            "items" : {
+              "maxLength" : 200,
+              "minLength" : 1,
+              "type" : "string"
+            },
+            "maxItems" : 10,
+            "minItems" : 1,
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "entries"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Merkt sich etwas für spätere Gespräche, insgesamt höchstens 50 Einträge. Nur Vorlieben, Ziele und Umstände, die die Person selbst genannt hat und die länger gelten. Einen einzelnen Eintrag merkt sich die App gleich, mehrere auf einmal legt sie der Person erst als Vorschlag vor. state und status sagen, was davon geschehen ist, auch welcher Eintrag abgelehnt wurde und warum.",
+      "title" : "Etwas merken"
+    },
+    {
+      "access" : "phone_only",
+      "channels" : [
+        "assistant"
+      ],
+      "confirmation" : "none",
+      "id" : "forget",
+      "kind" : "write",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "change_id" : {
+            "description" : "für undo_change",
+            "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "type" : "string"
+          },
+          "summary" : {
+            "description" : "ist ausgeführt",
+            "maxLength" : 300,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "summary",
+          "change_id"
+        ],
+        "type" : "object"
+      },
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "id" : {
+            "description" : "Kennung aus dem Gedächtnis am Anfang des Gesprächs oder aus remember, z. B. m7",
+            "pattern" : "^m[1-9][0-9]{0,8}$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Löscht einen gemerkten Eintrag. Nur, wenn die Person es will oder er durch ihre neue Aussage nicht mehr stimmt. Hat sich etwas geändert, erst löschen, dann das Neue merken.",
+      "title" : "Etwas vergessen"
     }
   ],
-  "contract" : 1,
+  "contract" : 2,
   "failure" : {
     "additionalProperties" : false,
     "properties" : {

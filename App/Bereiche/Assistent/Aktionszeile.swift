@@ -23,8 +23,9 @@ struct Aktionszeile: View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
             Aktionssymbol(record: record)
             VStack(alignment: .leading, spacing: 2) {
-                Text.tidy(record.summary).font(.subheadline.weight(.semibold)).foregroundStyle(isPast ? Theme.textSoft : Theme.text)
+                Text.tidy(memory?.title ?? record.summary).font(.subheadline.weight(.semibold)).foregroundStyle(isPast ? Theme.textSoft : Theme.text)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
+                if let memory { Text(memory.text).font(.subheadline).foregroundStyle(isPast ? Theme.textSoft : Theme.text) }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Theme.Space.m) {
                         origin; Spacer(minLength: 0)
@@ -42,6 +43,9 @@ struct Aktionszeile: View {
                     }
                 }
                 if showsContent, record.state == .applied, record.actionID == "save_routine" { Vorschlagsinhalt(edits: record.edits).padding(.vertical, Theme.Space.xs) }
+                if showsContent, record.state == .applied, remembered.count > 1 {
+                    ForEach(remembered) { Text($0.text).font(.footnote).foregroundStyle(Theme.textSoft).padding(.vertical, 1) }
+                }
                 if let done = record.doneText {
                     // Ein einzelnes Wort wird in den größten Schriften eher kleiner als getrennt.
                     Label { Text(done).foregroundStyle(Theme.text).lineLimit(done.contains(" ") ? nil : 1).minimumScaleFactor(0.6) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.font(.footnote.weight(.medium))
@@ -62,6 +66,18 @@ struct Aktionszeile: View {
         .alert("Das ging nicht", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK", role: .cancel) { problem = nil }
         } message: { Text(problem ?? "") }
+    }
+
+    private var remembered: [Memory] { record.edits.compactMap { if case .memory(nil, let memory) = $0 { memory } else { nil } } }
+
+    /// Eine einzelne Zeile fürs Gedächtnis ist bis zu 200 Zeichen lang. In der Überschrift stünde sie ganz fett da.
+    private var memory: (title: String, text: String)? {
+        guard record.edits.count == 1, case .memory(let before, let after) = record.edits[0] else { return nil }
+        switch record.actionID {
+        case "remember": return after.map { ("Gemerkt", $0.text) }
+        case "forget": return before.map { ("Vergessen", $0.text) }
+        default: return nil
+        }
     }
 
     private var origin: some View {
@@ -122,7 +138,7 @@ struct Aktionszeile: View {
             defer { hint.cancel(); isBusy = false; isSlow = false }
             switch await model.actions.undo(record.id, force: force) {
             case .done:
-                CoachGespraech.shared.noted(.undone, record)
+                Gespraeche.shared.noted(.undone, record, model)
                 // Wer den Anfang gehört hat, hört auch das Ende. Schnelles Zurücknehmen braucht keine Ansage.
                 if isSlow { AccessibilityNotification.Announcement("Zurückgenommen").post() }
             case .waiting: break
@@ -170,6 +186,8 @@ extension ChangeRecord {
         case "save_routine": return ("dumbbell.fill", Theme.strength)
         case "create_plan", "change_plan", "set_plan_status": return ("calendar", Theme.accent)
         case "undo_change": return ("arrow.uturn.backward", Theme.textSoft)
+        case "remember": return ("brain.head.profile", Theme.accent)
+        case "forget": return ("eraser.fill", Theme.textSoft)
         default: return ("sparkles", Theme.accent)
         }
     }
@@ -177,6 +195,8 @@ extension ChangeRecord {
     /// Was aus einem Vorschlag geworden ist. Alles andere sagt es schon in seiner Zeile, etwa „300 ml Wasser eingetragen“.
     var doneText: String? {
         guard state == .applied, isProposal else { return nil }
+        // „Gemerkt“ und „2 Zeilen gemerkt“ sagen es schon.
+        if actionID == "remember" { return nil }
         if actionID == "log_meal" { return "Eingetragen" }
         let isDraft = edits.contains { if case .plan(nil, let plan?) = $0 { plan.status == .draft } else { false } }
         return isDraft ? "Als Entwurf gesichert" : "Übernommen"

@@ -116,7 +116,7 @@ hits=$(sed '/^$/d' <<<"$hits")
 guarded "Sammlung aller eigenen Daten" \
   'UserCollections|CollectionFile|userData|zyklus\.json|(^|[^A-Za-z0-9_])(model|m|appModel)\.data([^A-Za-z0-9_.?!]|$)' \
   "Nur die einzelnen Felder benutzen, die wirklich gebraucht werden (model.data.profile)." \
-  "$kit"/Daten/{EigeneDaten,Ablage}.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/Fuellung.swift App/Kern/{AppModel,LocalStore,ZyklusStand}.swift \
+  "$kit"/Daten/{EigeneDaten,Ablage,Dateiablage}.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/Fuellung.swift App/Kern/{AppModel,LocalStore,ZyklusStand}.swift \
   App/Bereiche/Zyklus/ZyklusView.swift App/Bereiche/Einstellungen/EinstellungenView.swift
 
 # Der Export enthält die offenen Einträge, deshalb gilt für ihn dasselbe.
@@ -147,7 +147,7 @@ hits=$(grep -rniE 'zyklus|menstru|periode\b|eisprung|schwanger|verhütung|\b(cyc
 hits=$(grep -rnE '"[^"]*\bCoach\b[^"]*"' "${src[@]}" --include='*.swift')
 [ -n "$hits" ] && report "„Coach“ in einem Text. Lösung: In der Oberfläche heißt er überall „Assistent“." "$hits"
 
-hits=$(grep -rnE 'CoachQuestion\((typed|fixed):' App --include='*.swift' | grep -vE '^App/Bereiche/Assistent/(AssistentView|CoachGespraech|Kanarie)\.swift:')
+hits=$(grep -rnE 'CoachQuestion\((typed|fixed|stored):' App --include='*.swift' | grep -vE '^App/Bereiche/Assistent/(AssistentView|CoachGespraech|Kanarie)\.swift:')
 [ -n "$hits" ] && report "Vorbereiteter Text als eigene Frage. Lösung: CoachQuestion(about:dated:tags:) benutzen, dann bleiben nicht freigegebene Einträge auf dem iPhone." "$hits"
 
 # Claude antwortet nur über unseren Server, dessen Adresse aus der Bau-Einstellung kommt. Ins Netz für Claude geht nur ServerClient.swift.
@@ -162,9 +162,10 @@ hits=$(grep -rnE 'ServerTransport|URLSession|URLRequest' App/Kern/Server App/Ber
 for item in aktionen.json:contract:ActionCatalog.swift bereiche.json:schema:AreaExport.swift; do
   IFS=: read -r file key place <<<"$item"
   number() { grep -m1 -E "^  \"$key\" : [0-9]+" | tr -dc 0-9; }
-  # Mit PR 8 kam ein Zwischenstand der Fassung 1 auf main, den kein Server kennt. Solange er dort liegt, gilt statt seiner die Fassung 1 der Server.
+  # Mit PR 8 kam ein Zwischenstand der Fassung 1 auf main, den kein Server kennt. Solange er dort liegt, gelten statt seiner die Fassungen der Server.
   if [ "$(git -c safe.directory='*' rev-parse -q --verify "origin/main:Vertrag/$file")" = 471c6e161972f800afb4a5ee9cb54cbbadf7dfe7 ]; then
-    [ "$(number <"Vertrag/$file")" = 1 ] && [ "$(git hash-object "Vertrag/$file")" != e228b4e523587779347204b55517d29a101ae3f8 ] \
+    case $(number <"Vertrag/$file") in 1) known=e228b4e523587779347204b55517d29a101ae3f8 ;; 2) known=24d39fafea9b01d566b3780ffc6f23c13edb0598 ;; *) known= ;; esac
+    [ -n "$known" ] && [ "$(git hash-object "Vertrag/$file")" != "$known" ] \
       && report "Vertrag geändert, Nummer nicht. Lösung: \"$key\" in $place erhöhen, dann Scripts/vertrag.sh." "Vertrag/$file"
     continue
   fi
@@ -199,6 +200,14 @@ hits=$(find . -name '*.swift' -not -path '*/.*' -not -path './build/*' -print0 |
   }
   END { melde() }')
 [ -n "$hits" ] && report "Typ aus Foundation ohne Import. Lösung: „import Foundation“ in die genannte Datei schreiben." "$hits"
+
+# Gelöschtes geht nur dann mit keinem alten Gespräch mehr hinaus, wenn die Gespräche von jeder neuen Zeile im Gedächtnis erfahren.
+# Das prüft kein Test im Kern, deshalb muss der Aufruf an der einen Stelle stehen, durch die jede Änderung läuft, und kein Weg daran vorbei führen.
+body() { awk -v name="$1" 'index($0, "func " name) { on = 1 } on { print } on && /^    }/ { exit }' App/Kern/AppModel.swift | grep -vE '^ *//'; }
+grep -q 'Gespraeche\.shared\.know(' <<<"$(body 'update<')" && grep -q 'catchUp(.*memories: data\.memories\.lines' <<<"$(body recoverActions)" \
+  || report "Gespräche erfahren nichts von neuen Zeilen im Gedächtnis. Lösung: Gespraeche.shared.know in AppModel.update und catchUp(with:memories:) in recoverActions aufrufen." App/Kern/AppModel.swift
+hits=$(grep -rnE '(userData\.change|changeUserData).*[.](memories|editable)' App --include='*.swift')
+[ -n "$hits" ] && report "Gedächtnis an AppModel.update vorbei geändert. Lösung: model.update benutzen, sonst erfahren die Gespräche nichts davon." "$hits"
 
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.

@@ -3,16 +3,14 @@ import LichtstandAktionen
 import LichtstandKit
 import Observation
 
-/// Ein Gespräch mit dem Assistenten. Lebt nur im Arbeitsspeicher und endet mit Anbieter, Datenquelle oder Freigabe, ohne Claude auch
-/// mit dem Tag. Claude bekommt nach einem Tageswechsel stattdessen einen neuen Stand.
+/// Ein Gespräch mit dem Assistenten. Welches gerade offen ist, weiß `Gespraeche`. Gesichert wird es beim Fragen, nach jeder Runde mit
+/// Aktionen und am Ende einer Antwort.
 @MainActor @Observable
 final class CoachGespraech {
-    static let shared = CoachGespraech()
-
     struct Message: Identifiable, Equatable {
         enum Role { case user, coach }
         enum State { case done, running, stopped }
-        let id = UUID()
+        var id = UUID()
         let role: Role
         var text: String
         /// Bei `user`: die Frage samt der Angabe, ob sie das iPhone verlassen darf.
@@ -43,42 +41,98 @@ final class CoachGespraech {
     private(set) var failure: CoachFehler?
     /// Hinweis zur gescheiterten Frage, steht bei der Fehlerkarte.
     private(set) var failureNote: String?
-    /// Eine Frage, die ohne Netz nicht hinausging. Sie gehört zurück ins Eingabefeld.
-    var returned: CoachQuestion?
+    /// Eine Frage, die ohne Netz nicht hinausging und wieder im Eingabefeld steht.
+    private(set) var returned: CoachQuestion?
     /// Ende der letzten Antwort aus einem zu langen Gespräch. Geht mit der nächsten Frage an Claude, steht aber nie in ihrem Text.
-    var carry: ChatCarry?
+    private var carry: ChatCarry?
+    /// Aus einem vertraulichen Gespräch geht es nur mit, solange auch dieses vertraulich ist, und nur mit Gemerktem, das dieses kennt.
+    func hasCarry(_ model: AppModel) -> Bool { carry?.isAllowed(in: stage.plan, sharing: model.data.sharedMemories) ?? false }
+    func dropCarry() { carry = nil }
     /// Nach „Neues Gespräch“: was von der offenen Frage schon erledigt ist.
     private(set) var restartNote: String?
     var isAnswering: Bool { messages.last?.state == .running }
 
+    /// Geplant oder begonnen. Frist, Gedächtnis, Anbieter und Persönlichkeit stehen nur hier.
+    private(set) var stage: ConversationStage
+    /// Vertraulich mit dieser Frist, und ob es Gemerktes kennt. Setzen wirkt nur vor der ersten Frage.
+    var lifetime: Conversation.Lifetime? { get { stage.plan.lifetime } set { stage.plan.lifetime = newValue } }
+    var usesMemory: Bool { get { stage.plan.usesMemory } set { stage.plan.usesMemory = newValue } }
+
+    let id: UUID
     @ObservationIgnored private var task: Task<Void, Never>?
-    @ObservationIgnored private var identity = ""
     /// Verbindung zu Claude, eine je Gespräch.
     @ObservationIgnored private var line: ClaudeLeitung?
     @ObservationIgnored private var hints = HintMemory()
+    /// Verlauf für Claude aus einem gespeicherten Gespräch, bis die erste neue Frage ihn übernimmt.
+    @ObservationIgnored private var chat: ChatRecord?
+    @ObservationIgnored private var isSaved: Bool
+    /// Aus der Ablage geholt.
+    @ObservationIgnored private var isLoaded: Bool
+    /// Beispieldaten und eigene Daten haben getrennte Gespräche.
+    @ObservationIgnored private var isDemo: Bool?
 
-    func reset() {
-        task?.cancel(); task = nil
-        messages = []; failure = nil; failureNote = nil; returned = nil; carry = nil; restartNote = nil
-        line = nil; hints = HintMemory()
+    /// `isSaved`: Die Kanarienprobe hinterlässt nichts.
+    init(_ plan: ConversationStage.Plan, isSaved: Bool = true) { id = UUID(); stage = .planned(plan); isLoaded = false; self.isSaved = isSaved }
+
+    /// Ein gespeichertes Gespräch. Eine Antwort, die beim Beenden der App noch lief, gilt als abgebrochen: Von selbst fragt niemand noch einmal.
+    init(_ stored: Conversation, isDemo: Bool) {
+        id = stored.id; isLoaded = true; isSaved = true; self.isDemo = isDemo; stage = .begun(stored); chat = stored.chat
+        messages = stored.items.map(Message.init)
     }
 
-    /// Verwirft das Gespräch, wenn es nicht mehr zu Tag, Anbieter, Datenquelle oder Freigaben passt.
-    func prepare(for model: AppModel) {
+    /// Beginnt mit dem, was vom vorigen Gespräch bleibt.
+    func begin(after next: ChatRestart) { carry = next.carry; restartNote = next.note }
+    func begin(note: String) { restartNote = note }
+
+    /// Bricht ab und sichert nichts mehr, zum Beispiel weil das Gespräch gelöscht ist.
+    func forget() { isSaved = false; task?.cancel(); task = nil }
+
+    /// Der Verlauf für Claude, wie er gerade ist.
+    private var record: ChatRecord? { line?.engine.record ?? chat }
+
+    /// Ob es hierher sichern darf.
+    private func belongs(to model: AppModel) -> Bool { isSaved && isDemo ?? model.data.settings.demoMode == model.data.settings.demoMode }
+
+    func save(_ model: AppModel) {
+        guard stage.begun != nil, belongs(to: model) else { return }
+        let items = messages.map(\.item), chat = record
+        model.update(\.talks, recompute: false) { [stage, isLoaded] in $0.keep(stage, items, chat, isLoaded: isLoaded, at: Gespraeche.now) }
+    }
+
+    /// Mit der ersten Frage steht fest, wie das Gespräch geführt wird.
+    private func begin(_ model: AppModel) {
+        guard stage.begun == nil else { return }
         let settings = model.data.settings
-        // Wer eine Freigabe ändert, beginnt neu: Werte und Verlauf stammen sonst noch von vorher.
-        let shared = model.data.tags.filter(\.isShared).map { "\($0.id)=\($0.name)" }.joined(separator: ",")
-        let stand = model.coach == .claude ? "gründlich: \(settings.thoroughModel)" : "\(DayKey.today)"
-        let current = "\(stand)|\(model.coach.rawValue)|\(settings.demoMode)|\(shared)"
-        if current != identity { reset(); identity = current }
+        isDemo = settings.demoMode
+        stage.begin(id: id, at: Gespraeche.now, provider: model.coach, isThorough: settings.thoroughModel, persona: settings.persona, sharing: Gespraeche.sharing(model))
+    }
+
+    /// Die einzige Frage steht wieder im Eingabefeld. Das Gespräch ist dann wieder geplant wie vor ihr, mit denselben Einstellungen, und in
+    /// der Liste steht nichts Leeres.
+    private func reopen(_ model: AppModel) {
+        if belongs(to: model) { model.update(\.talks, recompute: false) { [id] in $0.remove(id) } }
+        stage.reopen()
+        line = nil; chat = nil; isDemo = nil; isLoaded = false; hints = HintMemory()
     }
 
     func ask(_ question: CoachFrage, model: AppModel) { ask(CoachQuestion(fixed: question.title(model)), model: model) }
+    /// Eine Anschlussfrage aus der festen Tabelle.
+    func ask(following question: String, model: AppModel) { ask(CoachQuestion(fixed: question), model: model) }
 
-    func ask(_ question: CoachQuestion, model: AppModel) {
+    /// `withoutClaude`: Die Frage stand nach einem Fehler im Eingabefeld, und dort fiel die Wahl auf „Antwort ohne Claude“.
+    func ask(_ question: CoachQuestion, model: AppModel, withoutClaude: Bool = false) {
         guard !isAnswering, !question.text.isEmpty else { return }
+        begin(model)
         messages.append(Message(role: .user, text: question.text, question: question))
+        if withoutClaude { return answerWithoutClaude(model) }
         deliver(question, model)
+        save(model)
+    }
+
+    /// Anschlussfragen zur letzten Antwort von Claude.
+    func followUps(_ changes: [ChangeRecord]) -> [String] {
+        guard let last = messages.last, !last.isEmergency, let reply = last.reply else { return [] }
+        return FollowUp.questions(after: reply, changes: changes, asked: messages.filter { $0.role == .user }.map(\.text))
     }
 
     /// Trägt „300 ml Wasser“ ein. Der Satz enthält dann nachweislich nur Menge und Getränk, darum steht der Hinweis nur bei einer Ablehnung.
@@ -87,13 +141,17 @@ final class CoachGespraech {
         messages.append(reply)
         Task { [weak self] in
             let answer = await model.actions.run("log_drink", drink, from: .rules)
-            guard let self, let index = messages.firstIndex(where: { $0.id == reply.id }) else { return }
+            guard let self else { return }
+            // Auch hier das Ende melden: Wer inzwischen ein neues Gespräch begonnen hat, hielte dieses sonst für immer am Leben.
+            defer { Gespraeche.shared.ended(self, model) }
+            guard let index = messages.firstIndex(where: { $0.id == reply.id }) else { return }
             switch answer {
             case .done(let record), .waiting(let record): messages[index].text = record.summary + "."; messages[index].change = record.id
             case .failed(let text, _): messages[index].text = text; messages[index].note = note; messages[index].calls = HelpLine.offered(note: note, ownAnswer: nil)
             case .changedSince: messages.remove(at: index); return
             }
             messages[index].state = .done
+            save(model)
         }
     }
 
@@ -107,9 +165,35 @@ final class CoachGespraech {
     }
     #endif
 
+    /// Nach dem Laden: Wurde die letzte Antwort nicht fertig, zum Beispiel weil iOS die App beendet hat, lässt sie sich noch einmal holen.
+    /// Nur, wenn dabei nichts doppelt eingetragen werden kann.
+    func offerRetry(_ model: AppModel) {
+        guard failure == nil, let last = messages.last, let asked = messages.last(where: { $0.role == .user }), asked.question != nil else { return }
+        if last.role == .coach {
+            let isEntry = last.isOwn && DrinkSentence.arguments(asked.text) != nil
+            guard last.state == .stopped, !isEntry, isMidway(asked) || (last.reply?.effects(in: model.data.changes) ?? []).isEmpty else { return }
+        }
+        failure = CoachFehler(message: "Diese Antwort wurde nicht fertig.", remedies: stage.begun?.provider == .claude ? [.retry, .withoutClaude] : [.retry])
+    }
+
+    /// Claude hat für diese Frage schon etwas gelesen oder eingetragen und weiß es noch.
+    private func isMidway(_ asked: Message) -> Bool { chat?.midway == asked.id && messages.last?.reply != nil }
+
     func retry(_ model: AppModel) {
         guard !isAnswering, let last = messages.last else { return }
-        if last.role == .coach, last.reply != nil, let line {
+        if isLoaded, line == nil, last.role == .coach, let index = messages.lastIndex(where: { $0.role == .user }), let question = messages[index].question {
+            if isMidway(messages[index]), let session = ServerZugang.shared.session {
+                failure = nil; failureNote = nil
+                messages[messages.count - 1].state = .running
+                listen(last.id, nil, after: last.reply?.parts ?? [], on: connect(session, model), model)
+            } else {
+                messages.removeSubrange((index + 1)...)
+                deliver(question, model)
+            }
+            return
+        }
+        let asked = messages.last { $0.role == .user }
+        if last.role == .coach, last.reply != nil, let line, line.engine.openQuestion == asked?.id {
             failure = nil; failureNote = nil
             messages[messages.count - 1].state = .running
             listen(last.id, nil, on: line, model)
@@ -133,7 +217,7 @@ final class CoachGespraech {
             switch coach {
             // Mit Claude kommen viele Fragen. Der Hinweis steht dort nur beim ersten Anlass im Gespräch, am nächsten Tag und nach einem klaren Fall wieder, bei eingenommenen Mitteln immer.
             // Lehnt Claude ab, setzt ihn `finish` auf jeden Fall.
-            case .claude: askClaude(outgoing, note: hints.next(note, for: question.text, on: .today), model)
+            case .claude: askClaude(outgoing, note: hints.next(note, for: question.text, on: model.day), model)
             default: askDevice(outgoing, note: note, model)
             }
         }
@@ -141,6 +225,7 @@ final class CoachGespraech {
 
     /// Vorrangfall: Die feste Antwort der App, nie die eines Sprachmodells.
     private func answerFirst(_ priority: Priority, note: String?) {
+        carry = nil      // die Zeile dazu ist im Notfall ausgeblendet, ungesehen geht nichts mit
         let text = RegelCoach.answer(priority).text
         messages.append(Message(role: .coach, text: text, note: note, calls: HelpLine.offered(note: note, ownAnswer: text), isOwn: true, isEmergency: priority.isEmergency))
     }
@@ -168,8 +253,10 @@ final class CoachGespraech {
         task = Task { [weak self] in
             let settled = try? await model.settled()      // „Stopp“ bricht auch das Warten ab
             guard let self else { return }
-            guard let settled else { finish(id, state: .stopped, failure: nil); return }
+            guard let settled else { finish(id, state: .stopped, failure: nil, model); return }
             if let index = messages.firstIndex(where: { $0.id == id }) { fill(&messages[index], settled) }
+            save(model)
+            Gespraeche.shared.ended(self, model)
         }
     }
 
@@ -179,20 +266,28 @@ final class CoachGespraech {
 
     private func askClaude(_ question: OutgoingText, note: String?, _ model: AppModel) {
         guard let session = ServerZugang.shared.session else { return }
-        let line = line ?? ClaudeLeitung(model, session)
-        self.line = line
+        let line = connect(session, model), asked = messages.last?.id
         let reply = Message(role: .coach, text: "", state: .running, note: note, calls: HelpLine.offered(note: note, ownAnswer: nil))
         messages.append(reply)
-        listen(reply.id, question.following(carry), on: line, model)
+        listen(reply.id, question.following(carry, in: stage.plan, sharing: model.data.sharedMemories), asked: asked, on: line, model)
+    }
+
+    private func connect(_ session: ServerSession, _ model: AppModel) -> ClaudeLeitung {
+        if let line { return line }
+        let new = ClaudeLeitung(model, session, stage.begun, chat ?? ChatRecord())
+        new.engine.onStep = { [weak self, weak model] in if let model { self?.save(model) } }
+        line = new; chat = nil
+        return new
     }
 
     /// `question` ist `nil`, wenn die letzte Frage noch offen ist und nur weitergehen soll.
-    private func listen(_ id: UUID, _ question: OutgoingText?, on line: ClaudeLeitung, _ model: AppModel) {
-        let depth: AssistantModel = model.data.settings.thoroughModel ? .thorough : .standard
+    /// `asked`: Kennung der Frage. `after`: nach einem Neustart, was von der Antwort schon dasteht.
+    private func listen(_ id: UUID, _ question: OutgoingText?, asked: UUID? = nil, after parts: [ChatReply.Part]? = nil, on line: ClaudeLeitung, _ model: AppModel) {
+        let depth: AssistantModel = stage.begun?.isThorough == true ? .thorough : .standard
         task = Task { [weak self] in
             let show: (ChatReply) -> Void = { self?.show($0, in: id) }
             let reply = await ClaudeLeitung.finishing {
-                if let question { await line.engine.ask(question, model: depth, onChange: show) } else { await line.engine.retry(model: depth, onChange: show) }
+                if let question { await line.engine.ask(question, id: asked, model: depth, onChange: show) } else { await line.engine.retry(model: depth, after: parts, onChange: show) }
             }
             ServerZugang.shared.note(line.engine.quota)
             self?.finish(id, with: reply, model)
@@ -207,6 +302,7 @@ final class CoachGespraech {
     private func finish(_ id: UUID, with reply: ChatReply, _ model: AppModel) {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
         messages[index].reply = reply
+        defer { save(model); Gespraeche.shared.ended(self, model) }
         let effects = reply.effects(in: model.data.changes)
         guard case .failed(let problem, _) = reply.state else { carry = nil; messages[index].state = reply.state == .stopped ? .stopped : .done; return }
         messages[index].state = .done
@@ -216,47 +312,57 @@ final class CoachGespraech {
             messages[index].note = QuestionTopic.hint; messages[index].calls = HelpLine.offered(note: QuestionTopic.hint, ownAnswer: nil)
         }
         if problem.code == .unauthorized { Task { await ServerZugang.shared.refreshAccess() } }
-        // Ohne Netz oder ohne Werte ging nichts hinaus. Dann steht die Frage wieder im Feld statt unbeantwortet im Gespräch.
-        if [.offline, .notLoaded].contains(problem.code), reply.parts.isEmpty, index > 0, let question = messages[index - 1].question {
+        // Ohne Netz oder ohne Werte ging nichts hinaus. Dann steht die Frage wieder im Feld statt unbeantwortet im Gespräch. Ist das Feld
+        // nicht zu sehen oder schon benutzt, bleibt sie mit dem Fehler im Gespräch.
+        if Gespraeche.shared.takesBack(self), [.offline, .notLoaded].contains(problem.code), reply.parts.isEmpty, index > 0, let question = messages[index - 1].question {
             if let note = messages[index].note { failureNote = note; hints.clearCase() }
             messages.removeSubrange((index - 1)...index)
+            line?.engine.withdraw()
+            if messages.isEmpty { reopen(model) }
             returned = question
         } else { carry = nil }
     }
 
-    /// „Antwort ohne Claude“: Dieselbe Frage beantwortet der feste Coach.
+    /// „Antwort ohne Claude“: Die letzte Frage im Gespräch beantwortet der feste Coach.
     func answerWithoutClaude(_ model: AppModel) {
-        // Ohne Netz steht die Frage im Eingabefeld statt im Gespräch.
-        if let question = returned { messages.append(Message(role: .user, text: question.text, question: question)); returned = nil }
         guard !isAnswering, let question = messages.last(where: { $0.role == .user })?.question else { return }
-        failure = nil; failureNote = nil
+        failure = nil; failureNote = nil; returned = nil
         // Hat Claude schon etwas eingetragen, stünde das Getränk sonst doppelt da.
         let hasEffect = !(messages.last?.reply?.effects(in: model.data.changes).isEmpty ?? true)
         // Von einer Antwort ohne Inhalt bliebe nur eine Lücke.
-        if messages.last?.reply?.parts.isEmpty ?? false { messages.removeLast() }
+        if let last = messages.last, last.role == .coach, !last.isOwn, last.reply?.parts.isEmpty ?? last.text.isEmpty { messages.removeLast() }
         // Der Hinweis muss auch hier mit, selbst wenn er bei Claude heute schon stand: Er entscheidet mit, was die Regeln sagen dürfen.
         RegelCoach.route(question.text, model: model) { priority, note in
             answerFirst(priority, note: note)
         } coach: { note in answerHere(question, note: note, reason: nil, mayEnter: !hasEffect, model) }
+        save(model)
     }
 
-    /// Beginnt neu und liefert, was dafür ins Eingabefeld gehört: die offene Frage, wenn sie noch nichts bewirkt hat.
-    func restart(_ model: AppModel) -> String {
-        let isLast = messages.last?.role == .coach
-        let next = ChatRestart(question: messages.last { $0.role == .user }?.question?.text ?? "", reply: isLast ? messages.last?.reply : nil,
-                               earlier: (isLast ? messages.dropLast() : messages[...]).compactMap(\.reply), changes: model.data.changes, isTooLong: failure?.code == .conversationTooLong)
-        reset()
-        carry = next.carry; restartNote = next.note
-        return next.draft
+    nonisolated static func stored(_ item: Conversation.Item) -> CoachQuestion { CoachQuestion(stored: item.text, staysHere: item.staysHere, isForeign: item.isForeign) }
+
+    /// Was in ein neues Gespräch mitgeht: die offene Frage, wenn sie noch nichts bewirkt hat, und das Ende der letzten Antwort.
+    /// Ist Gemerktes daraus inzwischen gelöscht, bleibt das Ende hier: Es könnte darin stehen.
+    func rest(_ model: AppModel) -> ChatRestart {
+        let isLast = messages.last?.role == .coach, isOutdated = record?.memories.isOutdated(by: usesMemory ? model.data.sharedMemories : []) ?? false
+        return ChatRestart(question: messages.last { $0.role == .user }?.question?.text ?? "", reply: isLast ? messages.last?.reply : nil,
+                               earlier: (isLast ? messages.dropLast() : messages[...]).compactMap(\.reply), changes: model.data.changes, isTooLong: failure?.code == .conversationTooLong && !isOutdated, chat: record, plan: stage.plan)
     }
 
     /// Nach einer neuen Anmeldung geht es mit derselben Frage weiter.
     func allowRetry() { if let old = failure, old.remedies.contains(.signIn) { failure = CoachFehler(message: "Du bist wieder angemeldet.", remedy: .retry) } }
 
-    /// Der Nutzer hat einen Vorschlag aus diesem Gespräch übernommen, verworfen oder zurückgenommen.
-    func noted(_ event: AppHint.Event, _ record: ChangeRecord) {
-        let isMine = messages.contains { $0.reply?.parts.contains(.change(record.id)) ?? false }
-        if isMine { line?.engine.note(AppHint(event, record)) }
+    /// Der Nutzer hat einen Vorschlag übernommen, verworfen oder zurückgenommen. `false`: Er stammt nicht aus diesem Gespräch.
+    func noted(_ hint: AppHint?, for change: UUID, _ model: AppModel) -> Bool {
+        guard messages.contains(where: { $0.reply?.parts.contains(.change(change)) ?? false }) else { return false }
+        if let line { line.engine.note(hint) } else { chat?.note(hint) }
+        save(model)
+        return true
+    }
+
+    /// Gesichert ist es schon in den gespeicherten Gesprächen, hier gilt es für das offene.
+    func know(_ lines: [Memory]) {
+        guard usesMemory else { return }
+        if let line { line.engine.know(lines) } else { _ = chat?.know(lines) }
     }
 
     // MARK: Auf dem iPhone
@@ -270,11 +376,11 @@ final class CoachGespraech {
                 let settled = try await model.settled()
                 // Bei jeder Frage neu: Seit der letzten kann etwas eingetragen worden sein.
                 try await GeraeteCoach.answer(question, context: CoachKontext.text(model.coachValues(settled)), history: history) { text in self?.show(text, in: reply.id) }
-                self?.finish(reply.id, state: .done, failure: nil)
+                self?.finish(reply.id, state: .done, failure: nil, model)
             } catch is CancellationError {
-                self?.finish(reply.id, state: .stopped, failure: nil)
+                self?.finish(reply.id, state: .stopped, failure: nil, model)
             } catch {
-                self?.finish(reply.id, state: .stopped, failure: error as? CoachFehler ?? CoachFehler(message: error.localizedDescription, remedy: .retry))
+                self?.finish(reply.id, state: .stopped, failure: error as? CoachFehler ?? CoachFehler(message: error.localizedDescription, remedy: .retry), model)
             }
         }
     }
@@ -285,8 +391,9 @@ final class CoachGespraech {
     }
 
     /// Schließt eine Antwort ab. Nach einem Fehler verschwindet das Bruchstück, damit „Nochmal versuchen“ sauber neu fragt.
-    private func finish(_ id: UUID, state: Message.State, failure: CoachFehler?) {
+    private func finish(_ id: UUID, state: Message.State, failure: CoachFehler?, _ model: AppModel) {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
+        defer { save(model); Gespraeche.shared.ended(self, model) }
         self.failure = failure
         failureNote = failure == nil ? nil : messages[index].note
         // Ohne Text bleibt nur ein Hinweis stehen.

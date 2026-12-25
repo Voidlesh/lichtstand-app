@@ -39,6 +39,15 @@ struct World: Sendable {
 
 func period(_ days: Int) -> JSONValue { ["from": .string(lastDay.adding(1 - days).description), "to": .string(lastDay.description)] }
 
+/// Ein gültiger Aufruf einer lesenden Aktion.
+func question(_ spec: ActionSpec, days: Int) -> JSONValue {
+    switch spec.id {
+    case "search_exercises": ["query": "Kniebeuge"]
+    case "show_chart": period(days).with("metric", "recovery")
+    default: spec.schema.fields.contains { $0.name == "from" } ? period(days) : [:]
+    }
+}
+
 /// Ein kleiner Stand mit einem laufenden und einem entworfenen Plan. Die laufende Woche ist die zweite.
 func planWorld() -> World {
     var own = UserCollections()
@@ -90,6 +99,8 @@ final class FakeApp: ActionHost, ChatHost {
     var meals: [UUID: MealEntry] = [:], drinks: [UUID: LocalValue] = [:], deletions: [[UUID]] = []
     /// Läuft während des nächsten Sicherns, als tippte der Nutzer gerade.
     var duringSave: ((FakeApp) -> Void)?
+    /// Läuft beim nächsten Lesen, während der Assistent noch auf die Werte wartet.
+    var duringRead: (() async -> Void)?
     var failsToSave = false, failsToRemove = false
     /// Stand auf der Platte, wie ihn ein Neustart fände.
     var disk: UserCollections?
@@ -155,9 +166,14 @@ final class FakeApp: ActionHost, ChatHost {
     /// Immer gleich, damit zwei Gespräche mit denselben Aufrufen dieselben Kennungen ergeben.
     let chatID = UUID(uuidString: "10000000-0000-4000-8000-000000000001")!
     var gap: ChatFacts.HealthGap?
-    var chatFacts: ChatFacts { ChatFacts(world.own, page: .sleep, valuesFrom: world.now.addingTimeInterval(-1080), gap: gap) }
+    /// Wie im Gespräch eingestellt.
+    var usesMemory = true, isConfidential = false
+    var chatFacts: ChatFacts { ChatFacts(world.own, page: .sleep, valuesFrom: world.now.addingTimeInterval(-1080), gap: gap, usesMemory: usesMemory, isConfidential: isConfidential) }
     /// Wie in der App: erst einrechnen lassen, dann lesen.
     func readContext() async throws -> ReadContext {
+        let work = duringRead
+        duringRead = nil
+        await work?()
         _ = try await recalculation.settled()
         guard !drinks.isEmpty else { return world.read }
         var fresh = world

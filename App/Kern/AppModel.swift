@@ -17,6 +17,8 @@ final class AppModel {
     private(set) var needsHealthAccess = false
     /// Letzter Fehler beim Speichern oder Schreiben nach Apple Health; die Oberfläche zeigt ihn als Hinweis.
     var notice: String?
+    /// Eine Antwort des Assistenten ist da, und niemand hat sie gesehen. Eigener Hinweis mit einem Knopf dorthin.
+    var finishedAnswer: FinishedAnswer?
 
     /// Eigene Daten und Beispieldaten, streng getrennt. Gespeichert werden nur die eigenen.
     private(set) var userData = UserData()
@@ -99,7 +101,8 @@ final class AppModel {
     /// Beliebig oft aufrufbar: Im Hintergrund geweckt und später geöffnet startet die App im selben Prozess zweimal.
     func start() async {
         guard !isStarting else { return }
-        guard !isLoaded else { await refresh(); return }
+        // Auch ein Lauf im Hintergrund räumt auf.
+        guard !isLoaded else { Gespraeche.shared.prune(self); await refresh(); return }
         isStarting = true; defer { isStarting = false }
         #if DEBUG
         if Pruefansicht.isFresh { saveNumber += 1; try? await store.erase(number: saveNumber) }
@@ -107,25 +110,36 @@ final class AppModel {
         // Der Wecker richtet sich nur nach einer Sammlung, die wirklich gelesen wurde.
         var isComplete = false
         do { userData = UserData(own: try await store.load()); isLoaded = true; isComplete = true }
-        catch let problem as LocalStore.LoadProblem {
+        catch let problem as FileStore.LoadProblem {
             // Gesperrte Dateien liest der nächste Start noch einmal.
             userData = UserData(own: problem.collections); isLoaded = problem.locked.isEmpty; notice = problem.localizedDescription
         }
         catch { notice = "Gespeicherte Einträge konnten nicht gelesen werden: \(error.localizedDescription)" }
+        // Vor allem anderen: Abgelaufenes ist nie zu sehen, auch nicht, wenn die App lange zu war.
+        if userData.prune(at: Gespraeche.now), isLoaded { save() }
         let own = userData.own.wakeAlarm
         if let ownAlarm = Wecker.shared.follow(isComplete || !own.isUntouched ? own : nil), ownAlarm != own { userData.adopt(ownAlarm); if isLoaded { save() } }
         #if DEBUG
         if Pruefansicht.current != nil {
-            userData.change(\.settings) { $0.onboardingDone = true; $0.demoMode = true; $0.weatherEnabled = Pruefansicht.hasWeather; $0.cycle.isOn = Pruefansicht.hasCycle }
+            userData.change(\.settings) { $0.onboardingDone = true; $0.demoMode = !Pruefansicht.usesOwnData; $0.weatherEnabled = Pruefansicht.hasWeather; $0.cycle.isOn = Pruefansicht.hasCycle }
+            // Was ein früherer Test im Assistenten eingestellt hat, bliebe sonst liegen.
+            userData.change(\.settings) { $0.usesMemory = !Pruefansicht.hasNoMemory; $0.persona = .calm; $0.toneWish = "" }
             if Pruefansicht.hasWeather { WeatherService.shared.show(.init(temperature: 4, symbol: "cloud.fill", text: "Bedeckt", place: "Hamburg")) }
         }
         #endif
         forgetValues()
         connectWatch()
         await connectServer()
-        await actions.recover()
+        await recoverActions()
         await refresh()
         observeHealth()
+    }
+
+    /// Bringt Unterbrochenes zu Ende. Danach kennt jedes Gespräch, was aus seinen Vorschlägen gemerkt wurde.
+    private func recoverActions() async {
+        await actions.recover()
+        var talks = data.talks
+        if talks.catchUp(with: data.changes, memories: data.memories.lines) { update(\.talks, recompute: false) { $0 = talks } }
     }
 
     // MARK: Assistent
@@ -330,9 +344,24 @@ final class AppModel {
 
     /// Einziger Weg, eigene Daten zu ändern: ändern, sichern, neu rechnen.
     func update<Value>(_ path: WritableKeyPath<UserCollections, Value>, recompute: Bool = true, _ change: (inout Value) -> Void) {
+        let old = data.memories.lines
         userData.change(path, change)
         save()
+        let new = data.memories.lines.filter { !old.contains($0) }
+        if !new.isEmpty { Gespraeche.shared.know(new, self) }
         if recompute { recalculation.request(after: .milliseconds(250)) }      // schnelle Eingaben zusammenfassen
+    }
+
+    /// Räumt abgelaufene vertrauliche Gespräche weg, auch die eigenen, während die Beispieldaten zu sehen sind.
+    func pruneTalks(at now: Date, answering: Set<UUID>) {
+        var new = userData      // ohne Fund bleibt alles unberührt, sonst zeichnete sich jede Seite neu
+        if new.prune(at: now, answering: answering) { userData = new; save() }
+    }
+
+    /// Selbst gelöscht: Auch alte Kopien der Datei verschwinden. `keys`: Namen der Sammlungen.
+    func removeCopies(of keys: Set<String>) {
+        guard !userData.isDemo else { return }
+        Task { do { try await store.removeCopies(of: keys) } catch { notice = "Eine alte Kopie ließ sich nicht löschen: \(error.localizedDescription)" } }
     }
 
     /// Wie `update`, aber immer für die eigenen Daten, auch wenn ein Eintrag erst im Demo-Modus ankommt.
@@ -509,9 +538,10 @@ final class AppModel {
         await refresh()
     }
     func setDemoMode(_ on: Bool) async {
+        Gespraeche.shared.forgetAll(keepsPlan: false)      // Eine laufende Antwort gehört zu den anderen Daten.
         update(\.settings, recompute: false) { $0.demoMode = on }
         forgetValues(); phase = .loading
-        if !on { await actions.recover() }
+        if !on { await recoverActions() }
         await refresh()
         if !on { connectWatch() }      // liefert nach, was die Uhr im Demo-Modus geschickt hat
     }

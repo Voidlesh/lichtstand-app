@@ -9,11 +9,12 @@ public struct ChatRestart: Sendable, Equatable {
     /// Sagt, was von der offenen Frage schon erledigt ist.
     public let note: String?
 
-    /// `reply`: die gescheiterte Antwort. `earlier`: die Antworten davor.
-    public init(question: String, reply: ChatReply?, earlier: [ChatReply], changes: [ChangeRecord], isTooLong: Bool) {
+    /// `reply`: die gescheiterte Antwort. `earlier`: die Antworten davor. `chat`: der Verlauf, aus dem sie stammen.
+    /// `plan`: die Einstellungen des beendeten Gesprächs. Aus einem vertraulichen geht das Ende nur in ein vertrauliches.
+    public init(question: String, reply: ChatReply?, earlier: [ChatReply], changes: [ChangeRecord], isTooLong: Bool, chat: ChatRecord? = nil, plan: ConversationStage.Plan) {
         let effects = reply?.effects(in: changes) ?? []
         draft = effects.isEmpty ? question : ""
-        carry = isTooLong ? ChatCarry(earlier.last { $0.state == .done && !$0.text.isEmpty }) : nil
+        carry = isTooLong ? ChatCarry(earlier.last { $0.state == .done && !$0.text.isEmpty }, from: chat, plan: plan) : nil
         let waiting = effects.filter { $0.state == .waiting }, done = effects.filter { $0.state != .waiting }
         func list(_ records: [ChangeRecord]) -> String { records.map { "„\($0.summary)“" }.joined(separator: ", ") }
         note = effects.isEmpty ? nil : [

@@ -21,6 +21,9 @@ public struct UserCollections: Sendable {
     public var labResults: [LabResult] = []       // Laborwerte mit Datum und Bereich aus dem Befund
     public var labMarkers: [LabMarker] = []       // nur selbst angelegte Werte
     public var cycle: [CycleEntry] = []           // noch nicht in Apple Health
+    public var memories = MemoryBook()            // was der Assistent sich merkt
+    public var conversations = ConversationList() // Gespräche mit dem Assistenten
+    public var confidential = ConversationList()  // vertrauliche, sie laufen ab und werden nie exportiert
     public var changes: [ChangeRecord] = []       // was der Assistent oder eine KI geändert hat
     public init() {}
 }
@@ -28,11 +31,31 @@ public struct UserCollections: Sendable {
 public extension UserCollections {
     /// Der Teil, den Aktionen ändern dürfen.
     var editable: EditableData {
-        get { EditableData(journal: journal, meals: meals, workouts: manualWorkouts, routines: routines, plans: plans, values: localValues) }
+        get { EditableData(journal: journal, meals: meals, workouts: manualWorkouts, routines: routines, plans: plans, values: localValues, memories: memories) }
         set {
             journal = newValue.journal; meals = newValue.meals; manualWorkouts = newValue.workouts
-            routines = newValue.routines; plans = newValue.plans; localValues = newValue.values
+            routines = newValue.routines; plans = newValue.plans; localValues = newValue.values; memories = newValue.memories
         }
+    }
+}
+
+public extension UserCollections {
+    /// Alle Gespräche zusammen.
+    var talks: ConversationBook {
+        get { ConversationBook(kept: conversations, confidential: confidential) }
+        set { conversations = newValue.kept; confidential = newValue.confidential }
+    }
+
+    /// Gemerktes, das gerade hinausdarf.
+    var sharedMemories: [Memory] { settings.usesMemory ? memories.shareable : [] }
+
+    /// Nach dem Lesen aller Dateien. War das Gedächtnis beschädigt, kennen alte Gespräche und Änderungen noch Nummern daraus. „Vergiss m2“ träfe sonst
+    /// eine andere Zeile.
+    mutating func settle() {
+        confidential.dropUnreadable()
+        let known = (conversations.all + confidential.all).flatMap { $0.chat?.memories ?? [] }.map(\.number)
+            + changes.flatMap(\.edits).compactMap { if case .memory(let before, let after) = $0 { (after ?? before)?.number } else { nil } }
+        memories.reserve(upTo: known.max() ?? 0)
     }
 }
 
@@ -91,6 +114,15 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var coach: CoachProvider = .rules
     /// „Gründlich“ statt „Standard“ im Gespräch mit Claude.
     public var thoroughModel = false
+    /// Ob der Assistent sich etwas merkt und Gemerktes benutzt.
+    public var usesMemory = true
+    /// Gilt ab dem nächsten Gespräch.
+    public var persona: Persona = .calm
+    /// „So sollst du mit mir reden“, höchstens `Persona.longestWish` Zeichen.
+    public var toneWish = ""
+    /// So lange bleibt ein vertrauliches Gespräch ohne Nutzung, und ob es Gemerktes kennt.
+    public var confidentialLifetime: Conversation.Lifetime = .hour
+    public var confidentialUsesMemory = false
     public var cycle = CycleSettings()
 
     public enum CoachProvider: String, Codable, Sendable, CaseIterable { case rules, onDevice, claude }
@@ -107,6 +139,11 @@ public struct AppSettings: Codable, Sendable, Equatable {
         weatherEnabled = try c.decodeIfPresent(Bool.self, forKey: .weatherEnabled) ?? d.weatherEnabled
         coach = (try? c.decodeIfPresent(CoachProvider.self, forKey: .coach)) ?? d.coach
         thoroughModel = try c.decodeIfPresent(Bool.self, forKey: .thoroughModel) ?? Self.wasThorough(decoder, coach)
+        usesMemory = try c.decodeIfPresent(Bool.self, forKey: .usesMemory) ?? d.usesMemory
+        persona = (try? c.decodeIfPresent(Persona.self, forKey: .persona)) ?? d.persona
+        toneWish = try c.decodeIfPresent(String.self, forKey: .toneWish) ?? d.toneWish
+        confidentialLifetime = (try? c.decodeIfPresent(Conversation.Lifetime.self, forKey: .confidentialLifetime)) ?? d.confidentialLifetime
+        confidentialUsesMemory = try c.decodeIfPresent(Bool.self, forKey: .confidentialUsesMemory) ?? d.confidentialUsesMemory
         cycle = try c.decodeIfPresent(CycleSettings.self, forKey: .cycle) ?? d.cycle
     }
 
@@ -146,6 +183,22 @@ public struct UserData: Sendable {
     public mutating func keep(_ value: LocalValue) { if !own.localValues.contains(where: { $0.id == value.id }) { own.localValues.append(value) } }
     /// Einziger Weg, den echten Wecker auch im Demo-Modus nachzuziehen.
     public mutating func adopt(_ alarm: WakeAlarm) { own.wakeAlarm = alarm }
+    /// Entfernt abgelaufene vertrauliche Gespräche, auch die eigenen, während die Beispieldaten zu sehen sind. `answering`: Dort läuft noch eine Antwort, das zählt
+    /// als Nutzung. Liefert, ob sich etwas geändert hat.
+    @discardableResult
+    public mutating func prune(at now: Date, answering: Set<UUID> = []) -> Bool {
+        func cleared(_ old: ConversationBook) -> ConversationBook? {
+            guard old.confidential.all.contains(where: { $0.isExpired(at: now) }) else { return nil }
+            var talks = old
+            for id in answering { talks.change(id) { $0.touch(now) } }
+            talks.prune(at: now)
+            return talks
+        }
+        var isGone = false
+        if let talks = cleared(own.talks) { own.talks = talks; isGone = true }
+        if let old = sample?.talks, let talks = cleared(old) { sample?.talks = talks; isGone = true }
+        return isGone
+    }
     /// Der Wert steht jetzt in Apple Health.
     public mutating func handedOver(_ id: UUID) { own.localValues.removeAll { $0.id == id } }
     /// Nur, wenn sich der Eintrag inzwischen nicht geändert hat.

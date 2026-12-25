@@ -14,6 +14,8 @@ enum Pruefansicht: String, CaseIterable {
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
     case aenderungen, aenderungenVoll, assistentAktion
     case coach, einrichtung
+    case gespraeche, gespraecheLeer, gespraecheVoll, gespraecheUnlesbar, gespraech, gespraechsprobe, gedaechtnis, gedaechtnisLeer, gedaechtnisAus, gedaechtnisVoll, persoenlichkeit, diagramme
+    case textLeer, textLang, textOhneClaude, textAus
     /// Schätzseite ohne und mit auffälligen Werten in jeder geschützten Datenart, zum Vergleich der gesendeten Anfrage.
     case schaetzungOhneWerte, schaetzungMitWerten
 
@@ -25,6 +27,9 @@ enum Pruefansicht: String, CaseIterable {
         return []
         #endif
     }()
+
+    /// Gedächtnis ausgeschaltet.
+    static let hasNoMemory = [.gedaechtnisAus, .textAus].contains(current)
 
     static let current: Pruefansicht? = {
         let args = arguments
@@ -52,6 +57,15 @@ enum Pruefansicht: String, CaseIterable {
 
     /// `-silbentrennung`: lässt den Schutz dagegen weg, als Gegenprobe.
     static let keepsHyphens = arguments.contains("-silbentrennung")
+
+    /// `-uhr <Minuten>`: stellt die Uhr der Gespräche vor, damit vertrauliche ablaufen.
+    static let clockShift: TimeInterval = {
+        guard let i = arguments.firstIndex(of: "-uhr"), arguments.indices.contains(i + 1) else { return 0 }
+        return (Double(arguments[i + 1]) ?? 0) * 60
+    }()
+
+    /// `-eigene`: eigene Daten statt der Beispiele, damit ein zweiter Start sie wiederfindet.
+    static let usesOwnData = arguments.contains("-eigene")
 
     /// `-ohne-modell`: Apples Sprachmodell gilt als nicht verfügbar, auch wenn der Simulator es hat.
     static let lacksModel = arguments.contains("-ohne-modell")
@@ -91,7 +105,9 @@ enum Pruefansicht: String, CaseIterable {
         case .startEnde: StartView(step: .finish)
         case .eintrag: SchnellEintragSheet()
         case .assistent: AssistentView()
-        case .assistentAktion: AssistentView().task(id: model.phase == .ready) { if model.phase == .ready { await CoachGespraech.shared.showEntryWithNote(model) } }
+        case .gespraech: GespraechBeispiel()
+        case .gespraechsprobe: Gespraechsprobe()
+        case .assistentAktion: AssistentView().task(id: model.phase == .ready) { if model.phase == .ready { await Gespraeche.shared.current.showEntryWithNote(model) } }
         case .einstellungen: EinstellungenView()
         case .zyklusEintrag: ZyklusEintragBlatt(day: .today)
         case .essen: EssenEintragenView(slot: .lunch, day: .today)
@@ -155,6 +171,18 @@ enum Pruefansicht: String, CaseIterable {
         case .blutalter: BlutalterView()
         case .coach: CoachEinstellungenView()
         case .aenderungen: AenderungenView()
+        case .gespraeche: GespraecheBeispiel()
+        case .gespraecheLeer: GespraecheView { _ in }
+        case .gespraecheVoll: GespraecheBeispiel(isNearlyFull: true)
+        case .gespraecheUnlesbar: GespraecheBeispiel(hasUnreadable: true)
+        case .gedaechtnisAus: GedaechtnisBeispiel()
+        case .gedaechtnisVoll: GedaechtnisBeispiel(isFull: true)
+        case .diagramme: DiagrammBeispiele()
+        case .textLeer, .textOhneClaude, .textAus: GedaechtnisImport()
+        case .textLang: GedaechtnisImport(text: String(repeating: "Du läufst gern am See entlang.\n", count: 260))
+        case .gedaechtnis: GedaechtnisBeispiel()
+        case .gedaechtnisLeer: GedaechtnisView()
+        case .persoenlichkeit: PersoenlichkeitView()
         case .aenderungenVoll: AenderungenBeispiel()
         case .laborlang: LaborWertView("crp")
         case .laborpunkt: LaborWertView("ferritin", preselects: true)

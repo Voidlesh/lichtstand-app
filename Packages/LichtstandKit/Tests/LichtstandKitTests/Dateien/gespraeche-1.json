@@ -1,0 +1,166 @@
+[
+ {
+  "chat": {
+   "asksFirst": true,
+   "hints": [
+    "[Hinweis der App: Eintrag übernommen]"
+   ],
+   "memories": [
+    {
+     "date": 802000000.0,
+     "isOwn": true,
+     "number": 1,
+     "text": "Ich trainiere morgens."
+    }
+   ],
+   "open": [],
+   "revision": "2.1",
+   "wire": [
+    {
+     "content": [
+      {
+       "text": "[Gedächtnis. m1: Ich trainiere morgens.]",
+       "type": "text"
+      },
+      {
+       "text": "Wie schlafe ich?",
+       "type": "text"
+      }
+     ],
+     "role": "user"
+    },
+    {
+     "content": [
+      {
+       "text": "Du schläfst recht gleichmäßig.",
+       "type": "text"
+      }
+     ],
+     "role": "assistant"
+    }
+   ]
+  },
+  "created": 802000000.0,
+  "id": "10000000-0000-4000-8000-000000000001",
+  "isPinned": true,
+  "isThorough": false,
+  "isUnread": false,
+  "items": [
+   {
+    "calls": [],
+    "id": "20000000-0000-4000-8000-000000000001",
+    "isCut": false,
+    "isEmergency": false,
+    "isForeign": false,
+    "isOwn": false,
+    "isQuestion": true,
+    "staysHere": false,
+    "text": "Wie schlafe ich?"
+   },
+   {
+    "calls": [],
+    "id": "20000000-0000-4000-8000-000000000002",
+    "isCut": false,
+    "isEmergency": false,
+    "isForeign": false,
+    "isOwn": false,
+    "isQuestion": false,
+    "parts": [
+     {
+      "read": {
+       "_0": {
+        "actionID": "get_sleep",
+        "id": "30000000-0000-4000-8000-000000000001",
+        "isFailed": false,
+        "lines": [
+         {
+          "text": "Dauer 7:20 Std.",
+          "title": "Mo, 1.6."
+         }
+        ],
+        "title": "Schlaf der letzten 14 Tage gelesen"
+       }
+      }
+     },
+     {
+      "change": {
+       "_0": "30000000-0000-4000-8000-000000000002"
+      }
+     },
+     {
+      "chart": {
+       "_0": {
+        "from": {"day": 2, "month": 6, "year": 2026},
+        "metric": "sleep_duration",
+        "to": {"day": 15, "month": 6, "year": 2026}
+       }
+      }
+     },
+     {
+      "text": {
+       "_0": "Du schläfst recht gleichmäßig."
+      }
+     }
+    ],
+    "staysHere": false,
+    "text": ""
+   }
+  ],
+  "origin": {
+   "chat": {}
+  },
+  "persona": "calm",
+  "provider": "claude",
+  "sharing": "a",
+  "title": "Schlaf",
+  "updated": 802000060.0,
+  "used": 802000060.0,
+  "usesMemory": true
+ },
+ {
+  "created": 802000000.0,
+  "id": "10000000-0000-4000-8000-000000000002",
+  "isPinned": false,
+  "isThorough": false,
+  "isUnread": false,
+  "items": [
+   {
+    "calls": [],
+    "id": "20000000-0000-4000-8000-000000000003",
+    "isCut": false,
+    "isEmergency": false,
+    "isForeign": false,
+    "isOwn": false,
+    "isQuestion": true,
+    "staysHere": true,
+    "text": "Mir ist schwindelig"
+   },
+   {
+    "calls": [
+     "112"
+    ],
+    "id": "20000000-0000-4000-8000-000000000004",
+    "isCut": false,
+    "isEmergency": true,
+    "isForeign": false,
+    "isOwn": true,
+    "isQuestion": false,
+    "note": "Im Notfall 112.",
+    "staysHere": false,
+    "text": "Setz dich hin."
+   }
+  ],
+  "origin": {
+   "card": {
+    "_0": "sleep"
+   }
+  },
+  "persona": "calm",
+  "provider": "rules",
+  "sharing": "a",
+  "title": "",
+  "updated": 802000060.0,
+  "used": 802000060.0,
+  "usesMemory": true
+ }
+]

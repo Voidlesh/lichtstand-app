@@ -156,6 +156,8 @@ public enum IDForm: Sendable, Equatable {
     case tag
     /// Übung aus der Bibliothek oder eigene.
     case exercise
+    /// Eintrag im Gedächtnis, `m7`.
+    case memory
 
     private static let uuid = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
     private static let tags = DefaultTags.all.map(\.id).joined(separator: "|")
@@ -165,6 +167,7 @@ public enum IDForm: Sendable, Equatable {
         case .revision: "^[0-9a-f]{8}$"
         case .tag: "^(custom-\(Self.uuid)|\(Self.tags))$"
         case .exercise: "^(eigen-\(Self.uuid)|[a-z0-9]+(-[a-z0-9]+)*)$"
+        case .memory: "^m[1-9][0-9]{0,8}$"
         }
     }
     var expected: String {
@@ -173,6 +176,7 @@ public enum IDForm: Sendable, Equatable {
         case .revision: "8 Zeichen aus get_plans"
         case .tag: "eine Kennung aus get_journal"
         case .exercise: "eine Kennung aus search_exercises"
+        case .memory: "eine Kennung wie m7"
         }
     }
     /// Der ganze Text muss passen: `$` allein ließe einen Zeilenumbruch am Ende zu.

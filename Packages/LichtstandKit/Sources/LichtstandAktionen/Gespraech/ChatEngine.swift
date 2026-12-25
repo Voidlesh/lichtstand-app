@@ -33,7 +33,7 @@ public protocol ChatServer: Sendable {
 
 /// Eine Antwort, wie sie im Gespräch steht. Text und Aktionen wechseln sich ab.
 public struct ChatReply: Sendable, Equatable {
-    public enum Part: Sendable, Equatable { case text(String), read(ReadActivity), change(UUID) }
+    public typealias Part = ReplyPart
     public enum State: Sendable, Equatable {
         case thinking, writing
         case done
@@ -44,6 +44,8 @@ public struct ChatReply: Sendable, Equatable {
     }
     public internal(set) var parts: [Part] = []
     public internal(set) var state: State = .thinking
+    /// Aus einem gespeicherten Gespräch zurück kommt nur `done` oder `stopped`.
+    public init(parts: [Part] = [], state: State = .thinking) { self.parts = parts; self.state = state }
     public var isRunning: Bool { state == .thinking || state == .writing }
     /// Was daraus eingetragen ist oder als Vorschlag wartet. Nur wenn das leer ist, darf dieselbe Frage noch einmal gestellt werden.
     public func effects(in changes: [ChangeRecord]) -> [ChangeRecord] {
@@ -54,7 +56,8 @@ public struct ChatReply: Sendable, Equatable {
 
 public extension ChangeRecord {
     /// Erst nach dem Antippen von „Übernehmen“ oder „Eintragen“ wirksam.
-    var isProposal: Bool { ["log_meal", "create_plan", "change_plan", "set_plan_status"].contains(actionID) }
+    /// Alle anderen nur, wenn die App sie vorgelegt hat, zum Beispiel mehrere Zeilen fürs Gedächtnis.
+    var isProposal: Bool { ["log_meal", "create_plan", "change_plan", "set_plan_status"].contains(actionID) || reply?["state"] == "shown_to_user" }
 }
 
 public extension ChatReply {
@@ -84,33 +87,68 @@ public final class ChatEngine {
 
     private let server: any ChatServer, tools: ChatTools, patience: Duration
     private unowned let host: any ChatHost
-    private(set) var log = ChatLog()
+    private(set) var log: ChatLog
+    /// Nach jeder Änderung und nach jeder Runde mit Aktionen. Dann steht in `record`, was eben eingetragen wurde.
+    public var onStep: () -> Void = {}
+    /// Der Verlauf zum Aufheben. Aus ihm entsteht nach einem Neustart dasselbe Gespräch.
+    public var record: ChatRecord { (interim ?? log).record }
+    /// Mitten in einer Runde: der Verlauf, wie er wäre, wenn die App jetzt endet. Was noch aussteht, gilt darin als abgebrochen.
+    private var interim: ChatLog?
     /// Teile der letzten Antwort, die schon im Verlauf stehen. Ein neuer Versuch setzt dahinter an.
     private var settled: [ChatReply.Part] = [], rounds = 0
+    /// Gestellt, aber noch nicht im Entwurf, weil die Werte fehlten. Ein neuer Versuch stellt immer diese Frage, nie eine frühere.
+    private var unsent: (question: OutgoingText, id: UUID?)?
+    /// Im Entwurf oder Verlauf steht eine Frage, deren Antwort nicht fertig ist.
+    private var isOpen = false
+    /// Kennung der Frage, die `retry` fortsetzt.
+    public var openQuestion: UUID? { unsent.map(\.id) ?? log.question }
     public private(set) var quota: Quota?
 
-    public init(server: any ChatServer, host: any ChatHost, runner: ActionRunner, patience: Duration = .seconds(10)) {
+    /// `persona` gilt für das ganze Gespräch, `record` führt ein gespeichertes weiter.
+    public init(server: any ChatServer, host: any ChatHost, runner: ActionRunner, persona: Persona = .calm, record: ChatRecord = ChatRecord(), patience: Duration = .seconds(10)) {
+        log = ChatLog(record, persona: persona)
         self.server = server; self.host = host; self.patience = patience; tools = ChatTools(host: host, runner: runner, patience: patience)
     }
 
     /// Die Person hat einen Vorschlag übernommen, verworfen oder zurückgenommen. Das Modell erfährt es mit der nächsten Frage.
-    public func note(_ hint: AppHint?) { if let hint, !log.wire.isEmpty { log.note(hint) } }
+    /// In der ersten Runde ist der Verlauf noch leer, der Vorschlag steht dann schon in `interim`.
+    public func note(_ hint: AppHint?) { if let hint, !log.wire.isEmpty || interim != nil { log.note(hint); interim?.note(hint) } }
 
-    public func ask(_ question: OutgoingText, model: AssistantModel, onChange: (ChatReply) -> Void) async -> ChatReply {
-        settled = []; rounds = 0
-        return await answer(model, onChange) { log.ask(question, facts: host.chatFacts, in: $0) }
+    /// Diese Zeilen stehen seit eben im Gedächtnis, siehe `ChatRecord.know`.
+    public func know(_ lines: [Memory]) {
+        let found = (interim ?? log).proposed(lines)
+        log.know(found); interim?.know(found)
+    }
+
+    /// `id`: Kennung der Frage im Gespräch. Damit weiß ein Neustart, zu welcher Frage offene Ergebnisse gehören.
+    public func ask(_ question: OutgoingText, id: UUID? = nil, model: AssistantModel, onChange: (ChatReply) -> Void) async -> ChatReply {
+        settled = []; rounds = 0; unsent = (question, id)
+        return await answer(model, onChange)
+    }
+
+    /// Die letzte Frage steht wieder im Eingabefeld. Hier bleibt nichts von ihr, sonst ginge sie mit einem späteren Versuch doch hinaus.
+    public func withdraw() {
+        if unsent == nil, isOpen { log.refuse(); isOpen = false }
+        unsent = nil; settled = []
     }
 
     /// Setzt die offene Frage dort fort, wo es nicht weiterging. Schon Eingetragenes läuft kein zweites Mal.
-    public func retry(model: AssistantModel, onChange: (ChatReply) -> Void) async -> ChatReply {
-        await answer(model, onChange) { log.renew(facts: host.chatFacts, in: $0) }
+    /// `shown`: nach einem Neustart, was davon schon im Gespräch steht.
+    public func retry(model: AssistantModel, after shown: [ChatReply.Part]? = nil, onChange: (ChatReply) -> Void) async -> ChatReply {
+        if let shown { settled = shown }
+        return await answer(model, onChange)
     }
 
     /// Erst die Werte von jetzt, dann die Anfrage. Ohne Werte geht nichts hinaus: Claude hielte alles für nicht eingetragen.
-    private func answer(_ model: AssistantModel, _ onChange: (ChatReply) -> Void, prepare: (ReadContext) -> Void) async -> ChatReply {
+    private func answer(_ model: AssistantModel, _ onChange: (ChatReply) -> Void) async -> ChatReply {
         let state: ChatReply.State
         switch await host.freshValues(within: patience) {
-        case .ready(let context): prepare(context); return await run(model, onChange)
+        case .ready(let context):
+            if let next = unsent { log.ask(next.question, id: next.id, facts: host.chatFacts, in: context) } else { log.renew(facts: host.chatFacts, in: context) }
+            unsent = nil; isOpen = true
+            let reply = await run(model, onChange)
+            if reply.state == .done || reply.state == .failed(ServerProblem(.refused), isTorn: false) { isOpen = false }
+            return reply
         case .notLoaded: state = .failed(ServerProblem(.notLoaded), isTorn: false)
         case .stopped: state = .stopped
         }
@@ -120,12 +158,16 @@ public final class ChatEngine {
     }
 
     private func run(_ model: AssistantModel, _ onChange: (ChatReply) -> Void) async -> ChatReply {
-        var reply = ChatReply(parts: settled), mayRevise = true, mayRepeat = true
-        func finish(_ state: ChatReply.State) -> ChatReply { reply.state = state; onChange(reply); return reply }
+        var reply = ChatReply(parts: settled), mayRevise = true, mayRepeat = true, gone: [Memory] = []
+        func finish(_ state: ChatReply.State) -> ChatReply {
+            reply.state = state; onChange(reply); return reply
+        }
         func fail(_ code: ServerProblem.Code) -> ChatReply { finish(.failed(ServerProblem(code), isTorn: false)) }
         onChange(reply)
 
         while true {
+            // Die letzte Sperre direkt vor dem Senden: Gelöschtes oder Geändertes steht noch im Verlauf, auch wenn es eben erst geschah.
+            guard !log.isOutdated(by: host.chatFacts.memories, except: gone) else { reply.parts = settled; return fail(.memoryChanged) }
             let answer: ServerAnswer
             do {
                 answer = try await listen(ServerCall.chat(log, model: model), &reply, onChange)
@@ -166,12 +208,19 @@ public final class ChatEngine {
                 guard rounds < Self.mostRounds else { reply.parts = settled; return fail(.tooManySteps) }
                 rounds += 1
                 reply.state = .thinking; onChange(reply)
-                let results = await tools.run(answer.calls)
-                log.take(answer, results: results.map(\.reply))
-                for result in results {
-                    switch result.shown { case .read(let activity): reply.parts.append(.read(activity)); case .change(let id): reply.parts.append(.change(id)); case nil: break }
+                let before = reply.parts
+                let results = await tools.run(answer.calls, asksFirst: log.asksFirst) { soFar in
+                    var copy = log
+                    copy.take(answer, results: soFar.map(\.reply), remembered: soFar.flatMap(\.memories))
+                    interim = copy
+                    reply.parts = before + soFar.compactMap(\.part); onChange(reply); onStep()
                 }
-                settled = reply.parts; onChange(reply)
+                log.take(answer, results: results.map(\.reply), remembered: results.flatMap(\.memories))
+                interim = nil
+                know(host.chatFacts.memories)      // auch, was eben während des Sicherns dazukam
+                gone += results.compactMap(\.change).flatMap(\.goneMemories)
+                reply.parts = before + results.compactMap(\.part)
+                settled = reply.parts; onChange(reply); onStep()
                 if Task.isCancelled { return finish(.stopped) }
             }
         }

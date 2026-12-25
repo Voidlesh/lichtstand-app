@@ -9,7 +9,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case appOutdated = "app_outdated", conversationTooLong = "conversation_too_long", busy, photoLimit = "photo_limit", quotaUsed = "quota_used"
         case unavailable, aiOff = "ai_off", budgetUsed = "budget_used", overloaded, timeout, `internal`
         // Auf dem iPhone festgestellt.
-        case offline, notLoaded, interrupted, noConsent, inviteInvalid, tooManyTries, notSaved, refused, schemaFailed, cut, empty, tooManySteps, unusable
+        case offline, notLoaded, interrupted, noConsent, inviteInvalid, tooManyTries, notSaved, refused, schemaFailed, cut, empty, tooManySteps, unusable, memoryChanged
     }
     /// Was die App als Knopf anbietet, das Wichtigste zuerst.
     public enum Remedy: Sendable, Equatable { case retry, newChat, withoutClaude, signIn, settings }
@@ -32,7 +32,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
     public func remedies(hasEffect: Bool) -> [Remedy] {
         switch code {
         case .interrupted where hasEffect: [.retry]
-        case .invalidRequest, .conversationTooLong: [.newChat]
+        case .invalidRequest, .conversationTooLong, .memoryChanged: [.newChat]
         case .unauthorized: [.signIn, .withoutClaude]
         case .inviteInvalid: [.signIn]
         case .noConsent: [.settings, .withoutClaude]
@@ -72,6 +72,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .cut: "Die Antwort wurde zu lang und bricht hier ab. Was fehlt, wurde nicht ausgeführt. Frag nach einem kleineren Teil."
         case .empty: "Claude hat keine Antwort geliefert."
         case .tooManySteps: "Dafür müsste Claude zu viel nachlesen. Frag bitte genauer."
+        case .memoryChanged: "Dieses Gespräch kennt Gemerktes, das du gelöscht, geändert oder ausgeschaltet hast. Davon geht nichts mehr an Claude. Beginne ein neues."
         case .unusable: "Es kam keine brauchbare Schätzung zurück. Versuche es noch einmal."
         }
     }

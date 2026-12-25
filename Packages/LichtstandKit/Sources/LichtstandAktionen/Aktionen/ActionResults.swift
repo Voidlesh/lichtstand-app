@@ -43,6 +43,11 @@ enum ActionResults {
         case "set_plan_status": return waiting([])
         case "save_routine": return either([Field("routine_id", .id(.object))])
         case "undo_change": return either([])
+        case "remember": return memory
+        case "forget": return .object([summary, change])
+        case "show_chart":
+            return .object([Field("metric", .choice(ChartMetric.allCases.map(\.rawValue))), Field("from", .date), Field("to", .date),
+                            Field("days", .integer(min: ChartMetric.fewestDays, max: nil), note: "Tage mit Wert. Die Person sieht das Diagramm schon")])
         default: return nil
         }
     }
@@ -90,6 +95,20 @@ enum ActionResults {
         default: nil
         }
     }
+
+    // MARK: Gedächtnis
+
+    /// Was mit dem ganzen Aufruf und mit jedem Eintrag geschehen ist, in der Reihenfolge des Aufrufs.
+    private static let memory = ActionSchema.object([
+        Field("state", .choice(["remembered", "shown_to_user", "refused"]), note: "remembered: gemerkt. shown_to_user: nur vorgeschlagen, bis die Person übernimmt. refused: kein Eintrag ging"),
+        Field("entries", .list(.object([
+            Field("status", .choice(["remembered", "shown_to_user", "refused"])),
+            Field("id", .id(.memory), isRequired: false, note: "für forget, bei known der vorhandene Eintrag"),
+            Field("reason", .choice(["private", "known", "full"]), isRequired: false, note: "nur bei refused"),
+            Field("message", .text(max: longestSummary), isRequired: false, note: "nur bei refused"),
+        ]), min: 1, max: Memory.mostAtOnce)),
+        Field("change_id", .id(.object), isRequired: false, note: "nur bei remembered, für undo_change"),
+    ])
 
     // MARK: Ändern
 

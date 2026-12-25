@@ -22,6 +22,8 @@ import Testing
             "create_plan": ["name": "Neu", "start": .string(lastDay.monday.description), "weeks": [["repeat": [2, 3], "units": [["weekday": 1, "title": "Lauf", "kind": "running", "minutes": 30]]]]],
             "change_plan": ["plan_id": .string(running.id.uuidString), "edits": [["type": "move", "unit_id": .string(unit.id.uuidString), "revision": .string(unit.revision(week: 3)), "week": 3, "weekday": 5]]],
             "set_plan_status": ["plan_id": .string(running.id.uuidString), "status": "paused"],
+            "remember": ["entries": ["Ich laufe gern."]],
+            "forget": ["id": "m1"],
         ]
     }
 
@@ -29,19 +31,22 @@ import Testing
 
     @Test func katalogIstVollstaendigUndEindeutig() {
         let ids = ActionCatalog.all.map(\.id)
-        #expect(Set(ids).count == ids.count && ids.count == 23)
+        #expect(Set(ids).count == ids.count && ids.count == 26)
         #expect(ActionCatalog.all.allSatisfy { !$0.title.isEmpty && !$0.summary.isEmpty && !$0.channels.isEmpty })
         #expect(ActionCatalog.find("get_changes")?.channels == [.mcp])
         #expect(ActionCatalog.all.filter { $0.confirmation == .always }.map(\.id) == ["log_meal", "create_plan", "change_plan", "set_plan_status"])
     }
 
-    @Test func jedeAktionPrueftFelderUndTypen() {
+    @Test func jedeAktionPrueftFelderUndTypen() throws {
+        var world = world
+        try world.own.memories.add("Ich esse vegetarisch.", at: world.now, isOwn: true)
+        let stand = world
         for spec in ActionCatalog.all where !["undo_change", "get_changes"].contains(spec.id) {
-            var good = valid[spec.id] ?? [:]
-            if spec.schema.fields.contains(where: { $0.name == "from" }) { good = period(7) }
-            if spec.id == "search_exercises" { good = ["query": "Kniebeuge"] }
+            let good = valid[spec.id] ?? (spec.kind == .read ? question(spec, days: 7) : [:])
+            // Ein Diagramm braucht Tage mit Werten.
+            let read = spec.id == "show_chart" ? World.shared.read : stand.read
             func run(_ arguments: JSONValue) -> ActionFailure? {
-                spec.kind == .read ? ActionReader.run(spec.id, arguments, channel: .assistant, in: world.read).failure : plan(spec.id, arguments).failure
+                spec.kind == .read ? ActionReader.run(spec.id, arguments, channel: .assistant, in: read).failure : plan(spec.id, arguments, in: stand.edit()).failure
             }
             #expect(run(good) == nil, "\(spec.id): \(String(describing: run(good)))")
             guard case .invalid(let extra) = run(good.with("fremd", 1)) else { Issue.record("\(spec.id) nimmt ein unbekanntes Feld"); continue }

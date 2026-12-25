@@ -147,6 +147,6 @@ extension String {
 }
 
 extension Text {
-    /// Mit geschützten Leerzeichen gezeichnet, vorgelesen und gefunden wird der Text selbst.
-    static func tidy(_ text: String) -> Text { Text(text.tidyUnits).accessibilityLabel(text) }
+    /// Mit geschützten Leerzeichen gezeichnet, vorgelesen und gefunden wird der Text selbst. Ein Schlusszeichen bleibt beim Wort davor.
+    static func tidy(_ text: String) -> Text { Text(text.tidyUnits.replacingOccurrences(of: "“", with: "\u{2060}“")).accessibilityLabel(text) }
 }

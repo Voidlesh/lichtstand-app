@@ -14,30 +14,37 @@ struct OutgoingReply: Sendable, Equatable {
     }
 }
 
-/// Eine gelesene Stelle, wie sie im Gespräch steht: „Schlaf der letzten 14 Tage gelesen“, aufgeklappt mit den Werten.
-public struct ReadActivity: Sendable, Equatable, Identifiable {
-    public let id: UUID, actionID: String, title: String
-    /// Zeilen zum Aufklappen, genau das, was das Modell bekam.
-    public let lines: [Line]
-    public let isFailed: Bool
-    public struct Line: Sendable, Equatable { public let title: String?, text: String }
-}
 
 /// Führt aus, was das Modell aufruft. Lesendes läuft gleichzeitig, Änderungen nacheinander in der Reihenfolge der Aufrufe.
 @MainActor
 struct ChatTools {
-    enum Shown: Sendable { case read(ReadActivity), change(UUID) }
-    struct Result: Sendable { let reply: JSONValue; let shown: Shown? }
+    enum Shown: Sendable { case read(ReadActivity), change(UUID), chart(ChartRequest) }
+    struct Result: Sendable {
+        let reply: JSONValue, shown: Shown?
+        /// Nur, wenn sie wirklich ausgeführt ist.
+        var change: ChangeRecord?
+        /// Zeilen, die das Modell merken wollte und die schon im Gedächtnis stehen. Ihr Text steht damit in seinem Aufruf.
+        var known: [Memory] = []
+        /// Die Zeile dazu im Gespräch.
+        var part: ChatReply.Part? { switch shown { case .read(let activity): .read(activity); case .change(let id): .change(id); case .chart(let chart): .chart(chart); case nil: nil } }
+        /// Was davon ab jetzt im Verlauf steht.
+        var memories: [Memory] { (change?.newMemories ?? []) + known }
+    }
 
     /// Der Wirt besitzt das Gespräch. Eine feste Referenz zurück hielte es bis zum Ende der App im Speicher.
     unowned let host: any ChatHost
     let runner: ActionRunner, patience: Duration
 
-    func run(_ calls: [ToolCall]) async -> [Result] {
+    /// `onChange`: nach jeder Änderung, auf die noch Aufrufe folgen. Bekommt die Ergebnisse, die es geben soll, falls die App jetzt endet.
+    func run(_ calls: [ToolCall], asksFirst: Bool, onChange: ([Result]) -> Void = { _ in }) async -> [Result] {
         var results: [Result] = [], index = 0
         while index < calls.count {
             let reads = calls[index...].prefix { ActionCatalog.find($0.name)?.kind != .write }
-            if reads.isEmpty { results.append(await change(calls[index])); index += 1; continue }
+            if reads.isEmpty {
+                results.append(await change(calls[index], asksFirst)); index += 1
+                if index < calls.count, case .change = results.last?.shown { onChange(results + calls[index...].map(Self.aborted)) }
+                continue
+            }
             // Erst nach den Änderungen davor lesen, sonst fehlten sie in den Werten.
             let context: ReadContext
             switch await host.freshValues(within: patience) {
@@ -57,6 +64,9 @@ struct ChatTools {
     }
 
     nonisolated private static func read(_ call: ToolCall, in context: ReadContext) -> Result {
+        if call.name == "show_chart", case .success(let value) = ActionReader.run(call.name, call.input, channel: .assistant, in: context), let chart = try? ActionReader.chart(call.input, context) {
+            return Result(reply: OutgoingReply(value).block(for: call), shown: .chart(chart.request))
+        }
         let reply: OutgoingReply = switch ActionReader.run(call.name, call.input, channel: .assistant, in: context) {
         case .success(let value): OutgoingReply(value)
         case .failure(let failure): OutgoingReply(failure.reply, isError: true)
@@ -74,14 +84,37 @@ struct ChatTools {
         Result(reply: OutgoingReply(ActionFailure.conflict(.both("Abgebrochen, bevor es ausgeführt wurde.")).reply, isError: true).block(for: call), shown: nil)
     }
 
-    private func change(_ call: ToolCall) async -> Result {
+    private static func reply(_ record: ChangeRecord, _ call: ToolCall) -> JSONValue {
+        OutgoingReply(record.reply ?? ActionFailure.notSaved.reply, isError: record.reply == nil).block(for: call)
+    }
+
+    /// Was `remember` als schon bekannt gemeldet hat.
+    private func known(_ reply: JSONValue?) -> [Memory] {
+        let codes = (reply?["entries"]?.items ?? []).filter { $0["reason"]?.text == "known" }.compactMap { $0["id"]?.text }
+        return codes.isEmpty ? [] : host.chatFacts.memories.filter { codes.contains($0.code) }
+    }
+
+    private func change(_ call: ToolCall, _ asksFirst: Bool) async -> Result {
         // Wer abbricht, will nichts Weiteres eingetragen haben. Das Modell braucht trotzdem zu jedem Aufruf eine Antwort.
         guard !Task.isCancelled else { return Self.aborted(call) }
-        switch await runner.run(call.name, call.input, from: .assistant, callID: Stable.id(host.chatID, call.id)) {
-        case .done(let record), .waiting(let record): return Result(reply: OutgoingReply(record.reply ?? ActionFailure.notSaved.reply, isError: record.reply == nil).block(for: call), shown: .change(record.id))
-        case .failed(_, let failure): return Result(reply: OutgoingReply(failure.reply, isError: true).block(for: call), shown: nil)
-        case .changedSince: return Result(reply: OutgoingReply(ActionFailure.notSaved.reply, isError: true).block(for: call), shown: nil)
+        // Die Person sieht es auch dann, wenn das Modell trotzdem „Gemerkt“ behauptet.
+        if ["remember", "forget"].contains(call.name), !host.chatFacts.remembers {
+            let failure = host.chatFacts.isConfidential ? ActionEngine.memoryIsClosed(call.name) : ActionEngine.memoryIsOff
+            return Self.refused(call, failure, failure.userText)
         }
+        switch await runner.run(call.name, call.input, from: .assistant, callID: Stable.id(host.chatID, call.id), asksFirst: asksFirst) {
+        case .done(let record): return Result(reply: Self.reply(record, call), shown: .change(record.id), change: record, known: known(record.reply))
+        case .waiting(let record): return Result(reply: Self.reply(record, call), shown: .change(record.id), known: known(record.reply))
+        case .failed(let text, .refused(let reply, _)): return Result(reply: OutgoingReply(reply).block(for: call), shown: .read(ReadActivity(refused: call, text)), known: known(reply))
+        case .failed(let text, let failure): return Self.refused(call, failure, text)
+        case .changedSince: return Self.refused(call, .notSaved, ActionFailure.notSaved.userText)
+        }
+    }
+
+    /// Was die App ablehnt, sieht die Person, auch wenn das Modell es verschweigt. Falsche Angaben sind kein Nein der App: Das Modell berichtigt sie meist gleich selbst.
+    private static func refused(_ call: ToolCall, _ failure: ActionFailure, _ text: String) -> Result {
+        let isMistake = switch failure { case .unknown, .invalid, .notFound, .broken: true; case .notShared, .conflict, .tooOld, .refused, .notSaved: false }
+        return Result(reply: OutgoingReply(failure.reply, isError: true).block(for: call), shown: isMistake ? nil : .read(ReadActivity(refused: call, text)))
     }
 }
 
@@ -89,16 +122,39 @@ struct ChatTools {
 
 extension ReadActivity {
     init(_ call: ToolCall, _ reply: OutgoingReply, in context: ReadContext) {
-        id = UUID(); actionID = call.name; isFailed = reply.isError
         let subject = Self.subject(call), when = Self.period(call.input, context.today)
-        title = [subject, when, reply.isError ? "nicht gelesen" : call.name == "search_exercises" ? "gesucht" : "gelesen"].compactMap { $0 }.joined(separator: " ")
-        lines = reply.isError ? [Line(title: nil, text: reply.content["message"]?.text ?? "")] : ReadLabels.lines(reply.content, area: call.name.replacingOccurrences(of: "get_", with: ""), today: context.today)
+        let title = [subject, when, reply.isError ? "nicht gelesen" : call.name == "search_exercises" ? "gesucht" : "gelesen"].compactMap { $0 }.joined(separator: " ")
+        let lines = reply.isError ? [Line(title: nil, text: reply.content["message"]?.text ?? "")] : ReadLabels.lines(reply.content, area: call.name.replacingOccurrences(of: "get_", with: ""), today: context.today)
+        self.init(actionID: call.name, title: title, lines: lines, isFailed: reply.isError)
     }
 
     init(_ call: ToolCall, notRead failure: ActionFailure) {
-        id = UUID(); actionID = call.name; isFailed = true
-        title = [Self.subject(call), Self.period(call.input, .today), "nicht gelesen"].compactMap { $0 }.joined(separator: " ")
-        lines = [Line(title: nil, text: failure.userText)]
+        let title = [Self.subject(call), Self.period(call.input, .today), "nicht gelesen"].compactMap { $0 }.joined(separator: " ")
+        self.init(actionID: call.name, title: title, lines: [Line(title: nil, text: failure.userText)], isFailed: true)
+    }
+
+    init(refused call: ToolCall, _ reason: String) {
+        self.init(actionID: call.name, title: Self.refusal(call.name) ?? "Nicht ausgeführt", lines: [Line(title: nil, text: reason)], isFailed: true)
+    }
+
+    /// Eine abgelehnte Änderung. Ihr Grund steht im Gespräch offen da, nicht erst nach dem Aufklappen.
+    public var isRefusal: Bool { isFailed && ActionCatalog.find(actionID)?.kind == .write }
+
+    /// Nennt die Sache, um die es ging. Ein Test prüft, dass keine Aktion fehlt.
+    static func refusal(_ id: String) -> String? {
+        switch id {
+        case "log_drink": "Getränk nicht eingetragen"
+        case "log_meal": "Mahlzeit nicht eingetragen"
+        case "set_journal_entry": "Journal-Eintrag nicht gesetzt"
+        case "log_workout": "Training nicht eingetragen"
+        case "save_routine": "Routine nicht gesichert"
+        case "create_plan": "Trainingsplan nicht angelegt"
+        case "change_plan", "set_plan_status": "Trainingsplan nicht geändert"
+        case "undo_change": "Änderung nicht zurückgenommen"
+        case "remember": "Nicht gemerkt"
+        case "forget": "Gemerktes nicht gelöscht"
+        default: nil
+        }
     }
 
     private static func subject(_ call: ToolCall) -> String {
@@ -116,6 +172,7 @@ extension ReadActivity {
         case "get_plans": "Trainingspläne und Routinen"
         case "search_exercises": "Übungen"
         case "get_journal": "Journal"
+        case "show_chart": "Diagramm"
         default: ActionCatalog.find(call.name)?.title ?? "Werte"
         }
     }
@@ -133,7 +190,7 @@ extension ReadActivity {
 /// Macht aus einer Antwort lesbare Zeilen. Jedes Feld im Katalog hat hier einen Namen oder steht bewusst in `technical`.
 enum ReadLabels {
     /// Kennungen und Angaben, die nur das Modell braucht.
-    static let technical: Set<String> = ["id", "revision", "routine_id", "exercise_id", "tag_id", "from", "to", "today", "is_demo", "is_timed", "is_manual", "total", "days", "kinds", "as_of"]
+    static let technical: Set<String> = ["id", "revision", "routine_id", "exercise_id", "tag_id", "from", "to", "today", "is_demo", "is_timed", "is_manual", "total", "days", "kinds", "as_of", "metric", "state", "change_id", "message", "reason"]
     private static let titles = ["date", "name", "title", "time", "week", "tag_id"]
 
     static let names: [String: String] = [
