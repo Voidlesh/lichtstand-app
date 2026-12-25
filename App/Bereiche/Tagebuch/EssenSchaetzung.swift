@@ -172,7 +172,7 @@ struct EssenSchaetzungView: View {
     /// Zeigt das Formular. Fehlt dafür etwas, bleiben Suche, Barcode und Handeingabe.
     @ViewBuilder private var entrance: some View {
         switch provider {
-        case .rules: byHand("Lichtstand schätzt Mengen und Nährwerte nur mit einem Sprachmodell. So trägst du dein Essen selbst ein:", "Anbieter wählen") { showSettings = true }
+        case .rules: byHand("Lichtstand schätzt Mengen und Nährwerte nur mit einem Sprachmodell. So trägst du dein Essen selbst ein:", "Sprachmodell wählen") { showSettings = true }
         case .onDevice:
             if let reason = GeraeteCoach.unavailableReason { byHand(reason, "Assistent einstellen") { showSettings = true } } else { form }
         case .claude:
@@ -239,7 +239,7 @@ struct EssenSchaetzungView: View {
             } footer: {
                 Text(provider == .claude
                     ? "Claude schätzt über unseren Server. Du prüfst das Ergebnis, bevor etwas eingetragen wird."
-                    : "Apples Modell schätzt auf deinem iPhone, nichts wird übertragen. Du prüfst das Ergebnis, bevor etwas eingetragen wird.")
+                    : "Apples Sprachmodell schätzt auf deinem iPhone, nichts wird übertragen. Du prüfst das Ergebnis, bevor etwas eingetragen wird.")
                     .padding(.bottom, Theme.Space.xl)
             }
             .listRowBackground(Theme.card)
@@ -416,7 +416,7 @@ struct EssenSchaetzungView: View {
             }
         }
         guard let problem = error as? CoachFehler else { return CoachFehler(message: error.localizedDescription, remedy: .retry) }
-        return problem == .declined ? CoachFehler(message: "Das Modell hat diese Schätzung abgelehnt. Beschreibe die Mahlzeit anders.", remedy: nil) : problem
+        return problem == .declined ? CoachFehler(message: "Das Sprachmodell hat diese Schätzung abgelehnt. Beschreibe die Mahlzeit anders.", remedy: nil) : problem
     }
 
     // MARK: Prüfen

@@ -161,10 +161,14 @@ hits=$(grep -rnE 'ServerTransport|URLSession|URLRequest' App/Kern/Server App/Ber
 # Eine Fassung des Vertrags, die auf main liegt, ändert sich nie mehr: Ein Server kennt sie schon. Ohne main (Kopie, erster Klon) entfällt das.
 for item in aktionen.json:contract:ActionCatalog.swift bereiche.json:schema:AreaExport.swift; do
   IFS=: read -r file key place <<<"$item"
-  # Mit PR 8 kam ein Zwischenstand der Fassung 1 auf main. Kein Server kennt ihn, sie halten die Fassung aus PR 12. Gilt nur für genau diese Datei.
-  [ "$(git -c safe.directory='*' rev-parse -q --verify "origin/main:Vertrag/$file")" = 471c6e161972f800afb4a5ee9cb54cbbadf7dfe7 ] && continue
-  old=$(git -c safe.directory='*' show "origin/main:Vertrag/$file" 2>/dev/null) || continue
   number() { grep -m1 -E "^  \"$key\" : [0-9]+" | tr -dc 0-9; }
+  # Mit PR 8 kam ein Zwischenstand der Fassung 1 auf main, den kein Server kennt. Solange er dort liegt, gilt statt seiner die Fassung 1 der Server.
+  if [ "$(git -c safe.directory='*' rev-parse -q --verify "origin/main:Vertrag/$file")" = 471c6e161972f800afb4a5ee9cb54cbbadf7dfe7 ]; then
+    [ "$(number <"Vertrag/$file")" = 1 ] && [ "$(git hash-object "Vertrag/$file")" != e228b4e523587779347204b55517d29a101ae3f8 ] \
+      && report "Vertrag geändert, Nummer nicht. Lösung: \"$key\" in $place erhöhen, dann Scripts/vertrag.sh." "Vertrag/$file"
+    continue
+  fi
+  old=$(git -c safe.directory='*' show "origin/main:Vertrag/$file" 2>/dev/null) || continue
   [ "$(number <<<"$old")" = "$(number <"Vertrag/$file")" ] && [ "$old" != "$(<"Vertrag/$file")" ] \
     && report "Vertrag geändert, Nummer nicht. Lösung: \"$key\" in $place erhöhen, dann Scripts/vertrag.sh." "Vertrag/$file"
 done

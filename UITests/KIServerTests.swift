@@ -486,6 +486,10 @@ final class KIServerTests: XCTestCase {
     /// Mit Tastatur steht auf der Startseite nur Text, der ganz zu lesen ist: nichts unter der Kopfleiste, nichts im Übergang über dem Eingabefeld.
     private func seeWholeStart(_ user: Bediener, _ place: String, file: StaticString = #filePath, line: UInt = #line) {
         let top = user.app.navigationBars.firstMatch.frame.maxY, bottom = field(user).frame.minY
+        // Nur in den großen Schriften darf auf dem kleinen iPhone etwas fehlen.
+        if !place.hasPrefix("gross-"), !place.hasPrefix("riesig-") {
+            XCTAssertTrue(user.element("Hallo Demo!", in: .staticText).exists, "\(place): Die Begrüßung fehlt", file: file, line: line)
+        }
         for text in ["Hallo Demo!", "kann sich irren", "aus deinen Berichten"] {
             let shown = user.element(text, in: .staticText)
             guard shown.exists else { continue }
@@ -586,11 +590,11 @@ final class KIServerTests: XCTestCase {
         let user = Bediener("assistent", options: ["-umbruch", "-ohne-modell"])
         user.tap("Ausführlicher mit Sprachmodell"); user.tap("Auf dem iPhone")
         user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
-        user.expect("Modell nicht verfügbar"); user.settle()
+        user.expect("Sprachmodell nicht verfügbar"); user.settle()
         user.photograph("modell-nicht-verfuegbar", in: self)
-        XCTAssertTrue(user.element("Anderen Anbieter wählen").isHittable, "Der Knopf zu den Einstellungen ist verdeckt")
-        seeFixedCall(user, "Modell nicht verfügbar")
-        user.tap("Anderen Anbieter wählen"); user.expect("Ohne Sprachmodell")
+        XCTAssertTrue(user.element("Anderes Sprachmodell wählen").isHittable, "Der Knopf zu den Einstellungen ist verdeckt")
+        seeFixedCall(user, "Sprachmodell nicht verfügbar")
+        user.tap("Anderes Sprachmodell wählen"); user.expect("Ohne Sprachmodell")
     }
 
     // MARK: Hilfen

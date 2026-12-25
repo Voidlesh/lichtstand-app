@@ -110,6 +110,7 @@ import Testing
             field.text = "\(CanaryValue.lab.value)"
             #expect(field.result(on: lastDay, last: nil)?.value == CanaryValue.lab.value, "\(marker.id)")
         }
+        for value in CanaryValue.allCases { #expect(value.words.contains(String(format: "%.4f", value.value)), "\(value) ist gerundet nicht zu finden") }
         let words = CanaryValue.allCases.flatMap(\.words)
         #expect(Set(words).count == 2 * CanaryValue.allCases.count && words.allSatisfy { $0.count == 8 })
     }
