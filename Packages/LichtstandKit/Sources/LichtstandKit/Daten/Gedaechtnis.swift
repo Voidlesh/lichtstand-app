@@ -33,6 +33,11 @@ public struct Memory: Codable, Sendable, Identifiable, Equatable {
 
     /// Eine Zeile ohne Umbrüche und doppelte Leerzeichen.
     public static func tidied(_ text: String) -> String { text.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+
+    /// Sagen zwei Texte dasselbe? Groß und klein, Leerzeichen und Satzzeichen am Rand zählen nicht. Der eine Vergleich für „steht schon da“
+    /// und für Vorschläge in Gesprächen. Anders formulierte Sätze erkennt er nicht.
+    public static func compared(_ text: String) -> String { tidied(text).trimmingCharacters(in: edges).lowercased() }
+    private static let edges = CharacterSet(charactersIn: " .,;:!?…-–—•*\"'„“”‚‘’»«()")
 }
 
 public extension [Memory] {
@@ -55,7 +60,7 @@ public struct MemoryBook: Codable, Sendable, Equatable {
         guard text.unicodeScalars.count <= Memory.longest else { throw .tooLong }
         guard !PrivateWords.hide(memory: text) else { throw .hidden }
         let others = lines.filter { $0.number != number }
-        if let same = others.first(where: { $0.text.lowercased() == text.lowercased() }) { throw .known(same) }
+        if let same = others.first(where: { Memory.compared($0.text) == Memory.compared(text) }) { throw .known(same) }
         guard others.count < Memory.most else { throw .full }
         return text
     }

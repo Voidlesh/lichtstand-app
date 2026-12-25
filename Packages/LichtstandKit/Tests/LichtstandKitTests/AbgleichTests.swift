@@ -1035,7 +1035,8 @@ final class TestClock: @unchecked Sendable { var now = at(lastDay, 19) }
         await phone.share(ShareArea.allCases)
         func sent(_ area: ShareArea) -> String { phone.server.areas[area.rawValue]?.string ?? "" }
         #expect(phone.server.areas.count == ShareArea.allCases.count)
-        #expect(sent(.vitals).contains("187.7") && sent(.nutrition).contains("123") && sent(.nutrition).contains("988"), "Zahlen fehlen")
+        func today(_ area: ShareArea) -> JSONValue? { phone.server.areas[area.rawValue]?["days"]?.items?.first { $0["date"]?.text == lastDay.description } }
+        #expect(today(.vitals)?["weight_kg"] == 187.7 && today(.nutrition)?["caffeine_mg"] == 123 && today(.nutrition)?["water_ml"] == 988, "Zahlen fehlen")
         #expect(sent(.journal).contains(lab) == (word == "Rekord") && sent(.nutrition).contains(glucose) == (word == "Rekord"))
     }
 

@@ -210,6 +210,14 @@ typen=$(grep -rhoE '^public .*(struct|enum|class|actor|protocol|typealias) [A-Z]
 hits=$(grep -rLE '^(@[a-z]+ )?import LichtstandAktionen' App --include='*.swift' | tr '\n' '\0' | xargs -0 grep -HnwE "$typen" | grep -vE '^[^:]*:[0-9]+: *//')
 [ -n "$hits" ] && report "Typ aus LichtstandAktionen ohne Import. Lösung: „import LichtstandAktionen“ in die genannte Datei schreiben." "$hits"
 
+# Gelöschtes geht nur dann mit keinem alten Gespräch mehr hinaus, wenn die Gespräche von jeder neuen Zeile im Gedächtnis erfahren.
+# Das prüft kein Test im Kern, deshalb muss der Aufruf an der einen Stelle stehen, durch die jede Änderung läuft, und kein Weg daran vorbei führen.
+body() { awk -v name="$1" 'index($0, "func " name) { on = 1 } on { print } on && /^    }/ { exit }' App/Kern/AppModel.swift | grep -vE '^ *//'; }
+grep -q 'Gespraeche\.shared\.know(' <<<"$(body 'update<')" && grep -q 'catchUp(.*memories: data\.memories\.lines' <<<"$(body recoverActions)" \
+  || report "Gespräche erfahren nichts von neuen Zeilen im Gedächtnis. Lösung: Gespraeche.shared.know in AppModel.update und catchUp(with:memories:) in recoverActions aufrufen." App/Kern/AppModel.swift
+hits=$(grep -rnE '(userData\.change|changeUserData).*[.](memories|editable)' App --include='*.swift')
+[ -n "$hits" ] && report "Gedächtnis an AppModel.update vorbei geändert. Lösung: model.update benutzen, sonst erfahren die Gespräche nichts davon." "$hits"
+
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.
   out=$(find "${src[@]}" UITests -name '*.swift' -print0 | xargs -0 -n 1 -P 4 swiftc -frontend -parse 2>&1 | grep -E 'error:')
