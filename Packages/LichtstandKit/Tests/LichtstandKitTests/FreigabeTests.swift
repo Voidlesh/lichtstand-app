@@ -593,9 +593,9 @@ import Testing
     /// Was fehlt, kann auch gekürzt sein: Keine Beschreibung für die eigene KI sagt, es sei nicht gemessen oder eingetragen, ohne das zu nennen.
     @Test func gekuerztHeisstNichtNichtEingetragen() {
         let summaries = ActionCatalog.all.filter { $0.access != .ownChanges && $0.channels.contains(.mcp) && $0.kind == .read }.map(\.summary)
-        let gaps = summaries.filter { $0.contains(/(nicht|nichts|nie|kein\w*) (gemessen|eingetragen|erfasst|vorhanden|getrackt)/) }
+        let gaps = summaries.filter { $0.contains(#/(nicht|nichts|nie|kein\w*) (gemessen|eingetragen|erfasst|vorhanden|getrackt)/#) }
         #expect(gaps.count >= 2 && gaps.allSatisfy { $0.contains("gekürzt") }, "\(gaps)")
-        #expect(!summaries.contains { $0.contains(/\b[Aa]lle Trainings/) })
+        #expect(!summaries.contains { $0.contains(#/\b[Aa]lle Trainings/#) })
     }
 
     /// Journal und Pläne verlieren zuerst das Älteste, der laufende Plan bleibt ganz, und der Text sagt es dazu.
