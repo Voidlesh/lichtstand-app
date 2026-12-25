@@ -73,7 +73,7 @@ struct CheckInsView: View {
 
     private var denied: some View {
         Section {
-            Text.ganz("iOS zeigt keine Mitteilungen von Lichtstand. Offene Check-ins findest du trotzdem beim Assistenten.").foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+            Text.ganz("iOS zeigt keine Mitteilungen von Lichtstand. Offene Check-ins findest du trotzdem beim Assistenten, in jedem Gespräch, das nicht vertraulich ist.").foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
             Button("iPhone-Einstellungen öffnen") { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) } }.formularZeile()
         }
         .listRowBackground(Theme.card)

@@ -54,7 +54,7 @@ enum Briefings {
         }
 
         if let open = day.load?.unrated.first {
-            add(.load, "Anstrengung fehlt", "Für „\(open.title ?? open.kind.name)“ (\(Text.duration(open.minutes))) gibt es keinen Puls. Trag ein, wie anstrengend es war, dann zählt das Training zu deiner Belastung.", at: open.end)
+            add(.load, "Anstrengung fehlt", "Für „\(open.title ?? open.kind.name)“ (\(Text.duration(open.minutes))) gibt es keinen Puls. Trag ein, wie anstrengend es war, dann zählt das Training zu deiner Belastung.", at: open.end, isWarning: true)
         } else if let load = r.load, load.score.rounded() > load.targetHigh.rounded() {
             add(.load, load.headline, "Deine Belastung liegt bei \(Text.number(load.score)) %, \(load.isLimitOnly ? "die Obergrenze war" : "dein Bereich endet bei") \(Text.number(load.targetHigh)) %.\(load.standing == .attention ? " Plane danach Erholung ein." : "")", at: day.limit, isWarning: true)
         } else if let load = r.load, !load.isLimitOnly, load.score.rounded() >= load.targetLow.rounded() {

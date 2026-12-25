@@ -103,6 +103,31 @@ final class CheckInTests: XCTestCase {
         user.expect("Fass meinen Tag kurz zusammen", timeout: 30)
     }
 
+    /// Wird ein Check-in fällig, während das Gespräch offen ist, erscheint die Zeile von selbst.
+    func testWirdImGespraechFaellig() {
+        let user = Bediener("heute", options: server("text") + ["-check-in-gleich"])
+        ask(user)
+        let due = user.app.descendants(matching: .any).matching(identifier: "check-in-offen").firstMatch
+        XCTAssertFalse(due.exists, "Schon vor dem Termin offen")
+        XCTAssertTrue(due.waitForExistence(timeout: 180), "Der Check-in erscheint erst nach einem Wechsel der Seite")
+    }
+
+    /// Größte Schrift, langer Name und zwei offene: Zeile, Eingabe und 112 passen zusammen auf den Schirm, und vom Gespräch bleibt etwas zu sehen.
+    func testGrossImGespraech() {
+        let user = Bediener("heute", options: server("text") + ["-check-in-zwei", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        ask(user)
+        let due = user.app.descendants(matching: .any).matching(identifier: "check-in-offen").firstMatch
+        XCTAssertTrue(due.waitForExistence(timeout: 10)); user.settle(); user.photograph("groesste-checkin-im-gespraech", in: self)
+        XCTAssertTrue(due.isHittable && due.label.contains("noch 1 offen"), due.label); XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt")
+        XCTAssertLessThan(due.frame.height, user.app.frame.height / 4, "Die Zeile verdeckt das Gespräch")
+    }
+
+    private func ask(_ user: Bediener) {
+        let bar = user.app.buttons["Frag Lichtstand etwas"], input = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 20)); bar.tap()
+        XCTAssertTrue(input.waitForExistence(timeout: 20)); user.type("Schlaf?", into: input); user.tap("Senden"); user.expect("geh früher ins Bett", timeout: 30)
+    }
+
     /// Ohne Netz bleibt die Aufgabe im Gespräch und lässt sich noch einmal stellen.
     func testLaufOhneNetz() {
         let user = Bediener("heute", options: server("offline") + ["-check-in-getippt"])

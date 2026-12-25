@@ -376,15 +376,17 @@ struct AssistentView: View {
                 AssistentVorschlaege(following: talk.isAnswering || !goesOn ? [] : talk.followUps(model.data.changes), isDisabled: talk.isAnswering, ask: { talks.ask($0, model) }, follow: { talks.ask(following: $0, model) })
                     .accessibilityElement(children: .contain).accessibilityIdentifier("vorschlaege")
             }
-            // Auf der Startseite stehen sie als Karten. Beim Tippen bleibt der Platz für den Verlauf.
-            if !isTyping, !talk.messages.isEmpty || talk.failure != nil, !talks.shownCheckIns(model, isLarge: typeSize.isAccessibilitySize).isEmpty { OffeneCheckIns(isNarrow: true) { talks.open($0, model) } }
             if talk.restartNote != nil || talk.carry != nil, !hidesExtras, !talk.isAnswering { restartLine }
             if let reason = talks.continuation(model).text, !hidesExtras {
                 Label { Text(reason) } icon: { Image(systemName: "info.circle") }.font(.footnote).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.l)
             }
             confidentialLine.padding(.horizontal, Theme.Space.l)
-            AssistentEingabe(draft: $draft, isTyping: $isTyping, isAnswering: talk.isAnswering, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
+            VStack(spacing: 0) {
+                // Auf der Startseite stehen sie als Karten. Beim Tippen bleibt der Platz für den Verlauf. Ob einer offen ist, prüft die Zeile jede Minute selbst.
+                if !isTyping, !talk.messages.isEmpty || talk.failure != nil { OffeneCheckIns(isNarrow: true) { talks.open($0, model) } }
+                AssistentEingabe(draft: $draft, isTyping: $isTyping, isAnswering: talk.isAnswering, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
+            }
             // Immer allein in der Zeile: Daneben läse sich jeder andere Text in sie hinein.
             Notrufzeile.talk.padding(.top, -Theme.Space.m)
         }

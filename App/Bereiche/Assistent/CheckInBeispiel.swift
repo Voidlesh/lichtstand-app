@@ -11,16 +11,21 @@ import LichtstandKit
         let arguments = Pruefansicht.arguments, now = Gespraeche.now, isTapped = arguments.contains("-check-in-getippt")
         if arguments.contains("-karten") { model.update(\.settings, recompute: false) { $0.assistantCards = true } }
         if Pruefansicht.current == .checkIns { model.update(\.checkIns, recompute: false) { $0 = all(now) } }
-        guard isTapped || arguments.contains("-check-in-offen") else { return }
-        let one = due(now)
-        model.update(\.checkIns, recompute: false) { $0 = [one] }
+        // Wird erst fällig, während das Gespräch schon offen ist.
+        if arguments.contains("-check-in-gleich") { let soon = due(now.addingTimeInterval(3600 + 150), since: now); model.update(\.checkIns, recompute: false) { $0 = [soon] } }
+        let isDouble = arguments.contains("-check-in-zwei")
+        guard isTapped || isDouble || arguments.contains("-check-in-offen") else { return }
+        var one = due(now)
+        if isDouble { one.title = "Nach dem Umzug mit einem langen Titel" }
+        let list = isDouble ? [one, due(now.addingTimeInterval(-1800))] : [one]
+        model.update(\.checkIns, recompute: false) { $0 = list }
         if isTapped, let term = one.due(at: now) { Mitteilungsziel.shared.checkIn = CheckInNotice.Target(checkIn: term.checkIn, day: term.day) }
     }
 
     /// Vor einer Stunde fällig.
-    private static func due(_ now: Date) -> CheckIn {
+    private static func due(_ now: Date, since: Date? = nil) -> CheckIn {
         let term = Calendar.current.dateComponents([.hour, .minute], from: now.addingTimeInterval(-3600))
-        return CheckIn(title: "Abend", task: task, rhythm: .daily, hour: term.hour ?? 0, minute: term.minute ?? 0, since: now.addingTimeInterval(-2 * 86_400))
+        return CheckIn(title: "Abend", task: task, rhythm: .daily, hour: term.hour ?? 0, minute: term.minute ?? 0, since: since ?? now.addingTimeInterval(-2 * 86_400))
     }
 
     private static func all(_ now: Date) -> [CheckIn] {

@@ -90,7 +90,11 @@ final class CoachGespraech {
         id = stored.id; isLoaded = true; isSaved = true; self.isDemo = isDemo; stage = .begun(stored); chat = stored.chat
         messages = stored.items.map(Message.init)
         // Die Aufgabe bleibt eine Aufgabe, auch bei einem neuen Versuch nach dem Neustart.
-        if let term = stored.term, let first = messages.first, first.question?.outgoing != nil { messages[0].question = CoachQuestion(checkIn: first.text, term: term) }
+        // Entscheidend ist die Herkunft: Fehlt der Termin, gilt der Beginn des Gesprächs, und die Sperre für Änderungen bleibt.
+        if stored.checkIn != nil, let first = messages.first, first.question?.outgoing != nil {
+            let start = Calendar.current.dateComponents([.hour, .minute], from: stored.created)
+            messages[0].question = CoachQuestion(checkIn: first.text, term: stored.term ?? CheckIn.Term(day: DayKey(stored.created), hour: start.hour ?? 0, minute: start.minute ?? 0))
+        }
     }
 
     /// Beginnt mit dem, was vom vorigen Gespräch bleibt.

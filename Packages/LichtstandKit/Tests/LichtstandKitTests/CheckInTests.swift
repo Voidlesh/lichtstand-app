@@ -357,6 +357,8 @@ import Testing
             "In den letzten 7 Tagen lief es gut.", "In den letzten sieben Tagen lief es gut.", "Seit dem 17. Juni läuft es.", "Halte die Bettzeit um 22:35 Uhr bei.",
             "Eine Nacht sagt wenig, warte eine Woche.", "An einem Tag wie heute hilft Ruhe.", "Ein Punkt fällt auf: Du gehst früh ins Bett.", "Achte heute auf eine ruhige Bettzeit.", "Das ist einfach, versuch es noch einmal.",
             "Beide Werte passen zusammen.", "Bleib locker in Zone 2.", "Deine Erholung ist gut.",
+            "Dein Schlafwert liegt bei 94.", "Dein Schlafwert liegt bei 94 nach dieser Nacht.", "Dein Stresswert liegt bei 34.", "Zwei Dinge fallen auf.", "In der zweiten Nachthälfte war dein Schlaf ruhiger.", "In der ersten Hälfte der Nacht lief es gut.",
+            "Achte heute Nacht auf Ruhe.", "Die letzten 7 ruhigen Tage tun gut.", "Warte einen guten Monat.",
         ]
         let bad = [
             "Du hast 3 Nächte in Folge schlecht geschlafen.", "Du hast drei Nächte in Folge schlecht geschlafen.", "Das geht seit 5 Tagen so.", "Das geht seit fünf Tagen so.", "Das war vor 9 Wochen.", "Das war vor neun Wochen.",
@@ -365,6 +367,10 @@ import Testing
             "Du hast 9 Stunden geschlafen.", "Du hast neun Stunden geschlafen.", "Du hast 8 Std. 6 Min. geschlafen.", "Du hast acht Stunden und sechs Minuten geschlafen.", "Das sind 11.310 Schritte.", "Die Variabilität liegt bei 83 ms.",
             "Du warst zweimal wach.", "Das ist doppelt so viel.", "Das ist halb so viel.", "Das sind zwei Drittel.", "Dein Siebentageschnitt steigt.", "Du liegst einen Punkt höher als gestern.", "Dein Wert stieg um einen Punkt.",
             "Seit dem 3. Mai läuft es.", "Halte die Bettzeit um 23:10 Uhr bei.", "Der Wert liegt bei ½.",
+            "Du hattest drei kurze Nächte in Folge.", "3 kurze Nächte", "Drei schlechte Tage hintereinander", "Du hattest drei wirklich kurze Nächte.", "Beide kurzen Nächte zählen.", "Das geht seit drei Monaten so.", "Du hattest zwei bis drei kurze Nächte.",
+            // 15 Minuten Training und 137 g Eiweiß stehen in der Anfrage, aber keine 15 oder 137 von etwas anderem.
+            "Du hattest 15 kurze Pausen.", "Du warst fünfzehn Mal wach.", "Du hattest 137 Wachphasen.", "Das ist die zweite Nacht in Folge.", "Das ist der zweite schlechte Tag.", "Zum zweiten Mal in Folge.",
+            "Trink noch ein halber Liter.", "Dreh eine halbstündige Runde.", "Der Wert hat sich halbiert.",
         ]
         for sentence in good { #expect(check.hasOnlyKnownNumbers(sentence), "Fällt zu Unrecht: \(sentence)") }
         for sentence in bad { #expect(!check.hasOnlyKnownNumbers(sentence), "Besteht zu Unrecht: \(sentence)") }
@@ -399,6 +405,26 @@ import Testing
         var warned = fixed
         warned[3].isWarning = true
         #expect(HintItem.stack(warned, cards, made: at(lastDay, 8)).map(\.id) == [fixed[1].id, fixed[3].id] + cards.map { "assistent-\($0.id)" } + [fixed[2].id])
+    }
+
+    /// Die App selbst kennzeichnet Überlastung, schwache Erholung und die Bitte um einen Eintrag. Eine Karte zum selben Thema verdrängt keinen davon.
+    @Test func warnungenSetztDieApp() throws {
+        let overloaded: DayReport = try #require(run(history(80) { offset, r in
+            r.workouts = [workout(.running, r.day, from: 17, minutes: offset < 7 ? 120 : 25, pulse: 140)]
+        }).days[lastDay])
+        let tired: DayReport = try #require(run(history(40) { offset, r in
+            if offset == 0 { r.overnightHRV = 35; r.overnightHeartRate = 62; r.sleep = sleep(until: at(r.day, 7), hours: 4) }
+        }, now: at(lastDay, 9)).days[lastDay])
+        let blind: DayReport = today { $0.workouts = [workout(.football, from: 19, minutes: 90)] }
+        let cases: [(DayReport, Briefing.Topic, String)] = [(overloaded, .training, "In manchen Studien"), (tired, .recovery, "höchstens"), (blind, .load, "keinen Puls")]
+        for (report, topic, part) in cases {
+            let found: Briefing? = report.briefings.first { $0.topic == topic && $0.text.contains(part) }
+            let own = try #require(found, "\(topic)")
+            let card = AssistantCard(page: .overview, topic: topic, title: "Karte", text: "Text.", question: "Warum?")
+            let shown: [String] = HintItem.stack(report.briefings, [card], made: at(lastDay, 9)).map(\.id)
+            let place = try #require(shown.firstIndex(of: own.id), "\(topic)"), cardPlace = try #require(shown.firstIndex(of: "assistent-\(card.id)"))
+            #expect(own.isWarning && place < cardPlace, "\(topic)")
+        }
     }
 
     @Test func nachfragen() throws {

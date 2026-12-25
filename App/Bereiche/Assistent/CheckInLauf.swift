@@ -39,7 +39,10 @@ struct OffeneCheckIns: View {
     var body: some View {
         TimelineView(.everyMinute) { _ in
             let due = Gespraeche.shared.shownCheckIns(model, isLarge: typeSize.isAccessibilitySize)
-            if isNarrow { if let first = due.first { narrow(first, more: due.count - 1) } } else if !due.isEmpty {
+            if isNarrow {
+                // Ohne offenen Check-in nimmt die Zeile keinen Platz, auch keinen Abstand.
+                VStack(spacing: 0) { if let first = due.first { narrow(first, more: due.count - 1).padding(.bottom, Theme.Space.m) } }
+            } else if !due.isEmpty {
                 VStack(spacing: Theme.Space.s) {
                     ForEach(due, id: \.checkIn) { one in
                         if let checkIn = model.data.checkIns[id: one.checkIn] {
@@ -56,14 +59,16 @@ struct OffeneCheckIns: View {
     /// Der Termin kann höchstens einen Tag her sein.
     private func when(_ one: CheckIn.Occurrence) -> String { "Check-in von \(one.day == DayKey(Gespraeche.now) ? "" : "gestern, ")\(Format.time(one.date)) Uhr" }
 
-    /// Eine Zeile, wie die Vorschläge darüber. Weitere kommen danach dran.
+    /// Eine Zeile, wie die Vorschläge darüber. Weitere kommen danach dran. In sehr großer Schrift nur der Name in höchstens zwei Zeilen,
+    /// sonst bliebe vom Gespräch nichts übrig. VoiceOver liest immer alles.
     @ViewBuilder private func narrow(_ one: CheckIn.Occurrence, more: Int) -> some View {
         if let checkIn = model.data.checkIns[id: one.checkIn] {
+            let full = "\(checkIn.title), \(when(one))\(more > 0 ? ", noch \(more) offen" : "")", isLarge = typeSize.isAccessibilitySize
             Button { open(CheckInNotice.Target(checkIn: one.checkIn, day: one.day)) } label: {
-                Label { Text.ganz("\(checkIn.title), \(when(one))\(more > 0 ? ", noch \(more) offen" : "")").multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "sunrise.fill").foregroundStyle(Theme.load) }
+                Label { Text.ganz(isLarge ? checkIn.title : full).lineLimit(isLarge ? 2 : nil).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "sunrise.fill").foregroundStyle(Theme.load) }
                     .font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
             }
-            .buttonStyle(.glass).padding(.horizontal, Theme.Space.l).accessibilityHint("Stellt dem Assistenten deine Aufgabe in einem neuen Gespräch").accessibilityIdentifier("check-in-offen")
+            .buttonStyle(.glass).padding(.horizontal, Theme.Space.l).accessibilityLabel(full).accessibilityHint("Stellt dem Assistenten deine Aufgabe in einem neuen Gespräch").accessibilityIdentifier("check-in-offen")
         }
     }
 

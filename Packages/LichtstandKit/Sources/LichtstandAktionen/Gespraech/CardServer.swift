@@ -60,7 +60,7 @@ public enum HintItem: Identifiable, Sendable {
     public var id: String { switch self { case .fixed(let briefing): briefing.id; case .card(let card, _): "assistent-\(card.id)" } }
     public var topic: Briefing.Topic { switch self { case .fixed(let briefing): briefing.topic; case .card(let card, _): card.topic } }
 
-    /// Warnungen der App und auffällige Vitalwerte stehen immer zuerst und werden nie ersetzt. Danach die Karten, dann, was sie nicht behandeln.
+    /// Warnungen der App, Bitten um einen Eintrag und auffällige Vitalwerte stehen immer zuerst und werden nie ersetzt. Danach die Karten, dann, was sie nicht behandeln.
     public static func stack(_ fixed: [Briefing], _ cards: [AssistantCard], made: Date?) -> [HintItem] {
         guard let made, !cards.isEmpty else { return fixed.map(HintItem.fixed) }
         let covered = Set(cards.map(\.topic)), first = fixed.filter { $0.isWarning || $0.topic == .vitals }, rest = fixed.filter { !$0.isWarning && $0.topic != .vitals && !covered.contains($0.topic) }

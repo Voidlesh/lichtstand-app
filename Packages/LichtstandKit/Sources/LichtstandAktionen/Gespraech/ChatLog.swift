@@ -229,7 +229,11 @@ struct ChatLog: Sendable {
         // Am Anfang gibt es nichts, worauf sich ein Hinweis beziehen könnte.
         if wire.isEmpty { hints = [] }
         draft.hints = hints.count
-        draft.texts = (hints.map(\.text) + texts + (question.term.map { [CheckInRun.lead($0, today: context.today)] } ?? []) + [question.text]).map { ["type": "text", "text": .string($0)] }
+        var parts: [String] = hints.map(\.text)
+        parts.append(contentsOf: texts)
+        if let term = question.term { parts.append(CheckInRun.lead(term, today: context.today)) }
+        parts.append(question.text)
+        draft.texts = parts.map { ["type": "text", "text": .string($0)] }
     }
 
     /// Vor einem neuen Versuch: Hat sich seit der offenen Frage etwas geändert, gehen die neuen Werte mit. Sonst bleibt alles gleich.
