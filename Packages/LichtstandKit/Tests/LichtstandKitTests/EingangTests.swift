@@ -694,6 +694,38 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         }
     }
 
+    /// Was der Assistent in einem vertraulichen Gespräch vorschlägt, einträgt und der Nutzer zurücknimmt, steht in keiner Meldung, keiner Übertragung,
+    /// keinem gemerkten Lesestand und auf keiner Karte der eigenen KI. Umgekehrt ändert der Eingang nichts am Gespräch.
+    @Test func vertraulichesBleibtAusDemEingang() async throws {
+        let word = "Zwirbelkur", phone = try await reading(), training = try read(phone, .training), nutrition = try read(phone, .nutrition)
+        phone.app.isConfidential = true
+        guard case .waiting(let plan) = await phone.app.actions.run("create_plan", newPlan(word), from: .assistant),
+              case .done(let routine) = await phone.app.actions.run("save_routine", newRoutine(word), from: .assistant) else { Issue.record("Der Assistent kam nicht durch"); return }
+        var talk = Conversation(at: phone.app.world.now, lifetime: .day, usesMemory: true, provider: .claude, isThorough: false, persona: .calm, sharing: "a")
+        talk.items = [Conversation.Item(isQuestion: true, text: word), Conversation.Item(isQuestion: false, text: plan.summary)]
+        talk.chat = ChatRecord(wire: [["role": "user", "content": [["type": "text", "text": .string(word)]]]], hints: [word], asked: 1)
+        phone.app.world.own.talks.put(talk)
+        let talks = phone.app.world.own.talks
+        phone.app.world.now += 60
+        guard case .done = await phone.app.actions.undo(routine.id) else { Issue.record("Rückgängig scheitert"); return }
+
+        let asked = give(phone, "save_routine", newRoutine("Rücken"), read: training), entered = give(phone, "log_drink", water, read: nutrition)
+        // Nach dem Vorschlag des Assistenten zu fragen, verrät nicht einmal, dass es ihn gibt.
+        let probes = [plan.id, routine.id, UUID()].map { give(phone, "undo_change", ["change_id": .string($0.uuidString.lowercased())], read: training) }
+        await phone.inbox.run(); await phone.engine.run()
+        #expect(phone.app.state(asked) == .waiting && phone.app.state(entered) == .applied && phone.app.state(plan.id) == .waiting && phone.app.state(routine.id) == .undone)
+        #expect(phone.app.changes.first { $0.id == asked }?.note?.hasPrefix("Du hast hier etwas zurückgenommen.") == true)
+        let answers = probes.map { id in phone.server.reports.filter { $0.id == id.uuidString.lowercased() }.map { "\($0.state) \($0.reason ?? "")" } }
+        #expect(answers[0].count == 1 && Set(answers).count == 1, "\(answers)")
+
+        #expect(phone.app.world.own.talks == talks)
+        #expect(!phone.server.calls.contains { $0.path.contains(word) || $0.content?.string.contains(word) == true })
+        #expect(!String(decoding: phone.saved ?? Data(), as: UTF8.self).contains(word) && phone.saved != nil)
+        let cards = try phone.app.changes.filter { $0.outside != nil }.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
+        #expect(cards.count == 2 && !cards.contains { $0.contains(word) })
+        for call in phone.server.calls where call.kind == .reportChange { #expect(Set((call.content?.fields ?? [:]).keys).isSubset(of: ["state", "reason"])) }
+    }
+
     /// Die Karte sagt nur, was sicher ist. Zeigt eine Zeile den Konflikt schon selbst, steht es dort.
     @Test func karteSagtNurSicheres() async throws {
         func note(_ phone: Phone, _ id: UUID) -> String? { phone.app.changes.first { $0.id == id && $0.state == .waiting }.map { $0.note ?? "" } }
