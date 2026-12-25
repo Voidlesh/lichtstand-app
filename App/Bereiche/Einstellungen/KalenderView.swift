@@ -109,25 +109,7 @@ struct KalenderView: View {
             if zugang.state == .unknown {
                 Hinweiszeile(text: "Der Stand lässt sich gerade nicht lesen. Entsperre dein iPhone und öffne die Seite noch einmal.")
             } else {
-                Toggle(isOn: Binding(get: { isOn }, set: { $0 ? begin() : end() })) { FarbLabel("Geplante Trainings eintragen", "calendar.badge.plus", Theme.strength) }
-                    .disabled(isWorking)
-                    .confirmationDialog("Nicht mehr eintragen?", isPresented: $asksToEnd, titleVisibility: .visible) {
-                        Button("Kalender „Lichtstand“ löschen", role: .destructive) { zugang.turnOff(deletes: true) }
-                        Button("Kalender behalten") { zugang.turnOff(deletes: false) }
-                        Button("Abbrechen", role: .cancel) { asksToEnd = false }
-                    } message: { Text("Beim Löschen gilt: \(zugang.contents?.text ?? "")") }
-                    .confirmationDialog("Einen zweiten Kalender anlegen?", isPresented: $asksAboutNamesake, titleVisibility: .visible) {
-                        Button("Trotzdem anlegen") { zugang.turnOn() }
-                        Button("Abbrechen", role: .cancel) { asksAboutNamesake = false }
-                    } message: {
-                        Text("Es gibt schon einen Kalender „Lichtstand“, den diese App auf diesem iPhone nicht kennt, zum Beispiel von einem anderen iPhone. Lichtstand lässt ihn, wie er ist. Deine Trainings stehen dann in beiden.")
-                    }
-                    .confirmationDialog("Neuen Kalender anlegen?", isPresented: $asksToReplace, titleVisibility: .visible) {
-                        Button("Trotzdem anlegen") { zugang.turnOn() }
-                        Button("Abbrechen", role: .cancel) { asksToReplace = false }
-                    } message: {
-                        Text("Vielleicht sind nur die iCloud-Kalender auf diesem iPhone ausgeschaltet. Dann kommt der alte Kalender zurück, sobald du sie wieder einschaltest. Legst du jetzt einen neuen an, kennt Lichtstand den alten nicht mehr: Er bliebe daneben stehen, und du könntest ihn nur in der Kalender-App löschen.")
-                    }
+                entering
                 status
             }
             if let problem = zugang.problem { Hinweiszeile(text: problem) }
@@ -135,6 +117,28 @@ struct KalenderView: View {
             Text.ganz("Lichtstand legt dafür einen eigenen Kalender „Lichtstand“ an. Dort stehen Tag, Titel und Dauer der Einheiten aus deinem laufenden Plan, sonst keine Werte. Mit iCloud erscheint er auch auf deinen anderen Geräten und bei allen, mit denen du ihn teilst.\n\nÄnderst du den Plan, ändert sich der Kalender mit. Umgekehrt nicht: Was du im Kalender an einem Training änderst, überschreibt Lichtstand.")
         }
         .listRowBackground(Theme.card)
+    }
+
+    private var entering: some View {
+        Toggle(isOn: Binding(get: { isOn }, set: { $0 ? begin() : end() })) { FarbLabel("Geplante Trainings eintragen", "calendar.badge.plus", Theme.strength) }
+            .disabled(isWorking)
+            .confirmationDialog("Nicht mehr eintragen?", isPresented: $asksToEnd, titleVisibility: .visible) {
+                Button("Kalender „Lichtstand“ löschen", role: .destructive) { zugang.turnOff(deletes: true) }
+                Button("Kalender behalten") { zugang.turnOff(deletes: false) }
+                Button("Abbrechen", role: .cancel) { asksToEnd = false }
+            } message: { Text("Beim Löschen gilt: \(zugang.contents?.text ?? "")") }
+            .confirmationDialog("Einen zweiten Kalender anlegen?", isPresented: $asksAboutNamesake, titleVisibility: .visible) {
+                Button("Trotzdem anlegen") { zugang.turnOn() }
+                Button("Abbrechen", role: .cancel) { asksAboutNamesake = false }
+            } message: {
+                Text("Es gibt schon einen Kalender „Lichtstand“, den diese App auf diesem iPhone nicht kennt, zum Beispiel von einem anderen iPhone. Lichtstand lässt ihn, wie er ist. Deine Trainings stehen dann in beiden.")
+            }
+            .confirmationDialog("Neuen Kalender anlegen?", isPresented: $asksToReplace, titleVisibility: .visible) {
+                Button("Trotzdem anlegen") { zugang.turnOn() }
+                Button("Abbrechen", role: .cancel) { asksToReplace = false }
+            } message: {
+                Text("Vielleicht sind nur die iCloud-Kalender auf diesem iPhone ausgeschaltet. Dann kommt der alte Kalender zurück, sobald du sie wieder einschaltest. Legst du jetzt einen neuen an, kennt Lichtstand den alten nicht mehr: Er bliebe daneben stehen, und du könntest ihn nur in der Kalender-App löschen.")
+            }
     }
 
     @ViewBuilder private var status: some View {
