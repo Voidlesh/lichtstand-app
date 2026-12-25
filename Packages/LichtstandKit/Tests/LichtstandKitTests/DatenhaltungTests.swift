@@ -17,11 +17,13 @@ import Testing
     @Test func startAmVorabend() {
         let morning = lastDay.adding(1)
         var days = ShownDays(today: lastDay)
-        #expect(!days.move(to: lastDay))
-        #expect(days.move(to: morning) && days.today == morning && days.selected == morning)
-        #expect(!days.move(to: morning))
+        // `#expect` nimmt keinen Aufruf, der etwas ändert.
+        let same = days.move(to: lastDay), moved = days.move(to: morning)
+        #expect(!same && moved && days.today == morning && days.selected == morning)
+        let again = days.move(to: morning)
         days.selected = lastDay.adding(-3)
-        #expect(days.move(to: lastDay.adding(2)) && days.today == lastDay.adding(2) && days.selected == lastDay.adding(-3))
+        let later = days.move(to: lastDay.adding(2))
+        #expect(!again && later && days.today == lastDay.adding(2) && days.selected == lastDay.adding(-3))
     }
 
     /// Die App sieht kurz nach Mitternacht selbst nach, auch an den Tagen mit Zeitumstellung.
