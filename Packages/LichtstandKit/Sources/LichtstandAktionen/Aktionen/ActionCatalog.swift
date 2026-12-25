@@ -52,10 +52,10 @@ public enum ActionCatalog {
     private static let minutes = ActionSchema.integer(min: 1, max: 600)
     private static let weekNumber = ActionSchema.integer(min: 1, max: PlanLimits.weeks)
     private static let period: ActionSchema = .object([
-        Field("from", .date, note: "erster Tag, JJJJ-MM-TT"), Field("to", .date, note: "letzter Tag, JJJJ-MM-TT, höchstens 92 Tage"),
+        Field("from", .date, note: "erster Tag, JJJJ-MM-TT"), Field("to", .date, note: "letzter Tag, JJJJ-MM-TT, höchstens \(ActionLimits.longestPeriod) Tage"),
     ])
     private static let moment = [
-        Field("date", .date, isRequired: false, note: "JJJJ-MM-TT, ohne Angabe heute, höchstens 30 Tage zurück"),
+        Field("date", .date, isRequired: false, note: "JJJJ-MM-TT, ohne Angabe heute, höchstens \(ActionLimits.oldestDays) Tage zurück"),
         Field("time", .time, isRequired: false, note: "HH:MM in Ortszeit, ohne Angabe jetzt"),
     ]
     private static let nothing = ActionSchema.object([])
@@ -134,20 +134,20 @@ public enum ActionCatalog {
 
     private static let writing: [ActionSpec] = [
         write("log_drink", "Getränk eintragen", .area(.nutrition), .none,
-              .object([Field("kind", .choice(["water", "caffeine"])), Field("amount", .number(min: 1, max: 3000), note: "Wasser 10 bis 3000 ml, Koffein 1 bis 600 mg")] + moment),
+              .object([Field("kind", .choice(["water", "caffeine"])), Field("amount", ActionLimits.anyDrink, note: "Wasser \(Format.range(ActionLimits.water)) ml, Koffein \(Format.range(ActionLimits.caffeine)) mg")] + moment),
               "Trägt Wasser in ml oder Koffein in mg ein. Nur benutzen, wenn die Person etwas eintragen möchte."),
         write("log_meal", "Mahlzeit eintragen", .area(.nutrition), .always,
               .object([Field("items", .list(food, min: 1, max: EstimateCheck.maximumItems)), Field("slot", .choice(MealSlot.allCases.map(\.rawValue)))] + moment),
               "Schlägt eine Mahlzeit mit ihren Lebensmitteln vor. Die Person bestätigt sie, vorher ist nichts eingetragen."),
         write("set_journal_entry", "Journal-Eintrag setzen", .area(.journal), .none,
               .object([
-                Field("tag_id", .id(.tag), note: "Kennung aus get_journal"), Field("date", .date, note: "JJJJ-MM-TT, höchstens 30 Tage zurück"),
-                Field("value", .nullable(.number(min: 0, max: 10_000)), note: "yes_no: 1 oder 0, scale: 1 bis 5, amount: Menge, null leert den Eintrag"),
+                Field("tag_id", .id(.tag), note: "Kennung aus get_journal"), Field("date", .date, note: "JJJJ-MM-TT, höchstens \(ActionLimits.oldestDays) Tage zurück"),
+                Field("value", .nullable(ActionLimits.value(.amount(unit: "", step: 1))), note: "\(ActionLimits.valueNote), null leert den Eintrag"),
               ]),
               "Beantwortet einen Journal-Eintrag für einen Tag oder leert ihn."),
         write("log_workout", "Training nachtragen", .area(.training), .none,
               .object([
-                Field("kind", kinds), Field("date", .date), Field("time", .time, note: "Beginn, HH:MM"), Field("minutes", minutes),
+                Field("kind", kinds), Field("date", .date, note: "JJJJ-MM-TT, höchstens \(ActionLimits.oldestDays) Tage zurück"), Field("time", .time, note: "Beginn, HH:MM"), Field("minutes", minutes),
                 Field("effort", .number(min: 1, max: 10), isRequired: false, note: "gefühlte Anstrengung. Ohne sie zählt das Training nicht zur Belastung"),
               ]),
               "Trägt ein Training nach, das keine Uhr aufgezeichnet hat."),
@@ -159,14 +159,14 @@ public enum ActionCatalog {
               "Legt eine Routine fürs Krafttraining an. Mit id ändert sie eine vorhandene, das bestätigt die Person."),
         write("create_plan", "Trainingsplan anlegen", .area(.training), .always,
               .object([
-                Field("name", name), Field("goal", .text(max: 200), isRequired: false), Field("start", .date, note: "ein Montag"),
+                Field("name", name), Field("goal", .text(max: 200), isRequired: false), Field("start", .date, note: "ein Montag, höchstens \(PlanLimits.daysAhead) Tage voraus"),
                 Field("active", .boolean, isRequired: false, note: "true startet den Plan gleich, der laufende pausiert dann. Sonst bleibt er ein Entwurf"),
                 Field("weeks", .list(.object([
                     Field("repeat", .list(weekNumber, min: 1, max: PlanLimits.weeks), isRequired: false, note: "Nummern weiterer Wochen mit denselben Einheiten"),
                     Field("units", .list(.object(planUnit), min: 0, max: PlanLimits.unitsPerWeek)),
                 ]), min: 1, max: PlanLimits.weeks), note: "Jeder Eintrag belegt die nächste freie Woche und dazu alle Wochen in repeat. Gleiche Wochen immer mit repeat zusammenfassen"),
               ]),
-              "Schlägt einen neuen Trainingsplan über 1 bis 16 Wochen vor. Die Person bestätigt ihn, vorher ist nichts angelegt."),
+              "Schlägt einen neuen Trainingsplan über 1 bis \(PlanLimits.weeks) Wochen vor. Die Person bestätigt ihn, vorher ist nichts angelegt."),
         write("change_plan", "Trainingsplan ändern", .area(.training), .always,
               .object([Field("plan_id", id), Field("edits", .list(planEdits, min: 1, max: PlanLimits.unitsPerCall), note: "wird der Reihe nach angewendet, ganz oder gar nicht")]),
               "Schlägt Änderungen an einem Plan vor: Einheiten verschieben, ändern, ergänzen, entfernen, Wochen anhängen oder entfernen. Erledigte Einheiten und vergangene Wochen bleiben, wie sie sind. Vorher get_plans lesen."),
@@ -175,10 +175,45 @@ public enum ActionCatalog {
               "Schlägt vor, einen Plan zu starten, zu pausieren oder zu beenden. Startet einer, pausiert der laufende."),
         write("undo_change", "Änderung zurücknehmen", .originalChange, .byChange,
               .object([Field("change_id", id)]),
-              "Nimmt eine eigene Änderung der letzten 30 Tage zurück. Getränk, Journal, Training und eine neu angelegte Routine gehen sofort. Bei Mahlzeiten, Plänen und geänderten Routinen bestätigt die Person, ebenso, wenn sie danach selbst etwas daran geändert hat."),
+              "Nimmt eine eigene Änderung der letzten \(ChangeRecord.undoDays) Tage zurück. Getränk, Journal, Training und eine neu angelegte Routine gehen sofort. Bei Mahlzeiten, Plänen und geänderten Routinen bestätigt die Person, ebenso, wenn sie danach selbst etwas daran geändert hat."),
     ]
 }
 
 enum PlanLimits {
-    static let weeks = 16, unitsPerWeek = 14, unitsPerCall = 40, characters = 6000
+    static let weeks = 16, unitsPerWeek = 14, unitsPerCall = 40, characters = 6000, daysAhead = 366
+}
+
+/// Grenzen für Einträge. Schema, Vertrag und Ausführung lesen sie nur hier.
+public enum ActionLimits {
+    static let oldestDays = 30
+    public static let longestPeriod = 92
+    static let water: ClosedRange<Double> = 10...3000, caffeine: ClosedRange<Double> = 1...600
+    static let scale: ClosedRange<Double> = 1...5, amount: ClosedRange<Double> = 0...10_000
+
+    /// Das Schema für das Modell kennt keine Grenzen je Getränk, die stehen in `variants`.
+    static let anyDrink = ActionSchema.number(min: min(water.lowerBound, caffeine.lowerBound), max: max(water.upperBound, caffeine.upperBound))
+    static let valueNote = "yes_no: 1 oder 0, scale: \(Format.range(scale)), amount: Menge"
+
+    /// Was ein Journal-Eintrag als Wert annimmt.
+    static func value(_ input: JournalTag.Input) -> ActionSchema {
+        switch input {
+        case .yesNo: .integer(min: 0, max: 1)
+        case .scale: .integer(min: Int(scale.lowerBound), max: Int(scale.upperBound))
+        case .amount: .number(min: amount.lowerBound, max: amount.upperBound)
+        }
+    }
+    /// Ein Aufruf muss zu einer dieser Formen passen, wenn ein Feld die Grenzen eines anderen bestimmt. Ein Modell bekommt nur das
+    /// flache Schema, weil die Schnittstelle oben keine Auswahl erlaubt.
+    static func variants(_ spec: ActionSpec) -> [ActionSchema] {
+        guard spec.id == "log_drink" else { return [] }
+        return [("water", water), ("caffeine", caffeine)].map { kind, range in
+            .object(spec.schema.fields.map { field in
+                switch field.name {
+                case "kind": .init(field.name, .choice([kind]))
+                case "amount": .init(field.name, .number(min: range.lowerBound, max: range.upperBound))
+                default: field
+                }
+            })
+        }
+    }
 }

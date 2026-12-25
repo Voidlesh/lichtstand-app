@@ -14,27 +14,78 @@ enum Format {
         let factor = pow(10.0, Double(digits))
         return (value * factor).rounded() / factor
     }
+    /// „10 bis 3000“
+    static func range(_ range: ClosedRange<Double>) -> String { "\(number(range.lowerBound)) bis \(number(range.upperBound))" }
+    static func duration(_ minutes: Double) -> String {
+        let m = Int(max(0, minutes.isFinite ? minutes : 0).rounded())
+        return m < 60 ? "\(m) Min." : m % 60 == 0 ? "\(m / 60) Std." : "\(m / 60) Std. \(m % 60) Min."
+    }
     static let weekdays = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
     static func weekday(_ number: Int) -> String { weekdays.indices.contains(number - 1) ? weekdays[number - 1] : "Tag \(number)" }
-    /// „heute“, „gestern“ oder „am 12.6.“
-    static func day(_ day: DayKey, today: DayKey) -> String {
-        switch today.number - day.number {
-        case 0: "heute"
-        case 1: "gestern"
-        default: "am \(day.day).\(day.month)."
-        }
-    }
-    /// Text aus Einträgen für die Ausgabe: höchstens `max` Codepunkte, ohne Steuerzeichen und ohne halbe Bildzeichen.
+    /// Text aus Einträgen für die Ausgabe: höchstens `max` Codepunkte, ohne Steuerzeichen, Verstecktes und halbe Bildzeichen.
     static func outgoing(_ text: String, max: Int = 80) -> String? {
-        let clean = String(String.UnicodeScalarView(text.unicodeScalars.map { ActionSchema.isControl($0) ? " " : $0 }))
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let clean = HiddenText.blanked(text).trimmingCharacters(in: .whitespacesAndNewlines)
         var short = "", count = 0
         for character in clean {
             count += character.unicodeScalars.count
             if count > max { break }
             short.append(character)
         }
-        return short.isEmpty ? nil : short
+        return HiddenText.hasVisible(short) && !HiddenText.isIn(short) ? short : nil
+    }
+}
+
+/// Zeichen, die man nicht sieht. Der Server prüft wörtlich dieselbe Regel (07, Abschnitt 9): Zeilenumbrüche, Steuer- und
+/// Formatzeichen und alle Variantenzeichen sind gesperrt, weil sich darin Text verstecken lässt. Erlaubt ist U+FE0F nur, wo es ein
+/// Bildzeichen ausmacht, und U+200D, das Bildzeichen und manche Schriften verbindet.
+enum HiddenText {
+    static func isIn(_ text: String) -> Bool { !positions(Array(text.unicodeScalars)).isEmpty }
+
+    /// Mindestens ein Zeichen, das man sieht. U+2800 ist ein leeres Muster der Blindenschrift.
+    static func hasVisible(_ text: String) -> Bool {
+        text.unicodeScalars.contains { scalar in
+            let about = scalar.properties
+            switch about.generalCategory {
+            case .nonspacingMark, .spacingMark, .enclosingMark, .control: return false
+            default: return !about.isWhitespace && !about.isDefaultIgnorableCodePoint && scalar != "\u{2800}"
+            }
+        }
+    }
+
+    /// Verstecktes wird zum Leerzeichen.
+    static func blanked(_ text: String) -> String {
+        var scalars = Array(text.unicodeScalars)
+        for position in positions(scalars) { scalars[position] = " " }
+        return String(String.UnicodeScalarView(scalars))
+    }
+
+    private static func positions(_ scalars: [Unicode.Scalar]) -> [Int] {
+        // Fast alle Texte: nur sichtbare lateinische Zeichen.
+        guard scalars.contains(where: { $0.value < 0x20 || $0.value > 0x17E || (0x7F...0xAD).contains($0.value) }) else { return [] }
+        let keys = Array(scalars.enumerated())
+        var rest: [(offset: Int, element: Unicode.Scalar)] = [], index = 0
+        // Tasten wie 1️⃣: Ziffer, U+FE0F, U+20E3.
+        while index < keys.count {
+            if index + 2 < keys.count, isKey(keys[index].element), keys[index + 1].element == "\u{FE0F}", keys[index + 2].element == "\u{20E3}" { index += 3; continue }
+            rest.append(keys[index]); index += 1
+        }
+        var found: [Int] = []
+        index = 0
+        while index < rest.count {
+            let scalar = rest[index].element
+            if isForbidden(scalar) { found.append(rest[index].offset) }
+            let isPicture = !isKey(scalar) && scalar.properties.isEmoji
+            index += isPicture && index + 1 < rest.count && rest[index + 1].element == "\u{FE0F}" ? 2 : 1
+        }
+        return found
+    }
+    private static func isKey(_ scalar: Unicode.Scalar) -> Bool { ("0"..."9").contains(scalar) || scalar == "#" || scalar == "*" }
+    private static func isForbidden(_ scalar: Unicode.Scalar) -> Bool {
+        if scalar == "\u{200D}" { return false }
+        switch scalar.properties.generalCategory {
+        case .control, .format, .surrogate, .lineSeparator, .paragraphSeparator: return true
+        default: return scalar.properties.isVariationSelector
+        }
     }
 }
 

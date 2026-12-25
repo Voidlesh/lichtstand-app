@@ -38,13 +38,16 @@ struct TagebuchZeile: View {
 /// Blatt für eine Skala von 1 bis 5. Ein Tipp übernimmt und schließt, erneutes Tippen auf die Auswahl löscht die Antwort.
 struct TagebuchSkalaBlatt: View {
     @Environment(\.dismiss) private var dismiss
-    let name: String, selected: Int?, isMood: Bool
+    let name: String, day: DayKey, selected: Int?, isMood: Bool
     let pick: (Int?) -> Void
 
     var body: some View {
         TagebuchBlatt(title: name) {
-            Text(isMood ? "Wie geht es dir?" : "Wie viel war es?").font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
-                .multilineTextAlignment(.center).padding(.top, Theme.Space.l)
+            VStack(spacing: Theme.Space.xs) {
+                Text(isMood ? "Wie geht es dir?" : "Wie viel war es?").font(.title3.weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
+                TagebuchTagHinweis(day: day)
+            }
+            .padding(.top, Theme.Space.l)
             TagebuchSkalaWahl(name: name, selected: selected, isMood: isMood) { picked in
                 pick(picked)
                 dismiss()
@@ -136,6 +139,7 @@ struct TagebuchMengeSheet: View {
     var body: some View {
         TagebuchBlatt(title: tag.name) {
             Text(TagebuchEmoji.of(tag)).font(.system(size: 44)).padding(.top, Theme.Space.s).accessibilityHidden(true)
+            TagebuchTagHinweis(day: day)
             TagebuchMengenwahl(unit: unit, range: 0...100_000, step: step, value: $amount)
             Text("0 zählt als Tag ohne „\(tag.name)“.").font(.footnote).foregroundStyle(Theme.textFaint).multilineTextAlignment(.center)
         } actions: {

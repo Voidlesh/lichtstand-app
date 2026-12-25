@@ -18,8 +18,6 @@ public struct ActionOutcome: Sendable {
 
 /// Rechnet aus einem Aufruf aus, was sich ändern würde. Reine Funktion.
 public enum ActionEngine {
-    public static let oldestDays = 30
-
     /// `skipping`: in der Vorschau abgewählte Zeilen von `change_plan`.
     public static func plan(_ id: String, _ arguments: JSONValue, channel: ActionSpec.Channel, skipping: Set<Int> = [], in context: EditContext) -> Result<ActionOutcome, ActionFailure> {
         do {
@@ -70,7 +68,7 @@ public enum ActionEngine {
         guard let text = arguments["date"]?.text else { return context.today }
         guard let day = DayKey(isoText: text) else { throw ActionFailure.invalid(.init("Feld date: erwartet ein Datum als JJJJ-MM-TT.", user: "Das ist kein gültiger Tag.")) }
         guard day <= context.today else { throw ActionFailure.invalid(.init("Feld date liegt in der Zukunft, heute ist \(context.today).", user: "Der Tag liegt in der Zukunft.")) }
-        guard context.today.number - day.number <= oldestDays else { throw ActionFailure.invalid(.init("Feld date liegt mehr als \(oldestDays) Tage zurück.", user: "Das ist mehr als \(oldestDays) Tage her.")) }
+        guard context.today.number - day.number <= ActionLimits.oldestDays else { throw ActionFailure.invalid(.init("Feld date liegt mehr als \(ActionLimits.oldestDays) Tage zurück.", user: "Das ist mehr als \(ActionLimits.oldestDays) Tage her.")) }
         return day
     }
     /// Ohne Uhrzeit jetzt, an einem früheren Tag mittags.
@@ -83,18 +81,17 @@ public enum ActionEngine {
         guard date <= context.now else { throw ActionFailure.invalid(.init("Feld time liegt in der Zukunft, es ist \(context.now.clock(context.calendar)) Uhr.", user: "Die Uhrzeit liegt in der Zukunft.")) }
         return date
     }
-    private static func when(_ date: Date, _ context: EditContext) -> String {
-        let day = DayKey(date, calendar: context.calendar)
-        return day == context.today ? "" : " " + Format.day(day, today: context.today)
-    }
+    private static func when(_ date: Date, _ context: EditContext) -> String { when(DayKey(date, calendar: context.calendar), context) }
+    /// „ am 12.6.“, am selben Tag nichts. Der Text bleibt im Verlauf stehen, „heute“ und „gestern“ wären dort bald falsch.
+    private static func when(_ day: DayKey, _ context: EditContext) -> String { day == context.today ? "" : " am \(day.day).\(day.month)." }
 
     // MARK: Einträge
 
     private static func checkAmount(_ arguments: JSONValue) throws {
         guard let kind = arguments["kind"]?.text, let amount = arguments["amount"]?.double,
-              let (range, what) = ["water": (10.0...3000, "ml Wasser"), "caffeine": (1.0...600, "mg Koffein")][kind] else { return }
+              let (range, what) = ["water": (ActionLimits.water, "ml Wasser"), "caffeine": (ActionLimits.caffeine, "mg Koffein")][kind] else { return }
         guard range.contains(amount) else {
-            throw ActionFailure.invalid(.both("Auf einmal gehen \(Format.number(range.lowerBound)) bis \(Format.number(range.upperBound)) \(what)."))
+            throw ActionFailure.invalid(.init("Auf einmal gehen \(Format.range(range)) \(what).", user: "Nicht eingetragen. Auf einmal gehen \(Format.range(range)) \(what)."))
         }
     }
 
@@ -114,35 +111,49 @@ public enum ActionEngine {
         }
         let foods = EstimateCheck.review(MealEstimate(isFood: true, items: items), own: context.ownFoods).items
         let slot = arguments["slot"]?.text.flatMap(MealSlot.init) ?? .snack, date = try moment(arguments, context)
-        let meals = foods.enumerated().map { index, item in
-            MealEntry(id: foods.count == 1 ? context.changeID : Stable.id(context.changeID, "meal-\(index)"), date: date, slot: slot, food: item.food, grams: item.grams)
-        }
+        return meals(foods.map { MealEntry(date: date, slot: slot, food: $0.food, grams: $0.grams) }, in: context)
+    }
+
+    /// Schreibt Tag und Uhrzeit einer Mahlzeit fest. Wer erst morgen zustimmt, trägt sie trotzdem für den Tag des Vorschlags ein.
+    static func dated(_ arguments: JSONValue, _ outcome: ActionOutcome, in context: EditContext) -> JSONValue {
+        guard case .meal(before: nil, after: let meal?) = outcome.edits.first, var fields = arguments.fields else { return arguments }
+        fields["date"] = .string(DayKey(meal.date, calendar: context.calendar).description)
+        fields["time"] = .string(meal.date.clock(context.calendar))
+        return .object(fields)
+    }
+
+    /// Die Lebensmittel einer Mahlzeit, wie sie vorgeschlagen oder vom Nutzer berichtigt sind.
+    static func meals(_ foods: [MealEntry], in context: EditContext) -> ActionOutcome {
+        var meals = foods
+        for i in meals.indices { meals[i].id = meals.count == 1 ? context.changeID : Stable.id(context.changeID, "meal-\(i)") }
         let kcal = meals.reduce(0.0) { $0 + $1.nutrients.kcal }.rounded(), names = meals.map(\.food.name)
         let list = names.prefix(3).joined(separator: ", ") + (names.count > 3 ? " und \(names.count - 3) mehr" : "")
-        return result("\(slot.name)\(when(date, context)): \(list), \(Format.number(kcal)) kcal", meals.map { .meal(before: nil, after: $0) }, confirm: true, ["kcal": .number(kcal)], in: context)
+        let title = meals.first.map { $0.slot.name + when($0.date, context) } ?? ""
+        return result("\(title): \(list), \(Format.number(kcal)) kcal", meals.map { .meal(before: nil, after: $0) }, confirm: true, ["kcal": .number(kcal)], in: context)
     }
 
     private static func journal(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {
         let id = arguments["tag_id"]?.text ?? "", day = try day(arguments, context)
         // Verborgene, nicht freigegebene und unbekannte Einträge klingen gleich, sonst verriete die Antwort den Unterschied.
         guard let tag = context.tags.first(where: { $0.id == id }) else { throw ActionFailure.notFound(.init("Einen freigegebenen Eintrag mit der Kennung \(id) gibt es nicht.", user: "Diesen Eintrag gibt es im Journal nicht.")) }
-        let before = context.data.journal.first { $0.day == day && $0.tagID == id }, on = Format.day(day, today: context.today)
+        let before = context.data.journal.first { $0.day == day && $0.tagID == id }, on = when(day, context)
         guard let value = arguments["value"]?.double else {
             guard before != nil else { throw ActionFailure.notFound(.both("„\(tag.name)“ ist für den Tag nicht beantwortet.")) }
-            return result("„\(tag.name)“ \(on) geleert", [.journal(day: day, tagID: id, before: before, after: nil)], in: context)
+            return result("„\(tag.name)“\(on) geleert", [.journal(day: day, tagID: id, before: before, after: nil)], in: context)
         }
         let text: String
         switch tag.input {
         case .yesNo:
             guard value == 0 || value == 1 else { throw ActionFailure.invalid(.init("Feld value: „\(tag.name)“ erwartet 1 für ja oder 0 für nein.", user: "Bei „\(tag.name)“ geht nur Ja oder Nein.")) }
-            text = value == 1 ? "ja" : "nein"
+            text = value == 1 ? "mit „Ja“" : "mit „Nein“"
         case .scale:
-            guard (1...5).contains(value), value.rounded() == value else { throw ActionFailure.invalid(.init("Feld value: „\(tag.name)“ erwartet eine ganze Zahl von 1 bis 5.", user: "Bei „\(tag.name)“ gehen nur ganze Zahlen von 1 bis 5.")) }
-            text = "\(Format.number(value)) von 5"
+            guard ActionLimits.scale.contains(value), value.rounded() == value else { throw ActionFailure.invalid(.init("Feld value: „\(tag.name)“ erwartet eine ganze Zahl von \(Format.range(ActionLimits.scale)).", user: "Bei „\(tag.name)“ gehen nur ganze Zahlen von \(Format.range(ActionLimits.scale)).")) }
+            text = "\(Format.number(value)) von \(Format.number(ActionLimits.scale.upperBound))"
         case .amount(let unit, _): text = "\(Format.number(value)) \(unit)"
         }
         let after = JournalEntry(day: day, tagID: id, value: value, updated: context.now)
-        return result("\(tag.name) \(on): \(text)", [.journal(day: day, tagID: id, before: before, after: after)], in: context)
+        // Ohne Doppelpunkt: „Stimmung: 4 von 5 eingetragen“ klänge, als wären vier von fünf Einträgen erledigt.
+        return result("\(tag.name) \(text)\(on) eingetragen", [.journal(day: day, tagID: id, before: before, after: after)], in: context)
     }
 
     private static func workout(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {

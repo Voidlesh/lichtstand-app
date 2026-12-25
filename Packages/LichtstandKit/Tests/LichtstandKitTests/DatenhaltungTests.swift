@@ -4,6 +4,50 @@ import Testing
 
 /// Eigene Daten und Beispieldaten: Was gespeichert, gezeigt und exportiert wird.
 @Suite struct DatenhaltungTests {
+    /// Die App bleibt über Mitternacht offen, oder sie wird Tage später wieder geöffnet.
+    @Test func tageswechsel() {
+        let evening = DayKey(at(lastDay, 23.99), calendar: berlin), morning = DayKey(at(lastDay, 24.01), calendar: berlin), chosen = lastDay.adding(-1)
+        #expect(evening == lastDay && morning == lastDay.adding(1))
+        #expect(evening.following(from: evening, to: morning) == morning)
+        #expect(evening.following(from: evening, to: lastDay.adding(3)) == lastDay.adding(3))
+        #expect(chosen.following(from: evening, to: morning) == chosen)
+    }
+
+    /// iOS startet die App am Vorabend im Hintergrund, geöffnet wird sie erst am Morgen: Schon der erste Blick muss den neuen Tag bringen.
+    @Test func startAmVorabend() {
+        let morning = lastDay.adding(1)
+        var days = ShownDays(today: lastDay)
+        // `#expect` nimmt keinen Aufruf, der etwas ändert.
+        let same = days.move(to: lastDay), moved = days.move(to: morning)
+        #expect(!same && moved && days.today == morning && days.selected == morning)
+        let again = days.move(to: morning)
+        days.selected = lastDay.adding(-3)
+        let later = days.move(to: lastDay.adding(2))
+        #expect(!again && later && days.today == lastDay.adding(2) && days.selected == lastDay.adding(-3))
+    }
+
+    /// Trainingsblatt um 23:50 Uhr geöffnet, am Morgen die Dauer geändert: Das Training bleibt am alten Tag.
+    @Test func trainingsblattUeberMitternacht() {
+        let opened = at(lastDay, 23.0 + 50.0 / 60), first = lastDay.trainingStart(minutes: 60, now: opened, keeping: opened, calendar: berlin)
+        #expect(first == opened.addingTimeInterval(-3600))
+        #expect(lastDay.trainingStart(minutes: 45, now: opened.addingTimeInterval(300), keeping: first, calendar: berlin) == opened.addingTimeInterval(300 - 2700))
+        #expect(lastDay.trainingStart(minutes: 45, now: at(lastDay.adding(1), 7), keeping: first, calendar: berlin) == first)
+    }
+
+    /// Die App sieht kurz nach Mitternacht selbst nach, auch an den Tagen mit Zeitumstellung.
+    @Test func naechsterBlickAufDenTag() {
+        for day in [lastDay, DayKey(year: 2026, month: 3, day: 29), DayKey(year: 2026, month: 10, day: 25), DayKey(year: 2026, month: 12, day: 31)] {
+            let midnight = day.adding(1, calendar: berlin).start(berlin)
+            for left in [0.5, 90, 1800] {
+                let now = midnight.addingTimeInterval(-left), wait = DayKey.nextCheck(after: now, calendar: berlin)
+                #expect(abs(wait - left - 1) < 0.01)
+                #expect(DayKey(now, calendar: berlin) == day && DayKey(now.addingTimeInterval(wait), calendar: berlin) == day.adding(1, calendar: berlin))
+            }
+            #expect(DayKey.nextCheck(after: midnight, calendar: berlin) == 3600)
+            #expect(DayKey.nextCheck(after: midnight.addingTimeInterval(-7200), calendar: berlin) == 3600)
+        }
+    }
+
     private let noon = at(lastDay, 12)
 
     private func meal(_ name: String) -> MealEntry { MealEntry(date: noon, slot: .lunch, food: Food(id: name, name: name, per100g: Nutrients(kcal: 100)), grams: 100) }

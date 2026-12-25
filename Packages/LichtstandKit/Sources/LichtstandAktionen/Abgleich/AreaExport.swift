@@ -70,7 +70,7 @@ public enum AreaExport {
         case .vitals: return common + "usual ist der persönliche übliche Bereich. Keine Diagnose daraus ableiten."
         case .training: return common + "Einheiten ändern nur mit id und revision. weekday 1 ist Montag. done heißt erledigt."
         case .nutrition: return common + "Ein Tag ohne kcal wurde nicht eingetragen, er heißt nicht gefastet. goals sind die Tagesziele."
-        case .journal: return common + "value: yes_no 1 oder 0, scale 1 bis 5, amount Menge. insights zeigen Unterschiede, keine Ursachen. not_shared zählt eigene, nicht freigegebene Einträge."
+        case .journal: return common + "value: yes_no 1 oder 0, scale \(Format.range(ActionLimits.scale)), amount Menge. insights zeigen Unterschiede, keine Ursachen. not_shared zählt eigene, nicht freigegebene Einträge."
         case .body: return common + "Eine Schätzung aus Alltag, Schlaf und Fitness, keine Untersuchung. years negativ macht jünger."
         }
     }

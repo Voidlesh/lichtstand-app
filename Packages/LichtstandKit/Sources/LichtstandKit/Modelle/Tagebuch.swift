@@ -29,15 +29,22 @@ public struct JournalEntry: Codable, Sendable, Identifiable, Hashable {
 }
 
 public struct Nutrients: Codable, Sendable, Hashable {
+    /// Nebenwerte, die bei Lebensmitteln oft nicht angegeben sind.
+    public enum Extra: String, Codable, Sendable, CaseIterable { case fiber, sugar, saturatedFat, salt }
+
     public var kcal = 0.0, protein = 0.0, carbs = 0.0, fat = 0.0, fiber = 0.0, sugar = 0.0, saturatedFat = 0.0, salt = 0.0
-    public init(kcal: Double = 0, protein: Double = 0, carbs: Double = 0, fat: Double = 0, fiber: Double = 0, sugar: Double = 0, saturatedFat: Double = 0, salt: Double = 0) {
+    /// Was hier oder bei mindestens einem Bestandteil der Summe fehlt, sortiert. `nil` bei älteren Einträgen: Dort heißt 0 „nicht angegeben“.
+    public var gaps: [Extra]?
+    public init(kcal: Double = 0, protein: Double = 0, carbs: Double = 0, fat: Double = 0, fiber: Double = 0, sugar: Double = 0, saturatedFat: Double = 0, salt: Double = 0, gaps: [Extra]? = nil) {
+        self.gaps = gaps
         self.kcal = kcal; self.protein = protein; self.carbs = carbs; self.fat = fat; self.fiber = fiber; self.sugar = sugar; self.saturatedFat = saturatedFat; self.salt = salt
     }
     public static func + (a: Self, b: Self) -> Self {
-        .init(kcal: a.kcal + b.kcal, protein: a.protein + b.protein, carbs: a.carbs + b.carbs, fat: a.fat + b.fat, fiber: a.fiber + b.fiber, sugar: a.sugar + b.sugar, saturatedFat: a.saturatedFat + b.saturatedFat, salt: a.salt + b.salt)
+        .init(kcal: a.kcal + b.kcal, protein: a.protein + b.protein, carbs: a.carbs + b.carbs, fat: a.fat + b.fat, fiber: a.fiber + b.fiber, sugar: a.sugar + b.sugar, saturatedFat: a.saturatedFat + b.saturatedFat, salt: a.salt + b.salt,
+              gaps: Extra.allCases.filter { a.lacks($0) || b.lacks($0) })
     }
     public static func * (a: Self, f: Double) -> Self {
-        .init(kcal: a.kcal * f, protein: a.protein * f, carbs: a.carbs * f, fat: a.fat * f, fiber: a.fiber * f, sugar: a.sugar * f, saturatedFat: a.saturatedFat * f, salt: a.salt * f)
+        .init(kcal: a.kcal * f, protein: a.protein * f, carbs: a.carbs * f, fat: a.fat * f, fiber: a.fiber * f, sugar: a.sugar * f, saturatedFat: a.saturatedFat * f, salt: a.salt * f, gaps: a.gaps)
     }
 }
 

@@ -112,7 +112,8 @@ struct EssenEigenesView: View {
     private var values: Nutrients? {
         guard let energy, let protein = grams(protein), let carbs = grams(carbs), let fat = grams(fat), let fiber = grams(fiber),
               let sugar = grams(sugar), let saturated = grams(saturated), let salt = grams(salt) else { return nil }
-        return Nutrients(kcal: energy, protein: protein, carbs: carbs, fat: fat, fiber: fiber, sugar: sugar, saturatedFat: saturated, salt: salt)
+        let gaps = [(Nutrients.Extra.fiber, self.fiber), (.sugar, self.sugar), (.saturatedFat, self.saturated), (.salt, self.salt)].filter { $0.1.trimmingCharacters(in: .whitespaces).isEmpty }.map(\.0)
+        return Nutrients(kcal: energy, protein: protein, carbs: carbs, fat: fat, fiber: fiber, sugar: sugar, saturatedFat: saturated, salt: salt, gaps: gaps)
     }
 
     /// Portionsgewicht: `.some(nil)` ohne Angabe, `nil` bei einer ungültigen.
@@ -168,7 +169,7 @@ struct EssenEigenesView: View {
         dismiss()
     }
 
-    /// Leer heißt nicht angegeben und wird wie überall als 0 gespeichert.
+    /// Leer zählt hier als 0, bei den Nebenwerten steht es zusätzlich in `gaps`.
     private func grams(_ text: String) -> Double? {
         if text.trimmingCharacters(in: .whitespaces).isEmpty { return 0 }
         return TagebuchZahl.parse(text).flatMap { $0 <= 100 ? $0 : nil }

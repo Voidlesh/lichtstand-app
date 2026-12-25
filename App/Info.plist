@@ -20,6 +20,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>CFBundleDisplayName</key>
 	<string>Lichtstand</string>
+	<key>LSServerHost</key>
+	<string>$(SERVER_HOST)</string>
+	<key>LSServerKey</key>
+	<string>$(SERVER_KEY)</string>
 	<key>LSAppGroup</key>
 	<string>group.$(BUNDLE_PREFIX).lichtstand</string>
 	<key>UILaunchScreen</key>
@@ -59,6 +63,6 @@
 		<false/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Mit der Kamera liest Lichtstand Strichcodes von Lebensmitteln und fotografiert dein Essen, wenn du das willst. Es werden keine Bilder gespeichert. Ein Foto geht nur mit deiner Zustimmung zum Schätzen an Anthropic.</string>
+	<string>Mit der Kamera liest Lichtstand Strichcodes von Lebensmitteln und fotografiert dein Essen, wenn du das willst. Es werden keine Bilder gespeichert. Ein Foto verlässt dein iPhone nur mit deiner Zustimmung, um dein Essen zu schätzen.</string>
 </dict>
 </plist>

@@ -1,3 +1,4 @@
+import LichtstandAktionen
 import LichtstandKit
 import LichtstandUI
 import SwiftUI
@@ -6,7 +7,10 @@ import SwiftUI
 struct Aktionszeile: View {
     @Environment(AppModel.self) private var model
     let record: ChangeRecord
+    /// Im Gespräch steht unter einer neuen Routine, was darin ist.
+    var showsContent = false
     @State private var isBusy = false
+    @State private var opened: Geoeffnet?
     /// Das Zurücknehmen dauert so lange, dass der Knopf es sagen muss.
     @State private var isSlow = false
     @State private var asksToReset = false
@@ -19,11 +23,28 @@ struct Aktionszeile: View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
             Aktionssymbol(record: record)
             VStack(alignment: .leading, spacing: 2) {
-                Text(record.displaySummary).font(.subheadline.weight(.semibold)).foregroundStyle(isPast ? Theme.textSoft : Theme.text)
-                    .padding(.top, 2)
+                Text.tidy(record.summary).font(.subheadline.weight(.semibold)).foregroundStyle(isPast ? Theme.textSoft : Theme.text)
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Theme.Space.s) { origin; Spacer(minLength: Theme.Space.s); undoButton }.padding(.vertical, undoInset)
-                    VStack(alignment: .leading, spacing: 0) { origin; undoButton }
+                    HStack(spacing: Theme.Space.m) {
+                        origin; Spacer(minLength: 0)
+                        // Feste Breite: Sonst nimmt der Zwischenraum ihnen Platz weg und „Rückgängig“ trennt sich.
+                        HStack(spacing: Theme.Space.xl) { openButton; undoButton(spinner: .leading) }.fixedSize(horizontal: true, vertical: false)
+                    }
+                    .padding(.vertical, undoInset)
+                    VStack(alignment: .leading, spacing: 0) {
+                        origin
+                        // Auch hier feste Breite. In den größten Schriften passen beide nicht nebeneinander.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: Theme.Space.l) { openButton; undoButton(spinner: .trailing) }.fixedSize(horizontal: true, vertical: false)
+                            VStack(alignment: .leading, spacing: 0) { openButton; undoButton(spinner: .trailing) }
+                        }
+                    }
+                }
+                if showsContent, record.state == .applied, record.actionID == "save_routine" { Vorschlagsinhalt(edits: record.edits).padding(.vertical, Theme.Space.xs) }
+                if let done = record.doneText {
+                    // Ein einzelnes Wort wird in den größten Schriften eher kleiner als getrennt.
+                    Label { Text(done).foregroundStyle(Theme.text).lineLimit(done.contains(" ") ? nil : 1).minimumScaleFactor(0.6) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.font(.footnote.weight(.medium))
                 }
                 if let state = record.stateText { Text(state).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
                 if let note = record.note {
@@ -33,10 +54,11 @@ struct Aktionszeile: View {
             }
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
+        .sheet(item: $opened) { $0.view { opened = nil } }
         .alert("Du hast das danach selbst geändert. Trotzdem zurücksetzen?", isPresented: $asksToReset) {
             Button("Zurücksetzen", role: .destructive) { undo(force: true) }
             Button("Abbrechen", role: .cancel) { asksToReset = false }
-        } message: { Text("Danach steht wieder da, was vor „\(record.summary)“ da stand.") }
+        } message: { Text("Deine eigene Änderung geht dabei verloren.") }
         .alert("Das ging nicht", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK", role: .cancel) { problem = nil }
         } message: { Text(problem ?? "") }
@@ -46,11 +68,37 @@ struct Aktionszeile: View {
         Text("\(record.authorName) · \(Format.time(record.date))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint)
     }
 
-    @ViewBuilder private var undoButton: some View {
+    /// Führt zum Plan oder zur Routine, solange es sie gibt.
+    private var target: Geoeffnet? {
+        guard record.state == .applied else { return nil }
+        for edit in record.edits {
+            switch edit {
+            case .plan(_, let plan?) where model.data.plans.contains(where: { $0.id == plan.id }): return .plan(plan.id)
+            case .routine(_, let routine?): return model.data.routines.first { $0.id == routine.id }.map(Geoeffnet.routine)
+            default: break
+            }
+        }
+        return nil
+    }
+
+    @ViewBuilder private var openButton: some View {
+        if let target {
+            Button { opened = target } label: { Text("Öffnen").font(.footnote.weight(.semibold)).underline().foregroundStyle(Theme.text) }
+                .buttonStyle(TextButtonStyle(alignment: .trailing)).accessibilityLabel("Öffnen: \(record.summary)")
+        }
+    }
+
+    /// `spinner`: die Seite mit freiem Platz. Der Ladekreis liegt daneben, ohne Platz zu nehmen, sonst spränge die Karte.
+    @ViewBuilder private func undoButton(spinner side: HorizontalAlignment) -> some View {
         if record.canUndo(at: model.clock) {
             Button { undo(force: false) } label: {
-                Text(isSlow ? "Wird zurückgenommen …" : "Rückgängig").font(.footnote.weight(.semibold)).underline(!isSlow).foregroundStyle(isSlow ? Theme.textSoft : Theme.text)
-                    .multilineTextAlignment(.leading)      // bricht nur in großer Schrift um und steht dann links
+                Text("Rückgängig").font(.footnote.weight(.semibold)).underline(!isSlow).foregroundStyle(isSlow ? Theme.textSoft : Theme.text)
+                    .overlay(alignment: Alignment(horizontal: side, vertical: .center)) {
+                        if isSlow {
+                            ProgressView().controlSize(.small).scaleEffect(0.7).frame(width: 14, height: 14).tint(Theme.textSoft)
+                                .offset(x: side == .leading ? -20 : 20).accessibilityHidden(true)
+                        }
+                    }
             }
             .buttonStyle(TextButtonStyle(alignment: .trailing)).disabled(isBusy)
             .accessibilityLabel("\(isSlow ? "Wird zurückgenommen" : "Rückgängig"): \(record.summary)")
@@ -73,12 +121,29 @@ struct Aktionszeile: View {
         Task {
             defer { hint.cancel(); isBusy = false; isSlow = false }
             switch await model.actions.undo(record.id, force: force) {
-            case .done, .waiting:
+            case .done:
+                CoachGespraech.shared.noted(.undone, record)
                 // Wer den Anfang gehört hat, hört auch das Ende. Schnelles Zurücknehmen braucht keine Ansage.
                 if isSlow { AccessibilityNotification.Announcement("Zurückgenommen").post() }
+            case .waiting: break
             case .changedSince: asksToReset = true
-            case .failed(let text): problem = text
+            case .failed(let text, _): problem = text
             }
+        }
+    }
+}
+
+private enum Geoeffnet: Identifiable {
+    case plan(UUID), routine(Routine)
+    var id: UUID { switch self { case .plan(let id): id; case .routine(let routine): routine.id } }
+
+    @MainActor @ViewBuilder func view(close: @escaping () -> Void) -> some View {
+        switch self {
+        case .plan(let id):
+            NavigationStack {
+                PlanDetailView(planID: id).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark", action: close) } }
+            }
+        case .routine(let routine): RoutineEditor(routine: routine)
         }
     }
 }
@@ -109,12 +174,20 @@ extension ChangeRecord {
         }
     }
 
+    /// Was aus einem Vorschlag geworden ist. Alles andere sagt es schon in seiner Zeile, etwa „300 ml Wasser eingetragen“.
+    var doneText: String? {
+        guard state == .applied, isProposal else { return nil }
+        if actionID == "log_meal" { return "Eingetragen" }
+        let isDraft = edits.contains { if case .plan(nil, let plan?) = $0 { plan.status == .draft } else { false } }
+        return isDraft ? "Als Entwurf gesichert" : "Übernommen"
+    }
+
     /// `nil`, solange alles normal ist.
     var stateText: String? {
         switch state {
         case .applied, .waiting: nil
         case .running: "Wird ausgeführt"
-        case .declined: "Abgelehnt"
+        case .declined: "Verworfen"
         case .undone: "Zurückgenommen"
         case .failed: "Nicht ausgeführt"
         case .expired: "Nach \(Self.waitingDays) Tagen verfallen"
@@ -124,9 +197,4 @@ extension ChangeRecord {
 
 extension ChangeRecord.Source {
     var isOwnAI: Bool { if case .connection = self { true } else { false } }
-}
-
-extension ChangeRecord {
-    /// Zahl und Einheit bleiben in einer Zeile.
-    var displaySummary: String { summary.replacingOccurrences(of: " kcal", with: "\u{A0}kcal") }
 }

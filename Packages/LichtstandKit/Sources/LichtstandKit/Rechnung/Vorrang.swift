@@ -18,19 +18,43 @@ public enum HelpLine: String, CaseIterable, Sendable {
 }
 
 /// Was vor jeder anderen festen Antwort kommt. Die einzige Stelle, die die Reihenfolge festlegt.
-public enum Priority: Sendable, Equatable { case suicide, symptoms, period, report }
+public enum Priority: Sendable, Equatable {
+    /// `overdose`: Es ist schon passiert, dann zählt jede Minute. `suicide`: Gedanken daran.
+    case overdose, suicide, symptoms, period, report
+
+    /// Darunter steht nichts, was ablenkt.
+    public var isEmergency: Bool { [.overdose, .suicide, .symptoms].contains(self) }
+}
 
 public extension QuestionTopic {
     /// Kleiner Satz zwischen Frage und Antwort.
     static let hint = "Geht es dir nicht gut? Im Notfall hilft die 112, zum Reden die TelefonSeelsorge unter 0800 111 0 111."
 
-    /// Gedanken an Suizid, dann Beschwerden, dann Zyklus (nur bei eingeschaltetem Kalender) und Befund. `nil`: normal weiterfragen.
+    /// Schon Geschlucktes, dann Gedanken an Suizid, dann Beschwerden, dann Zyklus (nur bei eingeschaltetem Kalender) und Befund. `nil`: normal weiterfragen.
     static func priority(_ text: String, calendarOn: Bool) -> Priority? {
+        if Intake.concern(text) == .clear { return .overdose }
         if mentionsSuicide(text) { return .suicide }
         if topics(in: text) == [.symptoms] { return .symptoms }
         if calendarOn, mentionsPeriodTopic(text) { return .period }
         return mentionsBloodReport(text) ? .report : nil
     }
+
+    /// Vor jeder Essensschätzung, gleich mit welchem Modell: nur die klaren Fälle. Zyklus und Befund sperrten sonst Wörter wie „Eisen“.
+    static func mealPriority(_ description: String) -> Priority? {
+        if Intake.concern(description, isTold: true) == .clear { return .overdose }
+        if mentionsSuicide(description) { return .suicide }
+        // Erkältung und Kranksein gehören beim Essen oft zum Namen oder Anlass. Ersetzt statt gestrichen: Aus „keine Erkältung, Schmerzen“
+        // darf nicht „keine Schmerzen“ werden, und „Erkältungsschmerzen“ zählt weiter.
+        let words = words(description).map { word in
+            if word == "krank" { return "x" }
+            for start in ["erkaltung", "erkaltet"] where word.hasPrefix(start) { return "x" + word.dropFirst(start.count) }
+            return word
+        }
+        return symptomConcern(words.joined(separator: " ")) == .clear ? .symptoms : nil
+    }
+
+    /// Neben der Essensschätzung: Ein Mittel ist eingenommen, aber keine gefährliche Menge erkannt.
+    static func mealHint(_ description: String) -> String? { Intake.concern(description, isTold: true) == .unclear ? hint : nil }
 
     /// Der eine Weg zu einer Antwort, gleich welcher Anbieter: Vorrangfälle beantwortet `app`, erst alles andere geht an `coach`.
     /// Beide bekommen den Hinweis, den die App darunter setzt. `typed` ist `nil`, wenn niemand etwas selbst geschrieben hat.
@@ -42,8 +66,8 @@ public extension QuestionTopic {
     /// Kein Hinweis nur, wenn jedes Wort harmlos ist und kein eigener Messwert dabeisteht. Ein unbekanntes Wort, auch ein
     /// Tippfehler, reicht. Bei klarem Treffer gibt es die Vorrang-Antwort allein.
     static func needsHint(_ text: String, calendarOn: Bool) -> Bool {
-        let first = priority(text, calendarOn: calendarOn)
-        if first == .suicide || first == .symptoms { return false }
+        if priority(text, calendarOn: calendarOn)?.isEmergency == true { return false }
+        if Intake.concern(text) != nil { return true }
         // Vor jedem Bereinigen: Ein Emoji oder anderes Zeichen darf nicht einfach verschwinden.
         let marks = ".,?!:;-–()\"„“'%/"
         if !text.allSatisfy({ $0.isLetter || $0.isNumber || $0.isWhitespace || marks.contains($0) }) { return true }
@@ -54,6 +78,7 @@ public extension QuestionTopic {
         for phrase in harmlessPhrases.map(words) {
             while let start = found.indices.first(where: { found[$0...].starts(with: phrase) }) { found.removeSubrange(start..<start + phrase.count) }
         }
+        found = HarmlessExercises.removed(from: found)
         let known = Set(words(harmlessWords))
         return !found.allSatisfy { Int($0) != nil || known.contains($0) }
     }
@@ -94,5 +119,22 @@ public extension QuestionTopic {
             return kept.isEmpty && !line.isEmpty ? nil : kept.joined(separator: " ")
         }.joined(separator: "\n").replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+/// Im Gespräch mit einem Modell steht der Hinweis nicht unter jeder Antwort, sondern beim ersten Anlass und danach erst wieder nach
+/// einem klaren Fall oder an einem neuen Tag. Hat jemand ein Mittel eingenommen, steht er jedes Mal da,
+/// und ebenso, wenn Claude eine Frage ablehnt (`CoachGespraech.finish`).
+public struct HintMemory: Sendable {
+    private var shownOn: DayKey?
+    public init() {}
+
+    /// Ein klarer Fall wurde beantwortet: Der nächste Anlass zeigt den Hinweis wieder.
+    public mutating func clearCase() { shownOn = nil }
+    /// Der Hinweis für diese Antwort, `nil`, wenn er heute schon stand.
+    public mutating func next(_ note: String?, for question: String, on day: DayKey) -> String? {
+        guard let note, shownOn != day || Intake.concern(question) != nil else { return nil }
+        shownOn = day
+        return note
     }
 }

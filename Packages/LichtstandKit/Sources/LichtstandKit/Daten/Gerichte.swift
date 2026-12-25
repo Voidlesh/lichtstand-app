@@ -21,7 +21,7 @@ public struct Recipe: Codable, Sendable, Identifiable, Hashable {
     public var perPortion: Nutrients { total * (1 / Double(max(portions, 1))) }
 
     /// Das Gericht als normales Lebensmittel mit Werten je 100 g und einer Portionsgröße. `nil`, solange nichts darin ist.
-    /// Ein Nährwert, den keine Zutat angibt, bleibt 0 und gilt damit überall in der App als nicht angegeben.
+    /// Was eine Zutat nicht angibt, steht in `gaps` und bleibt so auch beim Gericht erkennbar.
     public var food: Food? {
         let weight = totalGrams
         guard weight > 0 else { return nil }
@@ -29,11 +29,30 @@ public struct Recipe: Codable, Sendable, Identifiable, Hashable {
     }
 }
 
+public extension Nutrients.Extra {
+    var path: KeyPath<Nutrients, Double> { switch self { case .fiber: \.fiber; case .sugar: \.sugar; case .saturatedFat: \.saturatedFat; case .salt: \.salt } }
+}
+
 public extension Nutrients {
-    /// Der Wert, oder `nil`, wenn er nirgends angegeben ist. Lebensmittel speichern eine fehlende Angabe als 0.
+    /// Der Wert, oder `nil`, wenn er nirgends angegeben ist. Bei einer Summe mit Lücken ist es das, was mindestens darin ist.
     func known(_ path: KeyPath<Nutrients, Double>) -> Double? {
         let value = self[keyPath: path]
-        return value > 0 ? value : nil
+        if value > 0 { return value }
+        guard gaps != nil, let extra = Extra.allCases.first(where: { $0.path == path }), !lacks(extra) else { return nil }
+        return 0
+    }
+    /// Der Wert nur, wenn ihn jeder Bestandteil angibt.
+    func complete(_ extra: Extra) -> Double? { lacks(extra) ? nil : known(extra.path) }
+    /// „0,4“, „mindestens 0,4“, wenn ihn ein Bestandteil nicht angibt, und „–“, wenn ihn keiner angibt.
+    func amount(_ path: KeyPath<Nutrients, Double>, digits: Int = 0) -> String {
+        guard let value = known(path) else { return "–" }
+        let hasGap = Extra.allCases.contains { $0.path == path && lacks($0) }
+        return (hasGap ? "mindestens " : "") + Text.number(value, digits)
+    }
+    internal func lacks(_ extra: Extra) -> Bool {
+        if let gaps { return gaps.contains(extra) }
+        // Eine leere Summe und Wasser haben keine Lücken.
+        return self[keyPath: extra.path] <= 0 && kcal + protein + carbs + fat > 0
     }
 }
 

@@ -3,6 +3,7 @@ import LichtstandAktionen
 import LichtstandHealth
 import LichtstandKit
 import Observation
+import UIKit
 
 /// Zentraler Zustand der iPhone-App. Oberflächen lesen hier und rufen die Methoden auf; sie speichern nie selbst.
 @MainActor @Observable
@@ -22,7 +23,10 @@ final class AppModel {
     var data: UserCollections { userData.shown }
     private(set) var records: [DayKey: DayRecord] = [:]
     private(set) var output = EngineOutput()
-    var selectedDay = DayKey.today
+    private var days = ShownDays(today: AppModel.startDay)
+    var selectedDay: DayKey { get { days.selected } set { days.selected = newValue } }
+    /// Der laufende Tag, beobachtet: `DayKey.today` allein zeichnet um Mitternacht nichts neu.
+    var day: DayKey { days.today }
     let cycle = ZyklusStand()
     @ObservationIgnored private(set) lazy var actions = ActionRunner(host: self)
 
@@ -37,6 +41,8 @@ final class AppModel {
     var cache = RecordCache()
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var isStarting = false
+    @ObservationIgnored private var isServerConnected = false
+    @ObservationIgnored private var isSettlingAccess = false
     /// Nummer der letzten Speicherung, damit eine ältere keine neuere überholt.
     @ObservationIgnored private var saveNumber = 0
     @ObservationIgnored private var observer: Task<Void, Never>?
@@ -45,14 +51,35 @@ final class AppModel {
     @ObservationIgnored private var toldAboutDenial = false
     /// Im Demo-Modus eingetragene Getränke; nur sie lassen sich dort zurücknehmen.
     @ObservationIgnored private var demoDrinks: [LocalValue] = []
+    /// Zuletzt gezeigte Seite, damit „Warum ist der Wert so?“ im Gespräch zur Seite passt.
+    @ObservationIgnored var lastPage: ShownPage?
 
     init(health: HealthGateway = HealthGateway(), store: LocalStore = LocalStore()) { self.health = health; self.store = store }
+
+    private static var startDay: DayKey {
+        #if DEBUG
+        if Pruefansicht.startsYesterday { return DayKey.today.adding(-1) }
+        #endif
+        return .today
+    }
+
+    /// Um Mitternacht oder beim ersten Öffnen am neuen Tag. Lädt neu, wenn schon etwas geladen ist oder gerade lädt.
+    func checkDay() async {
+        guard days.move(to: .today), phase != .loading || isRefreshing else { return }
+        await refresh()
+        if data.settings.weatherEnabled { await WeatherService.shared.refresh() }
+    }
 
     // MARK: Lesen
 
     var today: DayReport? { output.days[.today] }
     /// Uhrzeit, zu der die gezeigten Werte gehören. Die Beispieldaten reichen immer bis zum Abend.
-    var clock: Date { userData.isDemo ? DemoData.clock() : Date() }
+    var clock: Date {
+        #if DEBUG
+        if let fixed = Pruefansicht.fixedClock { return fixed }
+        #endif
+        return userData.isDemo ? DemoData.clock() : Date()
+    }
     var selected: DayReport? { output.days[selectedDay] }
     func report(_ day: DayKey) -> DayReport? { output.days[day] }
     func record(_ day: DayKey) -> DayRecord? { records[day] }
@@ -95,9 +122,53 @@ final class AppModel {
         #endif
         forgetValues()
         connectWatch()
+        await connectServer()
         await actions.recover()
         await refresh()
         observeHealth()
+    }
+
+    // MARK: Assistent
+
+    /// Beispieldaten gehen nie an den Server.
+    var isServerBlocked: Bool {
+        #if DEBUG
+        if NachgestellterServer.isOn { return false }
+        #endif
+        return data.settings.demoMode
+    }
+
+    /// Wer im Gespräch wirklich antwortet. Ohne Server und mit Beispieldaten ist Claude nie dabei.
+    var coach: AppSettings.CoachProvider {
+        data.settings.coach == .claude && (isServerBlocked || !ServerZugang.shared.isConfigured) ? .rules : data.settings.coach
+    }
+
+    private func connectServer() async {
+        // Gesperrte Dateien heißt meist auch gesperrter Schlüsselbund. Dann entscheidet der nächste Start.
+        guard isLoaded else { return }
+        await ServerZugang.shared.connect { [weak self] in self?.isServerBlocked ?? true }
+        #if DEBUG
+        // Die Einstellung eines früheren Tests bleibt auf dem Simulator liegen.
+        if NachgestellterServer.isOn { userData.change(\.settings) { $0.coach = NachgestellterServer.isSignedIn || NachgestellterServer.isMoved ? .claude : .rules } }
+        else if Pruefansicht.current != nil { userData.change(\.settings) { $0.coach = .rules } }
+        #endif
+        isServerConnected = true
+        await settleAccess()
+    }
+
+    /// Fehlt der Zugang zu Claude, antwortet Lichtstand selbst und sagt warum. Im Hintergrund wartet das: Dort sähe den Hinweis niemand.
+    func settleAccess() async {
+        guard isServerConnected, !isSettlingAccess, UIApplication.shared.applicationState != .background else { return }
+        isSettlingAccess = true; defer { isSettlingAccess = false }
+        let access = await ServerZugang.shared.knownAccess()
+        let lost = LostAccess(isClaudeChosen: userData.own.settings.coach == .claude, hasServer: ServerZugang.shared.isConfigured, access: access, hasOldKey: ZugangsTresor.hasOldKey())
+        if let note = lost.note {
+            userData.change(\.settings) { $0.coach = .rules }
+            notice = note
+            // Endet die App vor dem Sichern, ist der alte Schlüssel noch da und das nächste Öffnen sagt dasselbe.
+            do { try await saveNow() } catch { notice = "Sichern fehlgeschlagen: \(error.localizedDescription)"; return }
+        }
+        if lost.mayForgetOldKey { ZugangsTresor.removeOldKey() }
     }
 
     func observeHealth() {
@@ -140,6 +211,9 @@ final class AppModel {
             let needsAccess = await health.needsAuthorization()
             guard cache.isCurrent(ticket) else { return }
             needsHealthAccess = needsAccess
+            #if DEBUG
+            if Pruefansicht.hasAskedForHealth { needsHealthAccess = false }
+            #endif
             await handOverLocalValues()
             await handOverCycle(reports: false)
             guard cache.isCurrent(ticket) else { return }
@@ -217,8 +291,12 @@ final class AppModel {
     }
 
     private var calculation: Calculation {
+        var records = cache.records
+        #if DEBUG
+        Pruefansicht.markBlood(&records)
+        #endif
         let input = EngineInput(
-            records: cache.records, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
+            records: records, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
             journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises, wakeAlarm: data.wakeAlarm)
         var next = Calculation(input: input, manualWorkouts: data.manualWorkouts, localValues: data.localValues, efforts: data.efforts, isDemo: userData.isDemo, now: clock)
         #if DEBUG
@@ -324,7 +402,7 @@ final class AppModel {
     func remove(_ value: LocalValue) async throws {
         guard let drink = value.drink else { return }
         #if DEBUG
-        if Pruefansicht.isSlow { try? await Task.sleep(for: .seconds(3)) }
+        if Pruefansicht.isSlow { try? await Task.sleep(for: .seconds(6)) }
         #endif
         let ticket = cache.beginWrite(), entry = Sample(value.date, value.amount), day = DayKey(value.date)
         if userData.isDemo {

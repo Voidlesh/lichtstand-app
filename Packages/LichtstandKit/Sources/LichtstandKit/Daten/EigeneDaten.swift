@@ -89,7 +89,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var notifyBedtime = false
     public var weatherEnabled = false
     public var coach: CoachProvider = .rules
-    public var claudeModel = "claude-opus-5-6"
+    /// „Gründlich“ statt „Standard“ im Gespräch mit Claude.
+    public var thoroughModel = false
     public var cycle = CycleSettings()
 
     public enum CoachProvider: String, Codable, Sendable, CaseIterable { case rules, onDevice, claude }
@@ -105,8 +106,15 @@ public struct AppSettings: Codable, Sendable, Equatable {
         notifyBedtime = try c.decodeIfPresent(Bool.self, forKey: .notifyBedtime) ?? d.notifyBedtime
         weatherEnabled = try c.decodeIfPresent(Bool.self, forKey: .weatherEnabled) ?? d.weatherEnabled
         coach = (try? c.decodeIfPresent(CoachProvider.self, forKey: .coach)) ?? d.coach
-        claudeModel = try c.decodeIfPresent(String.self, forKey: .claudeModel) ?? d.claudeModel
+        thoroughModel = try c.decodeIfPresent(Bool.self, forKey: .thoroughModel) ?? Self.wasThorough(decoder, coach)
         cycle = try c.decodeIfPresent(CycleSettings.self, forKey: .cycle) ?? d.cycle
+    }
+
+    /// Fassung 1.0 merkte sich den Namen des Modells. Opus war dort voreingestellt, deshalb zählt es nur, wenn Claude auch gewählt war.
+    private static func wasThorough(_ decoder: Decoder, _ coach: CoachProvider) -> Bool {
+        enum OldKey: String, CodingKey { case claudeModel }
+        let name = try? decoder.container(keyedBy: OldKey.self).decodeIfPresent(String.self, forKey: .claudeModel)
+        return coach == .claude && name?.contains("opus") == true
     }
 }
 

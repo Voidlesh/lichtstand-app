@@ -1,0 +1,281 @@
+#if DEBUG
+import Foundation
+import LichtstandAktionen
+import LichtstandKit
+import Observation
+import SwiftUI
+
+/// Nur für Tests im Simulator: antwortet an Stelle des Servers, ohne Netz. Start: `-server-nachgestellt <Fall>`, dazu
+/// `-server-neu` für einen iPhone-Stand ohne Zustimmung und Anmeldung, `-server-umzug`, wenn dabei Claude noch gewählt ist, und
+/// `-alter-schluessel`, wenn außerdem ein eigener Schlüssel aus Fassung 1.0 da ist. Die Ströme sind gebaut wie die in `Vertrag/beispiele`.
+final class NachgestellterServer: URLProtocol, @unchecked Sendable {
+    /// Fälle bis `offline` scheitern nur beim ersten Mal, damit „Nochmal versuchen“ etwas findet.
+    enum Fall: String {
+        case abgerissen, ueberlastet, zeitlimit, offline
+        /// `lang`: jede Antwort ist lang, für einen Verlauf zum Rollen.
+        case lang
+        case text, werkzeug, eintragen, mahlzeit, plan, aenderung, routine
+        case ablehnung, abgeschnitten, schema, kontingent, pause, veraltet, zulang, eintragZulang, verlauf, abgelaufen, gesperrt, haengt
+        case loeschenOffline, falscherCode, eintragSchema, eintragAbgerissen, keinEssen
+        var isOnce: Bool { [.abgerissen, .ueberlastet, .zeitlimit, .offline].contains(self) }
+    }
+
+    static let fall: Fall? = {
+        let args = Pruefansicht.arguments
+        guard let i = args.firstIndex(of: "-server-nachgestellt"), args.indices.contains(i + 1) else { return nil }
+        return Fall(rawValue: args[i + 1]) ?? .text
+    }()
+    static let isOn = fall != nil
+    static let isMoved = isOn && Pruefansicht.arguments.contains("-server-umzug")
+    static let isSignedIn = isOn && !isMoved && !Pruefansicht.arguments.contains("-server-neu")
+    static let hasOldKey = Pruefansicht.arguments.contains("-alter-schluessel")
+
+    /// Schlüsselbund im Arbeitsspeicher, damit kein Test etwas auf dem Simulator hinterlässt.
+    static let store = Speicher()
+    final class Speicher: TokenStore, @unchecked Sendable {
+        private let lock = NSLock()
+        private var token: ServerToken?
+        init() {
+            guard isSignedIn else { return }
+            let seconds: Double = fall == .abgelaufen ? -60 : 3600
+            let text = #"{"access":"a","refresh":"r","expires":\#(Date().timeIntervalSinceReferenceDate + seconds),"isExpired":false}"#
+            token = try? JSONDecoder().decode(ServerToken.self, from: Data(text.utf8))
+        }
+        func read() throws -> ServerToken? { lock.withLock { token } }
+        func save(_ token: ServerToken) throws { lock.withLock { self.token = token } }
+        func delete() throws { lock.withLock { token = nil } }
+    }
+
+    /// Zählt jede Anfrage. Der UI-Test liest die Zahl vom Bildschirm.
+    @MainActor @Observable final class Zaehler {
+        static let shared = Zaehler()
+        fileprivate(set) var count = 0
+        /// Der letzte Anfragekörper im Wortlaut.
+        fileprivate(set) var lastBody = ""
+    }
+
+    // MARK: Anfrage annehmen
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    private var isStopped = false
+    private static let lock = NSLock()
+    private static var questions = 0
+
+    override func stopLoading() { Self.lock.withLock { isStopped = true } }
+
+    override func startLoading() {
+        let path = request.url?.path() ?? "", method = request.httpMethod ?? "GET", body = Self.body(of: request)
+        Task { @MainActor in Zaehler.shared.count += 1; Zaehler.shared.lastBody = body.json }
+        Task.detached { [self] in await answer(path, method, body) }
+    }
+
+    private static func body(of request: URLRequest) -> JSONValue {
+        var data = request.httpBody ?? Data()
+        if data.isEmpty, let stream = request.httpBodyStream {
+            stream.open(); defer { stream.close() }
+            var buffer = [UInt8](repeating: 0, count: 32_768)
+            while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 { data.append(contentsOf: buffer[..<count]) }
+        }
+        return (try? JSONValue(data: data)) ?? .null
+    }
+
+    private func answer(_ path: String, _ method: String, _ body: JSONValue) async {
+        switch path {
+        case "/auth/v1/signup":
+            if Self.fall == .falscherCode { await reply(403, ["message": "invite_invalid"]) } else { await reply(200, Self.token) }
+        case "/auth/v1/token":
+            if Self.fall == .abgelaufen { await reply(400, ["error_code": "refresh_token_not_found"]) } else { await reply(200, Self.token) }
+        case "/functions/v1/account" where method == "DELETE":
+            if Self.fall == .loeschenOffline { fail(.notConnectedToInternet) } else { await reply(204, nil) }
+        case "/functions/v1/account":
+            await reply(200, ["features": ["ai": true], "models": ["standard", "thorough"], "quota": Self.quota(Self.fall == .kontingent ? 1 : 0.42), "photos_left": 27, "sharing": [:]])
+        case "/functions/v1/ai": await ask(body)
+        default: await reply(404, ["type": "error", "code": "not_found"])
+        }
+    }
+
+    private static let token: JSONValue = ["access_token": "neu", "refresh_token": "neu", "expires_in": 3600]
+    private static var nextMonday: DayKey { DayKey.today.trainingMonday.adding(7) }
+    private static func quota(_ used: Double) -> JSONValue {
+        let monday = nextMonday.start()
+        return ["used": .number(used), "resets_at": .string(monday.formatted(.iso8601))]
+    }
+
+    // MARK: Antworten
+
+    private func ask(_ body: JSONValue) async {
+        let number = Self.lock.withLock { Self.questions += 1; return Self.questions }
+        let isMeal = body["kind"]?.text == "meal", messages = body["messages"]?.items ?? []
+        let results = (messages.last?["content"]?.items ?? []).filter { $0["type"]?.text == "tool_result" }
+        var fall = Self.fall ?? .text
+        if fall.isOnce, number > 1 { fall = .text }
+        func refuse(_ status: Int, _ code: String, _ more: [String: JSONValue] = [:]) async {
+            await reply(status, .object(["type": "error", "code": .string(code)].merging(more) { _, new in new }))
+        }
+        switch fall {
+        case .offline: fail(.notConnectedToInternet)
+        case .ueberlastet: await refuse(503, "overloaded")
+        case .kontingent: await refuse(429, "quota_used", ["resets_at": Self.quota(1)["resets_at"] ?? .null])
+        case .pause: await refuse(503, "ai_off")
+        case .veraltet: await refuse(409, "app_outdated")
+        case .gesperrt: await refuse(403, "blocked")
+        // Erst ein Eintrag, dann ist das Gespräch zu Ende. Danach antwortet ein neues ganz normal.
+        case .eintragZulang where !results.isEmpty: await refuse(413, "conversation_too_long")
+        case .eintragSchema where !results.isEmpty: await stream(Strom.answer([Strom.text(0, "Ich trage")], "schema_enforcement_failed"))
+        case .eintragAbgerissen where !results.isEmpty: await stream([Strom.block(0, ["type": "text", "text": ""], Strom.pieces("Das Wasser steht drin. Dein"), isClosed: false)])
+        case .zulang where messages.count > 1: await refuse(413, "conversation_too_long")
+        case .verlauf where messages.count > 1: await refuse(400, "invalid_request")
+        case .zeitlimit: await stream([Strom.text(0, isMeal ? "{\"isFood\":" : "Dein Schlaf war")] + [Strom.event("lichtstand", ["type": "error", "code": "timeout"])])
+        case .haengt: await stream([Strom.block(0, ["type": "thinking", "thinking": "", "signature": ""], [], isClosed: false)], isFinished: false)
+        case .abgerissen: await stream([Strom.block(0, ["type": "text", "text": ""], Strom.pieces("Deine letzten Nächte waren im Schnitt etwas kürzer als dein Bedarf. Vor allem am"), isClosed: false)])
+        case .ablehnung: await stream(Strom.answer([], "refusal"))
+        case .abgeschnitten: await stream(Strom.answer([Strom.text(0, "Dein Schlaf in Zahlen, Nacht für Nacht:"), Strom.tool(1, "t1", "log_drink", ["kind": "water", "amount": 300])], "max_tokens"))
+        case .schema: await stream(Strom.answer([Strom.text(0, isMeal ? "{" : "Ich trage")], "schema_enforcement_failed"))
+        default:
+            if isMeal, fall == .keinEssen { await stream(Strom.answer([Strom.text(0, JSONValue.object(["isFood": false, "items": []]).json)], "end_turn")); return }
+            if isMeal { await stream(Strom.answer([Strom.text(0, Self.meal.json)], "end_turn")); return }
+            if results.isEmpty, messages.count < 3, fall != .eintragZulang || number == 1, let calls = Self.calls(fall) { await stream(Strom.answer([Strom.thinking(0)] + calls.enumerated().map { Strom.tool($0 + 1, "t\($0)", $1.0, $1.1) }, "tool_use")); return }
+            if fall == .aenderung, results.count == 1, messages.count == 3, let plan = Self.planChange(results[0]) { await stream(Strom.answer([Strom.tool(0, "p1", "change_plan", plan)], "tool_use")); return }
+            await stream(Strom.answer([Strom.thinking(0), Strom.text(1, messages.count > 3 && ![.aenderung, .lang].contains(fall) ? "Gern geschehen." : Self.closing(fall))], "end_turn"))
+        }
+    }
+
+    private static func calls(_ fall: Fall) -> [(String, JSONValue)]? {
+        let today = DayKey.today, fortnight: JSONValue = ["from": .string(today.adding(-13).description), "to": .string(today.description)]
+        switch fall {
+        case .werkzeug: return [("get_sleep", fortnight), ("get_recovery", fortnight)]
+        case .eintragen: return [("log_drink", ["kind": "water", "amount": 300]), ("set_journal_entry", ["tag_id": "mood", "date": .string(today.description), "value": 4])]
+        case .eintragZulang, .eintragSchema, .eintragAbgerissen: return [("log_drink", ["kind": "water", "amount": 300])]
+        case .mahlzeit:
+            func food(_ name: String, _ grams: Double, _ kcal: Double, _ protein: Double, _ carbs: Double, _ fat: Double) -> JSONValue {
+                ["name": .string(name), "grams": .number(grams), "kcal": .number(kcal), "protein": .number(protein), "carbs": .number(carbs), "fat": .number(fat)]
+            }
+            return [("log_meal", ["items": [food("Haferbrei mit Beeren", 320, 110, 4.5, 16, 2.8), food("Naturjoghurt mit Honig", 150, 90, 4.8, 9, 3.6)], "slot": .string(TagebuchDatum.currentSlot().rawValue)])]
+        case .plan:
+            func unit(_ day: Double, _ title: String, _ kind: String, _ minutes: Double) -> JSONValue { ["weekday": .number(day), "title": .string(title), "kind": .string(kind), "minutes": .number(minutes)] }
+            let week: JSONValue = ["repeat": [2, 3, 4], "units": [unit(2, "Lockerer Lauf", "running", 30), unit(4, "Intervalle, 6 × 2 Minuten", "running", 40), unit(7, "Langer Lauf", "running", 60)]]
+            return [("create_plan", ["name": "10 km im Frühling", "goal": "Dreimal pro Woche laufen, langsam steigern", "start": .string(nextMonday.description), "active": true, "weeks": [week]])]
+        case .aenderung: return [("get_plans", [:])]
+        case .routine:
+            let blocks: [JSONValue] = ["barbell-back-squat", "barbell-bench-press"].map { ["exercise_id": .string($0), "sets": 3, "reps": 8, "weight_kg": 40, "rest_seconds": 120] }
+            return [("save_routine", ["name": "Kurz und schwer", "blocks": .array(blocks)])]
+        default: return nil
+        }
+    }
+
+    /// Nimmt Kennungen und Fassungen aus dem, was die App vorgelesen hat, so wie es das Modell täte.
+    private static func planChange(_ result: JSONValue) -> JSONValue? {
+        guard let text = result["content"]?.text, let value = try? JSONValue(data: Data(text.utf8)) else { return nil }
+        for plan in value["plans"]?.items ?? [] where plan["status"]?.text == "active" {
+            let now = plan["current_week"]?.int ?? 1
+            guard let week = plan["weeks"]?.items?.first(where: { ($0["week"]?.int ?? 0) == now + 1 }), let units = week["units"]?.items, let first = units.first, let last = units.last,
+                  let id = plan["id"], let a = first["id"], let b = last["id"], let ra = first["revision"], let rb = last["revision"], a != b else { continue }
+            return ["plan_id": id, "edits": [
+                ["type": "move", "unit_id": a, "revision": ra, "week": .number(Double(now + 1)), "weekday": 7], ["type": "update", "unit_id": b, "revision": rb, "minutes": 30],
+                ["type": "add", "week": .number(Double(now + 1)), "weekday": 4, "title": "Lockerer Spaziergang", "kind": "walking", "minutes": 40],
+            ]]
+        }
+        return nil
+    }
+
+    private static func closing(_ fall: Fall) -> String {
+        switch fall {
+        case .werkzeug, .lang: "Du hast in den letzten 14 Tagen **recht gleichmäßig** geschlafen. Zwei Dinge fallen auf:\n\n- An Tagen mit spätem Zubettgehen ist deine Erholung niedriger.\n- Dein Tiefschlaf ist *stabil*, um `80 min`. Mehr dazu unter [Schlaf](https://example.com/schlaf).\n\nGeh heute eine halbe Stunde früher ins Bett, dann holst du etwas auf."
+        case .eintragen: "Beides steht drin. Trink ruhig noch ein Glas."
+        case .mahlzeit: "Ich habe die Mengen geschätzt. Prüf sie kurz, dann trägst du die Mahlzeit ein."
+        case .plan: "Der Plan steigert sich langsam und lässt dir zwischen den Läufen einen Tag Pause."
+        case .aenderung: "So hast du nach dem Wochenende mehr Luft. Du kannst jede Zeile einzeln abwählen."
+        case .routine: "Die Routine findest du jetzt unter Fitness."
+        default: "Dein Schlaf war gestern **etwas kürzer** als sonst. Mach heute eher etwas Lockeres und geh früher ins Bett."
+        }
+    }
+    private static let meal: JSONValue = ["isFood": true, "items": [
+        ["name": "Brötchen", "grams": 120, "kcal": 270, "protein": 9, "carbs": 53, "fat": 1.8, "fiber": 3, "sugar": 2, "saturatedFat": 0.4, "salt": 1.2],
+        ["name": "Bergkäse, gerieben", "grams": 40, "kcal": 400, "protein": 28, "carbs": 0, "fat": 32, "fiber": .null, "sugar": .null, "saturatedFat": .null, "salt": .null],
+    ]]
+
+    // MARK: Für die Kanarienprobe
+
+    /// Ruft jede Leseaktion des Assistenten auf, wo es geht über einen Monat in Tagen und über den längsten Zeitraum in Wochen. Dazu
+    /// Vorschläge, die warten und an den Daten nichts ändern, und zwei Aufrufe, die scheitern: Auch deren Antworten gehen hinaus.
+    static let everyCall: String = {
+        func period(_ days: Int) -> JSONValue { ["from": .string(DayKey.today.adding(1 - days).description), "to": .string(DayKey.today.description)] }
+        var calls: [(String, JSONValue)] = []
+        for spec in ActionCatalog.all where spec.kind == .read && spec.channels.contains(.assistant) {
+            var hasPeriod = false
+            if case .object(let fields) = spec.schema { hasPeriod = fields.contains { $0.name == "from" } }
+            let inputs: [JSONValue] = hasPeriod ? [period(31), period(ActionLimits.longestPeriod)] : [[:]]
+            for input in inputs { calls.append((spec.id, input)) }
+        }
+        calls += (NachgestellterServer.calls(.mahlzeit) ?? []) + (NachgestellterServer.calls(.plan) ?? [])
+        let unknownPlan: JSONValue = ["plan_id": "00000000", "edits": [["type": "add_week"]]]
+        calls.append(("get_sleep", period(ActionLimits.longestPeriod + 1)))
+        calls.append(("change_plan", unknownPlan))
+        return Strom.answer(calls.enumerated().map { Strom.tool($0, "t\($0)", $1.0, $1.1) }, "tool_use").joined()
+    }()
+    static let short = Strom.answer([Strom.text(0, "Antwort")], "end_turn").joined()
+
+    // MARK: Senden
+
+    private func reply(_ status: Int, _ body: JSONValue?) async {
+        begin(status, "application/json")
+        if let body { client?.urlProtocol(self, didLoad: Data(body.json.utf8)) }
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    private func stream(_ events: [String], isFinished: Bool = true) async {
+        begin(200, "text/event-stream")
+        for event in events.joined().components(separatedBy: "\n\n") where !event.isEmpty {
+            try? await Task.sleep(for: .milliseconds(25))
+            guard !Self.lock.withLock({ isStopped }) else { return }
+            client?.urlProtocol(self, didLoad: Data((event + "\n\n").utf8))
+        }
+        if isFinished { client?.urlProtocolDidFinishLoading(self) }
+    }
+    private func begin(_ status: Int, _ type: String) {
+        guard let url = request.url, let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": type]) else { return }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+    }
+    private func fail(_ code: URLError.Code) { client?.urlProtocol(self, didFailWithError: URLError(code)) }
+
+    /// Baut die Ereignisse eines Stroms.
+    private enum Strom {
+        static func event(_ name: String, _ data: JSONValue) -> String { "event: \(name)\ndata: \(data.json)\n\n" }
+        static func block(_ index: Int, _ start: JSONValue, _ deltas: [JSONValue], isClosed: Bool = true) -> String {
+            let place = JSONValue.number(Double(index))
+            var text = event("content_block_start", ["type": "content_block_start", "index": place, "content_block": start])
+            for delta in deltas { text += event("content_block_delta", ["type": "content_block_delta", "index": place, "delta": delta]) }
+            return isClosed ? text + event("content_block_stop", ["type": "content_block_stop", "index": place]) : text
+        }
+        /// Wort für Wort, wie es wirklich ankommt.
+        static func pieces(_ text: String) -> [JSONValue] {
+            text.split(separator: " ", omittingEmptySubsequences: false).enumerated().map { ["type": "text_delta", "text": .string(($0 == 0 ? "" : " ") + $1)] }
+        }
+        static func text(_ index: Int, _ text: String) -> String { block(index, ["type": "text", "text": ""], pieces(text)) }
+        static func thinking(_ index: Int) -> String {
+            block(index, ["type": "thinking", "thinking": "", "signature": ""], [["type": "thinking_delta", "thinking": "Kurz überlegen."], ["type": "signature_delta", "signature": "VGVzdA=="]])
+        }
+        static func tool(_ index: Int, _ id: String, _ name: String, _ input: JSONValue) -> String {
+            block(index, ["type": "tool_use", "id": .string(id), "name": .string(name), "input": [:]], [["type": "input_json_delta", "partial_json": .string(input.json)]])
+        }
+        static func answer(_ blocks: [String], _ stop: String) -> [String] {
+            [": start\n\n", event("message_start", ["type": "message_start", "message": ["role": "assistant"]])] + blocks
+                + [event("message_delta", ["type": "message_delta", "delta": ["stop_reason": .string(stop)]]), event("message_stop", ["type": "message_stop"]),
+                   event("lichtstand", ["type": "done", "revision": "1.1", "quota": quota(0.42)])]
+        }
+    }
+}
+
+private extension JSONValue {
+    /// Nicht `text`: So heißt im Rechenkern der Inhalt einer Zeichenkette, und der gleiche Name verdeckt ihn hier unbemerkt.
+    var json: String { String(decoding: encoded(), as: UTF8.self) }
+}
+
+/// Unsichtbare Zahl der Anfragen für den UI-Test.
+struct AnfragenZaehler: View {
+    @State private var counter = NachgestellterServer.Zaehler.shared
+    var body: some View {
+        if NachgestellterServer.isOn { Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityLabel("Anfragen an den Server: \(counter.count)").accessibilityValue(counter.lastBody).allowsHitTesting(false) }
+    }
+}
+#endif

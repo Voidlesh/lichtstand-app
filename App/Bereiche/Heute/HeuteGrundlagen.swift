@@ -1,5 +1,6 @@
 import Charts
 import Combine
+import LichtstandAktionen
 import LichtstandKit
 import LichtstandUI
 import SwiftUI
@@ -161,29 +162,6 @@ struct CalendarSheet: View {
 
 // MARK: Seitengerüst
 
-/// Meldet einen neuen Tag, auch wenn die App über Mitternacht offen bleibt oder im Hintergrund war.
-private struct NewDay: ViewModifier {
-    let action: (_ previous: DayKey) -> Void
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var known = DayKey.today
-
-    func body(content: Content) -> some View {
-        content
-            .onChange(of: scenePhase) { _, phase in if phase == .active { check() } }
-            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in check() }
-    }
-    private func check() {
-        let previous = known
-        guard previous != .today else { return }
-        known = .today
-        action(previous)
-    }
-}
-
-extension View {
-    func onNewDay(_ action: @escaping (_ previous: DayKey) -> Void) -> some View { modifier(NewDay(action: action)) }
-}
-
 /// Hinweis bei Ladefehlern; vorhandene Werte bleiben darunter sichtbar.
 struct LoadFailureNote: View {
     @Environment(AppModel.self) private var model
@@ -270,6 +248,7 @@ struct DetailPage<Content: View>: View {
         }
         .modifier(PageLookBackground(look: look))
         .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+        .shownPage(ShownPage(rawValue: title))
         .toolbar {
             if !about.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {

@@ -15,8 +15,16 @@ hits=$(grep -rnEi 'TODO|FIXME|coming soon|bald verfügbar|demnächst|lorem ipsum
 hits=$(grep -rniE '\bbevel\b|\bwhoop\b|\boura\b' "${src[@]}" --include='*.swift')
 [ -n "$hits" ] && report "Fremder Markenname im Code. Lösung: eigene Bezeichnung." "$hits"
 
+hits=$(grep -rnE '"[^"]*\bCoach\b[^"]*"' App Watch Widgets* --include='*.swift')
+[ -n "$hits" ] && report "„Coach“ in der Oberfläche. Lösung: „Assistent“ schreiben, zwei Wörter für dasselbe verwirren." "$hits"
+
 hits=$(grep -rnE '(^|[^A-Za-z])TextField\(' App --include='*.swift' | grep -vE 'TextField\(leise:')
 [ -n "$hits" ] && report "Platzhalter zu blass. Lösung: TextField(leise: …) benutzen." "$hits"
+
+# Das fällt sonst erst beim Bau auf dem Mac auf: `swiftc -parse` lässt es durch. Klammerinhalt zählt nicht, darin stehen auch sonst Kommas.
+hits=$(grep -rnE '@(State|Binding|Bindable|FocusState|GestureState|ScaledMetric|Environment|AppStorage|SceneStorage|AccessibilityFocusState)\b.*\bvar ' "${src[@]}" --include='*.swift' \
+  | sed -E -e 's#//.*##' -e ':a' -e 's/\([^()]*\)|\[[^][]*\]|<[^<>]*>|"[^"]*"//g' -e 'ta' | grep -E '\bvar [^{;]*,')
+[ -n "$hits" ] && report "Zwei Werte hinter einem @State oder ähnlichem, das übersetzt Swift nicht. Lösung: je Wert eine eigene Zeile." "$hits"
 
 # Jede gespeicherte Messgröße aus DayRecord braucht eine Stelle, die sie zeigt oder rechnet. Gesucht wird der Zugriff auf einen
 # Wert (record.steps, \.steps); gleichnamige enum-Fälle, Trainings (workout., w.) und das Bereinigen mit inRange zählen nicht.
@@ -76,6 +84,9 @@ guarded "Zyklusdaten" \
 alarm='[Ww]akeAlarm|Wake[A-Z]|PhoneAlarm|(Phone|Watch)Wake|Wecker(Lage|Datei|Probe)|Wecker\.shared|\.wecker([^A-Za-z]|$)'
 hits=$(grep -rnE "$alarm" App/Bereiche/Assistent)
 [ -n "$hits" ] && report "Wecker im Assistenten. Lösung: weglassen, er bleibt auf der Wecker- und der Schlafseite." "$hits"
+# Der Umweg über den Plan für die Nacht und die Energie danach. Erlaubt sind nur die Antworten, die das iPhone selbst schreibt, und CoachKontext.swift, das nur Freigegebenes kennt.
+hits=$(grep -rnE '(^|[^A-Za-z])(tonight|TonightPlan|forecast)([^A-Za-z]|$)' App/Bereiche/Assistent --include='*.swift' | grep -vE '/(RegelCoach|FreieAntwort|CoachKontext)\.swift:')
+[ -n "$hits" ] && report "Plan für die Nacht im Assistenten, er folgt dem Wecker. Lösung: weglassen, Sprachmodelle lesen nur ReadContext und CoachValues." "$hits"
 
 # Der Plan kennt nur die Weckzeit, nicht ob der Wecker klingelt. Das weiß allein `WakeDisplay`.
 hits=$(grep -rnE 'followsAlarm|(Wecker|[Kk]lingel|[Ww]eckt).*\.wakeTime|\.wakeTime.*(Wecker|[Kk]lingel|[Ww]eckt)' App Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten KomplikationAnsichten Packages/LichtstandKit/Sources/LichtstandUI --include='*.swift' \
@@ -116,7 +127,7 @@ guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." 
 # LichtstandAktionen. Gefüllt wird er allein in Fuellung.swift. Die Regel greift, sobald es eine der Stellen gibt.
 actions=Packages/LichtstandKit/Sources/LichtstandAktionen
 outside=()
-for path in "$actions" App/Kern/{ActionHost.swift,Server} App/Bereiche/Verbinden App/Bereiche/Assistent/CoachKontext.swift "$kit"/Daten/Conversation.swift Vertrag; do [ -e "$path" ] && outside+=("$path"); done
+for path in "$actions" App/Kern/{ActionHost.swift,Server} App/Bereiche/Verbinden App/Bereiche/Assistent/CoachKontext.swift App/Bereiche/Tagebuch/EssenSchaetzung.swift "$kit"/Daten/Conversation.swift Vertrag; do [ -e "$path" ] && outside+=("$path"); done
 hits=$(grep -rnE 'bloodGlucose|systolic|diastolic|bloodPressure' "${outside[@]}")
 [ -n "$hits" ] && report "Blutzucker oder Blutdruck an einer Stelle, die nach außen geht. Lösung: weglassen, diese Werte verlassen die App nie." "$hits"
 # Dort ist auch jeder Name mit Wecker oder Weckzeit verboten, und der Plan für die Nacht samt Energie danach: Beides folgt dem Wecker.
@@ -139,11 +150,25 @@ hits=$(grep -rnE '"[^"]*\bCoach\b[^"]*"' "${src[@]}" --include='*.swift')
 hits=$(grep -rnE 'CoachQuestion\((typed|fixed):' App --include='*.swift' | grep -vE '^App/Bereiche/Assistent/(AssistentView|CoachGespraech|Kanarie)\.swift:')
 [ -n "$hits" ] && report "Vorbereiteter Text als eigene Frage. Lösung: CoachQuestion(about:dated:tags:) benutzen, dann bleiben nicht freigegebene Einträge auf dem iPhone." "$hits"
 
+# Claude antwortet nur über unseren Server, dessen Adresse aus der Bau-Einstellung kommt. Ins Netz für Claude geht nur ServerClient.swift.
+hits=$(grep -rnE 'api\.anthropic\.com|x-api-key|anthropic-version|sk-ant-' "${src[@]}" Vertrag Config --include='*' | grep -v 'https://www.anthropic.com/legal')
+[ -n "$hits" ] && report "Direkter Weg zu Anthropic. Lösung: ServerCall benutzen, die App kennt keinen Schlüssel." "$hits"
+hits=$(grep -rnE '[a-z0-9]{8,}\.supabase\.(co|in)|sb_(publishable|secret)_|eyJhbGciOi' . --include='*.swift' --include='*.xcconfig' --include='*.plist' --include='*.yml' --include='*.md' --include='*.json' --exclude='Local.xcconfig' --exclude-dir=build --exclude-dir=.build)
+[ -n "$hits" ] && report "Adresse oder Schlüssel des Servers im Repo. Lösung: nach Config/Local.xcconfig (SERVER_HOST, SERVER_KEY)." "$hits"
+hits=$(grep -rnE 'ServerTransport|URLSession|URLRequest' App/Kern/Server App/Bereiche/Assistent App/Bereiche/Tagebuch/EssenSchaetzung.swift "$actions" --include='*.swift' | grep -vE '^(App/Kern/Server/(ServerClient|NachgestellterServer)|Packages/LichtstandKit/Sources/LichtstandAktionen/Gespraech/ServerSession)\.swift:')
+[ -n "$hits" ] && report "Netzzugriff am Server vorbei. Lösung: über ServerZugang.shared.session, dort wird die Zustimmung geprüft." "$hits"
+
 # Eine Fassung des Vertrags, die auf main liegt, ändert sich nie mehr: Ein Server kennt sie schon. Ohne main (Kopie, erster Klon) entfällt das.
 for item in aktionen.json:contract:ActionCatalog.swift bereiche.json:schema:AreaExport.swift; do
   IFS=: read -r file key place <<<"$item"
-  old=$(git -c safe.directory='*' show "origin/main:Vertrag/$file" 2>/dev/null) || continue
   number() { grep -m1 -E "^  \"$key\" : [0-9]+" | tr -dc 0-9; }
+  # Mit PR 8 kam ein Zwischenstand der Fassung 1 auf main, den kein Server kennt. Solange er dort liegt, gilt statt seiner die Fassung 1 der Server.
+  if [ "$(git -c safe.directory='*' rev-parse -q --verify "origin/main:Vertrag/$file")" = 471c6e161972f800afb4a5ee9cb54cbbadf7dfe7 ]; then
+    [ "$(number <"Vertrag/$file")" = 1 ] && [ "$(git hash-object "Vertrag/$file")" != e228b4e523587779347204b55517d29a101ae3f8 ] \
+      && report "Vertrag geändert, Nummer nicht. Lösung: \"$key\" in $place erhöhen, dann Scripts/vertrag.sh." "Vertrag/$file"
+    continue
+  fi
+  old=$(git -c safe.directory='*' show "origin/main:Vertrag/$file" 2>/dev/null) || continue
   [ "$(number <<<"$old")" = "$(number <"Vertrag/$file")" ] && [ "$old" != "$(<"Vertrag/$file")" ] \
     && report "Vertrag geändert, Nummer nicht. Lösung: \"$key\" in $place erhöhen, dann Scripts/vertrag.sh." "Vertrag/$file"
 done

@@ -90,6 +90,39 @@ import Testing
         #expect(outcome.summary == "300 ml Wasser eingetragen" && !outcome.needsConfirmation && value.date == world.now)
     }
 
+    /// Der Server prüft gegen `variants` und `value`, die App rechnet selbst. Beide müssen an jeder Grenze gleich entscheiden.
+    @Test func vertragNenntDieselbenGrenzenWieDieAusfuehrung() throws {
+        let drink = try #require(ActionCatalog.find("log_drink")), variants = ActionLimits.variants(drink)
+        #expect(variants.count == 2)
+        for kind in ["water", "caffeine"] {
+            for amount in [0.0, 0.5, 1, 5, 9.9, 10, 600, 600.5, 601, 3000, 3000.5, 5000] {
+                let call: JSONValue = ["kind": .string(kind), "amount": .number(amount), "date": .string(lastDay.description)]
+                #expect(variants.contains { (try? $0.check(call)) != nil } == (plan("log_drink", call).failure == nil), "\(kind) \(amount)")
+            }
+        }
+        for tag in DefaultTags.all {
+            for value in [-1.0, 0, 0.5, 1, 2, 5, 5.5, 6, 10_000, 10_001] {
+                let call: JSONValue = ["tag_id": .string(tag.id), "date": .string(lastDay.description), "value": .number(value)]
+                #expect(((try? ActionLimits.value(tag.input).check(.number(value))) != nil) == (plan("set_journal_entry", call).failure == nil), "\(tag.id) \(value)")
+            }
+        }
+        // Das flache Schema für das Modell lässt nichts weg, was eine Variante erlaubt.
+        for amount in [1.0, 3000] { try drink.schema.check(["kind": "water", "amount": .number(amount)]) }
+    }
+
+    /// Dieselbe Tabelle gilt für den Server (07, Abschnitt 9).
+    @Test func versteckteZeichenKommenNichtDurch() {
+        let good = ["Lauf", "Müsli 1️⃣", "❤️‍🔥 Beine", "👨‍👩‍👧‍👦", "#️⃣ Plan", "🏋🏽‍♀️", "©️ Test", "क्‍ष", "e\u{301}", "日本", "5 € für „Käse“"]
+        let bad = ["", " ", "\u{200D}", "\u{3164}", "\u{2800}", "\u{2800}\u{200D} ", "\u{301}", "a\u{FE0F}", "1\u{FE0F}", "a\u{FE00}", "a\u{E0101}", "❤\u{FE0F}\u{FE0F}",
+                   "❤\u{FE0E}", "a\u{202E}b", "a\u{200B}b", "a\u{AD}b", "a\nb", "a\tb", "a\u{2028}b", "a\u{E0041}", "\u{180B}a", "a\u{85}b"]
+        for text in good { #expect((try? ActionSchema.text(max: 60).check(.string(text))) != nil, "\(text)"); #expect(Format.outgoing(text) == text, "\(text)") }
+        for text in bad {
+            #expect((try? ActionSchema.text(max: 60).check(.string(text))) == nil, "\(text.unicodeScalars.map { String($0.value, radix: 16) })")
+            if let out = Format.outgoing(text) { #expect((try? ActionSchema.text(max: 80).check(.string(out))) != nil) }
+        }
+        #expect(Format.outgoing("Brei\u{E0101}\u{E0102}") == "Brei" && Format.outgoing("\u{3164}") == nil)
+    }
+
     @Test func tageUndZeitenHabenGrenzen() {
         func drink(_ day: DayKey, _ time: String? = nil) -> Result<ActionOutcome, ActionFailure> {
             plan("log_drink", JSONValue.object(["kind": "water", "amount": 200, "date": .string(day.description)]).with("time", time.map(JSONValue.string)))
@@ -97,7 +130,7 @@ import Testing
         #expect(drink(lastDay.adding(-30)).failure == nil && drink(lastDay.adding(-31)).isInvalid && drink(lastDay.adding(1)).isInvalid)
         #expect(drink(lastDay, "19:00").failure == nil && drink(lastDay, "19:01").isInvalid && drink(lastDay, "24:00").isInvalid && drink(lastDay, "7:00").isInvalid)
         guard case .success(let outcome) = drink(lastDay.adding(-1)), case .drink(let value, _)? = outcome.edits.first else { Issue.record("kein Getränk"); return }
-        #expect(value.date == at(lastDay.adding(-1), 12) && outcome.summary == "200 ml Wasser gestern eingetragen")
+        #expect(value.date == at(lastDay.adding(-1), 12) && outcome.summary == "200 ml Wasser am \(lastDay.adding(-1).day).\(lastDay.adding(-1).month). eingetragen")
     }
 
     @Test func mahlzeitenHabenGrenzenUndBrauchenBestaetigung() {
@@ -120,6 +153,11 @@ import Testing
         #expect(set("sauna", 1).failure == nil && set("sauna", 0).failure == nil && set("sauna", 2).isInvalid)
         #expect(set("alcohol", 0).failure == nil && set("alcohol", -1).isInvalid)
         #expect(set("illness", 1).failure == nil, "Eintragen darf der Assistent Beschwerden")
+        // „Stimmung: 4 von 5 eingetragen“ klänge, als wären vier von fünf Einträgen erledigt.
+        #expect((try? set("mood", 4).get())?.summary == "Stimmung 4 von 5 eingetragen")
+        #expect((try? set("sauna", 0).get())?.summary.hasSuffix(" mit „Nein“ eingetragen") == true)
+        let before = lastDay.adding(-1), earlier = plan("set_journal_entry", ["tag_id": "mood", "date": .string(before.description), "value": 2])
+        #expect((try? earlier.get())?.summary == "Stimmung 2 von 5 am \(before.day).\(before.month). eingetragen")
         guard case .notFound = set("custom-dddddddd-0000-4000-8000-000000000000", 1).failure, set("gibt-es-nicht", 1).isInvalid, case .notFound = set("mood", .null).failure else { Issue.record("falscher Fehler"); return }
     }
 
@@ -268,7 +306,7 @@ import Testing
 
     /// Bei zu viel oder zu wenig nennt der Satz die Grenze des Getränks, nicht die der Form.
     @Test func getraenkZuVielFuerMenschen() {
-        let water = "Auf einmal gehen 10 bis 3000 ml Wasser.", caffeine = "Auf einmal gehen 1 bis 600 mg Koffein."
+        let water = "Nicht eingetragen. Auf einmal gehen 10 bis 3000 ml Wasser.", caffeine = "Nicht eingetragen. Auf einmal gehen 1 bis 600 mg Koffein."
         for (text, answer) in [("9000 ml Wasser", water), ("5 l Wasser", water), ("5 ml Wasser", water), ("0 ml Wasser", water), ("900 mg Koffein", caffeine), ("5000 mg Koffein", caffeine),
                                ("3000 ml Wasser", nil), ("10 ml Wasser", nil), ("600 mg Koffein", nil)] as [(String, String?)] {
             #expect(plan("log_drink", DrinkSentence.arguments(text) ?? [:]).failure?.userText == answer, "\(text)")

@@ -31,10 +31,11 @@ public struct MainButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     public init(_ color: Color = Theme.selected) { self.color = color }
     public func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.headline).foregroundStyle(Theme.onAccent).multilineTextAlignment(.center)
+        // Gesperrt wechselt die Farbe, statt durchsichtig zu werden: So bleibt die Schrift lesbar.
+        configuration.label.font(.headline).foregroundStyle(isEnabled ? Theme.onAccent : Theme.textSoft).multilineTextAlignment(.center)
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
-            .frame(maxWidth: .infinity, minHeight: 50).background(color, in: .capsule).contentShape(.capsule)
-            .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.4)
+            .frame(maxWidth: .infinity, minHeight: 50).background(isEnabled ? color : Theme.cardStrong, in: .capsule).contentShape(.capsule)
+            .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }
 public extension ButtonStyle where Self == MainButtonStyle {

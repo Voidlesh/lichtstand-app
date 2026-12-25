@@ -1,4 +1,7 @@
 // Vorgaben für alle. Eigene Werte gehören in Config/Local.xcconfig (wird nicht hochgeladen), nicht in diese Datei.
 BUNDLE_PREFIX = de.voidlesh
 DEVELOPMENT_TEAM =
+// Server für den Assistenten mit Claude: Rechnername ohne „https:“ und der öffentliche Schlüssel. Leer heißt: Claude gibt es in der App nicht.
+SERVER_HOST =
+SERVER_KEY =
 #include? "Local.xcconfig"

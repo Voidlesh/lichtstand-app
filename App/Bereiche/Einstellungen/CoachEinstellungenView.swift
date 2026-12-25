@@ -1,109 +1,158 @@
+import LichtstandAktionen
 import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Wer im Gespräch antwortet und Essen schätzt, dazu Schlüssel, Modell und Zustimmungen für Claude.
+/// Wer im Gespräch antwortet und Essen schätzt, dazu für Claude Modell, Kontingent, Zustimmung und Verbindung.
 struct CoachEinstellungenView: View {
     @Environment(AppModel.self) private var model
-    @AppStorage(ClaudeCoach.consentKey) private var hasConsent = false
-    @AppStorage(ClaudeCoach.mealConsentKey) private var hasMealConsent = false
-    @State private var key = ""
-    @State private var hasKey = false
-    @State private var isChecking = false
+    @State private var server = ServerZugang.shared
+    @State private var showsSetup = false
+    @State private var asksToWithdraw = false
+    @State private var asksToDelete = false
+    @State private var isDeleting = false
     @State private var message: String?
-
-    private static let models: [(value: String, name: String)] = ClaudeModell.all.map { ($0.id, $0.name) }
+    @ScaledMetric private var symbolWidth = 24.0
 
     var body: some View {
         Form {
             providers
-            if model.data.settings.coach == .claude {
-                keySection
+            if model.coach == .claude {
                 modelSection
-                consentSection
+                quotaSection
             }
+            if server.isConfigured, server.hasConsent || server.access != .none { connectionSection }
         }
-        .lichtForm()
+        .unterLeisteAusblenden().lichtForm()
         .navigationTitle("Assistent").navigationBarTitleDisplayMode(.inline)
-        .onAppear { hasKey = SchluesselTresor.read() != nil }
+        .sheet(isPresented: $showsSetup) { ClaudeEinrichtung() }
+        .task { await server.refreshAccess(); await server.loadAccount() }
     }
+
+    // MARK: Anbieter
+
+    private var available: [AppSettings.CoachProvider] { AppSettings.CoachProvider.allCases.filter { $0 != .claude || server.isConfigured } }
 
     private var providers: some View {
         Section {
-            ForEach(AppSettings.CoachProvider.allCases, id: \.self) { provider in
-                Button { model.update(\.settings, recompute: false) { $0.coach = provider } } label: { ProviderZeile(provider: provider, isSelected: model.data.settings.coach == provider) }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(model.data.settings.coach == provider ? .isSelected : [])
+            ForEach(available, id: \.self) { provider in
+                let isBlocked = provider == .claude && model.isServerBlocked
+                Button { choose(provider) } label: { ProviderZeile(provider: provider, isSelected: model.coach == provider, isBlocked: isBlocked) }
+                    .buttonStyle(.plain).disabled(isBlocked)
+                    .accessibilityAddTraits(model.coach == provider ? .isSelected : [])
             }
         } header: { Text("Wer in Lichtstand antwortet") } footer: { Text("Beim Wechsel beginnt ein neues Gespräch.") }
         .listRowBackground(Theme.card)
     }
 
-    private var keySection: some View {
+    private func choose(_ provider: AppSettings.CoachProvider) {
+        message = nil
+        // Claude wird erst nach Zustimmung und Anmeldung ausgewählt.
+        if provider == .claude, !server.isReady { showsSetup = true; return }
+        model.update(\.settings, recompute: false) { $0.coach = provider }
+    }
+
+    // MARK: Claude
+
+    private var canBeThorough: Bool { server.account?.models.contains(.thorough) ?? true }
+
+    @ViewBuilder private var modelSection: some View {
+        if canBeThorough {
+            Section {
+                MenueFeld(title: "Antworten", selection: isThorough, options: [(false, "Standard"), (true, "Gründlich")])
+            } footer: { Text("„Gründlich“ denkt länger nach und verbraucht etwa doppelt so viel.") }
+            .listRowBackground(Theme.card)
+        }
+    }
+
+    private var isThorough: Binding<Bool> {
+        Binding(get: { model.data.settings.thoroughModel }, set: { isOn in model.update(\.settings, recompute: false) { $0.thoroughModel = isOn } })
+    }
+
+    private var quotaSection: some View {
         Section {
-            if hasKey {
-                Label("Schlüssel gespeichert", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.good)
-                Button("Schlüssel löschen", role: .destructive, action: deleteKey)
+            if server.access == .expired {
+                Text("Deine Anmeldung ist abgelaufen.").foregroundStyle(Theme.text)
+                Button(server.codeTitle) { showsSetup = true }.formularZeile()
+            } else if let quota = server.quota {
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    Text("\(quota.percent)\u{A0}% dieser Woche genutzt").foregroundStyle(Theme.text)
+                    LevelBar(value: Double(quota.percent) / 100, color: quota.percent >= 90 ? Theme.attention : Theme.accent, height: 8)
+                    Text("Neu ab \(quota.resetText())").font(.footnote).foregroundStyle(Theme.textSoft)
+                }
+                .padding(.vertical, Theme.Space.xs).accessibilityElement(children: .combine)
+                if let account = server.account { Text.tidy(photos(account.photosLeft)).font(.subheadline).foregroundStyle(Theme.textSoft) }
+            } else if let problem = server.problem {
+                Text(problem.text()).foregroundStyle(Theme.textSoft)
+                Button("Erneut laden") { Task { await server.loadAccount() } }.formularZeile()
             } else {
-                SecureField("sk-ant-…", text: $key, prompt: Text("sk-ant-…").foregroundStyle(Theme.textSoft)).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityLabel("Claude-Schlüssel")
-                Button(action: saveKey) { HStack { Text("Prüfen und sichern"); Spacer(); if isChecking { ProgressView() } } }
-                    .disabled(isChecking || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                HStack(spacing: Theme.Space.m) { ProgressView(); Text("Wird geladen").foregroundStyle(Theme.textSoft) }
             }
-            if let message { Text(message).font(.footnote).foregroundStyle(Theme.textSoft) }
-            Link("Schlüssel in der Claude Console anlegen", destination: URL(string: "https://platform.claude.com/settings/keys")!)
-        } header: { Text("Eigener Schlüssel") } footer: {
-            Text("Der Schlüssel liegt nur im Schlüsselbund dieses iPhones. Anthropic rechnet jede Antwort über dein Konto dort ab. Ein Claude-Abo reicht dafür nicht.")
-        }
+        } header: { Text("Kontingent") }
         .listRowBackground(Theme.card)
     }
 
-    private var modelSection: some View {
+    private func photos(_ left: Int) -> String { left == 0 ? "Heute sind keine Fotos mehr möglich." : left == 1 ? "Heute ist noch 1 Foto möglich." : "Heute sind noch \(left) Fotos möglich." }
+
+    /// Auch sichtbar, wenn gerade ein anderer antwortet: Die Verbindung besteht dann weiter.
+    private var connectionSection: some View {
         Section {
-            MenueFeld(title: "Modell", selection: selectedModel, options: Self.models)
-            Text(ClaudeModell.find(model.data.settings.claudeModel).note).font(.footnote).foregroundStyle(Theme.textSoft)
-        } footer: { Text("Preise von Anthropic, Stand Dezember 2026.") }
+            if server.hasConsent {
+                Button { asksToWithdraw = true } label: { warned("Zustimmung zurückziehen", "hand.raised.fill") }.padding(.vertical, Theme.Space.s).formularZeile()
+                    .confirmationDialog("Zustimmung zurückziehen?", isPresented: $asksToWithdraw, titleVisibility: .visible) { Button("Zurückziehen", role: .destructive, action: withdraw) } message: {
+                        Text("Ab sofort geht nichts mehr an Claude. Lichtstand antwortet dann ohne Sprachmodell.")
+                    }
+            }
+            if server.access != .none {
+                Button { asksToDelete = true } label: { warned("Verbindung zum Server löschen", "trash.fill") }.disabled(isDeleting).padding(.vertical, Theme.Space.s).formularZeile()
+                    .confirmationDialog("Verbindung löschen?", isPresented: $asksToDelete, titleVisibility: .visible) { Button("Löschen", role: .destructive, action: disconnect) } message: {
+                        Text(server.access == .expired ? "Die Verbindung wird auf diesem iPhone gelöscht. \(ServerZugang.accountRemains)" : "Dein Zugang auf dem Server wird gelöscht. Für einen neuen brauchst du wieder einen Einladungscode.")
+                    }
+            }
+            if let message { Text(message).font(.footnote).foregroundStyle(Theme.text) }
+        } header: { Text("Verbindung zu Claude") }
         .listRowBackground(Theme.card)
     }
 
-    private var consentSection: some View {
-        Section {
-            Toggle("Gespräche mit Lichtstand", isOn: withdrawal($hasConsent)).disabled(!hasConsent)
-            Toggle("Essen beschreiben oder fotografieren", isOn: withdrawal($hasMealConsent)).disabled(!hasMealConsent)
-        } header: { Text("Übertragung an Anthropic erlaubt") } footer: {
-            Text("Hier kannst du nur widerrufen. Zustimmen kannst du dort, wo Claude zum ersten Mal gebraucht wird. Lichtstand zeigt dir vorher, was gesendet wird.")
+    /// Rote Schrift hätte auf der Karte zu wenig Kontrast.
+    private func warned(_ title: String, _ symbol: String) -> some View {
+        // Kein `Label`: Das rückt in großer Schrift die zweite Zeile unter das Zeichen.
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
+            // Gleiche Breite für jedes Zeichen, sonst beginnen die Texte versetzt.
+            Image(systemName: symbol).foregroundStyle(Theme.alert).frame(width: symbolWidth).accessibilityHidden(true)
+            Text(title).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
         }
-        .listRowBackground(Theme.card)
     }
 
-    /// Ausschalten geht hier, einschalten nur dort, wo steht, was übertragen wird.
-    private func withdrawal(_ consent: Binding<Bool>) -> Binding<Bool> {
-        Binding(get: { consent.wrappedValue }, set: { if !$0 { consent.wrappedValue = false } })
+    private func useRules() {
+        if model.data.settings.coach == .claude { model.update(\.settings, recompute: false) { $0.coach = .rules } }
+        CoachGespraech.shared.reset()
     }
 
-    private var selectedModel: Binding<String> {
-        Binding(get: { ClaudeModell.find(model.data.settings.claudeModel).id }, set: { id in model.update(\.settings, recompute: false) { $0.claudeModel = id } })
+    private func withdraw() {
+        server.setConsent(false)
+        useRules()
+        message = server.access == .none ? nil : "Zustimmung zurückgezogen. Dein Zugang auf dem Server besteht noch."
     }
 
-    private func saveKey() {
-        let candidate = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        isChecking = true; message = nil
+    private func disconnect() {
+        isDeleting = true; message = nil
         Task {
-            defer { isChecking = false }
+            defer { isDeleting = false }
             do {
-                try await ClaudeCoach.check(key: candidate)
-                try SchluesselTresor.save(candidate)
-                key = ""; hasKey = true
-            } catch { message = error.localizedDescription }
+                let isDeleted = try await server.deleteAccount()
+                server.setConsent(false)
+                useRules()
+                if !isDeleted { model.notice = ServerZugang.accountRemains }
+            } catch {
+                message = "Die Verbindung besteht noch. \((error as? ServerProblem ?? ServerProblem(.unavailable)).text())"
+            }
         }
-    }
-
-    private func deleteKey() {
-        do { try SchluesselTresor.delete(); hasKey = false; message = nil } catch { message = error.localizedDescription }
     }
 }
 
 private struct ProviderZeile: View {
-    let provider: AppSettings.CoachProvider, isSelected: Bool
+    let provider: AppSettings.CoachProvider, isSelected: Bool, isBlocked: Bool
 
     var body: some View {
         HStack(spacing: Theme.Space.m) {
@@ -118,17 +167,17 @@ private struct ProviderZeile: View {
         .frame(minHeight: 44).contentShape(.rect).accessibilityElement(children: .combine)
     }
 
-    private var symbol: String { switch provider { case .rules: "list.bullet"; case .onDevice: "iphone"; case .claude: "cloud.fill" } }
+    private var symbol: String { switch provider { case .rules: "list.bullet"; case .onDevice: "iphone"; case .claude: "sparkles" } }
 
     private var note: String {
         switch provider {
         case .rules: "Kurze Antworten aus deinen Berichten, nach festen Regeln. Ohne Internet, kostenlos."
         case .onDevice: GeraeteCoach.unavailableReason ?? "Freie Fragen, Apple Intelligence antwortet auf dem iPhone. Kostenlos."
-        case .claude: "Freie Fragen, ausführlichere Antworten. Braucht Internet und einen eigenen, kostenpflichtigen Schlüssel."
+        case .claude: isBlocked ? "Mit Beispieldaten nicht möglich. Dafür brauchst du deine eigenen Daten." : "Freie Fragen, Einträge, Trainingspläne und Essen vom Foto. Braucht Internet und einen Einladungscode."
         }
     }
 }
 
 extension AppSettings.CoachProvider {
-    var coachName: String { switch self { case .rules: "Ohne Sprachmodell"; case .onDevice: "Auf dem iPhone"; case .claude: "Claude" } }
+    var coachName: String { switch self { case .rules: "Ohne Sprachmodell"; case .onDevice: "Auf dem iPhone"; case .claude: "Lichtstand mit Claude" } }
 }

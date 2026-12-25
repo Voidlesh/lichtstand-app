@@ -254,6 +254,8 @@ struct LaborEintragView: View {
     @State private var restored = false
     @State private var asksDiscard = false
     @State private var asksToday = false
+    /// Für die Rückfrage: der Tag, der gesichert wird, auch wenn das Blatt über Mitternacht offen blieb.
+    private var drawnOn: String { day == model.day ? "heute" : day == model.day.adding(-1) ? "gestern" : "am \(LaborFormat.day(day))" }
     @State private var creates = false
     @FocusState private var focus: LaborFocus?
 
@@ -327,8 +329,8 @@ struct LaborEintragView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(filled.isEmpty ? "Sichern" : "Sichern (\(filled.count))") { save() }.disabled(filled.isEmpty || !problems.isEmpty)
-                        .confirmationDialog("War die Blutabnahme heute?", isPresented: $asksToday, titleVisibility: .visible) {
-                            Button("Ja, heute sichern") { commit() }
+                        .confirmationDialog("War die Blutabnahme \(drawnOn)?", isPresented: $asksToday, titleVisibility: .visible) {
+                            Button(day == model.day ? "Ja, heute sichern" : "Ja, sichern") { commit() }
                             Button("Datum ändern", role: .cancel) { asksToday = false }
                         }
                 }

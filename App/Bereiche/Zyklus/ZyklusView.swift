@@ -33,7 +33,7 @@ struct ZyklusView: View {
         }
         .navigationDestination(isPresented: $showsSettings) { ZyklusEinstellungenView() }
         .navigationDestination(isPresented: $showsMath) { RechnungView.zyklus() }
-        .onNewDay { previous in if selected == previous { selected = .today } }
+        .onChange(of: model.day) { old, new in selected = selected.following(from: old, to: new) }
     }
 
     @ViewBuilder private var pageActions: some View {

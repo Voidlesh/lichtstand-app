@@ -14,6 +14,8 @@ public enum ActionFailure: Error, Equatable, Sendable {
     case unknown, invalid(Reason), notShared, notFound(Reason), conflict(Reason), tooOld
     /// Die eigene Antwort passt nicht zu ihrer Form. Der Server ließe sie nicht durch, und das Gespräch hinge fest.
     case broken
+    /// Es ließ sich nicht sichern, es ist nichts geschehen.
+    case notSaved
 
     private var reason: Reason {
         switch self {
@@ -22,6 +24,7 @@ public enum ActionFailure: Error, Equatable, Sendable {
         case .notShared: .both("Dieser Bereich ist nicht freigegeben.")
         case .tooOld: .both("Das ist länger als \(ChangeRecord.undoDays) Tage her und lässt sich nicht mehr zurücknehmen.")
         case .broken: .both("Diese Werte lassen sich gerade nicht lesen.")
+        case .notSaved: .both("Das ließ sich gerade nicht sichern, es ist nichts geändert.")
         }
     }
     /// Ein Satz für Menschen. Die KI bekommt `reply`.
@@ -35,7 +38,7 @@ public enum ActionFailure: Error, Equatable, Sendable {
         case .notFound: "not_found"
         case .conflict: "conflict"
         case .tooOld: "too_old"
-        case .broken: "internal"
+        case .broken, .notSaved: "internal"
         }
     }
     /// Antwort an das Modell, wenn eine Aktion nicht ging.
@@ -79,9 +82,9 @@ public indirect enum ActionSchema: Sendable, Equatable {
         switch self {
         case .text(let limit):
             guard let text = value.text else { throw fail("Text", "Hier fehlt ein Text") }
-            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw fail("Text, nicht leer", "Hier fehlt ein Text") }
+            guard HiddenText.hasVisible(text) else { throw fail("Text mit mindestens einem sichtbaren Zeichen", "Hier fehlt ein Text") }
             guard limit.map({ text.unicodeScalars.count <= $0 }) ?? true else { throw fail("höchstens \(limit ?? 0) Zeichen, sind \(text.unicodeScalars.count)", "höchstens \(limit ?? 0) Zeichen") }
-            guard !text.unicodeScalars.contains(where: Self.isControl) else { throw fail("Text ohne Steuerzeichen und Zeilenumbrüche", "Zeilenumbrüche und unsichtbare Zeichen gehen hier nicht") }
+            guard !HiddenText.isIn(text) else { throw fail("Text ohne Zeilenumbrüche, Steuerzeichen und versteckte Zeichen", "Zeilenumbrüche und unsichtbare Zeichen gehen hier nicht") }
         case .id(let form): guard let text = value.text, form.fits(text) else { throw fail(form.expected, "nicht gefunden") }
         case .choice(let allowed):
             guard let text = value.text, allowed.contains(text) else { throw fail("eines von \(allowed.joined(separator: ", "))", "Diese Auswahl gibt es nicht") }
@@ -125,14 +128,6 @@ public indirect enum ActionSchema: Sendable, Equatable {
     }
 
     private static func join(_ path: String, _ name: String) -> String { path.isEmpty ? name : path + "." + name }
-    static func isControl(_ scalar: Unicode.Scalar) -> Bool {
-        // Auch unsichtbare Zeichen, die Text umdrehen oder verstecken können.
-        switch scalar.properties.generalCategory {
-        case .control, .lineSeparator, .paragraphSeparator: true
-        case .format: scalar != "\u{200D}"      // verbindet Bildzeichen
-        default: false
-        }
-    }
     private static func range(_ low: Double?, _ high: Double?) -> String {
         switch (low, high) {
         case (let low?, let high?): "\(Format.number(low)) bis \(Format.number(high))"

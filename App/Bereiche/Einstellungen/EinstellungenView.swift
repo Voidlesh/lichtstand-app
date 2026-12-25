@@ -55,7 +55,7 @@ struct EinstellungenView: View {
     private var personal: some View {
         Section {
             NavigationLink { HealthEinstellungenView() } label: { FarbLabel("Apple Health", "heart.fill", Theme.food, detail: healthText) }
-            NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Assistent", "bubble.left.and.text.bubble.right.fill", Theme.sleep, detail: model.data.settings.coach.coachName) }
+            NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Assistent", "bubble.left.and.text.bubble.right.fill", Theme.sleep, detail: model.coach.coachName) }
             NavigationLink { WeckerView() } label: { FarbLabel("Wecker", "alarm.fill", Theme.load, detail: model.wecker.display.settings(now: model.wecker.now(Date()))) }
             NavigationLink { ZyklusEinstellungenView() } label: { FarbLabel("Zyklus", "calendar", Theme.food, detail: model.data.settings.cycle.isOn ? "An" : "Aus") }
         }
@@ -98,14 +98,16 @@ struct FarbSymbol: View {
 /// Zeilentitel mit farbigem Kästchen davor, auf Wunsch mit einer zweiten Zeile.
 /// Kein `Label`: Bei großer Schrift rückt iOS dessen Text sonst unter das Kästchen oder weit nach rechts.
 struct FarbLabel: View {
-    let title: String, symbol: String, color: Color, detail: String?
-    init(_ title: String, _ symbol: String, _ color: Color, detail: String? = nil) { self.title = title; self.symbol = symbol; self.color = color; self.detail = detail }
+    let title: String, symbol: String, color: Color, detail: String?, titleColor: Color
+    init(_ title: String, _ symbol: String, _ color: Color, detail: String? = nil, titleColor: Color = Theme.text) {
+        self.title = title; self.symbol = symbol; self.color = color; self.detail = detail; self.titleColor = titleColor
+    }
     var body: some View {
         HStack(spacing: 14) {
             FarbSymbol(symbol: symbol, color: color)
             VStack(alignment: .leading, spacing: 2) {
                 // Bei großer Schrift wachsen beide in die Höhe statt mit „…“ zu enden.
-                Text(title).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                Text(title).foregroundStyle(titleColor).fixedSize(horizontal: false, vertical: true)
                 if let detail { Text(detail).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
             }
             .lineLimit(nil)
@@ -231,12 +233,12 @@ private struct DatenAbschnitt: View {
         Section {
             NavigationLink { AenderungenView() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: changesText) }
         } header: { Text("Daten") } footer: {
-            Text("Was der Assistent eingetragen hat. Du kannst es 30 Tage lang zurücknehmen.")
+            Text("Was der Assistent eingetragen hat. Du kannst es 30\u{A0}Tage lang zurücknehmen.")
         }
         .listRowBackground(Theme.card)
 
         Section {
-            Toggle(isOn: $includesHealth) { FarbLabel("Mit Tageswerten aus Apple Health", "heart.fill", Theme.food) }
+            Toggle(isOn: $includesHealth) { FarbLabel("Mit Tageswerten aus Apple\u{A0}Health", "heart.fill", Theme.food) }
             Button(action: export) { HStack { FarbLabel("Daten als JSON sichern", "square.and.arrow.down", Theme.accent); Spacer(); if isPreparing { ProgressView() } } }
                 .disabled(isPreparing || model.data.settings.demoMode)
                 .fileExporter(isPresented: $isExporting, document: document, contentType: .json, defaultFilename: "Lichtstand-\(DayKey.today)") { result in
@@ -254,14 +256,14 @@ private struct DatenAbschnitt: View {
 
         Section {
             Button(role: .destructive) { asksToErase = true } label: {
-                Label { Text("Alle eigenen Daten löschen").foregroundStyle(Theme.alert) } icon: { FarbSymbol(symbol: "trash.fill", color: Theme.alert) }
+                FarbLabel("Alle eigenen Daten löschen", "trash.fill", Theme.alert, titleColor: Theme.alert)
             }
                 .alert("Alle eigenen Daten löschen?", isPresented: $asksToErase) {
                     Button("Löschen", role: .destructive, action: erase)
                     Button("Abbrechen", role: .cancel) { asksToErase = false }
                 } message: { Text("\(eraseList.dropLast(2)) und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
         } footer: {
-            Text("Löscht alles, was Lichtstand gespeichert hat, auch den Claude-Schlüssel. Was in Apple Health steht, bleibt dort.")
+            Text("Löscht alles, was Lichtstand gespeichert hat\(ServerZugang.shared.access == .ready ? ", auch deinen Zugang auf dem Server" : ""). Was in Apple Health steht, bleibt dort.")
         }
         .listRowBackground(Theme.card)
     }
@@ -273,7 +275,7 @@ private struct DatenAbschnitt: View {
 
     private var exportNote: String {
         if model.data.settings.demoMode { return "Im Demo-Modus gesperrt. Schalte ihn aus, um deine eigenen Daten zu sichern." }
-        let note = "Enthält alles, was du in Lichtstand eingetragen hast, und deine Einstellungen. Die Datei ist nicht verschlüsselt. Dein Claude-Schlüssel ist nie dabei."
+        let note = "Enthält alles, was du in Lichtstand eingetragen hast, und deine Einstellungen. Die Datei ist nicht verschlüsselt."
         return hasPeriodData ? "\(note) \(ZyklusText.exportNote)" : note
     }
 
@@ -308,11 +310,18 @@ private struct DatenAbschnitt: View {
 
     private func erase() {
         let app = model
-        do { try SchluesselTresor.delete() } catch { message = error.localizedDescription; return }
         CoachGespraech.shared.reset()
         router.sheet = nil; router.section = .heute
         Reminders.cancelAll()
         KraftMitteilung.cancel(); KraftAnzeige.end(except: nil)
-        Task { await app.eraseAll() }
+        Task {
+            let server = ServerZugang.shared
+            server.setConsent(false)
+            await app.eraseAll()
+            // Ohne Netz bleibt das Konto auf dem Server. Der Zugang bleibt dann hier, damit es sich später noch löschen lässt.
+            do {
+                if try await !server.deleteAccount() { app.notice = "Deine Daten auf diesem iPhone sind gelöscht. \(ServerZugang.accountRemains)" }
+            } catch { app.notice = "Deine Daten auf diesem iPhone sind gelöscht. Dein Zugang auf dem Server besteht noch, weil er gerade nicht erreichbar ist. Lösche ihn später in den Einstellungen unter „Assistent“." }
+        }
     }
 }

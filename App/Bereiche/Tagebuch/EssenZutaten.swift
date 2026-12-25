@@ -49,22 +49,22 @@ struct EssenZutatZeile<Actions: View>: View {
 enum EssenWerte {
     /// Einzeiler für Listen.
     static func short(_ values: Nutrients) -> String {
-        let energy = "\(Format.number(values.kcal)) kcal", protein = "Protein \(Format.number(values.protein)) g"
-        return "\(energy) · \(protein) · Kohlenhydrate \(Format.number(values.carbs)) g · Fett \(Format.number(values.fat)) g"
+        let energy = "\(Format.number(values.kcal))\u{A0}kcal", protein = "Protein\u{A0}\(Format.number(values.protein))\u{A0}g"
+        return "\(energy) · \(protein) · Kohlenhydrate\u{A0}\(Format.number(values.carbs))\u{A0}g · Fett\u{A0}\(Format.number(values.fat))\u{A0}g"
     }
 }
 
-/// Nährwerte: oben Kalorien und Makros, darunter der Rest. Was keine Zutat angibt, steht als „–“.
+/// Nährwerte: oben Kalorien und Makros, darunter der Rest. Was keine Zutat angibt, steht als „–“, und fehlt es bei einer, steht „mindestens“ davor.
 struct EssenWerteListe: View {
     let values: Nutrients
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         head
-        ValueLine("Zucker", gram(values.known(\.sugar)))
-        ValueLine("Gesättigte Fette", gram(values.known(\.saturatedFat)))
-        ValueLine("Ballaststoffe", gram(values.known(\.fiber)))
-        ValueLine("Salz", gram(values.known(\.salt)))
+        ValueLine("Zucker", extra(\.sugar))
+        ValueLine("Gesättigte Fette", extra(\.saturatedFat))
+        ValueLine("Ballaststoffe", extra(\.fiber))
+        ValueLine("Salz", extra(\.salt))
     }
 
     private var head: some View {
@@ -92,7 +92,8 @@ struct EssenWerteListe: View {
         .lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
 
-    private func gram(_ value: Double?) -> String { value.map { "\(Format.number($0, digits: 1)) g" } ?? "–" }
+    private func gram(_ value: Double) -> String { "\(Format.number(value, digits: 1)) g" }
+    private func extra(_ path: KeyPath<Nutrients, Double>) -> String { values.known(path) == nil ? "–" : "\(values.amount(path, digits: 1)) g" }
 }
 
 extension AppModel {

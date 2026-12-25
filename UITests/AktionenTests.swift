@@ -100,7 +100,7 @@ final class AktionenTests: XCTestCase {
         user.expect("Schlafwert")
     }
 
-    /// Jedes Rechnen dauert hier 15 Sekunden länger, jedes Zurücknehmen drei: Beide Bestätigungen kommen binnen 10 Sekunden, warten also
+    /// Jedes Rechnen dauert hier 15 Sekunden länger, jedes Zurücknehmen sechs: Beide Bestätigungen kommen binnen 10 Sekunden, warten also
     /// nicht auf das Rechnen. Eine Frage gleich danach wartet, und der Knopf sagt, dass etwas läuft.
     func testLangsamesRechnen() {
         for (prefix, options) in [("", [String]()), ("gross-", Self.large)] {
@@ -115,10 +115,14 @@ final class AktionenTests: XCTestCase {
             write("200 ml Wasser", user, placeholder: place)
             let undo = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Rückgängig: 200 ml")).firstMatch
             XCTAssertTrue(undo.waitForExistence(timeout: 10) && user.scroll(to: undo), "Der Knopf „Rückgängig“ fehlt")
+            user.settle()
+            let title = user.element("200 ml Wasser eingetragen", in: .staticText), quiet = undo.frame, above = quiet.minY - title.frame.minY
             undo.tap()
             user.expect("Wird zurückgenommen")
+            let slow = user.element("Wird zurückgenommen: 200 ml", in: .button).frame
+            XCTAssertTrue(abs(slow.height - quiet.height) < 1 && abs(slow.width - quiet.width) < 1 && abs(slow.minY - title.frame.minY - above) < 1, "Die Zeile springt beim Zurücknehmen: erst \(quiet), dann \(slow)")
             user.photograph(prefix + "aktionen-laeuft", in: self)
-            user.expect(exactly: "Zurückgenommen", timeout: 10)
+            user.expect(exactly: "Zurückgenommen", timeout: 15)
         }
     }
 
@@ -128,8 +132,11 @@ final class AktionenTests: XCTestCase {
         let found = user.app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Wasser eingetragen, dein Ziel"))
         let newest = found.element(boundBy: answers - 1)
         XCTAssertTrue(newest.waitForExistence(timeout: 30), "Die Antwort zum Wasser fehlt")
-        let number = newest.label.components(separatedBy: "sind ").dropFirst().first?.components(separatedBy: " l").first ?? ""
-        return Double(number.replacingOccurrences(of: ",", with: ".")) ?? .nan
+        // Zahl und Einheit hält die Anzeige mit einem geschützten Leerzeichen zusammen.
+        let label = newest.label.replacingOccurrences(of: "\u{A0}", with: " ")
+        let number = label.components(separatedBy: "sind ").dropFirst().first?.components(separatedBy: " l").first ?? ""
+        guard let liters = Double(number.replacingOccurrences(of: ",", with: ".")) else { XCTFail("Keine Literzahl in „\(label)“"); return .nan }
+        return liters
     }
 
     func testCoachGrosseSchrift() {
@@ -186,13 +193,15 @@ final class AktionenTests: XCTestCase {
         user.tap("Wartet"); user.settle()
         XCTAssertTrue(user.scroll(to: user.element("Inzwischen von dir geändert")), "Die strittige Zeile ist nicht gekennzeichnet")
         user.photograph("aktionen-vorschlag", in: self)
-        let accept = user.app.buttons.matching(identifier: "Übernehmen")
-        XCTAssertEqual(accept.count, 2, "Es warten nicht genau zwei Vorschläge")
+        XCTAssertEqual(user.app.buttons.matching(NSPredicate(format: "label ENDSWITH[c] %@", "übernehmen")).count, 1, "Die Mahlzeit darf sich nicht ungeprüft übernehmen lassen")
         user.tap("Übernehmen"); user.settle()
-        user.tap("Übernehmen")
-        user.settle()
+        user.tap("Prüfen"); user.expect("Haferbrei mit Beeren"); user.settle()
+        user.photograph("aktionen-mahlzeit-pruefen", in: self)
+        user.tap("Eintragen"); user.settle()
         // Es wartet nichts mehr, also verschwindet der Filter, und alles steht wieder da.
         user.expect("geändert, 2 Änderungen")
+        // Neben „Öffnen“ bleibt „Rückgängig“ ein Wort. Getrennt ist der Knopf nur so breit wie seine Mindestgröße.
+        XCTAssertGreaterThan(user.element("Rückgängig: Plan", in: .button).frame.width, 60, "„Rückgängig“ ist getrennt")
         XCTAssertFalse(user.app.buttons["Wartet"].exists, "Der Filter „Wartet“ bleibt ohne wartende Zeile stehen")
         user.photograph("aktionen-uebernommen", pages: 3, in: self)
     }
@@ -235,7 +244,7 @@ final class AktionenTests: XCTestCase {
     private func write(_ text: String, _ user: Bediener, placeholder: String = "Frag Lichtstand etwas") {
         let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", placeholder)).firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 15), "Das Eingabefeld fehlt")
-        field.tap(); field.typeText(text)
+        user.type(text, into: field)
         user.tap("Senden")
     }
 }

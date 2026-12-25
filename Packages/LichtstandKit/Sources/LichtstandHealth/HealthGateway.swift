@@ -38,7 +38,8 @@ public enum HealthProblem: LocalizedError, Sendable {
     case notAsked
     /// Der App fehlt die HealthKit-Berechtigung, z. B. nach einer Installation ohne passende Signatur.
     case noEntitlement
-    case writeDenied(String)
+    /// `isChange`: Ein vorhandener Eintrag sollte weg, nicht ein neuer hinein.
+    case writeDenied(String, isChange: Bool = false)
     case readFailed(String), writeFailed(String), failed(String)
 
     /// Wobei ein Fehler auftrat, damit die Meldung dazu passt.
@@ -50,7 +51,7 @@ public enum HealthProblem: LocalizedError, Sendable {
         case .locked: "Apple Health ist gesperrt. Entsperre dein Gerät und versuche es noch einmal."
         case .notAsked: "Lichtstand ist noch nicht mit Apple Health verbunden. Erlaube zuerst den Zugriff."
         case .noEntitlement: "Diese Installation von Lichtstand darf Apple Health nicht benutzen. Installiere die App neu und mit der Berechtigung für HealthKit."
-        case .writeDenied(let what): "Lichtstand darf \(what) nicht in Apple Health sichern. Du kannst das in der Health-App erlauben: Profilbild antippen, dann „Apps“ und „Lichtstand“."
+        case .writeDenied(let what, let isChange): "Lichtstand darf \(what) \(isChange ? "in Apple Health nicht ändern" : "nicht in Apple Health sichern"). Du kannst das in der Health-App erlauben: Profilbild antippen, dann „Apps“ und „Lichtstand“."
         case .readFailed(let text): "Deine Werte ließen sich nicht aus Apple Health lesen: \(text)"
         case .writeFailed(let text): "Apple Health hat den Eintrag nicht angenommen: \(text)"
         case .failed(let text): "Apple Health meldet einen Fehler: \(text)"

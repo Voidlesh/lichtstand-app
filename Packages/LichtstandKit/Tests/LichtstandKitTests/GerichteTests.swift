@@ -22,6 +22,22 @@ import Testing
         #expect(food.per100g.known(\.salt) == nil && food.per100g.known(\.sugar) == nil); #expect(food.per100g.known(\.fiber) != nil)
     }
 
+    /// Fehlt eine Angabe bei einem Bestandteil, ist die Summe nur ein Mindestwert. Eine angegebene 0 ist keine Lücke.
+    @Test func summeMitLuecken() throws {
+        let roll = MealEstimate.Item(name: "Zwirbelbrot", grams: 100, kcal: 270, protein: 9, carbs: 53, fat: 1.8, fiber: 3, sugar: 0, saturatedFat: 0.4, salt: 1.2)
+        let cheese = MealEstimate.Item(name: "Zwirbelkäse", grams: 100, kcal: 400, protein: 28, carbs: 0, fat: 32, sugar: 0)
+        let foods = EstimateCheck.review(MealEstimate(isFood: true, items: [roll, cheese]), own: []).items.map(\.food.per100g)
+        let sum = foods.reduce(Nutrients()) { $0 + $1 }
+        #expect(sum.amount(\.saturatedFat, digits: 1) == "mindestens 0,4" && sum.amount(\.sugar, digits: 1) == "0,0" && sum.amount(\.fat) == "34")
+        #expect(foods[1].amount(\.salt) == "–" && foods[0].amount(\.salt, digits: 1) == "1,2" && sum.complete(.salt) == nil && sum.complete(.sugar) == 0)
+        #expect(try JSONDecoder().decode(Nutrients.self, from: JSONEncoder().encode(sum)) == sum)
+        #expect((sum * 0.5).amount(\.salt, digits: 1) == "mindestens 0,6" && Nutrients().amount(\.salt) == "–")
+        // Ältere Einträge kennen keine Lücken: Dort heißt 0 weiter „nicht angegeben“, und die Grundliste ist vollständig.
+        let old = try JSONDecoder().decode(Nutrients.self, from: Data(#"{"kcal":100,"protein":8,"carbs":12,"fat":2,"fiber":2,"sugar":0,"saturatedFat":0,"salt":0}"#.utf8))
+        #expect(old.amount(\.sugar) == "–" && (old + foods[0]).amount(\.salt, digits: 1) == "mindestens 1,2" && (old + Nutrients()).amount(\.fiber) == "2")
+        #expect(BasicFoods.all.allSatisfy { food in Nutrients.Extra.allCases.allSatisfy { food.per100g.complete($0) != nil } })
+    }
+
     @Test func leeresGericht() {
         #expect(Recipe(name: "Leer").food == nil); #expect(Recipe(name: "Leer").perPortion.kcal == 0)
         #expect(Recipe(name: "Null", ingredients: [.init(food: oats, grams: 0)]).food == nil)

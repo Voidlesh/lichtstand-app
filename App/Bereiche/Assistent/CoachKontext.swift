@@ -3,13 +3,11 @@ import LichtstandAktionen
 import LichtstandKit
 import LichtstandUI
 
-/// Baut aus den Berichten den Text, den ein Sprachmodell als Grundlage bekommt. Ohne Namen und ohne Geburtsdatum.
+/// Baut aus den Berichten den Text, den das Modell auf dem iPhone als Grundlage bekommt, kurz genug für sein kleines Kontextfenster.
+/// Ohne Namen und ohne Geburtsdatum. Claude liest seine Werte selbst nach, siehe `LichtstandAktionen`.
 /// Liest nur `CoachValues`. Laborwerte, Zyklus, Blutzucker und Blutdruck gibt es dort nicht.
 @MainActor
 enum CoachKontext {
-    /// `short` passt in das kleine Kontextfenster des Modells auf dem Gerät.
-    enum Size { case short, full }
-
     nonisolated static let rules = """
     Du bist der Assistent in der Gesundheits-App Lichtstand. Du hilfst, die eigenen Werte zu verstehen und den Tag zu planen.
     Regeln:
@@ -24,22 +22,19 @@ enum CoachKontext {
     - Werte aus Blutbefunden bekommst du nicht. Fragt jemand danach oder tippt welche ein, deute sie nicht, sondern verweise auf die Seite Laborwerte in der App und die Arztpraxis.
     """
 
-    static func text(_ values: CoachValues, size: Size) -> String {
+    static func text(_ values: CoachValues) -> String {
         var parts: [String] = ["Heute ist \(KoerperText.weekdayDate(.today))."]
         if values.isDemo { parts.append("Die Werte sind Beispieldaten.") }
         parts.append(profile(values))
         if let report = values.days[.today] {
-            parts.append(contentsOf: today(report, size: size))
+            parts.append(contentsOf: today(report))
         } else {
             parts.append(values.needsHealthAccess ? "Für heute liegen keine Werte vor, weil Lichtstand Apple Health noch nicht lesen darf." : "Für heute liegen noch keine Werte vor.")
         }
         if let training = values.training { parts.append(self.training(training)) }
         if let plan = self.plan(values) { parts.append(plan) }
-        if let insights = self.insights(values, limit: size == .short ? 3 : 8) { parts.append(insights) }
-        if size == .full, let age = values.biologicalAge {
-            parts.append("Biologisches Alter: \(Format.number(age.biological, digits: 1)) bei Kalenderalter \(Format.number(age.chronological, digits: 1)).")
-        }
-        parts.append(history(values, days: size == .short ? 7 : 14))
+        if let insights = self.insights(values, limit: 3) { parts.append(insights) }
+        parts.append(history(values, days: 7))
         return parts.filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
@@ -50,7 +45,7 @@ enum CoachKontext {
         return facts.isEmpty ? "" : "Person: " + facts.joined(separator: ", ")
     }
 
-    private static func today(_ report: CoachValues.Day, size: Size) -> [String] {
+    private static func today(_ report: CoachValues.Day) -> [String] {
         var lines: [String] = []
         if let sleep = report.sleep {
             let tonight = sleep.tonight
@@ -76,17 +71,6 @@ enum CoachKontext {
             lines.append("Stress heute: Durchschnitt \(whole(stress.average))\(current) von 100. \(KoerperText.sentence(stress.headline))")
         }
         if let energy = report.energy { lines.append("Energie: jetzt \(whole(energy.current)), beim Aufwachen \(whole(energy.atWake)) von 100. \(KoerperText.sentence(energy.headline))") }
-        if size == .full {
-            let vitals: [String] = report.vitals.compactMap { vital in
-                guard let value = vital.value else { return nil }
-                let normal = (vital.low).flatMap { low in vital.high.map { " (üblich \(Format.number(low, digits: 1)) bis \(Format.number($0, digits: 1)))" } } ?? ""
-                return "- \(vital.name): \(Format.number(value, digits: 1)) \(vital.unit)\(normal)"
-            }
-            if !vitals.isEmpty { lines.append("Vitalwerte:\n" + vitals.joined(separator: "\n")) }
-            if let food = report.nutrition, food.totals.kcal > 0 {
-                lines.append("Ernährung heute bisher: \(whole(food.totals.kcal)) von \(whole(food.goal.kcal)) kcal, Protein \(whole(food.totals.protein)) von \(whole(food.goal.protein)) g, Wasser \(whole(food.waterMl)) von \(whole(food.waterGoalMl)) ml, Koffein \(whole(food.caffeineMg)) mg.")
-            }
-        }
         return lines
     }
 

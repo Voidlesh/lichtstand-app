@@ -3,93 +3,6 @@ import Testing
 @testable import LichtstandAktionen
 @testable import LichtstandKit
 
-/// Hält Rechnungen an, bis der Test sie durchlässt.
-private actor Gate {
-    private var isOpen = false, waiting: [CheckedContinuation<Void, Never>] = []
-    func pass() async { if !isOpen { await withCheckedContinuation { waiting.append($0) } } }
-    func open() { isOpen = true; waiting.forEach { $0.resume() }; waiting = [] }
-    /// Lässt nur durch, was gerade wartet.
-    func letOne() { waiting.forEach { $0.resume() }; waiting = [] }
-    var count: Int { waiting.count }
-}
-
-/// Wartet höchstens zehn Sekunden. `nil`: So lange kam kein Ergebnis.
-@MainActor private func inTime<Value: Sendable>(_ work: @escaping @MainActor () async -> Value) async -> Value? {
-    var result: Value?
-    Task { result = await work() }
-    for _ in 0..<1000 where result == nil { try? await Task.sleep(for: .milliseconds(10)) }
-    return result
-}
-
-/// Nachgebildete App: eigene Daten im Speicher, eine Platte und ein Apple Health mit Schreibrecht zum Umschalten.
-@MainActor
-private final class FakeApp: ActionHost {
-    struct Denied: LocalizedError { var errorDescription: String? { "Kein Recht." } }
-
-    var world: World
-    var clock: Date { world.now }
-    var isFullyLoaded = true, mayWrite = true, notices: [String] = []
-    /// Apple Health: Mahlzeiten und Getränke nach Kennung. `deletions`: je Löschen die Kennungen.
-    var meals: [UUID: MealEntry] = [:], drinks: [UUID: LocalValue] = [:], deletions: [[UUID]] = []
-    /// Läuft während des nächsten Sicherns, als tippte der Nutzer gerade.
-    var duringSave: ((FakeApp) -> Void)?
-    var failsToSave = false, failsToRemove = false
-    /// Stand auf der Platte, wie ihn ein Neustart fände.
-    var disk: UserCollections?
-    /// Berichte wie in der App: Messwerte und Getränke, gerechnet erst, wenn `gate` offen ist.
-    let gate = Gate()
-    var shown: [DayKey: DayRecord] = [:], calculations = 0
-    lazy var recalculation = Recalculation<[DayKey: DayRecord], [DayKey: DayRecord]>(
-        read: { [weak self] in
-            guard let self else { return nil }
-            var records = self.world.records
-            for drink in self.drinks.values { records.add(drink) }
-            return records
-        },
-        calculate: { [gate] in await gate.pass(); return $0 },
-        take: { [weak self] in self?.shown = $0; self?.calculations += 1 })
-    lazy var actions = ActionRunner(host: self)
-
-    /// `isLoading`: Das erste Laden läuft noch.
-    init(_ world: World = planWorld(), isLoading: Bool = false) { self.world = world; if !isLoading { recalculation.finishLoading() } }
-
-    var changes: [ChangeRecord] { world.own.changes }
-    var editable: EditableData { world.own.editable }
-    var allCompletedUnits: Set<UUID> = []
-    func editContext(for changeID: UUID, from source: ChangeRecord.Source) -> EditContext { world.edit(changeID, source: source, completed: allCompletedUnits) }
-    func updateChanges(_ change: (inout [ChangeRecord]) -> Void) { change(&world.own.changes) }
-    func apply(_ edits: [Edit]) { for edit in edits { world.own.editable.apply(edit) } }
-    func saveNow() async throws {
-        if failsToSave { throw Denied() }
-        let work = duringSave
-        duringSave = nil
-        work?(self)
-        disk = world.own
-    }
-    func report(_ problem: String) { notices.append(problem) }
-    func enter(_ drink: LocalValue) async { drinks[drink.id] = drink }
-    func remove(_ drink: LocalValue) async throws {
-        if failsToRemove { throw Denied() }
-        drinks[drink.id] = nil
-    }
-    func recalculate() { recalculation.request() }
-    /// Was der Assistent für heute an Wasser liest.
-    func water(_ settled: Settled) -> Double {
-        let output = World(own: world.own, records: shown).output
-        return ReadContext(world.own, settled, records: shown, output: output, completed: [], now: world.now, calendar: berlin, isDemo: false).days[lastDay]?.waterMl ?? 0
-    }
-    func writeMealToHealth(_ meal: MealEntry) async -> Bool {
-        if mayWrite { meals[meal.id] = meal }
-        return mayWrite
-    }
-    func deleteMealsFromHealth(_ ids: [UUID]) async throws {
-        guard mayWrite else { throw Denied() }
-        deletions.append(ids)
-        for id in ids { meals[id] = nil }
-    }
-    func state(_ id: UUID) -> ChangeRecord.State? { changes.first { $0.id == id }?.state }
-}
-
 /// Der ganze Weg einer Aktion: aufrufen, zustimmen, zurücknehmen, abbrechen.
 @MainActor @Suite struct AblaufTests {
     private let today: JSONValue = .string(lastDay.description)
@@ -108,7 +21,41 @@ private final class FakeApp: ActionHost {
         guard case .done(let record) = answer else { Issue.record("\(id): \(answer)"); throw ActionFailure.unknown }
         return record
     }
-    private func text(_ answer: ActionRunner.Answer) -> String? { if case .failed(let text) = answer { text } else { nil } }
+    private func text(_ answer: ActionRunner.Answer) -> String? { if case .failed(let text, _) = answer { text } else { nil } }
+
+    /// Der Tag steht beim Vorschlagen fest: Wer erst zwei Tage später zustimmt, trägt die Mahlzeit trotzdem für damals ein.
+    @Test func mahlzeitBleibtAmTagDesVorschlags() async throws {
+        let app = FakeApp()
+        guard case .waiting(let record) = await app.actions.run("log_meal", meal, from: .assistant) else { Issue.record("wartet nicht"); return }
+        #expect(record.arguments?["date"] == today && record.arguments?["time"] == "19:00")
+        app.world.now += 2 * 86_400
+        #expect(try app.actions.preview(record).get().edits.allSatisfy { if case .meal(nil, let meal?) = $0 { DayKey(meal.date, calendar: berlin) == lastDay } else { false } })
+        guard case .done = await app.actions.accept(record.id) else { Issue.record("Zustimmen scheitert"); return }
+        #expect(app.editable.meals.count == 2 && app.editable.meals.allSatisfy { DayKey($0.date, calendar: berlin) == lastDay })
+    }
+
+    /// Jede Zeile einer Planänderung sagt vorher → nachher.
+    @Test func planzeilenZeigenVorherUndNachher() async throws {
+        let world = planWorld(), app = FakeApp(world), plan = world.own.plans[0], week = try #require(plan.weekIndex(for: lastDay)) + 1
+        let unit = try #require(plan.weeks[week].first), id: JSONValue = .string(unit.id.uuidString), revision: JSONValue = .string(unit.revision(week: week + 1)), number: JSONValue = .number(Double(week + 1))
+        let to = unit.weekday == 7 ? 6 : 7
+        let edits: JSONValue = [
+            ["type": "move", "unit_id": id, "revision": revision, "week": number, "weekday": .number(Double(to))],
+            ["type": "update", "unit_id": id, "revision": revision, "minutes": 95, "kind": "yoga"], ["type": "rename", "name": "Anders"],
+            ["type": "update", "unit_id": id, "revision": "000000", "minutes": 30],
+        ]
+        guard case .waiting(let record) = await app.actions.run("change_plan", ["plan_id": .string(plan.id.uuidString), "edits": .array(Array((edits.items ?? []).prefix(3)))], from: .assistant) else { Issue.record("wartet nicht"); return }
+        let rows = try #require(app.actions.review(record)).changes
+        #expect(rows[0].text == "\(unit.title), Woche \(week + 1): \(Format.weekday(unit.weekday)) → \(Format.weekday(to))")
+        #expect(rows[1].text.contains("\(unit.targetMinutes) → 95 Min.") && rows[1].text.contains(" → Yoga"), "\(rows[1].text)")
+        // Auf der Karte steht das Datum dabei, in der Antwort an das Modell nicht.
+        let monday = plan.start.adding(week * 7), dated = "Woche \(week + 1) (ab \(monday.day).\(monday.month).)"
+        #expect(rows[0].shown == "\(unit.title), \(dated): \(Format.weekday(unit.weekday)) → \(Format.weekday(to))" && rows[1].shown.contains(dated) && rows[2].shown == rows[2].text)
+        #expect(record.reply?.string.contains("(ab ") == false)
+        #expect(rows.map(\.isUnit) == [true, true, false])
+        let stale = PlanEditor.review(edits.items ?? [], of: plan, in: world.edit())
+        #expect(stale.changes[3].text == "\(unit.title): 30 Min." && stale.changes[3].issue?.isConflict == true)
+    }
 
     // MARK: Rückgängig
 
@@ -197,7 +144,7 @@ private final class FakeApp: ActionHost {
 
     /// Die Berichte werden nie fertig: Eintragen, Zurücknehmen und eine zweite Änderung schließen trotzdem ab, und alles ist gesichert.
     @Test func bestaetigungWartetNichtAufDasRechnen() async throws {
-        let app = FakeApp()
+        let app = FakeApp(isSlow: true)
         func enter(_ amount: Int) async -> ChangeRecord? {
             let answer = await inTime { await app.actions.run("log_drink", ["kind": "water", "amount": .number(Double(amount))], from: .rules) }
             if case .done(let record)? = answer { return record } else { return nil }
@@ -215,7 +162,6 @@ private final class FakeApp: ActionHost {
     /// Eintragen und sofort fragen: Die Antwort wartet und nennt den neuen Wert.
     @Test func frageGleichNachDemEintrag() async throws {
         let app = FakeApp()
-        await app.gate.open()
         app.recalculate()
         #expect(app.water(try await app.recalculation.settled()) == 0)
         for (amount, total) in [(300.0, 300.0), (250, 550)] {
@@ -234,9 +180,18 @@ private final class FakeApp: ActionHost {
         #expect(app.shown[lastDay]?.steps == 4321)
     }
 
+    /// Das Gespräch mit dem Modell auf dem iPhone läuft schon, dann trägt jemand etwas ein: Die nächste Frage bekommt den neuen Stand.
+    @Test func modellAufDemIPhoneBekommtNeueWerte() async throws {
+        let app = FakeApp()
+        for (amount, total) in [(300.0, 300.0), (250, 550)] {
+            _ = try await finished("log_drink", ["kind": "water", "amount": .number(amount)], app)
+            #expect(app.coachValues(try await app.recalculation.settled()).days[lastDay]?.nutrition?.waterMl == total)
+        }
+    }
+
     /// Zwei Änderungen schnell nacheinander: Der Endstand stimmt, und die ältere Rechnung überschreibt die neuere nicht.
     @Test func aeltereRechnungUeberschreibtNichts() async throws {
-        let app = FakeApp()
+        let app = FakeApp(isSlow: true)
         _ = try await finished("log_drink", ["kind": "water", "amount": 300], app)
         while await app.gate.count == 0 { await Task.yield() }      // rechnet schon, kennt nur 300 ml
         _ = try await finished("log_drink", ["kind": "water", "amount": 200], app)
@@ -250,7 +205,7 @@ private final class FakeApp: ActionHost {
 
     /// Andere Herkunft der Daten: Was davor noch rechnete, kommt nicht mehr an und hält auch niemanden auf.
     @Test func verworfeneRechnungKommtNichtAn() async throws {
-        let app = FakeApp()
+        let app = FakeApp(isSlow: true)
         _ = try await finished("log_drink", ["kind": "water", "amount": 300], app)
         while await app.gate.count == 0 { await Task.yield() }
         app.recalculation.discard()
@@ -301,7 +256,7 @@ private final class FakeApp: ActionHost {
     /// Wer abbricht, wartet nicht weiter, weder auf das Laden noch auf eine Rechnung, die nie fertig wird.
     @Test func wartenLaesstSichAbbrechen() async throws {
         for isLoading in [true, false] {
-            let app = FakeApp(isLoading: isLoading)
+            let app = FakeApp(isSlow: true, isLoading: isLoading)
             app.recalculate()
             let question = Task { try await app.recalculation.settled() }
             for _ in 0..<20 { await Task.yield() }
@@ -315,7 +270,6 @@ private final class FakeApp: ActionHost {
     /// Apple Health löscht das Getränk nicht: Dann steht auch nirgends „Zurückgenommen“, und es wird nicht neu gerechnet.
     @Test func getraenkLaesstSichNichtLoeschen() async throws {
         let app = FakeApp()
-        await app.gate.open()
         let record = try await finished("log_drink", ["kind": "water", "amount": 300], app)
         _ = try await app.recalculation.settled()
         app.failsToRemove = true

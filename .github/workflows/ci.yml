@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       mac: { description: "Mac-Art. macos-15 ist der Ersatz, wenn für macos-26 keiner frei ist", type: choice, options: [macos-26, macos-15], default: macos-26 }
-      teile: { description: "Welche Teile, als JSON-Liste", default: '["Ablauf", "Bilder", "Schrift", "Unterseiten", "Uebungen", "Zyklus", "Labor", "Aktionen", "Wecker"]' }
+      teile: { description: "Welche Teile, als JSON-Liste", default: '["Ablauf", "Bilder", "Schrift", "Unterseiten", "Uebungen", "Zyklus", "Labor", "Aktionen", "KIServer", "KIServerKlein", "Wecker"]' }
 concurrency: { group: "ci-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
@@ -24,11 +24,12 @@ jobs:
     name: App, Watch und Widgets (macOS, ${{ matrix.teil }})
     # Teile aus der Repo-Variable BLACKSMITH_TEILE laufen bei Blacksmith, alles andere bei GitHub. Ein Start von Hand nimmt immer die Eingabe „mac“.
     runs-on: ${{ inputs.mac || (contains(fromJSON(vars.BLACKSMITH_TEILE || '[]'), matrix.teil) && 'blacksmith-6vcpu-macos-26') || 'macos-26' }}
-    timeout-minutes: 60
+    # Der KI-Teil bedient jeden Fehlerfall einzeln und braucht allein gut 70 Minuten. Das kleine iPhone hat deshalb einen eigenen Teil.
+    timeout-minutes: ${{ matrix.teil == 'KIServer' && 90 || 60 }}
     strategy:
       fail-fast: false
       # Nebeneinander, sonst dauert die Bedienung im Simulator eine halbe Stunde.
-      matrix: { teil: "${{ fromJSON(inputs.teile || '[\"Ablauf\", \"Bilder\", \"Schrift\", \"Unterseiten\", \"Uebungen\", \"Zyklus\", \"Labor\", \"Aktionen\", \"Wecker\"]') }}" }
+      matrix: { teil: "${{ fromJSON(inputs.teile || '[\"Ablauf\", \"Bilder\", \"Schrift\", \"Unterseiten\", \"Uebungen\", \"Zyklus\", \"Labor\", \"Aktionen\", \"KIServer\", \"KIServerKlein\", \"Wecker\"]') }}" }
     env: { DEVELOPER_DIR: "${{ inputs.mac == 'macos-15' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode.app/Contents/Developer' }}" }
     steps:
       - uses: actions/checkout@v5

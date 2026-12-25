@@ -56,10 +56,10 @@ extension AppModel {
     }
 }
 
-/// Getränk, dessen Blatt offen ist.
+/// Getränk und Tag, deren Blatt offen ist. Der Tag bleibt, auch über Mitternacht.
 private struct TrinkZiel: Identifiable {
-    let drink: Drink
-    var id: String { drink.rawValue }
+    let drink: Drink, day: DayKey
+    var id: String { "\(drink.rawValue) \(day)" }
 }
 
 /// Wasser und Koffein eines Tages als zwei Zeilen. Ein Tipp öffnet das Blatt mit den Mengen.
@@ -74,12 +74,12 @@ struct TagebuchTrinken: View {
             row(.water)
             row(.caffeine)
         }
-        .sheet(item: $open) { target in TagebuchTrinkBlatt(drink: target.drink, day: day) }
+        .sheet(item: $open) { target in TagebuchTrinkBlatt(drink: target.drink, day: target.day) }
     }
 
     private func row(_ drink: Drink) -> some View {
         let amount = model.drunk(drink, on: day), goal = model.data.profile.waterGoalMl
-        return Button { open = TrinkZiel(drink: drink) } label: {
+        return Button { open = TrinkZiel(drink: drink, day: day) } label: {
             TagebuchReihe(emoji: TagebuchGetraenk.emoji(drink), title: drink.title) {
                 TagebuchWert(amount > 0 ? "\(Format.number(amount)) \(TagebuchGetraenk.unit(drink))" : "–")
                 if drink == .water {
@@ -104,7 +104,7 @@ struct TagebuchTrinkBlatt: View {
     @State private var hint: TagebuchHinweis?
     @ScaledMetric(relativeTo: .largeTitle) private var ringSize = 176.0
 
-    init(drink: Drink, day: DayKey = .today) {
+    init(drink: Drink, day: DayKey) {
         self.drink = drink
         self.day = day
         _own = State(initialValue: drink == .water ? 330 : 100)
@@ -156,9 +156,9 @@ struct TagebuchTrinkBlatt: View {
     }
 
     private var note: String {
-        if drink == .caffeine { return "\(TagebuchDatum.title(day)) · Orientierung für Erwachsene: höchstens \(Format.number(goal)) mg" }
+        if drink == .caffeine { return "\(TagebuchDatum.title(day, today: model.day)) · Orientierung für Erwachsene: höchstens \(Format.number(goal)) mg" }
         let left = goal - amount
-        return "\(TagebuchDatum.title(day)) · " + (left > 0 ? "noch \(Format.number(left)) von \(Format.number(goal)) ml" : "Ziel von \(Format.number(goal)) ml erreicht")
+        return "\(TagebuchDatum.title(day, today: model.day)) · " + (left > 0 ? "noch \(Format.number(left)) von \(Format.number(goal)) ml" : "Ziel von \(Format.number(goal)) ml erreicht")
     }
 
     private var ownAmount: some View {
@@ -200,7 +200,7 @@ struct TagebuchSchnellmengen: View {
 
     private func tile(_ item: TagebuchGetraenk) -> some View {
         let amount = "\(Format.number(item.amount)) \(TagebuchGetraenk.unit(drink))"
-        return TagebuchKachel(drink == .water ? amount : item.name, note: drink == .water ? item.name : amount, symbol: item.symbol, color: TagebuchGetraenk.color(drink))
+        return TagebuchKachel(drink == .water ? amount : item.name, note: drink == .water ? item.name : amount, symbol: item.symbol, color: TagebuchGetraenk.color(drink), alignment: .top)
     }
 }
 
@@ -209,20 +209,21 @@ struct TagebuchGewicht: View {
     @Environment(AppModel.self) private var model
     let day: DayKey
     @Binding var hint: TagebuchHinweis?
-    @State private var showEntry = false
+    /// Tag des offenen Blatts. Er bleibt, auch über Mitternacht.
+    @State private var entered: DayKey?
 
     private var value: String { model.entered(day)?.weightKg.map { "\(Format.number($0, digits: 1)) kg" } ?? "–" }
 
     var body: some View {
-        Button { showEntry = true } label: {
+        Button { entered = day } label: {
             TagebuchReihe(emoji: "⚖️", title: "Gewicht") { TagebuchWert(value); ArrowBox() }
         }
         .buttonStyle(.card)
         .accessibilityHint("Gewicht eintragen")
-        .sheet(isPresented: $showEntry) { SchnellGewichtView(day: day) { add($0) } }
+        .sheet(item: $entered) { day in SchnellGewichtView(day: day) { add($0, on: day) } }
     }
 
-    private func add(_ kg: Double) {
+    private func add(_ kg: Double, on day: DayKey) {
         let date = TagebuchDatum.moment(on: day, hour: 8)
         Task {
             await model.addWeight(kg, at: date)

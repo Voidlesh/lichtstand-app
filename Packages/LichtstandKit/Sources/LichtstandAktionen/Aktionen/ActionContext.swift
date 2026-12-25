@@ -47,7 +47,7 @@ extension ShareableBodyAge {
     }
 }
 
-struct ShareableWorkout: Sendable {
+struct ShareableWorkout: Sendable, Equatable {
     let id: UUID, kind: WorkoutKind, title: String?, start: Date, minutes: Double
     let energyKcal: Double?, distanceMeters: Double?, averageHeartRate: Double?, maxHeartRate: Double?, effort: Double?, isManual: Bool
 }

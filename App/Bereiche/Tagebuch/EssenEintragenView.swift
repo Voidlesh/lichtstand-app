@@ -33,6 +33,7 @@ struct EssenEintragenView: View {
     let day: DayKey
     /// Gesetzt, wenn eine Zutat für ein Gericht oder eine Schätzung gesucht wird statt einer Mahlzeit.
     private let ingredient: ((Food, Double) -> Void)?
+    private let title: String
     @State private var slot: MealSlot
     @State private var query = ""
     @State private var request: EssenAnfrage?
@@ -46,13 +47,13 @@ struct EssenEintragenView: View {
 
     init(slot: MealSlot, day: DayKey) {
         self.day = day
-        ingredient = nil
+        ingredient = nil; title = "Essen eintragen"
         _slot = State(initialValue: slot)
     }
 
-    init(ingredient: @escaping (Food, Double) -> Void) {
+    init(title: String = "Zutat hinzufügen", ingredient: @escaping (Food, Double) -> Void) {
         day = .today
-        self.ingredient = ingredient
+        self.ingredient = ingredient; self.title = title
         _slot = State(initialValue: .snack)
     }
 
@@ -75,7 +76,7 @@ struct EssenEintragenView: View {
                 .listRowBackground(Theme.card)
             }
             .lichtForm(Theme.food)
-            .navigationTitle(isIngredient ? "Zutat hinzufügen" : "Essen eintragen")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Lebensmittel suchen")
             .onSubmit(of: .search) { searchOnline() }
@@ -149,7 +150,7 @@ struct EssenEintragenView: View {
             Section {
                 MenueFeld(title: "Mahlzeit", selection: $slot, options: MealSlot.allCases.map { ($0, $0.name) })
             } footer: {
-                Text("Eintrag für \(TagebuchDatum.inSentence(day))")
+                Text("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))")
             }
             Section {
                 TagebuchRaster(columns: 2) {

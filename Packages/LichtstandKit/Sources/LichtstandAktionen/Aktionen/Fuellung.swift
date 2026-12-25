@@ -45,6 +45,14 @@ public extension ReadContext {
     }
 }
 
+public extension ChatFacts {
+    /// Vom Profil nur das Alter in ganzen Jahren und das Geschlecht.
+    init(_ own: UserCollections, page: ShownPage?, valuesFrom: Date?, gap: HealthGap? = nil) {
+        let sex: String? = switch own.profile.sex { case .female: "weiblich"; case .male: "männlich"; case .unspecified: nil }
+        self.init(ageYears: own.profile.age().map { Int($0) }, sex: sex, page: page, valuesFrom: valuesFrom, gap: gap)
+    }
+}
+
 public extension CoachValues {
     /// `completed`: erledigte Einheiten des laufenden Plans. `Settled` wie oben.
     init(_ own: UserCollections, _: Settled, records: [DayKey: DayRecord], output: EngineOutput, completed: Set<UUID>, needsHealthAccess: Bool) {

@@ -7,6 +7,20 @@ public struct OutgoingText: Sendable, Equatable {
     fileprivate init(_ text: String) { self.text = text }
 }
 
+/// Das Ende der letzten Antwort von Claude, das ein neues Gespräch mitbekommt. Es steht nie im Text der Frage: Die Notfallprüfung
+/// liest nur, was der Nutzer geschrieben hat.
+public struct ChatCarry: Sendable, Equatable {
+    public let text: String
+    init?(_ reply: ChatReply?) {
+        guard let reply, reply.state == .done, !reply.text.isEmpty else { return nil }
+        let plain = reply.text.replacingOccurrences(of: "**", with: "")
+        text = plain.count > 300 ? plain.prefix(300).trimmingCharacters(in: .whitespacesAndNewlines) + " …" : plain
+    }
+}
+extension OutgoingText {
+    public func following(_ carry: ChatCarry?) -> OutgoingText { carry.map { OutgoingText("Zuletzt hast du geschrieben: „\($0.text)“\n\(text)") } ?? self }
+}
+
 /// Eine Frage an den Assistenten. Sie weiß, ob sie das iPhone verlassen darf.
 public struct CoachQuestion: Sendable, Equatable {
     public let text: String

@@ -177,10 +177,10 @@ enum Tables {
         .whole("protein_g") { $0.totals?.protein },
         .whole("carbs_g") { $0.totals?.carbs },
         .whole("fat_g") { $0.totals?.fat },
-        // Diese drei fehlen bei vielen Lebensmitteln und stehen dort als 0. Das heißt „nicht angegeben“.
-        .whole("fiber_g") { $0.totals?.known(\.fiber) },
-        .whole("sugar_g") { $0.totals?.known(\.sugar) },
-        .decimal("salt_g") { $0.totals?.known(\.salt) },
+        // Diese drei fehlen bei vielen Lebensmitteln. Eine Summe mit Lücken wäre zu klein, dann steht das Feld nicht da.
+        .whole("fiber_g") { $0.totals?.complete(.fiber) },
+        .whole("sugar_g") { $0.totals?.complete(.sugar) },
+        .decimal("salt_g") { $0.totals?.complete(.salt) },
         .whole("water_ml") { $0.day.waterMl },
         .whole("caffeine_mg") { $0.day.caffeineMg },
         .nested("goals", goals, note: "Tagesziele") { $0.day },
@@ -267,7 +267,7 @@ enum Tables {
     static let tag = Table<JournalTag>([
         .id("id", .tag) { $0.id },
         .text("name", required: true) { Format.outgoing($0.name) ?? "Ohne Namen" },
-        .choice("kind", ["yes_no", "amount", "scale"], note: "yes_no: 1 oder 0, scale: 1 bis 5, amount: Menge") { $0.kindName },
+        .choice("kind", ["yes_no", "amount", "scale"], note: ActionLimits.valueNote) { $0.kindName },
         .text("unit") { tag in if case .amount(let unit, _) = tag.input { return unit } else { return nil } },
     ])
     static let entry = Table<JournalEntry>([

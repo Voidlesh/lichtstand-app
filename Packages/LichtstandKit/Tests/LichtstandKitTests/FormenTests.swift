@@ -98,7 +98,7 @@ import Testing
 
     @Test func ersteNachrichtHatUebersichtUndEndetMitDerFrage() throws {
         let question = try #require(CoachQuestion(typed: "Wie war mein Tag?").outgoing)
-        let blocks = ChatOpening.blocks(question, in: World.shared.read), texts = blocks.compactMap { $0["text"]?.text }
+        let texts = opening(question, World.shared).compactMap { $0["text"]?.text }
         #expect(texts.count == 3 && texts.last == "Wie war mein Tag?" && texts.first == "[Stand: Mittwoch, 17.06.2026, 19:00 Uhr]")
         #expect(try JSONValue(data: Data(texts[1].utf8)) == World.shared.get("get_overview"))
     }

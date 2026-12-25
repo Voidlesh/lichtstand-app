@@ -2,12 +2,18 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
+/// Das offene Blatt mit seinem Tag: Bleibt es über Mitternacht offen, gehört die Antwort weiter zum alten Tag.
+private struct EintragsZiel: Identifiable {
+    let tag: JournalTag, day: DayKey
+    var id: String { "\(tag.id) \(day)" }
+}
+
 /// Journal: Woche im Kopf, darunter die Einträge des gewählten Tages.
 struct TagebuchView: View {
     @Environment(AppModel.self) private var model
     @State private var showManage = false
     @State private var showNew = false
-    @State private var editTag: JournalTag?
+    @State private var edited: EintragsZiel?
     @State private var hint: TagebuchHinweis?
 
     var body: some View {
@@ -20,11 +26,12 @@ struct TagebuchView: View {
                 }
             }
             .pageBackground()
+            .shownPage(.diary)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { barItems }
             .sheet(isPresented: $showManage) { TagebuchVerwaltenView() }
             .sheet(isPresented: $showNew) { TagebuchNeuView() }
-            .sheet(item: $editTag) { tag in editor(tag) }
+            .sheet(item: $edited) { target in editor(target.tag, on: target.day) }
             .tagebuchHinweis($hint)
         }
     }
@@ -46,14 +53,14 @@ struct TagebuchView: View {
         }
     }
 
-    @ViewBuilder private func editor(_ tag: JournalTag) -> some View {
+    @ViewBuilder private func editor(_ tag: JournalTag, on day: DayKey) -> some View {
         if case .scale = tag.input {
-            let current = model.entry(tag.id, on: model.selectedDay)?.value
-            TagebuchSkalaBlatt(name: tag.name, selected: current.map { Int($0) }, isMood: tag.id == model.moodTag?.id) { picked in
-                model.setEntry(tag.id, on: model.selectedDay, value: picked.map { Double($0) })
+            let current = model.entry(tag.id, on: day)?.value
+            TagebuchSkalaBlatt(name: tag.name, day: day, selected: current.map { Int($0) }, isMood: tag.id == model.moodTag?.id) { picked in
+                model.setEntry(tag.id, on: day, value: picked.map { Double($0) })
             }
         } else {
-            TagebuchMengeSheet(tag: tag, day: model.selectedDay)
+            TagebuchMengeSheet(tag: tag, day: day)
         }
     }
 
@@ -82,7 +89,7 @@ struct TagebuchView: View {
             .buttonStyle(.card)
             TagebuchGewicht(day: model.selectedDay, hint: $hint)
             if model.data.settings.cycle.isOn { ZyklusZeile(day: model.selectedDay) }
-            ForEach(model.data.tags.filter { $0.isActive && $0.isPinned }) { tag in TagebuchZeile(tag: tag, day: model.selectedDay) { editTag = tag } }
+            ForEach(model.data.tags.filter { $0.isActive && $0.isPinned }) { tag in TagebuchZeile(tag: tag, day: model.selectedDay) { edited = EintragsZiel(tag: tag, day: model.selectedDay) } }
         }
         groups
     }
@@ -126,7 +133,7 @@ struct TagebuchView: View {
     @ViewBuilder private func group(_ title: String, _ tags: [JournalTag]) -> some View {
         if !tags.isEmpty {
             TagebuchGruppe(title: title) {
-                ForEach(tags) { tag in TagebuchZeile(tag: tag, day: model.selectedDay) { editTag = tag } }
+                ForEach(tags) { tag in TagebuchZeile(tag: tag, day: model.selectedDay) { edited = EintragsZiel(tag: tag, day: model.selectedDay) } }
             }
         }
     }

@@ -19,6 +19,7 @@ struct TrainingView: View {
             TrainingSeite { content }
                 .refreshable { await model.refresh() }
                 .trainingScreen()
+                .shownPage(.training)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { bar }
                 .navigationDestination(item: $page) { page in destination(page) }
@@ -33,7 +34,7 @@ struct TrainingView: View {
             Button("Verwerfen und neu beginnen", role: .destructive) { flow.begin(start, model: model) }
             Button("Abbrechen", role: .cancel) { flow.conflict = nil }
         } message: { _ in Text("„\(model.openSession?.title ?? "")“ ist noch nicht beendet.") }
-        .onNewDay { previous in if day == previous { day = .today } }
+        .onChange(of: model.day) { old, new in day = day.following(from: old, to: new) }
     }
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {

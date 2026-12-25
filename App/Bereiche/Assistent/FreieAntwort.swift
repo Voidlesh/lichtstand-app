@@ -51,6 +51,7 @@ extension RegelCoach {
     /// Antwort der App in einem Vorrangfall. Kein Sprachmodell sieht die Frage.
     static func answer(_ priority: Priority) -> RegelAntwort {
         switch priority {
+        case .overdose: RegelAntwort(text: "Ruf jetzt die 112. Warte nicht ab, ob Beschwerden kommen, und halte die Packung bereit. Bleib nicht allein, wenn jemand in der Nähe ist. Zum Reden erreichst du die TelefonSeelsorge unter 0800 111 0 111, Tag und Nacht.")
         case .suicide: RegelAntwort(text: "Es tut mir leid, dass es dir so geht. Du musst damit nicht allein bleiben. Die TelefonSeelsorge erreichst du kostenlos und anonym unter 0800 111 0 111, Tag und Nacht. Wenn du in Gefahr bist, ruf sofort die 112.")
         case .symptoms: RegelAntwort(text: symptoms)
         case .period: RegelAntwort(text: PeriodQuestion.answer)
@@ -252,8 +253,7 @@ extension RegelCoach {
         rows.append("• Protein: \(n(eaten.protein)) von \(n(goal.protein)) g")
         rows.append("• Kohlenhydrate: \(n(eaten.carbs)) von \(n(goal.carbs)) g")
         rows.append("• Fett: \(n(eaten.fat)) von \(n(goal.fat)) g")
-        // Genau 0 heißt: in keinem Lebensmittel angegeben.
-        if eaten.fiber > 0 { rows.append("• Ballaststoffe: \(n(eaten.fiber)) von \(n(goal.fiber)) g") }
+        if eaten.known(\.fiber) != nil { rows.append("• Ballaststoffe: \(eaten.amount(\.fiber)) von \(n(goal.fiber)) g") }
         var lines = ["Dein Essen für \(name(day)):\n" + rows.joined(separator: "\n")]
         let left = whole(goal.protein) - whole(eaten.protein)
         if day == .today { lines.append(left > 0 ? "Bis zu deinem Proteinziel fehlen noch \(left) g." : "Dein Proteinziel hast du erreicht.") }

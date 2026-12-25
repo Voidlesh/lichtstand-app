@@ -14,6 +14,18 @@ extension AppModel: ActionHost {
         EditContext(data, workouts: allWorkouts, completed: allCompletedUnits, changeID: changeID, source: source, now: clock)
     }
 
+    // Für das Gespräch mit Claude.
+    var chatFacts: ChatFacts {
+        let isDemo = data.settings.demoMode
+        return ChatFacts(data, page: lastPage, valuesFrom: isDemo ? clock : lastRefresh, gap: isDemo ? nil : needsHealthAccess ? .noAccess : cache.loaded == nil ? .notLoaded : nil)
+    }
+
+    /// Die Werte von jetzt, samt allem, was eben erst eingetragen wurde.
+    func readContext() async throws -> ReadContext {
+        let settled = try await settled()
+        return ReadContext(data, settled, records: records, output: output, workouts: allWorkouts, completed: allCompletedUnits, now: clock, isDemo: data.settings.demoMode)
+    }
+
     func updateChanges(_ change: (inout [ChangeRecord]) -> Void) { update(\.changes, recompute: false, change) }
     func apply(_ edits: [Edit]) { update(\.editable, recompute: false) { data in for edit in edits { data.apply(edit) } } }
     func report(_ problem: String) { notice = problem }

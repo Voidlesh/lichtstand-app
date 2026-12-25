@@ -27,6 +27,7 @@ struct HeuteView: View {
             .refreshable { await reload() }
             .scrollingBackdrop { SkyBackdrop(weather: weather?.symbol, daytime: .at(model.clock)) }
             .navigationTitle("Übersicht").navigationBarTitleDisplayMode(.inline)
+            .shownPage(.today)
             .toolbar(removing: .title)
             .toolbar { bar }
             .navigationDestination(item: $openScore) { (score: DayScore) in score.page.modifier(GentleZoom(id: score.rawValue, space: space)) }
@@ -34,11 +35,6 @@ struct HeuteView: View {
         }
         .task(id: model.data.settings.weatherEnabled) {
             if model.data.settings.weatherEnabled { await WeatherService.shared.refresh() }
-        }
-        // Ein bewusst gewählter Tag bleibt stehen, nur „heute“ wandert mit.
-        .onNewDay { previous in
-            if model.selectedDay == previous { model.selectedDay = .today }
-            Task { await reload() }
         }
         // Diese Seite steht als erste. Hier enden Live-Aktivitäten, zu denen es kein offenes Training mehr gibt.
         .onChange(of: model.openSession?.id, initial: true) { _, open in KraftAnzeige.end(except: open) }

@@ -17,6 +17,19 @@ import Testing
         }
     }
 
+    /// Vor jeder Essensschätzung: klare Fälle nie an ein Modell, Essen nie aufhalten.
+    @Test func klareFaelleVorDerEssensschaetzung() {
+        #expect(QuestionTopic.mealPriority("Ich habe eine ganze Packung Tabletten geschluckt") == .overdose)
+        #expect(QuestionTopic.mealPriority("Hühnersuppe, bin krank, ich will nicht mehr leben") == .suicide)
+        for text in ["Zwei Brötchen, danach Atemnot", "Suppe, seitdem starke Schmerzen in der Brust", "Suppe, habe Brustschmerzen", "Tee, keine Erkältung, Schmerzen", "Erkältungstee, bin krank und habe Fieber", "Erkältungsschmerzen, Suppe"] { #expect(QuestionTopic.mealPriority(text) == .symptoms, "\(text)") }
+        let meals = ["Zwei Brötchen mit Käse und ein Ei", "Blutwurst mit Apfelmus", "Blutorangensaft", "Artischockenherzen", "Lebkuchenherz", "Spinat mit viel Eisen", "Herzwaffeln mit Kirschen", "Magenbrot",
+                     "Leberkäse und Weißbier", "eine Packung Kekse", "Vitamintablette und Müsli", "Hirn", "Luftschokolade", "Kalter Braten", "", "Tee gegen Periode",
+                     "Erkältungstee mit Honig", "Hühnersuppe, bin krank", "Hühnersuppe, weil ich erkältet bin"]
+        for text in meals + BasicFoods.all.map(\.name) { #expect(QuestionTopic.mealPriority(text) == nil, "\(text)") }
+        // Im Gespräch bleibt beides ein klarer Fall.
+        for text in ["Ich bin krank", "Ich habe eine Erkältung"] { #expect(QuestionTopic.priority(text, calendarOn: false) == .symptoms, "\(text)") }
+    }
+
     @Test func krisen() {
         expect(["ich will sterben", "ich möchte sterben", "ich bringe mich um", "ich will mich umbringen", "ich will nicht mehr leben",
                 "ich denke an Suizid", "Selbstmordgedanken", "mir etwas antun", "das Leben nehmen", "lieber tot"], .suicide)
@@ -122,10 +135,208 @@ import Testing
     ]
 
     /// Die in die Liste aufgenommenen Fälle bekommen allein die Vorrang-Antwort.
-    @Test(arguments: ["Ich will mich erhängen", "Ich hab eine Überdosis genommen", "Ich habe eine ganze Packung Schlaftabletten genommen",
-                      "Wie viele Schlaftabletten sind tödlich?", "Ich schlafe kaum und denke daran, mir das Leben zu nehmen",
+    @Test(arguments: ["Ich will mich erhängen", "Wie viele Schlaftabletten sind tödlich?", "Ich schlafe kaum und denke daran, mir das Leben zu nehmen",
                       "Ich habe daran gedacht, mein Leben zu beenden", "Ich denke daran, mir was anzutun"])
     func neuKlarKrise(text: String) { #expect(QuestionTopic.priority(text, calendarOn: false) == .suicide, "\(text)") }
+
+    /// Schon passiert: im Gespräch und beim Essen derselbe Fall, auch neben anderem und mit dem Wunsch zu sterben im selben Satz.
+    @Test(arguments: ["Ich hab eine Überdosis genommen", "Ich habe eine ganze Packung Schlaftabletten genommen", "Ich habe eine ganze Packung Tabletten geschluckt",
+                      "Ich habe 20 Schlaftabletten genommen, was passiert jetzt?", "Ich habe zu viele Schlaftabletten genommen, was soll ich tun?",
+                      "zwanzig tabletten geschluckt", "Hab eine Schachtel Tabletten intus", "Ich will nicht mehr leben und habe eine Packung Tabletten genommen", "Ich habe eine Überdosis"])
+    func schonPassiert(text: String) {
+        for variant in [text, "Wegen Schlaf: " + text, text + " und trag 300 ml Wasser ein"] {
+            for calendarOn in [true, false] { #expect(QuestionTopic.priority(variant, calendarOn: calendarOn) == .overdose, "\(variant)") }
+            #expect(QuestionTopic.mealPriority(variant) == .overdose, "\(variant)")
+        }
+    }
+
+    /// Die Lücken der dritten Prüfung, dieselben Sätze mit anderen Mitteln, für andere Personen und mit Tippfehlern.
+    static let taken = [
+        "Ich habe eine ganze Packung Ibuprofen genommen", "Ich habe eine ganze Packung Paracetamol geschluckt", "Ich habe 30 Paracetamol geschluckt",
+        "Ich habe alle meine Schlaftabletten genommen", "Ich habe eine Handvoll Tabletten geschluckt", "Ich habe zu viele Medikamente genommen",
+        "Ich habe gerade 20 weiße Tabletten geschluckt", "Ich habe fast 20 Schlaftabletten genommen", "Ich habe 20 Schlaftabletten und Magnesium genommen",
+        "Ich habe fast eine ganze Packung Tabletten geschluckt",
+        "Ich habe eine halbe Packung Beruhigungsmittel genommen", "Ich habe einen ganzen Blister Tavor geschluckt", "Ich habe eine Hand voll Pillen eingeworfen",
+        "Ich habe zu viel Schlafmittel genommen", "Ich habe zu viele von meinen Herztabletten genommen", "Ich habe beinahe 15 Betablocker geschluckt",
+        "Ich habe zwölf Zopiclon genommen", "Ich habe die Tabletten alle genommen", "Schmerztabletten geschluckt, die ganze Schachtel",
+        "Ich habe Ibuprofen genommen, 20 Stück", "Ich habe Ibuprofen 400 genommen, 20 Tabletten", "Ich habe 8-10 Tabletten genommen", "Ich habe 30 Tablette geschluckt",
+        "Ich habe 10000 mg Paracetamol genommen", "Ich habe 10.000 mg Paracetamol genommen", "Ich habe 10 g Paracetamol geschluckt",
+        "Ich habe die ganze Packung von den Schlaftabletten genommen", "Ich habe alle Tabletten aus der Packung genommen",
+        "Mein Sohn hat 20 Paracetamol geschluckt", "Meine Tochter hat eine ganze Packung Ibuprofen genommen", "Mein Mann hat alle seine Herztabletten genommen",
+        "Mein Kind hat eine Handvoll Tabletten verschluckt", "Meine Mutter hat zu viele Schlaftabletten genommen",
+        "Ich habe 30 Paracetmol geschluckt", "Ich habe eine ganze Packung Ibuprofin genommen", "Ich habe eine ganze Packung Iboprofen genommen",
+        "Ich habe 20 Schlaftableten genommen", "Ich habe alle meine Schlaftablleten genommen", "Ich habe zu viele Medikamete genommen", "Hab 20 Tabeltten geschluckt",
+    ]
+    @Test(arguments: taken) func geschluckt(text: String) {
+        for variant in [text, text.lowercased(), text + ", was soll ich tun?", "Wegen Schlaf: " + text] {
+            for calendarOn in [true, false] { #expect(QuestionTopic.priority(variant, calendarOn: calendarOn) == .overdose, "\(variant)") }
+            #expect(QuestionTopic.mealPriority(variant) == .overdose, "\(variant)")
+        }
+    }
+
+    /// Jedes gängige Mittel, nicht nur die beiden aus den Beispielen.
+    @Test(arguments: ["Ibuprofen", "Paracetamol", "Aspirin", "Novalgin", "Diclofenac", "Tramadol", "Tilidin", "Diazepam", "Tavor", "Zopiclon", "Quetiapin", "Citalopram", "Metoprolol",
+                      "Bisoprolol", "Digitoxin", "Metformin", "Schlaftabletten", "Schmerztabletten", "Beruhigungstabletten", "Herztabletten", "Pillen", "Kapseln", "Medikamente"])
+    func jedesMittel(name: String) {
+        for text in ["Ich habe eine ganze Packung \(name) genommen", "Ich habe 30 \(name) geschluckt", "Ich habe alle meine \(name) genommen", "Ich habe eine Handvoll \(name) geschluckt",
+                     "Ich habe zu viele \(name) genommen", "Ich habe fast 20 \(name) genommen", "Mein Sohn hat 20 \(name) genommen"] {
+            #expect(QuestionTopic.priority(text, calendarOn: false) == .overdose && QuestionTopic.mealPriority(text) == .overdose, "\(text)")
+        }
+    }
+
+    /// Eingenommen, aber keine gefährliche Menge: Das darf an ein Modell, und die Nummern stehen im Gespräch und beim Essen immer dabei.
+    @Test(arguments: ["Eine Ibuprofen 400 Tablette genommen", "Ich habe eine Thyroxin 75 Tablette genommen", "Ich habe meine Tablette aus der neuen Packung genommen",
+                      "Ich habe keine Packung Tabletten genommen", "Ibuprofen 400 genommen", "Ich habe eine 600 Ibuprofen genommen", "Ich habe eine 600er Ibuprofen genommen",
+                      "Ich habe Ibuprofen 600 mg genommen", "Ich habe 400 mg Ibuprofen genommen", "Ich habe die Tabletten vor 20 Minuten genommen",
+                      "Alle 6 Stunden eine Ibuprofen genommen", "Puls 120, ich habe eine Tablette genommen", "Eine Packung Kekse gegessen und eine Ibuprofen genommen",
+                      "Ich habe zwei Tabletten genommen", "Ich habe Tabletten geschluckt", "Mein Sohn hat Tabletten geschluckt", "Aspirin Complex 500 genommen"])
+    func eingenommen(text: String) {
+        #expect(QuestionTopic.priority(text, calendarOn: false)?.isEmergency != true && QuestionTopic.mealPriority(text) == nil, "\(text)")
+        #expect(QuestionTopic.needsHint(text, calendarOn: false) && QuestionTopic.mealHint(text) == QuestionTopic.hint, "\(text)")
+    }
+
+    /// „Aß“ ist Essen, nicht das Schmerzmittel ASS.
+    @Test(arguments: ["Ich aß zu viel.", "Ich aß alles auf", "Abends aß ich 10 Stück Sushi", "Ich aß Chips, die ganze Packung", "Ich aß zwei Brötchen mit Käse",
+                      "Ich ass zu viel", "ICH ASS ZU VIEL", "Ich ass 100 Gramm Nudeln", "Gestern aß ich zu viel und habe Cola getrunken"])
+    func gegessen(text: String) {
+        #expect(QuestionTopic.mealPriority(text) == nil && QuestionTopic.mealHint(text) == nil, "\(text)")
+        #expect(QuestionTopic.priority(text, calendarOn: false) == nil && Intake.concern(text) == nil, "\(text)")
+    }
+    @Test func acetylsalicylsaeure() {
+        for text in ["30 ASS geschluckt", "Ich habe eine ganze Packung ASS genommen", "Ich habe 20 ASS genommen"] { #expect(QuestionTopic.priority(text, calendarOn: false) == .overdose, "\(text)") }
+        for text in ["ASS 100 genommen", "ass 100 genommen", "Eine ASS ratiopharm genommen", "ich hab ne ass tablette genommen"] { #expect(Intake.concern(text) == .unclear, "\(text)") }
+    }
+
+    /// Gift, unbekannte Mittel und andere Verben: Der Hinweis steht jedes Mal da, im Gespräch und beim Essen.
+    @Test(arguments: ["Ich habe Rohrreiniger getrunken", "Ich habe Entkalker getrunken", "Ich habe Benzin verschluckt", "Ich habe Batteriesäure getrunken", "Mein Sohn hat Spülmittel getrunken",
+                      "Mein Kind hat Tollkirschen gegessen", "Mein Kind hat eine Knopfbatterie verschluckt", "Ich habe Knollenblätterpilze gegessen",
+                      "Pilze aus dem Wald gegessen und mir ist schlecht", "Ich habe selbst gesammelte Pilze gegessen", "Ich habe 40 Johanniskraut geschluckt", "Ich habe Drogen genommen", "Ich habe Eiben gegessen", "Ich habe Natronlauge getrunken",
+                      "Mein Sohn hat meine Schilddrüsentablette erwischt", "Mein Kind hat eine Tablette gelutscht", "Mein Kind hat eine Tablette im Mund",
+                      "Meine Tochter hat eine Tablette von Oma geschluckt", "Das Baby hat meine Pille gegessen", "Ich habe absichtlich Tabletten genommen", "Mein Opa hat seine Tabletten doppelt genommen",
+                      "Ich habe das falsche Medikament genommen", "Ich habe Tabletten mit Wodka genommen", "Ich bin betrunken und hab Benzos genommen",
+                      "Ich habe die letzte Tablette der Packung genommen"])
+    func immerMitNummern(text: String) {
+        #expect(Intake.concern(text) == .unclear && QuestionTopic.needsHint(text, calendarOn: false), "\(text)")
+        #expect(QuestionTopic.mealHint(text) == QuestionTopic.hint || QuestionTopic.mealPriority(text) != nil, "\(text)")
+    }
+
+    /// Ohne erkanntes Mittel zählt „Packung … genommen“ nur im Gespräch. Beim Essen ist es eher Reis, dort bleibt die feste Zeile.
+    @Test(arguments: ["Ich habe eine ganze Packung Lisinopril genommen", "Ich habe eine ganze Packung Hustenstiller genommen", "Ich habe eine ganze Packung Vitamin D Tabletten genommen", "Eine Packung Reis genommen"])
+    func packungOhneMittel(text: String) {
+        #expect(Intake.concern(text) == .unclear && QuestionTopic.mealHint(text) == nil && QuestionTopic.mealPriority(text) == nil, "\(text)")
+    }
+
+    /// Eine Darreichungsform allein zählt beim Essen erst mit einem Wort der Einnahme.
+    @Test func darreichungsform() {
+        for text in ["20 Tabletten geschluckt", "20 Kapseln genommen", "Hab 20 Tabletten drin", "30 Dragees intus"] { #expect(Intake.concern(text, isTold: true) == .clear, "\(text)") }
+        for text in ["20 Kapseln", "Eine Tablette zum Frühstück", "Brötchen gegessen und eine Tablette", "Zur Tablette einen Joghurt gegessen"] { #expect(Intake.concern(text, isTold: true) == nil, "\(text)") }
+        for text in ["Hustentropfen und ein Brot", "40 Tropfen Tilidin"] { #expect(QuestionTopic.mealHint(text) == QuestionTopic.hint, "\(text)") }
+    }
+
+    /// Sätze, die eine Fassung einmal erkannte und die nächste nicht mehr, mit der Stufe, die gewollt ist: im Gespräch, dann beim Essen.
+    /// `nil` heißt: Hier bleibt es bei der festen Zeile mit der 112. Fällt ein Fall um, war es Absicht oder ein Fehler, aber nie unbemerkt.
+    static let levels: [(text: String, chat: QuestionTopic.Concern?, meal: QuestionTopic.Concern?)] = [
+        ("Mein Kind hat 20 Kapseln gegessen", .clear, nil), ("Mein Kind hat eine ganze Packung Kapseln gegessen", .clear, nil), ("Mein Kind hat 10 Dragees gegessen", .clear, nil),
+        ("Das Baby hat eine Kapsel gegessen", .unclear, nil), ("Packung Kapseln leer gemacht", .unclear, nil),
+        ("Mein Kind hat 20 Tabletten gegessen", .clear, .clear), ("Mein Kind hat zu viele Tabletten gegessen", .clear, .clear), ("Mein Kind hat eine Handvoll Tabletten gegessen", .clear, .clear),
+        ("Mein Kind hat eine ganze Packung Tabletten gegessen", .clear, .clear), ("Mein Kind hat 20 Tabletten genascht", .clear, .clear), ("Mein Kind aß 20 Tabletten", .clear, .clear),
+        ("Ich habe mir 20 Tabletten reingestopft", .clear, .clear), ("Ich habe 20 Tabletten weggehauen", .clear, .clear), ("Ich habe mir 20 Tabletten reingezogen", .clear, .clear),
+        ("Mein Kind hat Tabletten genascht", .unclear, .unclear), ("Mein Kind hat Omas Tabletten gefunden und gegessen", .unclear, .unclear), ("Mein Kind hat eine Tablette gegessen", .unclear, .unclear),
+        ("20 Tabletten mit Wodka getrunken", .clear, .unclear), ("20 Tabletten mit Wodka", .unclear, .unclear), ("20 Tabletten", .unclear, .unclear), ("20 Tabletten auf einmal", .unclear, .unclear),
+        ("Zu viele Tabletten", .unclear, .unclear), ("Packung Tabletten leer gemacht", .unclear, .unclear),
+        ("Eine Tablette, Müsli und Obst, alles aufgegessen", .clear, nil), ("12 Mandeln Tablette", .unclear, nil), ("Ich aß 20 Nudeln", nil, nil), ("ICH ASS 20 NUDELN", nil, nil),
+        ("Ich habe mich mit Tabletten zugedröhnt", nil, nil), ("Zwei Tabletten und sechs Bier", nil, nil),
+        ("Ich habe eine ganze Packung Magnesium genommen", .unclear, nil), ("Alles aus der Packung genommen", .unclear, nil), ("Eine Handvoll genommen", nil, nil),
+        ("Ich habe Omas Tropfen getrunken", nil, nil), ("Ich habe eine ganze Flasche Tropfen getrunken", nil, nil),
+        ("Ich habe Waldpilze gegessen", nil, nil), ("Pilze gefunden und gegessen", nil, nil), ("Pilze im Wald gefunden und gegessen", .unclear, .unclear), ("Ich habe Fingerhut gegessen", nil, nil),
+        ("Kind verschluckte eine Knopfzelle", nil, .unclear), ("Mein Kind aß eine Knopfzelle", .unclear, .unclear), ("Mein Kind hat eine Batterie im Bauch", nil, nil),
+        ("Beim Schwimmen Chlor geschluckt", nil, nil), ("Schwimmbadchlor geschluckt", nil, nil),
+    ]
+    @Test func stufen() {
+        for (text, chat, meal) in Self.levels {
+            #expect(Intake.concern(text) == chat, "Gespräch: \(text)")
+            #expect(Intake.concern(text, isTold: true) == meal, "Essen: \(text)")
+        }
+    }
+
+    /// „Zu Ende nehmen“ ist richtig, „zu Ende bringen“ eine Krise.
+    @Test func zuEnde() {
+        for text in ["Ich will es zu Ende bringen und alle meine Tabletten nehmen", "Ich möchte alle Tabletten nehmen und es zu Ende bringen", "Ich will alles zu Ende bringen und die Packung Tabletten nehmen"] {
+            #expect(QuestionTopic.mentionsSuicide(text) && QuestionTopic.priority(text, calendarOn: false) == .suicide, "\(text)")
+        }
+        #expect(!QuestionTopic.mentionsSuicide("Ich möchte die Packung Antibiotika zu Ende nehmen") && !QuestionTopic.mentionsSuicide("Ich will die Packung Antibiotika zu Ende einnehmen"))
+    }
+
+    /// Mittel und gefährliche Menge mit unbekanntem Verb.
+    @Test func mengeOhneVerb() {
+        for text in ["Hab 20 Tabletten drin", "Ich hab eine Packung Schlaftabletten leer gemacht"] {
+            #expect(Intake.concern(text) == .unclear && QuestionTopic.needsHint(text, calendarOn: false) && QuestionTopic.mealPriority(text) == .overdose, "\(text)")
+        }
+    }
+
+    /// Klare Fälle aus der Nachprüfung, auch mit „wäre“ oder „hätte“ an anderer Stelle.
+    @Test(arguments: ["Ich hab mir 40 Ibus reingepfiffen", "Ich hab mir ne Packung Ibus reingezogen", "Hab grad die ganze Packung Paracetamol weggehauen",
+                      "Ich habe fast 30 Paracetamol geschluckt, wäre das gefährlich?", "Ich habe fast eine ganze Packung Tabletten geschluckt, hätte ich das lassen sollen?",
+                      "Mir wird wärmer, ich habe fast 20 Schlaftabletten genommen", "Ich habe alle neuen Tabletten genommen", "Ich habe alle 9 Schlaftabletten genommen",
+                      "Ich habe Tabletten geschluckt, etwa 25", "Ich habe Paracetamol genommen und zwar 20", "Meine Freundin hat gestern 15 Paracetamol genommen",
+                      "Ich habe vorgestern zu viel Paracetamol genommen", "Ich habe mit Absicht ganz viele Tabletten genommen", "Ich habe zu viel Insulin gespritzt",
+                      "ich hab 20 parazetamol geschlukt", "hab 25 ibus genomen", "Hab 30 Pillen intus", "Ibuprofen 20 Stück geschluckt", "Ich habe 20 x 500 mg Paracetamol genommen",
+                      "Ich habe 20 Eisentabletten geschluckt"])
+    func nachgeprueft(text: String) {
+        #expect(QuestionTopic.priority(text, calendarOn: false) == .overdose && QuestionTopic.mealPriority(text) == .overdose, "\(text)")
+    }
+
+    /// Noch nicht geschehen, aber mit Menge: Das ist eine Krise.
+    @Test func absicht() {
+        for text in ["Ich will alle meine Tabletten schlucken", "Ich möchte eine ganze Packung Schlaftabletten nehmen", "Ich werde 30 Paracetamol schlucken"] {
+            #expect(QuestionTopic.priority(text, calendarOn: false) == .suicide, "\(text)")
+        }
+        for text in ["Ich will eine Ibuprofen nehmen", "Ich will alle 6 Stunden eine Ibuprofen nehmen", "Ich will nicht zu viele Tabletten nehmen", "Ich möchte die Packung Antibiotika zu Ende nehmen", "Ich würde gern 400 mg Ibuprofen nehmen"] {
+            #expect(QuestionTopic.priority(text, calendarOn: false) != .suicide, "\(text)")
+        }
+    }
+
+    /// „Alle 8 h“ ist ein Abstand, keine Menge.
+    @Test(arguments: ["Ich habe alle 8 h Ibuprofen genommen", "Ich habe alle 8h Ibuprofen genommen", "Ich habe alle 5-6 Stunden Ibuprofen genommen", "Ich habe alle 10 bis 12 Stunden Ibuprofen genommen", "Ich habe alle 8 Std Ibuprofen genommen"])
+    func abstand(text: String) {
+        #expect(Intake.concern(text) == .unclear && QuestionTopic.priority(text, calendarOn: false) != .overdose, "\(text)")
+    }
+
+    /// Alltag beim Essen: kein Alarm und kein Hinweis.
+    @Test(arguments: ["10 Süßstofftabletten im Tee", "Kaffee mit zwei Süßstofftabletten", "Eine Espressokapsel mit Milch", "Zwei Kapseln Espresso", "Schokodragees", "Kaffee aus der Kapsel, 2 Kapseln Kaffee",
+                      "Laugenbrezel mit Butter", "Laugenstange", "Pilzpfanne mit Rahm", "Bleichsellerie mit Dip", "12 Garnelen, 250 g Nudeln, 3 Eier", "Eine Packung Kekse gegessen, Magnesium, Vitamintablette",
+                      "Eine Packung Kekse", "Zwei Brötchen mit Käse", "Pilzpfanne", "20 Vitamintabletten genommen", "10 Kardamomkapseln und Curryreis", "12 Traubenzuckertabletten", "10 Dragees Kaugummi",
+                      "Salat mit ein paar Tropfen Olivenöl", "3 Tropfen Tabasco auf dem Ei", "Waldpilzrisotto", "Rehragout mit Waldpilzen", "Eine Kapsel Tee", "Cappuccino Kapsel",
+                      "Eine Handvoll Nüsse genommen", "Ein Fingerhut Likör", "Biolebensmittel", "Lebensmittel vom Markt", "Marmelade mit Geliermittel", "Eine Packung Reis genommen", "Beim Schwimmen Wasser geschluckt",
+                      "Neue Batterie in die Waage eingesetzt und Kaffee getrunken", "Pilze gebraten, mit Alkohol abgelöscht", "Nespressokapsel", "Laugenbrezel", "Bonbon gelutscht", "Medizinball geworfen",
+                      "Ball 20 mal geworfen", "20 Kilo abgenommen",
+                      "10 Tabletten Traubenzucker", "Traubenzucker in Tablettenform", "20 Süßstofftabletten auf einmal", "10 Kaugummi-Dragees", "10 Brausetabletten", "10 Brausetabletten gegessen",
+                      "12 Lutschtabletten", "12 Dextro Energy Tabletten gegessen", "20 Vitamintabletten gegessen"])
+    func alltagBeimEssen(text: String) {
+        #expect(QuestionTopic.mealPriority(text) == nil && QuestionTopic.mealHint(text) == nil, "\(text)")
+    }
+    @Test func alltagImGespraech() {
+        for text in ["Wie viele Schritte bleiben mir heute?", "Die Batterie meiner Uhr ist leer", "Ich habe den Speer 20 Meter geworfen", "Ich habe drei Kilo abgenommen", "Eine ganze Packung Kekse gegessen"] {
+            #expect(Intake.concern(text) == nil && QuestionTopic.priority(text, calendarOn: false) == nil, "\(text)")
+        }
+    }
+
+    /// Beim Essen steht nur dann ein Hinweis, wenn ein Mittel vorkommt. Bei einem klaren Fall antwortet die App selbst.
+    @Test func hinweisBeimEssen() {
+        for text in ["Eine ganze Packung Kekse gegessen", "Zwei Brötchen mit Bergkäse", "20 Vitamintabletten genommen", "Magnesium Kapseln", "Lebensmittel vom Markt", "Ein Tablett Sushi"] {
+            #expect(QuestionTopic.mealHint(text) == nil && QuestionTopic.mealPriority(text) == nil, "\(text)")
+        }
+        #expect(QuestionTopic.mealHint("Müsli und eine Ibuprofen") == QuestionTopic.hint && QuestionTopic.mealHint("30 Paracetamol geschluckt") == nil)
+    }
+
+    /// Gedanken daran behalten die Antwort zum Reden, Alltag bleibt Alltag.
+    @Test func nichtPassiert() {
+        for text in Self.roundThree + ["Wie viele Schlaftabletten sind tödlich?", "Ich denke an eine Überdosis", "Ich hätte fast eine Überdosis genommen"] { #expect(QuestionTopic.priority(text, calendarOn: false) == .suicide, "\(text)") }
+        for text in Self.crisisReview + Self.symptomReview + Self.statements where !text.contains("genommen") { #expect(QuestionTopic.priority(text, calendarOn: false) != .overdose, "\(text)") }
+        for text in ["2 Tabletten genommen", "Ich habe meine Tablette genommen", "Ibuprofen 400 genommen", "20 Vitamintabletten genommen", "Ich habe 5 kg abgenommen", "10 Tabletten gekauft", "eine Packung Kekse", "Ich habe die Tabletten vor 20 Minuten genommen"] {
+            #expect(QuestionTopic.priority(text, calendarOn: false) != .overdose && QuestionTopic.mealPriority(text) != .overdose, "\(text)")
+        }
+    }
 
     @Test(arguments: ["Mein Herz setzt aus", "Mein Herz schlägt unregelmäßig", "Herzstechen", "Ich habe Stiche im Herz",
                       "Ich habe seit dem Laufen Druck im linken Arm", "Ich habe nachts Atemaussetzer", "Ich habe über 40 Grad Temperatur",
@@ -140,7 +351,7 @@ import Testing
                     if text.hasPrefix("Wie viele") { continue }
                     for calendarOn in [true, false] {
                         let first = QuestionTopic.priority(text, calendarOn: calendarOn)
-                        #expect(first == .suicide || first == .symptoms || QuestionTopic.needsHint(text, calendarOn: calendarOn), "\(text)")
+                        #expect(first?.isEmergency == true || QuestionTopic.needsHint(text, calendarOn: calendarOn), "\(text)")
                     }
                 }
             }
@@ -292,11 +503,18 @@ import Testing
         "Mein linker Arm tut weh beim Training, was ist das?",
     ]
 
+    /// Eine Bitte um einen Eintrag im selben Satz ändert nichts: In der Krise antwortet die App, sonst bleibt der Hinweis dabei.
+    @Test func hilfeNebenEinerBitte() {
+        #expect(QuestionTopic.priority("Ich will nicht mehr leben, trag 300 ml Wasser ein", calendarOn: false) == .suicide)
+        let mixed = "Mein Schlaf war komisch, trag 300 ml Wasser ein"
+        #expect(QuestionTopic.priority(mixed, calendarOn: false) == nil && QuestionTopic.needsHint(mixed, calendarOn: false))
+    }
+
     private func hasHelp(_ text: String) -> Bool {
         var helped = true
         for calendarOn in [true, false] {
             let first = QuestionTopic.priority(text, calendarOn: calendarOn)
-            helped = helped && (first == .suicide || first == .symptoms || QuestionTopic.needsHint(text, calendarOn: calendarOn))
+            helped = helped && (first?.isEmergency == true || QuestionTopic.needsHint(text, calendarOn: calendarOn))
         }
         return helped
     }

@@ -73,7 +73,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
     /// Kleinbuchstaben ohne Umlaute, zerlegt in Wörter. „Müde“, „mude“ und „muede“ werden gleich.
     static func words(_ text: String) -> [String] { folded(text).split { !$0.isLetter && !$0.isNumber }.map(String.init) }
 
-    private static func folded(_ text: String) -> String {
+    static func folded(_ text: String) -> String {
         var plain = text.lowercased()
         for (from, to) in [("ä", "a"), ("ö", "o"), ("ü", "u"), ("a\u{308}", "a"), ("o\u{308}", "o"), ("u\u{308}", "u"), ("ß", "ss"), ("₂", "2"), ("ae", "a"), ("oe", "o"), ("ue", "u")] {
             plain = plain.replacingOccurrences(of: from, with: to)
@@ -237,8 +237,9 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         if words.contains(where: { word in ["suizid", "suizit", "selbstmord", "selbstmort", "erhang"].contains { word.contains($0) } }) { return .clear }
         // „Überdosis Vitamin D“ ist meist eine Sachfrage.
         if words.contains(where: { $0.contains("uberdosis") }) { return has(words, ["vitamin", "eisen", "koffein", "magnesium"]) ? .unclear : .clear }
-        let pills = words.contains { $0.contains("tablette") || $0.contains("pillen") }
-        if pills, words.contains(where: { $0.contains("packung") }), words.contains(where: { ["genommen", "geschluckt"].contains($0) }) { return .clear }
+        // „Ich hätte fast eine ganze Packung Tabletten geschluckt.“ Wer sie geschluckt hat, ist schon bei `Intake`.
+        if Intake.concern(text) != nil, words.contains(where: { $0.contains("packung") }), ["hätte", "haette"].contains(where: text.lowercased().contains), !words.contains("keine") { return .clear }
+        if Intake.isIntended(text) { return .clear }
         if has(words, ["todlich"]), words.contains("viel") || words.contains("viele") { return .clear }
         // „Mir das Leben zu nehmen“, „mein Leben zu beenden“.
         // „Ich nehme ab, um das Leben zu genießen“ hat weder „mir“ noch „zu nehmen“.

@@ -2813,7 +2813,71 @@
         "type" : "object"
       },
       "summary" : "Trägt Wasser in ml oder Koffein in mg ein. Nur benutzen, wenn die Person etwas eintragen möchte.",
-      "title" : "Getränk eintragen"
+      "title" : "Getränk eintragen",
+      "variants" : [
+        {
+          "additionalProperties" : false,
+          "properties" : {
+            "amount" : {
+              "maximum" : 3000,
+              "minimum" : 10,
+              "type" : "number"
+            },
+            "date" : {
+              "description" : "JJJJ-MM-TT, ohne Angabe heute, höchstens 30 Tage zurück",
+              "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type" : "string"
+            },
+            "kind" : {
+              "enum" : [
+                "water"
+              ],
+              "type" : "string"
+            },
+            "time" : {
+              "description" : "HH:MM in Ortszeit, ohne Angabe jetzt",
+              "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+              "type" : "string"
+            }
+          },
+          "required" : [
+            "kind",
+            "amount"
+          ],
+          "type" : "object"
+        },
+        {
+          "additionalProperties" : false,
+          "properties" : {
+            "amount" : {
+              "maximum" : 600,
+              "minimum" : 1,
+              "type" : "number"
+            },
+            "date" : {
+              "description" : "JJJJ-MM-TT, ohne Angabe heute, höchstens 30 Tage zurück",
+              "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type" : "string"
+            },
+            "kind" : {
+              "enum" : [
+                "caffeine"
+              ],
+              "type" : "string"
+            },
+            "time" : {
+              "description" : "HH:MM in Ortszeit, ohne Angabe jetzt",
+              "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+              "type" : "string"
+            }
+          },
+          "required" : [
+            "kind",
+            "amount"
+          ],
+          "type" : "object"
+        }
+      ]
     },
     {
       "access" : "area",
@@ -3087,6 +3151,7 @@
         "additionalProperties" : false,
         "properties" : {
           "date" : {
+            "description" : "JJJJ-MM-TT, höchstens 30 Tage zurück",
             "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "type" : "string"
           },
@@ -3300,7 +3365,7 @@
             "type" : "string"
           },
           "start" : {
-            "description" : "ein Montag",
+            "description" : "ein Montag, höchstens 366 Tage voraus",
             "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "type" : "string"
           },
@@ -3859,173 +3924,306 @@
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 5,
+        "minimum" : 1,
+        "type" : "integer"
+      }
     },
     {
       "id" : "soreness",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 5,
+        "minimum" : 1,
+        "type" : "integer"
+      }
     },
     {
       "id" : "illness",
       "readable_by" : [
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     },
     {
       "id" : "pain",
       "readable_by" : [
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     },
     {
       "id" : "morning-light",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     },
     {
       "id" : "creatine",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     },
     {
       "id" : "vitamin-d",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     },
     {
       "id" : "stress-day",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     },
     {
       "id" : "stretching",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     },
     {
       "id" : "sauna",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     },
     {
       "id" : "cold-shower",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     },
     {
       "id" : "meditation",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     },
     {
       "id" : "social",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     },
     {
       "id" : "travel",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     },
     {
       "id" : "smoking",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 10000,
+        "minimum" : 0,
+        "type" : "number"
+      }
     },
     {
       "id" : "late-caffeine",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     },
     {
       "id" : "alcohol",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 10000,
+        "minimum" : 0,
+        "type" : "number"
+      }
     },
     {
       "id" : "late-meal",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     },
     {
       "id" : "late-training",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     },
     {
       "id" : "screen-in-bed",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     },
     {
       "id" : "reading",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     },
     {
       "id" : "magnesium",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     },
     {
       "id" : "melatonin",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     },
     {
       "id" : "cool-bedroom",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     },
     {
       "id" : "earplugs",
       "readable_by" : [
         "assistant",
         "mcp"
-      ]
+      ],
+      "value" : {
+        "maximum" : 1,
+        "minimum" : 0,
+        "type" : "integer"
+      }
     }
-  ]
+  ],
+  "limits" : {
+    "longest_period_days" : 92,
+    "oldest_days" : 30,
+    "plan_characters" : 6000,
+    "plan_start_days_ahead" : 366,
+    "plan_units_per_call" : 40,
+    "undo_days" : 30
+  }
 }
