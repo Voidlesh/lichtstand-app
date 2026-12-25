@@ -4590,6 +4590,10 @@
           "description" : "true bei stop_reason max_tokens oder wenn etwas über den Grenzen hier wegfiel",
           "type" : "boolean"
         },
+        "needs_help" : {
+          "description" : "true, wenn in irgendeinem Textblock von Claude, auch vor der letzten Suche, die 112 oder die TelefonSeelsorge steht, auch wenn sources leer ist. Sonst weglassen, nie false",
+          "type" : "boolean"
+        },
         "paragraphs" : {
           "description" : "Textblöcke von Claude hinter dem letzten web_search_tool_result, aneinandergehängt und an Zeilenumbrüchen geteilt, ohne leere. Leer, wenn sources leer ist",
           "items" : {

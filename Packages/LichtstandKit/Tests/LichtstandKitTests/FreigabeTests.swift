@@ -676,7 +676,7 @@ import Testing
 
     /// Je Fassung der Fingerabdruck von Katalog und Bereichen. Liegt eine Fassung auf `main`, bleibt ihre Zeile für immer:
     /// Dann braucht jede Änderung die nächste Nummer und eine neue Zeile. `Scripts/pruefe.sh` vergleicht zusätzlich mit `main`.
-    private static let fingerprints = [1: "2e6d883b", 2: "65bef429", 3: "6a21fcff", 4: "297a993c", 7: "064bdbd5"]
+    private static let fingerprints = [1: "2e6d883b", 2: "65bef429", 3: "6a21fcff", 4: "297a993c", 7: "bdc893ce"]
     @Test func geaenderterVertragBrauchtEineNeueNummer() {
         let print = Stable.short(Contract.actions.string + Contract.areas.string)
         #expect(Self.fingerprints[ActionCatalog.contract] == print,
@@ -746,7 +746,9 @@ import Testing
             guard file != "recherche-gestoert.sse" else { #expect(ServerProblem(last) == ServerProblem(.unavailable)); return }
             #expect(last["type"] == "done" && Quota(last["quota"]) != nil, "\(file)")
             try ResearchForm.answer.check(try #require(last["answer"]))
-            #expect(last["answer"]?["sources"]?.items?.isEmpty == (file == "recherche-ohne-quellen.sse"))
+            let isEmergency = file == "recherche-notfall.sse"
+            #expect(last["answer"]?["sources"]?.items?.isEmpty == (isEmergency || file == "recherche-ohne-quellen.sse"), "\(file)")
+            #expect(last["answer"]?["needs_help"]?.flag == (isEmergency ? true : nil), "\(file)")
         }
     }
 

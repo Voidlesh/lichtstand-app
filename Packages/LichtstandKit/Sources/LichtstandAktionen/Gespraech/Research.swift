@@ -21,6 +21,8 @@ enum ResearchForm {
         ]), min: 0, max: mostSources),
               note: "citations dieser Textblöcke vom Typ web_search_result_location, je Adresse einmal, in der Reihenfolge im Text. Treffer, die der Text nicht zitiert, gehören nicht dazu"),
         Field("is_cut", .boolean, note: "true bei stop_reason max_tokens oder wenn etwas über den Grenzen hier wegfiel"),
+        Field("needs_help", .boolean, isRequired: false,
+              note: "true, wenn in irgendeinem Textblock von Claude, auch vor der letzten Suche, die 112 oder die TelefonSeelsorge steht, auch wenn sources leer ist. Sonst weglassen, nie false"),
     ])
     static var json: JSONValue { ["request": request.json, "answer": answer.json] }
 }
