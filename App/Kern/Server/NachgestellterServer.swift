@@ -206,12 +206,14 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             return #""\#(name)":{"phase":"\#(phase)","sharing":1,"sent":"","sentAt":\#(sent)}"#
         }
         // Schon geladen, wie sie auf dem iPhone gesichert wären.
-        let known = fall == .kiAbgelaufenVerbunden ? #","connections":\#(savedLinks)"# : ""
+        // Ohne diese Liste fragt die App erst nach Änderungen, wenn jemand „Deine eigene KI“ öffnet.
+        let known = fall == .kiAbgelaufenVerbunden || isChanging ? #","connections":\#(savedLinks)"# : ""
         return state(#""hasConsent":true,"areas":{\#(areas.joined(separator: ","))}\#(known)"#)
     }
     private static var savedLinks: String {
         let created = Date(timeIntervalSinceNow: -3 * 86_400).timeIntervalSinceReferenceDate
-        return #"[{"id":"00000000-0000-4000-8000-000000000003","clientID":"00000000-0000-4000-9000-000000000003","areas":["sleep"],"created":\#(created),"who":{"kind":"claude","host":"claude.ai","calledItself":"Claude"}}]"#
+        let areas = isChanging ? #"["sleep","recovery","training","nutrition","journal"],"writeAreas":["training","nutrition","journal"]"# : #"["sleep"]"#
+        return #"[{"id":"00000000-0000-4000-8000-000000000003","clientID":"00000000-0000-4000-9000-000000000003","areas":\#(areas),"created":\#(created),"who":{"kind":"claude","host":"claude.ai","calledItself":"Claude"}}]"#
     }
     /// Gehört zur Anmeldung in `Speicher`.
     private static func state(_ fields: String) -> SyncState { (try? JSONDecoder().decode(SyncState.self, from: Data(#"{"signIn":"test",\#(fields)}"#.utf8))) ?? SyncState() }
