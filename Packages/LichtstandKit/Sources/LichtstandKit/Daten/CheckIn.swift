@@ -65,7 +65,7 @@ public struct CheckIn: Codable, Sendable, Identifiable, Equatable {
     }
     /// Der letzte Termin, wenn er noch nicht geöffnet ist und nicht länger als `openHours` zurückliegt.
     public func due(at now: Date, calendar: Calendar = .current) -> Occurrence? {
-        guard !isPaused else { return nil }
+        guard !isPaused, shareableTask != nil else { return nil }
         let today = DayKey(now, calendar: calendar)
         return [today, DayKey(number: today.number - 1)].filter { falls(on: $0) && $0 > lastRun ?? DayKey(number: 0) }.map { occurrence(on: $0, calendar) }
             .first { $0.date <= now && $0.date > since && now.timeIntervalSince($0.date) < Double(Self.openHours) * 3600 }
@@ -85,7 +85,8 @@ public struct CheckIn: Codable, Sendable, Identifiable, Equatable {
     /// Hier zählt die strengste Lesart, auch „Regel stark“.
     public var shareableTitle: String? { PrivateWords.hide(sentence: title) || PrivateWords.hide(entryNamed: title) ? nil : title }
     /// Die Aufgabe, `nil`, wenn sie etwas Geschütztes nennt. Bei jedem Lauf neu gefragt: Sie kann vor einer strengeren Wortliste entstanden sein.
-    public var shareableTask: String? { PrivateWords.hide(sentence: task) ? nil : task }
+    public var shareableTask: String? { Self.isShareable(task: task) ? task : nil }
+    public static func isShareable(task: String) -> Bool { !PrivateWords.hide(sentence: task) }
 
     /// Dieser Stand, noch einmal eingesetzt. Was inzwischen gelaufen ist, läuft nicht noch einmal, und Termine von dazwischen werden nicht nachgeholt.
     /// Laufen schon genug andere, kommt er pausiert zurück, statt gar nicht.
@@ -162,6 +163,8 @@ public extension [CheckIn] {
     func planned(after now: Date, limit: Int = CheckInPlan.most, calendar: Calendar = .current) -> [CheckIn.Occurrence] {
         let last = DayKey(number: DayKey(now, calendar: calendar).number + CheckInPlan.daysAhead - 1)
         let all = flatMap { checkIn -> [CheckIn.Occurrence] in
+            // Beim Öffnen käme sonst nichts.
+            guard checkIn.shareableTask != nil else { return [] }
             let near = checkIn.upcoming(after: now, through: last, calendar: calendar)
             return near.isEmpty ? checkIn.next(after: now, calendar: calendar).map { [$0] } ?? [] : near
         }
@@ -180,5 +183,5 @@ public extension [CheckIn] {
 public enum CheckInPlan {
     public static let daysAhead = 7
     /// Morgenbericht und Schlafenszeit planen zusammen höchstens 6, der Rest bleibt Reserve.
-    public static let most = 40, systemLimit = 64
+    public static let most = 40, systemLimit = 64, reserve = 6
 }

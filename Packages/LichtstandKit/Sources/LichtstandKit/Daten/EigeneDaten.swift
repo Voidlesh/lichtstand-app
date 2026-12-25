@@ -127,6 +127,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var confidentialLifetime: Conversation.Lifetime = .hour
     public var confidentialUsesMemory = false
     public var cycle = CycleSettings()
+    /// „Karten vom Assistenten“ auf Übersicht und Fitness. Aus, bis die Person es einschaltet, denn dann fragt die App von selbst.
+    public var assistantCards = false
 
     public enum CoachProvider: String, Codable, Sendable, CaseIterable { case rules, onDevice, claude }
 
@@ -149,6 +151,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         confidentialLifetime = (try? c.decodeIfPresent(Conversation.Lifetime.self, forKey: .confidentialLifetime)) ?? d.confidentialLifetime
         confidentialUsesMemory = try c.decodeIfPresent(Bool.self, forKey: .confidentialUsesMemory) ?? d.confidentialUsesMemory
         cycle = try c.decodeIfPresent(CycleSettings.self, forKey: .cycle) ?? d.cycle
+        assistantCards = try c.decodeIfPresent(Bool.self, forKey: .assistantCards) ?? d.assistantCards
     }
 
     /// Fassung 1.0 merkte sich den Namen des Modells. Opus war dort voreingestellt, deshalb zählt es nur, wenn Claude auch gewählt war.

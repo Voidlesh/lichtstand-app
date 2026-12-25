@@ -212,6 +212,8 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
     public mutating func keep(_ record: ChatRecord?, isLoaded: Bool) { chat = record ?? (provider == .claude && !isLoaded ? ChatRecord() : nil) }
 
     public var isConfidential: Bool { lifetime != nil }
+    /// Zu welchem Check-in es gehört.
+    public var checkIn: UUID? { if case .checkIn(let id) = origin { id } else { nil } }
     public var expires: Date? { lifetime.map { used.addingTimeInterval($0.seconds) } }
     public func isExpired(at now: Date) -> Bool { expires.map { $0 <= now } ?? false }
     /// Benutzt, also geöffnet, gefragt oder beantwortet. Eine zurückgestellte Uhr verlängert nichts.
@@ -279,6 +281,9 @@ public struct ConversationList: Codable, Sendable, Equatable {
 
     /// Mehr Gespräche bleiben nicht, und für so viele Bytes lassen sie sich weiterführen. Lesen kann man auch die übrigen.
     public static let most = 200, mostWeight = 5_000_000
+    /// Läufe von Check-ins entstehen von selbst und verdrängen deshalb nie ein anderes Gespräch: Je Check-in bleiben die letzten zehn, und sie
+    /// haben ihren eigenen Platz.
+    public static let mostRuns = 10, mostRunWeight = 2_000_000
 
     public subscript(id: UUID) -> Conversation? { all.first { $0.id == id } }
 
@@ -286,15 +291,20 @@ public struct ConversationList: Codable, Sendable, Equatable {
         var list = all
         if let index = list.firstIndex(where: { $0.id == conversation.id }) { list[index] = conversation } else { list.append(conversation) }
         // Angeheftete bleiben immer.
-        let old = list.filter { !$0.isPinned }.sorted { $0.updated > $1.updated }.dropFirst(max(0, Self.most - list.count(where: \.isPinned)))
-        let gone = Set(old.map(\.id)).subtracting([conversation.id])
+        let loose = list.filter { !$0.isPinned }.sorted { $0.updated > $1.updated }, runs = loose.filter { $0.checkIn != nil }
+        let old = loose.filter { $0.checkIn == nil }.dropFirst(max(0, Self.most - list.count { $0.isPinned && $0.checkIn == nil }))
+        // Auch von gelöschten Check-ins bleiben zehn, zusammen aber nie mehr als von allen anderen Gesprächen.
+        let oldRuns = Dictionary(grouping: runs, by: \.checkIn).values.flatMap { $0.dropFirst(Self.mostRuns) } + runs.dropFirst(Self.most)
+        let gone = Set((old + oldRuns).map(\.id)).subtracting([conversation.id])
         if !gone.isEmpty { list.removeAll { gone.contains($0.id) } }
         // Die neuesten zuerst, das eben geführte immer.
-        var weight = conversation.chat?.weight ?? 0
-        for index in list.indices.sorted(by: { list[$0].updated > list[$1].updated }) where list[index].id != conversation.id {
-            guard let chat = list[index].chat else { continue }
-            weight += chat.weight
-            if weight > Self.mostWeight { list[index].chat = nil }
+        for (isRun, limit) in [(false, Self.mostWeight), (true, Self.mostRunWeight)] {
+            var weight = (conversation.checkIn != nil) == isRun ? conversation.chat?.weight ?? 0 : 0
+            for index in list.indices.sorted(by: { list[$0].updated > list[$1].updated }) where list[index].id != conversation.id && (list[index].checkIn != nil) == isRun {
+                guard let chat = list[index].chat else { continue }
+                weight += chat.weight
+                if weight > limit { list[index].chat = nil }
+            }
         }
         all = list
     }
@@ -330,6 +340,8 @@ public struct ConversationBook: Sendable, Equatable {
     public mutating func change(_ id: UUID, _ change: (inout Conversation) -> Void) { kept.change(id, change); confidential.change(id, change) }
     public mutating func remove(_ id: UUID) { kept.remove { $0.id == id }; confidential.remove { $0.id == id } }
     public mutating func removeAll() { kept = ConversationList(); confidential = ConversationList() }
+    /// Der neueste Lauf eines Check-ins.
+    public func latestRun(of checkIn: UUID) -> Conversation? { kept.all.filter { $0.checkIn == checkIn }.max { $0.created < $1.created } }
     /// Entfernt abgelaufene vertrauliche Gespräche. Liefert, ob etwas wegfiel.
     @discardableResult
     public mutating func prune(at now: Date) -> Bool {
@@ -350,7 +362,7 @@ public struct ConversationSearch: Sendable {
             case .all: true
             case .pinned: conversation.isPinned
             case .confidential: conversation.isConfidential
-            case .checkIns: if case .checkIn = conversation.origin { true } else { false }
+            case .checkIns: conversation.checkIn != nil
             }
         }
     }
@@ -368,6 +380,20 @@ public struct ConversationSearch: Sendable {
     public func find(_ typed: String, _ filter: Filter = .all) -> [Conversation] {
         let words = Self.folded(typed).split(whereSeparator: \.isWhitespace).map(String.init)
         return rows.filter { row in filter.holds(row.conversation) && words.allSatisfy { row.text.contains($0) } }.map(\.conversation)
+    }
+
+    /// Eine Zeile der Liste ohne Suche. Die Läufe eines Check-ins stehen zusammen an der Stelle des neuesten, angeheftete für sich.
+    public enum Row: Identifiable, Sendable {
+        case talk(Conversation), runs([Conversation])
+        public var id: UUID { switch self { case .talk(let talk): talk.id; case .runs(let runs): runs[0].checkIn ?? runs[0].id } }
+        public var newest: Conversation { switch self { case .talk(let talk): talk; case .runs(let runs): runs[0] } }
+    }
+    public var grouped: [Row] {
+        let all = rows.map(\.conversation), runs = Dictionary(grouping: all.filter { !$0.isPinned && $0.checkIn != nil }, by: \.checkIn)
+        return all.compactMap { talk in
+            guard !talk.isPinned, talk.checkIn != nil, let group = runs[talk.checkIn], group.count > 1 else { return .talk(talk) }
+            return group[0].id == talk.id ? .runs(group) : nil
+        }
     }
 
     /// Die Fundstelle, wenn eins der Wörter nicht schon im Titel steht: „… ein Brötchen mit Honig reicht.“

@@ -308,6 +308,7 @@ enum Script {
             let text = block["text"]?.text ?? ""
             if questions.contains(text) { return [.talk] }
             if text.hasPrefix("[Hinweis der App: ") { return [.talk] }
+            if text == CheckInRun.lead { return [.checkIns] }
             if text.hasPrefix("[Stand: ") { return [.day] }
             if text.hasPrefix("Schätze d") { return [.food] }
             if text.hasPrefix("[Gedächtnis. ") || text.hasPrefix("[Wunsch zum Ton, ") { return [.memory] }
@@ -315,6 +316,7 @@ enum Script {
                 let parts = text.dropFirst().dropLast().components(separatedBy: ". ").map { part -> SharedWithClaude? in part.hasPrefix("Person: ") ? .person : part.hasPrefix("Zuletzt geöffnete Seite: ") ? .page : nil }
                 return parts.contains(nil) ? nil : Set(parts.compactMap { $0 })
             }
+            if let value = try? JSONValue(data: Data(text.utf8)), CardBrief(checked: value) != nil { return [.cards] }
             guard let value = try? JSONValue(data: Data(text.utf8)), Set((value.fields ?? [:]).keys) == ["as_of", "today", "is_demo", "areas"] else { return nil }
             return Set((value["areas"]?.fields ?? [:]).keys).isSubset(of: areas) ? [.day] : nil
         default: return nil
@@ -326,17 +328,19 @@ enum Script {
         let given = FakeApp(World.shared)
         try given.world.own.memories.add("Ich trainiere morgens.", at: given.clock, isOwn: true)
         given.world.own.settings.toneWish = "Bitte kurz."
-        let (engine, server, app) = engine([Script.calls([("t1", "get_sleep", Script.sleep), ("t2", "log_drink", #"{"kind":"water","amount":300}"#)]), Script.says("Gut."), Script.says("Ja.")], given)
-        let asked: Set<String> = ["Schlaf?", "Und morgen?"]
+        let (engine, server, app) = engine([Script.calls([("t1", "get_sleep", Script.sleep), ("t2", "log_drink", #"{"kind":"water","amount":300}"#)]), Script.says("Gut."), Script.says("Ja."), Script.says("Gern.")], given)
+        let asked: Set<String> = ["Schlaf?", "Und morgen?", "Fass meine Woche zusammen."]
         _ = await engine.ask(try question("Schlaf?"), model: .standard) { _ in }
         engine.note(AppHint(.undone, try #require(app.changes.first)))
         _ = await engine.ask(try question("Und morgen?"), model: .standard) { _ in }
         // Das kleinste Bild, das als Foto durchgeht: Anfang, Größe 1 × 1, Bilddaten, Ende.
+        _ = await engine.ask(try #require(CoachQuestion(checkIn: "Fass meine Woche zusammen.").outgoing), model: .standard) { _ in }
+        let cards = try #require(ServerCall.cards(try #require(CardBrief(given.world.read))).content)
         let photo = OutgoingPhoto(Data([0xFF, 0xD8, 0xFF, 0xC0, 0, 11, 8, 0, 1, 0, 1, 1, 1, 0x11, 0, 0xFF, 0xDA, 0, 8, 1, 1, 0, 0, 63, 0, 0x12, 0xFF, 0xD9]))
         let meals = [ServerCall.meal("Brot", photo: nil), ServerCall.meal("", photo: photo), ServerCall.meal("Brot", photo: photo)].compactMap { $0?.content }
         #expect(photo != nil && meals.count == 3)
         var named: Set<SharedWithClaude> = []
-        for body in server.bodies + meals {
+        for body in server.bodies + meals + [cards] {
             for message in body["messages"]?.items ?? [] {
                 for block in message["content"]?.items ?? [] {
                     let found = consent(block, message["role"]?.text ?? "", questions: asked)

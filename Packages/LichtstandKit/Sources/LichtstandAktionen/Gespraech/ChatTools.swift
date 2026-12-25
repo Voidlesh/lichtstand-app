@@ -35,13 +35,14 @@ struct ChatTools {
     unowned let host: any ChatHost
     let runner: ActionRunner, patience: Duration
 
+    /// `onlyReads`: Die Antwort auf die Aufgabe eines Check-ins. Niemand hat dabei um eine Änderung gebeten, deshalb gibt es auch keinen Vorschlag zum Antippen.
     /// `onChange`: nach jeder Änderung, auf die noch Aufrufe folgen. Bekommt die Ergebnisse, die es geben soll, falls die App jetzt endet.
-    func run(_ calls: [ToolCall], asksFirst: Bool, onChange: ([Result]) -> Void = { _ in }) async -> [Result] {
+    func run(_ calls: [ToolCall], asksFirst: Bool, onlyReads: Bool = false, onChange: ([Result]) -> Void = { _ in }) async -> [Result] {
         var results: [Result] = [], index = 0
         while index < calls.count {
             let reads = calls[index...].prefix { ActionCatalog.find($0.name)?.kind != .write }
             if reads.isEmpty {
-                results.append(await change(calls[index], asksFirst)); index += 1
+                results.append(await change(calls[index], asksFirst, onlyReads)); index += 1
                 if index < calls.count, case .change = results.last?.shown { onChange(results + calls[index...].map(Self.aborted)) }
                 continue
             }
@@ -94,9 +95,12 @@ struct ChatTools {
         return codes.isEmpty ? [] : host.chatFacts.memories.filter { codes.contains($0.code) }
     }
 
-    private func change(_ call: ToolCall, _ asksFirst: Bool) async -> Result {
+    private func change(_ call: ToolCall, _ asksFirst: Bool, _ onlyReads: Bool) async -> Result {
         // Wer abbricht, will nichts Weiteres eingetragen haben. Das Modell braucht trotzdem zu jedem Aufruf eine Antwort.
         guard !Task.isCancelled else { return Self.aborted(call) }
+        if onlyReads { return Self.refused(call, CheckInRun.changesNothing, CheckInRun.changesNothing.userText) }
+        // Ein Check-in stünde dauerhaft in den Einstellungen und auf dem Sperrbildschirm.
+        if ["save_check_in", "delete_check_in"].contains(call.name), host.chatFacts.isConfidential { return Self.refused(call, CheckInRun.isClosed, CheckInRun.isClosed.userText) }
         // Die Person sieht es auch dann, wenn das Modell trotzdem „Gemerkt“ behauptet.
         if ["remember", "forget"].contains(call.name), !host.chatFacts.remembers {
             let failure = host.chatFacts.isConfidential ? ActionEngine.memoryIsClosed(call.name) : ActionEngine.memoryIsOff

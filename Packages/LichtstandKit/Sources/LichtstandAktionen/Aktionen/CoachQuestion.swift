@@ -8,7 +8,9 @@ public struct OutgoingText: Sendable, Equatable {
     public let isForeign: Bool
     /// Gemerktes, das im mitgenommenen Ende eines früheren Gesprächs stehen kann.
     let memories: [Memory]
-    fileprivate init(_ text: String, isForeign: Bool = false, memories: [Memory] = []) { self.text = text; self.isForeign = isForeign; self.memories = memories }
+    /// Die Aufgabe eines Check-ins. Davor steht `CheckInRun.lead`, und in der Antwort darauf ändert die App nichts.
+    let isCheckIn: Bool
+    fileprivate init(_ text: String, isForeign: Bool = false, memories: [Memory] = [], isCheckIn: Bool = false) { self.text = text; self.isForeign = isForeign; self.memories = memories; self.isCheckIn = isCheckIn }
 }
 
 /// Das Ende der letzten Antwort von Claude, das ein neues Gespräch mitbekommt. Es steht nie im Text der Frage: Die Notfallprüfung
@@ -33,7 +35,7 @@ extension OutgoingText {
     /// `plan`: die Einstellungen des Gesprächs, in dem die Frage gestellt wird.
     public func following(_ carry: ChatCarry?, in plan: ConversationStage.Plan) -> OutgoingText {
         guard let carry, carry.isAllowed(in: plan) else { return self }
-        return OutgoingText("Zuletzt hast du geschrieben: „\(carry.text)“\n\(text)", isForeign: isForeign || carry.isForeign, memories: carry.memories)
+        return OutgoingText("Zuletzt hast du geschrieben: „\(carry.text)“\n\(text)", isForeign: isForeign || carry.isForeign, memories: carry.memories, isCheckIn: isCheckIn)
     }
 }
 
@@ -63,6 +65,19 @@ public struct CoachQuestion: Sendable, Equatable {
         OutgoingText(text.hasPrefix(MemoryImport.heading) ? MemoryImport.request + text.dropFirst(MemoryImport.heading.count) : text, isForeign: true)
     }
     public var isForeign: Bool { outgoing?.isForeign ?? false }
+
+    /// Die Aufgabe eines Check-ins, wie sie sichtbar im Gespräch steht. Nennt sie etwas Geschütztes, bleibt sie hier, auch wenn sie vor
+    /// einer strengeren Wortliste entstanden ist.
+    public init(checkIn task: String) {
+        text = task; outgoing = CheckIn.isShareable(task: task) ? OutgoingText(task, isCheckIn: true) : nil
+    }
+
+    /// „Dazu nachfragen“ an einer Karte: ihr Text und ihre Frage, beides steht vorher sichtbar da.
+    public init(about card: AssistantCard) {
+        text = "\(card.question)\n\nZur Karte „\(card.title)“: \(card.text)"
+        // Gespeicherte Karten können aus einer Fassung mit kürzerer Wortliste stammen.
+        outgoing = PrivateWords.hide(text: text) || PrivateWords.hide(memory: text) ? nil : OutgoingText(text)
+    }
 
     /// Feste Frage der App, ohne Namen und Werte aus eigenen Einträgen.
     public init(fixed text: String) { self.text = text; outgoing = OutgoingText(text) }

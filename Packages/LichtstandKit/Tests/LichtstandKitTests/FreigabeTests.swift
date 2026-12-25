@@ -351,6 +351,9 @@ import Testing
                 }
             case .meal: // Kennt keine eigenen Daten, nur Beschreibung und Foto.
                 #expect(ServerCall.meal("Brot", photo: nil)?.content == ["kind": "meal", "contract": .number(Double(ActionCatalog.contract)), "messages": [["role": "user", "content": [["type": "text", "text": "Schätze diese Mahlzeit: Brot"]]]]])
+            case .cards:
+                let old = try #require(CardBrief(clean.read)), new = try #require(CardBrief(marked().read))
+                #expect(ServerCall.cards(old) == ServerCall.cards(new) && ServerCall.cards(new).consent == .claude, "Geschützte Werte ändern die Anfrage für die Karten")
             case .account: #expect(ServerCall.account.content == nil && ServerCall.account.path == "/functions/v1/account")
             case .deleteAccount: #expect(ServerCall.deleteAccount.content == nil && ServerCall.deleteAccount.method == "DELETE")
             case .signUp: #expect(ServerCall.signUp(try #require(InviteCode("ABCDEFGH23"))).content == ["data": ["invite": "ABCDEFGH23"]])

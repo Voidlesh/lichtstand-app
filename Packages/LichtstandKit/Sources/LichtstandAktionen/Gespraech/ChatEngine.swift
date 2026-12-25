@@ -209,7 +209,7 @@ public final class ChatEngine {
                 rounds += 1
                 reply.state = .thinking; onChange(reply)
                 let before = reply.parts
-                let results = await tools.run(answer.calls, asksFirst: log.asksFirst) { soFar in
+                let results = await tools.run(answer.calls, asksFirst: log.asksFirst, onlyReads: log.onlyReads) { soFar in
                     var copy = log
                     copy.take(answer, results: soFar.map(\.reply), remembered: soFar.flatMap(\.memories))
                     interim = copy
