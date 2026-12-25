@@ -484,7 +484,7 @@ private extension CoachGespraech.Message {
 
 extension Fotoanhang {
     /// Was mit „Senden“ oder einem Vorschlag hinausgeht: nur Getipptes, der Vorschlag und das Foto. `nil`, wenn nichts davon da ist.
-    static func question(_ suggestion: PhotoQuestion?, typed: String, over old: CoachQuestion?, _ attached: Fotoanhang?, describesMeal: Bool) -> CoachQuestion? {
+    static func question(_ suggestion: PhotoQuestion?, typed: String, over old: CoachQuestion?, _ attached: Fotoanhang?, describesMeal: Bool = false) -> CoachQuestion? {
         // Ohne Netz liegt die Frage zum Foto wieder im Feld. Ein anderer Vorschlag ersetzt ihren Satz dann.
         let own = suggestion == nil ? typed : PhotoQuestion.own(typed)
         let text = [suggestion?.text ?? "", own].filter { !$0.isEmpty }.joined(separator: " ")
