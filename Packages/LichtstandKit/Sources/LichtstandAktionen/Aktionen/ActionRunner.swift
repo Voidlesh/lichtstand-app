@@ -185,22 +185,18 @@ public final class ActionRunner {
         await inOrder { [self] in
             guard host.isFullyLoaded else { return .later }
             let source = ChangeRecord.Source.connection(id: incoming.connection, name: name), target = Inbox.target(of: incoming, in: host.changes)
-            // Während des Ausführens steht die Zeile schon im Verlauf, sie zählt dann nicht als „schon da“.
-            func decide(isRunning: Bool = false) -> Inbox.Decision {
-                Inbox.decide(incoming, rights: host.rights(of: incoming.connection), log: isRunning ? host.changes.filter { $0.id != incoming.id } : host.changes, in: host.editContext(for: incoming.id, from: source))
-            }
-            var decision = decide()
+            var decision = decide(incoming, source)
             if decision == .execute {
                 var record = ChangeRecord(id: incoming.id, date: host.clock, source: source, actionID: incoming.actionID, summary: "", state: .running,
                                           arguments: Inbox.arguments(of: incoming, host.editContext(for: incoming.id, from: source)), target: target?.id)
                 record.outside = .init()
-                switch await execute(record, isConfirmed: false, mayRun: { decide(isRunning: true) == .execute }) {
+                switch await execute(record, isConfirmed: false, mayRun: { self.decide(incoming, source, isRunning: true) == .execute }) {
                 case .done(let done): return .logged(done)
                 // Eine Rücknahme scheitert auch, wenn Apple Health nicht löschen lässt. Das ändert sich nicht von selbst.
                 case .failed(_, .notSaved): return target == nil ? .later : .closed(ChangeReport(.rejected, .internal))
                 case .failed(_, .notAllowed): return .closed(ChangeReport(.rejected, .notAllowed))
                 case .failed, .waiting, .changedSince:
-                    decision = decide()
+                    decision = decide(incoming, source)
                     // Es ändert sich gerade zu viel. Dann soll der Nutzer entscheiden.
                     if decision == .execute { decision = .ask(isConflict: true) }
                 }
@@ -219,6 +215,11 @@ public final class ActionRunner {
             case .ask(let isConflict): return await park(incoming, source, target, isConflict: isConflict)
             }
         }
+    }
+
+    /// `isRunning`: Beim Ausführen steht die Zeile schon im Verlauf, sie zählt dann nicht als „schon da“.
+    private func decide(_ incoming: IncomingChange, _ source: ChangeRecord.Source, isRunning: Bool = false) -> Inbox.Decision {
+        Inbox.decide(incoming, rights: host.rights(of: incoming.connection), log: isRunning ? host.changes.filter { $0.id != incoming.id } : host.changes, in: host.editContext(for: incoming.id, from: source))
     }
 
     /// Legt eine Änderung von außen als Karte ab. Ausführen kann sie danach nur noch `accept`.
@@ -257,7 +258,8 @@ public final class ActionRunner {
         await inOrder { [self] in
             guard host.isFullyLoaded, host.changes.contains(where: { $0.outside != nil && $0.state == .waiting }) else { return }
             let now = host.clock
-            host.updateChanges { $0.tidy(now: now) }
+            // Nur schreiben, wenn sich etwas ändert: Jedes Schreiben löst den nächsten Abgleich aus.
+            if host.changes.contains(where: { $0.state == .waiting && $0.isOlder(than: ChangeRecord.waitingDays, at: now) }) { host.updateChanges { $0.tidy(now: now) } }
             for record in host.changes where record.state == .waiting && record.outside != nil && !isPermitted(record) { close(record.id, as: .declined, .notAllowed) }
         }
     }
@@ -308,7 +310,7 @@ public final class ActionRunner {
 
     /// `changedSince`: Es bräuchte eine Zustimmung, und es gibt keine. Dann ist nichts geschehen.
     /// `mayRun`: Darf es trotz `needsConfirmation` ohne Rückfrage laufen? Wird mit jedem neuen Stand neu gefragt.
-    private func execute(_ asked: ChangeRecord, skipping: Set<Int> = [], meals: [MealEntry]? = nil, isConfirmed: Bool, mayRun: (() -> Bool)? = nil) async -> Answer {
+    private func execute(_ asked: ChangeRecord, skipping: Set<Int> = [], meals: [MealEntry]? = nil, isConfirmed: Bool, mayRun: (@MainActor () -> Bool)? = nil) async -> Answer {
         var record = asked
         let earlier = change(asked.id)
         // Während des Sicherns kann der Nutzer weiter ändern. Dann gilt der neue Stand, also noch einmal rechnen.
