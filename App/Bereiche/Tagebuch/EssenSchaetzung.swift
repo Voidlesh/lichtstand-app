@@ -428,6 +428,8 @@ struct EssenSchaetzungView: View {
     private var review: some View {
         Form {
             hintSection
+            // Am alten Tag gleich oben: Der Satz unten steht oft außer Sicht.
+            if day != model.day { Section { TagebuchTagHinweis(day: day).frame(maxWidth: .infinity) }.listRowBackground(Color.clear) }
             if !isSaving, let notice = changed ?? alreadyEaten {
                 Section { Label { Text(notice).foregroundStyle(Theme.text) } icon: { Image(systemName: "info.circle").foregroundStyle(Theme.attention) } }.listRowBackground(Theme.card)
             }
