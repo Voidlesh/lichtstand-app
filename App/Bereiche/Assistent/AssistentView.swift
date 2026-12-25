@@ -327,7 +327,7 @@ struct AssistentView: View {
                             if isLast, talk.failure == nil, !message.isEmergency, !message.suggestions.isEmpty {
                                 AssistentFragen(questions: message.suggestions) { talks.ask($0, model) }.padding(.horizontal, -Theme.Space.l)
                             }
-                            if isLast, message.isHeld { heldWays }
+                            if isLast, message.isHeld, talk.entry.isEmpty { heldWays }
                             // Innerhalb der gefüllten Höhe, sonst läge die Karte unter dem sichtbaren Bereich.
                             if isLast, message.role == .coach { failureCard }
                         }
@@ -401,14 +401,13 @@ struct AssistentView: View {
         }
     }
 
-    /// Die Beschreibung klang nach einem Laborwert. Text und Foto sind noch da.
+    /// Die Beschreibung klang nach einem Laborwert. Text und Foto sind noch da. Nur bei leerem Feld: Sobald dort etwas steht, geht nur das hinaus,
+    /// mit „Senden“ und neu geprüft.
     private var heldWays: some View {
         VStack(spacing: Theme.Space.m) {
             Button("Trotzdem schätzen") { talks.askAnyway(model) }.buttonStyle(.main)
-            if talk.entry.isEmpty {
-                Button { if let held = talk.held { talk.entry.put(held); isTyping = true } } label: { Text("Beschreibung ändern").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }
-                    .buttonStyle(TextButtonStyle()).padding(.vertical, -Theme.Space.xs)
-            }
+            Button { if let held = talk.held { talk.entry.put(held); isTyping = true } } label: { Text("Beschreibung ändern").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }
+                .buttonStyle(TextButtonStyle()).padding(.vertical, -Theme.Space.xs)
         }
     }
 

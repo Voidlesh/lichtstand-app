@@ -231,22 +231,48 @@ final class KIEssenTests: XCTestCase {
         XCTAssertTrue(user.element("Geht es dir nicht gut?").exists, "Mit „Beschreiben“ verschwindet der Notrufhinweis"); user.photograph("foto-hinweis-bleibt", in: self)
     }
 
-    /// Klingt die Beschreibung nach einem Laborwert, sagt die App es. Text und Foto bleiben, und „Trotzdem schätzen“ schickt beides.
+    /// Klingt die Beschreibung nach einem Laborwert, sagt die App es. „Trotzdem schätzen“ schickt Text und Foto.
     func testTrotzdemSchaetzen() {
         for (name, options) in [("", [String]()), ("riesig-", Self.largest)] {
-            let user = open("fotoUnklar", more: ["-foto-probe", "teller"] + options)
-            attach(user); let before = requests(user)
-            user.type("Quark, Cholesterin 240", into: field(user)); user.tap("Essen schätzen"); user.expect("klingt nach einem Laborwert", timeout: 15); user.settle()
-            user.photograph(name + "laborwort-gespraech", in: self); seeCall(user, name + "Laborwort"); XCTAssertEqual(requests(user), before, "Ein Laborwert ging hinaus")
-            if name.isEmpty {
-                user.tap("Beschreibung ändern"); user.settle(); XCTAssertTrue(typed(user).contains("Cholesterin 240"), "Der Text ist weg"); user.expect("Foto angehängt")
-                XCTAssertEqual(requests(user), before, "„Beschreibung ändern“ schickt etwas hinaus")
-            }
+            let user = holdLabWord(options), before = requests(user)
+            user.photograph(name + "laborwort-gespraech", in: self); seeCall(user, name + "Laborwort"); XCTAssertFalse(sent(user).contains("Cholesterin"), "Ein Laborwert ging hinaus")
             let anyway = user.app.buttons["Trotzdem schätzen"].firstMatch
             XCTAssertTrue(user.scroll(to: anyway), "„Trotzdem schätzen“ ist nicht zu erreichen"); anyway.tap()
-            XCTAssertTrue(anyway.waitForNonExistence(timeout: 15), "„Trotzdem schätzen“ wirkt nicht"); user.settle()
+            XCTAssertTrue(anyway.waitForNonExistence(timeout: 15), "„Trotzdem schätzen“ wirkt nicht"); user.settle(); XCTAssertNotEqual(requests(user), before)
             XCTAssertTrue(sent(user).contains("Cholesterin 240"), "Der Text fehlt in der Anfrage"); XCTAssertEqual(pictures(user).count, 1, "Das Foto fehlt in der Anfrage")
         }
+    }
+
+    /// Nach „Beschreibung ändern“ zählt nur das Feld: Ein gelöschter Wert und ein entferntes Foto gehen nicht mehr hinaus.
+    func testLaborwortGeaendert() {
+        // Der Wert ist gelöscht, das Foto bleibt.
+        var user = holdLabWord()
+        change(user); field(user).typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: ", Cholesterin 240".count)); user.settle()
+        XCTAssertTrue(typed(user).hasSuffix("Quark"), "Im Feld steht: \(typed(user))"); user.photograph("laborwort-geaendert", in: self)
+        user.tap("Senden"); XCTAssertTrue(comes { self.sent(user).contains("Quark") }, "Der geänderte Text ging nicht hinaus")
+        XCTAssertFalse(sent(user).contains("Cholesterin"), "Der gelöschte Wert ging hinaus"); XCTAssertEqual(pictures(user).count, 1, "Das Foto fehlt in der Anfrage")
+
+        // Das Foto ist entfernt, der Wert bleibt: Beides bleibt hier, und „Trotzdem schätzen“ schickt nur den Text.
+        user = holdLabWord()
+        change(user); user.tap("Foto entfernen"); user.settle(); let before = requests(user)
+        user.tap("Senden"); user.expect("Trotzdem schätzen", timeout: 15); user.settle(); XCTAssertEqual(requests(user), before, "Der Wert ging ungefragt hinaus")
+        user.tap("Trotzdem schätzen"); XCTAssertTrue(comes { self.sent(user).contains("Cholesterin 240") }, "Der Text fehlt in der Anfrage")
+        XCTAssertTrue(pictures(user).isEmpty, "Das entfernte Foto ging hinaus")
+    }
+
+    private func holdLabWord(_ options: [String] = []) -> Bediener {
+        let user = open("fotoUnklar", more: ["-foto-probe", "teller"] + options)
+        attach(user); user.type("Quark, Cholesterin 240", into: field(user)); user.tap("Essen schätzen"); user.expect("klingt nach einem Laborwert", timeout: 15); user.settle()
+        return user
+    }
+    private func change(_ user: Bediener) {
+        user.tap("Beschreibung ändern"); user.settle(); XCTAssertTrue(typed(user).contains("Cholesterin 240"), "Der Text ist weg"); user.expect("Foto angehängt")
+        for title in ["Trotzdem schätzen", "Beschreibung ändern"] { XCTAssertFalse(user.app.buttons[title].exists, "„\(title)“ steht noch da, obwohl im Feld etwas wartet") }
+    }
+    private func comes(within timeout: TimeInterval = 20, _ condition: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end { if condition() { return true }; Thread.sleep(forTimeInterval: 0.5) }
+        return condition()
     }
 
     /// Ein eigener Wert zu Blutdruck bleibt auf dem iPhone, der feste Assistent antwortet zum Thema.

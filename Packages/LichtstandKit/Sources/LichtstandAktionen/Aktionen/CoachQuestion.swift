@@ -96,6 +96,8 @@ public struct CoachQuestion: Sendable, Equatable {
     private static func sent(foreign text: String, _ photo: OutgoingPhoto? = nil) -> OutgoingText {
         OutgoingText(text.hasPrefix(MemoryImport.heading) ? MemoryImport.request + text.dropFirst(MemoryImport.heading.count) : text, isForeign: true, photo: photo)
     }
+    /// Text aus einer anderen KI, wie ihn `MemoryImport` vorbereitet hat.
+    public var isImport: Bool { hasForeignText && text.hasPrefix(MemoryImport.heading) }
     public var isForeign: Bool { outgoing?.isForeign ?? false }
 
     /// Feste Frage der App, ohne Namen und Werte aus eigenen Einträgen.

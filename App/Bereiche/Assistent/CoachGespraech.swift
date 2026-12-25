@@ -260,7 +260,7 @@ final class CoachGespraech {
                 messages.append(Message(role: .coach, text: RegelCoach.held(coach), note: note, calls: HelpLine.offered(note: note, ownAnswer: nil), isOwn: true, isHeld: true))
                 return
             }
-            answerFirst(priority, to: question, note: note, reason: coach == .rules ? nil : Self.measured, model)
+            answerFirst(priority, to: question, note: note, reason: coach == .rules ? nil : question.hasPhoto ? Self.measured + " Auch dein Foto ging nicht hinaus." : Self.measured, model)
         } coach: { note in
             guard coach != .rules, let outgoing = question.outgoing else {
                 answerHere(question, note: note, reason: coach == .rules ? nil : Self.unshared, model)
@@ -283,8 +283,6 @@ final class CoachGespraech {
         guard let question = held?.cleared(), let index = messages.lastIndex(where: { $0.role == .user }) else { return }
         messages.removeSubrange((index + 1)...)
         messages[index].question = question
-        // Nach „Beschreibung ändern“ steht sie auch im Feld. Dort bliebe sie sonst nach dem Senden liegen.
-        if entry.text == question.text { entry = Eingabe() }
         deliver(question, model)
         save(model)
     }
@@ -312,7 +310,9 @@ final class CoachGespraech {
             let answer = RegelCoach.answer(asked, model: model, settled)
             // Die Ausweichantwort nennt beide Nummern schon selbst.
             message.note = answer.text.contains("0800 111 0 111") ? nil : note
-            message.text = PhotoQuestion.unseen(QuestionTopic.shown(answer.text, note: note, fromModel: false), to: question); message.suggestions = answer.suggestions
+            message.text = QuestionTopic.shown(answer.text, note: note, fromModel: false); message.suggestions = answer.suggestions
+            // Mit einem Wert zu Blutzucker oder Blutdruck blieb auch das Foto hier, obwohl Claude es sehen könnte. Das sagt dann `reason`.
+            if known == nil { message.text = PhotoQuestion.unseen(message.text, to: question) }
             message.calls = HelpLine.offered(note: message.note, ownAnswer: answer.text); message.state = .done
         }
         if let settled = model.settledNow { fill(&reply, settled); messages.append(reply); return }

@@ -496,8 +496,29 @@ import Testing
             #expect(QuestionTopic.priority(text, calendarOn: false) == .report, "\(text)")
         }
         for text in ["Wie viel Eisen brauche ich?", "Wie viel Eisen steckt in 100 g Linsen?", "Reicht 1 Magnesium am Tag?", "Wie viel Zink steckt in 2 Eiern?", "Ich bin 45 Jahre alt, wie viel Eisen brauche ich?", "Na, wie war mein Schlaf in den letzten 7 Tagen?",
-                     "Soll ich 3 mal die Woche Eisen stemmen?", "Welche Blüten kann ich essen?", "Sind 400 mg Magnesium zu viel?"] {
+                     "Soll ich 3 mal die Woche Eisen stemmen?", "Welche Blüten kann ich essen?", "Sind 400 mg Magnesium zu viel?",
+                     "Mein HRV ist 45, hilft Magnesium?", "Mein Ruhepuls ist 58, hilft Magnesium?", "Ich habe 7,5 h geschlafen, lag das am Magnesium?", "Mein Stress ist heute 60, ist das Kortisol?", "Ich bin 30, wie viel Eisen brauche ich?",
+                     "Nenne mir 5 gute Quellen für Magnesium", "Habe ich 2025 besser geschlafen, seit ich Magnesium nehme?", "Eisen stemmen 5x5, gut für Anfänger?"] {
             #expect(QuestionTopic.priority(text, calendarOn: false) == nil, "\(text)")
+        }
+    }
+
+    /// Aus dem Text einer anderen KI fehlt nur der Satz mit dem Wert, nicht der ganze Text. Was die Seite zeigt, geht dann auch hinaus.
+    @Test func laborwerteImFremdenText() throws {
+        func isOut(_ question: CoachQuestion) -> Bool {
+            var isOut = false
+            QuestionTopic.route(question.text, meal: question.meal, isImport: question.isImport, calendarOn: true) { _, _ in } coach: { _ in isOut = true }
+            return isOut
+        }
+        let harmless = "Du bist 45 und nimmst Magnesium.\nDu isst gern Lebensmittel mit Eisen.\nDein Stress ist niedrig.\nDu läufst 40 km in der Woche."
+        let kept = MemoryImport(harmless), whole = try #require(kept.question)
+        #expect(kept.kept == harmless && kept.hidden == 0 && isOut(whole))
+        for value in ["Dein Eisen ist 12.", "Insulin 12.", "Testosteron 3,2.", "Gemessen hast du 150 zu 95."] {
+            let text = MemoryImport("Du läufst gern.\n\n\(value)\n\nDu magst Suppe."), question = try #require(text.question)
+            #expect(text.kept == "Du läufst gern.\nDu magst Suppe." && text.hidden == 1 && isOut(question), "\(value): \(text.kept)")
+            // Im Feld ergänzt, bleibt er hier.
+            let changed = CoachQuestion(typed: question.text + "\n" + value, over: question)
+            #expect(changed.isImport && !isOut(changed), "\(value)")
         }
     }
 
@@ -539,7 +560,7 @@ import Testing
                      "Ich habe gerade gemessen. Es waren 240. Ist das hoch für den Blutzucker?", "Mein Blutzucker war heute hoch. Nämlich 240. Was soll ich essen?", "Mein Blutzucker ist 240 Was tun", "Blutzucker\n240", "Blutzucker um 8:30 Uhr 240",
                      "Haferflocken 50 g, danach Blutzucker 180", "2 Brötchen mit Käse, mein Blutzucker war dann 9,4"]
         let pressure = ["Mein Blutdruck ist 130/85", "Blutdruck 130 zu 85", "Blutdruck 130", "130/85 Blutdruck", "Systolisch 130", "diastolisch liegt bei 85", "Mein Blutdruk ist 130/85", "Blutruck 130/85", "Mein Blutdruck war gestern hoch. 150 zu 95.",
-                        "130/85, ist der Blutdruck ok?", "Blutdruck 130/85 Puls 70", "Salzbrezel, Blutdruck danach 150/95", "Blutdruck 130 mmHg"]
+                        "130/85, ist der Blutdruck ok?", "Blutdruck 130/85 Puls 70", "Salzbrezel, Blutdruck danach 150/95", "Blutdruck 130 mmHg", "130/85", "RR 130/85", "Bluthochdruck 160/100", "Hypertonie, 160 zu 100", "Mein Blutdruckmessgerät sagt 150 zu 95", "Trotz Blutdrucktabletten 160/100", "Gerade 150 zu 95, was tun?"]
         for isMeal in [false, true] {
             for text in sugar { #expect(reading(text, isMeal: isMeal) == [.bloodGlucose], "\(text)") }
             for text in pressure { #expect(reading(text, isMeal: isMeal) == [.bloodPressure], "\(text)") }
@@ -547,9 +568,9 @@ import Testing
         }
         let goes = ["Wie senke ich meinen Blutdruck?", "Was ist ein normaler Blutzucker?", "Welches Obst hat wenig Glukose?", "Wie ist mein Blutdruck?", "Wie war mein Blutdruck in den letzten 30 Tagen?", "Wie war mein Blutzucker um 8:30 Uhr?",
                     "Welcher Blutdruck ist mit 45 Jahren normal?", "Hilft Omega 3 gegen hohen Blutdruck?", "Senken 30 Minuten Laufen den Blutdruck?", "3 Tipps gegen hohen Blutdruck", "Sind 2 Kaffee schlecht für den Blutdruck?", "Wie steigt der Blutzucker nach 2 Brötchen?",
-                    "Wie oft soll ich den Blutdruck messen, 2 mal am Tag?", "Was essen bei Typ 2 Diabetes für den Blutzucker?", "Ist ein Blutdruckmessgerät für 50 Euro gut?", "Wie viel Zucker hat 1 Apfel?", "Mein Puls ist 180", "Bankdrücken 80 kg"]
+                    "Wie oft soll ich den Blutdruck messen, 2 mal am Tag?", "Was essen bei Typ 2 Diabetes für den Blutzucker?", "Ist ein Blutdruckmessgerät für 50 Euro gut?", "Wie viel Zucker hat 1 Apfel?", "Mein Puls ist 180", "Bankdrücken 80 kg", "Ich habe 7,5 h geschlafen, beeinflusst das den Blutdruck?", "Reichen 120/80 g Protein und Fett?", "Bankdrücken 100/80 kg", "Laufe ich 100 zu 80 Wdh.?", "Ich trainiere 5/3/1"]
         for text in goes { #expect(reading(text, isMeal: false) == nil, "\(text)") }
-        let meals = ["Glukosesirup 20 g", "10 g Traubenzucker", "Tee mit 2 TL Zucker", "Haferflocken 50 g, gut für den Blutzucker", "2 Brötchen wegen Blutzucker", "Glukose 10 g und 1 Banane", "Blutorange 150 g", "Druckwurst 80 g"]
+        let meals = ["Glukosesirup 20 g", "10 g Traubenzucker", "Tee mit 2 TL Zucker", "Haferflocken 50 g, gut für den Blutzucker", "2 Brötchen wegen Blutzucker", "Glukose 10 g und 1 Banane", "Bowl mit 120/80 g Reis und Linsen", "Skyr und Beeren 150/100 g", "Blutorange 150 g", "Druckwurst 80 g"]
         for text in meals + BasicFoods.all.map(\.name) { #expect(QuestionTopic.mealPriority(text, calendarOn: true) == nil, "\(text)") }
         for text in sugar + pressure { if case .reading = QuestionTopic.mealPriority(text, calendarOn: false) {} else { Issue.record("Schätzseite: \(text)") } }
 

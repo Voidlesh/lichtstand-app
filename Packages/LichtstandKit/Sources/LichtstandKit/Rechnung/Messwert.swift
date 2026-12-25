@@ -27,7 +27,29 @@ extension QuestionTopic {
         let found = MeasuredText(text), named = found.words.indices.map { reading(found.words, at: $0) }
         var topics: [QuestionTopic] = []
         for topic in named.compactMap({ $0 }) where !topics.contains(topic) { topics.append(topic) }
-        return !topics.isEmpty && found.hasValue(named.map { $0 != nil }, countsMilligrams: true) ? topics : []
+        if topics.isEmpty || !found.hasValue(named.map { $0 != nil }, isReading: true) { topics = [] }
+        // „RR 130/85“ und „150 zu 95“ sind auch ohne ein Wort davor ein Blutdruck.
+        if !topics.contains(.bloodPressure), PrivateWords.hasPressure(text) { topics.append(.bloodPressure) }
+        return topics
+    }
+
+    /// Text aus einer anderen KI, Satz für Satz: So lässt `MemoryImport` weg, was hierbleibt, und so prüft `priority` den Rest. Als Ganzes geprüft
+    /// hielte ein Wort aus einem Satz mit einer Zahl aus einem anderen den ganzen Text an.
+    public static func staysHere(imported text: String) -> Bool { sentences(text).contains { mentionsBloodReport($0) || !readings(in: $0).isEmpty } }
+
+    public static func sentences(_ text: String) -> [String] {
+        var result: [String] = []
+        for line in text.split(whereSeparator: \.isNewline) {
+            var current = ""
+            for word in line.split(separator: " ") {
+                current += (current.isEmpty ? "" : " ") + word
+                // „am 3. März“ ist kein Satzende.
+                let isOrdinal = word.last == "." && word.count > 1 && word.dropLast().allSatisfy(\.isNumber)
+                if let end = word.last, ".!?;".contains(end), !isOrdinal { result.append(current); current = "" }
+            }
+            if !current.isEmpty { result.append(current) }
+        }
+        return result
     }
 
     /// Blutzucker oder Blutdruck, auch mit einem falschen Buchstaben. „Blutdruckmessgerät“ und „Glukosesirup“ sind keine Messwerte.
@@ -61,7 +83,7 @@ struct MeasuredText {
 
     init(_ text: String) {
         var plain = text
-        for (pattern, new) in [("(?<=[0-9])[.,](?=[0-9])", ""), ("(?<![0-9])[0-2]?[0-9]:[0-5][0-9](?![0-9])( Uhr)?", " "), ("(\\p{L}{2})([0-9])", "$1 $2"), ("([0-9])(\\p{L})", "$1 $2"),
+        for (pattern, new) in [("(?<=[0-9])[.,](?=[0-9])", ""), ("(?<![0-9])[0-2]?[0-9]:[0-5][0-9](?![0-9])( Uhr)?", " "), ("(?<=[0-9])x(?=[0-9])", " x "), ("(\\p{L}{2})([0-9])", "$1 $2"), ("([0-9])(\\p{L})", "$1 $2"),
                                ("%", " prozent "), ("[.,;!?()\n]", " \(Self.gap) ")] {
             plain = plain.replacingOccurrences(of: pattern, with: new, options: .regularExpression)
         }
@@ -87,14 +109,16 @@ struct MeasuredText {
     }
 
     /// Ob außerhalb der Namen eine Zahl steht, die ein Messwert sein kann, keine Menge, Zeit oder Anzahl.
-    /// `countsMilligrams`: Hinter dem Namen ist auch „240 mg“ ein Messwert, beim Blutzucker lassen viele das „/dl“ weg.
-    func hasValue(_ named: [Bool], countsMilligrams: Bool = false) -> Bool {
+    /// Bei einem Laborwert zählt eine Zahl davor nur direkt vor dem Namen: „Ich bin 30, wie viel Eisen brauche ich?“ hat keinen.
+    /// `isReading`: Bei Blutzucker und Blutdruck zählt sie überall, und hinter dem Namen ist auch „240 mg“ ein Messwert, viele lassen das „/dl“ weg.
+    func hasValue(_ named: [Bool], isReading: Bool = false) -> Bool {
         words.indices.contains { at in
+            guard isReading || named[..<at].contains(true) || at + 1 < words.count && named[at + 1] else { return false }
             guard !named[at], Int(words[at]) != nil || words[at].contains("hundert") else { return false }
             let last = at > 0 ? words[at - 1] : Self.gap, next = at + 1 < words.count ? words[at + 1] : Self.gap
             if next == "mmol" || next == "mmhg" || next == "mg" && at + 2 < words.count && words[at + 2] == "dl" { return true }
             let clause = (words[..<at].lastIndex(of: Self.gap) ?? -1) + 1
-            if countsMilligrams, next == "mg", named[clause..<at].contains(true) { return true }
+            if isReading, next == "mg", named[clause..<at].contains(true) { return true }
             // Bei „2 Zink-Tabletten“ steht die Einheit hinter dem Namen.
             let unit = words.indices.first { $0 > at && !named[$0] }.map { words[$0] } ?? Self.gap
             if Self.notMeasured.contains(last) && !named[at - 1] || Self.isAmount(next) || Self.isAmount(unit) && at + 1 < words.count && named[at + 1] { return false }
@@ -111,10 +135,10 @@ struct MeasuredText {
     /// Zwischen Name und Wert.
     private static let fillers: Set<String> = ["ist", "war", "liegt", "lag", "betragt", "betrug", "bei", "auf", "von", "jetzt", "heute", "gestern", "aktuell", "derzeit", "zuletzt", "etwa", "ca", "rund", "nur", "noch", "knapp", "uber",
                                                "unter", "gesamt", "gemessen", "wieder", "immer", "schon", "leider"]
-    /// Davor: „die letzten 7“, „Typ 2“, „Omega 3“.
-    private static let notMeasured: Set<String> = ["letzte", "letzten", "letzter", "typ", "omega", "vitamin", "b"]
+    /// Davor: „die letzten 7“, „Typ 2“, „Omega 3“, „5x5“.
+    private static let notMeasured: Set<String> = ["letzte", "letzten", "letzter", "typ", "omega", "vitamin", "b", "x"]
     private static let units: Set<String> = ["g", "mg", "kg", "µg", "μg", "ug", "mcg", "gramm", "milligramm", "mikrogramm", "ie", "iu", "ml", "cl", "l", "liter", "el", "tl", "prozent", "kcal", "x", "mal", "uhr", "glas", "glaser", "becher", "riegel",
-                                             "min", "km", "kilometer", "euro", "januar", "februar", "marz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember"]
+                                             "h", "std", "min", "km", "kilometer", "euro", "januar", "februar", "marz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember"]
     private static let unitStarts = ["scheibe", "tasse", "portion", "packung", "tablette", "brausetablette", "kapsel", "dose", "loffel", "essloffel", "teeloffel", "stuck", "einheit", "beutel", "flasche", "schale",
                                      "tropfen", "tag", "stunde", "minute", "woche", "monat", "jahr", "schritt"]
 }
