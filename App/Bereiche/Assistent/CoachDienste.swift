@@ -14,8 +14,8 @@ struct CoachFehler: LocalizedError, Equatable {
     init(message: String, remedy: Remedy?) { self.init(message: message, remedies: remedy.map { [$0] } ?? []) }
     init(message: String, remedies: [Remedy]) { self.message = message; self.remedies = remedies }
     /// `effects`: was dieselbe Antwort vorher schon eingetragen oder vorgeschlagen hat.
-    init(_ problem: ServerProblem, effects: [ChangeRecord] = []) {
-        message = problem.text(hasEntry: effects.contains { $0.state == .applied }); remedies = problem.remedies(hasEffect: !effects.isEmpty); code = problem.code
+    init(_ problem: ServerProblem, effects: [ChangeRecord] = [], hasPhoto: Bool = false) {
+        message = problem.text(hasEntry: effects.contains { $0.state == .applied }); remedies = problem.remedies(hasEffect: !effects.isEmpty, hasPhoto: hasPhoto); code = problem.code
     }
 
     static let declined = CoachFehler(message: "Das Modell hat diese Frage abgelehnt. Formuliere sie anders.", remedy: nil)

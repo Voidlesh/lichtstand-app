@@ -38,6 +38,7 @@ import Testing
         let second = try #require(app.actions.basket(in: app.chatID)), old = try #require(app.changes.first { $0.id == first.record.id })
         #expect(second.text == "2\u{A0}Lebensmittel · 480\u{A0}kcal" && second.record.id != first.record.id)
         #expect(old.state == .declined && old.note == "Durch neue Mengen ersetzt." && old.arguments == nil && app.changes.count(where: \.isOpen) == 1)
+        #expect(old.isReplaced && ChatReply.outdated([.change(old.id), .text("Prüf es.")], at: 1, changes: app.changes) == .replaced)
         guard case .failed = await app.actions.accept(first.record.id) else { Issue.record("Ersetztes lässt sich eintragen"); return }
         #expect(app.world.own.meals.isEmpty && app.meals.isEmpty)
         guard case .done = await app.actions.accept(second.record.id, meals: second.foods) else { Issue.record("nicht eingetragen"); return }

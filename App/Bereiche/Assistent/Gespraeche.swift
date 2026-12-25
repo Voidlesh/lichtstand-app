@@ -161,7 +161,7 @@ extension CoachGespraech.Message {
     /// Was davon bleibt. Fragekarten und Fehlerkarten gehören nur zum Augenblick.
     var item: Conversation.Item {
         var item = Conversation.Item(id: id, isQuestion: role == .user, text: text)
-        item.staysHere = role == .user && question?.outgoing == nil; item.isForeign = question?.isForeign ?? false
+        item.staysHere = role == .user && question?.outgoing == nil; item.isForeign = question?.isForeign ?? false; item.hasPhoto = question?.hasPhoto ?? false
         item.parts = reply?.parts; item.note = note; item.calls = calls.map(\.rawValue); item.reason = reason; item.change = change
         item.isOwn = isOwn; item.isEmergency = isEmergency
         let hasFailed = if case .failed = reply?.state { true } else { false }

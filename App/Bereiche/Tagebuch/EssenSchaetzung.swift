@@ -261,7 +261,7 @@ struct EssenSchaetzungView: View {
                 case .retry: Button("Nochmal versuchen") { start() }.disabled(trimmed.isEmpty && photo == nil).formularZeile()
                 case .signIn: Button("Code eingeben") { sheet = .setup }.formularZeile()
                 case .settings: Button("Assistent einstellen") { showSettings = true }.formularZeile()
-                case .newChat, .withoutClaude: EmptyView()
+                case .newChat, .withoutClaude, .describe, .byHand: EmptyView()      // „Von Hand eintragen“ steht immer darunter, das Textfeld auch
                 }
             }
             if !isPaused { Button("Von Hand eintragen", action: addByHand).formularZeile() }

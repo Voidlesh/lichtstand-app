@@ -64,7 +64,7 @@ public extension ChangeRecord {
 
 public extension ChatReply {
     /// Warum ein Text nicht mehr zu dem passt, was davor steht.
-    enum Outdated: Sendable { case undone, undoneByAssistant, decided }
+    enum Outdated: Sendable { case undone, undoneByAssistant, decided, replaced }
 
     /// `index`: Stelle des Textes in der Antwort. Hat das Modell seinen Eintrag schon vor dem Text selbst zurückgenommen, ist der Text auf dem neuesten Stand.
     static func outdated(_ parts: [Part], at index: Int, changes: [ChangeRecord]) -> Outdated? {
@@ -76,7 +76,8 @@ public extension ChatReply {
             guard let undo, undo.isByUser != true else { return .undone }
             if !ids.contains(undo.id) { isByAssistant = true }
         }
-        if before.contains(where: { $0.isProposal && $0.state != .waiting }) { return .decided }
+        if before.contains(where: { $0.isProposal && $0.state != .waiting && !$0.isReplaced }) { return .decided }
+        if before.contains(where: \.isReplaced) { return .replaced }
         return isByAssistant ? .undoneByAssistant : nil
     }
 }

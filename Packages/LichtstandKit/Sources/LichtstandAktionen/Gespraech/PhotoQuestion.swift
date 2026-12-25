@@ -1,6 +1,6 @@
 import Foundation
 
-/// Vorschläge unter einem angehängten Foto: kurz auf dem Knopf, ganz in der Frage. Nur harmlose Wörter, siehe `FollowUp`.
+/// Vorschläge unter einem angehängten Foto: kurz auf dem Knopf, ganz in der Frage. Jeder Satz steht auch in `QuestionTopic.harmlessPhrases`.
 public enum PhotoQuestion: String, Sendable, CaseIterable {
     case meal = "Essen schätzen", menu = "Von der Karte wählen", fridge = "Daraus kochen", plan = "Trainingsplan übernehmen"
 

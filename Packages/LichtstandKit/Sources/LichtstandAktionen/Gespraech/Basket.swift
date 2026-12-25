@@ -3,7 +3,8 @@ import LichtstandKit
 
 /// Der Korb eines Gesprächs: eine Mahlzeit, die erst mit „Eintragen“ gespeichert wird. Dahinter steht eine wartende Änderung, deshalb
 /// übersteht er auch einen Neustart.
-public struct Basket: Sendable, Equatable {
+public struct Basket: Sendable, Equatable, Identifiable {
+    public var id: UUID { record.id }
     public let record: ChangeRecord, foods: [MealEntry]
     /// `nil`, wenn sich nichts mehr daraus lesen lässt.
     init?(_ record: ChangeRecord, _ edits: [Edit]) {
@@ -44,6 +45,11 @@ public struct ChatPlace: Sendable {
         }
         return nil
     }
+}
+
+public extension ChangeRecord {
+    /// Lag im Korb, bis neue Mengen kamen. Entschieden hat das nicht die Person.
+    var isReplaced: Bool { chat != nil && state == .declined && note != nil }
 }
 
 extension ChangeRecord {

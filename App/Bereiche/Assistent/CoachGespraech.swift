@@ -117,6 +117,15 @@ final class CoachGespraech {
         save(model)
     }
 
+    /// Fotos, die schon in diesem Gespräch stecken.
+    var photos: Int { messages.count { $0.question?.hasPhoto == true } }
+
+    /// Aus dem Foto ist nichts geworden, was man eintragen könnte. Bei Karte, Vorrat und Plan war das auch nicht gefragt.
+    func needsWayOut(_ changes: [ChangeRecord]) -> Bool {
+        guard let last = messages.last, let reply = last.reply, reply.state == .done, let asked = messages.last(where: { $0.role == .user })?.question, asked.hasPhoto else { return false }
+        return ![PhotoQuestion.menu, .fridge, .plan].contains { asked.text.hasPrefix($0.text) } && reply.effects(in: changes).isEmpty
+    }
+
     /// Anschlussfragen zur letzten Antwort von Claude.
     func followUps(_ changes: [ChangeRecord]) -> [String] {
         guard let last = messages.last, !last.isEmergency, let reply = last.reply else { return [] }
@@ -161,7 +170,12 @@ final class CoachGespraech {
             let isEntry = last.isOwn && DrinkSentence.arguments(asked.text) != nil
             guard last.state == .stopped, !isEntry, isMidway(asked) || (last.reply?.effects(in: model.data.changes) ?? []).isEmpty else { return }
         }
-        failure = CoachFehler(message: "Diese Antwort wurde nicht fertig.", remedies: head?.provider == .claude ? [.retry, .withoutClaude] : [.retry])
+        // Ohne das Bild wäre es eine andere Frage.
+        if asked.question?.hasPhoto == true, !isMidway(asked) {
+            failure = CoachFehler(message: "Diese Antwort wurde nicht fertig, und das Foto ist nicht mehr da. Häng es noch einmal an.", remedies: [.describe, .byHand])
+            return
+        }
+        failure = CoachFehler(message: "Diese Antwort wurde nicht fertig.", remedies: head?.provider == .claude ? asked.question?.hasPhoto == true ? [.retry, .byHand] : [.retry, .withoutClaude] : [.retry])
     }
 
     /// Claude hat für diese Frage schon etwas gelesen oder eingetragen und weiß es noch.
@@ -292,7 +306,7 @@ final class CoachGespraech {
         let effects = reply.effects(in: model.data.changes)
         guard case .failed(let problem, _) = reply.state else { carry = nil; messages[index].state = reply.state == .stopped ? .stopped : .done; return }
         messages[index].state = .done
-        failure = CoachFehler(problem, effects: effects)
+        failure = CoachFehler(problem, effects: effects, hasPhoto: messages[..<index].last { $0.role == .user }?.question?.hasPhoto ?? false)
         // Eine Ablehnung ist selten und kann gerade bei etwas Ernstem kommen, das die App nicht erkennt: Der große Hinweis steht dann immer da, auch wenn er heute schon stand.
         if problem.code == .refused, messages[index].note == nil {
             messages[index].note = QuestionTopic.hint; messages[index].calls = HelpLine.offered(note: QuestionTopic.hint, ownAnswer: nil)
@@ -323,7 +337,7 @@ final class CoachGespraech {
         save(model)
     }
 
-    nonisolated static func stored(_ item: Conversation.Item) -> CoachQuestion { CoachQuestion(stored: item.text, staysHere: item.staysHere, isForeign: item.isForeign) }
+    nonisolated static func stored(_ item: Conversation.Item) -> CoachQuestion { CoachQuestion(stored: item.text, staysHere: item.staysHere, isForeign: item.isForeign, hasPhoto: item.hasPhoto) }
 
     /// Was in ein neues Gespräch mitgeht: die offene Frage, wenn sie noch nichts bewirkt hat, und das Ende der letzten Antwort.
     /// Ist Gemerktes daraus inzwischen gelöscht, bleibt das Ende hier: Es könnte darin stehen.

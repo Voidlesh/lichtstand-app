@@ -23,5 +23,8 @@ public extension QuestionTopic {
     static let harmlessPhrases = [
         "wie hoch ist", "schlafen gehen", "laufen gehen", "genug getrunken", "genug Eiweiß gegessen", "genug Eisen", "was brauche ich", "Eisen brauche ich",
         "meine Belastung", "Schritte bin ich gegangen",
+        // Vorschläge unter einem Foto, siehe `PhotoQuestion`.
+        "Schätz dieses Essen und leg es mir zum Prüfen vor", "Was passt von dieser Speisekarte heute zu mir", "Was kann ich aus diesen Zutaten kochen",
+        "Übernimm diesen Trainingsplan. Such die Übungen heraus und sag mir, welche du nicht findest", "Was siehst du auf diesem Foto",
     ]
 }
