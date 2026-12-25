@@ -266,7 +266,10 @@ import Testing
     }
 
     @Test func anfrageWieImVertrag() throws {
-        let example = try JSONValue(data: Data(text("anfrage-karten.json").utf8)), call = ServerCall.cards(try brief())
+        let example = try JSONValue(data: Data(text("anfrage-karten.json").utf8)), shown = example["messages"]?.items?.first?["content"]?.items?.first?["text"]?.text ?? ""
+        // Derselbe Inhalt wie im Beispiel, das kürzer ist als die Beispieldaten: Hülle und Schreibweise müssen genau gleich sein.
+        let sample = try #require(CardBrief(checked: try JSONValue(data: Data(shown.utf8)))), call = ServerCall.cards(sample)
+        #expect(ServerCall.cards(try brief()).content?.fields?.keys.sorted() == example.fields?.keys.sorted())
         #expect(call.content == example && call.path == "/functions/v1/ai" && call.kind == .cards)
         let world = World.shared
         #expect(CardBrief(ReadContext(world.own, Settled(), records: world.records, output: world.output, completed: [], now: world.now, calendar: berlin, isDemo: true)) == nil, "Mit Beispieldaten geht nichts hinaus")
