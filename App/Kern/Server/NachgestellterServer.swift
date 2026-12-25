@@ -18,6 +18,9 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case loeschenOffline, falscherCode, eintragSchema, eintragAbgerissen, keinEssen
         /// Deine eigene KI. `ki`: noch nichts eingerichtet, die KI meldet sich kurz nach dem Code. Ab `kiVerbunden` ist alles eingerichtet.
         case ki, kiComputer, kiZweimal, kiVorher, kiAdresse, kiVerbunden, kiOffline, kiPause, kiAlt, kiAbgelaufen, kiBeendet
+        /// `kiWartet`: Es meldet sich niemand. `kiLeer`: alle Bereiche frei, aber keine KI. `kiFund`: angemeldet, ohne Stand auf dem iPhone. `kiRest`: Eine
+        /// frühere Kopie lässt sich nicht mehr löschen. `kiAblehnung`: Der Server nimmt einen Bereich nicht.
+        case kiWartet, kiCodeZuEnde, kiCodeOffline, kiErlaubenOffline, kiLeer, kiOhneBereich, kiFund, kiRest, kiAblehnung, kiLaedt
         var isOnce: Bool { [.abgerissen, .ueberlastet, .zeitlimit, .offline].contains(self) }
     }
 
@@ -39,7 +42,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         init() {
             guard isSignedIn else { return }
             let seconds: Double = [.abgelaufen, .kiAbgelaufen].contains(fall) ? -60 : 3600
-            let text = #"{"access":"a","refresh":"r","expires":\#(Date().timeIntervalSinceReferenceDate + seconds),"isExpired":false}"#
+            let text = #"{"access":"a","refresh":"r","expires":\#(Date().timeIntervalSinceReferenceDate + seconds),"isExpired":false,"signIn":"test"}"#
             token = try? JSONDecoder().decode(ServerToken.self, from: Data(text.utf8))
         }
         func read() throws -> ServerToken? { lock.withLock { token } }
@@ -109,7 +112,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
 
     private static let areaNames = ["sleep", "recovery", "load", "stress", "vitals", "training", "nutrition", "journal", "body"]
     private static let numbers: JSONValue = .object(Dictionary(uniqueKeysWithValues: areaNames.map { ($0, JSONValue.number(1)) }))
-    private static var isPrepared: Bool { [.kiVerbunden, .kiOffline, .kiPause, .kiAlt, .kiAbgelaufen, .kiBeendet].contains(fall) }
+    private static var isPrepared: Bool { [.kiVerbunden, .kiOffline, .kiPause, .kiAlt, .kiAbgelaufen, .kiBeendet, .kiLeer, .kiOhneBereich, .kiAblehnung, .kiLaedt].contains(fall) }
 
     private static func link(_ number: Int, _ label: String, _ name: String, _ address: String, days: Double, used: Double?, _ areas: [String]) -> JSONValue {
         func ago(_ days: Double) -> JSONValue { .string(Date(timeIntervalSinceNow: -days * 86_400).formatted(.iso8601)) }
@@ -119,27 +122,38 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     private static let claude = "https://claude.ai/api/mcp/auth_callback", chatgpt = "https://chatgpt.com/connector_platform_oauth_redirect", computer = "http://localhost:4711/callback"
 
     /// Verbindungen und Stand des laufenden Verbindens. Nur hinter `lock` benutzen.
-    private static var links: [JSONValue] = isPrepared ? [
+    private static var links: [JSONValue] = (isPrepared || fall == .kiFund) && fall != .kiLeer ? [
         link(1, "Claude", "Claude", claude, days: 40, used: 21, ["sleep", "recovery"]), link(2, "ChatGPT", "ChatGPT", chatgpt, days: 12, used: 1.2, ["training"]),
         link(3, "Claude", "Claude", claude, days: 3, used: 0.1, ["sleep", "recovery", "training"]),
     ] : []
-    private static var questionsAboutPairing = 0, pairingState = "open"
+    private static var questionsAboutPairing = 0, pairingState = "open", hasFailed = false
 
     /// Was das iPhone beim Start schon weiß.
     static var copy: SyncState {
-        guard isPrepared else { return SyncState() }
+        guard isPrepared else { return fall == .kiFund ? SyncState() : state(#""connections":[]"#) }
         let sent = Date(timeIntervalSinceNow: fall == .kiAlt ? -50 * 3600 : -600).timeIntervalSinceReferenceDate
-        let areas = ["sleep", "recovery", "training"].map { name in
+        let areas = (fall == .kiLeer ? areaNames : fall == .kiOhneBereich ? [] : ["sleep", "recovery", "training"]).map { name in
             let phase = fall == .kiBeendet && name == "training" ? "ended" : "on"
             return #""\#(name)":{"phase":"\#(phase)","sharing":1,"sent":"","sentAt":\#(sent)}"#
         }
-        return (try? JSONDecoder().decode(SyncState.self, from: Data(#"{"hasConsent":true,"areas":{\#(areas.joined(separator: ","))}}"#.utf8))) ?? SyncState()
+        return state(#""hasConsent":true,"areas":{\#(areas.joined(separator: ","))}"#)
+    }
+    /// Gehört zur Anmeldung in `Speicher`.
+    private static func state(_ fields: String) -> SyncState { (try? JSONDecoder().decode(SyncState.self, from: Data(#"{"signIn":"test",\#(fields)}"#.utf8))) ?? SyncState() }
+
+    static var removals: Removals? {
+        guard fall == .kiRest else { return nil }
+        let until = Date(timeIntervalSinceNow: 20 * 86_400).timeIntervalSinceReferenceDate
+        return try? JSONDecoder().decode(Removals.self, from: Data(#"{"leftover":{"until":\#(until),"wasPromised":true}}"#.utf8))
     }
 
     private func copy(_ path: String, _ method: String, _ body: JSONValue) async {
         // Einmal den Stand der Liste, danach ist das Netz weg.
         if [.kiOffline, .kiAlt].contains(Self.fall), !(method == "GET" && path.hasSuffix("/connections")) { fail(.notConnectedToInternet); return }
         if Self.fall == .kiPause, method == "PUT" || method == "POST" { await reply(503, ["type": "error", "code": .string(path.contains("/sync") ? "sync_off" : "mcp_off")]); return }
+        if Self.fall == .kiCodeOffline, method == "POST" { fail(.notConnectedToInternet); return }
+        if Self.fall == .kiLaedt, method == "GET" { try? await Task.sleep(for: .seconds(30)) }
+        if Self.fall == .kiErlaubenOffline, path.hasSuffix("/approve"), Self.lock.withLock({ let isFirst = !Self.hasFailed; Self.hasFailed = true; return isFirst }) { fail(.notConnectedToInternet); return }
         let (status, answer) = Self.lock.withLock { Self.answerCopy(path, method, body) }
         await reply(status, answer)
     }
@@ -148,7 +162,11 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         let last = path.split(separator: "/").last.map(String.init) ?? ""
         func refuse(_ status: Int, _ code: String) -> (Int, JSONValue?) { (status, ["type": "error", "code": .string(code)]) }
         switch (method, path) {
-        case ("PUT", _): return (204, nil)
+        case ("PUT", _):
+            // Wie der echte Server: Was nicht zum Vertrag passt, nimmt er nicht.
+            guard fall != .kiAblehnung || last != "training", let area = ShareArea(rawValue: last), let data = body["data"], AreaExport.isValid(data, for: area),
+                  body["schema"]?.int == AreaExport.schema, body["sharing"]?.int == 1, body["as_of"]?.text != nil else { return refuse(400, "invalid_request") }
+            return (204, nil)
         case ("DELETE", "/functions/v1/sync"): links = []; return (204, nil)
         case ("DELETE", _) where path.contains("/connections/"): links.removeAll { $0["id"]?.text == last }; return (204, nil)
         case ("DELETE", _): return (204, nil)
@@ -159,11 +177,12 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             return (204, nil)
         case ("POST", _) where last == "pairings":
             questionsAboutPairing = 0; pairingState = "open"
-            return (200, ["code": "K7QM-4XRT", "expires_at": .string(Date(timeIntervalSinceNow: 600).formatted(.iso8601))])
+            return (200, ["code": "K7QM-4XRT", "expires_at": .string(Date(timeIntervalSinceNow: fall == .kiCodeZuEnde ? 6 : 600).formatted(.iso8601))])
         case ("GET", _) where last == "current":
             questionsAboutPairing += 1
             // Zuerst wartet die Seite, damit der Test den Code sieht.
-            if pairingState == "open", questionsAboutPairing > 4 { pairingState = "claimed" }
+            if fall == .kiCodeZuEnde, questionsAboutPairing > 3 { return (200, ["state": "expired"]) }
+            if pairingState == "open", questionsAboutPairing > 4, fall != .kiWartet { pairingState = "claimed" }
             guard pairingState != "open" else { return (200, ["state": "open"]) }
             let refusals: [Fall: String] = [.kiZweimal: "used_twice", .kiVorher: "started_before", .kiAdresse: "address_not_allowed"]
             if let reason = fall.flatMap({ refusals[$0] }) { return (200, ["state": "denied", "reason": .string(reason)]) }

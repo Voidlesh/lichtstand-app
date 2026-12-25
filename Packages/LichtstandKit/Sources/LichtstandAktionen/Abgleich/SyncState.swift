@@ -1,56 +1,53 @@
 import Foundation
 import LichtstandKit
 
-/// Was dieses iPhone über die Kopie auf dem Server weiß. Bleibt gespeichert, damit eine offene Löschung keinen Neustart verliert.
+/// Was dieses iPhone über die Kopie auf dem Server weiß: Zustimmung, Freigaben und Verbindungen. Gilt nur zusammen mit der Anmeldung,
+/// für die es gegeben wurde. Verlangte Löschungen stehen nicht hier, sondern in `Removals`.
 /// Enthält keine Werte. `Area.sent` ist ein Kennzeichen nur für den Vergleich hier und geht nie hinaus.
 public struct SyncState: Codable, Sendable, Equatable {
     public struct Area: Codable, Sendable, Equatable {
         /// `ended`: Der Server hat die Freigabe beendet. Erst der Nutzer schaltet sie wieder ein.
-        public enum Phase: String, Codable, Sendable { case on, deleting, ended }
+        public enum Phase: String, Codable, Sendable { case on, ended }
         public var phase = Phase.on
         /// Nummer dieser Freigabe vom Server. Sie wird einmal am Anfang geholt und nie still erneuert.
         var sharing: Int?
         var sent: String?, sentAt: Date?
-        /// Inhalt, den der Server als zu groß abgelehnt hat.
-        var refused: String?
+        /// Inhalt, den der Server nicht genommen hat, und warum. Derselbe geht nicht noch einmal hinaus.
+        var refused: String?, refusal: String?
+        public var problem: ServerProblem? { refusal.flatMap(ServerProblem.Code.init(rawValue:)).map { ServerProblem($0) } }
         init() {}
     }
+    /// Die Anmeldung, zu der alles hier gehört. `nil`: noch keiner zugeordnet, dann ist auch nichts erlaubt.
+    var signIn: String?
     /// Zustimmung zur Kopie auf dem Server. Unabhängig von der für den Assistenten mit Claude.
     public internal(set) var hasConsent = false
     public private(set) var areas: [String: Area] = [:]
-    /// „Übertragung beenden und Kopie löschen“ ist verlangt, aber noch nicht bestätigt.
-    public internal(set) var isStopping = false
     /// Letzter bekannter Stand, auch ohne Netz sichtbar. `nil`: noch nie geladen.
     public internal(set) var connections: [AIConnection]?
-    /// Kennungen der Verbindungen, die getrennt werden sollen.
-    public internal(set) var leaving: Set<String> = []
-    /// Programme, deren Zustimmung bei der Anmeldung nach dem Trennen noch zu widerrufen ist.
-    var revocations: Set<String> = []
+    /// Diese Anmeldung gab es schon, bevor es diesen Stand gab, etwa nach dem Löschen und Neuladen der App. Dann liegt dort vielleicht noch
+    /// eine Kopie, von der dieses iPhone nichts mehr weiß.
+    public internal(set) var mayHoldOldCopy = false
 
     public init() {}
-    /// Fehlt etwas, etwa nach einem Update, bleibt der Rest erhalten. Eine offene Löschung darf nie verloren gehen.
+    init(signIn: String, connections: [AIConnection]? = nil, mayHoldOldCopy: Bool = false) { self.signIn = signIn; self.connections = connections; self.mayHoldOldCopy = mayHoldOldCopy }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        signIn = try c.decodeIfPresent(String.self, forKey: .signIn)
         hasConsent = try c.decodeIfPresent(Bool.self, forKey: .hasConsent) ?? false
         areas = try c.decodeIfPresent([String: Area].self, forKey: .areas) ?? [:]
-        isStopping = try c.decodeIfPresent(Bool.self, forKey: .isStopping) ?? false
         connections = try? c.decodeIfPresent([AIConnection].self, forKey: .connections)
-        leaving = try c.decodeIfPresent(Set<String>.self, forKey: .leaving) ?? []
-        revocations = try c.decodeIfPresent(Set<String>.self, forKey: .revocations) ?? []
+        mayHoldOldCopy = try c.decodeIfPresent(Bool.self, forKey: .mayHoldOldCopy) ?? false
     }
 
     public internal(set) subscript(area: ShareArea) -> Area? { get { areas[area.rawValue] } set { areas[area.rawValue] = newValue } }
     /// Freigegeben, in der Reihenfolge der Oberfläche.
     public var shared: [ShareArea] { ShareArea.allCases.filter { self[$0]?.phase == .on } }
-    public var deleting: [ShareArea] { ShareArea.allCases.filter { self[$0]?.phase == .deleting } }
     /// Letzte vom Server bestätigte Übertragung.
-    public var lastSent: Date? { shared.compactMap { self[$0]?.sentAt }.max() }
+    public var lastSent: Date? { ShareArea.allCases.compactMap { self[$0]?.sentAt }.max() }
     /// Bereiche, die freigegeben sind, aber noch nie angekommen.
     public var isWaitingForFirst: Bool { shared.contains { self[$0]?.sentAt == nil } }
-    var hasDeletions: Bool { isStopping || !deleting.isEmpty || !leaving.isEmpty || !revocations.isEmpty }
-    var hasWork: Bool { hasDeletions || (hasConsent && !shared.isEmpty) }
     /// Es liegt etwas auf dem Server oder könnte dort liegen.
-    public var hasCopy: Bool { isStopping || areas.values.contains { $0.phase != .ended } || connections?.isEmpty == false }
+    var hasCopy: Bool { !shared.isEmpty || connections?.isEmpty == false }
 
     /// Kennzeichen des Inhalts ohne den Zeitpunkt der Rechnung.
     static func mark(_ data: JSONValue) -> String {
@@ -102,7 +99,7 @@ public extension ShareArea {
     var caution: String? {
         switch self {
         case .journal: "Enthält auch Einträge wie Schmerzen oder Alkohol. Eigene Einträge nur, wenn du sie einzeln freigibst."
-        case .body: "Daraus lässt sich grob ablesen, wie viel Alkohol und Rauchen ausmachen."
+        case .body: "Daraus lässt sich grob ablesen, ob du rauchst und wie viel Alkohol du trinkst."
         default: nil
         }
     }
@@ -159,7 +156,29 @@ public struct AIService: Codable, Sendable, Equatable {
 public enum SyncText {
     public static let schedule = "Deine KI sieht den Stand der letzten Übertragung. Übertragen wird, wenn Lichtstand offen ist, und ab und zu im Hintergrund. Wann genau, entscheidet iOS."
     public static let neverShared = "Laborwerte, Zyklus, Blutdruck und Blutzucker gibt Lichtstand nie frei."
-    public static let expiry = "Die Werte dort verschwinden, wenn 30 Tage lang nichts übertragen wurde."
+    public static let expiry = "Die Werte dort verschwinden, wenn 30\u{A0}Tage lang nichts übertragen wurde."
+
+    /// So lange behält der Server Werte nach der letzten Übertragung höchstens: 30 Tage, gelöscht wird im Nachtlauf danach.
+    static let keepingTime: TimeInterval = 31 * 86_400
+
+    /// Was nach dem Verlust der Anmeldung gilt. Verbundene Programme hängen auf dem Server nicht an ihr, sie lesen weiter.
+    public static func leftover(_ leftover: Removals.Leftover, calendar: Calendar = .current) -> String {
+        guard let until = leftover.until else {
+            return "Dein Zugang auf dem Server ließ sich nicht mehr löschen: Dieses iPhone ist dort nicht mehr angemeldet. Er verschwindet, wenn er 180\u{A0}Tage nicht benutzt wurde."
+        }
+        return "\(leftover.wasPromised ? "Das Löschen auf dem Server ging nicht mehr" : "Deine frühere Kopie auf dem Server lässt sich von hier nicht mehr löschen"): Dieses iPhone ist dort nicht mehr angemeldet. \(reading(until: until, calendar: calendar))"
+    }
+    /// Vorher, solange die Anmeldung nur abgelaufen ist.
+    public static func expired(_ state: SyncState, now: Date, calendar: Calendar = .current) -> String {
+        "Trennen und Löschen gehen von hier nicht mehr. \(reading(until: (state.lastSent ?? now).addingTimeInterval(keepingTime), calendar: calendar))"
+    }
+    private static func reading(until: Date, calendar: Calendar) -> String {
+        "Eine verbundene KI kann die Werte dort weiter lesen, bis sie verschwinden, spätestens am \(date(until, calendar)). Entferne Lichtstand deshalb auch in deiner KI."
+    }
+    static func date(_ date: Date, _ calendar: Calendar) -> String {
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%02d.%02d.%d", c.day ?? 0, c.month ?? 0, c.year ?? 0)
+    }
 
     public struct Freshness: Equatable, Sendable { public let text: String, hint: String?, isOld: Bool }
 
@@ -173,12 +192,12 @@ public enum SyncText {
 
     /// „heute, 14:38“, „gestern, 09:05“ oder „12.06.2026“.
     public static func moment(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
-        let c = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        let c = calendar.dateComponents([.hour, .minute], from: date)
         let time = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
         switch DayKey(now, calendar: calendar).number - DayKey(date, calendar: calendar).number {
         case ...0: return "heute, \(time)"
         case 1: return "gestern, \(time)"
-        default: return String(format: "%02d.%02d.%d", c.day ?? 0, c.month ?? 0, c.year ?? 0)
+        default: return self.date(date, calendar)
         }
     }
 }

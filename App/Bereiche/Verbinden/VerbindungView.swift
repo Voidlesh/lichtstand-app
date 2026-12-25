@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Eine verbundene KI: seit wann, zuletzt benutzt, was sie lesen darf, trennen.
 struct VerbindungView: View {
-    let engine: SyncEngine, id: String
+    let engine: SyncEngine, id: String, isDemo: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var asksToLeave = false
     @State private var isSaving = false
@@ -25,33 +25,42 @@ struct VerbindungView: View {
         .lichtForm(Theme.sleep).umbruchwache()
         .navigationTitle(connection?.who.title ?? "Verbindung").navigationBarTitleDisplayMode(.inline)
         // Getrennt, hier oder über „Übertragung beenden“.
-        .onChange(of: connection == nil || engine.state.leaving.contains(id), initial: true) { _, isGone in if isGone { dismiss() } }
+        .onChange(of: connection == nil || engine.leaving.contains(id), initial: true) { _, isGone in if isGone { dismiss() } }
     }
 
     private func facts(_ connection: AIConnection) -> some View {
         Section {
             ValueLine("Verbunden seit", SyncText.moment(connection.created, now: Date()))
             ValueLine("Zuletzt benutzt", connection.lastUsed.map { SyncText.moment($0, now: Date()) } ?? "noch nie")
-            ValueLine("Adresse", connection.who.host)
+            ValueLine("Adresse", connection.who.kind == .computer ? "\(connection.who.host), ein Computer" : connection.who.host)
             if let name = connection.who.calledItself { ValueLine("Nennt sich", "„\(name)“") }
         }
         .listRowBackground(Theme.card)
     }
 
+    /// Immer alle Rechte, auch für Bereiche, die hier nicht freigegeben sind: Dort könnte noch eine alte Kopie liegen.
     private func rights(_ connection: AIConnection) -> some View {
-        Section {
-            ForEach(engine.state.shared, id: \.self) { area in
-                Toggle(isOn: Binding(get: { connection.areas.contains(area) }, set: { set(area, $0, connection) })) { Text(area.title).foregroundStyle(Theme.text) }.disabled(isSaving)
+        let shared = engine.state.shared, areas = ShareArea.allCases.filter { shared.contains($0) || connection.areas.contains($0) }
+        return Section {
+            ForEach(areas, id: \.self) { area in
+                Toggle(isOn: Binding(get: { connection.areas.contains(area) }, set: { set(area, $0, connection) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(area.title).foregroundStyle(Theme.text)
+                        if !shared.contains(area) { Text("Hier nicht freigegeben. Auf dem Server kann noch eine alte Kopie liegen.").font(.footnote).foregroundStyle(Theme.textSoft) }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                .disabled(isSaving || isDemo || (!shared.contains(area) && !connection.areas.contains(area)))
             }
-            if engine.state.shared.isEmpty { Text("Es ist kein Bereich freigegeben.").foregroundStyle(Theme.textSoft) }
+            if areas.isEmpty { Text("Es ist kein Bereich freigegeben.").foregroundStyle(Theme.textSoft) }
             if isSaving { Wartezeile(text: "Wird geändert") } else if let message { Hinweiszeile(text: message) }
-        } header: { Text("Darf lesen") } footer: { Text("Gilt ab der nächsten Frage. Hier stehen nur Bereiche, die du freigegeben hast.") }
+        } header: { Text("Darf lesen") } footer: { Text(isDemo ? "Ändern kannst du das erst ohne Demo-Modus. Trennen geht auch jetzt." : "Gilt ab der nächsten Frage. Weitere Bereiche schaltest du zuerst unter „Freigaben“ ein.") }
         .listRowBackground(Theme.card)
     }
 
     /// Der Schalter springt erst um, wenn der Server es bestätigt hat.
     private func set(_ area: ShareArea, _ isOn: Bool, _ connection: AIConnection) {
-        let areas = ShareArea.allCases.filter { $0 == area ? isOn : connection.areas.contains($0) && engine.state.shared.contains($0) }
+        let areas = ShareArea.allCases.filter { $0 == area ? isOn : connection.areas.contains($0) }
         guard !areas.isEmpty else { message = "Ein Bereich muss an bleiben. Soll diese KI nichts mehr sehen, trenne sie."; return }
         isSaving = true; message = nil
         Task {

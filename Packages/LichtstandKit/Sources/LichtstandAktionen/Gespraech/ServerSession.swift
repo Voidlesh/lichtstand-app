@@ -6,9 +6,12 @@ public struct ServerToken: Codable, Sendable, Equatable {
     var access: String, refresh: String, expires: Date
     /// Der Server erneuert ihn nicht mehr. Dann hilft nur ein neuer Einladungscode.
     var isExpired = false
+    /// Kennung dieser Anmeldung. Sie bleibt beim Erneuern und geht nie hinaus. Zustimmung und Freigaben gelten nur zusammen mit ihr.
+    var signIn: String?
 
     init?(_ value: JSONValue?, now: Date) {
         guard let access = value?["access_token"]?.text, let refresh = value?["refresh_token"]?.text, !access.isEmpty, !refresh.isEmpty else { return nil }
+        signIn = UUID().uuidString
         self.access = access; self.refresh = refresh; expires = now.addingTimeInterval(value?["expires_in"]?.double ?? 3600)
     }
 }
@@ -34,7 +37,9 @@ public protocol ServerTransport: Sendable { func send(_ request: ServerRequest) 
 
 /// Hält den Zugang und schickt jede Anfrage. Der einzige Weg zum Server.
 public actor ServerSession: ChatServer {
-    public enum Access: Sendable, Equatable { case none, ready, expired }
+    /// `unreadable`: Der Schlüsselbund ist gesperrt. Das ist nicht dasselbe wie „nicht angemeldet“.
+    public enum Access: Sendable, Equatable { case none, ready, expired, unreadable }
+    struct SignIn: Sendable, Equatable { let id: String, isExpired: Bool }
 
     private let transport: any ServerTransport, store: any TokenStore
     /// Zustimmung liegt vor und es sind keine Beispieldaten. Wird direkt vor jedem Senden gefragt.
@@ -56,11 +61,22 @@ public actor ServerSession: ChatServer {
 
     // MARK: Zugang
 
-    public func access() -> Access { (try? current()).map { $0.isExpired ? .expired : .ready } ?? .none }
+    public func access() -> Access {
+        do { return try current().map { $0.isExpired ? .expired : .ready } ?? .none } catch { return .unreadable }
+    }
+    /// `nil`: nicht angemeldet. Wirft, solange der Schlüsselbund gesperrt ist.
+    func signIn() throws -> SignIn? { try current().map { SignIn(id: $0.signIn ?? "", isExpired: $0.isExpired) } }
 
     /// Der Schlüsselbund kann beim ersten Mal noch gesperrt sein, dann fragt der nächste Aufruf wieder.
     private func current() throws -> ServerToken? {
-        if !isRead { do { token = try store.read(); isRead = true } catch { throw ServerProblem(.notSaved) } }
+        if !isRead {
+            do {
+                var found = try store.read()
+                // Aus einer Fassung ohne Kennung.
+                if found != nil, found?.signIn == nil { found?.signIn = UUID().uuidString; if let found { try store.save(found) } }
+                token = found; isRead = true
+            } catch { throw ServerProblem(.notSaved) }
+        }
         return token
     }
 
@@ -187,7 +203,8 @@ public actor ServerSession: ChatServer {
         guard started == round else { throw ServerProblem(.unauthorized) }
         switch status {
         case 200...299:
-            guard let new = ServerToken(body, now: now()) else { throw ServerProblem(.unavailable) }
+            guard var new = ServerToken(body, now: now()) else { throw ServerProblem(.unavailable) }
+            new.signIn = old.signIn
             try keep(new)
             return new
         case 400, 401:

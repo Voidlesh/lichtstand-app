@@ -78,16 +78,16 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .cut: "Die Antwort wurde zu lang und bricht hier ab. Was fehlt, wurde nicht ausgeführt. Frag nach einem kleineren Teil."
         case .empty: "Claude hat keine Antwort geliefert."
         case .tooManySteps: "Dafür müsste Claude zu viel nachlesen. Frag bitte genauer."
-        case .syncOff, .mcpOff: "Macht gerade Pause. Trennen und Löschen gehen trotzdem."
+        case .syncOff, .mcpOff: "Unser Server macht gerade Pause. Versuche es später noch einmal."
         case .sharingStopped: "Die Freigabe wurde beendet. Schalte sie bitte neu ein."
-        case .areaTooLarge: "Der Bereich ist zu groß für die Übertragung."
+        case .areaTooLarge: "Der Bereich ist zu groß für die Übertragung. Die übrigen gehen weiter hinaus."
         case .notFound: "Das gibt es auf dem Server nicht mehr."
         case .wrongNumber: "Die Zahl war falsch. Es wurde nichts freigegeben. Hol dir einen neuen Code."
         case .usedTwice: "Dein Code wurde zweimal benutzt. Es wurde nichts freigegeben. Hol dir einen neuen."
         case .codeExpired, .requestExpired: "Der Code ist abgelaufen. Hol dir einen neuen."
         case .denied: "Abgelehnt. Es wurde nichts freigegeben."
         case .notReady: "Die Bestätigung ging unterwegs verloren. Hol dir einen neuen Code."
-        case .addressNotAllowed: "Diese KI kann Lichtstand nicht verbinden. Es wurde nichts freigegeben."
+        case .addressNotAllowed: "Lichtstand unterstützt diese KI noch nicht. Es wurde nichts freigegeben."
         case .startedBefore: "Die Verbindung war schon vor dem Code gestartet. Hol dir einen neuen Code und starte sie danach neu."
         case .unusable: "Es kam keine brauchbare Schätzung zurück. Versuche es noch einmal."
         }
@@ -97,9 +97,9 @@ public struct ServerProblem: Error, Equatable, Sendable {
     public func copyText(calendar: Calendar = .current) -> String {
         switch code {
         case .appOutdated: "Diese Version kann nicht mehr übertragen. Bitte aktualisiere Lichtstand."
-        case .unavailable, .internal, .revisionChanged, .overloaded, .invalidRequest, .busy, .empty, .modelNotAllowed: "Der Server ist gerade nicht erreichbar. Lichtstand versucht es später noch einmal."
+        case .invalidRequest, .modelNotAllowed: "Der Server hat das nicht angenommen. Aktualisiere Lichtstand und versuche es noch einmal."
+        case .unavailable, .internal, .revisionChanged, .overloaded, .busy, .empty: "Der Server ist gerade nicht erreichbar. Versuche es später noch einmal."
         case .timeout, .interrupted: "Die Verbindung zum Server ist abgebrochen."
-        case .offline: "Keine Internetverbindung."
         case .noConsent: "Ohne deine Zustimmung wird nichts übertragen."
         default: text(calendar: calendar)
         }

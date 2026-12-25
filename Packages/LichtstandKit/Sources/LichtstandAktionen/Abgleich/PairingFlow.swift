@@ -24,7 +24,7 @@ public final class PairingFlow {
         public var text: String {
             switch self {
             case .declined: ServerProblem(.denied).copyText()
-            case .noNumber: "Dann hat jemand anderes deinen Code benutzt. Es wurde nichts freigegeben."
+            case .noNumber: "Ohne Zahl hat vielleicht jemand anderes deinen Code benutzt. Es wurde nichts freigegeben, und der Code gilt nicht mehr. Hol dir nur einen neuen, wenn du selbst gerade verbindest."
             case .server(let code): ServerProblem(code).copyText()
             }
         }
@@ -33,6 +33,15 @@ public final class PairingFlow {
     public private(set) var phase = Phase.idle
     /// Die letzte Frage nach dem Stand oder das Erlauben ging nicht. Es lohnt sich, es weiter zu versuchen.
     public private(set) var problem: ServerProblem?
+
+    /// Dort gibt man den Code ein und liest die Zahl ab. Ohne diese Adresse könnte niemand eine nachgebaute Seite erkennen,
+    /// deshalb gibt es ohne sie kein Verbinden.
+    public let page: String?
+    public var canConnect: Bool { page != nil }
+    /// Steht unter dem Code.
+    public var codeNote: String { "Gib den Code nur auf \(page ?? "") ein und nenne ihn niemandem." }
+    /// Steht bei der Zahl.
+    public var numberNote: String { "Tippe sie nur ein, wenn du \(page ?? "") selbst geöffnet hast. Nenne die Zahl niemandem. Du hast einen Versuch." }
 
     @ObservationIgnored private let engine: SyncEngine
     @ObservationIgnored private let now: @Sendable () -> Date
@@ -43,7 +52,7 @@ public final class PairingFlow {
     @ObservationIgnored private var authorization: String?
     @ObservationIgnored private var redirect: String?
 
-    public init(engine: SyncEngine, now: @escaping @Sendable () -> Date = { Date() }) { self.engine = engine; self.now = now }
+    public init(engine: SyncEngine, page: String?, now: @escaping @Sendable () -> Date = { Date() }) { self.engine = engine; self.page = page; self.now = now }
 
     private var session: ServerSession { engine.session }
     public var isOpen: Bool { switch phase { case .waiting, .asking, .approving: true; default: false } }
@@ -55,6 +64,7 @@ public final class PairingFlow {
 
     /// Ein neuer Code macht den alten ungültig.
     public func requestCode() async {
+        guard canConnect else { begin(.failed(ServerProblem(.mcpOff))); return }
         begin(.loading)
         let started = round
         do {

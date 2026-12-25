@@ -222,8 +222,7 @@ enum Tables {
     static let plan = Table<PlanRow>([
         .id("id") { $0.id },
         .text("name") { $0.plan.name },
-        // Das Ziel schreibt der Nutzer selbst, eine Aufzählung geht nicht. Nennt es etwas Geschütztes, fehlt es.
-        .text("goal", max: 200) { PrivateWords.hide(text: $0.plan.goal) ? nil : $0.plan.goal },
+        .text("goal", max: 200) { $0.plan.goal },
         .choice("status", TrainingPlan.Status.allCases.map(\.rawValue)) { $0.plan.status.rawValue },
         .date("start") { $0.plan.start },
         .whole("current_week") { $0.currentWeek.map(Double.init) },
@@ -324,8 +323,9 @@ extension JournalTag {
     }
 }
 extension PlannedWorkout {
-    /// Ändert sich, sobald sich an der Einheit etwas ändert. Erledigt zählt nicht mit.
+    /// Ändert sich, sobald sich an der Einheit etwas ändert. Erledigt zählt nicht mit. Ein Name, der nicht hinausgeht, zählt auch hier
+    /// nicht: Alles Übrige ist bekannt, er ließe sich sonst aus der Kennung erraten.
     public func revision(week: Int) -> String {
-        Stable.short([title, kind.rawValue, String(targetMinutes), routineID?.uuidString ?? "-", String(week), String(weekday)].joined(separator: "\u{1F}"))
+        Stable.short([title.shareable, kind.rawValue, String(targetMinutes), routineID?.uuidString ?? "-", String(week), String(weekday)].joined(separator: "\u{1F}"))
     }
 }

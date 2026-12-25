@@ -57,7 +57,7 @@ struct EinstellungenView: View {
         Section {
             NavigationLink { HealthEinstellungenView() } label: { FarbLabel("Apple Health", "heart.fill", Theme.food, detail: healthText) }
             NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Assistent", "bubble.left.and.text.bubble.right.fill", Theme.sleep, detail: model.coach.coachName) }
-            if Abgleich.shared.engine != nil {
+            if Abgleich.shared.isOffered {
                 NavigationLink { EigeneKIView() } label: { FarbLabel("Deine eigene KI", "point.3.connected.trianglepath.dotted", Theme.accent, detail: Abgleich.shared.summary) }
             }
             NavigationLink { WeckerView() } label: { FarbLabel("Wecker", "alarm.fill", Theme.load, detail: model.wecker.display.settings(now: model.wecker.now(Date()))) }
@@ -102,9 +102,9 @@ struct FarbSymbol: View {
 /// Zeilentitel mit farbigem Kästchen davor, auf Wunsch mit einer zweiten Zeile.
 /// Kein `Label`: Bei großer Schrift rückt iOS dessen Text sonst unter das Kästchen oder weit nach rechts.
 struct FarbLabel: View {
-    let title: String, symbol: String, color: Color, detail: String?, titleColor: Color
-    init(_ title: String, _ symbol: String, _ color: Color, detail: String? = nil, titleColor: Color = Theme.text) {
-        self.title = title; self.symbol = symbol; self.color = color; self.detail = detail; self.titleColor = titleColor
+    let title: String, symbol: String, color: Color, detail: String?, titleColor: Color, detailColor: Color
+    init(_ title: String, _ symbol: String, _ color: Color, detail: String? = nil, titleColor: Color = Theme.text, detailColor: Color = Theme.textSoft) {
+        self.title = title; self.symbol = symbol; self.color = color; self.detail = detail; self.titleColor = titleColor; self.detailColor = detailColor
     }
     var body: some View {
         HStack(spacing: 14) {
@@ -112,7 +112,7 @@ struct FarbLabel: View {
             VStack(alignment: .leading, spacing: 2) {
                 // Bei großer Schrift wachsen beide in die Höhe statt mit „…“ zu enden.
                 Text(title).foregroundStyle(titleColor).fixedSize(horizontal: false, vertical: true)
-                if let detail { Text(detail).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+                if let detail { Text(detail).font(.footnote).foregroundStyle(detailColor).fixedSize(horizontal: false, vertical: true) }
             }
             .lineLimit(nil)
         }
@@ -274,7 +274,7 @@ private struct DatenAbschnitt: View {
                     Button("Nur hier löschen", role: .destructive) { Task { await erase(onlyHere: true) } }
                     Button("Später nochmal", role: .cancel) { asksForPhoneOnly = false }
                 } message: {
-                    Text(hasCopy ? "Bisher ist nichts gelöscht. Löschst du nur hier, holt Lichtstand den Server nach, sobald er erreichbar ist. \(SyncText.expiry)" : "Bisher ist nichts gelöscht. Löschst du nur hier, besteht der Zugang weiter, bis du ihn unter „Assistent“ löschst.")
+                    Text(hasCopy ? "Bisher ist nichts gelöscht. Löschst du nur hier, löscht Lichtstand die Kopie und deinen Zugang auf dem Server, sobald er erreichbar ist. Bis dahin kann eine verbundene KI weiter lesen." : "Bisher ist nichts gelöscht. Löschst du nur hier, löscht Lichtstand deinen Zugang auf dem Server, sobald er erreichbar ist.")
                 }
         } footer: {
             Text("Löscht alles, was Lichtstand gespeichert hat\(ServerZugang.shared.access == .ready ? ", auch deinen Zugang\(hasCopy ? " und die Kopie deiner Werte" : "") auf dem Server" : ""). Was in Apple Health steht, bleibt dort.")
@@ -322,7 +322,7 @@ private struct DatenAbschnitt: View {
         }
     }
 
-    private var hasCopy: Bool { Abgleich.shared.engine?.state.hasCopy == true }
+    private var hasCopy: Bool { Abgleich.shared.engine?.hasSomething == true }
 
     /// Zuerst der Server, dann das iPhone. Andersherum bliebe die Kopie dort liegen, ohne dass hier noch jemand davon weiß.
     private func erase(onlyHere: Bool = false) async {
@@ -331,9 +331,12 @@ private struct DatenAbschnitt: View {
         let app = model, server = ServerZugang.shared, hadCopy = hasCopy
         var rest: String?
         if onlyHere {
-            rest = hadCopy ? "Die Kopie auf dem Server löscht Lichtstand, sobald er erreichbar ist. \(SyncText.expiry)" : "Dein Zugang auf dem Server besteht noch. Lösche ihn später in den Einstellungen unter „Assistent“."
+            // Vor allem anderen: Bricht iOS die App hier ab, ist der Auftrag schon gesichert.
+            do { try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) } catch { message = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; return }
+            rest = hadCopy ? "Die Kopie und deinen Zugang auf dem Server löscht Lichtstand, sobald er erreichbar ist. \(SyncText.expiry)" : "Deinen Zugang auf dem Server löscht Lichtstand, sobald er erreichbar ist."
         } else {
-            do { if try await !server.deleteAccount() { rest = hadCopy ? "\(ServerZugang.accountRemains) \(SyncText.expiry)" : ServerZugang.accountRemains } } catch { asksForPhoneOnly = true; return }
+            do { if try await !server.deleteAccount() { rest = ServerZugang.accountRemains } } catch { asksForPhoneOnly = true; return }
+            if let left = Abgleich.shared.engine?.leftover { rest = SyncText.leftover(left) }
         }
         CoachGespraech.shared.reset(); Abgleich.shared.pairing?.reset()
         router.sheet = nil; router.section = .heute
@@ -341,8 +344,6 @@ private struct DatenAbschnitt: View {
         KraftMitteilung.cancel(); KraftAnzeige.end(except: nil)
         server.setConsent(false)
         await app.eraseAll()
-        // Erst danach, denn das Löschen leert auch den gemerkten Stand.
-        if onlyHere, hadCopy { Abgleich.shared.engine?.stopEverything() }
         if let rest { app.notice = "Deine Daten auf diesem iPhone sind gelöscht. \(rest)" }
     }
 }

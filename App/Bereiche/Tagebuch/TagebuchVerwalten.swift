@@ -36,7 +36,7 @@ struct TagebuchVerwaltenView: View {
                 if !own.isEmpty {
                     Section {
                         ForEach(own) { tag in
-                            if PrivateWords.hide(entryNamed: tag.name) {
+                            if PrivateWords.hide(tag) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(tag.name).foregroundStyle(Theme.text)
                                     Text(FreigabeText.never).font(.footnote).foregroundStyle(Theme.textSoft)
@@ -136,7 +136,7 @@ struct TagebuchNeuView: View {
     @State private var isShared = false
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var isPrivate: Bool { PrivateWords.hide(entryNamed: trimmedName) }
+    private var isPrivate: Bool { PrivateWords.hide(draft) }
     private var step: Double? { TagebuchZahl.parse(stepText).flatMap { $0 > 0 ? $0 : nil } }
     private var isValid: Bool {
         !trimmedName.isEmpty && (kind != .amount || (step != nil && !unit.trimmingCharacters(in: .whitespaces).isEmpty))
@@ -194,14 +194,17 @@ struct TagebuchNeuView: View {
         }
     }
 
-    private func create() {
-        let input: JournalTag.Input
-        switch kind {
-        case .yesNo: input = .yesNo
-        case .amount: input = .amount(unit: unit.trimmingCharacters(in: .whitespaces), step: step ?? 1)
-        case .scale: input = .scale
+    private var draft: JournalTag {
+        let input: JournalTag.Input = switch kind {
+        case .yesNo: .yesNo
+        case .amount: .amount(unit: unit.trimmingCharacters(in: .whitespaces), step: step ?? 1)
+        case .scale: .scale
         }
-        var tag = JournalTag(id: "custom-\(UUID().uuidString)", name: trimmedName, symbol: symbol, input: input, daypart: daypart, isCustom: true)
+        return JournalTag(id: "custom-\(UUID().uuidString)", name: trimmedName, symbol: symbol, input: input, daypart: daypart, isCustom: true)
+    }
+
+    private func create() {
+        var tag = draft
         tag.isShared = isShared && !isPrivate
         model.update(\.tags, recompute: false) { $0.append(tag) }
         dismiss()

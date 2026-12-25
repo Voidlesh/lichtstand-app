@@ -41,6 +41,8 @@ public struct CoachQuestion: Sendable, Equatable {
 
     /// Derselbe Filter wie für `CoachValues`. Ein Journal-Hinweis ohne bekannte Herkunft bleibt hier.
     private static func isShareable(_ briefing: Briefing, _ tags: [JournalTag]) -> Bool {
+        // Ein Hinweis zum Training kann den Namen einer Einheit oder eines Plans tragen.
+        guard !PrivateWords.hide(text: "\(briefing.title) \(briefing.text)") else { return false }
         guard let insight = briefing.insight else { return briefing.topic != .journal }
         return !ShareableJournal(tags: tags, entries: [], insights: [insight]).readable(in: .assistant).insights.isEmpty
     }
