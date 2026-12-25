@@ -280,10 +280,11 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         return "\(Format.number(value))/\(Format.number(lower))\(unit)"
     }
 
-    func axisText(_ value: Double) -> String {
+    /// `span`: Höhe des Diagramms. Ist sie klein, stünde ohne Nachkommastelle an mehreren Linien dieselbe Zahl.
+    func axisText(_ value: Double, span: Double = .infinity) -> String {
         if self == .sleepDuration { return Format.number(value, digits: 1) + " Std." }
         if minutesPerUnit != nil { return Format.number(value) + " Min." }
-        return Format.number(value, digits: self == .wristTemperature || self == .distance || self == .walkingSpeed ? 1 : 0)
+        return Format.number(value, digits: self == .wristTemperature || self == .distance || self == .walkingSpeed || span < 3 ? 1 : 0)
     }
 
     func differenceText(_ value: Double) -> String {
