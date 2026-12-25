@@ -42,6 +42,12 @@ public struct CoachQuestion: Sendable, Equatable {
     /// Der Text selbst stammt aus einer anderen KI, nicht nur das Foto.
     private var hasForeignText = false
 
+    /// Die Antwort auf „Beschreib dein Essen“. Bleibt an der Frage, auch wenn die App sie ins Feld zurücklegt.
+    public private(set) var describesMeal = false
+    /// Was davon beschreibt, was jemand gegessen oder genommen hat. Das ist dieselbe Angabe wie auf der Schätzseite, also gilt dieselbe strenge
+    /// Notfallprüfung. `nil` im freien Gespräch.
+    public var meal: String? { describesMeal ? PhotoQuestion.own(text) : PhotoQuestion.typedMeal(in: text) }
+
     /// So viele Fotos nimmt der Server je Gespräch an.
     public static let mostPhotos = 3
     /// Steht da, wenn jemand nur ein Foto schickt.
@@ -58,9 +64,10 @@ public struct CoachQuestion: Sendable, Equatable {
 
     /// Was im Eingabefeld steht, nachdem die App `old` dorthin zurückgelegt hat. Unverändert bleibt es dieselbe Frage, überarbeitet bleibt es fremder Text.
     /// `photo`: was jetzt daran hängt. Was auf dem iPhone bleiben muss, bleibt es auch mit Foto.
-    public init(typed text: String, over old: CoachQuestion?, photo: OutgoingPhoto? = nil) {
-        if let old, old.text == text, old.outgoing == nil || old.photo == photo && old.hasPhoto == (photo != nil) { self = old; return }
-        self.text = text; hasPhoto = photo != nil; hasForeignText = old?.hasForeignText ?? false
+    /// `describesMeal`: Das Feld hat nach dem Essen gefragt.
+    public init(typed text: String, over old: CoachQuestion?, photo: OutgoingPhoto? = nil, describesMeal: Bool = false) {
+        if let old, old.text == text, old.outgoing == nil || old.photo == photo && old.hasPhoto == (photo != nil) { self = old; self.describesMeal = describesMeal; return }
+        self.text = text; self.describesMeal = describesMeal; hasPhoto = photo != nil; hasForeignText = old?.hasForeignText ?? false
         outgoing = hasForeignText ? Self.sent(foreign: text, photo) : OutgoingText(text, photo: photo)
     }
 

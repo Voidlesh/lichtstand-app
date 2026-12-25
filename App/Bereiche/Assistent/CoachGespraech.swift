@@ -44,27 +44,27 @@ final class CoachGespraech {
         /// Die Frage, die die App zurückgelegt hat. Gilt, bis das Feld leer ist.
         private(set) var origin: CoachQuestion?
         var photo: Fotoanhang?
-        /// Das Feld fragt nach dem Essen.
+        /// Das Feld fragt nach dem Essen. Gilt bis zum Senden, auch wenn Text oder Foto sich ändern: Danach richtet sich die Notfallprüfung.
         var isDescribing = false
 
         var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
         var isEmpty: Bool { trimmed.isEmpty && photo == nil }
 
-        mutating func put(_ question: CoachQuestion) { text = question.text; origin = question; photo = question.photo.flatMap(Fotoanhang.init); isDescribing = false }
-        mutating func attach(_ new: Fotoanhang) { photo = new; isDescribing = false }
+        mutating func put(_ question: CoachQuestion) { text = question.text; origin = question; photo = question.photo.flatMap(Fotoanhang.init); isDescribing = question.describesMeal }
+        mutating func attach(_ new: Fotoanhang) { photo = new }
         /// Mit dem Foto geht auch der Satz, den die App dazu geschrieben hat. Eigene Worte bleiben.
         mutating func removePhoto() {
             guard photo != nil else { return }
             photo = nil; text = PhotoQuestion.own(text)
         }
         /// Was in ein anderes Gespräch mitdarf: Getipptes, nie ein Foto.
-        var withoutPhoto: Eingabe { var copy = self; copy.removePhoto(); return copy }
+        var withoutPhoto: Eingabe { var copy = self; copy.removePhoto(); return copy.isEmpty ? Eingabe() : copy }
     }
 
     private(set) var messages: [Message] = []
     var entry = Eingabe()
     private(set) var failure: CoachFehler?
-    /// Hinweis zur gescheiterten Frage, steht bei der Fehlerkarte.
+    /// Notrufhinweis zu einer Frage, die ins Feld zurückging. Steht bei der Fehlerkarte und bleibt auch ohne sie.
     private(set) var failureNote: String?
     /// Die gescheiterte Frage ging nicht hinaus und wurde ins Eingabefeld zurückgelegt. „Nochmal versuchen“ sendet dann, was jetzt dort steht.
     private(set) var isReturned = false
@@ -233,7 +233,7 @@ final class CoachGespraech {
     private func deliver(_ question: CoachQuestion, _ model: AppModel) {
         failure = nil; failureNote = nil; isReturned = false; restartNote = nil
         let coach = model.coach
-        RegelCoach.route(question.text, model: model) { priority, note in
+        RegelCoach.route(question, model: model) { priority, note in
             hints.clearCase()
             answerFirst(priority, note: note)
         } coach: { note in
@@ -358,7 +358,7 @@ final class CoachGespraech {
         // Von einer Antwort ohne Inhalt bliebe nur eine Lücke.
         if let last = messages.last, last.role == .coach, !last.isOwn, last.reply?.parts.isEmpty ?? last.text.isEmpty { messages.removeLast() }
         // Der Hinweis muss auch hier mit, selbst wenn er bei Claude heute schon stand: Er entscheidet mit, was die Regeln sagen dürfen.
-        RegelCoach.route(question.text, model: model) { priority, note in
+        RegelCoach.route(question, model: model) { priority, note in
             answerFirst(priority, note: note)
         } coach: { note in answerHere(question, note: note, reason: nil, mayEnter: !hasEffect, model) }
         save(model)
@@ -375,7 +375,8 @@ final class CoachGespraech {
     }
 
     /// Die Person beschreibt ihr Essen lieber. „Nochmal versuchen“ schickte sonst die alte Frage samt Foto.
-    func dismissFailure() { failure = nil; failureNote = nil; isReturned = false }
+    /// Der Notrufhinweis dazu bleibt bis zur nächsten Frage stehen.
+    func dismissFailure() { failure = nil; isReturned = false }
 
     /// Nach einer neuen Anmeldung geht es mit derselben Frage weiter.
     func allowRetry() { if let old = failure, old.remedies.contains(.signIn) { failure = CoachFehler(message: "Du bist wieder angemeldet.", remedy: .retry) } }

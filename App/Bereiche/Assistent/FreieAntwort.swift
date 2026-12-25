@@ -18,9 +18,9 @@ enum RegelFrage {
 
 /// Frei getippte Fragen und Rückfragen zu Hinweisen. Welche Themen gemeint sind, entscheidet `QuestionTopic`.
 extension RegelCoach {
-    /// Vorrang-Prüfung vor jeder Antwort. Bekommt nur den Text und „an oder aus“, nie das Datenmodell.
-    static func route(_ question: String, model: AppModel, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
-        QuestionTopic.route(typed(question, model: model), meal: PhotoQuestion.typedMeal(in: question), calendarOn: model.data.settings.cycle.isOn, app: app, coach: coach)
+    /// Vorrang-Prüfung vor jeder Antwort. Bekommt nur die Frage und „an oder aus“, nie das Datenmodell.
+    static func route(_ question: CoachQuestion, model: AppModel, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
+        QuestionTopic.route(typed(question.text, model: model), meal: question.meal, calendarOn: model.data.settings.cycle.isOn, app: app, coach: coach)
     }
 
     /// Thema und Tag einer Frage, ohne Werte zu nennen.

@@ -128,7 +128,7 @@ struct AssistentView: View {
 
     /// Leert das Feld und liefert, was darin stand.
     private func takeEntry(_ suggestion: PhotoQuestion? = nil) -> CoachQuestion? {
-        guard let question = Fotoanhang.question(suggestion, typed: talk.entry.trimmed, over: talk.entry.origin, attached) else { return nil }
+        guard let question = Fotoanhang.question(suggestion, typed: talk.entry.trimmed, over: talk.entry.origin, attached, describesMeal: talk.entry.isDescribing) else { return nil }
         talk.entry = CoachGespraech.Eingabe()
         return question
     }
@@ -219,7 +219,7 @@ struct AssistentView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if !talk.messages.isEmpty || talk.failure != nil { conversation }
+        if !talk.messages.isEmpty || talk.failure != nil || talk.failureNote != nil { conversation }
         else if provider == .onDevice, let reason = GeraeteCoach.unavailableReason {
             blocked(reason)
         } else { start }
@@ -381,24 +381,24 @@ struct AssistentView: View {
     private var scrollTarget: Rollziel? {
         let last = talk.messages.last, failed = talk.failureNote != nil
         // Ohne Netz ist die Frage wieder im Feld, darüber steht höchstens eine ältere Antwort.
-        if failed, talk.isReturned { return Rollziel(id: Self.failureID) }
-        if talk.failure != nil, !failed, last?.calls.isEmpty ?? true { return Rollziel(id: Self.failureID, anchor: nil) }
+        if failed { return Rollziel(id: Self.failureID) }
+        if talk.failure != nil, last?.calls.isEmpty ?? true { return Rollziel(id: Self.failureID, anchor: nil) }
         if isSecondAnswer, let last { return Rollziel(id: last.id) }
         guard let question = lastQuestion else { return nil }
         let reply = last.flatMap { $0.role == .coach && !$0.calls.isEmpty ? $0 : nil }
-        let help = failed ? failureHeight : reply.flatMap { heights[$0.id] }
+        let help = reply.flatMap { heights[$0.id] }
         switch ChatScroll.target(visible: Double(visibleHeight), question: Double(heights[question.id] ?? 0), help: help.map(Double.init), gaps: Double(Theme.Space.xl + Theme.Space.l)) {
         case .question: return Rollziel(id: question.id)
-        case .help: return Rollziel(id: failed ? Self.failureID : reply?.id ?? question.id)
+        case .help: return Rollziel(id: reply?.id ?? question.id)
         }
     }
 
     @ViewBuilder private var failureCard: some View {
-        if let failure = talk.failure {
+        if talk.failure != nil || talk.failureNote != nil {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 if let note = talk.failureNote { Notrufblock(note: note, calls: HelpLine.allCases) }
                 // Ein Foto versteht nur Claude, auch wenn es erst nach dem Fehler dazukam.
-                FehlerKarte(failure: talk.isReturned && attached != nil ? failure.without(.withoutClaude) : failure, help: help)
+                if let failure = talk.failure { FehlerKarte(failure: talk.isReturned && attached != nil ? failure.without(.withoutClaude) : failure, help: help) }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, failureHeight) { failureHeight = new } }
             .id(Self.failureID)
@@ -444,7 +444,7 @@ struct AssistentView: View {
 
     /// Unter einer Antwort mit eigenen Fragekarten wäre die Leiste doppelt.
     /// Mit Foto stehen dessen Vorschläge da, und beim Tippen oder in sehr großer Schrift braucht der Korb den Platz.
-    private func showsStrip(hasBasket: Bool) -> Bool { talk.failure == nil && !hidesExtras && attached == nil && !((isTyping || typeSize.isAccessibilitySize) && hasBasket) && talk.messages.last.map { $0.suggestions.isEmpty } ?? false }
+    private func showsStrip(hasBasket: Bool) -> Bool { talk.failure == nil && talk.failureNote == nil && !hidesExtras && attached == nil && !((isTyping || typeSize.isAccessibilitySize) && hasBasket) && talk.messages.last.map { $0.suggestions.isEmpty } ?? false }
 
     /// Was aus dem beendeten Gespräch bleibt: Erledigtes und das Ende der letzten Antwort, das sich weglassen lässt.
     private var restartLine: some View {
@@ -484,12 +484,12 @@ private extension CoachGespraech.Message {
 
 extension Fotoanhang {
     /// Was mit „Senden“ oder einem Vorschlag hinausgeht: nur Getipptes, der Vorschlag und das Foto. `nil`, wenn nichts davon da ist.
-    static func question(_ suggestion: PhotoQuestion?, typed: String, over old: CoachQuestion?, _ attached: Fotoanhang?) -> CoachQuestion? {
+    static func question(_ suggestion: PhotoQuestion?, typed: String, over old: CoachQuestion?, _ attached: Fotoanhang?, describesMeal: Bool) -> CoachQuestion? {
         // Ohne Netz liegt die Frage zum Foto wieder im Feld. Ein anderer Vorschlag ersetzt ihren Satz dann.
         let own = suggestion == nil ? typed : PhotoQuestion.own(typed)
         let text = [suggestion?.text ?? "", own].filter { !$0.isEmpty }.joined(separator: " ")
         guard !text.isEmpty || attached != nil else { return nil }
-        return CoachQuestion(typed: text.isEmpty ? CoachQuestion.onlyPhoto : text, over: old, photo: attached?.photo)
+        return CoachQuestion(typed: text.isEmpty ? CoachQuestion.onlyPhoto : text, over: old, photo: attached?.photo, describesMeal: describesMeal)
     }
 }
 

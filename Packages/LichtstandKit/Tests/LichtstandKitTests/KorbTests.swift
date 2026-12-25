@@ -350,6 +350,28 @@ import Testing
         #expect(PhotoQuestion.own(PhotoQuestion.menu.text + " Ohne Fleisch") == "Ohne Fleisch" && PhotoQuestion.own(CoachQuestion.onlyPhoto).isEmpty && PhotoQuestion.own("Ohne Fleisch") == "Ohne Fleisch")
     }
 
+    /// Nach „Beschreiben“ fragt das Feld dasselbe wie die Schätzseite. Das gilt auch, wenn die Frage ins Feld zurückkam, der Text anders ist oder wieder ein Foto daran hängt.
+    @Test func notfallpruefungBeimBeschreiben() throws {
+        func first(_ question: CoachQuestion) -> (priority: Priority?, note: String?) {
+            var found: (Priority?, String?) = (nil, nil)
+            QuestionTopic.route(question.text, meal: question.meal, calendarOn: false) { found = ($0, $1) } coach: { found = (nil, $0) }
+            return found
+        }
+        let emergency = "20 Ibuprofen mit Wodka", harmless = CoachQuestion(typed: "Haferbrei mit Beeren", over: nil, describesMeal: true), picture = try photo()
+        for question in [CoachQuestion(typed: emergency, over: nil, describesMeal: true), CoachQuestion(typed: emergency, over: harmless, describesMeal: harmless.describesMeal),
+                         CoachQuestion(typed: emergency, over: nil, photo: picture, describesMeal: true), CoachQuestion(typed: PhotoQuestion.menu.text + " " + emergency, over: harmless, photo: picture, describesMeal: true)] {
+            #expect(first(question).priority == .overdose, "\(question.text)")
+        }
+        // Dieselbe Frage noch einmal gesendet.
+        let same = CoachQuestion(typed: emergency, over: CoachQuestion(typed: emergency), describesMeal: true)
+        #expect(same.describesMeal && first(same).priority == .overdose)
+        // Im freien Gespräch bleibt es beim Hinweis.
+        #expect(first(CoachQuestion(typed: emergency, over: nil)).priority == nil && first(CoachQuestion(typed: emergency, over: nil)).note != nil)
+        for text in ["Haferbrei mit Beeren", "Zwei Brötchen mit Käse", "Ein Glas Wein zum Essen", "20 Nudeln mit Tomatensoße", "Suppe, weil ich erkältet bin"] {
+            #expect(first(CoachQuestion(typed: text, over: nil, describesMeal: true)).priority == nil, "\(text)")
+        }
+    }
+
     /// Eine zurückgelegte Frage behält ihr Foto. Nimmt die Person es weg, ist es wieder nur ihr eigener Text.
     @Test func fotoUndTextImEingabefeld() throws {
         let photo = try photo(), old = CoachQuestion(typed: "Was ist das?", over: nil, photo: photo)

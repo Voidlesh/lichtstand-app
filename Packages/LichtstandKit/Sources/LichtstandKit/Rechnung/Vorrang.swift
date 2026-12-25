@@ -61,7 +61,7 @@ public extension QuestionTopic {
     /// `meal`: was davon beschreibt, was jemand gegessen oder genommen hat. Dafür gilt zusätzlich die Prüfung der Schätzseite.
     static func route(_ typed: String?, meal: String? = nil, calendarOn: Bool, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
         if let urgent = meal.flatMap(mealPriority) { app(urgent, nil); return }
-        let note = typed.flatMap { needsHint($0, calendarOn: calendarOn) ? hint : nil }
+        let note = meal.flatMap(mealHint) ?? typed.flatMap { needsHint($0, calendarOn: calendarOn) ? hint : nil }
         if let first = typed.flatMap({ priority($0, calendarOn: calendarOn) }) { app(first, note) } else { coach(note) }
     }
 

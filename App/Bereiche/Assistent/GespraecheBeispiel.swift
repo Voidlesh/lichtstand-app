@@ -109,7 +109,7 @@ struct GespraechBeispiel: View {
         var answer = Conversation.Item(isQuestion: false, text: "")
         if isEmergency {
             // Die echte Antwort der App, damit das Bild nie etwas anderes zeigt.
-            RegelCoach.route(question, model: model) { priority, note in
+            RegelCoach.route(CoachGespraech.stored(Conversation.Item(isQuestion: true, text: question)), model: model) { priority, note in
                 let text = RegelCoach.answer(priority).text
                 answer.text = text; answer.note = note; answer.calls = HelpLine.offered(note: note, ownAnswer: text).map(\.rawValue)
                 answer.isOwn = true; answer.isEmergency = priority.isEmergency

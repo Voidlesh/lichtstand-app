@@ -90,12 +90,14 @@ final class Gespraeche {
     func ask(_ question: CoachQuestion, _ model: AppModel) { room(model); current.ask(question, model: model) }
     func ask(_ question: CoachFrage, _ model: AppModel) { room(model); current.ask(question, model: model) }
     func ask(following question: String, _ model: AppModel) { room(model); current.ask(following: question, model: model) }
-    /// Passt das offene nicht mehr, beginnt ein neues. War es vertraulich, ist es das neue auch.
+    /// Passt das offene nicht mehr, beginnt ein neues. War es vertraulich, ist es das neue auch. Was im Feld wartet, geht mit, auch das Foto:
+    /// Die Person setzt dort fort, und die Frage kann von einer anderen Seite kommen. Ein Foto versteht nur Claude.
     private func room(_ model: AppModel) {
         guard continuation(model) != .possible else { return }
         let old = current
         startNew()
         current.lifetime = old.lifetime; current.usesMemory = old.usesMemory
+        current.entry = model.coach == .claude ? old.entry : old.entry.withoutPhoto
     }
 
     /// Eine Antwort ist fertig oder abgebrochen.

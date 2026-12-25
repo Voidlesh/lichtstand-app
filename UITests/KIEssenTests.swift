@@ -134,6 +134,13 @@ final class KIEssenTests: XCTestCase {
         XCTAssertNotEqual(requests(user), before); XCTAssertEqual(pictures(user).count, 1, "Es ging nicht genau ein Foto hinaus")
         XCTAssertNotEqual(pictures(user), first, "Das ersetzte Foto ging hinaus")
 
+        // Nach einem Serverfehler steht die Frage im Gespräch. „Nochmal versuchen“ darunter sendet genau sie, das neue Foto wartet im Feld.
+        (user, before) = fail("ueberlastet")
+        let asked = pictures(user)
+        attach(user); user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20)
+        XCTAssertNotEqual(requests(user), before); XCTAssertEqual(pictures(user), asked, "Es ging nicht die Frage aus dem Gespräch hinaus")
+        XCTAssertTrue(user.element("Foto angehängt").exists, "Das neue Foto ist weg")
+
         (user, before) = fail("zeitlimit")
         user.tap("Beschreiben"); user.settle()
         XCTAssertFalse(user.element("Nochmal versuchen", in: .button).exists, "Nach „Beschreiben“ lässt sich die alte Frage noch senden")
@@ -169,6 +176,21 @@ final class KIEssenTests: XCTestCase {
         user.type("20 Ibuprofen mit Wodka", into: field(user)); user.tap("Essen schätzen")
         user.expect("Ruf jetzt die 112", timeout: 15); user.settle(); user.photograph("foto-notfall", in: self); seeCall(user, "Notfall")
         XCTAssertEqual(requests(user), before, "Trotz Notfall ging eine Anfrage hinaus"); XCTAssertFalse(basket(user).exists, "Die Tabletten liegen im Korb")
+    }
+
+    /// Nach „Beschreiben“ fragt das Feld nach dem Essen, also gilt dieselbe strenge Prüfung. Ein Notrufhinweis zur Frage davor bleibt dabei stehen.
+    func testNotfallBeimBeschreiben() {
+        var user = open("zeitlimit", more: ["-foto-probe", "teller"])
+        attach(user); user.tap("Essen schätzen"); user.tap("Beschreiben"); user.settle()
+        let before = requests(user)
+        ask("20 Ibuprofen mit Wodka", user, isOpen: true); user.expect("Ruf jetzt die 112", timeout: 15); user.settle(); user.photograph("foto-notfall-beschreiben", in: self)
+        XCTAssertEqual(requests(user), before, "Trotz Notfall ging eine Anfrage hinaus")
+
+        user = open("offline", more: ["-foto-probe", "teller,kaputt"])
+        attach(user); user.type("Schmeckt wie Flurbel", into: field(user)); user.tap("Essen schätzen"); user.expect("Nochmal versuchen", timeout: 20); user.expect("Geht es dir nicht gut?")
+        user.tap("Foto anhängen"); user.tap("Foto auswählen"); user.expect("ließ sich nicht lesen"); user.tap("Beschreiben"); user.settle()
+        XCTAssertFalse(user.element("Nochmal versuchen", in: .button).exists, "Die alte Karte steht noch da")
+        XCTAssertTrue(user.element("Geht es dir nicht gut?").exists, "Mit „Beschreiben“ verschwindet der Notrufhinweis"); user.photograph("foto-hinweis-bleibt", in: self)
     }
 
     /// Höchstens drei je Gespräch, auch nach einem Neustart. Danach führt das Blatt zu einem neuen.
