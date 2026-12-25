@@ -9,8 +9,9 @@ public struct OutgoingText: Sendable, Equatable {
     /// Gemerktes, das im mitgenommenen Ende eines früheren Gesprächs stehen kann.
     let memories: [Memory]
     /// Die Aufgabe eines Check-ins. Davor steht `CheckInRun.lead`, und in der Antwort darauf ändert die App nichts.
-    let isCheckIn: Bool
-    fileprivate init(_ text: String, isForeign: Bool = false, memories: [Memory] = [], isCheckIn: Bool = false) { self.text = text; self.isForeign = isForeign; self.memories = memories; self.isCheckIn = isCheckIn }
+    var isCheckIn: Bool { term != nil }
+    let term: CheckIn.Term?
+    fileprivate init(_ text: String, isForeign: Bool = false, memories: [Memory] = [], term: CheckIn.Term? = nil) { self.text = text; self.isForeign = isForeign; self.memories = memories; self.term = term }
 }
 
 /// Das Ende der letzten Antwort von Claude, das ein neues Gespräch mitbekommt. Es steht nie im Text der Frage: Die Notfallprüfung
@@ -35,7 +36,7 @@ extension OutgoingText {
     /// `plan`: die Einstellungen des Gesprächs, in dem die Frage gestellt wird.
     public func following(_ carry: ChatCarry?, in plan: ConversationStage.Plan) -> OutgoingText {
         guard let carry, carry.isAllowed(in: plan) else { return self }
-        return OutgoingText("Zuletzt hast du geschrieben: „\(carry.text)“\n\(text)", isForeign: isForeign || carry.isForeign, memories: carry.memories, isCheckIn: isCheckIn)
+        return OutgoingText("Zuletzt hast du geschrieben: „\(carry.text)“\n\(text)", isForeign: isForeign || carry.isForeign, memories: carry.memories, term: term)
     }
 }
 
@@ -70,8 +71,8 @@ public struct CoachQuestion: Sendable, Equatable {
 
     /// Die Aufgabe eines Check-ins, wie sie sichtbar im Gespräch steht. Nennt sie etwas Geschütztes, bleibt sie hier, auch wenn sie vor
     /// einer strengeren Wortliste entstanden ist.
-    public init(checkIn task: String) {
-        text = task; outgoing = CheckIn.isShareable(task: task) ? OutgoingText(task, isCheckIn: true) : nil
+    public init(checkIn task: String, term: CheckIn.Term) {
+        text = task; outgoing = CheckIn.isShareable(task: task) ? OutgoingText(task, term: term) : nil
     }
 
     /// „Dazu nachfragen“ an einer Karte: ihr Text und ihre Frage, beides steht vorher sichtbar da.

@@ -308,7 +308,7 @@ enum Script {
             let text = block["text"]?.text ?? ""
             if questions.contains(text) { return [.talk] }
             if text.hasPrefix("[Hinweis der App: ") { return [.talk] }
-            if text == CheckInRun.lead { return [.checkIns] }
+            if CheckInRun.isLead(text) { return [.checkIns] }
             if text.hasPrefix("[Stand: ") { return [.day] }
             if text.hasPrefix("Schätze d") { return [.food] }
             if text.hasPrefix("[Gedächtnis. ") || text.hasPrefix("[Wunsch zum Ton, ") { return [.memory] }
@@ -334,7 +334,7 @@ enum Script {
         engine.note(AppHint(.undone, try #require(app.changes.first)))
         _ = await engine.ask(try question("Und morgen?"), model: .standard) { _ in }
         // Das kleinste Bild, das als Foto durchgeht: Anfang, Größe 1 × 1, Bilddaten, Ende.
-        _ = await engine.ask(try #require(CoachQuestion(checkIn: "Fass meine Woche zusammen.").outgoing), model: .standard) { _ in }
+        _ = await engine.ask(try #require(CoachQuestion(checkIn: "Fass meine Woche zusammen.", term: CheckIn.Term(day: lastDay.adding(-1), hour: 20, minute: 0)).outgoing), model: .standard) { _ in }
         let brief = try #require(CardBrief(given.world.read)), cards = try #require(ServerCall.cards(brief).content)
         let photo = OutgoingPhoto(Data([0xFF, 0xD8, 0xFF, 0xC0, 0, 11, 8, 0, 1, 0, 1, 1, 1, 0x11, 0, 0xFF, 0xDA, 0, 8, 1, 1, 0, 0, 63, 0, 0x12, 0xFF, 0xD9]))
         let meals = [ServerCall.meal("Brot", photo: nil), ServerCall.meal("", photo: photo), ServerCall.meal("Brot", photo: photo)].compactMap { $0?.content }

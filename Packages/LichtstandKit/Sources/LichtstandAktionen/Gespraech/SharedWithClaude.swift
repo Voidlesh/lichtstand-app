@@ -14,7 +14,7 @@ public enum SharedWithClaude: Sendable, CaseIterable {
         case .person: "dein Alter und Geschlecht"
         case .memory: "was der Assistent sich über dich merkt, und dein Wunsch, wie er mit dir reden soll"
         case .food: "Beschreibungen und Fotos von Essen, die du schätzen lässt"
-        case .checkIns: "die Aufgabe eines Check-ins, bei jedem Öffnen neu, zusammen mit denselben Angaben wie bei einer Frage"
+        case .checkIns: "die Aufgabe eines Check-ins, bei jedem Öffnen neu, zusammen mit denselben Angaben wie bei einer Frage, und Namen, Zeiten und Aufgaben aller Check-ins, wenn der Assistent sie nachliest"
         case .cards: "falls du „Karten vom Assistenten“ einschaltest: höchstens zweimal am Tag dein heutiger Tag und Mittelwerte der letzten Wochen, auch ohne dass du etwas fragst"
         }
     }

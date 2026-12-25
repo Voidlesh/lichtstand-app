@@ -141,9 +141,10 @@ struct RootView: View {
 /// Glasleiste über den Bereichen: ein Tipp öffnet das Gespräch.
 private struct FrageLeiste: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     let open: () -> Void
     var body: some View {
-        TimelineView(.everyMinute) { _ in bar(hasDue: !model.dueCheckIns(at: Gespraeche.now).isEmpty) }
+        TimelineView(.everyMinute) { _ in bar(hasDue: !Gespraeche.shared.shownCheckIns(model, isLarge: typeSize.isAccessibilitySize).isEmpty) }
     }
     private func bar(hasDue: Bool) -> some View {
         Button(action: open) {

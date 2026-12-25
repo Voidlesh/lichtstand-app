@@ -204,6 +204,8 @@ public struct Briefing: Codable, Sendable, Identifiable {
     public var id: String, topic: Topic, title: String, text: String, date: Date
     /// Zusammenhang, aus dem der Text stammt. Danach richtet sich, ob er an ein Sprachmodell darf.
     public var insight: JournalInsight?
+    /// Rät zur Vorsicht. So ein Hinweis steht immer da, auch wenn der Assistent zum selben Thema etwas schreibt.
+    public var isWarning = false
 }
 
 /// Alles zu einem Tag.

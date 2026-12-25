@@ -153,7 +153,7 @@ struct KanarienView: View {
         // Weggefallen sind die Werte nur wegen der Wortliste, nicht weil der Text zu lang war.
         guard let foreign = text.question, !text.isCut, (text.hidden > 0) == isMarked else { return ["Fremder Text fehlt \(UUID())"] }
         let asked: [CoachQuestion] = CoachFrage.allCases.map { CoachQuestion(fixed: $0.title(model)) } + hints.map { CoachQuestion(about: $0, tags: model.data.tags) } + [foreign]
-            + model.data.checkIns.map { CoachQuestion(checkIn: $0.task) }
+            + model.data.checkIns.map { CoachQuestion(checkIn: $0.task, term: $0.term(on: .today)) }
         let talk = conversation(asked), loaded = try reloaded(talk)
         guard !isMarked || loaded.messages.compactMap(\.question).contains(where: { $0.outgoing == nil }) else { return ["Private Frage fehlt im geladenen Gespräch \(UUID())"] }
         // Nach dem Laden darf keine Frage hinaus, die vorher hierblieb.

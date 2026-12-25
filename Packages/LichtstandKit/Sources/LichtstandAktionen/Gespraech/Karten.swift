@@ -85,7 +85,7 @@ enum CardContract {
     }
 }
 
-/// Lässt nur Karten durch, deren Zahlen in der Anfrage stehen. Ob der Satz um die Zahl herum stimmt, kann die Prüfung nicht wissen.
+/// Lässt nur Karten durch, deren Zahlen in der Anfrage stehen, egal ob als Ziffer oder als Wort. Ob der Satz um die Zahl herum stimmt, kann die Prüfung nicht wissen.
 struct CardCheck {
     enum Unit { case percent, milliseconds, kcal, grams, milliliters, liters, milligrams, kilograms, beats, steps, kilometers, celsius, breaths, minutes, hours, days, weeks, clock }
     private struct Fact { let value: Double, unit: Unit? }
@@ -160,9 +160,30 @@ struct CardCheck {
         "tag": .days, "tage": .days, "tagen": .days, "nacht": .days, "nächte": .days, "nächten": .days, "woche": .weeks, "wochen": .weeks, "uhr": .clock,
     ]
     private static let words: [String: Double] = [
-        "ein": 1, "eine": 1, "einer": 1, "einem": 1, "einen": 1, "halbe": 0.5, "halben": 0.5, "anderthalb": 1.5, "eineinhalb": 1.5, "zwei": 2, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6, "sieben": 7, "acht": 8,
+        "null": 0, "ein": 1, "eine": 1, "einer": 1, "einem": 1, "einen": 1, "eins": 1, "beide": 2, "beiden": 2, "halbe": 0.5, "halben": 0.5, "anderthalb": 1.5, "eineinhalb": 1.5, "zwei": 2, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6, "sieben": 7, "acht": 8,
         "neun": 9, "zehn": 10, "elf": 11, "zwölf": 12, "fünfzehn": 15, "zwanzig": 20, "dreißig": 30, "vierzig": 40, "fünfzig": 50, "sechzig": 60, "siebzig": 70, "achtzig": 80, "neunzig": 90, "hundert": 100,
     ]
+    /// Meist nur der Artikel: Als Zahl zählen sie nur vor einer Einheit, und auch dort nicht vor Tag, Nacht, Woche und Uhr.
+    private static let articles: Set<String> = ["ein", "eine", "einer", "einem", "einen"]
+    /// Auch ganz normale Wörter („Achte auf …“, „beide Werte“): Als Zahl zählen sie nur vor einer Einheit.
+    private static let doubtful: Set<String> = ["achte", "achten", "beide", "beiden"]
+    /// Wonach „ein Punkt“ ein Wert ist und nicht „ein Punkt, der auffällt“.
+    private static let compared: Set<String> = ["mehr", "weniger", "höher", "niedriger", "besser", "schlechter", "über", "unter", "zugelegt", "verloren", "gewonnen"]
+    private static let comparing: Set<String> = ["um", "nur", "noch", "plus", "minus", "fast", "knapp"]
+    /// Aus Zahlwörtern gebaut, etwa „fünfundachtzig“, „dreizehn“, „dritte“, „zweimal“ und „Dreitagesschnitt“.
+    private static let spoken: String = {
+        let part = "(?:eins|ein|zwei|zwo|drei|vier|fünf|fuenf|sechs|sech|sieben|sieb|acht|neun|zehn|elf|zwölf|zwoelf|zwanzig|drei(?:ß|ss)ig|vierzig|fünfzig|sechzig|siebzig|achtzig|neunzig|hundert|tausend|million(?:en)?)"
+        let ending = #"(?:s?te[nmrs]?|e[nrs]?|mal|malig\p{L}*|fach\p{L}*|tel\p{L}*|drittel\p{L}*|prozent\p{L}*|(?:tag|täg|nacht|nächt|woche|wöch|stund|stünd|minut|minüt|jahr|jähr)\p{L}*)"#
+        return "^(?:dritt(?:e[nmrs]?|el\\p{L}*)|dutzend\\p{L}*|halb|\(part)(?:(?:und)?\(part))*(?:einhalb)?\(ending)?)$"
+    }()
+    /// „einmal“ und „einfach“ sind keine Zahlen.
+    private static let harmless = #"^ein(?:mal|malig\p{L}*|fach\p{L}*|e[nmrs]?|te[nr]?)?$"#
+    /// Ein Zahlwort, das nicht in `words` steht. Dann fällt die Karte, statt dass die Zahl ungeprüft dasteht.
+    private static func isUnreadable(_ word: String) -> Bool {
+        let plain = word.precomposedStringWithCanonicalMapping
+        return plain.range(of: spoken, options: .regularExpression) != nil && plain.range(of: harmless, options: .regularExpression) == nil
+    }
+
     /// Vergleiche, hinter denen eine Zahl steht, die niemand nachrechnen kann.
     private static let shares: Set<String> = ["doppelt", "doppelte", "doppelten", "hälfte", "drittel", "viertel", "dreifach", "dreifache", "dreimal", "viermal", "verdoppelt", "halbiert"]
     private static let months = ["januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember"]
@@ -176,18 +197,27 @@ struct CardCheck {
 
     /// `nil`: Da steht eine Zahl, die sich nicht lesen lässt oder als Uhrzeit oder Tag nicht vorkommt.
     private func tokens(in text: [Character]) -> [Token]? {
-        var found: [Token] = [], at = 0
+        var found: [Token] = [], at = 0, before = ""
         while at < text.count {
             let character = text[at]
             if character == "₂" { at += 1; continue }
             if character.isLetter {
-                let word = Self.word(text, at), end = at + word.count
+                let start = at, word = Self.word(text, at), end = at + word.count
                 at = end
+                defer { before = word }
                 if Self.names.contains(word) { continue }
                 // Ziffern mitten im Wort sind kein bekannter Name.
                 if word.contains(where: \.isNumber) || Self.shares.contains(word) { return nil }
                 if word == "zone" || word == "zonen", end + 1 < text.count, text[end] == " ", "12345".contains(text[end + 1]), end + 2 == text.count || !text[end + 2].isNumber && text[end + 2] != "," { at = end + 2; continue }
-                if let value = Self.words[word], let (unit, next) = Self.unit(text, end), ![.days, .weeks, .clock].contains(unit) { found.append(Token(value: value, digits: value.rounded() == value ? 0 : 1, unit: unit)); at = next }
+                let unit = Self.unit(text, end)
+                if unit == nil, Self.doubtful.contains(word) { continue }
+                guard let value = Self.words[word] else {
+                    if Self.isUnreadable(word) { return nil }
+                    continue
+                }
+                let isRange = unit == nil && Self.continues(text, end)
+                if Self.articles.contains(word), !isRange, unit.map({ [.days, .weeks, .clock].contains($0.0) }) ?? true || Self.isFigure(text, end, before) { continue }
+                at = Self.add(value, value.rounded() == value ? 0 : 1, text, start, end, to: &found)
                 continue
             }
             guard character.isNumber else { at += 1; continue }
@@ -204,18 +234,30 @@ struct CardCheck {
                 at = next; continue
             }
             guard let (value, digits) = Self.number(raw) else { return nil }
-            var token = Token(value: value, digits: digits, unit: nil), next = end
-            if let (unit, after) = Self.unit(text, end) { token.unit = unit; next = after }
-            else { token.isRangeStart = Self.continues(text, end) }
-            // „8 Std. 5 Min.“ ist eine Angabe.
-            if token.unit == .minutes, let last = found.last, last.unit == .hours, last.digits == 0, Self.isJoined(text, before: at), value < 60 {
-                found[found.count - 1] = Token(value: last.value * 60 + value, digits: digits, unit: .minutes)
-            } else { found.append(token) }
-            at = next
+            at = Self.add(value, digits, text, at, end, to: &found)
         }
         // „57 bis 77 %“: Die erste Zahl hat die Einheit der zweiten.
         for index in found.indices.dropLast().reversed() where found[index].isRangeStart && found[index].unit == nil { found[index].unit = found[index + 1].unit }
         return found
+    }
+
+    /// Ziffern und Zahlwörter gehen denselben Weg. Liefert, wo es im Text weitergeht.
+    private static func add(_ value: Double, _ digits: Int, _ text: [Character], _ start: Int, _ end: Int, to found: inout [Token]) -> Int {
+        var token = Token(value: value, digits: digits, unit: nil), next = end
+        if let (unit, after) = Self.unit(text, end) { token.unit = unit; next = after } else { token.isRangeStart = continues(text, end) }
+        // „8 Std. 5 Min.“ ist eine Angabe.
+        if token.unit == .minutes, let last = found.last, last.unit == .hours, last.digits == 0, isJoined(text, before: start), value < 60 {
+            found[found.count - 1] = Token(value: last.value * 60 + value, digits: digits, unit: .minutes)
+        } else { found.append(token) }
+        return next
+    }
+
+    /// „Ein Punkt fällt auf“: das Wort, nicht der Wert. „Um einen Punkt“ und „ein Punkt mehr“ bleiben Werte.
+    private static func isFigure(_ text: [Character], _ end: Int, _ before: String) -> Bool {
+        guard end + 1 < text.count, text[end] == " " else { return false }
+        let noun = word(text, end + 1), next = end + 1 + noun.count
+        guard noun == "punkt", !comparing.contains(before) else { return false }
+        return next + 1 >= text.count || text[next] != " " || !compared.contains(word(text, next + 1))
     }
 
     /// Buchstaben und direkt anschließende Ziffern, klein geschrieben.
@@ -229,8 +271,11 @@ struct CardCheck {
         return (unit, end < text.count && text[end] == "." && ["std", "min"].contains(word.lowercased()) ? end + 1 : end)
     }
     private static func continues(_ text: [Character], _ end: Int) -> Bool {
-        let rest = String(text[end...].prefix(6))
-        return [" bis ", " – ", "–", "-"].contains { mark in rest.hasPrefix(mark) && rest.dropFirst(mark.count).first?.isNumber == true }
+        [" bis ", " – ", "–", "-"].contains { mark in
+            let next = end + mark.count
+            guard next < text.count, String(text[end..<next]) == mark else { return false }
+            return text[next].isNumber || words[word(text, next)] != nil
+        }
     }
     /// Steht vor dieser Stelle nur ein Leerzeichen oder „und“, gehört die Zahl zur Angabe davor.
     private static func isJoined(_ text: [Character], before at: Int) -> Bool {

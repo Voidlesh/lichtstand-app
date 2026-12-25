@@ -218,7 +218,7 @@ struct AssistentView: View {
                         }
                         .padding(.horizontal, Theme.Space.xl)
                         Spacer(minLength: 0)
-                        if !isConfidential { OffeneCheckIns { talks.open($0, model) } }
+                        OffeneCheckIns { talks.open($0, model) }
                         AssistentFragen { talks.ask($0, model) }
                         if model.needsHealthAccess {
                             HealthZugriffHinweis(text: "Ohne Apple Health kennt Lichtstand deine Messwerte nicht und kann das meiste nur allgemein beantworten.").padding(.horizontal, Theme.Space.l)
@@ -376,6 +376,8 @@ struct AssistentView: View {
                 AssistentVorschlaege(following: talk.isAnswering || !goesOn ? [] : talk.followUps(model.data.changes), isDisabled: talk.isAnswering, ask: { talks.ask($0, model) }, follow: { talks.ask(following: $0, model) })
                     .accessibilityElement(children: .contain).accessibilityIdentifier("vorschlaege")
             }
+            // Auf der Startseite stehen sie als Karten. Beim Tippen bleibt der Platz für den Verlauf.
+            if !isTyping, !talk.messages.isEmpty || talk.failure != nil, !talks.shownCheckIns(model, isLarge: typeSize.isAccessibilitySize).isEmpty { OffeneCheckIns(isNarrow: true) { talks.open($0, model) } }
             if talk.restartNote != nil || talk.carry != nil, !hidesExtras, !talk.isAnswering { restartLine }
             if let reason = talks.continuation(model).text, !hidesExtras {
                 Label { Text(reason) } icon: { Image(systemName: "info.circle") }.font(.footnote).foregroundStyle(Theme.textSoft)

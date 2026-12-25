@@ -166,7 +166,7 @@ struct ChatLog: Sendable {
     /// Die laufende Frage ist die Aufgabe eines Check-ins. Abgelesen aus dem Verlauf selbst, damit es auch nach einem Neustart mitten in der Antwort gilt.
     var onlyReads: Bool {
         let asked = wire.indices.contains(start) ? wire[start]["content"]?.items ?? [] : draft.texts
-        return asked.contains { $0["text"]?.text == CheckInRun.lead }
+        return asked.contains { $0["text"]?.text.map(CheckInRun.isLead) ?? false }
     }
     /// Kennung der Frage, zu der die offenen Ergebnisse gehören.
     private(set) var question: UUID?
@@ -229,7 +229,7 @@ struct ChatLog: Sendable {
         // Am Anfang gibt es nichts, worauf sich ein Hinweis beziehen könnte.
         if wire.isEmpty { hints = [] }
         draft.hints = hints.count
-        draft.texts = (hints.map(\.text) + texts + (question.isCheckIn ? [CheckInRun.lead] : []) + [question.text]).map { ["type": "text", "text": .string($0)] }
+        draft.texts = (hints.map(\.text) + texts + (question.term.map { [CheckInRun.lead($0, today: context.today)] } ?? []) + [question.text]).map { ["type": "text", "text": .string($0)] }
     }
 
     /// Vor einem neuen Versuch: Hat sich seit der offenen Frage etwas geändert, gehen die neuen Werte mit. Sonst bleibt alles gleich.

@@ -83,7 +83,7 @@ struct CoachEinstellungenView: View {
                 NavigationLink { CheckInsView() } label: { Einstellwert(title: "Check-ins", value: activeCheckIns) }.formularZeile()
                 if isClaude { Toggle("Karten vom Assistenten", isOn: setting(\.assistantCards)).foregroundStyle(Theme.text) }
             } header: { Text("Regelmäßig") } footer: {
-                if isClaude { Text("Mit Karten schreibt Claude Hinweise für Übersicht und Fitness. Dafür gehen dein heutiger Tag und Mittelwerte der letzten Wochen an Claude, höchstens einmal am Tag von selbst und einmal, wenn du eine der Seiten nach unten ziehst. Das zählt zu deinem Kontingent. Ohne Karten stehen dort die Texte der App.") }
+                if isClaude { Text("Mit Karten schreibt Claude Hinweise für Übersicht und Fitness. Dafür gehen dein heutiger Tag und Mittelwerte der letzten Wochen an Claude, höchstens einmal am Tag von selbst und einmal, wenn du eine der Seiten nach unten ziehst. Das zählt zu deinem Kontingent. Schaltest du sie aus oder wechselst zu einem anderen Sprachmodell oder zu den Beispieldaten, sind die Karten von heute weg, und neue kommen oft erst morgen. Ohne Karten stehen dort die Texte der App.") }
             }
             .listRowBackground(Theme.card)
         }

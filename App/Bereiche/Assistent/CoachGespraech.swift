@@ -75,12 +75,13 @@ final class CoachGespraech {
     /// Womit es beginnt. Das nächste Gespräch ist wieder ein gewöhnliches, deshalb steht es nicht im Plan.
     @ObservationIgnored private var origin = Conversation.Origin.chat
     @ObservationIgnored private var title = ""
+    @ObservationIgnored private var term: CheckIn.Term?
 
     /// `isSaved`: Die Kanarienprobe hinterlässt nichts.
     init(_ plan: ConversationStage.Plan, isSaved: Bool = true) { id = UUID(); stage = .planned(plan); isLoaded = false; self.isSaved = isSaved }
 
     /// Der Lauf eines Check-ins. Er heißt wie dieser, auch wenn es ihn später nicht mehr gibt.
-    convenience init(run checkIn: CheckIn, isSaved: Bool = true) { self.init(.normal, isSaved: isSaved); origin = .checkIn(checkIn.id); title = checkIn.title }
+    convenience init(run checkIn: CheckIn, term: CheckIn.Term, isSaved: Bool = true) { self.init(.normal, isSaved: isSaved); self.term = term; origin = .checkIn(checkIn.id); title = checkIn.title }
     /// „Dazu nachfragen“ an einer Karte vom Assistenten.
     convenience init(about card: AssistantCard) { self.init(.normal); origin = .card(card.title) }
 
@@ -89,7 +90,7 @@ final class CoachGespraech {
         id = stored.id; isLoaded = true; isSaved = true; self.isDemo = isDemo; stage = .begun(stored); chat = stored.chat
         messages = stored.items.map(Message.init)
         // Die Aufgabe bleibt eine Aufgabe, auch bei einem neuen Versuch nach dem Neustart.
-        if stored.checkIn != nil, let first = messages.first, first.question?.outgoing != nil { messages[0].question = CoachQuestion(checkIn: first.text) }
+        if let term = stored.term, let first = messages.first, first.question?.outgoing != nil { messages[0].question = CoachQuestion(checkIn: first.text, term: term) }
     }
 
     /// Beginnt mit dem, was vom vorigen Gespräch bleibt.
@@ -116,7 +117,7 @@ final class CoachGespraech {
         guard stage.begun == nil else { return }
         let settings = model.data.settings
         isDemo = settings.demoMode
-        stage.begin(id: id, at: Gespraeche.now, provider: model.coach, isThorough: settings.thoroughModel, persona: settings.persona, sharing: Gespraeche.sharing(model), origin: origin, title: title)
+        stage.begin(id: id, at: Gespraeche.now, provider: model.coach, isThorough: settings.thoroughModel, persona: settings.persona, sharing: Gespraeche.sharing(model), origin: origin, term: term, title: title)
     }
 
     /// Die einzige Frage steht wieder im Eingabefeld. Das Gespräch ist dann wieder geplant wie vor ihr, mit denselben Einstellungen, und in

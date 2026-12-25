@@ -21,10 +21,10 @@ public enum ConversationStage: Sendable, Equatable {
     }
 
     /// Mit der ersten Frage steht alles fest. Hat es schon begonnen, bleibt es dabei.
-    public mutating func begin(id: UUID, at date: Date, provider: AppSettings.CoachProvider, isThorough: Bool, persona: Persona, sharing: String, origin: Conversation.Origin = .chat, title: String = "") {
+    public mutating func begin(id: UUID, at date: Date, provider: AppSettings.CoachProvider, isThorough: Bool, persona: Persona, sharing: String, origin: Conversation.Origin = .chat, term: CheckIn.Term? = nil, title: String = "") {
         guard case .planned(let plan) = self else { return }
         var talk = Conversation(id: id, at: date, origin: origin, lifetime: plan.lifetime, usesMemory: plan.usesMemory, provider: provider, isThorough: isThorough, persona: persona, sharing: sharing)
-        talk.rename(title)
+        talk.rename(title); talk.term = term
         self = .begun(talk)
     }
 

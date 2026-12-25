@@ -84,6 +84,25 @@ final class CheckInTests: XCTestCase {
         XCTAssertFalse(user.element("Check-in von").exists, "Nach dem Lauf steht er noch als offen da")
     }
 
+    /// Der Punkt führt auch dann zum Check-in, wenn noch ein Gespräch offen ist. In einem vertraulichen verspricht er nichts.
+    func testOffenImGespraech() {
+        let user = Bediener("heute", options: server("text") + ["-check-in-offen"])
+        let bar = user.app.buttons["Frag Lichtstand etwas"], due = user.app.descendants(matching: .any).matching(identifier: "check-in-offen").firstMatch
+        func ask() {
+            let input = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch
+            XCTAssertTrue(input.waitForExistence(timeout: 20)); user.type("Schlaf?", into: input); user.tap("Senden"); user.expect("geh früher ins Bett", timeout: 30)
+        }
+        XCTAssertTrue(bar.waitForExistence(timeout: 20)); bar.tap(); ask()
+        user.tap("Schließen"); XCTAssertTrue(bar.waitForExistence(timeout: 10)); XCTAssertEqual(bar.value as? String, "Ein Check-in ist offen")
+        bar.tap(); XCTAssertTrue(due.waitForExistence(timeout: 10), "Der Punkt führt ins Leere"); user.settle(); user.photograph("checkin-offen-im-gespraech", in: self)
+
+        user.tap("Neues Gespräch"); user.tap("Vertrauliches Gespräch"); user.settle(); XCTAssertFalse(due.exists, "Offener Check-in im vertraulichen Gespräch"); ask()
+        user.settle(); XCTAssertFalse(due.exists, "Offener Check-in im vertraulichen Gespräch"); user.photograph("checkin-vertraulich", in: self)
+        user.tap("Schließen"); XCTAssertTrue(bar.waitForExistence(timeout: 10)); XCTAssertNotEqual(bar.value as? String, "Ein Check-in ist offen", "Der Punkt verspricht, was dort nicht steht")
+        bar.tap(); user.tap("Neues Gespräch"); XCTAssertTrue(due.waitForExistence(timeout: 10)); due.tap()
+        user.expect("Fass meinen Tag kurz zusammen", timeout: 30)
+    }
+
     /// Ohne Netz bleibt die Aufgabe im Gespräch und lässt sich noch einmal stellen.
     func testLaufOhneNetz() {
         let user = Bediener("heute", options: server("offline") + ["-check-in-getippt"])
@@ -125,7 +144,7 @@ final class CheckInTests: XCTestCase {
     /// Ausgeschaltet, ohne Zustimmung, ohne Kontingent, ohne Netz und mit Beispieldaten stehen die festen Texte da, ohne Meldung.
     func testKartenFehlen() {
         for (name, options) in [("aus", server("text")), ("ohne-zustimmung", server("text") + ["-server-neu", "-karten"]), ("kontingent", server("kontingent") + ["-karten"]),
-                                ("offline", server("offline") + ["-karten"]), ("beispiel", ["-umbruch", "-karten"])] {
+                                ("offline", server("offlineImmer") + ["-karten"]), ("beispiel", ["-umbruch", "-karten"])] {
             let user = Bediener("heute", options: options)
             XCTAssertTrue(user.app.descendants(matching: .any).matching(identifier: "hinweis").firstMatch.waitForExistence(timeout: 30), "\(name): Der feste Hinweis fehlt")
             user.settle(); Thread.sleep(forTimeInterval: 4)

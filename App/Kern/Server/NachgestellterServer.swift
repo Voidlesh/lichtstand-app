@@ -37,6 +37,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case gemaechlich
         /// `checkIn`: legt einen Check-in an. `checkInLauf`: will in einem Lauf etwas eintragen.
         case checkIn, checkInLauf
+        /// Wie `offline`, aber bei jedem Versuch.
+        case offlineImmer
         var isOnce: Bool { [.abgerissen, .ueberlastet, .zeitlimit, .offline, .offlineSpaet].contains(self) }
     }
 
@@ -308,7 +310,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             await reply(status, .object(["type": "error", "code": .string(code)].merging(more) { _, new in new }))
         }
         switch fall {
-        case .offline: fail(.notConnectedToInternet)
+        case .offline, .offlineImmer: fail(.notConnectedToInternet)
         case .offlineSpaet: try? await Task.sleep(for: .seconds(8)); fail(.notConnectedToInternet)
         case .ueberlastet: await refuse(503, "overloaded")
         case .kontingent: await refuse(429, "quota_used", ["resets_at": Self.quota(1)["resets_at"] ?? .null])

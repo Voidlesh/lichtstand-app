@@ -171,6 +171,8 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
     public let id: UUID
     public private(set) var title: String
     public let created: Date, origin: Origin
+    /// Nur beim Lauf eines Check-ins.
+    public internal(set) var term: CheckIn.Term?
     /// Letzte Frage oder Antwort.
     public var updated: Date
     public var isPinned = false, isUnread = false
@@ -198,7 +200,7 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(UUID.self, forKey: .id); created = try c.decode(Date.self, forKey: .created); lifetime = try c.decodeIfPresent(Lifetime.self, forKey: .lifetime)
         let losses = decoder.losses
-        title = c.lenient(.title, losses) ?? ""; origin = c.lenient(.origin, losses) ?? .chat; updated = c.lenient(.updated, losses) ?? created; used = c.lenient(.used, losses) ?? created
+        title = c.lenient(.title, losses) ?? ""; origin = c.lenient(.origin, losses) ?? .chat; term = c.lenient(.term, losses); updated = c.lenient(.updated, losses) ?? created; used = c.lenient(.used, losses) ?? created
         isPinned = c.lenient(.isPinned, losses) ?? false; isUnread = c.lenient(.isUnread, losses) ?? false; usesMemory = c.lenient(.usesMemory, losses) ?? false
         let known: AppSettings.CoachProvider? = c.lenient(.provider, losses)
         provider = known ?? .rules; isThorough = c.lenient(.isThorough, losses) ?? false; persona = c.lenient(.persona, losses) ?? .calm; sharing = c.lenient(.sharing, losses) ?? ""

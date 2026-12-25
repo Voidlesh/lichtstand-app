@@ -64,8 +64,8 @@ struct CheckInsView: View {
 
     private var needsClaude: some View {
         Section {
-            EmptyNote(symbol: "sparkles", title: model.data.settings.demoMode ? "Nicht mit Beispieldaten" : "Dafür brauchst du Claude",
-                      text: model.data.settings.demoMode ? "Check-ins fragen Claude nach deinen eigenen Werten. Schalte dafür den Demo-Modus aus."
+            EmptyNote(symbol: "sparkles", title: model.isServerBlocked ? "Nicht mit Beispieldaten" : "Dafür brauchst du Claude",
+                      text: model.isServerBlocked ? "Check-ins fragen Claude nach deinen eigenen Werten. Schalte dafür den Demo-Modus aus."
                           : "Check-ins beantwortet nur Claude. Wähle „Lichtstand mit Claude“ eine Seite zurück aus und stimme zu.\(checkIns.isEmpty ? "" : " Bis dahin kommt keine Mitteilung.")")
                 .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
         }

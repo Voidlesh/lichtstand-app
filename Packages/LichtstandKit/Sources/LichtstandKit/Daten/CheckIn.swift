@@ -32,6 +32,13 @@ public struct CheckIn: Codable, Sendable, Identifiable, Equatable {
         public init(checkIn: UUID, day: DayKey, date: Date) { self.checkIn = checkIn; self.day = day; self.date = date }
     }
 
+    /// Wofür ein Lauf gedacht war, mit der Uhrzeit, die beim Öffnen galt. Steht am Gespräch, damit auch ein späterer Versuch ihn kennt.
+    public struct Term: Codable, Sendable, Equatable {
+        public let day: DayKey, hour: Int, minute: Int
+        public init(day: DayKey, hour: Int, minute: Int) { self.day = day; self.hour = hour; self.minute = minute }
+    }
+    public func term(on day: DayKey) -> Term { Term(day: day, hour: hour, minute: minute) }
+
     /// Ob an diesem Kalendertag ein Termin liegt, unabhängig von Pause und Läufen.
     func falls(on day: DayKey) -> Bool {
         if let end, day > end { return false }
