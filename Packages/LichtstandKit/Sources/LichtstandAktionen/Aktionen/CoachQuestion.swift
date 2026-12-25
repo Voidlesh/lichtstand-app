@@ -46,7 +46,7 @@ public struct CoachQuestion: Sendable, Equatable {
     public private(set) var describesMeal = false
     /// Was davon beschreibt, was jemand gegessen oder genommen hat. Das ist dieselbe Angabe wie auf der Schätzseite, also gilt dieselbe strenge
     /// Notfallprüfung. `nil` im freien Gespräch.
-    public var meal: String? { describesMeal ? PhotoQuestion.own(text) : PhotoQuestion.typedMeal(in: text) }
+    public var meal: String? { PhotoQuestion.typedMeal(in: text) }
 
     /// So viele Fotos nimmt der Server je Gespräch an.
     public static let mostPhotos = 3
