@@ -75,7 +75,37 @@ public extension ChatRecord {
     mutating func note(_ hint: AppHint?) { if let hint, !wire.isEmpty { hints.append(hint.text); memories.add(hint.memories) } }
 }
 
+private extension [Memory] {
+    /// Zeilen, die wortgleich in einem Vorschlag in `wire` stehen, verglichen wie im Gedächtnis.
+    func proposed(in wire: [JSONValue]) -> [Memory] {
+        var texts: Set<String> = []
+        for message in wire {
+            for block in message["content"]?.items ?? [] where block["type"]?.text == "tool_use" && block["name"]?.text == "remember" {
+                for entry in block["input"]?["entries"]?.items ?? [] { texts.insert(Memory.tidied(entry.text ?? "").lowercased()) }
+            }
+        }
+        return texts.isEmpty ? [] : filter { texts.contains($0.text.lowercased()) }
+    }
+}
+
+public extension ChatRecord {
+    /// Diese Zeilen stehen seit eben im Gedächtnis, egal auf welchem Weg. Hat Claude hier denselben Satz vorgeschlagen, gilt er ab jetzt als
+    /// Gemerktes aus diesem Gespräch. Liefert, ob etwas dazukam.
+    mutating func know(_ lines: [Memory]) -> Bool {
+        let before = memories.count
+        memories.add(lines.proposed(in: wire))
+        return memories.count > before
+    }
+}
+
 public extension ConversationBook {
+    /// Wie bei einem einzelnen Gespräch, für alle gespeicherten.
+    mutating func know(_ lines: [Memory]) -> Bool {
+        var isNew = false
+        for talk in sorted { if var chat = talk.chat, chat.know(lines) { isNew = true; change(talk.id) { $0.chat = chat } } }
+        return isNew
+    }
+
     /// Nach einem Neustart: Hat die Person einen Vorschlag übernommen und endete die App, bevor das Gespräch davon wusste, steht die Zeile
     /// in dessen Verlauf, ohne dass die Sperre für Gelöschtes sie kennt. Liefert, ob etwas dazukam.
     @discardableResult
@@ -212,6 +242,10 @@ struct ChatLog: Sendable {
 
     /// Der Vorschlag dazu steht in einer früheren Antwort. Die bleibt auch dann im Verlauf, wenn die laufende Frage abgelehnt wird.
     mutating func note(_ hint: AppHint) { hints.append(hint); memories.add(hint.memories); before.memories.add(hint.memories) }
+
+    /// Welche dieser Zeilen Claude hier wortgleich vorgeschlagen hat.
+    func proposed(_ lines: [Memory]) -> [Memory] { lines.proposed(in: wire) }
+    mutating func know(_ lines: [Memory]) { memories.add(lines); before.memories.add(lines) }
 
     /// Übernimmt Frage und Antwort. `results`: was die aufgerufenen Aktionen lieferten, sie warten auf die nächste Anfrage.
     /// `remembered`: was sich der Assistent dabei gemerkt hat oder schon wusste, es steht in seinem Aufruf.

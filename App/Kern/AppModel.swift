@@ -344,8 +344,11 @@ final class AppModel {
 
     /// Einziger Weg, eigene Daten zu ändern: ändern, sichern, neu rechnen.
     func update<Value>(_ path: WritableKeyPath<UserCollections, Value>, recompute: Bool = true, _ change: (inout Value) -> Void) {
+        let old = data.memories.lines
         userData.change(path, change)
         save()
+        let new = data.memories.lines.filter { !old.contains($0) }
+        if !new.isEmpty { Gespraeche.shared.know(new, self) }
         if recompute { recalculation.request(after: .milliseconds(250)) }      // schnelle Eingaben zusammenfassen
     }
 

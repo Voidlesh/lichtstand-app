@@ -597,6 +597,40 @@ import Testing
         #expect(book[app.chatID]?.continuation(provider: .claude, sharing: "a", memories: app.world.own.sharedMemories, now: start) == .otherMemory)
     }
 
+    /// Statt zu übernehmen, trägt die Person den vorgeschlagenen Satz selbst ein. Löscht sie ihn später, geht auch der alte Vorschlag nicht mehr hinaus.
+    @MainActor @Test(arguments: ["danach", "in der ersten Runde", "geändert"]) func selbstEingetragenesZaehltMit(_ way: String) async throws {
+        let app = FakeApp(), server = ScriptedServer([Self.proposal, Script.says("Gern."), Script.says("Zu spät.")]), engine = ChatEngine(server: server, host: app, runner: app.actions)
+        var book = app.world.own.talks
+        func enter() {
+            let now = app.clock
+            if way == "geändert" {
+                _ = try? app.world.own.memories.add("Ich trainiere.", at: now, isOwn: true)
+                engine.know(app.world.own.memories.lines)
+                #expect(engine.record.memories.isEmpty, "Ein anderer Satz zählt nicht")
+                try? app.world.own.memories.change(1, to: Self.secret + ".", at: now)
+            } else { _ = try? app.world.own.memories.add("ich  trainiere morgens.", at: now, isOwn: true) }
+        }
+        if way == "in der ersten Runde" { engine.onStep = { app.duringRead = { if texts(app).isEmpty { enter(); engine.know(app.world.own.memories.lines) } } } }
+        _ = await engine.ask(try #require(CoachQuestion(typed: "Hallo").outgoing), model: .standard) { _ in }
+        if way != "in der ersten Runde" {
+            // Erst die gespeicherten Gespräche, dann das offene, wie in der App.
+            for chat in [engine.record, ChatRecord(wire: [["role": "user", "content": [["type": "text", "text": "Ich trainiere morgens."]]]])] {
+                var talk = Conversation(at: start, usesMemory: true, provider: .claude, isThorough: false, persona: .calm, sharing: "a"); talk.chat = chat
+                book.put(talk)
+            }
+            enter()
+            let lines = app.world.own.memories.lines
+            #expect(book.know(lines) && !book.know(lines) && book.sorted.filter { $0.chat?.memories.count == 1 }.count == 1)
+            engine.know(lines)
+        }
+        #expect(engine.record.memories.map(\.code) == ["m1"] && texts(app).count == 1)
+        app.world.own.memories.remove(1)
+        func state(_ talk: Conversation) -> Conversation.Continuation { talk.continuation(provider: .claude, sharing: "a", memories: app.world.own.sharedMemories, now: start) }
+        #expect(book.sorted.isEmpty || book.sorted.filter { state($0) == .otherMemory }.count == 1)
+        let next = await engine.ask(try #require(CoachQuestion(typed: "Und jetzt?").outgoing), model: .standard) { _ in }
+        #expect(next.state == .failed(ServerProblem(.memoryChanged), isTorn: false) && server.calls.count == 2, "Der Satz darf nicht mehr hinaus")
+    }
+
     /// Will der Assistent etwas merken, das schon dasteht, steht der Text trotzdem im Verlauf.
     @MainActor @Test(arguments: [#"["Ich trainiere morgens."]"#, #"["Ich trainiere morgens.","Sonntags ruhe ich."]"#]) func schonBekanntesZaehltMit(_ entries: String) async throws {
         let app = FakeApp()
