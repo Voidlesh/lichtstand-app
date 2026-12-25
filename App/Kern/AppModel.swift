@@ -142,7 +142,7 @@ final class AppModel {
     private func recoverActions() async {
         await actions.recover()
         var talks = data.talks
-        if talks.catchUp(with: data.changes) { update(\.talks, recompute: false) { $0 = talks } }
+        if talks.catchUp(with: data.changes, memories: data.memories.lines) { update(\.talks, recompute: false) { $0 = talks } }
     }
 
     // MARK: Assistent
