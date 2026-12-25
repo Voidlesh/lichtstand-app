@@ -23,6 +23,8 @@ struct AssistentView: View {
     @FocusState private var isTyping: Bool
     /// Sichtbare Höhe des Gesprächs und gemessene Höhen: der Fragen je Frage, der Notrufblöcke je Antwort.
     @State private var visibleHeight: CGFloat = 0
+    /// Das Feld einer Karte wurde gerade angetippt und soll ganz zu sehen sein.
+    @State private var showsField = false
     @State private var heights: [UUID: CGFloat] = [:]
     @State private var failureHeight: CGFloat = 0
     private static let failureID = UUID()
@@ -288,7 +290,17 @@ struct AssistentView: View {
             .scrollDismissesKeyboard(.interactively)
             // Höhe ohne Kopfleiste, Eingabe und Tastatur.
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, visibleHeight) { visibleHeight = new } }
-            .onScrollPhaseChange { _, phase in if phase == .interacting { scrolling.settle(turn) } }
+            .onScrollPhaseChange { _, phase in if phase == .interacting { scrolling.settle(turn); showsField = false } }
+            .onChange(of: talk.editedResearch) { showsField = talk.editedResearch != nil }
+            // Beim Ändern der Frage für die Suche bleibt deren Feld über der Tastatur.
+            .task(id: "\(talk.editedResearch?.uuidString ?? "") \(Int(visibleHeight))") {
+                guard let id = talk.editedResearch else { return }
+                scrolling.settle(turn)
+                try? await Task.sleep(for: .milliseconds(100))
+                // Wer selbst rollt, etwa um die Tastatur zu schließen, wird nicht mehr bewegt.
+                guard !Task.isCancelled, showsField else { return }
+                withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(RechercheFeld(id: id)) }
+            }
             // Solange sich Höhe oder Messwerte ändern, etwa weil die Tastatur noch geht, wird neu entschieden.
             .task(id: layout) {
                 #if DEBUG
@@ -368,15 +380,17 @@ struct AssistentView: View {
                 AssistentVorschlaege(following: talk.isAnswering || !goesOn ? [] : talk.followUps(model.data.changes), isDisabled: talk.isAnswering, ask: { talks.ask($0, model) }, follow: { talks.ask(following: $0, model) })
                     .accessibilityElement(children: .contain).accessibilityIdentifier("vorschlaege")
             }
-            if talk.restartNote != nil || talk.carry != nil, !hidesExtras, !talk.isAnswering { restartLine }
-            if let reason = talks.continuation(model).text, !hidesExtras {
+            if talk.restartNote != nil || talk.carry != nil, !hidesExtras, !isEditingResearch, !talk.isAnswering { restartLine }
+            if let reason = talks.continuation(model).text, !hidesExtras, !isEditingResearch {
                 Label { Text(reason) } icon: { Image(systemName: "info.circle") }.font(.footnote).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.l)
             }
             confidentialLine.padding(.horizontal, Theme.Space.l)
-            AssistentEingabe(draft: $draft, isTyping: $isTyping, isAnswering: talk.isAnswering, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
+            if !isEditingResearch {
+                AssistentEingabe(draft: $draft, isTyping: $isTyping, isAnswering: talk.isAnswering, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
+            }
             // Immer allein in der Zeile: Daneben läse sich jeder andere Text in sie hinein.
-            Notrufzeile.talk.padding(.top, -Theme.Space.m)
+            Notrufzeile.talk.padding(.top, isEditingResearch ? 0 : -Theme.Space.m)
         }
         .padding(.top, Theme.Space.m)
         .accessibilityElement(children: .contain).accessibilityIdentifier("eingabe")
@@ -389,8 +403,11 @@ struct AssistentView: View {
         return last.isEmergency || typeSize.isAccessibilitySize && !last.calls.isEmpty
     }
 
+    /// Solange die Tastatur zum Feld auf der Karte gehört, braucht dieses den Platz. Der Entwurf bleibt, „Abbrechen“ einer Antwort auch.
+    private var isEditingResearch: Bool { talk.editedResearch != nil && !talk.isAnswering }
+
     /// Unter einer Antwort mit eigenen Fragekarten wäre die Leiste doppelt.
-    private var showsStrip: Bool { talk.failure == nil && !hidesExtras && talk.messages.last.map { $0.suggestions.isEmpty } ?? false }
+    private var showsStrip: Bool { talk.failure == nil && !hidesExtras && !isEditingResearch && talk.messages.last.map { $0.suggestions.isEmpty } ?? false }
 
     /// Was aus dem beendeten Gespräch bleibt: Erledigtes und das Ende der letzten Antwort, das sich weglassen lässt.
     private var restartLine: some View {

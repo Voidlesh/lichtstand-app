@@ -185,9 +185,16 @@ final class RechercheTests: XCTestCase {
             user.type(" Heuschnupfen", into: field(user)); user.settle(); user.photograph("tastatur-\(name)", in: self)
             XCTAssertTrue(field(user).isHittable, "\(name): Das Feld ist beim Tippen verdeckt")
             XCTAssertTrue((field(user).value as? String ?? "").contains("Heuschnupfen"), "\(name): Getipptes fehlt")
+            // Nur das Feld auf der Karte braucht jetzt Platz. Die 112 bleibt.
+            let bar = user.app.descendants(matching: .any).matching(identifier: "eingabe").firstMatch
+            let other = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch
+            XCTAssertFalse(other.exists, "\(name): Das Feld des Gesprächs nimmt der Karte den Platz")
+            XCTAssertTrue(user.app.descendants(matching: .any).matching(identifier: "notruf-fest").firstMatch.isHittable, "\(name): Die 112 fehlt beim Tippen")
+            if name == "normal" { XCTAssertLessThanOrEqual(field(user).frame.maxY, bar.frame.minY + 1, "Die letzte Zeile der Frage ist verdeckt") }
             let start = button("Suchen", user)
             XCTAssertTrue(start.isHittable, "\(name): „Suchen“ ist nicht zu erreichen"); start.tap()
             user.expect("Aus dem Netz", timeout: 20)
+            XCTAssertTrue(other.waitForExistence(timeout: 5), "\(name): Das Feld des Gesprächs kam nicht zurück")
         }
     }
 
