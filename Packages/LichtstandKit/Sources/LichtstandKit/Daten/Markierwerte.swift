@@ -2,7 +2,8 @@ import Foundation
 
 /// Auffällige Werte für die Kanarienprobe: Steht einer davon in einem Text für ein Sprachmodell, ist ein geschützter Wert hinausgegangen.
 /// Jeder ist möglich, sonst entfernt ihn `sanitized` vor der Rechnung, und ein Weg über einen Bericht fiele nicht auf. Der Test `markierwerteSindMoeglich` prüft das.
-/// Krumm sind sie, damit sie nicht zufällig dastehen, das prüft `kanarieAnAnderenTagen`. Gerundet findet sie nur der Vergleich der Texte.
+/// Krumm sind sie, damit sie nicht zufällig dastehen, das prüft `kanarieAnAnderenTagen`. Die fünfte Stelle nach dem Komma ist klein, so stehen
+/// die gesuchten vier auch nach dem Runden da. Stärker gerundet findet sie nur der Vergleich der Texte.
 public enum CanaryValue: CaseIterable, Sendable {
     case glucose, systolic, diastolic, lab
 
@@ -10,7 +11,7 @@ public enum CanaryValue: CaseIterable, Sendable {
         switch self {
         case .glucose: 987.65432
         case .systolic: 187.65432
-        case .diastolic: 123.43219
+        case .diastolic: 123.43212
         // Das Laborfeld nimmt höchstens vier Stellen nach dem Komma.
         case .lab: 345.6712
         }

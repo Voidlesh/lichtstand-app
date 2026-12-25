@@ -12,15 +12,15 @@ enum TagebuchDatum {
     static func short(_ day: DayKey) -> String { noon(day).formatted(german.day().month(.wide)) }
     static func long(_ day: DayKey) -> String { noon(day).formatted(german.weekday(.wide).day().month(.wide)) }
 
-    /// Wo der Text über Mitternacht stehen bleiben kann, gehört `AppModel.day` hierher.
-    static func title(_ day: DayKey, today: DayKey = .today) -> String {
+    /// `today` ist `AppModel.day`: Nur der wird um Mitternacht neu gezeichnet.
+    static func title(_ day: DayKey, today: DayKey) -> String {
         if day == today { return "Heute" }
         if day == today.adding(-1) { return "Gestern" }
         return long(day)
     }
 
     /// Für den Satz „Eintrag für …“.
-    static func inSentence(_ day: DayKey, today: DayKey = .today) -> String {
+    static func inSentence(_ day: DayKey, today: DayKey) -> String {
         if day == today { return "heute" }
         if day == today.adding(-1) { return "gestern" }
         return long(day)
