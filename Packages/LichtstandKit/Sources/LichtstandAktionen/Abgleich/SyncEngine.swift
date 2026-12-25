@@ -335,6 +335,13 @@ public final class SyncEngine {
         try await tell(connection) { _ in (areas, writing) }
     }
 
+    /// Dasselbe für die Schalter der Seite: Ein Text sagt, was nicht ging.
+    public func set(_ connection: AIConnection, to areas: [ShareArea], writing: [ShareArea]) async -> String? {
+        do { try await change(connection, to: areas, writing: writing); return nil } catch {
+            return "Nicht geändert. \((error as? ServerProblem ?? ServerProblem(.unavailable)).copyText())"
+        }
+    }
+
     /// Nacheinander, damit beim Server zuletzt ankommt, was zuletzt gewählt wurde. `rights` rechnet mit dem Stand, wenn sie an der Reihe ist.
     private func tell(_ connection: AIConnection, _ rights: @escaping @MainActor (AIConnection) -> (areas: [ShareArea], writing: [ShareArea])) async throws {
         // Stand von jetzt, nicht von dem Moment, in dem sie an der Reihe ist: Ein Entzug von dazwischen gilt weiter.

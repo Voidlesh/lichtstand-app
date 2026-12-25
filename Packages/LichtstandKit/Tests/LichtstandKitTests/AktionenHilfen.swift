@@ -148,7 +148,14 @@ final class FakeApp: ActionHost, ChatHost {
         disk = world.own; saves.append(world.own)
     }
     func report(_ problem: String) { notices.append(problem) }
-    func enter(_ drink: LocalValue) async { drinks[drink.id] = drink }
+    /// Läuft beim nächsten Eintragen eines Getränks, als wäre Apple Health langsam.
+    var duringEnter: (() async -> Void)?
+    func enter(_ drink: LocalValue) async {
+        let work = duringEnter
+        duringEnter = nil
+        await work?()
+        drinks[drink.id] = drink
+    }
     func remove(_ drink: LocalValue) async throws {
         if failsToRemove { throw Denied() }
         drinks[drink.id] = nil
@@ -156,6 +163,9 @@ final class FakeApp: ActionHost, ChatHost {
     func recalculate() { recalculation.request() }
     /// Was verbundene KIs ändern dürfen, und was der Server vor dem Übernehmen sagt.
     var rights: (UUID) -> ConnectionRights? = { _ in nil }, askServer: (ChangeRecord) async -> String? = { _ in nil }, outsideChanges = 0
+    /// Beispieldaten: Dann hat der Server hier nichts zu suchen.
+    var isBlocked: () -> Bool = { false }
+    var isServerBlocked: Bool { isBlocked() }
     func rights(of connection: UUID) -> ConnectionRights? { rights(connection) }
     func clearance(for record: ChangeRecord) async -> String? { await askServer(record) }
     func outsideChanged() { outsideChanges += 1 }

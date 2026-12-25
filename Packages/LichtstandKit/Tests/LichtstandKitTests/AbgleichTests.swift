@@ -58,6 +58,20 @@ final class CopyServer: ServerTransport, TokenStore, @unchecked Sendable {
     private static func reply(_ status: Int, _ body: JSONValue?) -> ServerResponse { ServerResponse(status: status, body: pieces(body?.encoded() ?? Data())) }
     private func refuse(_ status: Int, _ code: String) -> (Int, JSONValue?) { (status, ["type": "error", "code": .string(code)]) }
 
+    private func target(of change: [String: JSONValue]) -> [String: JSONValue]? {
+        change["args"]?["change_id"]?.text.flatMap { id in changes.first { $0["id"]?.text?.hasPrefix(id.lowercased()) == true } }
+    }
+    private func isAllowed(_ change: [String: JSONValue]) -> Bool {
+        let original = change["action"]?.text == "undo_change" ? target(of: change) ?? [:] : change
+        guard case .area(let area)? = ActionCatalog.find(original["action"]?.text ?? "")?.access else { return true }
+        return connections.first { $0["id"] == change["connection_id"] }?["write_areas"]?.items?.contains(.string(area.rawValue)) == true
+    }
+    /// Wie der echte Server: Offenes ohne Recht gilt als verworfen, mit der Verbindung verschwindet alles von ihr.
+    private func discard() {
+        changes.removeAll { change in !connections.contains { $0["id"] == change["connection_id"] } }
+        for change in changes where !isAllowed(change) { if let id = change["id"]?.text, [nil, "needs_confirmation"].contains(states[id]) { states[id] = "discarded" } }
+    }
+
     private func answer(_ call: ServerCall) -> (Int, JSONValue?) {
         let last = String(call.path.split(separator: "/").last ?? "")
         switch call.kind {
@@ -72,23 +86,29 @@ final class CopyServer: ServerTransport, TokenStore, @unchecked Sendable {
         case .deleteArea: 
             areas[last] = nil; numbers[last, default: 1] += 1
             for i in connections.indices { for key in ["areas", "write_areas"] { connections[i][key] = .array((connections[i][key]?.items ?? []).filter { $0.text != last }) } }
-            return (204, nil)
-        case .deleteCopy: areas = [:]; connections = []; for area in ShareArea.allCases { numbers[area.rawValue, default: 1] += 1 }; return (204, nil)
+            discard(); return (204, nil)
+        case .deleteCopy: areas = [:]; connections = []; discard(); for area in ShareArea.allCases { numbers[area.rawValue, default: 1] += 1 }; return (204, nil)
         case .connections: return (200, ["connections": .array(connections.map { .object($0) })])
-        case .deleteConnection: connections.removeAll { $0["id"]?.text == last }; return (204, nil)
+        case .deleteConnection: connections.removeAll { $0["id"]?.text == last }; discard(); return (204, nil)
         case .changeConnection:
             guard let i = connections.firstIndex(where: { $0["id"]?.text == last }) else { return refuse(404, "not_found") }
-            connections[i]["areas"] = call.content?["areas"]; connections[i]["write_areas"] = call.content?["write_areas"]; return (204, nil)
-        case .changes:
-            let writers = Set(connections.filter { $0["write_areas"]?.items?.isEmpty == false }.compactMap { $0["id"]?.text })
-            return (200, ["changes": .array(changes.filter { states[$0["id"]?.text ?? ""] == nil && writers.contains($0["connection_id"]?.text ?? "") }.prefix(50).map { .object($0) })])
+            connections[i]["areas"] = call.content?["areas"]; connections[i]["write_areas"] = call.content?["write_areas"]; discard(); return (204, nil)
+        case .changes: return (200, ["changes": .array(changes.filter { states[$0["id"]?.text ?? ""] == nil && isAllowed($0) }.prefix(50).map { .object($0) })])
         // Wie der echte Server: Was abgeschlossen ist, bleibt es. Dieselbe Meldung noch einmal ist in Ordnung.
         case .reportChange:
-            guard changes.contains(where: { $0["id"]?.text == last }), let state = call.content?["state"]?.text else { return refuse(404, "not_found") }
+            guard let change = changes.first(where: { $0["id"]?.text == last }), let state = call.content?["state"]?.text else { return refuse(404, "not_found") }
             reports.append((last, state, call.content?["reason"]?.text))
-            if states[last] == state { return (204, nil) }
-            guard [nil, "needs_confirmation"].contains(states[last]) || (state == "undone" && states[last] == "applied") else { return refuse(409, "change_closed") }
-            states[last] = state; return (204, nil)
+            let now = states[last] ?? "waiting", isUndo = change["action"]?.text == "undo_change"
+            if now == state { return (204, nil) }
+            let mayFollow = switch state {
+            case "needs_confirmation": now == "waiting"
+            case "applied", "rejected": ["waiting", "needs_confirmation", "discarded", "expired"].contains(now)
+            default: now != "rejected" && !isUndo
+            }
+            guard mayFollow else { return refuse(409, "change_closed") }
+            states[last] = state
+            if isUndo, state == "applied", let target = target(of: change)?["id"]?.text, states[target] != "rejected" { states[target] = "undone" }
+            return (204, nil)
         case .revokeClient: revoked.append(String(call.path.split(separator: "=").last ?? "")); return (204, nil)
         case .newPairing: pairing = ["state": "open"]; return (200, ["code": "ABCD-EFGH", "expires_at": "2026-06-17T17:10:00Z"])
         case .pairing: return (200, pairing)
@@ -139,6 +159,8 @@ extension CopyServer {
     let app = FakeApp()
     private(set) var inbox: ChangeInbox!
     var arrivals: [ChangeInbox.Arrivals] = []
+    /// Gesetzt gehen die eigenen Daten aus `app` hinaus, und Apple Health wurde zuletzt dann gelesen.
+    var lastRefresh: Date?
     /// Beide Ablagen als Datei, wie sie ein Neustart fände. `nil`: nicht da.
     var saved: Data?, order: Data?, failsToSaveOrder = false, accountDeletions = 0, hasAssistant = false
     private(set) var engine: SyncEngine!
@@ -156,7 +178,7 @@ extension CopyServer {
         self.clock = clock
         session = ServerSession(transport: server, store: server, isAllowed: { [weak self] in await self?.hasAssistant ?? false }, mayCopy: { [weak self] call in await self?.engine.allows(call) ?? false })
         engine = SyncEngine(session: session, state: state, host: SyncHost(
-            isBlocked: { [weak self] in self?.isDemo ?? true }, values: { [weak self] in self.flatMap { $0.canRead ? $0.world.read : nil } },
+            isBlocked: { [weak self] in self?.isDemo ?? true }, values: { [weak self] in self.flatMap { $0.canRead ? $0.values : nil } },
             save: { [weak self] in self?.saved = try? JSONEncoder().encode($0) }, readRemovals: { [weak self] in try self?.order.map { try JSONDecoder().decode(Removals.self, from: $0) } },
             saveRemovals: { [weak self] in try self?.write($0) }, accountDeleted: { [weak self] in self?.accountDeletions += 1 }, takeChanges: { [weak self] in await self?.inbox.run() }, rightsShrank: { [weak self] in Task { await self?.inbox.sweep() } }, now: { clock.now }, sleep: { [weak self] time in
                 await self?.note(time)
@@ -164,8 +186,15 @@ extension CopyServer {
                 if time > .seconds(9) { try await Task.sleep(for: .seconds(3600)) }
             }))
         inbox = ChangeInbox(engine: engine, runner: app.actions, host: app) { [weak self] in self?.arrivals.append($0) }
-        app.rights = { [weak self] in self?.engine.rights(of: $0) }
+        app.rights = { [weak self] in self?.isDemo == true ? .forDemo : self?.engine.rights(of: $0) }
+        app.isBlocked = { [weak self] in self?.isDemo == true }
         app.askServer = { [weak self] _ in await self?.inbox.clearance() }
+    }
+    private var values: ReadContext {
+        guard let lastRefresh else { return world.read }
+        var values = app.world.read
+        values.valuesFrom = lastRefresh
+        return values
     }
     private(set) var clock = TestClock()
     private func note(_ time: Duration) { waits.append(time) }

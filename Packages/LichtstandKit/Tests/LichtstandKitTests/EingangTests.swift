@@ -60,8 +60,14 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
 
     /// Rechte, Gedächtnis, Lesen und alles, was nur der Assistent kennt, gibt es für eine fremde KI nicht.
     @Test func nurWasDerKanalKennt() {
+        var world = planWorld()
+        _ = try? world.own.memories.add("Ich trainiere gern morgens.", at: world.now, isOwn: false)
+        let writes: [String: JSONValue] = ["remember": ["entries": ["Ich laufe gern."]], "forget": ["id": "m1"]], everywhere = ConnectionRights(areas: Set(ShareArea.allCases), skipsAsking: true)
         for spec in ActionCatalog.all where spec.kind != .write || !spec.channels.contains(.mcp) {
-            guard case .reject = decide(incoming(spec.id, ["text": "x", "id": "m1"]), silent) else { Issue.record("\(spec.id) kommt durch"); continue }
+            // Gültige Angaben: Abgelehnt wird die Aktion selbst, nicht ein falsches Feld.
+            let arguments = writes[spec.id] ?? question(spec, days: 7)
+            if spec.kind == .write { #expect(ActionEngine.plan(spec.id, arguments, channel: .assistant, in: world.edit()).failure == nil, "\(spec.id) ist als Probe ungültig") }
+            #expect(decide(incoming(spec.id, arguments), everywhere, world) == .reject(.unknown), "\(spec.id)")
         }
     }
 
@@ -140,9 +146,20 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
     if let link = phone.engine.connection(claude) { Task { try? await phone.engine.change(link, to: ShareArea.changeable, writing: []) } }
     await Task.yield()
 }
+@MainActor private func deleteAccount(_ phone: Phone) async { phone.server.before = [:]; try? await phone.engine.stopEverything(deletesAccount: true) }
+@MainActor private func close(_ phone: Phone, _ id: String, isGone: Bool) {
+    phone.server.before = [:]
+    if isGone { phone.server.changes = [] } else { phone.server.states[id] = "expired" }
+}
 /// Der Nutzer tippt, während etwas unterwegs ist.
 @MainActor private final class Decision {
     var task: Task<Void, Never>?
+    /// Der Assistent trägt etwas ein und hängt an Apple Health, bis `gate` offen ist.
+    func write(_ phone: Phone, _ gate: Gate) {
+        phone.server.before = [:]
+        phone.app.duringEnter = { await gate.pass() }
+        task = Task { _ = await phone.app.actions.run("log_drink", water, from: .assistant) }
+    }
     func start(_ phone: Phone, _ id: UUID, accepts: Bool) {
         phone.server.before = [:]
         task = Task { if accepts { _ = await phone.app.actions.accept(id) } else { await phone.app.actions.decline(id) } }
@@ -222,7 +239,7 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         phone.server.refusals = [:]
         try phone.restart(); await phone.engine.run()
         #expect(phone.server.connections[0]["write_areas"] == ["training"] && phone.engine.connection(claude)?.isWaitingForServer == false)
-        #expect(phone.app.drinks.isEmpty && state(phone, drink) == "rejected" && state(phone, meal) == "rejected")
+        #expect(phone.app.drinks.isEmpty && state(phone, drink) == "discarded" && state(phone, meal) == "rejected")
         #expect(phone.server.reports.contains { $0.id == meal.uuidString.lowercased() && $0.reason == "not_allowed" })
         try await phone.engine.change(try #require(phone.engine.connection(claude)), to: [.training, .nutrition], writing: [.training, .nutrition])
         #expect(phone.engine.connection(claude)?.mayChange == [.training, .nutrition])
@@ -368,7 +385,21 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         #expect(state(phone, id) == "applied")
     }
 
+    /// Der Nutzer erledigt genau die Einheit, die die KI ändern möchte. „Übernehmen“ lässt sie, wie sie ist.
     @Test func erledigteEinheitBleibt() async throws {
+        let phone = try await phone(), id = give(phone, raw("change_plan", planChange(phone.app.world)))
+        await phone.inbox.run()
+        phone.app.world.own.plans[0].markDone([phone.app.world.own.plans[0].weeks[2][0].id])
+        let before = phone.app.world.own.plans
+        guard case .failed = await phone.app.actions.accept(id) else { Issue.record("Erledigtes geändert"); return }
+        await phone.inbox.run()
+        #expect(phone.app.world.own.plans == before && before[0].weeks[2][0].targetMinutes == 30 && phone.app.state(id) == .waiting && state(phone, id) == "needs_confirmation")
+        await phone.app.actions.decline(id); await phone.inbox.run()
+        #expect(state(phone, id) == "rejected")
+    }
+
+    /// Eine andere erledigte Einheit hindert nicht und bleibt erledigt.
+    @Test func andereErledigteEinheitBleibt() async throws {
         let phone = try await phone(), id = give(phone, raw("change_plan", planChange(phone.app.world)))
         await phone.inbox.run()
         let done = phone.app.world.own.plans[0].weeks[1][0].id
@@ -388,7 +419,7 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         // Die KI zieht zurück, während die Karte offen ist.
         let undo = give(phone, raw("undo_change", ["change_id": .string(id.uuidString.lowercased())]))
         guard case .failed(let gone, _) = await phone.app.actions.accept(id) else { Issue.record("trotz Rücknahme übernommen"); return }
-        #expect(gone.contains("zurückgezogen") && phone.app.state(id) == .withdrawn && phone.app.editable.meals.isEmpty && state(phone, undo) == "applied")
+        #expect(gone.contains("gilt nicht mehr") && phone.app.state(id) == .withdrawn && phone.app.editable.meals.isEmpty && state(phone, undo) == "applied")
     }
 
     /// Auf dem Server getrennt, das iPhone weiß es noch nicht: „Übernehmen“ merkt es.
@@ -473,6 +504,269 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
             #expect(phone.app.editable.journal.isEmpty && phone.app.changes.isEmpty)
             answers.insert(phone.server.reports.map { "\($0.state) \($0.reason ?? "")" }.joined())
         }
-        #expect(answers.count == 1, "\(answers)")
+        #expect(answers == ["rejected not_found"])
+    }
+
+    // MARK: Wer zuletzt entschieden hat
+
+    /// Die KI hat Training und Journal gelesen. Apple Health wurde seit 16 Uhr nicht neu geladen, eigene Einträge gehen trotzdem hinaus.
+    private func reading() async throws -> Phone {
+        let phone = try await phone(["training", "journal"], silent: true)
+        phone.lastRefresh = at(lastDay, 16)
+        phone.app.world.own.routines = [World.shared.own.routines[0]]
+        await phone.share([.training, .journal])
+        #expect(phone.server.areas.count == 2 && phone.engine.connection(claude)?.skipsAsking == true)
+        return phone
+    }
+    /// Zeitpunkt, den die KI beim Lesen bekommt und den der Server bei ihrer nächsten Änderung nennt.
+    private func read(_ phone: Phone, _ area: ShareArea) throws -> String { try #require(phone.server.areas[area.rawValue]?["as_of"]?.text) }
+    private func give(_ phone: Phone, _ action: String, _ arguments: JSONValue, read base: String?) -> UUID {
+        phone.app.world.now += 60
+        var change = raw(action, arguments)
+        change["base"] = base.map { .string($0) } ?? .null
+        return give(phone, change)
+    }
+    private func mood(_ value: Double?) -> JSONValue { ["tag_id": "mood", "date": .string(lastDay.description), "value": value.map { .number($0) } ?? .null] }
+    private func setMood(_ phone: Phone, _ value: Double) {
+        phone.app.world.now += 60
+        phone.app.world.own.journal = [JournalEntry(day: lastDay, tagID: "mood", value: value, updated: phone.app.world.now)]
+    }
+
+    /// Eine Änderung, die die KI macht, und eine andere am selben Objekt.
+    private struct Attempt { let name: String, area: ShareArea, action: String, same: JSONValue, different: JSONValue, prepares: @MainActor (Phone) -> Void }
+    private func attempts() -> [Attempt] {
+        let world = planWorld(), plan = world.own.plans[0].id.uuidString, routine = World.shared.own.routines[0].id.uuidString
+        func save(_ name: String) -> JSONValue { ["id": .string(routine), "name": .string(name), "blocks": [["exercise_id": "barbell-back-squat", "sets": 3, "reps": 5, "weight_kg": 60, "rest_seconds": 120]]] }
+        // Kennungen des Plans vergibt `planWorld` jedes Mal neu, deshalb bekommt jedes iPhone genau diese Welt.
+        let own: @MainActor (Phone) -> Void = { $0.app.world.own.plans = world.own.plans }
+        return [
+            Attempt(name: "Status", area: .training, action: "set_plan_status", same: ["plan_id": .string(plan), "status": "paused"], different: ["plan_id": .string(plan), "status": "finished"], prepares: own),
+            Attempt(name: "Einheit", area: .training, action: "change_plan", same: planChange(world), different: planChange(world, minutes: 60), prepares: own),
+            Attempt(name: "Routine", area: .training, action: "save_routine", same: save("Beine neu"), different: save("Beine anders"), prepares: { _ in }),
+            Attempt(name: "Journal leer", area: .journal, action: "set_journal_entry", same: mood(4), different: mood(5), prepares: { _ in }),
+            Attempt(name: "Journal", area: .journal, action: "set_journal_entry", same: mood(4), different: mood(5), prepares: { self.setMood($0, 2) }),
+        ]
+    }
+
+    /// Der Nutzer nimmt eine Änderung der KI zurück. Mit ihrem alten Lesestand setzt sie sich nicht ohne Frage wieder durch, nach neuem Lesen schon.
+    @Test func rueckgaengigDesNutzersGewinnt() async throws {
+        for attempt in attempts() {
+            let phone = try await reading()
+            attempt.prepares(phone); await phone.engine.run()
+            let old = try read(phone, attempt.area), first = give(phone, attempt.action, attempt.same, read: old)
+            await phone.inbox.run()
+            #expect(phone.app.state(first) == .applied, "\(attempt.name)")
+            phone.app.world.now += 60
+            guard case .done = await phone.app.actions.undo(first) else { Issue.record("\(attempt.name): Rückgängig scheitert"); continue }
+            let mine = phone.app.editable
+            let again = give(phone, attempt.action, attempt.same, read: old), another = give(phone, attempt.action, attempt.different, read: old), blind = give(phone, attempt.action, attempt.same, read: nil)
+            await phone.inbox.run()
+            #expect(phone.app.editable == mine, "\(attempt.name): überschrieben")
+            #expect(phone.app.state(another) == .waiting && phone.app.state(blind) == .waiting && phone.app.state(again) == .withdrawn, "\(attempt.name)")
+            #expect(phone.server.reports.filter { $0.state == "needs_confirmation" }.map(\.reason) == ["conflict", "conflict", "conflict"] && state(phone, first) == "undone", "\(attempt.name)")
+            // Die KI liest neu. Der Inhalt ist derselbe wie beim ersten Mal, der Zeitpunkt nicht.
+            await phone.engine.run()
+            let new = try read(phone, attempt.area)
+            let later = give(phone, attempt.action, attempt.same, read: new)
+            await phone.inbox.run()
+            #expect(new != old && phone.app.state(later) == .applied, "\(attempt.name): fragt trotz neuem Lesen")
+        }
+    }
+
+    /// Auch „Trotzdem zurücksetzen“ ist eine Entscheidung des Nutzers. Nimmt die KI selbst zurück, bleibt es ihr eigener Stand.
+    @Test func werZuruecknimmtEntscheidet() async throws {
+        let phone = try await reading(), old = try read(phone, .journal), first = give(phone, "set_journal_entry", mood(4), read: old)
+        await phone.inbox.run()
+        setMood(phone, 3)
+        #expect(await phone.app.actions.undo(first) == .changedSince)
+        guard case .done = await phone.app.actions.undo(first, force: true) else { Issue.record("Zurücksetzen scheitert"); return }
+        let again = give(phone, "set_journal_entry", mood(4), read: old)
+        await phone.inbox.run()
+        #expect(phone.app.state(again) == .waiting && phone.app.editable.journal.isEmpty)
+
+        let other = try await reading(), read = try read(other, .journal), entry = give(other, "set_journal_entry", mood(4), read: read)
+        await other.inbox.run()
+        let undo = give(other, "undo_change", ["change_id": .string(entry.uuidString.lowercased())], read: nil)
+        await other.inbox.run()
+        #expect(other.app.editable.journal.isEmpty && state(other, undo) == "applied" && state(other, entry) == "undone")
+        let next = give(other, "set_journal_entry", mood(5), read: read)
+        await other.inbox.run()
+        #expect(other.app.state(next) == .applied && other.app.editable.journal.first?.value == 5)
+    }
+
+    /// Eigene Einträge gehen ohne neues Laden aus Apple Health hinaus. Liest die KI genau sie, hat sich danach nichts geändert.
+    @Test func eigeneAenderungGelesenIstKeinKonflikt() async throws {
+        let phone = try await reading(), before = (journal: try read(phone, .journal), training: try read(phone, .training))
+        setMood(phone, 2); phone.app.world.own.plans[0].goal = "Mein Ziel"
+        await phone.engine.run()
+        let after = (journal: try read(phone, .journal), training: try read(phone, .training))
+        // Die Werte sehen dadurch nicht frischer aus.
+        for text in [after.journal, after.training] { #expect(abs(try #require(Date(serverText: text)).timeIntervalSince(at(lastDay, 16))) < 1, "\(text)") }
+        let late = give(phone, "set_journal_entry", mood(5), read: before.journal), stop = give(phone, "set_plan_status", pausing(phone.app.world), read: before.training)
+        await phone.inbox.run()
+        #expect(phone.app.state(late) == .waiting && phone.app.state(stop) == .waiting && phone.server.reports.map(\.reason) == ["conflict", "conflict"], "Den Stand davor kennt sie nicht")
+        let entry = give(phone, "set_journal_entry", mood(4), read: after.journal), pause = give(phone, "set_plan_status", ["plan_id": .string(phone.app.world.own.plans[0].id.uuidString), "status": "finished"], read: after.training)
+        await phone.inbox.run()
+        #expect(phone.app.state(entry) == .applied && phone.app.state(pause) == .applied)
+        // Ein Zeitpunkt, den dieses iPhone nie genannt hat: Es fragt, behauptet aber nichts.
+        setMood(phone, 1)
+        let unknown = give(phone, "set_journal_entry", mood(3), read: "2026-06-17T09:00:00+02:00")
+        await phone.inbox.run()
+        #expect(phone.app.state(unknown) == .waiting && phone.app.changes.first { $0.id == unknown }?.outside?.reason == nil)
+    }
+
+    // MARK: Demo-Modus mitten im Durchgang
+
+    /// Schaltet der Nutzer um, während ein Durchgang läuft, landet nichts in den Beispieldaten, und der Server erfährt nichts Falsches.
+    @Test func demoMittenImDurchgang() async throws {
+        for isSaving in [false, true] {
+            let phone = try await phone(), gate = Gate(isOpen: false), id = give(phone, raw("log_drink", water))
+            var mine: UserCollections?
+            func toDemo() { mine = phone.app.world.own; phone.isDemo = true; phone.app.world.own = planWorld().own }
+            if isSaving { phone.app.duringSave = { _ in toDemo() }; await phone.inbox.run() } else {
+                // `receive` wartet, weil der Assistent gerade nach Apple Health schreibt.
+                let writing = Decision()
+                phone.server.before[.connections] = { await writing.write(phone, gate) }
+                let round = Task { await phone.inbox.run() }
+                while await gate.count == 0 { try await Task.sleep(for: .milliseconds(2)) }
+                try await Task.sleep(for: .milliseconds(100))
+                toDemo(); await gate.open()
+                await writing.task?.value; await round.value
+            }
+            #expect(phone.app.drinks[id] == nil && !phone.app.changes.contains { $0.id == id } && phone.server.reports.isEmpty, "\(isSaving)")
+            // Zurück bei den eigenen Daten geschieht es, genau einmal.
+            phone.app.world.own = try #require(mine); phone.isDemo = false
+            await phone.app.actions.recover(); await phone.inbox.run(); await phone.inbox.run()
+            #expect(phone.app.state(id) == .applied && phone.app.drinks[id]?.amount == 300 && state(phone, id) == "applied" && phone.server.reports.count == 1, "\(isSaving)")
+        }
+    }
+
+    // MARK: Rechte ohne klare Antwort
+
+    /// Der Server hat das Recht vielleicht schon eingetragen. Die App sagt nie „Nicht geändert“, bevor sie es weiß.
+    @Test func verloreneAntwortBeimEinschalten() async throws {
+        func reader() async throws -> (Phone, AIConnection) {
+            let phone = Phone()
+            var link = CopyServer.writer(); link["write_areas"] = []
+            phone.server.connections = [link]; await phone.engine.loadConnections()
+            return (phone, try #require(phone.engine.connection(claude)))
+        }
+        var (phone, link) = try await reader()
+        phone.server.lostReplies[.changeConnection] = 1
+        // Die neue Liste ist die klare Antwort: Es ist an.
+        #expect(await phone.engine.set(link, to: link.areas, writing: [.training]) == nil)
+        #expect(phone.engine.connection(claude)?.mayChange == [.training])
+        // Auch danach kein Netz.
+        (phone, link) = try await reader()
+        phone.server.lostReplies[.changeConnection] = 1; phone.offline(.connections)
+        var text = await phone.engine.set(link, to: link.areas, writing: [.training])
+        #expect(text?.hasPrefix("Noch nicht bestätigt.") == true && phone.engine.connection(claude)?.mayChange == [] && !phone.engine.hasWriters)
+        // Dasselbe beim Leserecht.
+        text = await phone.engine.set(link, to: [.training], writing: [])
+        #expect(text == nil && phone.engine.connection(claude)?.areas == [.training])
+        phone.offline(.changeConnection, 1); phone.offline(.connections, 1)
+        text = await phone.engine.set(link, to: [.training, .journal], writing: [])
+        #expect(text?.hasPrefix("Noch nicht bestätigt.") == true)
+        // Eine klare Ablehnung ist eine.
+        phone.server.refusals = [.changeConnection: [(400, "invalid_request")]]
+        text = await phone.engine.set(link, to: link.areas, writing: [.training])
+        #expect(text?.hasPrefix("Nicht geändert.") == true)
+    }
+
+    /// Mit dem Recht für Training endet „ohne Nachfrage“, egal wer es entzieht. Neu erlaubt fragt die App wieder.
+    @Test func ohneNachfrageEndetMitDemRecht() async throws {
+        for way in ["hier", "ohne Netz", "Bereich beendet", "auf dem Server"] {
+            let phone = try await phone(silent: true), link = try #require(phone.engine.connection(claude))
+            switch way {
+            case "hier": try await phone.engine.change(link, to: ShareArea.changeable, writing: [.nutrition])
+            case "ohne Netz": phone.offline(.changeConnection, 1); try? await phone.engine.change(link, to: ShareArea.changeable, writing: [.nutrition])
+            case "Bereich beendet":
+                await phone.share([.training, .journal]); phone.engine.stopSharing(.training); await phone.engine.run()
+                await phone.share([.training, .journal])
+            default: phone.server.connections[0]["write_areas"] = ["nutrition"]; await phone.engine.loadConnections()
+            }
+            #expect(phone.engine.connection(claude)?.skipsAsking == false, "\(way)")
+            try await phone.engine.change(try #require(phone.engine.connection(claude)), to: ShareArea.changeable, writing: ShareArea.changeable)
+            #expect(phone.engine.connection(claude)?.mayChange.contains(.training) == true && phone.engine.connection(claude)?.skipsAsking == false, "\(way)")
+        }
+    }
+
+    // MARK: Störungen
+
+    /// Der Server stört beim Holen oder beim Melden. Nichts geschieht doppelt, und beim nächsten Mal geht es weiter.
+    @Test func stoerungBeimHolenUndMelden() async throws {
+        let refusals = [(401, "unauthorized"), (429, "busy"), (500, "internal"), (503, "mcp_off"), (503, "sync_off"), (0, "")]
+        for kind in [ServerCall.Kind.changes, .reportChange] {
+            for refusal in refusals {
+                let phone = try await phone(), id = give(phone, raw("log_drink", water)), name = "\(kind) \(refusal)"
+                phone.server.refusals[kind] = [refusal, refusal, refusal]
+                await phone.inbox.run()
+                #expect(phone.inbox.problem != nil && state(phone, id) == nil && phone.app.drinks.count == (kind == .changes ? 0 : 1), "\(name)")
+                phone.server.refusals = [:]
+                await phone.inbox.run(); await phone.inbox.run()
+                #expect(phone.app.drinks.count == 1 && state(phone, id) == "applied" && phone.app.changes.count == 1 && phone.server.reports.count == 1 && phone.inbox.problem == nil, "\(name)")
+            }
+        }
+        // Eine Antwort, die keine Liste enthält, ist keine leere Liste.
+        let phone = try await phone(), id = give(phone, raw("log_drink", water))
+        phone.server.refusals[.changes] = [(200, "kaputt")]
+        await phone.inbox.run()
+        #expect(phone.inbox.problem?.code == .unavailable && phone.app.drinks.isEmpty)
+        await phone.inbox.run()
+        #expect(state(phone, id) == "applied")
+    }
+
+    /// Während geholt wird, löscht der Nutzer sein Konto.
+    @Test func kontoGeloeschtBeimHolen() async throws {
+        let phone = try await phone()
+        _ = give(phone, raw("log_drink", water))
+        phone.server.before[.changes] = { await deleteAccount(phone) }
+        await phone.inbox.run(); await phone.engine.run(); await phone.inbox.run()
+        #expect(phone.app.drinks.isEmpty && phone.app.changes.isEmpty && phone.server.reports.isEmpty)
+    }
+
+    /// Der Server führt den Vorschlag nicht mehr als offen, wenn die Meldung „wartet“ ankommt.
+    @Test func wartendesGiltAufDemServerNichtMehr() async throws {
+        for isGone in [false, true] {
+            let phone = try await phone(), id = give(phone, raw("log_meal", dish)), key = id.uuidString.lowercased()
+            phone.server.before[.reportChange] = { await close(phone, key, isGone: isGone) }
+            await phone.inbox.run()
+            #expect(phone.app.state(id) == .withdrawn && phone.app.editable.meals.isEmpty)
+            guard case .failed(let text, _) = await phone.app.actions.accept(id) else { Issue.record("trotzdem übernommen"); return }
+            #expect(!text.contains("KI"), "Wer es beendet hat, weiß die App nicht: \(text)")
+        }
+    }
+
+    /// Dort abgelaufen, hier noch offen: Der Nutzer darf es übernehmen, und die KI erfährt es.
+    @Test func dortAbgelaufenHierUebernommen() async throws {
+        let phone = try await phone(), id = give(phone, raw("log_meal", dish))
+        await phone.inbox.run()
+        phone.server.states[id.uuidString.lowercased()] = "expired"
+        guard case .done = await phone.app.actions.accept(id) else { Issue.record("Übernehmen scheitert"); return }
+        await phone.inbox.run()
+        #expect(phone.app.editable.meals.count == 1 && state(phone, id) == "applied")
+    }
+
+    /// Ist nur der Speicher voll, ist eine Rücknahme nicht endgültig gescheitert. Lässt Apple Health nicht löschen, schon.
+    @Test func ruecknahmeOhneSpeicherplatz() async throws {
+        let phone = try await phone(), drink = give(phone, raw("log_drink", water))
+        await phone.inbox.run()
+        let undo = give(phone, raw("undo_change", ["change_id": .string(drink.uuidString.lowercased())]))
+        phone.app.failsToSave = true
+        await phone.inbox.run()
+        #expect(phone.app.drinks.count == 1 && state(phone, undo) == nil)
+        phone.app.failsToSave = false; phone.app.failsToRemove = true
+        await phone.inbox.run()
+        #expect(phone.app.drinks.count == 1 && state(phone, undo) == "rejected" && phone.server.reports.last?.reason == "internal")
+    }
+
+    /// Ist die Anmeldung weg, verspricht keine Karte mehr etwas.
+    @Test func kartenOhneAnmeldungVerschwinden() async throws {
+        let phone = try await phone(), id = give(phone, raw("log_meal", dish))
+        await phone.inbox.run()
+        #expect(phone.app.state(id) == .waiting)
+        phone.server.isRefreshRefused = true; phone.server.refusals[.connections] = [(401, "unauthorized")]
+        await phone.engine.loadConnections(); await phone.inbox.sweep()
+        #expect(phone.app.state(id) == .declined && !phone.engine.hasWriters && phone.engine.state.connections?.count == 2)
     }
 }
