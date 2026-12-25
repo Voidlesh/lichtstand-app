@@ -92,7 +92,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .refused: hasEffect ? "Claude beantwortet diese Frage nicht. Frag bitte anders." : "Claude beantwortet diese Frage nicht. Beschreib es mit Worten oder trag dein Essen selbst ein."
         case .cut: hasEffect ? nil : "Die Antwort wurde zu lang und bricht hier ab. Beschreib es mit Worten oder trag dein Essen selbst ein."
         case .tooManySteps: hasEffect ? nil : "Dafür müsste Claude zu viel nachlesen. Beschreib genauer, was du brauchst."
-        case .aiOff, .budgetUsed: hasEffect ? nil : "Claude macht gerade Pause. Trag dein Essen solange selbst ein."
+        case .aiOff, .budgetUsed: hasEffect ? "Claude macht gerade Pause. Später geht es weiter." : "Claude macht gerade Pause. Trag dein Essen solange selbst ein."
         default: nil
         }
     }
