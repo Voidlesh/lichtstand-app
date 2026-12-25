@@ -14,6 +14,7 @@ enum Contract {
                 "channels": .array(ActionSpec.Channel.allCases.filter(spec.channels.contains).map { .string($0.rawValue) }),
                 "confirmation": .string(spec.confirmation.rawValue), "schema": spec.schema.json,
             ]
+            if let note = spec.assistantNote { fields["assistant_note"] = .string(note) }
             if let result = spec.result { fields["result"] = result.json }
             let variants = ActionLimits.variants(spec)
             if !variants.isEmpty { fields["variants"] = .array(variants.map(\.json)) }

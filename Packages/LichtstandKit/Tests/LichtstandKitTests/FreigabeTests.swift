@@ -638,9 +638,19 @@ import Testing
 
     // MARK: Vertrag
 
+    /// Eine verbundene KI bekommt `waiting_for_iphone`, nie die Antworten des Assistenten, und bei ihr geschieht nichts sofort.
+    @Test func beschreibungenPassenZuBeidenKanaelen() {
+        let shared = ActionCatalog.all.filter { $0.channels.contains(.mcp) }
+        for spec in shared {
+            #expect(!spec.summary.contains("shown_to_user") && !spec.summary.contains("state:") && !spec.summary.contains("sofort") && !spec.summary.contains("Gespräch"), "\(spec.id)")
+        }
+        #expect(shared.filter { $0.assistantNote?.contains("shown_to_user") == true }.map(\.id) == ["log_drink", "set_journal_entry", "log_workout"])
+        #expect(ActionCatalog.all.allSatisfy { $0.assistantNote == nil || $0.channels.contains(.assistant) })
+    }
+
     /// Je Fassung der Fingerabdruck von Katalog und Bereichen. Liegt eine Fassung auf `main`, bleibt ihre Zeile für immer:
     /// Dann braucht jede Änderung die nächste Nummer und eine neue Zeile. `Scripts/pruefe.sh` vergleicht zusätzlich mit `main`.
-    private static let fingerprints = [1: "2e6d883b", 2: "65bef429", 3: "6a21fcff"]
+    private static let fingerprints = [1: "2e6d883b", 2: "65bef429", 3: "6a21fcff", 4: "297a993c"]
     @Test func geaenderterVertragBrauchtEineNeueNummer() {
         let print = Stable.short(Contract.actions.string + Contract.areas.string)
         #expect(Self.fingerprints[ActionCatalog.contract] == print,
