@@ -428,8 +428,8 @@ struct EssenSchaetzungView: View {
     private var review: some View {
         Form {
             hintSection
-            if !isSaving, let changed {
-                Section { Label { Text(changed).foregroundStyle(Theme.text) } icon: { Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(Theme.attention) } }.listRowBackground(Theme.card)
+            if !isSaving, let notice = changed ?? alreadyEaten {
+                Section { Label { Text(notice).foregroundStyle(Theme.text) } icon: { Image(systemName: "info.circle").foregroundStyle(Theme.attention) } }.listRowBackground(Theme.card)
             }
             if let failure {
                 Section { failureText(failure) }.listRowBackground(Theme.card)
@@ -471,6 +471,12 @@ struct EssenSchaetzungView: View {
         case .gone: "Im Gespräch liegt diese Mahlzeit nicht mehr im Korb. „Eintragen“ trägt trotzdem ein, was hier steht."
         case .waiting, .decided: nil
         }
+    }
+
+    /// „Doch zwei Brötchen“ nach dem Eintragen legt die Mahlzeit noch einmal ganz in den Korb. Snacks gibt es mehrere am Tag.
+    private var alreadyEaten: String? {
+        guard standing != .decided, slot != .snack, model.meals(on: day).contains(where: { $0.slot == slot }) else { return nil }
+        return "Unter „\(slot.name)“ steht \(TagebuchDatum.inSentence(day, today: model.day)) schon etwas im Tagebuch. Was hier steht, kommt dazu."
     }
 
     private var reviewNote: String {
