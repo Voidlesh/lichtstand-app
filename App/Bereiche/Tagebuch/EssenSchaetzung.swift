@@ -178,7 +178,7 @@ struct EssenSchaetzungView: View {
         case .claude:
             if server.isReady { form }
             else if !server.hasConsent { byHand("Zum Schätzen gehen deine Beschreibung und dein Foto an Claude. Dafür fehlt deine Zustimmung.", "Claude einrichten") { sheet = .setup } }
-            else { byHand("Deine Anmeldung bei Claude fehlt oder ist abgelaufen. Mit einem Einladungscode geht es weiter.", "Code eingeben", isMain: true) { sheet = .setup } }
+            else { byHand("Deine Anmeldung bei Claude fehlt oder ist abgelaufen. Mit einem Einladungscode geht es weiter.", server.codeTitle, isMain: true) { sheet = .setup } }
         }
     }
 
@@ -215,7 +215,7 @@ struct EssenSchaetzungView: View {
                     .listRowBackground(Theme.card)
             }
             Section {
-                TextField(leise: "Zum Beispiel: zwei Brötchen mit Käse und ein Ei", text: $text, axis: .vertical)
+                TextField(leise: "Zum Beispiel: zwei Brötchen mit Käse", text: $text, axis: .vertical)
                     .lineLimit(3...8)
                     .onChange(of: text) { if text.count > ServerCall.longestDescription { text = String(text.prefix(ServerCall.longestDescription)) } }
                     .accessibilityLabel("Beschreibung")
@@ -239,7 +239,7 @@ struct EssenSchaetzungView: View {
             } footer: {
                 Text(provider == .claude
                     ? "Claude schätzt über unseren Server. Du prüfst das Ergebnis, bevor etwas eingetragen wird."
-                    : "Apples Modell schätzt auf deinem iPhone, nichts wird übertragen. Du prüfst das Ergebnis, bevor etwas eingetragen wird.")
+                    : "Apples Sprachmodell schätzt auf deinem iPhone, nichts wird übertragen. Du prüfst das Ergebnis, bevor etwas eingetragen wird.")
                     .padding(.bottom, Theme.Space.xl)
             }
             .listRowBackground(Theme.card)
@@ -255,11 +255,11 @@ struct EssenSchaetzungView: View {
 
     @ViewBuilder private func failureSection(_ failure: CoachFehler) -> some View {
         Section {
-            Label(failure.message, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.text)
+            failureText(failure)
             ForEach(failure.remedies.indices, id: \.self) { index in
                 switch failure.remedies[index] {
                 case .retry: Button("Nochmal versuchen") { start() }.disabled(trimmed.isEmpty && photo == nil).formularZeile()
-                case .signIn: Button("Code eingeben") { sheet = .setup }.formularZeile()
+                case .signIn: Button(server.codeTitle) { sheet = .setup }.formularZeile()
                 case .settings: Button("Assistent einstellen") { showSettings = true }.formularZeile()
                 case .newChat, .withoutClaude: EmptyView()
                 }
@@ -270,6 +270,11 @@ struct EssenSchaetzungView: View {
         if isPaused {
             Section { Button("Von Hand eintragen", action: addByHand).buttonStyle(.main(Theme.food)).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
         }
+    }
+
+    /// Dasselbe Zeichen wie im Gespräch.
+    private func failureText(_ failure: CoachFehler) -> some View {
+        Label { Text(failure.message).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
     }
 
     /// Fotos wertet nur Claude aus. Ist es nicht gewählt, steht davon nichts da.
@@ -411,7 +416,7 @@ struct EssenSchaetzungView: View {
             }
         }
         guard let problem = error as? CoachFehler else { return CoachFehler(message: error.localizedDescription, remedy: .retry) }
-        return problem == .declined ? CoachFehler(message: "Das Modell hat diese Schätzung abgelehnt. Beschreibe die Mahlzeit anders.", remedy: nil) : problem
+        return problem == .declined ? CoachFehler(message: "Das Sprachmodell hat diese Schätzung abgelehnt. Beschreibe die Mahlzeit anders.", remedy: nil) : problem
     }
 
     // MARK: Prüfen
@@ -424,7 +429,7 @@ struct EssenSchaetzungView: View {
         Form {
             hintSection
             if let failure {
-                Section { Label(failure.message, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.text) }.listRowBackground(Theme.card)
+                Section { failureText(failure) }.listRowBackground(Theme.card)
             }
             Section {
                 ForEach($items) { $item in
@@ -445,7 +450,7 @@ struct EssenSchaetzungView: View {
                 MenueFeld(title: "Mahlzeit", selection: $slot, options: MealSlot.allCases.map { ($0, $0.name) })
             } footer: {
                 // Am Rollende steht die Zeile über dem Übergang zur 112, nicht darin.
-                Text("Eintrag für \(TagebuchDatum.inSentence(day)), \(Format.time(date))\u{A0}Uhr").padding(.bottom, Theme.Space.xl)
+                Text("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day)), \(Format.time(date))\u{A0}Uhr").padding(.bottom, Theme.Space.xl)
             }
             .listRowBackground(Theme.card)
         }
@@ -503,7 +508,7 @@ private struct Knopfkarte: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(rows.indices, id: \.self) { index in
-                if index > 0 { Divider().overlay(Theme.line).padding(.leading, Theme.Space.l) }
+                if index > 0 { Divider().overlay(Theme.line).padding(.horizontal, Theme.Space.l) }
                 Button(action: rows[index].action) {
                     Text(rows[index].title).foregroundStyle(Theme.accent).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         .padding(.vertical, Theme.Space.s).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading).padding(.horizontal, Theme.Space.l).contentShape(.rect)

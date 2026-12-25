@@ -7,6 +7,7 @@ import SwiftUI
 /// Eine verbundene KI: seit wann, zuletzt benutzt, was sie lesen und ändern darf, trennen.
 struct VerbindungView: View {
     let engine: SyncEngine, id: String, isDemo: Bool
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var asksToLeave = false
     @State private var isSaving = false
@@ -36,8 +37,8 @@ struct VerbindungView: View {
 
     private func facts(_ connection: AIConnection) -> some View {
         Section {
-            ValueLine("Verbunden seit", SyncText.moment(connection.created, now: Date()))
-            ValueLine("Zuletzt benutzt", connection.lastUsed.map { SyncText.moment($0, now: Date()) } ?? "noch nie")
+            ValueLine("Verbunden seit", SyncText.moment(connection.created, today: model.day))
+            ValueLine("Zuletzt benutzt", connection.lastUsed.map { SyncText.moment($0, today: model.day) } ?? "noch nie")
             ValueLine("Adresse", connection.who.kind == .computer ? "\(connection.who.host), ein Computer" : connection.who.host)
             if let name = connection.who.calledItself { ValueLine("Nennt sich", "„\(name)“") }
         }

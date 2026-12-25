@@ -47,7 +47,8 @@ struct Aktionszeile: View {
                     ForEach(remembered) { Text($0.text).font(.footnote).foregroundStyle(Theme.textSoft).padding(.vertical, 1) }
                 }
                 if let done = record.doneText {
-                    Label { Text(done).foregroundStyle(Theme.text) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.font(.footnote.weight(.medium))
+                    // Ein einzelnes Wort wird in den größten Schriften eher kleiner als getrennt.
+                    Label { Text(done).foregroundStyle(Theme.text).lineLimit(done.contains(" ") ? nil : 1).minimumScaleFactor(0.6) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.font(.footnote.weight(.medium))
                 }
                 if let state = record.stateText { Text(state).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
                 if let note = record.note {

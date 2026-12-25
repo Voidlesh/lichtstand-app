@@ -22,7 +22,7 @@ struct PlanVorschlag: View {
                 Aktionssymbol(record: record)
                 VStack(alignment: .leading, spacing: 2) {
                     Text.tidy(title(review, preview)).font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                    Text("Vorschlag: \(record.authorName), \(TagebuchDatum.inSentence(DayKey(record.date))), \(Format.time(record.date)) Uhr").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text("Vorschlag: \(record.authorName), \(TagebuchDatum.inSentence(DayKey(record.date), today: model.day)), \(Format.time(record.date)) Uhr").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -175,6 +175,7 @@ private extension Result where Success == ActionOutcome {
 /// Was in einer Änderung steckt, so ausführlich, dass man ihr zustimmen kann.
 struct Vorschlagsinhalt: View {
     let edits: [Edit]
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         ForEach(edits.indices, id: \.self) { index in
@@ -200,7 +201,7 @@ struct Vorschlagsinhalt: View {
     }
 
     private func when(_ day: DayKey, _ time: Date?) -> some View {
-        Label("Eintrag für \(TagebuchDatum.inSentence(day))\(time.map { ", \(Format.time($0))\u{A0}Uhr" } ?? "")", systemImage: "calendar").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
+        Label("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))\(time.map { ", \(Format.time($0))\u{A0}Uhr" } ?? "")", systemImage: "calendar").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
     }
 }
 

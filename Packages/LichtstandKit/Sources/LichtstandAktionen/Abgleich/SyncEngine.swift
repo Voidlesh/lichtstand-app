@@ -49,6 +49,8 @@ public final class SyncEngine {
     public private(set) var hasConfirmedStop = false
     /// Der Server hat nach dem letzten Ablehnen mit offenem Ausgang bestätigt, dass daraus keine Verbindung besteht.
     public private(set) var hasWithdrawn = false
+    /// Dabei ging auch die frühere Verbindung derselben KI verloren.
+    public private(set) var hasLostEarlier = false
 
     @ObservationIgnored let session: ServerSession
     @ObservationIgnored private let host: SyncHost
@@ -63,8 +65,16 @@ public final class SyncEngine {
     @ObservationIgnored private var failures = 0
     /// Zählt jeden Wechsel der Anmeldung. Was davor begann, schreibt danach nichts mehr.
     @ObservationIgnored private var round = 0
-    /// Zählt getrennte Verbindungen und gelöschte Bereiche.
+    /// Zählt getrennte Verbindungen, gelöschte Bereiche und jedes Erlauben. Eine Liste von vorher gilt danach nicht mehr.
     @ObservationIgnored private var cuts = 0
+    @ObservationIgnored private var isApproving = false
+    /// Eine KI wird gerade verbunden. Ihre neue Zustimmung darf kein alter Widerruf treffen.
+    @ObservationIgnored var isConnecting = false
+    /// Eine alte Kopie wird gerade von selbst gelöscht. Das träfe auch einen neuen Code und eine neue Verbindung.
+    @ObservationIgnored private var isClearing = false
+    /// Zählt, wie oft der Nutzer ein Recht zum Ändern entzogen hat.
+    private struct Withdrawal: Hashable { let id: String, area: ShareArea }
+    @ObservationIgnored private var withdrawals: [Withdrawal: Int] = [:]
     @ObservationIgnored private var listsWanted = 0
     @ObservationIgnored private var telling: Task<Void, any Error>?
     @ObservationIgnored private var listing: Task<Void, Never>?
@@ -88,6 +98,8 @@ public final class SyncEngine {
     public var leaving: Set<String> { (removals.order?.connections ?? []).union(unwanted.map(\.id)) }
     /// Abgelehnt, aber noch offen, ob daraus schon eine Verbindung wurde.
     public var isWithdrawing: Bool { removals.order?.known != nil }
+    /// Erlaubt, aber noch offen, ob die Verbindung besteht.
+    public var isApprovalOpen: Bool { state.isApprovalOpen && !isStopping }
     private var unwanted: [AIConnection] { removals.order?.known.map { known in (state.connections ?? []).filter { known[$0.id] != $0.created } } ?? [] }
     /// Was dort liegt und sich von hier nicht mehr löschen lässt.
     public var leftover: Removals.Leftover? { removals.leftover }
@@ -141,15 +153,18 @@ public final class SyncEngine {
     private func attach() async throws {
         try readRemovals()
         let found = try await session.signIn()
+        // Nie eine eigene KI eingerichtet: Dann gibt es nach dem Ablaufen auch nichts mehr zu prüfen.
+        if let found, found.isExpired, !found.hadCopy, state.signIn == found.id, isUnchecked, removals.order == nil { change { $0 = SyncState(signIn: found.id, connections: []) } }
         // Mit abgelaufener Anmeldung lässt sich der Rest nicht mehr löschen.
         let isLost = found?.isExpired == true && isStopping
         let losesOrder = removals.order.map { $0.signIn != found?.id || isLost } ?? false, losesState = state.signIn.map { $0 != found?.id || isLost } ?? false
         if losesOrder || losesState { leaveBehind(found) }
         // Die Anmeldung gab es schon, der Stand fehlt: Was dort besteht, sagt nur der Server.
-        if state.signIn == nil, let found, !found.isExpired { change { $0 = SyncState(signIn: found.id, mayHoldOldCopy: true) } }
+        if state.signIn == nil, let found, !found.isExpired { change { $0 = SyncState(signIn: found.id, mayHoldOldCopy: true); $0.wasSetUp = found.hadCopy } }
         // Ist sie dazu abgelaufen, sagt es niemand mehr.
         if state.signIn == nil, let found, found.isExpired {
-            note { $0.giveUp(until: host.now().addingTimeInterval(SyncText.keepingTime), isUnsure: $0.order == nil) }
+            // Wer nie eine eigene KI eingerichtet hat, bekommt keinen Hinweis: Dort kann nichts liegen.
+            if found.hadCopy || removals.order != nil { note { $0.giveUp(until: host.now().addingTimeInterval(SyncText.keepingTime), isUnsure: $0.order == nil) } }
             change { $0 = SyncState(signIn: found.id, connections: []) }
         }
     }
@@ -157,7 +172,7 @@ public final class SyncEngine {
     /// Kopie und Verbindungen bestehen weiter, sind von hier aber nicht mehr zu erreichen. Das sagt die App, bis der Nutzer es gelesen hat.
     /// `found`: was jetzt im Schlüsselbund liegt. Ist es abgelaufen, gilt der Hinweis dafür schon als gegeben.
     private func leaveBehind(_ found: ServerSession.SignIn?) {
-        let isKnown = state.hasCopy || removals.order?.hasCopy == true, isThere = isKnown || (state.mayHoldOldCopy && !state.hasConsent)
+        let isKnown = state.hasCopy || removals.order?.hasCopy == true, isThere = isKnown || (state.mayHoldOldCopy && !state.hasConsent && state.wasSetUp)
         let until = ([state.lastSent, removals.order?.lastSent].compactMap { $0 }.max() ?? host.now()).addingTimeInterval(SyncText.keepingTime)
         note { $0.giveUp(until: isThere && until > host.now() ? until : nil, isUnsure: !isKnown) }
         restart()
@@ -206,13 +221,15 @@ public final class SyncEngine {
 
     /// Schließt die Einrichtung ab. Setzt Zustimmung und Auswahl für genau diese Anmeldung und ergänzt nie eine frühere.
     public func setUp(_ areas: [ShareArea]) async throws {
+        guard hasAgreed else { throw ServerProblem(.noConsent) }
         try await attach()
+        try await session.noteCopy()
         guard hasAgreed, let id = state.signIn, !isStopping, !areas.isEmpty else { throw ServerProblem(.noConsent) }
         let old = ShareArea.allCases.filter { !areas.contains($0) && (state.mayHoldOldCopy || state[$0] != nil) }
         if !old.isEmpty { ask { $0.areas.formUnion(old) } }
         change { state in
             let before = state
-            state = SyncState(signIn: id, connections: before.connections); state.hasConsent = true
+            state = SyncState(signIn: id, connections: before.connections); state.hasConsent = true; state.isApprovalOpen = before.isApprovalOpen
             for area in areas { state[area] = before[area]?.phase == .on ? before[area] : SyncState.Area() }
         }
         hasAgreed = false; hasConfirmedStop = false
@@ -274,7 +291,7 @@ public final class SyncEngine {
                 var seen: Int
                 repeat {
                     seen = listsWanted
-                    do { try await attach(); try await fetchConnections(); connectionProblem = nil } catch { if let problem = error as? ServerProblem { connectionProblem = problem; if problem.code == .unauthorized { host.signInLost() } } }
+                    do { try await attach(); try await fetchConnections(); connectionProblem = nil } catch { if let problem = error as? ServerProblem { connectionProblem = problem; if problem.code == .unauthorized { try? await attach(); host.signInLost() } } }
                 } while seen != listsWanted
                 listing = nil
             }
@@ -292,7 +309,8 @@ public final class SyncEngine {
         guard let list else { throw ServerProblem(.unavailable) }
         var found = list.compactMap(AIConnection.init)
         for i in found.indices { found[i].keep(from: state.connections?.first { $0.id == found[i].id }) }
-        change { $0.connections = found }
+        // Lief das Erlauben währenddessen noch, sagt diese Liste nichts darüber.
+        change { $0.connections = found; if !isApproving { $0.isApprovalOpen = false } }
         // Mit demselben Programm neu verbunden: Dessen Zustimmung gilt wieder.
         let again = Set(found.map(\.clientID)).intersection(removals.order?.clients ?? [])
         if !again.isEmpty { note { $0.confirm(clients: again) } }
@@ -310,6 +328,7 @@ public final class SyncEngine {
         let writing = ShareArea.changeable.filter { writing.contains($0) && areas.contains($0) }
         let lost = connection.writeAreas.filter { !writing.contains($0) }
         if !lost.isEmpty {
+            for area in lost { withdrawals[Withdrawal(id: connection.id, area: area), default: 0] += 1 }
             edit(connection.id) { $0.withdrawn = ShareArea.changeable.filter(Set($0.withdrawn + lost).contains) }
             host.rightsShrank()
         }
@@ -318,18 +337,19 @@ public final class SyncEngine {
 
     /// Nacheinander, damit beim Server zuletzt ankommt, was zuletzt gewählt wurde. `rights` rechnet mit dem Stand, wenn sie an der Reihe ist.
     private func tell(_ connection: AIConnection, _ rights: @escaping @MainActor (AIConnection) -> (areas: [ShareArea], writing: [ShareArea])) async throws {
-        let before = telling
+        // Stand von jetzt, nicht von dem Moment, in dem sie an der Reihe ist: Ein Entzug von dazwischen gilt weiter.
+        let before = telling, known = withdrawals
         let task = Task {
             _ = await before?.result
             guard let now = state.connections?.first(where: { $0.id == connection.id }) else { throw ServerProblem(.notFound) }
             let (areas, writing) = rights(now)
-            try await tell(now, areas, writing)
+            try await tell(now, areas, writing, known)
         }
         telling = task
         try await task.value
     }
 
-    private func tell(_ connection: AIConnection, _ areas: [ShareArea], _ writing: [ShareArea]) async throws {
+    private func tell(_ connection: AIConnection, _ areas: [ShareArea], _ writing: [ShareArea], _ known: [Withdrawal: Int]) async throws {
         let started = round
         do { try await session.perform(.changeConnection(connection, areas, writing: writing)) } catch let problem as ServerProblem where problem.code == .notFound {
             change { $0.connections?.removeAll { $0.id == connection.id } }
@@ -339,9 +359,14 @@ public final class SyncEngine {
         guard started == round else { return }
         // Eine Liste, die gerade unterwegs ist, nennt noch die alten Rechte.
         cuts += 1
-        edit(connection.id) { $0.areas = areas; $0.writeAreas = writing; 
-            // Nur was während der Anfrage dazukam, ist noch offen.
-            $0.withdrawn = $0.withdrawn.filter { writing.contains($0) && !connection.withdrawn.contains($0) }
+        let latest = withdrawals
+        edit(connection.id) {
+            $0.areas = areas; $0.writeAreas = writing
+            // Diese Antwort hebt nur auf, was schon entzogen war, als der Nutzer es wieder erlaubte.
+            $0.withdrawn = $0.withdrawn.filter { area in
+                let key = Withdrawal(id: connection.id, area: area)
+                return writing.contains(area) && known[key] != latest[key]
+            }
         }
     }
 
@@ -359,6 +384,31 @@ public final class SyncEngine {
         ask { $0.connections.insert(connection.id) }
         host.rightsShrank()
         start()
+    }
+
+    /// Erledigt, was sonst eine neue Verbindung träfe: Dieselbe KI behält ihre Kennung, ein altes Trennen gälte also auch der neuen.
+    func finishCuts() async throws {
+        var isOpen: Bool { isWithdrawing || isClearing || removals.order?.connections.isEmpty == false }
+        // Auf einen alten Widerruf wartet es nur: Geht er wieder nicht, hält ihn `delete` zurück, bis die neue Verbindung feststeht.
+        guard isOpen || removals.order?.clients.isEmpty == false else { return }
+        await run()
+        if isOpen { throw problem ?? ServerProblem(.unavailable) }
+    }
+
+    /// Das Erlauben selbst. Vorher gesichert: Bleibt die Antwort aus, weiß es auch der nächste Start der App.
+    func approve(_ areas: [ShareArea], writing: [ShareArea], redirect: String) async throws {
+        // Solange der Löschauftrag nicht gesichert ist, wird auch der Stand nicht gesichert. Dann geht kein Erlauben hinaus.
+        if isUnsaved { saveRemovals() }
+        guard !isUnsaved else { throw ServerProblem(.notSaved) }
+        let wasOpen = state.isApprovalOpen
+        change { $0.isApprovalOpen = true }
+        isApproving = true
+        defer { isApproving = false; cuts += 1 }
+        do { try await session.perform(.approvePairing(areas, writing: writing, redirect: redirect)) } catch let found as ServerProblem where !found.isPassing {
+            // Der Server hat geantwortet, dieses Erlauben gilt nicht. Ein früheres vielleicht doch.
+            if !wasOpen { change { $0.isApprovalOpen = false } }
+            throw found
+        }
     }
 
     // MARK: Ändern
@@ -388,7 +438,7 @@ public final class SyncEngine {
 
     /// Abgelehnt, nachdem ein Erlauben ohne Antwort geblieben war: trennt, was seit `known` dazugekommen ist, notfalls nach einem Neustart.
     func withdraw(known: [String: Date]) async {
-        hasWithdrawn = false
+        hasWithdrawn = false; hasLostEarlier = false
         ask { $0.known = $0.known ?? known }
         await run()
     }
@@ -440,7 +490,7 @@ public final class SyncEngine {
             try await attach()
         } catch { problem = error as? ServerProblem ?? ServerProblem(.notSaved); return }
         let mayCopy = !host.isBlocked()
-        guard state.signIn != nil, hasDeletions || (mayCopy && (isUnchecked || mayHoldOrphan || !state.shared.isEmpty || hasWriters || hasWithdrawnRights)) else { problem = nil; return }
+        guard state.signIn != nil, hasDeletions || (mayCopy && (isUnchecked || state.isApprovalOpen || mayHoldOrphan || !state.shared.isEmpty || hasWriters || hasWithdrawnRights)) else { problem = nil; return }
         var started = round
         isWorking = true; defer { isWorking = false }
         do {
@@ -449,16 +499,22 @@ public final class SyncEngine {
             started = round
             var left: ServerProblem?
             if !host.isBlocked() {
-                if isUnchecked { await loadConnections(); left = connectionProblem }
+                if isUnchecked || state.isApprovalOpen { await loadConnections(); left = connectionProblem }
                 if mayHoldOrphan, started == round {
-                    try await trying { try await session.perform(.deleteCopy) }
+                    isClearing = true; defer { isClearing = false }
+                    // Vor jedem Versuch neu fragen: Inzwischen kann der Nutzer eingerichtet haben.
+                    let isGone = try await trying { () -> Bool in
+                        guard mayHoldOrphan else { return false }
+                        try await session.perform(.deleteCopy)
+                        return true
+                    }
                     guard started == round else { return }
-                    change { $0.mayHoldOldCopy = false }
+                    if isGone { change { $0.mayHoldOldCopy = false } }
                 }
                 try await tellWithdrawn()
                 await host.takeChanges()
                 guard started == round else { return }
-                if !host.isBlocked(), !state.shared.isEmpty { left = try await transfer() }
+                if !host.isBlocked(), !state.shared.isEmpty { left = try await transfer() ?? left }
             }
             guard started == round else { return }
             settle(left)
@@ -494,6 +550,7 @@ public final class SyncEngine {
             try await trying { try await session.deleteAccount() }
             guard started == round else { return }
             restart()
+            if isWithdrawing { hasWithdrawn = true }
             note { $0.confirmAccount() }
             change { $0 = SyncState() }
             hasConfirmedStop = true
@@ -511,7 +568,7 @@ public final class SyncEngine {
             change { $0 = SyncState(signIn: id, connections: []) }
             hasConfirmedStop = true; hasWithdrawn = true
         }
-        try await findUnwanted()
+        let checked = try await findUnwanted()
         guard started == round else { return }
         while let area = deleting.first {
             try await trying { do { try await session.perform(.deleteArea(area)) } catch let problem as ServerProblem where problem.code == .notFound {} }
@@ -536,9 +593,18 @@ public final class SyncEngine {
             note { $0.confirm(connection: id, client: isUsed ? nil : client) }
             change { $0.connections?.removeAll { $0.id == id } }
         }
-        if isWithdrawing { note { $0.confirmWithdrawal() }; hasWithdrawn = true }
+        if let checked {
+            hasLostEarlier = removals.order?.hasReplaced == true
+            note { $0.confirm(checked) }
+            hasWithdrawn = !isWithdrawing
+        }
         // Getrennt ist die KI schon. Der Widerruf räumt nur auf und hält deshalb nichts auf.
+        // Dieselbe KI kann inzwischen neu verbunden sein. Dann gälte ein alter Widerruf ihr, und die Liste hebt ihn auf.
+        if state.isApprovalOpen, removals.order?.clients.isEmpty == false {
+            guard (try? await fetchConnections()) != nil, started == round, !state.isApprovalOpen else { return }
+        }
         for client in (removals.order?.clients ?? []).sorted() {
+            guard !isConnecting else { return }
             guard let call = ServerCall.revokeClient(client) else { note { $0.confirm(clients: [client]) }; continue }
             guard let (status, _) = try? await session.authorized(call) else { return }
             guard started == round else { return }
@@ -547,14 +613,16 @@ public final class SyncEngine {
     }
 
     /// Erst ablehnen, dann nachsehen: Danach kann aus dem Vorgang keine Verbindung mehr werden.
-    private func findUnwanted() async throws {
-        guard isWithdrawing else { return }
+    /// `nil`: In diesem Durchgang war nichts zu prüfen. Kommt das Ablehnen erst danach, prüft es der nächste.
+    private func findUnwanted() async throws -> Removals.Checked? {
+        guard let known = removals.order?.known else { return nil }
         let started = round
         try await trying { try await session.perform(.denyPairing) }
         try await trying { try await fetchConnections() }
-        guard started == round else { return }
+        guard started == round else { return nil }
         let found = Set(unwanted.map(\.id))
-        if !found.isEmpty { ask { $0.connections.formUnion(found) } }
+        if !found.isEmpty { ask { $0.connections.formUnion(found); if found.contains(where: { known[$0] != nil }) { $0.hasReplaced = true } } }
+        return Removals.Checked(known: known)
     }
 
     // MARK: Übertragen

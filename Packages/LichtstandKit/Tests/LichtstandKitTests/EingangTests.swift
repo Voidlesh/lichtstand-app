@@ -135,6 +135,20 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
 }
 
 /// Der ganze Weg gegen den nachgebildeten Server: holen, entscheiden, ausführen, melden.
+@MainActor private func withdrawAgain(_ phone: Phone) async {
+    phone.server.before = [:]; phone.offline(.changeConnection, 1)
+    if let link = phone.engine.connection(claude) { Task { try? await phone.engine.change(link, to: ShareArea.changeable, writing: []) } }
+    await Task.yield()
+}
+/// Der Nutzer tippt, während etwas unterwegs ist.
+@MainActor private final class Decision {
+    var task: Task<Void, Never>?
+    func start(_ phone: Phone, _ id: UUID, accepts: Bool) {
+        phone.server.before = [:]
+        task = Task { if accepts { _ = await phone.app.actions.accept(id) } else { await phone.app.actions.decline(id) } }
+    }
+}
+
 @MainActor @Suite struct EingangTests {
     private func phone(_ areas: JSONValue = everything, silent: Bool = false) async throws -> Phone {
         let phone = Phone()
@@ -224,7 +238,48 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         #expect(phone.engine.connection(claude)?.mayChange == [.training] && phone.engine.connection(claude)?.isWaitingForServer == false)
     }
 
+    /// Wieder erlaubt, und während der Server antwortet, erneut entzogen: Es gilt das Letzte, auch wenn das ihn nicht mehr erreicht.
+    @Test func entzugWaehrendDesErlaubens() async throws {
+        let phone = try await phone()
+        phone.offline(.changeConnection, 1)
+        try? await phone.engine.change(try #require(phone.engine.connection(claude)), to: ShareArea.changeable, writing: [])
+        phone.server.before[.changeConnection] = { await withdrawAgain(phone) }
+        try await phone.engine.change(try #require(phone.engine.connection(claude)), to: ShareArea.changeable, writing: [.training])
+        #expect(phone.engine.connection(claude)?.mayChange == [] && phone.engine.connection(claude)?.isWaitingForServer == true)
+        let drink = give(phone, raw("log_drink", water))
+        phone.server.refusals = [:]
+        await phone.engine.run()
+        #expect(phone.app.drinks.isEmpty && state(phone, drink) != "applied" && phone.server.connections[0]["write_areas"] == [])
+    }
+
     // MARK: Genau einmal
+
+    /// Während die Meldung „wartet“ unterwegs ist, entscheidet der Nutzer. Der Server erfährt danach auch das.
+    @Test func entscheidungWaehrendDesMeldens() async throws {
+        for accepts in [false, true] {
+            let phone = try await phone(), id = give(phone, raw("log_meal", dish)), decision = Decision()
+            phone.server.before[.reportChange] = { await decision.start(phone, id, accepts: accepts) }
+            await phone.inbox.run()
+            await decision.task?.value
+            await phone.inbox.run()
+            #expect(phone.app.state(id) == (accepts ? .applied : .declined) && state(phone, id) == (accepts ? "applied" : "rejected"))
+            #expect(phone.app.editable.meals.count == (accepts ? 1 : 0) && phone.server.reports.map(\.state) == ["needs_confirmation", accepts ? "applied" : "rejected"])
+        }
+    }
+
+    /// iOS nimmt die Laufzeit zurück, während der Server nicht antwortet: Das Warten endet, und der nächste Durchgang holt es nach.
+    @Test func abgebrochenBeimHolen() async throws {
+        let phone = try await phone(), id = give(phone, raw("log_drink", water))
+        phone.server.before[.changes] = { try? await Task.sleep(for: .seconds(3600)) }
+        let waiting = Task { await phone.inbox.run() }
+        while phone.server.count(.changes) == 0 { try await Task.sleep(for: .milliseconds(2)) }
+        waiting.cancel()
+        await waiting.value
+        #expect(phone.app.changes.isEmpty && phone.app.drinks.isEmpty)
+        phone.server.before = [:]
+        await phone.inbox.run()
+        #expect(phone.app.drinks.count == 1 && state(phone, id) == "applied")
+    }
 
     /// Die App endet nach jedem Schritt der Reihenfolge. Danach steht das Getränk genau einmal da, und der Server weiß es.
     @Test func abbruchNachJedemSchritt() async throws {

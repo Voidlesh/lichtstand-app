@@ -179,9 +179,7 @@ struct GeaendertVon: View {
     }
 
     private func origin(_ record: ChangeRecord) -> some View {
-        TimelineView(.everyMinute) { time in
-            Text.ganz("\(isNew(record) ? "Angelegt" : "Geändert") von \(record.authorName), \(SyncText.moment(record.date, now: time.date))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft).multilineTextAlignment(.leading)
-        }
+        Text.ganz("\(isNew(record) ? "Angelegt" : "Geändert") von \(record.authorName), \(SyncText.moment(record.date, today: model.day))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft).multilineTextAlignment(.leading)
     }
 
     private func isNew(_ record: ChangeRecord) -> Bool { record.edits.contains { if case .plan(nil, let plan?) = $0 { plan.id == planID } else { false } } }

@@ -27,6 +27,9 @@ struct World: Sendable {
         own.wakeAlarm = own.wakeAlarm.armed(at: now, calendar: berlin)
     }
 
+    /// Kommen Blutdruck, Blutzucker und Laborwert dort an, wo gerechnet und exportiert wird? Sonst wäre eine Probe blind.
+    func carriesMarks(on day: DayKey) -> Bool { records[day]?.carriesMarks(until: now) == true && own.labResults.contains { $0.value == CanaryValue.lab.value } }
+
     var read: ReadContext {
         ReadContext(own, Settled(), records: records, output: output, completed: Set(own.plans.flatMap { Array($0.doneUnits) }), now: now, calendar: berlin, isDemo: false)
     }
@@ -106,6 +109,8 @@ final class FakeApp: ActionHost, ChatHost {
     var meals: [UUID: MealEntry] = [:], drinks: [UUID: LocalValue] = [:], deletions: [[UUID]] = []
     /// Läuft während des nächsten Sicherns, als tippte der Nutzer gerade.
     var duringSave: ((FakeApp) -> Void)?
+    /// Läuft beim nächsten Lesen, während der Assistent noch auf die Werte wartet.
+    var duringRead: (() async -> Void)?
     var failsToSave = false, failsToRemove = false
     /// Stand auf der Platte, wie ihn ein Neustart fände.
     var disk: UserCollections?, saves: [UserCollections] = []
@@ -181,6 +186,9 @@ final class FakeApp: ActionHost, ChatHost {
     var chatFacts: ChatFacts { ChatFacts(world.own, page: .sleep, valuesFrom: world.now.addingTimeInterval(-1080), gap: gap, usesMemory: usesMemory, isConfidential: isConfidential) }
     /// Wie in der App: erst einrechnen lassen, dann lesen.
     func readContext() async throws -> ReadContext {
+        let work = duringRead
+        duringRead = nil
+        await work?()
         _ = try await recalculation.settled()
         guard !drinks.isEmpty else { return world.read }
         var fresh = world

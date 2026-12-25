@@ -12,16 +12,18 @@ struct ClaudeEinrichtung: View {
     @State private var server = ServerZugang.shared
     @State private var isSending = false
     @State private var isFinished = false
+    @State private var isTyping = false
 
     var body: some View {
         NavigationStack {
             ScrollViewReader { reader in
                 ScrollView {
                     VStack(spacing: Theme.Space.xl) {
-                        LightOrb(isMoving: true).frame(width: 84, height: 84).padding(.top, Theme.Space.s).accessibilityHidden(true)
+                        // Mit Tastatur stünde sonst nur ihr unterer Teil unter dem X.
+                        if !isTyping { LightOrb(isMoving: true).frame(width: 84, height: 84).padding(.top, Theme.Space.s).accessibilityHidden(true) }
                         if isFinished { finished } else if !server.hasConsent { consent } else {
                             heading(server.access == .expired ? "Anmeldung abgelaufen" : "Einladungscode", EinladungsCode.note(isExpired: server.access == .expired))
-                            EinladungsCode(reader: reader, isSending: $isSending, done: finish)
+                            EinladungsCode(reader: reader, isSending: $isSending, showsKeyboard: $isTyping, done: finish)
                         }
                     }
                     .padding(Theme.Space.l)
@@ -56,7 +58,7 @@ struct ClaudeEinrichtung: View {
         Hinausliste(leaves: SharedWithClaude.allCases.map(\.text), stays: Hinausliste.never + ["„Krank gefühlt“ und „Schmerzen“ aus dem Journal", Hinausliste.ownEntries],
                     note: "Außer du schreibst es selbst in eine Frage oder es ist auf einem Foto.")
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            Text.ganz("Der Weg führt verschlüsselt über unseren Server in Frankfurt zu Anthropic in den USA. Unser Server speichert keine Inhalte. Anthropic löscht sie in der Regel nach 30 Tagen, nur bei einem Verstoß gegen die Nutzungsregeln später.")
+            Text.ganz("Alles geht verschlüsselt über unseren Server in Frankfurt an Anthropic in den USA. Unser Server speichert keine Inhalte. Anthropic löscht sie in der Regel nach 30 Tagen, nur bei einem Verstoß gegen die Nutzungsregeln später.")
             Text.ganz("Claude ist eine KI und kann sich irren. Kein Ersatz für ärztlichen Rat.").foregroundStyle(Theme.text)
             Text.ganz("Du kannst die Zustimmung jederzeit in den Einstellungen unter „Assistent“ zurückziehen.")
             Link(destination: URL(string: "https://www.anthropic.com/legal/privacy")!) {
@@ -93,6 +95,8 @@ struct EinladungsCode: View {
     /// Der Verlauf, in dem das Feld liegt.
     let reader: ScrollViewProxy
     @Binding var isSending: Bool
+    /// Ob gerade getippt wird, für die Seite darum.
+    var showsKeyboard = Binding.constant(false)
     let done: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var code = ""
@@ -105,7 +109,7 @@ struct EinladungsCode: View {
             TextField(leise: "XXXXX-XXXXX", text: $code)
                 .font(.system(.title2, design: .monospaced).weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
                 .textInputAutocapitalization(.characters).autocorrectionDisabled().keyboardType(.asciiCapable).textContentType(.oneTimeCode)
-                .submitLabel(.go).onSubmit(send).focused($isTyping).accessibilityLabel("Einladungscode")
+                .submitLabel(.go).onSubmit(send).focused($isTyping).onChange(of: isTyping) { showsKeyboard.wrappedValue = isTyping }.accessibilityLabel("Einladungscode")
                 .onChange(of: code) { let tidy = InviteCode.tidied(code); if tidy != code { code = tidy }; problem = nil }
                 .frame(minHeight: 56).glassCard(padding: Theme.Space.s)
             // Mit dem neuen Code ist die alte Kopie von hier nicht mehr zu erreichen. Das gehört vor den Knopf.

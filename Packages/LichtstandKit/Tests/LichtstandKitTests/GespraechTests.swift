@@ -586,8 +586,7 @@ enum Script {
             ("Eigener Laborwert", { $0.own.labMarkers.append(marker) }),
             ("Befund", { $0.own.labResults += [LabResult(markerID: "ldl", day: lastDay, value: CanaryValue.lab.value, unit: "mg/dl"), LabResult(markerID: marker.id, day: yesterday, value: CanaryValue.lab.value, unit: "mg/dl")] }),
             ("Blutdruck und Blutzucker", { world in
-                let blood = CanaryValue.blood.value
-                for day in [lastDay, yesterday] { world.records[day]?.systolic = blood; world.records[day]?.diastolic = blood; world.records[day]?.bloodGlucose = blood }
+                for day in [lastDay, yesterday] { world.records[day]?.markBlood(true) }
             }),
             ("Wecker gestellt", { $0.setAlarm(6, 7) }),
             ("Wecker verstellt", { $0.setAlarm(7, 53) }),

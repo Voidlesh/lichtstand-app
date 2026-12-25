@@ -17,6 +17,8 @@ public struct Removals: Codable, Sendable, Equatable {
         /// Nach einem Ablehnen mit offenem Ausgang: Kennung und Beginn der Verbindungen von vorher. Jede andere ist zu trennen.
         /// Der Beginn gehört dazu, weil dieselbe KI beim neuen Verbinden ihre Kennung behält.
         var known: [String: Date]?
+        /// Darunter war eine KI, die vorher schon verbunden war. Ihr neues Erlauben hat die frühere Verbindung ersetzt, beide sind weg.
+        var hasReplaced = false
         /// Letzte Übertragung, von der dieses iPhone weiß.
         var lastSent: Date?
 
@@ -31,6 +33,7 @@ public struct Removals: Codable, Sendable, Equatable {
             connections = try c.decodeIfPresent(Set<String>.self, forKey: .connections) ?? []
             clients = try c.decodeIfPresent(Set<String>.self, forKey: .clients) ?? []
             known = try c.decodeIfPresent([String: Date].self, forKey: .known)
+            hasReplaced = try c.decodeIfPresent(Bool.self, forKey: .hasReplaced) ?? false
             lastSent = try c.decodeIfPresent(Date.self, forKey: .lastSent)
         }
         var isEmpty: Bool { !hasEverything && !hasAccount && areas.isEmpty && connections.isEmpty && clients.isEmpty && known == nil }
@@ -49,6 +52,9 @@ public struct Removals: Codable, Sendable, Equatable {
         public var isUnsure = false
     }
 
+    /// Beleg, dass der Server den Vorgang abgelehnt und danach die Verbindungen genannt hat. Nur `SyncEngine.findUnwanted` stellt ihn aus.
+    struct Checked { let known: [String: Date] }
+
     private(set) var order: Order?
     public private(set) var leftover: Leftover?
 
@@ -64,6 +70,7 @@ public struct Removals: Codable, Sendable, Equatable {
             ask(more.signIn, lastSent: more.lastSent) {
                 $0.hasEverything = $0.hasEverything || more.hasEverything; $0.hasAccount = $0.hasAccount || more.hasAccount
                 $0.areas.formUnion(more.areas); $0.connections.formUnion(more.connections); $0.clients.formUnion(more.clients); $0.known = $0.known ?? more.known
+                $0.hasReplaced = $0.hasReplaced || more.hasReplaced
             }
         }
         leftover = new.leftover ?? leftover
@@ -85,11 +92,13 @@ public struct Removals: Codable, Sendable, Equatable {
         order = next.isEmpty ? nil : next
     }
     mutating func confirmAccount() { order = nil }
-    /// Mit der Kopie sind auch alle Bereiche und Verbindungen weg.
-    mutating func confirmEverything(clients: Set<String>) { confirm { $0.hasEverything = false; $0.areas = []; $0.connections = []; $0.known = nil; $0.clients.formUnion(clients) } }
+    /// Mit der Kopie sind auch alle Bereiche, Verbindungen und der laufende Vorgang weg. Das gilt auch für das, was erst während des Wartens
+    /// dazukam: Solange der Auftrag besteht, gibt `SyncEngine.allows` nichts Neues frei, und ein Erlauben von vorher findet keinen Vorgang mehr.
+    mutating func confirmEverything(clients: Set<String>) { confirm { $0.hasEverything = false; $0.areas = []; $0.connections = []; $0.known = nil; $0.hasReplaced = false; $0.clients.formUnion(clients) } }
     mutating func confirm(_ area: ShareArea) { confirm { $0.areas.remove(area) } }
     mutating func confirm(connection: String, client: String?) { confirm { $0.connections.remove(connection); if let client { $0.clients.insert(client) } } }
-    mutating func confirmWithdrawal() { confirm { $0.known = nil } }
+    /// Nur mit dem Ergebnis der Prüfung: Ein Ablehnen, das erst danach dazukam, bleibt offen.
+    mutating func confirm(_ checked: Checked) { confirm { if $0.known == checked.known { $0.known = nil; $0.hasReplaced = false } } }
     mutating func confirm(clients: Set<String>) { confirm { $0.clients.subtract(clients) } }
 
     // MARK: Nicht mehr möglich

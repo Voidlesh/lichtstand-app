@@ -17,7 +17,9 @@ public final class ChangeInbox {
     @ObservationIgnored private let host: any ActionHost
     @ObservationIgnored private let arrived: @MainActor (Arrivals) -> Void
     @ObservationIgnored private var last: Task<Void, Never>?
-    @ObservationIgnored private var queued: Task<Void, Never>?
+    @ObservationIgnored private var queued: Round?
+    /// Ein Durchgang und wie viele auf ihn warten.
+    private final class Round { var task: Task<Void, Never>?, waiting = 0 }
 
     public init(engine: SyncEngine, runner: ActionRunner, host: any ActionHost, arrived: @escaping @MainActor (Arrivals) -> Void = { _ in }) {
         self.engine = engine; self.runner = runner; self.host = host; self.arrived = arrived
@@ -27,18 +29,27 @@ public final class ChangeInbox {
 
     /// Holt und meldet, was offen ist. Wer dazukommt, bevor ein Durchgang begonnen hat, wartet auf denselben.
     public func run() async {
+        let next = queued ?? Round()
         if queued == nil {
             let before = last
             let task = Task {
                 await before?.value
-                queued = nil
+                if queued === next { queued = nil }
                 await round()
             }
-            queued = task; last = task
+            next.task = task; queued = next; last = task
         }
-        let task = queued
-        // Nimmt iOS die Laufzeit zurück, endet das Warten auf das Netz. Eine begonnene Änderung läuft in `ActionRunner` zu Ende.
-        await withTaskCancellationHandler { await task?.value } onCancel: { task?.cancel() }
+        next.waiting += 1
+        let task = next.task
+        // Nimmt iOS die Laufzeit zurück, endet das Warten auf das Netz, sofern sonst niemand wartet. Eine begonnene Änderung läuft in `ActionRunner` zu Ende.
+        await withTaskCancellationHandler { await task?.value } onCancel: { Task { @MainActor in self.leave(next) } }
+    }
+    private func leave(_ round: Round) {
+        round.waiting -= 1
+        guard round.waiting == 0 else { return }
+        // Wer jetzt dazukommt, bekommt einen eigenen Durchgang.
+        if queued === round { queued = nil }
+        round.task?.cancel()
     }
 
     /// Wirkt ohne Netz: Karten ohne Recht verschwinden sofort.

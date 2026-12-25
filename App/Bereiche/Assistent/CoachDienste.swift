@@ -18,7 +18,7 @@ struct CoachFehler: LocalizedError, Equatable {
         message = problem.text(hasEntry: effects.contains { $0.state == .applied }); remedies = problem.remedies(hasEffect: !effects.isEmpty); code = problem.code
     }
 
-    static let declined = CoachFehler(message: "Das Modell hat diese Frage abgelehnt. Formuliere sie anders.", remedy: nil)
+    static let declined = CoachFehler(message: "Das Sprachmodell hat diese Frage abgelehnt. Formuliere sie anders.", remedy: nil)
 }
 
 // MARK: Auf dem Gerät
@@ -35,13 +35,13 @@ enum GeraeteCoach {
         let model = SystemLanguageModel.default
         switch model.availability {
         case .available:
-            return model.supportsLocale(Locale(identifier: "de_DE")) ? nil : "Das Modell auf diesem iPhone kann noch kein Deutsch."
+            return model.supportsLocale(Locale(identifier: "de_DE")) ? nil : "Das Sprachmodell auf diesem iPhone kann noch kein Deutsch."
         case .unavailable(let reason):
             switch reason {
             case .deviceNotEligible: return notEligible
             case .appleIntelligenceNotEnabled: return "Apple Intelligence ist ausgeschaltet. Schalte es in den iPhone-Einstellungen unter „Apple Intelligence & Siri“ ein."
-            case .modelNotReady: return "Das Modell wird noch geladen. Lass das iPhone im WLAN und am Strom und versuche es später."
-            @unknown default: return "Das Modell steht gerade nicht zur Verfügung."
+            case .modelNotReady: return "Das Sprachmodell wird noch geladen. Lass das iPhone im WLAN und am Strom und versuche es später."
+            @unknown default: return "Das Sprachmodell steht gerade nicht zur Verfügung."
             }
         }
     }
@@ -78,10 +78,10 @@ enum GeraeteCoach {
     static func readable(_ error: Error) -> Error {
         if error is CancellationError || error is CoachFehler { return error }
         let name = caseName(error)
-        if isContextOverflow(error) { return CoachFehler(message: "Die Frage ist zu lang für das Modell auf dem Gerät. Kürze sie.", remedy: nil) }
+        if isContextOverflow(error) { return CoachFehler(message: "Die Frage ist zu lang für das Sprachmodell auf dem Gerät. Kürze sie.", remedy: nil) }
         if name.contains("guardrailviolation") || name.contains("refusal") { return CoachFehler.declined }
-        if name.contains("ratelimited") || name.contains("concurrentrequests") { return CoachFehler(message: "Das Modell ist gerade ausgelastet. Warte einen Moment.", remedy: .retry) }
-        if name.contains("unsupportedlanguage") { return CoachFehler(message: "Das Modell versteht diese Sprache nicht. Frag auf Deutsch.", remedy: nil) }
-        return CoachFehler(message: "Das Modell auf dem Gerät konnte nicht antworten: \(error.localizedDescription)", remedy: .retry)
+        if name.contains("ratelimited") || name.contains("concurrentrequests") { return CoachFehler(message: "Das Sprachmodell ist gerade ausgelastet. Warte einen Moment.", remedy: .retry) }
+        if name.contains("unsupportedlanguage") { return CoachFehler(message: "Das Sprachmodell versteht diese Sprache nicht. Frag auf Deutsch.", remedy: nil) }
+        return CoachFehler(message: "Das Sprachmodell auf dem Gerät konnte nicht antworten: \(error.localizedDescription)", remedy: .retry)
     }
 }

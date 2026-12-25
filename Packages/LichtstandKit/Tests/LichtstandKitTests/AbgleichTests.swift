@@ -25,7 +25,9 @@ final class CopyServer: ServerTransport, TokenStore, @unchecked Sendable {
 
     init() { token = ServerToken(["access_token": "a", "refresh_token": "r", "expires_in": 3600], now: Date()); token?.signIn = "konto" }
     func read() throws -> ServerToken? { if isLocked { throw CocoaError(.fileReadNoPermission) }; return lock.withLock { token } }
-    func expire() { lock.withLock { token?.isExpired = true } }
+    func markSetUp() { lock.withLock { token?.hadCopy = true } }
+    /// `hadCopy`: Mit dieser Anmeldung war schon eine eigene KI eingerichtet. `nil` lässt stehen, was die App sich gemerkt hat.
+    func expire(hadCopy: Bool? = true) { lock.withLock { token?.isExpired = true; if let hadCopy { token?.hadCopy = hadCopy } } }
     func save(_ token: ServerToken) throws { lock.withLock { self.token = token } }
     func delete() throws { lock.withLock { token = nil } }
     var kinds: [Kind] { lock.withLock { calls.map(\.kind) } }
@@ -100,7 +102,7 @@ final class CopyServer: ServerTransport, TokenStore, @unchecked Sendable {
         case .approvePairing:
             guard pairing["state"]?.text == "confirmed" else { return refuse(409, "not_ready") }
             pairing = pairing.with("state", "approved")
-            var new = connection(1, call.content?["areas"]); new["created_at"] = "2026-06-17T17:05:00.123456+00:00"
+            var new = connection(1, call.content?["areas"]); new["created_at"] = "2026-06-17T17:05:00.123456+00:00"; new["write_areas"] = call.content?["write_areas"]
             connections.removeAll { $0["id"] == new["id"] }; connections.append(new); return (204, nil)
         // Steht die Verbindung schon, ändert Ablehnen nichts mehr.
         case .denyPairing: if pairing["state"]?.text != "approved" { pairing = ["state": "denied", "reason": "denied"] }; return (204, nil)
@@ -495,7 +497,7 @@ final class TestClock: @unchecked Sendable { var now = at(lastDay, 19) }
         #expect(phone.engine.leftover == nil, "Gelesen ist gelesen")
         // Geprüft war noch nichts, und dann ist die Anmeldung ganz weg.
         let other = Phone(SyncState())
-        other.offline(.connections); await other.engine.run()
+        other.server.markSetUp(); other.offline(.connections); await other.engine.run()
         #expect(other.engine.isUnchecked)
         try other.server.delete(); try other.restart(); await other.engine.run()
         #expect(other.engine.leftover?.isUnsure == true)
@@ -674,7 +676,9 @@ final class TestClock: @unchecked Sendable { var now = at(lastDay, 19) }
             phone.server.lostReplies[.approvePairing] = 1
             await flow.approve(number: 42, areas: [.sleep])
             await flow.refuse(isStranger: stranger)
-            #expect(flow.phase == .ended(.withdrawn) && flow.isCertain(.withdrawn) && flow.text(of: .withdrawn) == "Abgelehnt. Es besteht keine neue Verbindung.")
+            #expect(flow.phase == .ended(.withdrawn) && flow.isCertain(.withdrawn) && flow.text(of: .withdrawn).hasPrefix("Abgelehnt. Es besteht keine neue Verbindung."))
+            // Dieselbe KI war schon verbunden: Das neue Erlauben hat die frühere Verbindung ersetzt, also ist auch sie weg.
+            #expect(flow.text(of: .withdrawn).contains("Diese KI war schon vorher verbunden") == stranger)
             #expect(phone.server.connections.map { $0["id"]?.text } == [id(2)] && phone.engine.state.connections?.map(\.id) == [id(2)] && phone.savedOrder?.isEmpty == true)
         }
     }
@@ -727,6 +731,198 @@ final class TestClock: @unchecked Sendable { var now = at(lastDay, 19) }
         #expect(other.engine.leftover?.wasPromised == true && !second.isCertain(.withdrawn))
     }
 
+    /// Lehnt der Nutzer ab, während noch ein früheres Löschen läuft, gehört das erst zum nächsten Durchgang. Keiner bestätigt, was er nicht geprüft hat.
+    @Test func ablehnenWaehrendEinesLoeschens() async throws {
+        for kind in [ServerCall.Kind.deleteArea, .deleteConnection] {
+            let phone = Phone()
+            phone.server.connections = [connection(2)]
+            let flow = await unclearWithOther(phone), engine = phone.engine!
+            phone.server.before[kind] = {
+                Task { await flow.refuse() }
+                while await flow.isOpen { await Task.yield() }
+                while await !engine.isWithdrawing { await Task.yield() }
+            }
+            if kind == .deleteArea { engine.stopSharing(.load) } else { engine.disconnect(try #require(engine.state.connections?.first { $0.id == id(2) })) }
+            while phone.server.count(kind) == 0 { await Task.yield() }
+            await engine.run()
+            #expect(phone.server.count(.denyPairing) == 1, "\(kind)")
+            #expect(!phone.server.connections.contains { $0["id"]?.text == id(1) }, "\(kind): Die abgelehnte KI liest weiter")
+            #expect(flow.isCertain(.withdrawn) && !engine.isWithdrawing && phone.savedOrder?.isEmpty == true, "\(kind)")
+        }
+    }
+
+    /// Der Server vergisst auch gelungene Vorgänge. Dann entscheidet die Liste der Verbindungen.
+    @Test func vergessenerVorgangHeisstNichtGetrennt() async throws {
+        var phone = Phone(), flow = await unclear(phone)
+        phone.server.pairing = ["state": "expired"]; phone.offline(.connections, 1)
+        await flow.poll()
+        #expect(flow.phase == .asking(AIService(claimed)) && flow.isUnclear, "Ohne Liste steht nichts fest")
+        await flow.poll()
+        #expect(flow.phase == .connected(AIService(claimed)))
+        // Dasselbe beim zweiten Erlauben.
+        phone = Phone(); flow = await unclear(phone)
+        phone.server.pairing = ["state": "expired"]; phone.server.refusals[.approvePairing] = [(410, "request_expired")]
+        await flow.approve(number: 42, areas: [.sleep])
+        #expect(flow.phase == .connected(AIService(claimed)))
+        // Kam es nie an, ist wirklich nichts verbunden.
+        phone = Phone(); flow = await asking(phone)
+        phone.offline(.approvePairing, 1)
+        await flow.approve(number: 42, areas: [.sleep]); phone.server.pairing = ["state": "expired"]
+        await flow.poll()
+        #expect(flow.phase == .ended(.server(.codeExpired)) && phone.server.connections.isEmpty)
+    }
+
+    /// Dieselbe KI behält ihre Kennung. Ein Trennen, das noch wartet, darf ihre neue Verbindung nicht treffen.
+    @Test func altesTrennenTrifftNieDieNeueVerbindung() async throws {
+        let phone = Phone()
+        phone.server.connections = [connection(1)]
+        await phone.share([.sleep]); await phone.engine.loadConnections()
+        phone.offline(.deleteConnection)
+        phone.engine.disconnect(try #require(phone.engine.state.connections?.first)); await phone.engine.run()
+        #expect(phone.engine.leaving == [id(1)])
+        let flow = PairingFlow(engine: phone.engine, page: "seite.invalid")
+        phone.offline(.deleteConnection)
+        await flow.requestCode()
+        #expect(flow.phase == .failed(ServerProblem(.offline)) && phone.server.count(.newPairing) == 0)
+        await flow.requestCode(); phone.server.pairing = claimed; await flow.poll()
+        await flow.approve(number: 42, areas: [.sleep]); await phone.engine.run()
+        #expect(flow.phase == .connected(AIService(claimed)) && phone.server.connections.count == 1 && phone.engine.state.connections?.count == 1)
+    }
+
+    /// Das Löschen einer alten Kopie hängt, inzwischen richtet der Nutzer ein: Der zweite Versuch träfe den neuen Code und die neue Verbindung.
+    @Test func alteKopieTrifftNieDieNeueEinrichtung() async throws {
+        let phone = Phone(SyncState()), engine = phone.engine!
+        phone.server.areas = ["sleep": [:]]; phone.offline(.deleteCopy, 1)
+        phone.server.before[.deleteCopy] = { @MainActor in engine.agree(); try? await engine.setUp([.sleep]) }
+        await engine.run()
+        #expect(phone.server.count(.deleteCopy) == 1 && phone.server.areas["sleep"] != nil && engine.state.shared == [.sleep])
+    }
+
+    /// Schließt der Nutzer die Seite, statt abzulehnen, fragt die App nach. Bis zur Antwort behauptet niemand „nicht verbunden“, auch nach einem Neustart.
+    @Test func schliessenNachErlaubenOhneAntwort() async throws {
+        let phone = Phone(), flow = await unclear(phone)
+        phone.offline(.connections, 1)
+        await flow.closed()
+        #expect(phone.engine.isApprovalOpen && phone.engine.state.connections?.isEmpty == true && phone.savedState?.isApprovalOpen == true)
+        try phone.restart()
+        #expect(phone.engine.isApprovalOpen)
+        // Der Stand der Freigaben ändert daran nichts, und der nächste Durchgang fragt von selbst.
+        phone.engine.agree(); phone.offline(.connections); try await phone.engine.setUp([.sleep]); await phone.engine.run()
+        #expect(phone.engine.isApprovalOpen && phone.engine.problem?.code == .offline)
+        phone.server.refusals = [:]; await phone.engine.run()
+        #expect(!phone.engine.isApprovalOpen && phone.engine.state.connections?.map(\.id) == [id(1)] && phone.engine.problem == nil)
+        // Mit Netz steht es gleich beim Schließen fest.
+        let other = Phone(), second = await unclear(other)
+        await second.closed()
+        #expect(!other.engine.isApprovalOpen && other.engine.state.connections?.count == 1)
+        // Sagt der Server nein, ist nichts offen.
+        let third = Phone(), last = await asking(third)
+        third.server.refusals[.approvePairing] = [(503, "mcp_off")]
+        await last.approve(number: 42, areas: [.sleep])
+        #expect(!third.engine.isApprovalOpen)
+    }
+
+    /// „Darf ändern“ geht denselben Weg hinaus wie das Lesen, auch beim zweiten Versuch und nur für noch freigegebene Bereiche.
+    @Test func schreibrechteBeimErlauben() async throws {
+        let phone = Phone(), flow = await asking(phone)
+        phone.engine.share([.training, .nutrition]); await phone.engine.run()
+        phone.offline(.approvePairing, 1)
+        await flow.approve(number: 42, areas: [.sleep, .training, .nutrition], writing: [.sleep, .training, .nutrition])
+        #expect(phone.engine.isApprovalOpen && phone.engine.hasWriters == false)
+        phone.server.lostReplies[.approvePairing] = 1
+        await flow.approve(number: 42, areas: [.sleep], writing: [])
+        #expect(phone.engine.isApprovalOpen && !phone.engine.hasWriters)
+        phone.engine.stopSharing(.nutrition)
+        await flow.approve(number: 42, areas: [.sleep])
+        let sent = phone.server.calls.filter { $0.kind == .approvePairing }.map { $0.content?["write_areas"] }
+        #expect(sent == [["training", "nutrition"], ["training", "nutrition"], ["training"]])
+        #expect(flow.phase == .connected(AIService(claimed)) && phone.engine.state.connections?.first?.mayChange == [.training])
+    }
+
+    /// Eine Liste, die während des Erlaubens geladen wurde, sagt nichts darüber, ob es ankam.
+    @Test func listeWaehrendDesErlaubensZaehltNicht() async throws {
+        let phone = Phone(), flow = await asking(phone), engine = phone.engine!
+        phone.server.lostReplies[.approvePairing] = 1
+        phone.server.before[.approvePairing] = { await engine.loadConnections() }
+        await flow.approve(number: 42, areas: [.sleep])
+        #expect(engine.isApprovalOpen && flow.isUnclear && engine.state.connections?.isEmpty == true)
+    }
+
+    /// Wer nur den Assistenten benutzt hat, bekommt keinen Hinweis auf eine Kopie, die es nie gab.
+    @Test func abgelaufenOhneEigeneKI() async throws {
+        let phone = Phone(SyncState())
+        phone.server.expire(hadCopy: false); try phone.restart(); await phone.engine.run()
+        #expect(phone.engine.leftover == nil && !phone.engine.hasSomething)
+        // Die Einrichtung merkt es sich bei der Anmeldung. Das übersteht das Neuladen der App und das Erneuern des Zugangs.
+        let other = Phone()
+        await other.share([.sleep])
+        other.server.refusals[.connections] = [(401, "unauthorized")]
+        await other.engine.loadConnections()
+        #expect(other.server.count(.refresh) == 1)
+        other.server.expire(hadCopy: nil); other.saved = nil; try other.restart(); await other.engine.run()
+        #expect(other.engine.leftover?.isUnsure == true)
+    }
+
+    /// Getrennt, nur der Widerruf danach blieb liegen. Dieselbe KI verbindet sich neu: Er darf ihre neue Zustimmung nicht zurücknehmen.
+    @Test func alterWiderrufTrifftNieDieNeueVerbindung() async throws {
+        func waiting() async throws -> Phone {
+            let phone = Phone()
+            phone.server.connections = [connection(1)]
+            await phone.share([.sleep]); await phone.engine.loadConnections()
+            phone.offline(.revokeClient, 1)
+            phone.engine.disconnect(try #require(phone.engine.state.connections?.first)); await phone.engine.run()
+            #expect(phone.server.connections.isEmpty && phone.server.revoked.isEmpty && phone.savedOrder?.isEmpty == false)
+            return phone
+        }
+        // Mit Netz geht er vor dem neuen Code hinaus.
+        let phone = try await waiting(), flow = PairingFlow(engine: phone.engine, page: "seite.invalid")
+        await flow.requestCode()
+        #expect(phone.server.kinds.last == .newPairing && phone.server.revoked == [id(5)])
+        // Geht er weiter nicht, hält das niemanden auf. Er ruht, bis die Verbindung feststeht, und fällt dann weg.
+        for isLost in [false, true] {
+            let phone = try await waiting(), engine = phone.engine!
+            phone.offline(.revokeClient, 2)
+            let flow = PairingFlow(engine: engine, page: "seite.invalid")
+            await flow.requestCode(); phone.server.pairing = claimed; await flow.poll()
+            #expect(flow.phase == .asking(AIService(claimed)))
+            phone.server.before[.approvePairing] = { await engine.run() }
+            if isLost { phone.server.lostReplies[.approvePairing] = 1 }
+            await flow.approve(number: 42, areas: [.sleep])
+            #expect(flow.isUnclear == isLost)
+            await engine.run(); await flow.poll(); await engine.run()
+            #expect(flow.phase == .connected(AIService(claimed)) && phone.server.connections.count == 1)
+            #expect(phone.server.revoked.isEmpty && phone.savedOrder?.isEmpty == true, "Verloren: \(isLost)")
+        }
+    }
+
+    /// Lässt sich das offene Erlauben nicht sichern, geht es nicht hinaus: Nach einem Neustart wüsste niemand davon.
+    @Test func erlaubenOhneSpeicherplatz() async throws {
+        let phone = Phone(), flow = await asking(phone)
+        phone.failsToSaveOrder = true; phone.offline(.deleteArea)
+        phone.engine.stopSharing(.load); await phone.engine.run()
+        await flow.approve(number: 42, areas: [.sleep])
+        #expect(flow.problem?.code == .notSaved && !flow.isUnclear && phone.server.count(.approvePairing) == 0)
+        phone.failsToSaveOrder = false
+        await flow.approve(number: 42, areas: [.sleep])
+        #expect(flow.phase == .connected(AIService(claimed)) && phone.server.count(.approvePairing) == 1)
+    }
+
+    /// Nur den Assistenten benutzt, und erst der Server sagt, dass die Anmeldung nicht mehr gilt: Auch dann warnt niemand vor einer Kopie.
+    @Test func ablaufenFaelltErstJetztAuf() async throws {
+        let phone = Phone(SyncState())
+        phone.server.refusals[.connections] = [(401, "unauthorized")]; phone.server.isRefreshRefused = true
+        await phone.engine.run()
+        #expect(phone.engine.leftover == nil && !phone.engine.isUnchecked && !phone.engine.hasSomething)
+        try await phone.signUp()
+        #expect(phone.engine.leftover == nil)
+        // Oder der Assistent bekommt einen neuen Zugang, bevor hier jemand nachgesehen hat.
+        let other = Phone(SyncState())
+        other.offline(.connections, 1); await other.engine.run()
+        #expect(other.engine.isUnchecked)
+        try await other.signUp()
+        #expect(other.engine.leftover == nil)
+    }
+
     @Test func ablehnungenGebenNichtsFrei() async throws {
         var phone = Phone(), flow = await asking(phone)
         await flow.approve(number: 43, areas: [.sleep])
@@ -775,13 +971,43 @@ final class TestClock: @unchecked Sendable { var now = at(lastDay, 19) }
 
     @Test func alterDerKopie() {
         let now = at(lastDay, 19)
-        func text(_ hours: Double) -> SyncText.Freshness { SyncText.freshness(now.addingTimeInterval(-hours * 3600), now: now, calendar: berlin) }
-        #expect(text(0).text == "heute, 19:00" && text(20).text == "gestern, 23:00" && !text(23.9).isOld)
+        func text(_ hours: Double) -> SyncText.Freshness { SyncText.freshness(now.addingTimeInterval(-hours * 3600), now: now, today: lastDay, calendar: berlin) }
+        #expect(text(0).text == "heute, 19:00" && SyncText.moment(now, today: lastDay.adding(1), calendar: berlin) == "gestern, 19:00" && text(20).text == "gestern, 23:00" && !text(23.9).isOld)
         #expect(text(24).text == "vor 1\u{A0}Tag" && text(50) == .init(text: "vor 2\u{A0}Tagen", hint: "Öffne Lichtstand öfter, damit deine KI neue Werte bekommt.", isOld: true))
-        #expect(SyncText.freshness(nil, now: now).text == "Noch nichts übertragen")
+        #expect(SyncText.freshness(nil, now: now, today: lastDay).text == "Noch nichts übertragen")
         let texts = ShareArea.allCases.flatMap { [$0.title, $0.content, $0.caution ?? ""] } + [SyncText.schedule, SyncText.neverShared, SyncText.expiry, PairingFlow.Ending.withdrawn.text] + ServerProblem.Code.allCases.map { ServerProblem($0).copyText() }
         for word in ["live", "Echtzeit", "Ende zu Ende", "Abo", "Pro "] { for text in texts { #expect(!text.contains(word), "\(text)") } }
         for code in ServerProblem.Code.allCases { #expect(ServerProblem(code).copyText(calendar: berlin).hasSuffix("."), "\(code)") }
+    }
+
+    // MARK: Geschütztes
+
+    /// Der ganze Weg der eigenen KI, bis zu dem, was den Abgleich verlässt: Alle Bereiche sind gleich, ob es geschützte Werte gibt oder nicht.
+    @Test func kanarieImAbgleich() async throws {
+        let clean = Phone(), marked = Phone()
+        clean.world.records[lastDay.adding(-118)] = nil; clean.world.compute()
+        marked.world = FreigabeTests().marked()
+        #expect(marked.world.carriesMarks(on: lastDay))
+        await clean.share(ShareArea.allCases); await marked.share(ShareArea.allCases)
+        #expect(clean.server.areas.count == ShareArea.allCases.count && clean.server.areas == marked.server.areas && clean.savedState == marked.savedState)
+        for text in marked.server.calls.compactMap({ $0.content?.string }) { for word in CanaryValue.allCases.flatMap(\.words) { #expect(!text.contains(word), "\(word) geht hinaus") } }
+    }
+
+    /// Käme ein Markierwert im Export anders heraus oder fiele er unterwegs weg, wäre die Probe dort blind. In erlaubten Feldern muss er deshalb
+    /// ankommen, als Zahl gerundet und als Text am Stück, neben einem geschützten Wort nie.
+    @Test(arguments: ["Rekord", "Blutzucker"]) func markierwerteUeberstehenDenExport(word: String) async throws {
+        let phone = Phone(), lab = "\(CanaryValue.lab.value)", glucose = "\(CanaryValue.glucose.value)"
+        phone.world.own.tags.append(JournalTag(id: "custom-" + UUID().uuidString, name: "\(word) \(lab)", symbol: "book", isCustom: true, isShared: true))
+        phone.world.own.journal.append(JournalEntry(day: lastDay, tagID: try #require(phone.world.own.tags.last?.id), value: 1))
+        let newest = try #require(phone.world.own.meals.indices.max { phone.world.own.meals[$0].date < phone.world.own.meals[$1].date })
+        phone.world.own.meals[newest].food.name = "\(word) \(glucose)"
+        phone.world.records[lastDay]?.weightKg = CanaryValue.systolic.value; phone.world.records[lastDay]?.caffeineMg = CanaryValue.diastolic.value; phone.world.records[lastDay]?.waterMl = CanaryValue.glucose.value
+        phone.world.compute()
+        await phone.share(ShareArea.allCases)
+        func sent(_ area: ShareArea) -> String { phone.server.areas[area.rawValue]?.string ?? "" }
+        #expect(phone.server.areas.count == ShareArea.allCases.count)
+        #expect(sent(.vitals).contains("187.7") && sent(.nutrition).contains("123") && sent(.nutrition).contains("988"), "Zahlen fehlen")
+        #expect(sent(.journal).contains(lab) == (word == "Rekord") && sent(.nutrition).contains(glucose) == (word == "Rekord"))
     }
 
     @Test func gespeicherterStandNenntKeineWerte() async throws {

@@ -16,9 +16,10 @@ final class AppModel {
     /// Apple Health wurde noch nie um Zugriff gebeten. Eigene Einträge funktionieren trotzdem. In den Beispieldaten immer `false`.
     private(set) var needsHealthAccess = false
     /// Letzter Fehler beim Speichern oder Schreiben nach Apple Health; die Oberfläche zeigt ihn als Hinweis.
-    var notice: String? { didSet { if notice == nil { noticeTitle = nil } } }
-    /// Überschrift über `notice`, vorher zu setzen. Sonst „Hinweis“.
-    var noticeTitle: String?
+    var notice: String? { didSet { noticeTitle = nil } }
+    /// Überschrift über genau diesem `notice`, sonst „Hinweis“. Nur `tell` setzt sie, jeder weitere Hinweis beginnt ohne.
+    private(set) var noticeTitle: String?
+    func tell(_ text: String, title: String) { notice = text; noticeTitle = title }
     /// Eine Antwort des Assistenten ist da, und niemand hat sie gesehen. Eigener Hinweis mit einem Knopf dorthin.
     var finishedAnswer: FinishedAnswer?
 
@@ -27,9 +28,10 @@ final class AppModel {
     var data: UserCollections { userData.shown }
     private(set) var records: [DayKey: DayRecord] = [:]
     private(set) var output = EngineOutput()
-    var selectedDay = DayKey.today
+    private var days = ShownDays(today: AppModel.startDay)
+    var selectedDay: DayKey { get { days.selected } set { days.selected = newValue } }
     /// Der laufende Tag, beobachtet: `DayKey.today` allein zeichnet um Mitternacht nichts neu.
-    private(set) var day = DayKey.today
+    var day: DayKey { days.today }
     let cycle = ZyklusStand()
     @ObservationIgnored private(set) lazy var actions = ActionRunner(host: self)
 
@@ -59,10 +61,18 @@ final class AppModel {
 
     init(health: HealthGateway = HealthGateway(), store: LocalStore = LocalStore()) { self.health = health; self.store = store }
 
-    /// Um Mitternacht oder beim ersten Öffnen am neuen Tag.
-    func changeDay(from previous: DayKey) {
-        day = .today
-        selectedDay = selectedDay.following(from: previous, to: day)
+    private static var startDay: DayKey {
+        #if DEBUG
+        if Pruefansicht.startsYesterday { return DayKey.today.adding(-1) }
+        #endif
+        return .today
+    }
+
+    /// Um Mitternacht oder beim ersten Öffnen am neuen Tag. Lädt neu, wenn schon etwas geladen ist oder gerade lädt.
+    func checkDay() async {
+        guard days.move(to: .today), phase != .loading || isRefreshing else { return }
+        await refresh()
+        if data.settings.weatherEnabled { await WeatherService.shared.refresh() }
     }
 
     // MARK: Lesen
@@ -123,9 +133,16 @@ final class AppModel {
         forgetValues()
         connectWatch()
         await connectServer()
-        await actions.recover()
+        await recoverActions()
         await refresh()
         observeHealth()
+    }
+
+    /// Bringt Unterbrochenes zu Ende. Danach kennt jedes Gespräch, was aus seinen Vorschlägen gemerkt wurde.
+    private func recoverActions() async {
+        await actions.recover()
+        var talks = data.talks
+        if talks.catchUp(with: data.changes) { update(\.talks, recompute: false) { $0 = talks } }
     }
 
     // MARK: Assistent
@@ -332,8 +349,11 @@ final class AppModel {
 
     /// Einziger Weg, eigene Daten zu ändern: ändern, sichern, neu rechnen.
     func update<Value>(_ path: WritableKeyPath<UserCollections, Value>, recompute: Bool = true, _ change: (inout Value) -> Void) {
+        let old = data.memories.lines
         userData.change(path, change)
         save()
+        let new = data.memories.lines.filter { !old.contains($0) }
+        if !new.isEmpty { Gespraeche.shared.know(new, self) }
         if recompute { recalculation.request(after: .milliseconds(250)) }      // schnelle Eingaben zusammenfassen
     }
 
@@ -527,7 +547,7 @@ final class AppModel {
         Gespraeche.shared.forgetAll()      // Eine laufende Antwort gehört zu den anderen Daten.
         update(\.settings, recompute: false) { $0.demoMode = on }
         forgetValues(); phase = .loading
-        if !on { await actions.recover() }
+        if !on { await recoverActions() }
         await refresh()
         if !on { connectWatch() }      // liefert nach, was die Uhr im Demo-Modus geschickt hat
     }

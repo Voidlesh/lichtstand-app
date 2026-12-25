@@ -128,7 +128,7 @@ final class Abgleich {
         if isBlocked { return "Pausiert, Demo-Modus ist an" }
         if ServerZugang.shared.access == .expired { return "Anmeldung abgelaufen" }
         if engine.isUnchecked { return engine.connectionProblem == nil ? "Wird geprüft" : "Noch nicht geprüft" }
-        if engine.isWithdrawing { return "Verbindung wird geprüft" }
+        if engine.isWithdrawing || engine.isApprovalOpen { return "Verbindung wird geprüft" }
         let waiting = waitingCount
         if waiting > 0 { return waiting == 1 ? "1\u{A0}Änderung wartet auf dich" : "\(waiting)\u{A0}Änderungen warten auf dich" }
         // Noch nie geladen: Dann steht hier nur, was das iPhone selbst weiß.

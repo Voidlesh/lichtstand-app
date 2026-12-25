@@ -39,5 +39,28 @@ public struct DayKey: Hashable, Comparable, Codable, Sendable, CustomStringConve
         return min(max(midnight.timeIntervalSince(now), 0) + 1, 3600)
     }
 
+    /// Vorgeschlagener Beginn eines Trainings, das gerade zu Ende ist. `self` ist der Tag, an dem das Blatt aufging:
+    /// Liegt Mitternacht dazwischen, bleibt der alte Beginn, sonst rutschte das Training mit der Dauer auf den neuen Tag.
+    public func trainingStart(minutes: Int, now: Date, keeping old: Date, calendar: Calendar = .current) -> Date {
+        DayKey(now, calendar: calendar) == self ? now.addingTimeInterval(-Double(minutes) * 60) : old
+    }
+
     public static func < (a: DayKey, b: DayKey) -> Bool { a.id < b.id }
+}
+
+/// Der laufende und der gezeigte Tag, die einzige Stelle, an der die App sich beide merkt.
+/// Ein zweiter gemerkter Tag wäre beim Start im Hintergrund am Vorabend schon neu, und der gezeigte bliebe stehen.
+public struct ShownDays: Equatable, Sendable {
+    public private(set) var today: DayKey
+    public var selected: DayKey
+
+    public init(today: DayKey) { self.today = today; selected = today }
+
+    /// `true`, wenn ein neuer Tag begonnen hat.
+    public mutating func move(to day: DayKey) -> Bool {
+        guard day != today else { return false }
+        selected = selected.following(from: today, to: day)
+        today = day
+        return true
+    }
 }

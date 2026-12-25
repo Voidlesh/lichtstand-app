@@ -35,6 +35,7 @@ private struct EigeneKIInhalt: View {
     let engine: SyncEngine, flow: PairingFlow
     /// Beispieldaten: Es wird nichts geladen und nichts übertragen. Trennen und Löschen gehen trotzdem.
     let isDemo: Bool
+    @Environment(AppModel.self) private var model
     @State private var server = ServerZugang.shared
     @State private var showsSetup = false
     @State private var showsConnect = false
@@ -44,7 +45,6 @@ private struct EigeneKIInhalt: View {
     @State private var service = Dienst.claude
     @State private var opened: Vorschlagsgruppe?
     @State private var isDenied = false
-    @Environment(AppModel.self) private var model
     @ScaledMetric(relativeTo: .body) private var symbolWidth = 26.0
 
     private var state: SyncState { engine.state }
@@ -63,7 +63,7 @@ private struct EigeneKIInhalt: View {
             .sheet(isPresented: $showsSetup, onDismiss: { if connectsNext { connectsNext = false; showsConnect = true } }) {
                 EigeneKIEinrichtung(engine: engine, service: $service) { connectsNext = flow.canConnect }
             }
-            .sheet(isPresented: $showsConnect) { VerbindenView(engine: engine, flow: flow, service: $service) }
+            .sheet(isPresented: $showsConnect, onDismiss: { Task { await flow.closed() } }) { VerbindenView(engine: engine, flow: flow, service: $service) }
     }
 
     // MARK: Vorstellung
@@ -146,7 +146,7 @@ private struct EigeneKIInhalt: View {
 
     private var demo: some View {
         Section { Hinweiszeile(text: "Im Demo-Modus ruht die Übertragung. Beispieldaten gehen nie an den Server.", symbol: "pause.fill", color: Theme.accent) } footer: {
-            Text.ganz("Was dort schon liegt, bleibt, und eine verbundene KI kann es lesen. Trennen und Löschen gehen auch jetzt.")
+            Text.ganz(isExpired ? "Deine Anmeldung ist abgelaufen. \(SyncText.expired(state, now: Date()))" : "Was dort schon liegt, bleibt, und eine verbundene KI kann es lesen. Trennen und Löschen gehen auch jetzt.")
         }
         .listRowBackground(Theme.card)
     }
@@ -193,7 +193,7 @@ private struct EigeneKIInhalt: View {
         Section {
             // „Heute“ veraltet um Mitternacht.
             TimelineView(.everyMinute) { time in
-                let fresh = SyncText.freshness(state.lastSent, now: time.date)
+                let fresh = SyncText.freshness(state.lastSent, now: time.date, today: model.day)
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     ValueLine("Zuletzt übertragen", fresh.text, color: fresh.isOld ? Theme.textSoft : Theme.text)
                     if let hint = fresh.hint { Text.ganz(hint).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
@@ -217,6 +217,8 @@ private struct EigeneKIInhalt: View {
         Section {
             if engine.isWithdrawing, !isExpired {
                 Hinweiszeile(text: "Du hast eine KI abgelehnt, bevor klar war, ob sie schon verbunden ist. Lichtstand trennt sie, sobald der Server antwortet.")
+            } else if engine.isApprovalOpen, !isExpired {
+                Hinweiszeile(text: "Lichtstand weiß noch nicht, ob dein Erlauben angekommen ist. Vielleicht kann die KI schon lesen. \(isDemo ? "Geprüft wird es erst ohne Demo-Modus." : "Geprüft wird es, sobald der Server antwortet.")")
             }
             if let list = state.connections {
                 ForEach(list) { connection in
@@ -225,7 +227,7 @@ private struct EigeneKIInhalt: View {
                     // Ohne Ziel, solange getrennt wird oder ohne Anmeldung nichts mehr geht. Ein gesperrter Link wäre zu blass.
                     if isLeaving || isExpired { row } else { NavigationLink { VerbindungView(engine: engine, id: connection.id, isDemo: isDemo) } label: { row } }
                 }
-                if list.isEmpty { Text.ganz("Noch keine KI verbunden").foregroundStyle(Theme.textSoft) }
+                if list.isEmpty, !engine.isWithdrawing, !engine.isApprovalOpen { Text.ganz("Noch keine KI verbunden").foregroundStyle(Theme.textSoft) }
             } else if isDemo {
                 Text.ganz("Welche KI verbunden ist, lädt Lichtstand erst ohne Demo-Modus.").foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             } else if engine.connectionProblem == nil, !isExpired {
@@ -291,6 +293,7 @@ struct VerbindungZeile: View {
     var isExpired = false
     /// Unterscheidet mehrere Verbindungen desselben Dienstes.
     var showsStart = false
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         FarbLabel(connection.who.title, connection.who.symbol, isLeaving ? Theme.attention : Theme.sleep, detail: detail, detailColor: isLeaving ? Theme.attention : Theme.textSoft)
@@ -300,10 +303,10 @@ struct VerbindungZeile: View {
         if isLeaving { return isWaiting ? "Wird getrennt, sobald Internet da ist. Bis dahin kann sie noch lesen." : "Wird getrennt" }
         let start = showsStart ? "Verbunden seit \(day(connection.created))\n" : ""
         if connection.areas.isEmpty { return start + "Darf nichts mehr lesen" }
-        let use = connection.lastUsed.map { "Zuletzt benutzt: \(SyncText.moment($0, now: Date()))" } ?? "Noch nicht benutzt", writing = connection.mayChange
+        let use = connection.lastUsed.map { "Zuletzt benutzt: \(SyncText.moment($0, today: model.day))" } ?? "Noch nicht benutzt", writing = connection.mayChange
         return start + use + (writing.isEmpty ? "" : "\nDarf ändern: \(writing.map(\.title).joined(separator: ", "))")
     }
-    private func day(_ date: Date) -> String { SyncText.moment(date, now: Date()) }
+    private func day(_ date: Date) -> String { SyncText.moment(date, today: model.day) }
 }
 
 extension AIService {

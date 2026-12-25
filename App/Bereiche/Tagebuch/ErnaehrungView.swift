@@ -3,11 +3,11 @@ import LichtstandUI
 import SwiftUI
 
 private enum ErnaehrungBlatt: Identifiable {
-    case add(MealSlot), edit(MealEntry), goals, values(NutritionReport), quality(NutritionReport)
+    case add(MealSlot, DayKey), edit(MealEntry), goals, values(NutritionReport), quality(NutritionReport)
 
     var id: String {
         switch self {
-        case .add(let slot): "add-\(slot.rawValue)"
+        case .add(let slot, let day): "add-\(slot.rawValue)-\(day)"
         case .edit(let meal): meal.id.uuidString
         case .goals: "goals"
         case .values: "values"
@@ -28,7 +28,7 @@ struct ErnaehrungView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
-                PageTitle("Ernährung", subtitle: TagebuchDatum.title(day))
+                PageTitle("Ernährung", subtitle: TagebuchDatum.title(day, today: model.day))
                 FremdeKarten(areas: [.nutrition])
                 content
             }
@@ -48,7 +48,7 @@ struct ErnaehrungView: View {
 
     @ViewBuilder private func destination(_ item: ErnaehrungBlatt) -> some View {
         switch item {
-        case .add(let slot): EssenEintragenView(slot: slot, day: day)
+        case .add(let slot, let day): EssenEintragenView(slot: slot, day: day)
         case .edit(let meal): ErnaehrungMengeAendern(meal: meal)
         case .goals: ErnaehrungZieleSheet()
         case .values(let report): ErnaehrungWerteBlatt(report: report)
@@ -88,7 +88,7 @@ struct ErnaehrungView: View {
     @ViewBuilder private var summary: some View {
         if let report {
             ErnaehrungUebersicht(report: report)
-            Button { sheet = .add(TagebuchDatum.currentSlot()) } label: { Label("Essen eintragen", systemImage: "plus") }
+            Button { sheet = .add(TagebuchDatum.currentSlot(), day) } label: { Label("Essen eintragen", systemImage: "plus") }
                 .buttonStyle(.main(Theme.food)).padding(.vertical, 6)
             ErnaehrungNaehrwerte(report: report) { sheet = .values(report) }
             if let burned = report.burnedKcal {
@@ -100,7 +100,7 @@ struct ErnaehrungView: View {
         } else {
             EmptyNote(symbol: "fork.knife", title: "Noch keine Tageswerte",
                       text: "Trag deine erste Mahlzeit ein, dann siehst du Kalorien und Makros.",
-                      actionTitle: "Essen eintragen") { sheet = .add(TagebuchDatum.currentSlot()) }
+                      actionTitle: "Essen eintragen") { sheet = .add(TagebuchDatum.currentSlot(), day) }
         }
     }
 
@@ -108,7 +108,7 @@ struct ErnaehrungView: View {
         let entries = model.meals(on: day)
         ForEach(MealSlot.allCases, id: \.self) { slot in
             ErnaehrungMahlzeit(slot: slot, entries: entries.filter { $0.slot == slot },
-                               add: { sheet = .add(slot) }, edit: { sheet = .edit($0) })
+                               add: { sheet = .add(slot, day) }, edit: { sheet = .edit($0) })
         }
     }
 

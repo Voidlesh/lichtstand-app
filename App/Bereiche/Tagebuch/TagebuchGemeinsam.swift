@@ -12,16 +12,17 @@ enum TagebuchDatum {
     static func short(_ day: DayKey) -> String { noon(day).formatted(german.day().month(.wide)) }
     static func long(_ day: DayKey) -> String { noon(day).formatted(german.weekday(.wide).day().month(.wide)) }
 
-    static func title(_ day: DayKey) -> String {
-        if day == .today { return "Heute" }
-        if day == DayKey.today.adding(-1) { return "Gestern" }
+    /// `today` ist `AppModel.day`: Nur der wird um Mitternacht neu gezeichnet.
+    static func title(_ day: DayKey, today: DayKey) -> String {
+        if day == today { return "Heute" }
+        if day == today.adding(-1) { return "Gestern" }
         return long(day)
     }
 
     /// Für den Satz „Eintrag für …“.
-    static func inSentence(_ day: DayKey) -> String {
-        if day == .today { return "heute" }
-        if day == DayKey.today.adding(-1) { return "gestern" }
+    static func inSentence(_ day: DayKey, today: DayKey) -> String {
+        if day == today { return "heute" }
+        if day == today.adding(-1) { return "gestern" }
         return long(day)
     }
 
@@ -51,6 +52,18 @@ enum TagebuchDatum {
         case 11..<15: .lunch
         case 17..<22: .dinner
         default: .snack
+        }
+    }
+}
+
+/// Nennt im Blatt den Tag des Eintrags, wenn er nicht heute ist, auch wenn das Blatt über Mitternacht offen blieb.
+struct TagebuchTagHinweis: View {
+    @Environment(AppModel.self) private var model
+    let day: DayKey
+
+    var body: some View {
+        if day != model.day {
+            Text("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
         }
     }
 }
@@ -88,8 +101,8 @@ extension AppModel {
         }
     }
 
-    /// Speichert die Stimmung für heute und legt den Eintrag an, falls er fehlt.
-    func saveMood(_ value: Int) {
+    /// Speichert die Stimmung und legt den Eintrag an, falls er fehlt.
+    func saveMood(_ value: Int, on day: DayKey) {
         let tag: JournalTag
         if let existing = moodTag {
             tag = existing
@@ -103,7 +116,7 @@ extension AppModel {
                 if let index = list.firstIndex(where: { $0.id == tag.id }) { list[index].isActive = true }
             }
         }
-        setEntry(tag.id, on: .today, value: Double(value))
+        setEntry(tag.id, on: day, value: Double(value))
     }
 
     /// Holt eine Fehlermeldung ab, damit sie im offenen Sheet erscheint statt dahinter.

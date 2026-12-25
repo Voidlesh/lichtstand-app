@@ -29,12 +29,10 @@ import Testing
     }
 
     /// Auffällige Werte in allem, was geschützt ist, danach neu gerechnet.
-    private func marked(_ given: World? = nil, on lastDay: DayKey = lastDay) -> World {
+    func marked(_ given: World? = nil, on lastDay: DayKey = lastDay) -> World {
         var world = given ?? world
-        let blood = CanaryValue.blood.value, lab = CanaryValue.lab.value
-        for day in world.records.keys {
-            world.records[day]?.systolic = blood; world.records[day]?.diastolic = blood; world.records[day]?.bloodGlucose = blood
-        }
+        let lab = CanaryValue.lab.value
+        for day in world.records.keys { world.records[day]?.markBlood(true) }
         // Ein Tag, an dem nur der Blutdruck gemessen wurde, darf nicht einmal als leerer Tag auftauchen.
         world.records[lastDay.adding(-118)] = nil
         world.own.profile.name = "Kanarienname"
@@ -63,6 +61,7 @@ import Testing
         clean.records[lastDay.adding(-118)] = nil
         clean.compute()
         let before = outputs(clean), marked = marked(), after = outputs(marked)
+        #expect(marked.carriesMarks(on: lastDay))
         #expect(before.count > 60 && before.keys.sorted() == after.keys.sorted())
         // Gleicher Text heißt: kein geschützter Wert kommt vor und keiner hat etwas verschoben.
         for (name, text) in after {
@@ -88,7 +87,7 @@ import Testing
         for back in 0..<80 { filled.own.journal.append(JournalEntry(day: day.adding(-back), tagID: secret.id, value: Double(back % 2))) }
         clean.compute()
         let marked = marked(filled, on: day)
-        #expect(marked.records[day]?.bloodGlucose == CanaryValue.blood.value)
+        #expect(marked.carriesMarks(on: day))
         let before = try await everything(clean, on: day), after = try await everything(marked, on: day)
         #expect(before.count == after.count && before.count > 4 && (before.last?.count ?? 0) > 100_000)
         for (index, (old, new)) in zip(before, after).enumerated() {
@@ -100,6 +99,22 @@ import Testing
         }
         for difference in CanaryCompare.differences(before, after) { Issue.record("Geschützte Werte ändern \(difference)") }
         #expect(before == after)
+    }
+
+    /// Ein unmöglicher Markierwert fiele vor der Rechnung weg oder käme gar nicht ins Laborfeld: Die Probe wäre dann blind und trotzdem grün.
+    @Test func markierwerteSindMoeglich() throws {
+        var record = DayRecord(day: lastDay)
+        #expect(!record.carriesMarks(until: at(lastDay, 22)))
+        record.markBlood(true)
+        #expect(record.carriesMarks(until: at(lastDay, 22)))
+        for marker in [try #require(LabCatalog.find("ldl")), LabMarker.own(name: "Kanarienwert", unit: "mg/dl")] {
+            var field = LabDraft(marker: marker)
+            field.text = "\(CanaryValue.lab.value)"
+            #expect(field.result(on: lastDay, last: nil)?.value == CanaryValue.lab.value, "\(marker.id)")
+        }
+        for value in CanaryValue.allCases { #expect(value.words.contains(String(format: "%.4f", value.value)), "\(value) ist gerundet nicht zu finden") }
+        let words = CanaryValue.allCases.flatMap(\.words)
+        #expect(Set(words).count == 2 * CanaryValue.allCases.count && words.allSatisfy { $0.count == 8 })
     }
 
     /// Alle Abweichungen, jede einmal, höchstens zehn, auch wenn dazwischen etwas dazukam oder fehlt.
@@ -115,7 +130,7 @@ import Testing
         #expect(CanaryCompare.differences([many], [changed]).count == 10)
     }
 
-    /// Was der Assistent liest und jede Anfrage eines Gesprächs, wie in der Kanarienprobe der App.
+    /// Was der Assistent liest, der Export für die eigene KI und jede Anfrage eines Gesprächs, wie in der Kanarienprobe der App.
     @MainActor private func everything(_ world: World, on day: DayKey) async throws -> [String] {
         let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
         let app = FakeApp(world), questions = ["Wie geht es mir?"].compactMap { CoachQuestion(typed: $0).outgoing }
@@ -129,7 +144,8 @@ import Testing
         }
         let server = ScriptedServer([Script.calls(calls)] + questions.map { _ in Script.says("Gut.") }), engine = ChatEngine(server: server, host: app, runner: app.actions)
         for question in questions { #expect(await engine.ask(question, model: .standard) { _ in }.state == .done) }
-        return [rendered(coach.days), rendered(coach.insights)] + server.bodies.map(\.string)
+        let export = ShareArea.allCases.map { AreaExport.data($0, in: world.read).string }
+        return [rendered(coach.days), rendered(coach.insights)] + export + server.bodies.map(\.string)
     }
 
     /// Was der Coach an ein Sprachmodell gibt, auf dem Gerät oder bei Claude.
@@ -341,6 +357,7 @@ import Testing
             case .refresh: #expect(ServerCall.refresh("r").content == ["refresh_token": "r"])
             case .putArea: // Alle Bereiche im Wortlaut, samt dem Kennzeichen für den Vergleich.
                 let other = marked()
+                #expect(other.carriesMarks(on: lastDay))
                 for area in ShareArea.allCases {
                     let old = AreaExport.data(area, in: clean.read), new = AreaExport.data(area, in: other.read)
                     #expect(ServerCall.putArea(area, old, sharing: 3) == ServerCall.putArea(area, new, sharing: 3) && SyncState.mark(old) == SyncState.mark(new), "\(area)")
