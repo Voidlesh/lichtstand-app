@@ -415,6 +415,15 @@ final class GespraecheBilderTests: XCTestCase {
         XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt über der Tastatur")
         user = open("routine", more: Self.large)
         ask("Bau mir eine Routine", user); user.expect("Kniebeuge", timeout: 20); user.settle(); user.photograph("eng-routine", in: self)
+        // Die Angaben unter dem Namen gehören zum selben Element. Beim Öffnen liegen sie unter dem Eingabefeld.
+        let exercise = user.element("Kniebeuge"), field = user.app.descendants(matching: .any)["frage"].firstMatch
+        for _ in 0..<6 where exercise.frame.maxY > field.frame.minY - 44 {
+            let from = user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.6)), to = user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.4))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3)
+        }
+        user.settle(); user.photograph("eng-routine-angaben", in: self)
+        XCTAssertLessThanOrEqual(exercise.frame.maxY, field.frame.minY - 44, "Die Angaben zur Übung sind verdeckt")
+        XCTAssertGreaterThan(exercise.frame.minY, user.app.buttons.matching(identifier: "Schließen").allElementsBoundByIndex.first { $0.isHittable }?.frame.maxY ?? .infinity, "Der Name der Übung ist verdeckt")
         user = open("text", more: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         user.settle(); user.photograph("eng-startseite", in: self)
 

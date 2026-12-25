@@ -138,7 +138,7 @@ final class CoachGespraech {
     /// Trägt „300 ml Wasser“ ein. Der Satz enthält dann nachweislich nur Menge und Getränk, darum steht der Hinweis nur bei einer Ablehnung.
     private func enter(_ drink: JSONValue, note: String?, reason: String?, _ model: AppModel) {
         let reply = Message(role: .coach, text: "", state: .running, reason: reason, isOwn: true)
-        messages.append(reply)
+        appendOwn(reply)
         Task { [weak self] in
             let answer = await model.actions.run("log_drink", drink, from: .rules)
             guard let self else { return }
@@ -223,11 +223,17 @@ final class CoachGespraech {
         }
     }
 
+    /// Jede Antwort, die das iPhone selbst gibt. Danach geht vom alten Gespräch nichts mehr mit: Stehen Anrufknöpfe dabei, ist die Zeile dazu
+    /// im Notfall und in sehr großer Schrift ausgeblendet, und ungesehen geht nichts hinaus.
+    private func appendOwn(_ message: Message) {
+        carry = nil
+        messages.append(message)
+    }
+
     /// Vorrangfall: Die feste Antwort der App, nie die eines Sprachmodells.
     private func answerFirst(_ priority: Priority, note: String?) {
-        carry = nil      // die Zeile dazu ist im Notfall ausgeblendet, ungesehen geht nichts mit
         let text = RegelCoach.answer(priority).text
-        messages.append(Message(role: .coach, text: text, note: note, calls: HelpLine.offered(note: note, ownAnswer: text), isOwn: true, isEmergency: priority.isEmergency))
+        appendOwn(Message(role: .coach, text: text, note: note, calls: HelpLine.offered(note: note, ownAnswer: text), isOwn: true, isEmergency: priority.isEmergency))
     }
 
     private static let unshared = "Das hat dein iPhone selbst beantwortet, weil dieser Hinweis auf Einträgen beruht, die du nicht für KI freigegeben hast."
@@ -245,10 +251,10 @@ final class CoachGespraech {
             message.text = QuestionTopic.shown(answer.text, note: note, fromModel: false); message.suggestions = answer.suggestions
             message.calls = HelpLine.offered(note: message.note, ownAnswer: answer.text); message.state = .done
         }
-        if let settled = model.settledNow { fill(&reply, settled); messages.append(reply); return }
+        if let settled = model.settledNow { fill(&reply, settled); appendOwn(reply); return }
         // Die Hilfe wartet nicht mit.
         reply.state = .running; reply.note = note; reply.calls = HelpLine.offered(note: note, ownAnswer: nil)
-        messages.append(reply)
+        appendOwn(reply)
         let id = reply.id
         task = Task { [weak self] in
             let settled = try? await model.settled()      // „Stopp“ bricht auch das Warten ab
