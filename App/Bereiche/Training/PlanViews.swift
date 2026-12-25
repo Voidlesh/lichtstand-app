@@ -312,6 +312,7 @@ struct PlanDetailView: View {
             Text("\(TrainingText.longDate(plan.start.start())) bis \(TrainingText.longDate(plan.trainingLastDay.start()))").font(.footnote).foregroundStyle(Theme.textSoft)
         }
         .glassCard()
+        GeaendertVon(planID: plan.id)
         mainAction(plan)
         PlanWochen(plan: plan, isInteractive: plan.status == .active || plan.status == .paused)
     }

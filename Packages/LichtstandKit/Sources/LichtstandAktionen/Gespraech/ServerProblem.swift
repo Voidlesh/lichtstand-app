@@ -148,13 +148,12 @@ public struct Quota: Codable, Sendable, Equatable {
 public struct AccountState: Sendable, Equatable {
     public let hasAI: Bool, models: [AssistantModel], quota: Quota, photosLeft: Int
     /// Übertragen und Verbinden sind auf dem Server eingeschaltet. Ältere Antworten ohne Angabe heißen nein.
-    public let hasSync: Bool, hasReadAccess: Bool, hasWriteAccess: Bool
+    public let hasSync: Bool, hasReadAccess: Bool
     /// Nummer der laufenden Freigabe je Bereich.
     let sharing: [String: Int]
     init?(_ value: JSONValue?) {
         guard let ai = value?["features"]?["ai"]?.flag, let names = value?["models"]?.items, let quota = Quota(value?["quota"]), let photos = value?["photos_left"]?.int else { return nil }
         hasSync = value?["features"]?["sync"]?.flag ?? false; hasReadAccess = value?["features"]?["mcp_read"]?.flag ?? false
-        hasWriteAccess = value?["features"]?["mcp_write"]?.flag ?? false
         sharing = (value?["sharing"]?.fields ?? [:]).compactMapValues(\.int)
         hasAI = ai; models = names.compactMap { $0.text.flatMap(AssistantModel.init(rawValue:)) }; self.quota = quota; photosLeft = max(photos, 0)
     }

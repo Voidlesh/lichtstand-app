@@ -29,6 +29,7 @@ struct ErnaehrungView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 PageTitle("Ernährung", subtitle: TagebuchDatum.title(day))
+                FremdeKarten(areas: [.nutrition])
                 content
             }
             .padding(Theme.Space.l)

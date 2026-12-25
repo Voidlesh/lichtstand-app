@@ -120,6 +120,9 @@ public enum Inbox {
         }
     }
 
+    /// Bereich, in dem eine Zeile aus dem Verlauf ihre Karte hat.
+    public static func area(of record: ChangeRecord, in log: [ChangeRecord]) -> ShareArea? { area(of: record.actionID, target: record.target.flatMap { id in log.first { $0.id == id } }) }
+
     /// Nur eigene Änderungen derselben Verbindung.
     static func target(of change: IncomingChange, in log: [ChangeRecord]) -> ChangeRecord? {
         let own = log.filter { $0.source.isSame(as: .connection(id: change.connection, name: "")) }

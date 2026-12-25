@@ -110,6 +110,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var historyDays = 365
     public var notifyMorning = false
     public var notifyBedtime = false
+    /// Mitteilung, wenn die eigene KI etwas geändert hat oder ändern möchte.
+    public var notifyOwnAI = false
     public var weatherEnabled = false
     public var coach: CoachProvider = .rules
     /// „Gründlich“ statt „Standard“ im Gespräch mit Claude.
@@ -136,6 +138,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         historyDays = try c.decodeIfPresent(Int.self, forKey: .historyDays) ?? d.historyDays
         notifyMorning = try c.decodeIfPresent(Bool.self, forKey: .notifyMorning) ?? d.notifyMorning
         notifyBedtime = try c.decodeIfPresent(Bool.self, forKey: .notifyBedtime) ?? d.notifyBedtime
+        notifyOwnAI = try c.decodeIfPresent(Bool.self, forKey: .notifyOwnAI) ?? d.notifyOwnAI
         weatherEnabled = try c.decodeIfPresent(Bool.self, forKey: .weatherEnabled) ?? d.weatherEnabled
         coach = (try? c.decodeIfPresent(CoachProvider.self, forKey: .coach)) ?? d.coach
         thoroughModel = try c.decodeIfPresent(Bool.self, forKey: .thoroughModel) ?? Self.wasThorough(decoder, coach)

@@ -156,11 +156,11 @@ extension CopyServer {
         engine = SyncEngine(session: session, state: state, host: SyncHost(
             isBlocked: { [weak self] in self?.isDemo ?? true }, values: { [weak self] in self.flatMap { $0.canRead ? $0.world.read : nil } },
             save: { [weak self] in self?.saved = try? JSONEncoder().encode($0) }, readRemovals: { [weak self] in try self?.order.map { try JSONDecoder().decode(Removals.self, from: $0) } },
-            saveRemovals: { [weak self] in try self?.write($0) }, accountDeleted: { [weak self] in self?.accountDeletions += 1 }, now: { clock.now }, sleep: { [weak self] time in
+            saveRemovals: { [weak self] in try self?.write($0) }, accountDeleted: { [weak self] in self?.accountDeletions += 1 }, takeChanges: { [weak self] in await self?.inbox.run() }, rightsShrank: { [weak self] in Task { await self?.inbox.sweep() } }, now: { clock.now }, sleep: { [weak self] time in
                 await self?.note(time)
                 // Die Pause vor einem neuen Durchgang läuft im Test nie ab, die kurzen zwischen drei Versuchen sofort.
                 if time > .seconds(9) { try await Task.sleep(for: .seconds(3600)) }
-            }, takeChanges: { [weak self] in await self?.inbox.run() }, rightsShrank: { [weak self] in Task { await self?.inbox.sweep() } }))
+            }))
         inbox = ChangeInbox(engine: engine, runner: app.actions, host: app) { [weak self] in self?.arrivals.append($0) }
         app.rights = { [weak self] in self?.engine.rights(of: $0) }
         app.askServer = { [weak self] _ in await self?.inbox.clearance() }

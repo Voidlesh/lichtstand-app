@@ -34,7 +34,7 @@ struct PlanVorschlag: View {
             }
             switch preview {
             case .success(let outcome):
-                if record.target != nil, outcome.needsConfirmation { hint("Du hast das danach selbst geändert. Beim Übernehmen geht das verloren.") }
+                if record.target != nil, outcome.needsConfirmation { hint(record.source.isOwnAI ? "Das hat sich danach geändert. Beim Übernehmen geht die jetzige Fassung verloren." : "Du hast das danach selbst geändert. Beim Übernehmen geht das verloren.") }
                 Vorschlagsinhalt(edits: outcome.edits)
             // Ist alles abgewählt, sagt das schon die Liste.
             case .failure(let failure): if left.count < review?.changes.count ?? memory?.rows.count ?? .max { hint(failure.userText) }
@@ -42,8 +42,14 @@ struct PlanVorschlag: View {
             if let problem { hint(problem) }
             if isMeal {
                 Button("Prüfen") { isChecking = true }.buttonStyle(.main).disabled(isBusy || preview.isFailure)
+            } else if isHopeless(review) {
+                hint("Davon lässt sich nichts mehr übernehmen.")
             } else {
-                Button(memory.map { memoryTitle($0, left) } ?? acceptTitle(review, left)) { accept(left) }.buttonStyle(.main).disabled(isBusy || preview.isFailure)
+                Button { accept(left) } label: {
+                    // Vor dem Übernehmen fragt Lichtstand den Server, das kann dauern.
+                    if isBusy, record.outside != nil { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird geprüft") } else { Text(memory.map { memoryTitle($0, left) } ?? acceptTitle(review, left)) }
+                }
+                .buttonStyle(.main).disabled(isBusy || preview.isFailure)
                 if startsNewPlan { second("Als Entwurf sichern") { accept(left, asDraft: true) }.disabled(isBusy || preview.isFailure) }
             }
             second("Verwerfen") { decline() }.disabled(isBusy)
@@ -53,6 +59,8 @@ struct PlanVorschlag: View {
         .sheet(isPresented: $isChecking) { EssenSchaetzungView(checking: record, meals: preview.meals) }
     }
 
+    /// Alles daran ist inzwischen anders. Dann bleibt nur „Verwerfen“.
+    private func isHopeless(_ review: PlanReview?) -> Bool { review.map { !$0.changes.isEmpty && $0.changes.allSatisfy { $0.issue?.isUserConflict == true } } ?? false }
     private var isMeal: Bool { record.actionID == "log_meal" }
     /// Ein neuer Plan, der gleich starten soll. Nur dann ist „Als Entwurf sichern“ etwas anderes als „Übernehmen“.
     private var startsNewPlan: Bool { record.actionID == "create_plan" && record.arguments?["active"]?.flag == true }
@@ -89,7 +97,7 @@ struct PlanVorschlag: View {
                 choice(isOn: isOn, isBlocked: isBlocked)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(change.shown.tidyUnits.replacingOccurrences(of: " →", with: "\u{00A0}→").replacingOccurrences(of: "Woche ", with: "Woche\u{00A0}")).accessibilityLabel(change.shown).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                    if isBlocked { Text("Inzwischen von dir geändert. Deine Fassung bleibt.").font(.footnote.weight(.medium)).foregroundStyle(Theme.attention) }
+                    if isBlocked { Text(record.source.isOwnAI ? "Inzwischen geändert. Die jetzige Fassung bleibt." : "Inzwischen von dir geändert. Deine Fassung bleibt.").font(.footnote.weight(.medium)).foregroundStyle(Theme.attention) }
                     else if isOn, let issue = change.issue { Text(issue.userText).font(.footnote).foregroundStyle(Theme.attention) }
                 }
                 .multilineTextAlignment(.leading).padding(.top, 2)
@@ -173,7 +181,7 @@ struct Vorschlagsinhalt: View {
             switch edits[index] {
             case .plan(nil, let plan?): Planinhalt(plan: plan)
             case .plan(let before?, let after?) where before.status == .active && after.status == .paused && edits.count > 1:
-                Text("„\(before.name)“ pausiert dann.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text(verbatim: "„\(before.name)“ pausiert dann.").font(.subheadline).foregroundStyle(Theme.textSoft)
             case .routine(_, let routine?): Routineninhalt(routine: routine)
             case .drink(let value, isAdded: true): when(DayKey(value.date), value.date)
             case .workout(nil, let workout?): when(DayKey(workout.start), workout.start)

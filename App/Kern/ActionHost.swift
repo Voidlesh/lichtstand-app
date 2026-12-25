@@ -44,6 +44,11 @@ extension AppModel: ActionHost {
         if !data.settings.demoMode { try await health.deleteMeals(ids) }
     }
 
+    // Änderungen einer verbundenen KI. Beispieldaten kennen keinen Server.
+    func rights(of connection: UUID) -> ConnectionRights? { isServerBlocked ? .forDemo : Abgleich.shared.engine?.rights(of: connection) }
+    func clearance(for record: ChangeRecord) async -> String? { isServerBlocked ? nil : await Abgleich.shared.clearance() }
+    func outsideChanged() { if !isServerBlocked { Abgleich.shared.takeChanges() } }
+
     /// Eine von Hand geänderte Mahlzeit liegt jetzt in Apple Health. „Rückgängig“ muss sie dann auch dort löschen.
     func noteMealInHealth(_ id: UUID) {
         guard data.changes.contains(where: { $0.created(meal: id) }) else { return }

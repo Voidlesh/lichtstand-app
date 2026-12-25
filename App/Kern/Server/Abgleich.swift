@@ -13,6 +13,8 @@ final class Abgleich {
     /// `nil`, wenn die App ohne Server gebaut ist. Dann ist von der Funktion nichts zu sehen.
     @ObservationIgnored let engine: SyncEngine?
     @ObservationIgnored let pairing: PairingFlow?
+    /// Was verbundene KIs ändern möchten. Gibt es, sobald die eigenen Daten da sind.
+    private(set) var inbox: ChangeInbox?
     @ObservationIgnored private weak var model: AppModel?
 
     private init() {
@@ -24,7 +26,8 @@ final class Abgleich {
         let engine = SyncEngine(session: session, state: state, host: SyncHost(
             isBlocked: { Abgleich.shared.isBlocked }, values: { try await Abgleich.shared.values() }, save: { Abgleich.save($0) },
             readRemovals: { try Abgleich.readRemovals() }, saveRemovals: { try Abgleich.saveRemovals($0) }, accountDeleted: { Task { await ServerZugang.shared.accountIsGone() } },
-            signInLost: { Task { await ServerZugang.shared.refreshAccess() } }))
+            signInLost: { Task { await ServerZugang.shared.refreshAccess() } },
+            takeChanges: { await Abgleich.shared.inbox?.run() }, rightsShrank: { Task { await Abgleich.shared.inbox?.sweep() } }))
         self.engine = engine
         pairing = PairingFlow(engine: engine, page: Self.page)
     }
@@ -83,12 +86,33 @@ final class Abgleich {
 
     func connect(_ model: AppModel) {
         self.model = model
+        if inbox == nil, let engine { inbox = ChangeInbox(engine: engine, runner: model.actions, host: model) { Abgleich.shared.tell($0) } }
         engine?.changed(after: .seconds(2))
     }
     /// Neue Werte oder eigene Einträge.
     func changed() { engine?.changed() }
     /// Wartet, bis übertragen ist, was offen war.
     func run() async { await engine?.run() }
+
+    // MARK: Änderungen der eigenen KI
+
+    /// Bei offener App alle 20 Sekunden, aber nur, solange eine verbundene KI etwas ändern darf. Endet mit dem Aufrufer.
+    func watch() async {
+        Reminders.clearOwnAI()
+        while !Task.isCancelled {
+            if engine?.hasWriters == true { await inbox?.run() }
+            do { try await Task.sleep(for: .seconds(20)) } catch { return }
+        }
+    }
+    /// Holt und meldet gleich, ohne dass jemand darauf wartet.
+    func takeChanges() { Task { await inbox?.run() } }
+    func clearance() async -> String? { await inbox?.clearance() }
+    private func tell(_ arrivals: ChangeInbox.Arrivals) {
+        guard model?.data.settings.notifyOwnAI == true else { return }
+        Task { await Reminders.tellOwnAI(arrivals) }
+    }
+    /// Vorschläge vom Server, die auf den Nutzer warten.
+    private var waitingCount: Int { model?.data.changes.filter { $0.state == .waiting && $0.outside != nil }.count ?? 0 }
 
     /// Ob die Einstellungen die Zeile zeigen. Ohne bekannte Seite lässt sich nichts verbinden, aber was schon besteht, bleibt trennbar.
     var isOffered: Bool {
@@ -105,6 +129,8 @@ final class Abgleich {
         if ServerZugang.shared.access == .expired { return "Anmeldung abgelaufen" }
         if engine.isUnchecked { return engine.connectionProblem == nil ? "Wird geprüft" : "Noch nicht geprüft" }
         if engine.isWithdrawing { return "Verbindung wird geprüft" }
+        let waiting = waitingCount
+        if waiting > 0 { return waiting == 1 ? "1\u{A0}Änderung wartet auf dich" : "\(waiting)\u{A0}Änderungen warten auf dich" }
         // Noch nie geladen: Dann steht hier nur, was das iPhone selbst weiß.
         guard let known = engine.state.connections else {
             guard engine.state.hasConsent else { return "Nicht verbunden" }

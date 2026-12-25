@@ -60,6 +60,7 @@ struct TrainingView: View {
         }
         .padding(.bottom, Theme.Space.s)
         notes
+        FremdeKarten(areas: [.training])
         let briefings = model.trainingBriefings(on: day)
         if !briefings.isEmpty { HinweisStapel(briefings: briefings).id(day) }
         TrainingPlanAbschnitt(day: day)
@@ -277,6 +278,7 @@ private struct TrainingPlanAbschnitt: View {
         } content: {
             if let plan = model.activePlan {
                 NavigationLink { PlanDetailView(planID: plan.id) } label: { PlanKarte(plan: plan, day: day) }.buttonStyle(.card)
+                GeaendertVon(planID: plan.id)
             } else {
                 NavigationLink { PlaeneView() } label: { choose }.buttonStyle(.card)
             }

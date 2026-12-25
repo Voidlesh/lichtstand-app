@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor @Observable
 final class AppRouter {
     enum Section: Hashable { case heute, tagebuch, training, koerper }
-    enum Sheet: String, Identifiable { case schnellEintrag, assistent, einstellungen; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case schnellEintrag, assistent, einstellungen, aenderungen; var id: String { rawValue } }
     var section: Section
     var sheet: Sheet?
     /// Frage, mit der das Gespräch beginnt. Der Assistent nimmt sie heraus, sobald er offen ist.
