@@ -469,7 +469,7 @@ import Testing
     /// Das Blatt zählt wie die Sperre vor dem Senden: nicht, was gescheitert ist und ersetzt wurde, aber alles, was im Verlauf steckt, auch nach einem Neustart.
     @Test func blattZaehltWieDieSperre() async throws {
         let app = FakeApp(), question = try #require(CoachQuestion(typed: "Was ist das?", over: nil, photo: try photo()).outgoing), says = Script.says("Ein Teller.")
-        let (engine, _) = engine([says, says, .problem(ServerProblem(.timeout)), says, Script.calls([("t1", "read_day", "{}")]), .problem(ServerProblem(.timeout))], app)
+        let (engine, _) = engine([says, says, .problem(ServerProblem(.timeout)), says, Script.calls([("t1", "get_sleep", Script.sleep)]), .problem(ServerProblem(.timeout))], app)
         #expect(engine.photos(isAnswering: false) == 0)
         for _ in 1...2 { _ = await engine.ask(question, model: .standard) { _ in } }
         var during: [Int] = []
