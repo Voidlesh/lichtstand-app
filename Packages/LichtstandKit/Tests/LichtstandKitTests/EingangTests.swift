@@ -707,7 +707,8 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         await phone.engine.run()
         #expect(phone.app.state(first) == .applied && state(phone, first) == "applied")
 
-        var saved = try #require(JSONValue(data: try #require(phone.saved)).fields)
+        let file = try #require(phone.saved)
+        var saved = try #require(JSONValue(data: file).fields)
         saved["connections"] = "unlesbar"
         phone.saved = JSONValue.object(saved).encoded()
         try phone.restart()
