@@ -177,7 +177,8 @@ final class GespraecheTests: XCTestCase {
         user.tap("Vorschläge holen"); user.expect("Soll ich mir das merken?", timeout: 20); user.settle()
         user.photograph("import-ein-eintrag", in: self)
         XCTAssertFalse(user.app.staticTexts["Gemerkt"].exists, "Fremder Text hat sich selbst gemerkt")
-        user.tap("1 Zeile übernehmen"); user.expect(exactly: "Gemerkt")
+        user.tap(user.element("1 Zeile übernehmen", in: .button)) { user.app.staticTexts["Gemerkt"].firstMatch.waitForExistence(timeout: 8) }
+        user.expect(exactly: "Gemerkt")
     }
 
     /// Auch jede andere Änderung wartet dann, oder die App lehnt sie sichtbar ab.

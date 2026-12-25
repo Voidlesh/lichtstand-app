@@ -97,7 +97,11 @@ struct ChatTools {
     private func change(_ call: ToolCall, _ asksFirst: Bool) async -> Result {
         // Wer abbricht, will nichts Weiteres eingetragen haben. Das Modell braucht trotzdem zu jedem Aufruf eine Antwort.
         guard !Task.isCancelled else { return Self.aborted(call) }
-        if ["remember", "forget"].contains(call.name), !host.chatFacts.remembers { return Result(reply: OutgoingReply(ActionEngine.memoryIsOff.reply, isError: true).block(for: call), shown: nil) }
+        // Die Person sieht es auch dann, wenn das Modell trotzdem „Gemerkt“ behauptet.
+        if ["remember", "forget"].contains(call.name), !host.chatFacts.remembers {
+            let failure = ActionEngine.memoryIsOff
+            return Result(reply: OutgoingReply(failure.reply, isError: true).block(for: call), shown: .read(ReadActivity(refused: call, call.name == "remember" ? "Nicht gemerkt" : "Nicht ausgeführt", failure.userText)))
+        }
         switch await runner.run(call.name, call.input, from: .assistant, callID: Stable.id(host.chatID, call.id), asksFirst: asksFirst) {
         case .done(let record): return Result(reply: Self.reply(record, call), shown: .change(record.id), change: record, known: known(record.reply))
         case .waiting(let record): return Result(reply: Self.reply(record, call), shown: .change(record.id), known: known(record.reply))
