@@ -60,10 +60,14 @@ gleich "uitests.sh ohne Zweige" "$got" "Teil ohne Klasse, für den $tmp/leer.sh 
 Zusatzklasse, die $tmp/leer.sh nicht startet: ZyklusAblehnen"
 printf 'class Basis: XCTestCase {}\nfinal class NeuTests: Basis {}\n' >"$tmp/t/Neu.swift"
 gleich "Klasse mit eigener Basis" "$(Scripts/teile.sh pruefen "$tmp/t")" "Testklasse ohne Teil: NeuTests"
+{ cat Scripts/uitests.sh; echo '  LichtstandUITests/KalenderKleinTests) ;;'; } >"$tmp/zweig.sh"
+gleich "Zweig ohne Teil" "$(Scripts/teile.sh pruefen UITests "$tmp/zweig.sh")" "Teil, den $tmp/zweig.sh kennt, der aber nicht in ALLE steht: KalenderKlein"
 
 # Mac-Jobs in den Workflows
 mkdir "$tmp/w"
 cat >"$tmp/w/x.yml" <<'YML'
+on:
+  pull_request:
 jobs:
   gut:
     needs: [kern]
@@ -76,7 +80,14 @@ jobs:
     runs-on: ${{ inputs.mac || 'macos-26' }}
     steps: [{ run: Scripts/testflight.sh archiv }]
 YML
-gleich "Mac-Job ohne kern" "$(Scripts/teile.sh jobs "$tmp/w")" "$tmp/w/x.yml: archiv"
+# Aufruf: auslöser <Datei> <on-Teil>, je ein Mac-Job ohne kern
+ausloeser() { printf '%b\njobs:\n  mac:\n    runs-on: macos-26\n' "$2" >"$tmp/w/$1"; }
+ausloeser a.yml 'on: push'
+ausloeser b.yaml 'on: [workflow_dispatch, pull_request]'
+ausloeser c.yml 'on:\n  schedule:\n    - cron: "0 3 * * *"'
+ausloeser hand.yml 'on:\n  workflow_dispatch:\n    inputs:\n      push: { type: boolean }'
+ausloeser ruf.yml 'on: { workflow_call: {} }'
+gleich "Mac-Jobs ohne kern" "$(Scripts/teile.sh jobs "$tmp/w" | sed "s#$tmp/w/##" | sort | tr '\n' ' ')" "a.yml: mac b.yaml: mac c.yml: mac x.yml: archiv "
 
 # Der Commit-Status: das Skript aus ci.yml, mit nachgestelltem gh.
 awk '/# <<< stand/{f=0} f{sub(/^          /,""); print} /# >>> stand/{f=1}' .github/workflows/ci.yml >"$tmp/stand.sh"

@@ -35,14 +35,18 @@ run_once() {  # Aufruf: run_once <Vorsilbe> <Testauswahl …>, das Protokoll nur
   export_pictures "$prefix"
   return $code
 }
+# Eine Auswahl, die xcodebuild nicht kennt, übergeht es. Ein Durchgang ohne bestandenen Test hat nichts geprüft.
+geprueft() {
+  grep -q "Test Case .* passed" durchgang.log || { echo "::error title=Nichts geprüft::In einem Durchgang hat kein einziger Test bestanden."; result=1; }
+}
 # Konnte der Simulator die App nicht starten, laufen genau diese Tests einmal neu. Ein Fehler oder Absturz der App bleibt sofort rot.
 run_tests() {
   local prefix=$1 tests; shift
-  run_once "$prefix" "$@" && return
+  run_once "$prefix" "$@" && { geprueft; return; }
   tests=$("$(dirname "$0")/startfehler.sh" durchgang.log)
   if [ -z "$tests" ] || [ -n "$(crash_reports)" ]; then result=1; return; fi
   for t in $tests; do echo "::warning title=Simulator konnte die App nicht starten::$t läuft einmal neu. Häuft sich das, ist der Mac überlastet oder die App startet zu langsam."; done
-  run_once "$prefix" $(printf -- '-only-testing:%s\n' $tests) || result=1
+  if run_once "$prefix" $(printf -- '-only-testing:%s\n' $tests); then geprueft; else result=1; fi
 }
 result=0; : > uitests.log; start=$(mktemp)
 for ((n = 0; n < ${#runs[@]}; n++)); do
@@ -81,7 +85,7 @@ fi
 grep -E "Test Case .*failed|: error:" uitests.log | sed -E 's/^.*(UITests\/)/\1/' | sort -u
 "$(dirname "$0")/ruhe.sh" uitests.log
 "$(dirname "$0")/tipps.sh" uitests.log || result=1
-# Eine Auswahl, die xcodebuild nicht kennt, übergeht es. Ohne einen bestandenen Test wurde nichts geprüft.
+# Für den Fall, dass gar kein Durchgang lief.
 grep -q "Test Case .* passed" uitests.log || { echo "::error title=Nichts geprüft::Kein einziger Test hat bestanden. Stimmt die Auswahl „${3:-}“?"; result=1; }
 ls "$out" | wc -l
 # Bei Rot die Ursache ins Protokoll holen. Das Protokoll ist öffentlich, deshalb ohne Rechner- und Nutzernamen.

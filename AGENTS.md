@@ -32,7 +32,7 @@
 | Jeder Markierwert der Kanarienprobe ist ein möglicher Wert und kommt in der Rechnung an | `CanaryValue`, `DayRecord.carriesMarks(until:)`, Test `markierwerteSindMoeglich` |
 | Ein Tipp, der im Bedientest nicht ankommt, wird höchstens einmal wiederholt und steht als Warnung am Lauf, ab dem dritten je Teil ist er rot | `Bediener.tap(_:until:)`, `Scripts/tipps.sh` |
 | `Vertrag/` passt zum Code | Test `vertragIstGleichDemCode`, neu erzeugen mit `Scripts/vertrag.sh` |
-| Ein Mac läuft nur auf Ansage, und jede Testklasse steht in der Liste der Teile | `Scripts/teile.sh` (einzige Liste, Beispiele in `Scripts/teile-test.sh`), `Scripts/pruefe.sh`, `Scripts/pruefe.sh` (jeder Mac-Job hängt an `kern` und der Liste), Commit-Status „Alle Teile“ |
+| Ein Mac läuft nur auf Ansage, und jede Testklasse steht in der Liste der Teile | `Scripts/teile.sh` (einzige Liste, Beispiele in `Scripts/teile-test.sh`), `Scripts/pruefe.sh` (jeder Mac-Job hängt an `kern` und der Liste), Commit-Status „Alle Teile“ |
 
 Neue Swift-Dateien einfach in den passenden Ordner legen. Die Ordner sind im Xcode-Projekt synchronisiert, `project.yml` muss dafür nicht geändert werden.
 

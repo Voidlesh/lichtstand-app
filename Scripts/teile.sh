@@ -46,20 +46,33 @@ if [ "${1:-}" = pruefen ]; then
   for teil in $ZUSATZ; do
     grep -qF -- "-only-testing:LichtstandUITests/${teil}Tests" <<<"$code" || echo "Zusatzklasse, die $bedienen nicht startet: $teil"
   done
+  # Umgekehrt: Fragt uitests.sh nach einem Teil, den niemand wählen kann, liefe dort nie etwas.
+  for teil in $(sed -E 's#-only-testing:[^ )"]*##g' <<<"$code" | grep -oE 'LichtstandUITests/[A-Za-z0-9_]+Tests' | sed -E 's#.*/##; s/Tests$//' | sort -u); do
+    in_liste "$teil" "$ALLE" || echo "Teil, den $bedienen kennt, der aber nicht in ALLE steht: $teil"
+  done
   exit 0
 fi
 
 if [ "${1:-}" = jobs ]; then
+  shopt -s nullglob
+  dateien=("${2:-.github/workflows}"/*.yml "${2:-.github/workflows}"/*.yaml)
+  [ ${#dateien[@]} -gt 0 ] || exit 0
+  # Nur Workflows, die von selbst starten. Ein Start nur von Hand oder per workflow_call ist schon eine Ansage.
   awk '
-    function melde() { if (job != "" && mac && !(kern && liste)) print datei ": " job; job = "" }
-    FNR == 1 { melde(); datei = FILENAME; injobs = 0 }
+    function melde() { if (job != "" && mac && !(kern && liste)) funde = funde datei ": " job "\n"; job = "" }
+    function ende() { melde(); if (selbst) printf "%s", funde; funde = ""; selbst = 0 }
+    BEGIN { e = "(push|pull_request|pull_request_target|schedule)" }
+    FNR == 1 { ende(); datei = FILENAME; injobs = inon = 0 }
     /^ *#/ { next }
-    /^[^ ]/ { melde(); injobs = /^jobs:/; next }
+    /^[^ -]/ { melde(); injobs = /^jobs:/; inon = /^.?on.?:/
+      if (inon) { zeile = $0; sub(/^[^:]*:/, "", zeile); sub(/#.*/, "", zeile); if (zeile ~ ("(^|[^A-Za-z_])" e "([^A-Za-z_]|$)")) selbst = 1 }
+      next }
+    inon && $0 ~ ("^(  )?(- *)?" e "([ :]|$)") { selbst = 1 }
     injobs && /^  [A-Za-z0-9_-]+:/ { melde(); job = $1; sub(/:$/, "", job); mac = kern = liste = 0; next }
     /^    runs-on:.*[Mm]ac/ { mac = 1 }
     /^    needs:.*[^A-Za-z0-9_]kern([^A-Za-z0-9_]|$)/ { kern = 1 }
     /needs\.kern\.outputs\.liste/ { liste = 1 }
-    END { melde() }' "${2:-.github/workflows}"/*.yml
+    END { ende() }' "${dateien[@]}"
   exit 0
 fi
 
