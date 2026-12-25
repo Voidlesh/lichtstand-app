@@ -425,7 +425,7 @@ private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
         // Der Lauf der Einrichtung wartet noch, dieser hier nicht mehr.
         let first = Task { await phone.engine.run() }
         first.cancel()
-        #expect(await inTime { await first.value } != nil)
+        _ = try #require(await inTime { await first.value; return true })
         await gate.open(); await phone.engine.run()
         #expect(phone.server.areas["sleep"] != nil)
 
@@ -434,7 +434,8 @@ private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
         let second = Task { await phone.engine.run() }
         while phone.server.count(.putArea) < 2 { await Task.yield() }
         second.cancel()
-        #expect(await inTime { await second.value } != nil && phone.engine.state.lastSent == at(lastDay, 19), "Abgebrochen heißt nicht übertragen")
+        _ = try #require(await inTime { await second.value; return true })
+        #expect(phone.engine.state.lastSent == at(lastDay, 19), "Abgebrochen heißt nicht übertragen")
         phone.server.before[.putArea] = nil
         await phone.engine.run()
         #expect(phone.engine.state.lastSent == phone.clock.now)
