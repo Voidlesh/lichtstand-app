@@ -19,6 +19,14 @@ struct Fotoanhang: Identifiable, Equatable {
         guard let image = UIImage(data: photo.jpeg) else { return nil }
         self.image = image; self.photo = photo
     }
+
+    /// Was mit „Senden“ oder einem Vorschlag hinausgeht: nur Getipptes, der Vorschlag und das Foto. `nil`, wenn nichts davon da ist.
+    static func question(_ suggestion: PhotoQuestion?, typed: String, over old: CoachQuestion?, _ attached: Fotoanhang?) -> CoachQuestion? {
+        let text = [suggestion?.text ?? "", typed].filter { !$0.isEmpty }.joined(separator: " ")
+        guard !text.isEmpty || attached != nil else { return nil }
+        return CoachQuestion(typed: text.isEmpty ? CoachQuestion.onlyPhoto : text, over: old, photo: attached?.photo)
+    }
+
     static func == (a: Self, b: Self) -> Bool { a.id == b.id }
 }
 

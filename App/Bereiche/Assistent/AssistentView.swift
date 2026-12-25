@@ -127,9 +127,7 @@ struct AssistentView: View {
 
     /// `suggestion`: ein Vorschlag unter dem Foto. Was schon im Feld steht, geht mit.
     private func send(_ suggestion: PhotoQuestion? = nil) {
-        let text = [suggestion?.text ?? "", trimmed].filter { !$0.isEmpty }.joined(separator: " ")
-        guard !text.isEmpty || attached != nil else { return }
-        let question = CoachQuestion(typed: text.isEmpty ? CoachQuestion.onlyPhoto : text, over: origin, photo: attached?.photo)
+        guard let question = Fotoanhang.question(suggestion, typed: trimmed, over: origin, attached) else { return }
         draft = ""; attached = nil; isDescribing = false
         // Die Tastatur gäbe sonst zu wenig Höhe für Frage und Hilfe.
         isTyping = false

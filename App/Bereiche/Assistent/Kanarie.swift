@@ -147,9 +147,9 @@ struct KanarienView: View {
             // Auf „Heute“ steht nur der erste Zusammenhang. Hier zählt jeder.
             + model.output.insights.map { Briefing.journal($0, on: .today, at: model.clock) }
         guard let foreign = MemoryImport(Kanarienprobe.foreignText(isMarked: isMarked)).question else { return ["Fremder Text fehlt \(UUID())"] }
-        guard let photo = Fotoanhang(Probefoto.teller.photo)?.photo else { return ["Foto fehlt \(UUID())"] }
+        guard let photo = Fotoanhang.question(.meal, typed: "", over: nil, Fotoanhang(Probefoto.teller.photo)), photo.hasPhoto else { return ["Foto fehlt \(UUID())"] }
         let asked: [CoachQuestion] = CoachFrage.allCases.map { CoachQuestion(fixed: $0.title(model)) } + hints.map { CoachQuestion(about: $0, tags: model.data.tags) }
-            + [CoachQuestion(typed: PhotoQuestion.meal.text, over: nil, photo: photo), foreign]
+            + [photo, foreign]
         let talk = conversation(asked), loaded = try reloaded(talk)
         // Nach dem Laden darf keine Frage hinaus, die vorher hierblieb.
         let questions = asked + loaded.messages.compactMap(\.question)

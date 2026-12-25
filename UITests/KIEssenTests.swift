@@ -149,7 +149,7 @@ final class KIEssenTests: XCTestCase {
 
         user = open("fotoLeer", more: ["-foto-probe", "teller"])
         user.tap("Foto anhängen"); user.expect("Für heute sind alle Fotos verbraucht"); user.settle(); user.photograph("foto-aufgebraucht", in: self)
-        user.tap("Von Hand eintragen"); user.expect("Suchen", timeout: 15); user.settle(); user.photograph("foto-von-hand", in: self)
+        user.tap("Von Hand eintragen"); user.expect("Essen eintragen", timeout: 15); user.settle(); user.photograph("foto-von-hand", in: self)
     }
 
     /// Nach dem Senden: jeder Fehler bietet „Beschreiben“ und „Von Hand eintragen“ an.
@@ -177,6 +177,9 @@ final class KIEssenTests: XCTestCase {
         user.expect("Neu ist: Fotos"); user.settle(); user.photograph("foto-zustimmung", pages: 2, in: self)
     }
 
+    /// Dieselbe Probe wie in „KIServer“. Sie schickt auch eine Frage mit Foto und eine Mahlzeit für den Korb.
+    func testKanarie() { Bediener("kanarie").expectCleanCanary() }
+
     // MARK: Platz
 
     /// Korb, Foto, Tastatur: In jeder Schriftgröße bleiben Feld und 112 frei. Läuft auch auf dem kleinen iPhone.
@@ -199,7 +202,7 @@ final class KIEssenTests: XCTestCase {
         for (name, options) in [("", [String]()), ("riesig-", Self.largest)] {
             let user = open("fotoLeer", more: ["-foto-probe", "teller"] + options)
             user.tap("Foto anhängen"); user.expect("alle Fotos verbraucht"); user.settle(); user.photograph(name + "platz-blatt", pages: 3, in: self)
-            seeCall(user, name + "Fotoblatt"); user.tap("Von Hand eintragen"); user.expect("Suchen", timeout: 15)
+            seeCall(user, name + "Fotoblatt"); user.tap("Von Hand eintragen"); user.expect("Essen eintragen", timeout: 15)
         }
     }
 
