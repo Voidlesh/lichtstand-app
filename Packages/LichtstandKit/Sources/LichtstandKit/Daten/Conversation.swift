@@ -16,7 +16,11 @@ public struct ReadActivity: Codable, Sendable, Equatable, Identifiable {
 }
 
 /// Ein Stück einer Antwort. Text und Aktionen wechseln sich ab.
-public enum ReplyPart: Codable, Sendable, Equatable { case text(String), read(ReadActivity), change(UUID), chart(ChartRequest) }
+public enum ReplyPart: Codable, Sendable, Equatable {
+    case text(String), read(ReadActivity), change(UUID), chart(ChartRequest)
+    /// Vorschlag, im Netz zu suchen: die vorgeschlagene Frage. Was daraus wurde, steht in `Conversation.Item.research`.
+    case research(String)
+}
 
 /// Zählt beim Lesen einer Datei, was diese Fassung nicht kennt und deshalb beim nächsten Sichern fehlte. Die Ablage gibt den Zähler mit.
 final class ReadingLosses: @unchecked Sendable {      // lebt nur während eines einzigen `decode`
@@ -134,6 +138,8 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
         public var note: String?, calls: [String] = []
         public var reason: String?, change: UUID?
         public var isOwn = false, isEmergency = false
+        /// Karte „Im Netz suchen“ zu dieser Antwort. Gefundenes steht nur hier, nie in `parts` oder im Verlauf für ein Sprachmodell.
+        public var research: ResearchCard?
         /// Abgebrochen, oder die App wurde beendet, bevor die Antwort fertig war.
         public var isCut = false
         public init(id: UUID = UUID(), isQuestion: Bool, text: String) { self.id = id; self.isQuestion = isQuestion; self.text = text }
@@ -147,6 +153,8 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
             c.countLost(parts, .parts, losses)
             note = c.lenient(.note, losses); calls = c.lenient(.calls, losses) ?? []; reason = c.lenient(.reason, losses); change = c.lenient(.change, losses)
             isOwn = c.lenient(.isOwn, losses) ?? false; isEmergency = c.lenient(.isEmergency, losses) ?? false; isCut = c.lenient(.isCut, losses) ?? false
+            research = c.lenient(.research, losses)
+            c.countLost(research, .research, losses)
             try decoder.countUnknown(c)
         }
 

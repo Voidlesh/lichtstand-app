@@ -61,6 +61,11 @@ public struct AppHint: Sendable, Equatable {
         memories = event == .accepted ? record.newMemories : []
         text = "[Hinweis der App: \(subject) \(verb)\(codes.isEmpty ? "" : ", Kennungen " + codes.joined(separator: ", "))]"
     }
+    /// Nach einer Suche im Netz, die etwas gezeigt hat. Weder die Frage noch Gefundenes steht hier: Eine geänderte Frage hat die Person nur
+    /// für die Suche freigegeben, und fremder Text hat im Gespräch nichts zu suchen.
+    public static func research(isEdited: Bool) -> AppHint {
+        AppHint(saved: "[Hinweis der App: Recherche im Netz gezeigt\(isEdited ? ", die Person hat die Frage vorher geändert" : ""). Was dabei herauskam, kennst du nicht]")
+    }
     fileprivate init(saved text: String) { self.text = text; memories = [] }
 }
 
