@@ -633,7 +633,7 @@ import Testing
 
     /// Je Fassung der Fingerabdruck von Katalog und Bereichen. Liegt eine Fassung auf `main`, bleibt ihre Zeile für immer:
     /// Dann braucht jede Änderung die nächste Nummer und eine neue Zeile. `Scripts/pruefe.sh` vergleicht zusätzlich mit `main`.
-    private static let fingerprints = [1: "2e6d883b", 2: "65bef429", 3: "00000000"]
+    private static let fingerprints = [1: "2e6d883b", 2: "65bef429", 3: "6a21fcff"]
     @Test func geaenderterVertragBrauchtEineNeueNummer() {
         let print = Stable.short(Contract.actions.string + Contract.areas.string)
         #expect(Self.fingerprints[ActionCatalog.contract] == print,

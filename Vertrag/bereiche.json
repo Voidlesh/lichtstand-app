@@ -25,7 +25,7 @@
           "type" : "boolean"
         },
         "is_shortened" : {
-          "description" : "true: Ältere Einträge fehlen, weil es sonst zu viel wäre",
+          "description" : "true: Gekürzt, weil es sonst zu viel wäre. Ältere Einträge und Mahlzeiten oder die Kraftwerte können fehlen, obwohl es sie gibt",
           "type" : "boolean"
         },
         "markers" : {
@@ -190,7 +190,7 @@
           "type" : "boolean"
         },
         "is_shortened" : {
-          "description" : "true: Ältere Einträge fehlen, weil es sonst zu viel wäre",
+          "description" : "true: Gekürzt, weil es sonst zu viel wäre. Ältere Einträge und Mahlzeiten oder die Kraftwerte können fehlen, obwohl es sie gibt",
           "type" : "boolean"
         },
         "not_shared" : {
@@ -361,7 +361,7 @@
           "type" : "boolean"
         },
         "is_shortened" : {
-          "description" : "true: Ältere Einträge fehlen, weil es sonst zu viel wäre",
+          "description" : "true: Gekürzt, weil es sonst zu viel wäre. Ältere Einträge und Mahlzeiten oder die Kraftwerte können fehlen, obwohl es sie gibt",
           "type" : "boolean"
         },
         "overview" : {
@@ -560,7 +560,7 @@
           "type" : "boolean"
         },
         "is_shortened" : {
-          "description" : "true: Ältere Einträge fehlen, weil es sonst zu viel wäre",
+          "description" : "true: Gekürzt, weil es sonst zu viel wäre. Ältere Einträge und Mahlzeiten oder die Kraftwerte können fehlen, obwohl es sie gibt",
           "type" : "boolean"
         },
         "overview" : {
@@ -716,7 +716,7 @@
           "type" : "boolean"
         },
         "is_shortened" : {
-          "description" : "true: Ältere Einträge fehlen, weil es sonst zu viel wäre",
+          "description" : "true: Gekürzt, weil es sonst zu viel wäre. Ältere Einträge und Mahlzeiten oder die Kraftwerte können fehlen, obwohl es sie gibt",
           "type" : "boolean"
         },
         "overview" : {
@@ -867,7 +867,7 @@
           "type" : "boolean"
         },
         "is_shortened" : {
-          "description" : "true: Ältere Einträge fehlen, weil es sonst zu viel wäre",
+          "description" : "true: Gekürzt, weil es sonst zu viel wäre. Ältere Einträge und Mahlzeiten oder die Kraftwerte können fehlen, obwohl es sie gibt",
           "type" : "boolean"
         },
         "overview" : {
@@ -1003,7 +1003,7 @@
           "type" : "boolean"
         },
         "is_shortened" : {
-          "description" : "true: Ältere Einträge fehlen, weil es sonst zu viel wäre",
+          "description" : "true: Gekürzt, weil es sonst zu viel wäre. Ältere Einträge und Mahlzeiten oder die Kraftwerte können fehlen, obwohl es sie gibt",
           "type" : "boolean"
         },
         "overview" : {
@@ -1076,7 +1076,7 @@
           "type" : "boolean"
         },
         "is_shortened" : {
-          "description" : "true: Ältere Einträge fehlen, weil es sonst zu viel wäre",
+          "description" : "true: Gekürzt, weil es sonst zu viel wäre. Ältere Einträge und Mahlzeiten oder die Kraftwerte können fehlen, obwohl es sie gibt",
           "type" : "boolean"
         },
         "overview" : {
@@ -1742,7 +1742,7 @@
           "type" : "boolean"
         },
         "is_shortened" : {
-          "description" : "true: Ältere Einträge fehlen, weil es sonst zu viel wäre",
+          "description" : "true: Gekürzt, weil es sonst zu viel wäre. Ältere Einträge und Mahlzeiten oder die Kraftwerte können fehlen, obwohl es sie gibt",
           "type" : "boolean"
         },
         "overview" : {
