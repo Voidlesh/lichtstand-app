@@ -26,13 +26,16 @@ public struct ChatCarry: Sendable, Equatable {
         let plain = reply.text.replacingOccurrences(of: "**", with: "")
         text = plain.count > 300 ? plain.prefix(300).trimmingCharacters(in: .whitespacesAndNewlines) + " …" : plain
     }
-    /// Ob ein Gespräch mit diesen Einstellungen es mitnehmen darf. Ein normales bliebe dauerhaft und stünde im Export.
-    public func isAllowed(in plan: ConversationStage.Plan) -> Bool { !isConfidential || plan.lifetime != nil }
+    /// Ob ein Gespräch mit diesen Einstellungen es mitnehmen darf. Ein normales bliebe dauerhaft. `shared`: das Gemerkte, das gerade
+    /// hinausdarf. Kann eine andere Zeile darin stehen, oder kennt das Gespräch kein Gemerktes, bleibt es weg.
+    public func isAllowed(in plan: ConversationStage.Plan, sharing shared: [Memory]) -> Bool {
+        (!isConfidential || plan.lifetime != nil) && !memories.isOutdated(by: plan.usesMemory ? shared : [])
+    }
 }
 extension OutgoingText {
     /// `plan`: die Einstellungen des Gesprächs, in dem die Frage gestellt wird.
-    public func following(_ carry: ChatCarry?, in plan: ConversationStage.Plan) -> OutgoingText {
-        guard let carry, carry.isAllowed(in: plan) else { return self }
+    public func following(_ carry: ChatCarry?, in plan: ConversationStage.Plan, sharing shared: [Memory]) -> OutgoingText {
+        guard let carry, carry.isAllowed(in: plan, sharing: shared) else { return self }
         return OutgoingText("Zuletzt hast du geschrieben: „\(carry.text)“\n\(text)", isForeign: isForeign || carry.isForeign, memories: carry.memories)
     }
 }
@@ -51,9 +54,11 @@ public struct CoachQuestion: Sendable, Equatable {
         self.text = text; outgoing = staysHere ? nil : isForeign ? Self.sent(foreign: text) : OutgoingText(text)
     }
 
-    /// Was im Eingabefeld steht, nachdem die App `old` dorthin zurückgelegt hat. Unverändert bleibt es dieselbe Frage, überarbeitet bleibt es fremder Text.
+    /// Was im Eingabefeld steht, nachdem die App `old` dorthin zurückgelegt hat. Unverändert bleibt es dieselbe Frage. Überarbeitet bleibt
+    /// fremder Text fremd, und was das iPhone nicht verlassen darf, bleibt hier.
     public init(typed text: String, over old: CoachQuestion?) {
-        if let old, old.text == text { self = old } else { self.text = text; outgoing = old?.isForeign == true ? Self.sent(foreign: text) : OutgoingText(text) }
+        guard let old else { self.init(typed: text); return }
+        if old.text == text { self = old } else { self.init(stored: text, staysHere: old.outgoing == nil, isForeign: old.isForeign) }
     }
 
     /// Von einer anderen KI geschrieben, nur für `MemoryImport`.
@@ -77,6 +82,20 @@ public struct CoachQuestion: Sendable, Equatable {
     private static func isShareable(_ briefing: Briefing, _ tags: [JournalTag]) -> Bool {
         guard let insight = briefing.insight else { return briefing.topic != .journal }
         return !ShareableJournal(tags: tags, entries: [], insights: [insight]).readable(in: .assistant).insights.isEmpty
+    }
+}
+
+/// Was „Nochmal versuchen“ und „Antwort ohne Claude“ fragen. Für beide gilt dasselbe: Steht die Frage wieder im Eingabefeld, zählt, was
+/// dort jetzt steht. Ein leeres Feld füllt sich nur wieder, gefragt wird nur, was zu lesen ist.
+public enum QuestionAgain: Sendable, Equatable {
+    /// Sie steht im Gespräch, dort geht es weiter.
+    case inConversation
+    case refill(CoachQuestion), ask(CoachQuestion)
+
+    /// `returned`: die zurückgekommene Frage. `origin`: was die App ins Feld gelegt hat, `nil` sobald es leer war.
+    public init(returned: CoachQuestion?, field: String, over origin: CoachQuestion?) {
+        guard let returned else { self = .inConversation; return }
+        self = field.isEmpty ? .refill(returned) : .ask(CoachQuestion(typed: field, over: origin))
     }
 }
 

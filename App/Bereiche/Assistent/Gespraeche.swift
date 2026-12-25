@@ -89,7 +89,7 @@ final class Gespraeche {
         return stored.continuation(provider: model.coach, sharing: Self.sharing(model), memories: model.data.sharedMemories, now: Self.now)
     }
 
-    func ask(_ question: CoachQuestion, _ model: AppModel) { room(model); current.ask(question, model: model) }
+    func ask(_ question: CoachQuestion, _ model: AppModel, withoutClaude: Bool = false) { room(model); current.ask(question, model: model, withoutClaude: withoutClaude) }
     func ask(_ question: CoachFrage, _ model: AppModel) { room(model); current.ask(question, model: model) }
     func ask(following question: String, _ model: AppModel) { room(model); current.ask(following: question, model: model) }
     /// Passt das offene nicht mehr, beginnt ein neues. War es vertraulich, ist es das neue auch.

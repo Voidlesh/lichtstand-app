@@ -12,7 +12,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     /// Fälle bis `offlineSpaet` scheitern nur beim ersten Mal, damit „Nochmal versuchen“ etwas findet.
     enum Fall: String {
         case abgerissen, ueberlastet, zeitlimit, offline
-        /// Wie `offline`, aber erst nach einigen Sekunden, lang genug, um das Blatt zu schließen oder etwas zu tippen.
+        /// Wie `offline`, aber erst, wenn das Blatt zu ist oder im Eingabefeld wieder etwas steht.
         case offlineSpaet
         /// `lang`: jede Antwort ist lang, für einen Verlauf zum Rollen.
         case lang
@@ -101,6 +101,15 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         }
     }
 
+    /// Wartet auf das, was der Test tut, statt auf eine feste Zeit. Kommt nichts, scheitert die Anfrage kurz vor der Zeitgrenze von 60 Sekunden.
+    @MainActor private static func untilBusyElsewhere() async {
+        let talks = Gespraeche.shared
+        for _ in 0..<500 {
+            guard talks.isVisible, !talks.hasDraft else { return }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
     private static let token: JSONValue = ["access_token": "neu", "refresh_token": "neu", "expires_in": 3600]
     private static var nextMonday: DayKey { DayKey.today.trainingMonday.adding(7) }
     private static func quota(_ used: Double) -> JSONValue {
@@ -121,7 +130,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         }
         switch fall {
         case .offline: fail(.notConnectedToInternet)
-        case .offlineSpaet: try? await Task.sleep(for: .seconds(8)); fail(.notConnectedToInternet)
+        case .offlineSpaet: await Self.untilBusyElsewhere(); fail(.notConnectedToInternet)
         case .ueberlastet: await refuse(503, "overloaded")
         case .kontingent: await refuse(429, "quota_used", ["resets_at": Self.quota(1)["resets_at"] ?? .null])
         case .pause: await refuse(503, "ai_off")

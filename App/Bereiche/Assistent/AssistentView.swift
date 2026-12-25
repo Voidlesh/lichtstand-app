@@ -107,23 +107,29 @@ struct AssistentView: View {
     /// Legt eine zurückgekommene Frage ins leere Feld, auch wenn das Blatt inzwischen zu und wieder offen ist.
     private func takeBack() { if let question = talk.returned, trimmed.isEmpty { fill(question) } }
 
-    private func send() {
-        let question = CoachQuestion(typed: trimmed, over: origin)
-        draft = ""
+    private func send() { send(CoachQuestion(typed: trimmed, over: origin)) }
+    private func send(_ question: CoachQuestion, withoutClaude: Bool = false) {
+        draft = ""; talks.hasDraft = false
         // Die Tastatur gäbe sonst zu wenig Höhe für Frage und Hilfe.
         isTyping = false
-        talks.ask(question, model)
+        talks.ask(question, model, withoutClaude: withoutClaude)
+    }
+
+    /// „Nochmal versuchen“ und „Antwort ohne Claude“. Was sie fragen, steht für beide in `QuestionAgain`.
+    private func again(withoutClaude: Bool) {
+        switch QuestionAgain(returned: talk.returned, field: trimmed, over: origin) {
+        case .inConversation: if withoutClaude { talk.answerWithoutClaude(model) } else { talk.retry(model) }
+        case .refill(let question): fill(question)
+        case .ask(let question): send(question, withoutClaude: withoutClaude)
+        }
     }
 
     /// Was die App nach einem Fehler anbietet.
     private func help(_ remedy: ServerProblem.Remedy) {
         switch remedy {
-        // Steht die Frage im Feld, gilt, was dort jetzt steht. Ein leeres Feld füllt sich erst wieder, hinaus geht nur, was zu lesen ist.
-        case .retry: if talk.returned == nil { talk.retry(model) } else if trimmed.isEmpty { takeBack() } else { send() }
+        case .retry: again(withoutClaude: false)
+        case .withoutClaude: again(withoutClaude: true)
         case .newChat: fill(talks.restart(model))
-        case .withoutClaude:
-            if trimmed == talk.returned?.text { draft = "" }
-            talk.answerWithoutClaude(model)
         case .signIn: showsSetup = true
         case .settings: showsSettings = true
         }
@@ -368,7 +374,7 @@ struct AssistentView: View {
                 AssistentVorschlaege(following: talk.isAnswering || !goesOn ? [] : talk.followUps(model.data.changes), isDisabled: talk.isAnswering, ask: { talks.ask($0, model) }, follow: { talks.ask(following: $0, model) })
                     .accessibilityElement(children: .contain).accessibilityIdentifier("vorschlaege")
             }
-            if talk.restartNote != nil || talk.carry != nil, !hidesExtras, !talk.isAnswering { restartLine }
+            if talk.restartNote != nil || talk.hasCarry(model), !hidesExtras, !talk.isAnswering { restartLine }
             if let reason = talks.continuation(model).text, !hidesExtras {
                 Label { Text(reason) } icon: { Image(systemName: "info.circle") }.font(.footnote).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.l)
@@ -398,11 +404,11 @@ struct AssistentView: View {
             if let note = talk.restartNote {
                 Label { Text(note).foregroundStyle(Theme.text) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent) }
             }
-            if talk.carry != nil {
+            if talk.hasCarry(model) {
                 HStack(spacing: Theme.Space.s) {
                     Label("Das Ende der letzten Antwort geht mit deiner Frage mit.", systemImage: "text.quote").foregroundStyle(Theme.textSoft)
                     Spacer(minLength: 0)
-                    Button { talk.carry = nil } label: { Text("Weglassen").fontWeight(.semibold).underline().foregroundStyle(Theme.text) }.buttonStyle(TextButtonStyle(alignment: .trailing))
+                    Button { talk.dropCarry() } label: { Text("Weglassen").fontWeight(.semibold).underline().foregroundStyle(Theme.text) }.buttonStyle(TextButtonStyle(alignment: .trailing))
                 }
             }
         }

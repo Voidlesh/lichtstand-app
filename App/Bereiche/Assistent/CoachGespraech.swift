@@ -42,14 +42,12 @@ final class CoachGespraech {
     /// Hinweis zur gescheiterten Frage, steht bei der Fehlerkarte.
     private(set) var failureNote: String?
     /// Eine Frage, die ohne Netz nicht hinausging und wieder im Eingabefeld steht.
-    var returned: CoachQuestion?
+    private(set) var returned: CoachQuestion?
     /// Ende der letzten Antwort aus einem zu langen Gespräch. Geht mit der nächsten Frage an Claude, steht aber nie in ihrem Text.
-    /// Aus einem vertraulichen Gespräch gibt es das nur, solange auch dieses vertraulich ist.
-    var carry: ChatCarry? {
-        get { carried.flatMap { $0.isAllowed(in: stage.plan) ? $0 : nil } }
-        set { carried = newValue }
-    }
-    private var carried: ChatCarry?
+    private var carry: ChatCarry?
+    /// Aus einem vertraulichen Gespräch geht es nur mit, solange auch dieses vertraulich ist, und nur mit Gemerktem, das dieses kennt.
+    func hasCarry(_ model: AppModel) -> Bool { carry?.isAllowed(in: stage.plan, sharing: model.data.sharedMemories) ?? false }
+    func dropCarry() { carry = nil }
     /// Nach „Neues Gespräch“: was von der offenen Frage schon erledigt ist.
     private(set) var restartNote: String?
     var isAnswering: Bool { messages.last?.state == .running }
@@ -121,10 +119,12 @@ final class CoachGespraech {
     /// Eine Anschlussfrage aus der festen Tabelle.
     func ask(following question: String, model: AppModel) { ask(CoachQuestion(fixed: question), model: model) }
 
-    func ask(_ question: CoachQuestion, model: AppModel) {
+    /// `withoutClaude`: Die Frage stand nach einem Fehler im Eingabefeld, und dort fiel die Wahl auf „Antwort ohne Claude“.
+    func ask(_ question: CoachQuestion, model: AppModel, withoutClaude: Bool = false) {
         guard !isAnswering, !question.text.isEmpty else { return }
         begin(model)
         messages.append(Message(role: .user, text: question.text, question: question))
+        if withoutClaude { return answerWithoutClaude(model) }
         deliver(question, model)
         save(model)
     }
@@ -268,7 +268,7 @@ final class CoachGespraech {
         let line = connect(session, model), asked = messages.last?.id
         let reply = Message(role: .coach, text: "", state: .running, note: note, calls: HelpLine.offered(note: note, ownAnswer: nil))
         messages.append(reply)
-        listen(reply.id, question.following(carry, in: stage.plan), asked: asked, on: line, model)
+        listen(reply.id, question.following(carry, in: stage.plan, sharing: model.data.sharedMemories), asked: asked, on: line, model)
     }
 
     private func connect(_ session: ServerSession, _ model: AppModel) -> ClaudeLeitung {
@@ -322,12 +322,10 @@ final class CoachGespraech {
         } else { carry = nil }
     }
 
-    /// „Antwort ohne Claude“: Dieselbe Frage beantwortet der feste Coach.
+    /// „Antwort ohne Claude“: Die letzte Frage im Gespräch beantwortet der feste Coach.
     func answerWithoutClaude(_ model: AppModel) {
-        // Ohne Netz steht die Frage im Eingabefeld statt im Gespräch.
-        if let question = returned { begin(model); messages.append(Message(role: .user, text: question.text, question: question)); returned = nil }
         guard !isAnswering, let question = messages.last(where: { $0.role == .user })?.question else { return }
-        failure = nil; failureNote = nil
+        failure = nil; failureNote = nil; returned = nil
         // Hat Claude schon etwas eingetragen, stünde das Getränk sonst doppelt da.
         let hasEffect = !(messages.last?.reply?.effects(in: model.data.changes).isEmpty ?? true)
         // Von einer Antwort ohne Inhalt bliebe nur eine Lücke.

@@ -271,9 +271,9 @@ enum Script {
         #expect(carry.text.hasPrefix("Bei Schmerzen hör auf.") && carry.text.count <= 302 && carry.text.hasSuffix(" …"))
         let asked = CoachQuestion(typed: "Und morgen?")
         #expect(QuestionTopic.priority(asked.text, calendarOn: false) == nil)
-        _ = await engine.ask(try #require(asked.outgoing).following(carry, in: .normal), model: .standard) { _ in }
+        _ = await engine.ask(try #require(asked.outgoing).following(carry, in: .normal, sharing: []), model: .standard) { _ in }
         #expect(server.bodies.last?["messages"]?.items?.last?["content"]?.items?.last?["text"]?.text == "Zuletzt hast du geschrieben: „\(carry.text)“\nUnd morgen?")
-        #expect(asked.outgoing?.following(nil, in: .normal) == asked.outgoing)
+        #expect(asked.outgoing?.following(nil, in: .normal, sharing: []) == asked.outgoing)
     }
 
     /// Nach dem Ende hält nichts mehr den Wirt fest, sonst bliebe der ganze Verlauf bis zum Ende der App im Speicher.

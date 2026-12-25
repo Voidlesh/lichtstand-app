@@ -166,6 +166,24 @@ final class GespraecheTests: XCTestCase {
         user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20)
     }
 
+    /// „Antwort ohne Claude“ nimmt, was im Feld steht. Was dort gelöscht ist, kommt erst wieder ins Feld und nicht ungesehen ins Gespräch.
+    func testOhneClaudeGiltDasFeld() {
+        var user = open("offline")
+        ask("300 ml Wasser", user); user.expect("Keine Internetverbindung", timeout: 20); user.settle()
+        clear(user); if let field = input(user) { user.type("200 ml Wasser", into: field) }
+        user.tap("Antwort ohne Claude"); user.expect("200 ml Wasser eingetragen", timeout: 15); user.settle()
+        XCTAssertFalse(user.element("300 ml Wasser").exists, "Die alte Menge gilt noch")
+        user.photograph("ohne-claude-geaendert", in: self)
+
+        user = open("offline")
+        user.tap("Vertrauliches Gespräch"); ask("Eine geheime Frage", user); user.expect("Keine Internetverbindung", timeout: 20); user.settle()
+        clear(user); user.tap("Vertraulich ausschalten"); user.settle()
+        user.tap("Antwort ohne Claude"); user.settle()
+        XCTAssertFalse(user.element("Du: Eine geheime Frage").exists, "Die gelöschte Frage steht in einem normalen Gespräch")
+        XCTAssertEqual(input(user)?.value as? String, "Eine geheime Frage", "Die Frage steht nicht wieder im Feld")
+        user.photograph("ohne-claude-wieder-im-feld", in: self)
+    }
+
     /// Diagramm im Gespräch und passende Anschlussfragen.
     func testDiagramm() {
         let user = open("diagramm")
@@ -398,6 +416,15 @@ private extension XCTestCase {
 
     /// Öffnet die Tastatur.
     func focus(_ user: Bediener) { input(user)?.tap(); XCTAssertTrue(user.app.keyboards.firstMatch.waitForExistence(timeout: 8), "Die Tastatur geht nicht auf") }
+
+    /// Leert das Eingabefeld. Getippt wird ganz rechts, damit die Schreibmarke am Ende steht.
+    func clear(_ user: Bediener) {
+        guard let field = input(user), let text = field.value as? String else { return }
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        XCTAssertTrue(user.app.keyboards.firstMatch.waitForExistence(timeout: 8), "Die Tastatur geht nicht auf")
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: text.count)); user.settle()
+        XCTAssertFalse((field.value as? String ?? "").contains(text.suffix(4)) || (field.value as? String ?? "").contains(text.prefix(4)), "Das Feld ist nicht leer")
+    }
 
     func input(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement? {
         let target = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch

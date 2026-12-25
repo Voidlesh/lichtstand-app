@@ -433,7 +433,7 @@ import Testing
         let reply = await first.ask(try #require(MemoryImport("Du läufst gern.").question?.outgoing), model: .standard) { _ in }
         let carry = try #require(ChatRestart(question: "", reply: nil, earlier: [reply], changes: [], isTooLong: true, chat: first.record, plan: .normal).carry)
         let next = ChatEngine(server: ScriptedServer([Script.calls([("t1", "remember", #"{"entries":["Trainiert morgens."]}"#)]), Script.says("Bitte prüfen.")]), host: app, runner: app.actions)
-        _ = await next.ask(try #require(CoachQuestion(typed: "Mach weiter").outgoing).following(carry, in: .normal), model: .standard) { _ in }
+        _ = await next.ask(try #require(CoachQuestion(typed: "Mach weiter").outgoing).following(carry, in: .normal, sharing: []), model: .standard) { _ in }
         #expect(texts(app).isEmpty && app.changes.first?.state == .waiting && next.record.asksFirst)
     }
 
@@ -714,13 +714,43 @@ import Testing
         #expect(reply.state == .done && server.calls.count == 2 && !server.bodies[1].string.contains(Self.secret) && server.bodies[0].string.contains(Self.secret))
     }
 
-    /// Das mitgenommene Ende eines zu langen Gesprächs kann Gemerktes nennen.
+    /// „Nochmal versuchen“ und „Antwort ohne Claude“: Es zählt, was im Feld steht, und Kennzeichen bleiben auch bei geändertem Text.
+    @Test func zurueckgekommenesFeldZaehlt() throws {
+        let water = CoachQuestion(typed: "300 ml Wasser"), changed = QuestionAgain(returned: water, field: "200 ml Wasser", over: water)
+        guard case .ask(let asked) = changed else { Issue.record("\(changed)"); return }
+        #expect(asked.text == "200 ml Wasser" && DrinkSentence.arguments(asked.text) == ["kind": "water", "amount": 200])
+        #expect(QuestionAgain(returned: water, field: "300 ml Wasser", over: water) == .ask(water))
+        // Gelöscht heißt: Der erste Tipp fragt nichts, er zeigt sie nur wieder.
+        #expect(QuestionAgain(returned: water, field: "", over: nil) == .refill(water))
+        #expect(QuestionAgain(returned: nil, field: "Etwas anderes", over: nil) == .inConversation)
+        let here = CoachQuestion(stored: "Bleibt hier", staysHere: true, isForeign: false), foreign = CoachQuestion(foreign: "Von einer KI")
+        #expect(QuestionAgain(returned: here, field: "Bleibt hier, kürzer", over: here) == .ask(CoachQuestion(stored: "Bleibt hier, kürzer", staysHere: true, isForeign: false)))
+        guard case .ask(let shorter) = QuestionAgain(returned: foreign, field: "Kürzer", over: foreign) else { Issue.record("nicht gefragt"); return }
+        #expect(shorter.isForeign && shorter.text == "Kürzer")
+    }
+
+    /// Kann im Ende eines zu langen Gesprächs etwas Gemerktes stehen, das im neuen nicht hinausdarf, bleibt es weg, und die Frage geht allein.
+    @MainActor @Test(arguments: ["gelöscht", "ohne Gemerktes", "erlaubt"]) func mitgenommenesOhneErlaubnisBleibtWeg(_ way: String) async throws {
+        let app = FakeApp(), saved = try await remembered(0, app), mark = "Marke-Seerose"
+        let carry = try #require(ChatRestart(question: "", reply: nil, earlier: [ChatReply(parts: [.text(mark)], state: .done)], changes: [], isTooLong: true, chat: saved, plan: .normal).carry)
+        if way == "gelöscht" { app.world.own.memories.remove(1) }
+        let shared = app.world.own.sharedMemories, plan = ConversationStage.Plan(lifetime: .hour, usesMemory: way != "ohne Gemerktes")
+        // So kennt auch die Gegenseite in diesem Gespräch kein Gemerktes.
+        if !plan.usesMemory { app.world.own.settings.usesMemory = false }
+        let server = ScriptedServer([Script.says("Gern.")]), engine = ChatEngine(server: server, host: app, runner: app.actions)
+        let reply = await engine.ask(try #require(CoachQuestion(typed: "Weiter").outgoing).following(carry, in: plan, sharing: shared), model: .standard) { _ in }
+        #expect(reply.state == .done && server.calls.count == 1 && server.bodies.last?.string.contains("Weiter") == true)
+        #expect(server.bodies.last?.string.contains(mark) == (way == "erlaubt"))
+    }
+
+    /// Wird die Zeile erst nach dem Absenden gelöscht, sperrt der Verlauf.
     @MainActor @Test func mitgenommenesVeraltetAuch() async throws {
         let app = FakeApp(), saved = try await remembered(0, app)
         let carry = try #require(ChatRestart(question: "", reply: nil, earlier: [ChatReply(parts: [.text("Du trainierst morgens.")], state: .done)], changes: [], isTooLong: true, chat: saved, plan: .normal).carry)
+        let shared = app.world.own.sharedMemories
         app.world.own.memories.remove(1)
         let server = ScriptedServer([Script.says("Zu spät.")]), engine = ChatEngine(server: server, host: app, runner: app.actions)
-        let reply = await engine.ask(try #require(CoachQuestion(typed: "Weiter").outgoing).following(carry, in: .normal), model: .standard) { _ in }
+        let reply = await engine.ask(try #require(CoachQuestion(typed: "Weiter").outgoing).following(carry, in: .normal, sharing: shared), model: .standard) { _ in }
         #expect(server.calls.isEmpty && reply.state == .failed(ServerProblem(.memoryChanged), isTorn: false))
     }
 
@@ -733,10 +763,10 @@ import Testing
         let carry = try #require(ChatRestart(question: "", reply: nil, earlier: [reply], changes: [], isTooLong: true, plan: .init(lifetime: old)).carry)
         var stage = ConversationStage.planned(.init(lifetime: old))
         stage.plan.lifetime = new
-        #expect(carry.isAllowed(in: stage.plan) == mayFollow)
+        #expect(carry.isAllowed(in: stage.plan, sharing: []) == mayFollow)
         stage.begin(id: id, at: start, provider: .claude, isThorough: false, persona: .calm, sharing: "a")
         let server = ScriptedServer([Script.says("Gern.")]), engine = ChatEngine(server: server, host: app, runner: app.actions)
-        _ = await engine.ask(try #require(CoachQuestion(typed: "Und jetzt?").outgoing).following(carry, in: stage.plan), model: .standard) { _ in }
+        _ = await engine.ask(try #require(CoachQuestion(typed: "Und jetzt?").outgoing).following(carry, in: stage.plan, sharing: []), model: .standard) { _ in }
         #expect(server.calls.count == 1 && server.bodies.last?.string.contains(mark) == mayFollow)
         var own = UserCollections()
         own.talks.keep(stage, [Conversation.Item(isQuestion: true, text: "Und jetzt?")], engine.record, isLoaded: false, at: start)
