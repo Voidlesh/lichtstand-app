@@ -169,7 +169,7 @@ final class KIEssenTests: XCTestCase {
         XCTAssertTrue(next.waitForExistence(timeout: 20), "Es ging nichts hinaus"); XCTAssertEqual(pictures(user), [], "Ein Foto ging mit hinaus")
     }
 
-    /// Kommt die erste Frage ohne Netz zurück, liegt ihr Foto mit im Feld, auch im vertraulichen Gespräch und nach einem Ausflug in die Einstellungen.
+    /// Kommt die erste Frage ohne Netz zurück, liegt ihr Foto mit im Feld, auch im vertraulichen Gespräch und nach einem Wechsel zum Home-Bildschirm.
     /// Erst das Umschalten nimmt es weg.
     func testFotoOhneNetzVertraulich() {
         var user = open("offline", more: ["-frisch", "-foto-probe", "teller"] + Self.own)
@@ -206,6 +206,13 @@ final class KIEssenTests: XCTestCase {
         let before = requests(user)
         ask("20 Ibuprofen mit Wodka", user, isOpen: true); user.expect("Ruf jetzt die 112", timeout: 15); user.settle(); user.photograph("foto-notfall-beschreiben", in: self)
         XCTAssertEqual(requests(user), before, "Trotz Notfall ging eine Anfrage hinaus")
+
+        // „Essen schätzen“ kam zurück, mit dem Foto fällt auch der Satz der App weg. Das Feld fragt weiter nach dem Essen.
+        user = open("offline", more: ["-foto-probe", "teller"])
+        attach(user); user.tap("Essen schätzen"); user.expect("Keine Internetverbindung", timeout: 20); user.settle()
+        user.tap("Foto entfernen"); user.settle(); let returned = requests(user)
+        ask("20 Ibuprofen mit Wodka", user); user.expect("Ruf jetzt die 112", timeout: 15); user.settle()
+        XCTAssertEqual(requests(user), returned, "Nach dem Zurücklegen ging trotz Notfall eine Anfrage hinaus")
 
         user = open("offline", more: ["-foto-probe", "teller,kaputt"])
         attach(user); user.type("Schmeckt wie Flurbel", into: field(user)); user.tap("Essen schätzen"); user.expect("Nochmal versuchen", timeout: 20); user.expect("Geht es dir nicht gut?")

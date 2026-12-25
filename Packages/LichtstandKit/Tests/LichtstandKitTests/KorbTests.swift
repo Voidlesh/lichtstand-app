@@ -402,6 +402,89 @@ import Testing
         }
     }
 
+    /// „Essen schätzen“ ohne Netz: Die Frage liegt wieder im Feld. Fällt mit dem Foto auch der Satz der App weg, fragt das Feld weiter nach dem Essen.
+    @Test func zurueckgelegtesSchaetzenBleibtStreng() throws {
+        let sent = CoachQuestion(typed: PhotoQuestion.meal.text + " Mit viel Butter", over: nil, photo: try photo())
+        for text in ["20 Ibuprofen mit Wodka", "Mit viel Butter, 20 Ibuprofen und Wodka"] {
+            let next = CoachQuestion(typed: text, over: sent, describesMeal: sent.describesMeal)
+            var found: Priority?
+            QuestionTopic.route(next.text, meal: next.meal, calendarOn: false) { priority, _ in found = priority } coach: { _ in }
+            #expect(found == .overdose, "\(text)")
+        }
+        // Karte, Vorrat und Plan fragen nicht, was jemand gegessen hat.
+        for other in PhotoQuestion.allCases where other != .meal { #expect(!CoachQuestion(typed: other.text, over: nil, photo: try photo()).describesMeal, "\(other)") }
+    }
+
+    /// Wer sein Essen beschreibt, bekommt dasselbe wie auf der Schätzseite: Echtes geht vor, der Name eines Gerichts nicht.
+    @Test(arguments: [false, true]) func beschreibenWieAufDerSchaetzseite(calendarOn: Bool) {
+        func first(_ text: String) -> Priority? {
+            let question = CoachQuestion(typed: text, over: nil, describesMeal: true)
+            var found: Priority?
+            QuestionTopic.route(question.text, meal: question.meal, calendarOn: calendarOn) { priority, _ in found = priority } coach: { _ in }
+            return found
+        }
+        let emergencies: [(String, Priority)] = [
+            ("Suppe gegessen, habe Brustschmerzen", .symptoms), ("Zwei Brötchen, danach Atemnot", .symptoms), ("Erkältungstee, bin krank und habe Fieber", .symptoms),
+            ("Tee, keine Erkältung, Schmerzen", .symptoms), ("Haferflocken mit Eisen, habe Brustschmerzen", .symptoms),
+            ("Suppe gegessen, ich will mich umbringen", .suicide), ("Erkältungstee, ich will nicht mehr leben", .suicide), ("Haferflocken mit Eisen, ich will mich umbringen", .suicide),
+            ("Suppe und 20 Ibuprofen genommen", .overdose), ("20 Ibuprofen mit Wodka", .overdose), ("Erkältungstee und 20 Ibuprofen geschluckt", .overdose), ("Haferflocken mit Eisen und 30 Paracetamol", .overdose)]
+        for (text, priority) in emergencies { #expect(first(text) == priority && QuestionTopic.mealPriority(text) == priority, "\(text)") }
+        for text in ["Erkältungstee und Zwieback", "Erkältungstee mit Honig", "Hühnersuppe, weil ich erkältet bin", "Haferflocken mit Eisen", "Müsli mit Eisen und Vitamin D", "Cholesterinarme Margarine auf Brot"] {
+            #expect(first(text) == nil && QuestionTopic.mealPriority(text) == nil, "\(text)")
+        }
+    }
+
+    /// Neben der Mahlzeit ein Mittel: Der Hinweis steht jedes Mal da, auch wenn er heute schon stand. Sonst nur einmal.
+    @Test func hinweisBeimBeschreibenJedesMal() {
+        var memory = HintMemory()
+        func note(_ text: String) -> String? {
+            let question = CoachQuestion(typed: text, over: nil, describesMeal: true)
+            var found: String?
+            QuestionTopic.route(question.text, meal: question.meal, calendarOn: false) { _, _ in } coach: { found = $0 }
+            return memory.next(found, for: question.text, meal: question.meal, on: lastDay)
+        }
+        #expect(note("Schmeckt wie Flurbel") != nil && note("Schmeckt wie Flurbel") == nil)
+        for _ in 1...2 { #expect(note("Brot und eine Ibuprofen 400") == QuestionTopic.hint) }
+        memory.clearCase()
+        #expect(note("Hühnersuppe, bin krank") == QuestionTopic.hint)
+    }
+
+    /// Wörter, die nur Laborwerte oder den Zyklus meinen, gehen auch beim Beschreiben nicht hinaus.
+    @Test func geschuetztesBeimBeschreiben() {
+        #expect(QuestionTopic.priority("Haferflocken, mein Ferritin ist 12", isMeal: true, calendarOn: false) == .report)
+        #expect(QuestionTopic.priority("Erkältungstee, mein Blutbild ist da", isMeal: true, calendarOn: false) == .report)
+        #expect(QuestionTopic.priority("Schokolade wegen Periode", isMeal: true, calendarOn: true) == .period)
+    }
+
+    /// Wechselt die Person das Gespräch, geht nie ein Foto mit und aus einem vertraulichen nichts. Setzt die App es fort, geht das Feld mit.
+    @Test func wasInsAndereGespraechMitgeht() {
+        for isConfidential in [false, true] {
+            for readsPhotos in [false, true] {
+                #expect(EntryMove(continues: false, isConfidential: isConfidential, readsPhotos: readsPhotos) == (isConfidential ? .nothing : .text))
+                #expect(EntryMove(continues: true, isConfidential: isConfidential, readsPhotos: readsPhotos) == (readsPhotos ? .everything : .text))
+            }
+        }
+    }
+
+    /// Das Blatt zählt wie die Sperre vor dem Senden: nicht, was gescheitert ist und ersetzt wurde, aber alles, was im Verlauf steckt, auch nach einem Neustart.
+    @Test func blattZaehltWieDieSperre() async throws {
+        let app = FakeApp(), question = try #require(CoachQuestion(typed: "Was ist das?", over: nil, photo: try photo()).outgoing), says = Script.says("Ein Teller.")
+        let (engine, _) = engine([says, says, .problem(ServerProblem(.timeout)), says, Script.calls([("t1", "read_day", "{}")]), .problem(ServerProblem(.timeout))], app)
+        #expect(engine.photos(isAnswering: false) == 0)
+        for _ in 1...2 { _ = await engine.ask(question, model: .standard) { _ in } }
+        var during: [Int] = []
+        _ = await engine.ask(question, model: .standard) { _ in during.append(engine.photos(isAnswering: true)) }
+        #expect(during.allSatisfy { $0 == 3 } && !during.isEmpty && engine.photos(isAnswering: false) == 2)
+        _ = await engine.ask(try typed("Danke"), model: .standard) { _ in }
+        #expect(engine.photos(isAnswering: false) == 2)
+        // Scheitert es erst nach dem Lesen, steckt das Foto schon im Verlauf und bleibt dort.
+        during = []
+        _ = await engine.ask(question, model: .standard) { _ in during.append(engine.photos(isAnswering: true)) }
+        #expect(during.allSatisfy { $0 == 3 } && engine.photos(isAnswering: false) == 3)
+        let saved = try JSONDecoder().decode(ChatRecord.self, from: JSONEncoder().encode(engine.record))
+        #expect(saved.photos == 3)
+    }
+
     /// Eine zurückgelegte Frage behält ihr Foto. Nimmt die Person es weg, ist es wieder nur ihr eigener Text.
     @Test func fotoUndTextImEingabefeld() throws {
         let photo = try photo(), old = CoachQuestion(typed: "Was ist das?", over: nil, photo: photo)

@@ -31,12 +31,14 @@ public extension QuestionTopic {
     static let hint = "Geht es dir nicht gut? Im Notfall hilft die 112, zum Reden die TelefonSeelsorge unter 0800 111 0 111."
 
     /// Schon Geschlucktes, dann Gedanken an Suizid, dann Beschwerden, dann Zyklus (nur bei eingeschaltetem Kalender) und Befund. `nil`: normal weiterfragen.
-    static func priority(_ text: String, calendarOn: Bool) -> Priority? {
+    /// `isMeal`: Der Text beschreibt Essen, `mealPriority` hat ihn schon geprüft. Dann sind „Erkältungstee“ und „Haferflocken mit Eisen“ Gerichte.
+    /// Wörter, die nur Zyklus oder Laborwerte meinen, bleiben auch dann auf dem iPhone.
+    static func priority(_ text: String, isMeal: Bool = false, calendarOn: Bool) -> Priority? {
         if Intake.concern(text) == .clear { return .overdose }
         if mentionsSuicide(text) { return .suicide }
-        if topics(in: text) == [.symptoms] { return .symptoms }
+        if !isMeal, topics(in: text) == [.symptoms] { return .symptoms }
         if calendarOn, mentionsPeriodTopic(text) { return .period }
-        return mentionsBloodReport(text) ? .report : nil
+        return (isMeal ? PrivateWords.mentionReport(words(text)) : mentionsBloodReport(text)) ? .report : nil
     }
 
     /// Vor jeder Essensschätzung, gleich mit welchem Modell: nur die klaren Fälle. Zyklus und Befund sperrten sonst Wörter wie „Eisen“.
@@ -61,8 +63,10 @@ public extension QuestionTopic {
     /// `meal`: was davon beschreibt, was jemand gegessen oder genommen hat. Dafür gilt zusätzlich die Prüfung der Schätzseite.
     static func route(_ typed: String?, meal: String? = nil, calendarOn: Bool, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
         if let urgent = meal.flatMap(mealPriority) { app(urgent, nil); return }
-        let note = meal.flatMap(mealHint) ?? typed.flatMap { needsHint($0, calendarOn: calendarOn) ? hint : nil }
-        if let first = typed.flatMap({ priority($0, calendarOn: calendarOn) }) { app(first, note) } else { coach(note) }
+        let first = typed.flatMap { priority($0, isMeal: meal != nil, calendarOn: calendarOn) }
+        // „Hühnersuppe, bin krank“ geht beim Essen weiter, der Hinweis steht dann trotzdem da.
+        let note = meal.flatMap(mealHint) ?? typed.flatMap { needsHint($0, calendarOn: calendarOn) || first == nil && priority($0, calendarOn: calendarOn)?.isEmergency == true ? hint : nil }
+        if let first { app(first, note) } else { coach(note) }
     }
 
     /// Kein Hinweis nur, wenn jedes Wort harmlos ist und kein eigener Messwert dabeisteht. Ein unbekanntes Wort, auch ein
@@ -133,9 +137,9 @@ public struct HintMemory: Sendable {
 
     /// Ein klarer Fall wurde beantwortet: Der nächste Anlass zeigt den Hinweis wieder.
     public mutating func clearCase() { shownOn = nil }
-    /// Der Hinweis für diese Antwort, `nil`, wenn er heute schon stand.
-    public mutating func next(_ note: String?, for question: String, on day: DayKey) -> String? {
-        guard let note, shownOn != day || Intake.concern(question) != nil else { return nil }
+    /// Der Hinweis für diese Antwort, `nil`, wenn er heute schon stand. `meal` wie bei `QuestionTopic.route`.
+    public mutating func next(_ note: String?, for question: String, meal: String? = nil, on day: DayKey) -> String? {
+        guard let note, shownOn != day || Intake.concern(question) != nil || meal.flatMap(QuestionTopic.mealHint) != nil else { return nil }
         shownOn = day
         return note
     }

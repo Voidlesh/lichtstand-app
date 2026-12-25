@@ -31,6 +31,18 @@ public enum ConversationStage: Sendable, Equatable {
     public func hasExpired(in book: ConversationBook) -> Bool { begun.map { $0.isConfidential && book[$0.id] == nil } ?? false }
 }
 
+/// Was aus dem Eingabefeld in ein anderes Gespräch mitgeht.
+public enum EntryMove: Sendable, Equatable {
+    /// `text`: Getipptes, aber nie ein Foto.
+    case everything, text, nothing
+
+    /// `continues`: Die App setzt das Gespräch in einem neuen mit denselben Einstellungen fort, die Person hat nicht gewechselt.
+    /// `readsPhotos`: Der Anbieter versteht Fotos.
+    public init(continues: Bool, isConfidential: Bool, readsPhotos: Bool) {
+        self = continues ? readsPhotos ? .everything : .text : isConfidential ? .nothing : .text
+    }
+}
+
 public extension ConversationBook {
     /// Sichert das offene Gespräch, wie es gerade ist. Name, Haken und Ähnliches kann die Liste inzwischen geändert haben, das bleibt.
     /// Ein geplantes oder leeres kommt nie in die Liste.

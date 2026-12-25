@@ -202,7 +202,10 @@ struct ChatLog: Sendable {
     func isOutdated(by allowed: [Memory], except gone: [Memory] = []) -> Bool { (memories + draft.memories).isOutdated(by: allowed + gone) }
 
     /// Fotos im Verlauf, auch solche, von denen nach einem Neustart nur der Platzhalter blieb.
-    var photos: Int {
+    var photos: Int { Self.photos(in: wire) }
+    /// Zur offenen Frage gehört ein Foto, das noch nicht im Verlauf steht.
+    var hasOpenPhoto: Bool { draft.question?.photo != nil }
+    fileprivate static func photos(in wire: [JSONValue]) -> Int {
         wire.reduce(0) { sum, message in
             guard message["role"]?.text == "user" else { return sum }
             return sum + (message["content"]?.items ?? []).count { $0["type"]?.text == "image" || $0["text"]?.text == Self.lostPhoto }
@@ -296,4 +299,9 @@ struct ChatLog: Sendable {
             return ["role": "assistant", "content": .array(blocks.filter { !["thinking", "redacted_thinking"].contains($0["type"]?.text) })]
         }
     }
+}
+
+public extension ChatRecord {
+    /// Fotos, die in diesem Verlauf stecken, siehe `ChatLog.photos`.
+    var photos: Int { ChatLog.photos(in: wire) }
 }

@@ -40,14 +40,18 @@ final class Gespraeche {
         // Auch das Feld bleibt dann stehen. Ein Foto versteht nur Claude.
         let old = current, isPlanned = old.stage.begun == nil, plan = isPlanned ? old.stage.plan : .init()
         if identity.hasPrefix(base) { startNew(plan) } else if !identity.isEmpty { forgetAll(); let text = current.entry; current = CoachGespraech(plan); current.entry = text }
-        if isPlanned { current.entry = model.coach == .claude ? old.entry : old.entry.withoutPhoto }
+        if isPlanned { current.entry = continued(old, model) }
         identity = new
     }
 
     func startNew(_ plan: ConversationStage.Plan = .init()) { let text = kept; leave(); current = CoachGespraech(plan); current.entry = text }
 
     /// Was beim Wechsel im Eingabefeld bleibt: Getipptes, aber nie ein Foto und nichts aus einem vertraulichen Gespräch.
-    private var kept: CoachGespraech.Eingabe { current.lifetime == nil ? current.entry.withoutPhoto : CoachGespraech.Eingabe() }
+    private var kept: CoachGespraech.Eingabe { current.entry.moved(EntryMove(continues: false, isConfidential: current.lifetime != nil, readsPhotos: false)) }
+    /// Was mitgeht, wenn die App ein Gespräch in einem neuen mit denselben Einstellungen fortsetzt. Ein Foto versteht nur Claude.
+    private func continued(_ old: CoachGespraech, _ model: AppModel) -> CoachGespraech.Eingabe {
+        old.entry.moved(EntryMove(continues: true, isConfidential: old.lifetime != nil, readsPhotos: model.coach == .claude))
+    }
 
     func open(_ id: UUID, _ model: AppModel) {
         guard id != current.id else { return seen(model) }
@@ -76,7 +80,7 @@ final class Gespraeche {
     func restart(_ model: AppModel) {
         let old = current, next = old.rest(model), question = old.messages.last { $0.role == .user }?.question
         startNew(old.stage.plan)
-        current.entry = old.entry
+        current.entry = continued(old, model)
         guard old.failure != nil else { return }
         current.begin(after: next)
         if old.entry.isEmpty, !next.draft.isEmpty, let question { current.entry.put(question) }
@@ -99,7 +103,7 @@ final class Gespraeche {
         guard continuation(model) != .possible else { return }
         let old = current
         startNew(old.stage.plan)
-        current.entry = model.coach == .claude ? old.entry : old.entry.withoutPhoto
+        current.entry = continued(old, model)
     }
 
     /// Eine Antwort ist fertig oder abgebrochen.

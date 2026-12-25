@@ -105,6 +105,8 @@ public final class ChatEngine {
     private var isOpen = false
     /// Kennung der Frage, die `retry` fortsetzt.
     public var openQuestion: UUID? { unsent.map(\.id) ?? log.question }
+    /// Fotos, die in diesem Gespräch stecken. Eine gescheiterte Frage zählt nicht, die nächste ersetzt sie. `isAnswering`: Sie läuft noch, dann zählt sie mit.
+    public func photos(isAnswering: Bool) -> Int { log.photos + (isAnswering && unsent.map { $0.question.photo != nil } ?? log.hasOpenPhoto ? 1 : 0) }
     public private(set) var quota: Quota?
 
     /// `persona` gilt für das ganze Gespräch, `record` führt ein gespeichertes weiter.

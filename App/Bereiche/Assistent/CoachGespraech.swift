@@ -57,8 +57,13 @@ final class CoachGespraech {
             guard photo != nil else { return }
             photo = nil; text = PhotoQuestion.own(text)
         }
-        /// Was in ein anderes Gespräch mitdarf: Getipptes, nie ein Foto.
-        var withoutPhoto: Eingabe { var copy = self; copy.removePhoto(); return copy.isEmpty ? Eingabe() : copy }
+        /// Was in ein anderes Gespräch mitdarf.
+        func moved(_ move: EntryMove) -> Eingabe {
+            guard move != .everything else { return self }
+            var copy = self
+            copy.removePhoto()
+            return move == .nothing || copy.isEmpty ? Eingabe() : copy
+        }
     }
 
     private(set) var messages: [Message] = []
@@ -149,8 +154,9 @@ final class CoachGespraech {
         save(model)
     }
 
-    /// Fotos, die schon in diesem Gespräch stecken.
-    var photos: Int { messages.count { $0.question?.hasPhoto == true } }
+    /// Fotos, die schon in diesem Gespräch stecken. Gezählt wird der Verlauf für Claude wie in `ChatEngine`, nicht die Fragen auf dem Schirm:
+    /// Eine gescheiterte, die eine neue ersetzt hat, steht dort nicht mehr.
+    var photos: Int { line?.engine.photos(isAnswering: isAnswering) ?? chat?.photos ?? 0 }
 
     /// Aus dem Foto ist nichts geworden, was man eintragen könnte. Bei Karte, Vorrat und Plan war das auch nicht gefragt.
     func needsWayOut(_ changes: [ChangeRecord]) -> Bool {
@@ -252,7 +258,7 @@ final class CoachGespraech {
             switch coach {
             // Mit Claude kommen viele Fragen. Der Hinweis steht dort nur beim ersten Anlass im Gespräch, am nächsten Tag und nach einem klaren Fall wieder, bei eingenommenen Mitteln immer.
             // Lehnt Claude ab, setzt ihn `finish` auf jeden Fall.
-            case .claude: askClaude(outgoing, note: hints.next(note, for: question.text, on: model.day), model)
+            case .claude: askClaude(outgoing, note: hints.next(note, for: question.text, meal: question.meal, on: model.day), model)
             default: askDevice(outgoing, note: note, model)
             }
         }
