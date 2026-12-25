@@ -126,6 +126,8 @@ final class ServerZugang {
         hasConsent = isGiven; hadOlderConsent = false
         // Wer wieder zustimmt, will das Konto behalten, das nach „Nur hier löschen“ noch zu löschen war.
         if isGiven { Abgleich.shared.engine?.keepAccount() }
+        // Ohne Claude liest niemand mehr im Kalender. Wer später wieder zustimmt, wählt dort neu.
+        if !isGiven { KalenderZugang.shared.withdraw() }
         #if DEBUG
         if NachgestellterServer.isOn { return }      // Kein Test hinterlässt eine Zustimmung.
         #endif

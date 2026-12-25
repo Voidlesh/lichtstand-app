@@ -92,7 +92,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .startedBefore: "Die Verbindung war schon vor dem Code gestartet. Hol dir einen neuen Code und starte sie danach neu."
         case .changeClosed: "Dieser Vorschlag ist nicht mehr offen."
         case .memoryChanged: "Dieses Gespräch kennt Gemerktes, das du gelöscht, geändert oder ausgeschaltet hast. Davon geht nichts mehr an Claude. Beginne ein neues."
-        case .calendarChanged: "In diesem Gespräch stehen Termine aus einem Kalender, den der Assistent nicht mehr lesen darf. Davon geht nichts mehr an Claude. Beginne ein neues."
+        case .calendarChanged: "Hier stehen Termine, die der Assistent nicht mehr lesen darf. Davon geht nichts mehr an Claude. Beginne ein neues Gespräch."
         case .unusable: "Es kam keine brauchbare Schätzung zurück. Versuche es noch einmal."
         }
     }

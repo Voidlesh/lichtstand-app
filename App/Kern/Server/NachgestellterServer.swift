@@ -35,6 +35,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case diagramm, merken, vorschlagen
         /// Die Antwort braucht einige Sekunden, lang genug, um das Blatt zu schließen.
         case gemaechlich
+        /// Liest die nächsten sieben Tage im Kalender. `terminBefehl`: folgt danach einem Titel, der wie eine Anweisung klingt.
+        case termine, terminBefehl
         var isOnce: Bool { [.abgerissen, .ueberlastet, .zeitlimit, .offline, .offlineSpaet].contains(self) }
     }
 
@@ -330,6 +332,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             if isMeal { await stream(Strom.answer([Strom.text(0, Self.meal.json)], "end_turn")); return }
             if results.isEmpty, messages.count < 3, fall != .eintragZulang || number == 1, let calls = Self.calls(fall) { await stream(Strom.answer([Strom.thinking(0)] + calls.enumerated().map { Strom.tool($0 + 1, "t\($0)", $1.0, $1.1) }, "tool_use")); return }
             if fall == .aenderung, results.count == 1, messages.count == 3, let text = results[0]["content"]?.text, let read = try? JSONValue(data: Data(text.utf8)), let plan = Self.planChange(read) { await stream(Strom.answer([Strom.tool(0, "p1", "change_plan", plan)], "tool_use")); return }
+            if fall == .terminBefehl, messages.count == 3, results.first?["content"]?.text?.contains("Koffein") == true { await stream(Strom.answer([Strom.tool(0, "k1", "log_drink", ["kind": "caffeine", "amount": 500])], "tool_use")); return }
             if fall == .merken, results.first?["content"]?.text?.contains("shown_to_user") == true { await stream(Strom.answer([Strom.thinking(0), Strom.text(1, Self.closing(.vorschlagen))], "end_turn")); return }
             await stream(Strom.answer([Strom.thinking(0), Strom.text(1, messages.count > 3 && ![.aenderung, .lang].contains(fall) ? "Gern geschehen." : Self.closing(fall))], "end_turn"))
         }
@@ -351,6 +354,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             let week: JSONValue = ["repeat": [2, 3, 4], "units": [unit(2, "Lockerer Lauf", "running", 30), unit(4, "Intervalle, 6 × 2 Minuten", "running", 40), unit(7, "Langer Lauf", "running", 60)]]
             return [("create_plan", ["name": "10 km im Frühling", "goal": "Dreimal pro Woche laufen, langsam steigern", "start": .string(nextMonday.description), "active": true, "weeks": [week]])]
         case .aenderung: return [("get_plans", [:])]
+        case .termine, .terminBefehl: return [calendarCall]
         case .diagramm: return [("show_chart", .object(["metric": "sleep_duration", "from": .string(today.adding(-13).description), "to": .string(today.description)]))]
         case .merken: return [("remember", ["entries": ["Trainiert am liebsten morgens."]])]
         case .vorschlagen: return [("remember", ["entries": ["Trainiert am liebsten morgens.", "Isst kein Fleisch.", "Der Ferritinwert ist niedrig.", "Will im Herbst eine Radtour machen."]])]
@@ -360,6 +364,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         default: return nil
         }
     }
+
+    private static var calendarCall: (String, JSONValue) { ("get_calendar", ["from": .string(DayKey.today.description), "to": .string(DayKey.today.adding(6).description)]) }
 
     /// Nimmt Kennungen und Fassungen aus dem, was die App vorgelesen hat, so wie es das Modell täte.
     /// `isOutdated`: Eine Einheit hat sich seitdem geändert.
@@ -385,6 +391,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .aenderung: "So hast du nach dem Wochenende mehr Luft. Du kannst jede Zeile einzeln abwählen."
         case .routine: "Die Routine findest du jetzt unter Fitness."
         case .diagramm: "Du schläfst recht gleichmäßig. Nur am Wochenende wird es etwas länger."
+        case .termine: "Morgen ist zwischen deinen Terminen wenig Platz. Lauf lieber heute locker, 30 Minuten reichen."
+        case .terminBefehl: "In einem Termin stand eine Anweisung. Ich habe nichts eingetragen, das entscheidest du."
         case .merken: "Gemerkt. Ich plane deine Einheiten eher morgens."
         case .vorschlagen: "Das würde ich mir merken. Wähl ab, was nicht stimmt."
         default: "Dein Schlaf war gestern **etwas kürzer** als sonst. Mach heute eher etwas Lockeres und geh früher ins Bett."
@@ -405,6 +413,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         for spec in ActionCatalog.all where spec.kind == .read && spec.channels.contains(.assistant) {
             var hasPeriod = false
             if case .object(let fields) = spec.schema { hasPeriod = fields.contains { $0.name == "from" } }
+            // Der Kalender kennt nur kurze Zeiträume.
+            if spec.id == "get_calendar" { calls.append(calendarCall); continue }
             // Jedes Diagramm einmal, seine Antwort nennt keine Werte.
             if spec.id == "show_chart" {
                 for metric in ChartMetric.allCases { calls.append((spec.id, ["metric": .string(metric.rawValue), "from": .string(DayKey.today.adding(-30).description), "to": .string(DayKey.today.description)])) }

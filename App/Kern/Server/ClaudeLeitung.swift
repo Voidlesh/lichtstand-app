@@ -19,6 +19,8 @@ final class ClaudeLeitung: ChatHost {
 
     var chatFacts: ChatFacts { model.chatFacts(usesMemory: usesMemory, isConfidential: isConfidential) }
     func readContext() async throws -> ReadContext { try await model.readContext() }
+    func appointments(in period: CalendarPeriod) async -> CalendarAnswer { KalenderZugang.shared.appointments(in: period) }
+    var sharedCalendars: Set<String> { KalenderZugang.shared.sharedCalendars }
 
     /// Lässt eine laufende Antwort noch fertig werden, wenn die App in den Hintergrund geht. Reicht die Zeit nicht, reißt die
     /// Verbindung ab, und das Gespräch bietet „Nochmal versuchen“ an.

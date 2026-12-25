@@ -46,6 +46,7 @@ final class AppModel {
     var cache = RecordCache()
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var isStarting = false
+    @ObservationIgnored private var isErasing = false
     @ObservationIgnored private var isServerConnected = false
     @ObservationIgnored private var isSettlingAccess = false
     /// Nummer der letzten Speicherung, damit eine ältere keine neuere überholt.
@@ -133,6 +134,7 @@ final class AppModel {
         forgetValues()
         connectWatch()
         await connectServer()
+        KalenderZugang.shared.connect(self)
         await recoverActions()
         await refresh()
         observeHealth()
@@ -375,6 +377,7 @@ final class AppModel {
     func save() {
         saveNumber += 1
         Abgleich.shared.changed()      // Pläne und Freigaben im Journal ändern sich, ohne dass neu gerechnet wird.
+        KalenderZugang.shared.changed()      // Hier kommt jede Änderung am Plan vorbei, auch vom Assistenten, von der eigenen KI und nach „Rückgängig“.
         let copy = userData, number = saveNumber
         Task {
             do { try await store.save(copy, number: number) } catch { notice = "Sichern fehlgeschlagen: \(error.localizedDescription)" }
@@ -390,6 +393,10 @@ final class AppModel {
     // MARK: Aktionen
 
     var isFullyLoaded: Bool { isLoaded }
+
+    /// Pläne für den Kalender. `nil`, solange die eigenen nicht zu sehen sind: Beispieldaten kommen nie in den echten Kalender,
+    /// und ungelesene oder gerade gelöschte Pläne räumen ihn nicht aus.
+    var calendarPlans: [TrainingPlan]? { isLoaded && !isErasing && !userData.isDemo ? data.plans : nil }
 
     /// Was ein Sprachmodell erfahren darf.
     func coachValues(_ settled: Settled) -> CoachValues {
@@ -552,11 +559,12 @@ final class AppModel {
         if !on { connectWatch() }      // liefert nach, was die Uhr im Demo-Modus geschickt hat
     }
     func eraseAll() async {
+        isErasing = true; defer { isErasing = false }
         let before = userData
         userData = UserData(); forgetValues(); needsHealthAccess = false; finishLoading(.ready)
         observeHealth()      // ohne die Zyklusdaten weiter beobachten
         saveNumber += 1
-        do { try await store.erase(number: saveNumber); WeatherService.shared.stop() }
+        do { try await store.erase(number: saveNumber); WeatherService.shared.stop(); KalenderZugang.shared.forget() }
         catch {
             userData = before; save(); recalculation.discard()
             await refresh()

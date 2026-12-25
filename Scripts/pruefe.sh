@@ -182,7 +182,7 @@ done
 # Kommentare und Zeichenketten zählen nicht. Bringt ein weiteres Framework von Apple Foundation mit, kommt es in `bringt`.
 hits=$(find . -name '*.swift' -not -path '*/.*' -not -path './build/*' -print0 | xargs -0 awk '
   BEGIN {
-    bringt = " Foundation SwiftUI UIKit WatchKit WidgetKit XCTest HealthKit UserNotifications ActivityKit AlarmKit AppIntents AVFoundation WatchConnectivity CoreLocation CoreMotion Vision VisionKit PhotosUI FoundationModels "
+    bringt = " Foundation SwiftUI UIKit WatchKit WidgetKit XCTest HealthKit UserNotifications ActivityKit AlarmKit AppIntents AVFoundation WatchConnectivity CoreLocation CoreMotion Vision VisionKit PhotosUI FoundationModels EventKit "
     typen = "Date|DateInterval|DateComponents|DateFormatter|Calendar|TimeZone|TimeInterval|Locale|URL|URLComponents|URLRequest|URLSession|Data|UUID|FileManager|JSONEncoder|JSONDecoder|JSONSerialization|UserDefaults|Bundle|ProcessInfo|NotificationCenter|Decimal|CharacterSet|IndexSet|NumberFormatter|LocalizedError|NSError|NSRegularExpression|NSLock"
   }
   function melde() { if (typ != "" && !ok) print datei ":" zeile ": " typ }
@@ -217,6 +217,23 @@ grep -q 'Gespraeche\.shared\.know(' <<<"$(body 'update<')" && grep -q 'catchUp(.
   || report "Gespräche erfahren nichts von neuen Zeilen im Gedächtnis. Lösung: Gespraeche.shared.know in AppModel.update und catchUp(with:memories:) in recoverActions aufrufen." App/Kern/AppModel.swift
 hits=$(grep -rnE '(userData\.change|changeUserData).*[.](memories|editable)' App --include='*.swift')
 [ -n "$hits" ] && report "Gedächtnis an AppModel.update vorbei geändert. Lösung: model.update benutzen, sonst erfahren die Gespräche nichts davon." "$hits"
+
+# Der Kalender des iPhones: Nur eine Datei öffnet ihn. Sonst ließe sich an Zustimmung, Beispieldaten und der gespeicherten Kennung vorbei lesen oder löschen.
+dienst=App/Kern/Kalender/KalenderDienst.swift
+[ -e "$dienst" ] || report "Datei fehlt. Lösung: dienst in Scripts/pruefe.sh anpassen." "$dienst"
+hits=$(grep -rnE 'import EventKit|(^|[^A-Za-z])EK[A-Z][A-Za-z]+|EventKitDienst\(' . --include='*.swift' --exclude-dir=build --exclude-dir=.build | sed 's#^\./##' | grep -vE "^$dienst:|^App/Kern/Kalender/KalenderZugang\.swift:[0-9]+: *let dienst = EventKitDienst\(\)$")
+[ -n "$hits" ] && report "EventKit außerhalb von $dienst. Lösung: KalenderZugang.shared benutzen, dort werden Zustimmung, Auswahl und Beispieldaten geprüft." "$hits"
+# Ort, Teilnehmer, Notizen und Adresse liest die App nie. Notiz und Link gibt es nur an den eigenen Einträgen, in genau zwei Zeilen.
+hits=$(grep -nE '\.(location|structuredLocation|attendees|organizer|hasNotes|hasAttendees|notes|url|virtualConference|birthdayContactIdentifier)([^A-Za-z]|$)' "$dienst" \
+  | grep -vE '^[0-9]+: *(private static func unit\(_ event: EKEvent\) -> UUID\? \{ PlanEntry\.unit\(link: event\.url\?\.absoluteString, note: event\.notes\) \}|event\.url = URL\(string: entry\.link\); event\.notes = entry\.note)$')
+[ -n "$hits" ] && report "Mehr als Beginn, Ende und Titel aus dem Kalender. Lösung: weglassen, die Zustimmung nennt nur das." "$hits"
+# Der eigene Kalender wird nur an seiner Kennung erkannt. Der Name dient allein dem Hinweis vor dem Anlegen.
+hits=$(grep -rnE '(title|name) *(==|!=)|(==|!=) *(KalenderZugang\.name|Self\.name|"Lichtstand")' App/Kern/Kalender App/Bereiche/Einstellungen/KalenderView.swift "$actions"/Kalender --include='*.swift' \
+  | grep -vE '\$0\.title == "iCloud"|var hasNamesake: Bool|isPlain && day == entry\.day && title == entry\.title')
+[ -n "$hits" ] && report "Kalender am Namen erkannt. Lösung: PlanCalendar.ownCalendar benutzen, sonst trifft das Löschen einen fremden Kalender." "$hits"
+# Was der Kalender „Lichtstand“ bekommt, landet vielleicht in iCloud: nur Pläne, und nie die Beispieldaten.
+grep -qE 'plan\.sync\(model\.calendarPlans\)' App/Kern/Kalender/KalenderZugang.swift && grep -qE 'var calendarPlans: .*isLoaded && !isErasing && !userData\.isDemo \?' App/Kern/AppModel.swift && grep -q 'KalenderZugang\.shared\.changed()' <<<"$(body 'save()')" \
+  || report "Der Kalender folgt nicht mehr nur den eigenen Plänen. Lösung: AppModel.calendarPlans benutzen und KalenderZugang.shared.changed() in AppModel.save() aufrufen." App/Kern/AppModel.swift
 
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.

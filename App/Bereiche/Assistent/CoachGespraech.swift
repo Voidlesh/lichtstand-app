@@ -342,9 +342,10 @@ final class CoachGespraech {
     nonisolated static func stored(_ item: Conversation.Item) -> CoachQuestion { CoachQuestion(stored: item.text, staysHere: item.staysHere, isForeign: item.isForeign) }
 
     /// Was in ein neues Gespräch mitgeht: die offene Frage, wenn sie noch nichts bewirkt hat, und das Ende der letzten Antwort.
-    /// Ist Gemerktes daraus inzwischen gelöscht, bleibt das Ende hier: Es könnte darin stehen.
+    /// Ist Gemerktes daraus inzwischen gelöscht oder ein gelesener Kalender nicht mehr freigegeben, bleibt das Ende hier: Es könnte darin stehen.
     func rest(_ model: AppModel) -> ChatRestart {
-        let isLast = messages.last?.role == .coach, isOutdated = record?.memories.isOutdated(by: usesMemory ? model.data.sharedMemories : []) ?? false
+        let isLast = messages.last?.role == .coach, isOutdated = (record?.memories.isOutdated(by: usesMemory ? model.data.sharedMemories : []) ?? false)
+            || !(record?.calendars ?? []).isSubset(of: KalenderZugang.shared.sharedCalendars)
         return ChatRestart(question: messages.last { $0.role == .user }?.question?.text ?? "", reply: isLast ? messages.last?.reply : nil,
                                earlier: (isLast ? messages.dropLast() : messages[...]).compactMap(\.reply), changes: model.data.changes, isTooLong: failure?.code == .conversationTooLong && !isOutdated, chat: record, plan: stage.plan)
     }

@@ -20,6 +20,7 @@ struct RootView: View {
             .ohneSilbentrennung()
             #if DEBUG
             .overlay(alignment: .topLeading) { AnfragenZaehler() }
+            .overlay(alignment: .topTrailing) { KalenderProbeZeile() }
             #endif
             .task { await model.start() }
             .onChange(of: scenePhase) { _, phase in
@@ -33,7 +34,8 @@ struct RootView: View {
                     if model.data.settings.weatherEnabled { Task { await WeatherService.shared.refresh() } }
                 }
                 // Noch offene Löschungen nachholen und vor dem Weglegen den letzten Stand übertragen.
-                if phase == .active { Abgleich.shared.changed() }
+                if phase == .active { Abgleich.shared.changed(); KalenderZugang.shared.changed() }
+                if phase == .background { KalenderZugang.shared.syncNow() }
                 if phase == .background { Task { await ClaudeLeitung.finishing { await Abgleich.shared.run() } } }
                 guard phase == .active, let last = model.lastRefresh, Date().timeIntervalSince(last) > 300 else { return }
                 Task { await model.refresh() }

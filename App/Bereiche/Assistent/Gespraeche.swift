@@ -86,7 +86,7 @@ final class Gespraeche {
     /// Ob das offene Gespräch weitergehen kann. Ein neues immer.
     func continuation(_ model: AppModel) -> Conversation.Continuation {
         guard current.stage.begun != nil, let stored = model.data.talks[current.id] else { return .possible }
-        return stored.continuation(provider: model.coach, sharing: Self.sharing(model), memories: model.data.sharedMemories, now: Self.now)
+        return stored.continuation(provider: model.coach, sharing: Self.sharing(model), memories: model.data.sharedMemories, calendars: KalenderZugang.shared.sharedCalendars, now: Self.now)
     }
 
     func ask(_ question: CoachQuestion, _ model: AppModel) { room(model); current.ask(question, model: model) }

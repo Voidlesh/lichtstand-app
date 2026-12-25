@@ -86,8 +86,10 @@ import Testing
         // Weiter geht es mit einem Verlauf, den der Server annimmt: Jeder Aufruf hat sein Ergebnis.
         let (later, next) = self.engine(app, [Script.says("Ja.")], try coded(engine.record))
         _ = await later.ask(try ask("Und morgen?"), model: .standard) { _ in }
-        let results = (next.bodies.first?["messages"]?.items ?? []).flatMap { $0["content"]?.items ?? [] }.filter { $0["type"] == "tool_result" }
-        #expect(results.map { $0["tool_use_id"] } == ["t1"] && results.first?["is_error"] == true)
+        let sent: [JSONValue] = next.bodies.first?["messages"]?.items ?? []
+        let blocks: [JSONValue] = sent.flatMap { (message: JSONValue) -> [JSONValue] in message["content"]?.items ?? [] }
+        let results: [JSONValue] = blocks.filter { $0["type"]?.text == "tool_result" }
+        #expect(results.compactMap { $0["tool_use_id"]?.text } == ["t1"] && results.first?["is_error"] == true)
         try ActionFailure.form.check(JSONValue(data: Data((results.first?["content"]?.text ?? "").utf8)))
         // Einmal ersetzt, bleibt der Verlauf gleich, auch seine neuen Denkblöcke.
         #expect(text(later.record).contains("signature") && Array(later.record.wire.prefix(4)) == engine.record.wire)
