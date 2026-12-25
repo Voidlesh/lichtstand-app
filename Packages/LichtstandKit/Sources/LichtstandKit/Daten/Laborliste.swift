@@ -13,6 +13,16 @@ public enum LabCatalog {
         "leukocytes": "weiße Blutkörperchen", "thrombocytes": "Blutplättchen",
     ]
 
+    /// So steht ein Wert oft in einem Satz. Name und Kürzel gelten schon von selbst.
+    fileprivate static let spoken: [String: [String]] = [
+        "alt": ["ALAT"], "ast": ["ASAT"], "cortisol": ["Cortisol"], "calcium": ["Calcium"], "folate": ["Folat"], "esr": ["Blutsenkung"], "estradiol": ["Estradiol"],
+        "vitamin-d": ["Vit D", "Vitamin D3"], "vitamin-b12": ["Vit B12", "Vitamin B 12"],
+    ]
+    /// Diese Kürzel sind im Satz etwas anderes: „Na, wie war mein Schlaf?“, „neu“, „400 Mg“.
+    static let everydayShorts: Set<String> = ["Na", "K", "Ca", "Cl", "Mg", "Neu", "Ins", "Mono", "Lip"]
+    /// Diese zählen nur genau so geschrieben: „ALT 45“, aber nicht „45 Jahre alt“.
+    fileprivate static let exactShorts: Set<String> = ["ALT", "AST", "AP", "HS", "TP", "Fe", "Zn", "Alb", "Fol", "TG", "Glu", "Eos", "Baso"]
+
     /// Suche über Name, Kürzel und Gruppe, ohne Groß/Klein und Umlaute. Namensanfang vor Kürzel vor Rest.
     public static func search(_ query: String, in markers: [LabMarker]) -> [LabMarker] {
         let needle = fold(query).trimmingCharacters(in: .whitespaces)
@@ -125,4 +135,20 @@ public enum LabCatalog {
         m("estradiol", "Östradiol", "E2", .hormones, [u("pg/ml"), u("ng/l"), u("pmol/l", 0.27238)], 1...20_000, nil, "Geschlechtshormon. Es ändert sich im Lauf des Zyklus stark."),
         m("cortisol", "Kortisol", "Cort", .hormones, [u("µg/dl"), u("µg/l", 0.1), u("ng/ml", 0.1), u("nmol/l", 0.036246)], 0.1...300, 12, "Stresshormon. Es ist morgens am höchsten."),
     ]
+}
+
+extension QuestionTopic {
+    /// Name eines Laborwerts, zerlegt wie der Text, in dem er gesucht wird. `exact`: Es zählt nur diese Schreibweise.
+    struct ReportName: Sendable {
+        let words: [String], exact: [String]?
+        init(_ name: String, isExact: Bool = false) { let text = MeasuredText(name); words = text.words; exact = isExact ? text.raw : nil }
+    }
+
+    /// Aus der Laborliste abgeleitet: Ein neuer Wert dort ist hier sofort bekannt. Dazu Nährstoffe, die auch im Befund stehen.
+    static let reportNames: [ReportName] = LabCatalog.all.flatMap { marker -> [ReportName] in
+        // „Bilirubin, gesamt“ und „Vitamin D (25-OH)“ nennt niemand ganz.
+        let name = String(marker.name.prefix { $0 != "," && $0 != "(" })
+        let short = LabCatalog.everydayShorts.contains(marker.short) ? [] : [ReportName(marker.short, isExact: LabCatalog.exactShorts.contains(marker.short))]
+        return ([name] + (LabCatalog.spoken[marker.id] ?? [])).map { ReportName($0) } + short
+    } + ["Selen", "Jod", "Kupfer"].map { ReportName($0) }
 }

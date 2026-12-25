@@ -231,6 +231,24 @@ final class KIEssenTests: XCTestCase {
         XCTAssertTrue(user.element("Geht es dir nicht gut?").exists, "Mit „Beschreiben“ verschwindet der Notrufhinweis"); user.photograph("foto-hinweis-bleibt", in: self)
     }
 
+    /// Klingt die Beschreibung nach einem Laborwert, sagt die App es. Text und Foto bleiben, und „Trotzdem schätzen“ schickt beides.
+    func testTrotzdemSchaetzen() {
+        for (name, options) in [("", [String]()), ("riesig-", Self.largest)] {
+            let user = open("fotoUnklar", more: ["-foto-probe", "teller"] + options)
+            attach(user); let before = requests(user)
+            user.type("Quark, Cholesterin 240", into: field(user)); user.tap("Essen schätzen"); user.expect("klingt nach einem Laborwert", timeout: 15); user.settle()
+            user.photograph(name + "laborwort-gespraech", in: self); seeCall(user, name + "Laborwort"); XCTAssertEqual(requests(user), before, "Ein Laborwert ging hinaus")
+            if name.isEmpty {
+                user.tap("Beschreibung ändern"); user.settle(); XCTAssertTrue(typed(user).contains("Cholesterin 240"), "Der Text ist weg"); user.expect("Foto angehängt")
+                XCTAssertEqual(requests(user), before, "„Beschreibung ändern“ schickt etwas hinaus")
+            }
+            let anyway = user.app.buttons["Trotzdem schätzen"].firstMatch
+            XCTAssertTrue(user.scroll(to: anyway), "„Trotzdem schätzen“ ist nicht zu erreichen"); anyway.tap()
+            XCTAssertTrue(anyway.waitForNonExistence(timeout: 15), "„Trotzdem schätzen“ wirkt nicht"); user.settle()
+            XCTAssertTrue(sent(user).contains("Cholesterin 240"), "Der Text fehlt in der Anfrage"); XCTAssertEqual(pictures(user).count, 1, "Das Foto fehlt in der Anfrage")
+        }
+    }
+
     /// Ein eigener Wert zu Blutdruck bleibt auf dem iPhone, der feste Assistent antwortet zum Thema.
     func testBlutdruckBleibtHier() {
         let user = open("text"), before = requests(user)
@@ -379,8 +397,15 @@ final class KIEssenTests: XCTestCase {
         }
         var user = open([])
         user.expect("Was hast du gegessen?"); let before = requests(user)
-        user.type("Haferflocken, mein Cholesterin ist 240", into: meal(user)); user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("Werte aus Blutbefunden").waitForExistence(timeout: 5) }
-        user.expect("Werte aus Blutbefunden"); user.settle(); user.photograph("schaetzseite-laborwert", in: self); XCTAssertEqual(requests(user), before, "Ein Laborwert ging hinaus")
+        user.type("Haferflocken, mein Cholesterin ist 240", into: meal(user)); user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("klingt nach einem Laborwert").waitForExistence(timeout: 5) }
+        user.expect("klingt nach einem Laborwert"); user.settle(); user.photograph("schaetzseite-laborwert", in: self); XCTAssertEqual(requests(user), before, "Ein Laborwert ging hinaus")
+        user.tap("Beschreibung ändern"); user.expect("Was hast du gegessen?"); XCTAssertEqual(meal(user).value as? String, "Haferflocken, mein Cholesterin ist 240", "Der Text ist weg")
+        user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("klingt nach einem Laborwert").waitForExistence(timeout: 5) }
+        user.tap("Trotzdem schätzen"); user.expect("Bergkäse", timeout: 20); XCTAssertNotEqual(requests(user), before, "„Trotzdem schätzen“ fragt nicht")
+        user = open(Self.largest)
+        user.expect("Was hast du gegessen?")
+        user.type("Quark, Cholesterin 240", into: meal(user)); user.scroll(to: user.app.buttons["Schätzen"].firstMatch); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("klingt nach einem Laborwert").waitForExistence(timeout: 5) }
+        user.expect("klingt nach einem Laborwert"); user.settle(); user.photograph("riesig-schaetzseite-laborwert", pages: 2, in: self); seeCall(user, "riesig-Laborwert")
         user = open([])
         user.expect("Was hast du gegessen?"); let unsent = requests(user)
         user.type("Haferflocken, mein Blutzucker ist 240", into: meal(user)); user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("Werte zu Blutzucker").waitForExistence(timeout: 5) }

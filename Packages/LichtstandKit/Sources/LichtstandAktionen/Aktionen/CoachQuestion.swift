@@ -60,6 +60,10 @@ public struct CoachQuestion: Sendable, Equatable {
     /// Notfallprüfung. `nil` im freien Gespräch.
     public var meal: String? { describesMeal ? PhotoQuestion.own(text) : PhotoQuestion.typedMeal(in: text) }
 
+    /// Die Person hat bei „Das klingt nach einem Laborwert“ „Trotzdem schätzen“ gewählt. Gilt nur für genau diesen Text und nur für eine Mahlzeit.
+    public private(set) var isCleared = false
+    public func cleared() -> CoachQuestion { var copy = self; copy.isCleared = meal != nil; return copy }
+
     /// So viele Fotos nimmt der Server je Gespräch an.
     public static let mostPhotos = 3
     /// Steht da, wenn jemand nur ein Foto schickt.

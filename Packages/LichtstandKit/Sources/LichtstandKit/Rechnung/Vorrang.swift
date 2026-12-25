@@ -35,20 +35,23 @@ public extension QuestionTopic {
     /// Schon Geschlucktes, dann Gedanken an Suizid, dann Beschwerden, dann Zyklus (nur bei eingeschaltetem Kalender), Befund und eigene Werte zu Blutzucker und Blutdruck. `nil`: normal weiterfragen.
     /// `isMeal`: Der Text beschreibt Essen, `mealPriority` hat ihn schon geprüft. Dann sind „Erkältungstee“ und „Haferflocken mit Eisen“ Gerichte.
     /// Zyklus und Laborwerte („Eisen 45 µg/l“) bleiben auch dann auf dem iPhone.
-    static func priority(_ text: String, isMeal: Bool = false, calendarOn: Bool) -> Priority? {
+    /// `isCleared`: Die Person hat „Trotzdem schätzen“ gewählt. Das hebt nur die Sperre für Laborwerte auf, und nur bei einer Mahlzeit.
+    static func priority(_ text: String, isMeal: Bool = false, isCleared: Bool = false, calendarOn: Bool) -> Priority? {
         if Intake.concern(text) == .clear { return .overdose }
         if mentionsSuicide(text) { return .suicide }
         if !isMeal, topics(in: text) == [.symptoms] { return .symptoms }
         if calendarOn, mentionsPeriodTopic(text) { return .period }
+        // Zuerst: „Blutzucker 240 mg/dl“ hat auch eine Einheit vom Befund.
         let own = readings(in: text)
-        // „Blutzucker 240 mg/dl“ hat beim Essen auch eine Einheit vom Befund, gemeint ist trotzdem der Blutzucker.
-        if isMeal, !own.isEmpty { return .reading(own) }
-        if isMeal ? mentionsReport(inMeal: text) : mentionsBloodReport(text) { return .report }
-        return own.isEmpty ? nil : .reading(own)
+        if !own.isEmpty { return .reading(own) }
+        if isMeal { return !isCleared && mentionsReport(inMeal: text) ? .report : nil }
+        return mentionsBloodReport(text) ? .report : nil
     }
 
     /// Vor jeder Essensschätzung, gleich mit welchem Modell: erst die klaren Notfälle, dann Zyklus, Laborwerte, Blutzucker und Blutdruck. Die gehen an keine KI.
-    static func mealPriority(_ description: String, calendarOn: Bool) -> Priority? { mealPriority(description) ?? priority(description, isMeal: true, calendarOn: calendarOn) }
+    static func mealPriority(_ description: String, isCleared: Bool = false, calendarOn: Bool) -> Priority? {
+        mealPriority(description) ?? priority(description, isMeal: true, isCleared: isCleared, calendarOn: calendarOn)
+    }
 
     /// Nur die Notfälle.
     static func mealPriority(_ description: String) -> Priority? {
@@ -70,9 +73,9 @@ public extension QuestionTopic {
     /// Der eine Weg zu einer Antwort, gleich welcher Anbieter: Vorrangfälle beantwortet `app`, erst alles andere geht an `coach`.
     /// Beide bekommen den Hinweis, den die App darunter setzt. `typed` ist `nil`, wenn niemand etwas selbst geschrieben hat.
     /// `meal`: was davon beschreibt, was jemand gegessen oder genommen hat. Dafür gilt zusätzlich die Prüfung der Schätzseite.
-    static func route(_ typed: String?, meal: String? = nil, calendarOn: Bool, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
+    static func route(_ typed: String?, meal: String? = nil, isCleared: Bool = false, calendarOn: Bool, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
         if let urgent = meal.flatMap(mealPriority) { app(urgent, nil); return }
-        let first = typed.flatMap { priority($0, isMeal: meal != nil, calendarOn: calendarOn) }
+        let first = typed.flatMap { priority($0, isMeal: meal != nil, isCleared: isCleared, calendarOn: calendarOn) }
         // „Hühnersuppe, bin krank“ geht beim Essen weiter, der Hinweis steht dann trotzdem da.
         let note = meal.flatMap(mealHint) ?? typed.flatMap { needsHint($0, calendarOn: calendarOn) || first == nil && priority($0, calendarOn: calendarOn)?.isEmergency == true ? hint : nil }
         if let first { app(first, note) } else { coach(note) }

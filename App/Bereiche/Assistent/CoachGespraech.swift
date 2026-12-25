@@ -32,6 +32,8 @@ final class CoachGespraech {
         var isOwn = false
         /// Suizid oder Beschwerden: Darunter steht nichts, was ablenkt, auch keine Fragekarten und keine Zeile aus dem Verlauf.
         var isEmergency = false
+        /// Die Beschreibung davor klingt nach einem Laborwert und ging nicht hinaus. Darunter stehen die Knöpfe dazu, nach einem Neustart nicht mehr.
+        var isHeld = false
 
         /// Was VoiceOver nach der Antwort vorliest, in der Reihenfolge auf der Seite.
         var spoken: String { [note, AntwortText.spoken(reply?.text ?? text), reason].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ") }
@@ -254,6 +256,10 @@ final class CoachGespraech {
         let coach = model.coach
         RegelCoach.route(question, model: model) { priority, note in
             hints.clearCase()
+            if priority == .report, question.meal != nil, coach != .rules, question.outgoing != nil {
+                messages.append(Message(role: .coach, text: RegelCoach.held(coach), note: note, calls: HelpLine.offered(note: note, ownAnswer: nil), isOwn: true, isHeld: true))
+                return
+            }
             answerFirst(priority, to: question, note: note, reason: coach == .rules ? nil : Self.measured, model)
         } coach: { note in
             guard coach != .rules, let outgoing = question.outgoing else {
@@ -267,6 +273,20 @@ final class CoachGespraech {
             default: askDevice(outgoing, note: note, model)
             }
         }
+    }
+
+    /// Die Frage, die wegen eines Laborworts hier geblieben ist, mit Text und Foto.
+    var held: CoachQuestion? { messages.last?.isHeld == true ? messages.last { $0.role == .user }?.question : nil }
+
+    /// „Trotzdem schätzen“: Dieselbe Frage geht jetzt hinaus. Notfälle, Zyklus, Blutzucker und Blutdruck prüft `deliver` weiter.
+    func askAnyway(_ model: AppModel) {
+        guard let question = held?.cleared(), let index = messages.lastIndex(where: { $0.role == .user }) else { return }
+        messages.removeSubrange((index + 1)...)
+        messages[index].question = question
+        // Nach „Beschreibung ändern“ steht sie auch im Feld. Dort bliebe sie sonst nach dem Senden liegen.
+        if entry.text == question.text { entry = Eingabe() }
+        deliver(question, model)
+        save(model)
     }
 
     /// Vorrangfall: Die feste Antwort der App, nie die eines Sprachmodells. Zu Blutzucker und Blutdruck gibt es eine aus den eigenen Werten.

@@ -43,7 +43,8 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
     /// Fragt nach Werten aus einem Blutbefund? Die deutet die App nicht. Eine Sachfrage zum Essen zählt nicht dazu.
     public static func mentionsBloodReport(_ text: String) -> Bool {
         let found = words(text)
-        if mentionsNamedReport(found) { return true }
+        // Ein eigener Wert zählt vor dem Essen: „Mein Cholesterin ist 240, was kann ich essen?“
+        if mentionsNamedReport(found) || hasReportValue(text) { return true }
         guard mentionsNutrientValue(found) else { return false }
         let medical = found.contains { $0.hasPrefix("blut") || $0.hasSuffix("wert") || $0.hasSuffix("werte") || $0.hasPrefix("niedrig") || $0 == "hoch" || $0.hasPrefix("mangel") }
         return medical || !asksAboutFood(text)
@@ -77,9 +78,10 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
     /// Kleinbuchstaben ohne Umlaute, zerlegt in Wörter. „Müde“, „mude“ und „muede“ werden gleich.
     static func words(_ text: String) -> [String] { folded(text).split { !$0.isLetter && !$0.isNumber }.map(String.init) }
 
+    /// „Blüten“ bekommen eine eigene Schreibweise, sonst läse sich „Blütenhonig“ wie „bluten“.
     static func folded(_ text: String) -> String {
         var plain = text.lowercased()
-        for (from, to) in [("ä", "a"), ("ö", "o"), ("ü", "u"), ("a\u{308}", "a"), ("o\u{308}", "o"), ("u\u{308}", "u"), ("ß", "ss"), ("₂", "2"), ("ae", "a"), ("oe", "o"), ("ue", "u")] {
+        for (from, to) in [("blüte", "blvte"), ("blu\u{308}te", "blvte"), ("bluete", "blvte"), ("ä", "a"), ("ö", "o"), ("ü", "u"), ("a\u{308}", "a"), ("o\u{308}", "o"), ("u\u{308}", "u"), ("ß", "ss"), ("₂", "2"), ("ae", "a"), ("oe", "o"), ("ue", "u")] {
             plain = plain.replacingOccurrences(of: from, with: to)
         }
         return plain

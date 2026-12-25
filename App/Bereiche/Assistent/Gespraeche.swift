@@ -57,7 +57,7 @@ final class Gespraeche {
     /// `plan` ohne Vorgabe: Jede Stelle sagt, ob das neue vertraulich bleibt.
     func startNew(_ plan: ConversationStage.Plan) { let text = kept; leave(); current = CoachGespraech(plan); current.entry = text }
 
-    /// Was beim Wechsel im Eingabefeld bleibt: Getipptes, aber nie ein Foto und nichts aus einem vertraulichen Gespräch.
+    /// Was beim Wechsel und beim Löschen des offenen Gesprächs im Eingabefeld bleibt: Getipptes, aber nie ein Foto und nichts aus einem vertraulichen Gespräch.
     private var kept: CoachGespraech.Eingabe { current.entry.moved(EntryMove(continues: false, isConfidential: current.lifetime != nil, readsPhotos: false)) }
     /// Was mitgeht, wenn die App ein Gespräch in einem neuen mit denselben Einstellungen fortsetzt. Ein Foto versteht nur Claude.
     private func continued(_ old: CoachGespraech, _ model: AppModel) -> CoachGespraech.Eingabe {
@@ -108,6 +108,11 @@ final class Gespraeche {
     func ask(_ question: CoachQuestion, _ model: AppModel, withoutClaude: Bool = false) { room(model); current.ask(question, model: model, withoutClaude: withoutClaude) }
     func ask(_ question: CoachFrage, _ model: AppModel) { room(model); current.ask(question, model: model) }
     func ask(following question: String, _ model: AppModel) { room(model); current.ask(following: question, model: model) }
+    /// „Trotzdem schätzen“, wie `ask`: Geht es hier nicht weiter, steht die Frage im neuen Gespräch.
+    func askAnyway(_ model: AppModel) {
+        guard let question = current.held else { return }
+        if continuation(model) == .possible { current.askAnyway(model) } else { ask(question.cleared(), model) }
+    }
     /// Passt das offene nicht mehr, beginnt ein neues. War es vertraulich, ist es das neue auch. Was im Feld wartet, geht mit, auch das Foto:
     /// Die Person setzt dort fort, und die Frage kann von einer anderen Seite kommen. Ein Foto versteht nur Claude.
     private func room(_ model: AppModel) {
@@ -136,7 +141,10 @@ final class Gespraeche {
     // MARK: Ändern
 
     func delete(_ id: UUID, _ model: AppModel) {
-        if id == current.id { current.forget(); current = CoachGespraech(current.stage.plan) }
+        if id == current.id {
+            let text = kept
+            current.forget(); current = CoachGespraech(current.stage.plan); current.entry = text
+        }
         running.removeValue(forKey: id)?.forget()
         if model.finishedAnswer?.id == id { model.finishedAnswer = nil }
         // Vertrauliches steht in keiner Kopie, die der normalen bleibt dann.

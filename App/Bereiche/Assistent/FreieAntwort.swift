@@ -20,11 +20,16 @@ enum RegelFrage {
 extension RegelCoach {
     /// Vorrang-Prüfung vor jeder Antwort. Bekommt nur die Frage und „an oder aus“, nie das Datenmodell.
     static func route(_ question: CoachQuestion, model: AppModel, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
-        QuestionTopic.route(typed(question.text, model: model), meal: question.meal, calendarOn: model.data.settings.cycle.isOn, app: app, coach: coach)
+        QuestionTopic.route(typed(question.text, model: model), meal: question.meal, isCleared: question.isCleared, calendarOn: model.data.settings.cycle.isOn, app: app, coach: coach)
     }
 
     /// Dieselbe Prüfung für die Beschreibung auf der Schätzseite.
-    static func mealPriority(_ text: String, model: AppModel) -> Priority? { QuestionTopic.mealPriority(text, calendarOn: model.data.settings.cycle.isOn) }
+    static func mealPriority(_ text: String, isCleared: Bool, model: AppModel) -> Priority? { QuestionTopic.mealPriority(text, isCleared: isCleared, calendarOn: model.data.settings.cycle.isOn) }
+
+    /// Eine Beschreibung mit Laborwort oder -wert. Im Gespräch und auf der Schätzseite gleich, darunter steht „Trotzdem schätzen“.
+    static func held(_ coach: AppSettings.CoachProvider) -> String {
+        coach == .claude ? "Das klingt nach einem Laborwert und bleibt deshalb auf dem iPhone." : "Das klingt nach einem Laborwert und geht deshalb an kein Sprachmodell."
+    }
 
     /// Thema und Tag einer Frage, ohne Werte zu nennen.
     static func understand(_ text: String, model: AppModel) -> RegelFrage {

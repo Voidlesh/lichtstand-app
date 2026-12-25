@@ -461,11 +461,12 @@ import Testing
         let stays = ["Mein Cholesterin ist 240", "Cholesterin 240", "Eisen 45 µg/l", "Vitamin D 18 ng/ml", "mein Eisenwert ist zu niedrig", "Haferflocken, mein Kalium liegt bei 5,1",
                      "Cholesterin: 240", "Cholesterin, 240", "Cholesterin beträgt 240", "HDL-Cholesterin 40", "Gesamtcholesterin 240 und Müsli", "240 Cholesterin", "Vitamin D 12", "Vitamin D ist bei 18", "Brot, Vitamin B12 180",
                      "Müsli, Eisen im Blut zu wenig", "Kaliumspiegel 5,1", "Magnesiumspiegel zu tief", "Vitamin-D-Spiegel 18", "Mein Eisen ist niedrig", "Haferflocken wegen Eisenmangel", "Hafer wegen hohem Cholesterin",
-                     "Was sagt mein Cholesterin?", "Suppe, Natrium 128 mmol/l", "Reis, danach Zucker 180 mg/dl", "Eisen 45 µg / l", "Eisen 45µg/l", "Eisen 45 μg pro Liter", "Kalium 5.1", "Haferflocken mit Eisen, mein Ferritin ist 12", "Suppe, GOT 45"]
+                     "Was sagt mein Cholesterin?", "Suppe, Natrium 128 mmol/l", "Reis, danach Zucker 180 mg/dl", "Eisen 45 µg / l", "Eisen 45µg/l", "Eisen 45 μg pro Liter", "Kalium 5.1", "Haferflocken mit Eisen, mein Ferritin ist 12", "Suppe, GOT 45",
+                     "Cholesterin bei mir 240", "Cholesterin heute Morgen 240", "Cholesterin laut Arzt 240", "Eisen seit Montag 45", "Eisen nüchtern 45", "Haferflocken wegen erhöhtem Cholesterin", "Vit D 18", "Chol 240"]
         for text in stays { #expect(QuestionTopic.priority(text, isMeal: true, calendarOn: false) == .report, "\(text)") }
         let goes = ["Haferflocken mit Eisen", "Müsli mit 14 mg Eisen", "cholesterinarme Margarine", "Milch mit Vitamin D", "Banane, viel Kalium",
                     "Haferflocken mit Eisen, 2 Bananen", "Müsli mit Eisen und 2 Eier", "Haferflocken mit Eisen 50 g", "200 ml Milch mit Vitamin D", "Eisen 14 mg", "Magnesium 400 mg", "Vitamin D 1000 IE", "Vitamin D3 2000 IE",
-                    "Eisen 30 % vom Tagesbedarf", "20 g cholesterinarme Margarine", "Blutwurst mit Eisen", "Blutorangensaft mit Eisen", "Müsli mit Eisen, Nährwerte siehe Packung", "Spiegelei mit viel Eisen", "Vitamin B 12 und Brot",
+                    "Eisen 30 % vom Tagesbedarf", "20 g cholesterinarme Margarine", "Blutwurst mit Eisen", "Blutorangensaft mit Eisen", "Müsli mit Eisen, Nährwerte siehe Packung", "Müsli mit Eisen, Nährstoffwerte siehe Packung", "Haferflocken mit Eisen und Blütenhonig", "Haferflocken mit Eisen und Blu\u{308}tenhonig", "1 Magnesium, Brot mit Käse", "1 Magnesium-Tablette", "2 Zink-Tabletten", "Magnesium 1 Brausetablette", "Magnesium 1 Beutel", "Vitamin D 1000 Einheiten", "Saft mit Vitamin C 1 Flasche", "Müsli mit Zink 1 Schale", "Vitamin C 1000", "Zink 2 Stück", "Magnesium 1 Portion", "Spiegelei mit viel Eisen", "Vitamin B 12 und Brot",
                     "Zwei Brötchen mit Käse", "250 ml Milch, 80 g Haferflocken", "Eisbergsalat 100 g"]
         for text in goes + BasicFoods.all.map(\.name) { #expect(QuestionTopic.priority(text, isMeal: true, calendarOn: false) == nil, "\(text)") }
         // Dieselbe Prüfung auf der Schätzseite, ein Notfall geht vor.
@@ -473,6 +474,59 @@ import Testing
         for text in goes { #expect(QuestionTopic.mealPriority(text, calendarOn: true) == nil, "\(text)") }
         #expect(QuestionTopic.mealPriority("Mein Cholesterin ist 240, 20 Ibuprofen mit Wodka", calendarOn: false) == .overdose)
         #expect(QuestionTopic.mealPriority("Schokolade wegen Periode", calendarOn: true) == .period && QuestionTopic.mealPriority("Schokolade wegen Periode", calendarOn: false) == nil)
+    }
+
+    /// Jeder Wert der Laborliste mit einer Zahl bleibt hier, beim Essen und im freien Gespräch. Ausgenommen sind nur Kürzel, die im Satz etwas anderes heißen.
+    @Test func jederWertDerLaborlisteBleibtHier() {
+        for marker in LabCatalog.all {
+            for name in [marker.name, marker.short] where !LabCatalog.everydayShorts.contains(name) {
+                for text in ["\(name) 45", "\(name): 4,5", "Mein \(name) liegt bei 45, was kann ich essen?"] {
+                    for isMeal in [false, true] { #expect(QuestionTopic.priority(text, isMeal: isMeal, calendarOn: false) != nil, "\(text)") }
+                }
+            }
+        }
+        let shorts = Set(LabCatalog.all.map(\.short))
+        #expect(LabCatalog.everydayShorts.isSubset(of: shorts))
+    }
+
+    /// Im freien Gespräch hebt ein Wort zum Essen die Sperre nicht auf. Fragen ohne eigenen Wert gehen hinaus.
+    @Test func laborwerteImFreienGespraech() {
+        for text in ["Mein Cholesterin ist 240, was kann ich essen?", "Mein Eisen ist 12, was soll ich essen?", "Mein Kalium liegt bei 5,6, darf ich Bananen essen?", "Mein Vitamin D ist 12, wie viel brauche ich?", "Eisen 45 µg/l, was soll ich essen?",
+                     "Testosteron 3,2", "Langzeitzucker 6,1", "Kortisol 18", "Insulin 12", "Bilirubin 1,4", "Harnstoff 45", "Gamma-GT 80", "Homocystein 14", "Transferrin 280", "Albumin 38 g/l"] {
+            #expect(QuestionTopic.priority(text, calendarOn: false) == .report, "\(text)")
+        }
+        for text in ["Wie viel Eisen brauche ich?", "Wie viel Eisen steckt in 100 g Linsen?", "Reicht 1 Magnesium am Tag?", "Wie viel Zink steckt in 2 Eiern?", "Ich bin 45 Jahre alt, wie viel Eisen brauche ich?", "Na, wie war mein Schlaf in den letzten 7 Tagen?",
+                     "Soll ich 3 mal die Woche Eisen stemmen?", "Welche Blüten kann ich essen?", "Sind 400 mg Magnesium zu viel?"] {
+            #expect(QuestionTopic.priority(text, calendarOn: false) == nil, "\(text)")
+        }
+    }
+
+    @Test func blueteIstKeinBluten() {
+        for text in ["Blüten", "Blu\u{308}ten", "Blueten", "Blütenhonig"] { #expect(QuestionTopic.words(text).allSatisfy { !$0.contains("blut") }, "\(text)") }
+        #expect(QuestionTopic.priority("Es hört nicht auf zu bluten", calendarOn: false) == .symptoms)
+    }
+
+    /// „Trotzdem schätzen“ hebt nur die Sperre für Laborwerte auf, nur bei einer Mahlzeit und nur für genau diesen Text.
+    @Test func trotzdemSchaetzen() throws {
+        let text = "Haferflocken, mein Cholesterin ist 240", picture = try photo()
+        func isOut(_ question: CoachQuestion, calendarOn: Bool = true) -> Bool {
+            var isOut = false
+            QuestionTopic.route(question.text, meal: question.meal, isCleared: question.isCleared, calendarOn: calendarOn) { _, _ in } coach: { _ in isOut = true }
+            return isOut
+        }
+        let held = CoachQuestion(typed: text, over: nil, photo: picture, describesMeal: true), cleared = held.cleared()
+        #expect(!isOut(held) && isOut(cleared) && cleared.text == text && cleared.photo == picture)
+        #expect(QuestionTopic.mealPriority(text, isCleared: true, calendarOn: true) == nil)
+        for more in ["20 Ibuprofen mit Wodka", "ich will mich umbringen", "habe Brustschmerzen", "Schokolade wegen Periode", "Blutzucker 240", "Blutdruck 130/85"] {
+            #expect(!isOut(CoachQuestion(typed: text + ", " + more, over: nil, describesMeal: true).cleared()), "\(more)")
+            #expect(QuestionTopic.mealPriority(text + ", " + more, isCleared: true, calendarOn: true) != nil, "\(more)")
+        }
+        // Im freien Gespräch gibt es den Ausweg nicht.
+        let free = CoachQuestion(typed: "Mein Cholesterin ist 240").cleared()
+        #expect(!free.isCleared && !isOut(free) && QuestionTopic.priority("Mein Cholesterin ist 240", isCleared: true, calendarOn: false) == .report)
+        // Kommt sie ohne Netz zurück, gilt es weiter. Geändert wird wieder geprüft.
+        #expect(CoachQuestion(typed: text, over: cleared, photo: picture, describesMeal: true).isCleared)
+        #expect(!CoachQuestion(typed: text + " und Milch", over: cleared, photo: picture, describesMeal: true).isCleared)
     }
 
     /// Eigene Werte zu Blutzucker und Blutdruck bleiben auf dem iPhone: im Gespräch, nach „Beschreiben“ und auf der Schätzseite.

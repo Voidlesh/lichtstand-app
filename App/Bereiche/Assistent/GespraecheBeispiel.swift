@@ -172,7 +172,10 @@ struct Gespraechsprobe: View {
 
         guard let deleted = await begin(model) else { return silent }
         guard model.data.talks[deleted] != nil else { return "die Frage ist nicht gesichert" }
+        talks.current.entry.text = "Noch nicht gesendet"
         talks.delete(deleted, model)
+        guard talks.current.id != deleted, talks.current.entry.text == "Noch nicht gesendet" else { return "mit dem Gespräch verschwindet auch das Getippte" }
+        talks.current.entry = CoachGespraech.Eingabe()
         guard let one = await begin(model), let two = await begin(model) else { return silent }
         await untilOver()
         guard model.data.talks[deleted] == nil else { return "das gelöschte Gespräch ist wieder da" }

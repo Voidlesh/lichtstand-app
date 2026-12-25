@@ -327,6 +327,7 @@ struct AssistentView: View {
                             if isLast, talk.failure == nil, !message.isEmergency, !message.suggestions.isEmpty {
                                 AssistentFragen(questions: message.suggestions) { talks.ask($0, model) }.padding(.horizontal, -Theme.Space.l)
                             }
+                            if isLast, message.isHeld { heldWays }
                             // Innerhalb der gefüllten Höhe, sonst läge die Karte unter dem sichtbaren Bereich.
                             if isLast, message.role == .coach { failureCard }
                         }
@@ -400,6 +401,17 @@ struct AssistentView: View {
         }
     }
 
+    /// Die Beschreibung klang nach einem Laborwert. Text und Foto sind noch da.
+    private var heldWays: some View {
+        VStack(spacing: Theme.Space.m) {
+            Button("Trotzdem schätzen") { talks.askAnyway(model) }.buttonStyle(.main)
+            if talk.entry.isEmpty {
+                Button { if let held = talk.held { talk.entry.put(held); isTyping = true } } label: { Text("Beschreibung ändern").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }
+                    .buttonStyle(TextButtonStyle()).padding(.vertical, -Theme.Space.xs)
+            }
+        }
+    }
+
     @ViewBuilder private var failureCard: some View {
         if talk.failure != nil || talk.failureNote != nil {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
@@ -451,7 +463,7 @@ struct AssistentView: View {
 
     /// Unter einer Antwort mit eigenen Fragekarten wäre die Leiste doppelt.
     /// In sehr großer Schrift bliebe mit ihr über der Tastatur nichts von der Antwort. Mit Foto stehen dessen Vorschläge da, und beim Tippen oder in sehr großer Schrift braucht der Korb den Platz.
-    private func showsStrip(hasBasket: Bool) -> Bool { talk.failure == nil && talk.failureNote == nil && !hidesExtras && attached == nil && !(isTyping && typeSize.isAccessibilitySize) && !((isTyping || typeSize.isAccessibilitySize) && hasBasket) && talk.messages.last.map { $0.suggestions.isEmpty } ?? false }
+    private func showsStrip(hasBasket: Bool) -> Bool { talk.failure == nil && talk.failureNote == nil && !hidesExtras && attached == nil && !(isTyping && typeSize.isAccessibilitySize) && !((isTyping || typeSize.isAccessibilitySize) && hasBasket) && talk.messages.last.map { $0.suggestions.isEmpty && !$0.isHeld } ?? false }
 
     /// Was aus dem beendeten Gespräch bleibt: Erledigtes und das Ende der letzten Antwort, das sich weglassen lässt.
     private var restartLine: some View {

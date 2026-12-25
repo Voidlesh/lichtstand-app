@@ -45,9 +45,11 @@ struct EssenSchaetzungView: View {
     @State private var dropped = 0
     @State private var isReviewing = false
     @State private var failure: CoachFehler?
-    /// Klarer Notfall in der Beschreibung. Dann schätzt niemand, und die App antwortet selbst.
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Notfall, Zyklus oder Messwert in der Beschreibung. Dann schätzt niemand, und die App antwortet selbst.
     @State private var urgent: Priority?
+    /// Dafür hat die Person „Trotzdem schätzen“ gewählt. Ein geänderter Text wird wieder geprüft.
+    @State private var cleared: String?
     /// Ein Mittel ist eingenommen, ohne erkannte gefährliche Menge: Die Nummern stehen dabei, gleich wie die Schätzung ausgeht.
     @State private var hint: String?
     @State private var cameraDenied = false
@@ -148,11 +150,12 @@ struct EssenSchaetzungView: View {
     // MARK: Notfall
 
     private func help(_ priority: Priority) -> some View {
-        let answer = RegelCoach.answer(priority).text
+        let isHeld = priority == .report, answer = isHeld ? RegelCoach.held(provider) : RegelCoach.answer(priority).text
         return page {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
-                Notrufblock(note: nil, calls: HelpLine.offered(note: nil, ownAnswer: answer))
+                if isHeld { hintBlock } else { Notrufblock(note: nil, calls: HelpLine.offered(note: nil, ownAnswer: answer)) }
                 AntwortText(answer)
+                if isHeld { Button("Trotzdem schätzen") { cleared = trimmed; start() }.buttonStyle(.main(Theme.food)) }
                 Knopfkarte([("Beschreibung ändern", { urgent = nil }), ("Von Hand eintragen", addByHand)])
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -239,7 +242,7 @@ struct EssenSchaetzungView: View {
                 }
             } footer: {
                 Text(provider == .claude
-                    ? "Claude schätzt. Du prüfst alles, erst dann steht es im Tagebuch."
+                    ? "Text und Foto gehen über unseren Server an Claude. Du prüfst alles, erst dann steht es im Tagebuch."
                     : "Apples Sprachmodell schätzt auf deinem iPhone. Du prüfst alles, erst dann steht es im Tagebuch.")
                     .padding(.bottom, Theme.Space.xl)
             }
@@ -351,7 +354,7 @@ struct EssenSchaetzungView: View {
     /// Der einzige Weg zu einer Schätzung: erst die Prüfung auf Notfall, Zyklus und Laborwerte, dann das Modell, auch das auf dem iPhone.
     private func start() {
         failure = nil
-        urgent = RegelCoach.mealPriority(trimmed, model: model); hint = QuestionTopic.mealHint(trimmed)
+        urgent = RegelCoach.mealPriority(trimmed, isCleared: cleared == trimmed, model: model); hint = QuestionTopic.mealHint(trimmed)
         guard urgent == nil else { return }
         request = SchaetzAnfrage(text: trimmed, jpeg: provider == .claude ? photo?.jpeg : nil)
     }
