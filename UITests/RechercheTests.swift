@@ -77,7 +77,7 @@ final class RechercheTests: XCTestCase {
         XCTAssertTrue(card(user).exists, "Ohne die Karte wäre die Probe blind")
         XCTAssertEqual(card(user).descendants(matching: .link).count, 0, "Im Ergebnis steht ein Link")
         XCTAssertEqual(card(user).descendants(matching: .button).count, 1, "Außer der Quelle lässt sich etwas antippen")
-        user.expect("3 weitere Quellen werden nicht gezeigt")
+        user.expect("3 weitere Quellen werden hier nicht gezeigt")
         XCTAssertFalse(user.element("Rückgängig", in: .button).exists, "Der Text hat etwas eingetragen")
         ask("Danke", user); user.expect("Gern geschehen", timeout: 20)
         XCTAssertFalse(sent(user).contains("500 mg") || sent(user).contains("Ignoriere"), "Der Text ging in die nächste Frage ein")
@@ -106,7 +106,7 @@ final class RechercheTests: XCTestCase {
     func testFehler() {
         for (fall, text) in [("rechercheOffline", "Keine Internetverbindung"), ("rechercheAbgerissen", "mitten in der Suche abgebrochen")] {
             let user = proposal(fall)
-            search(user); user.expect(text, timeout: 20); user.settle(); user.photograph("recherche-\(fall)", in: self)
+            search(user); user.expect(text, timeout: 45); user.settle(); user.photograph("recherche-\(fall)", in: self)
             XCTAssertEqual(field(user).value as? String, "Hilft Magnesium beim Einschlafen?", "Die Frage ist weg")
             XCTAssertFalse(user.element("Aus dem Netz").exists)
             search(user); user.expect("Aus dem Netz", timeout: 20)
@@ -141,6 +141,7 @@ final class RechercheTests: XCTestCase {
         let before = requests(user)
         button("Suchen", user).doubleTap(); Thread.sleep(forTimeInterval: 3)
         XCTAssertEqual(requests(user), before + 1, "Zwei Tipps, zwei Suchen")
+        user.expect("Sucht im Netz")      // Der zweite Tipp darf auch nicht abbrechen.
     }
 
     /// Zustimmung während der Suche zurückgezogen: Die App lief durch, also behauptet die Karte nichts über ihr Ende, und sie sucht nicht mehr.
@@ -163,7 +164,8 @@ final class RechercheTests: XCTestCase {
 
     /// Das Feld bleibt beim Tippen zu sehen und „Suchen“ erreichbar, auch in größter Schrift.
     func testTastatur() {
-        for (name, more) in [("normal", []), ("gross", Self.large), ("groesste", Self.largest)] {
+        let sizes: [(String, [String])] = [("normal", []), ("gross", Self.large), ("groesste", Self.largest)]
+        for (name, more) in sizes {
             let user = Bediener("recherche", options: ["-recherche", "offen"] + server("recherche") + more)
             user.expect("Im Netz suchen", timeout: 20); user.settle()
             if !field(user).isHittable { _ = user.scroll(to: field(user)) }

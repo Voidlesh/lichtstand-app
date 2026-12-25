@@ -103,12 +103,21 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         record.naps = [SleepSession(segments: [part(.asleep, 800, 17)], isNap: true)]
         record.workouts = [Workout(kind: .running, start: night, end: night.addingTimeInterval(16 * 60), energyKcal: 266, distanceMeters: 10_000, effort: 8, recordedAverageHeartRate: 151)]
         record.standHours = 11; record.bodyFat = 0.18; record.respiratoryRate = 14
-        record.waterMl = 3000; record.steps = 12
+        record.waterMl = 3000; record.steps = 12; record.vo2Max = 19; record.daylightMinutes = 60
         let values = PersonalHint.values(record, nil)
         for text in ["Sind 18 % Körperfett normal?", "Sind 14 Atemzüge pro Minute viel?", "Reichen 7 Stunden Schlaf?", "Reichen 7h?", "Reichen 18 Minuten Tiefschlaf?", "Sind 91 Minuten REM viel?",
                      "Bringt ein Schläfchen von 17 Minuten etwas?", "Ist ein Puls von 151 beim Laufen hoch?", "Reichen 16 min Laufen?", "Sind 266 kcal viel?", "Ist Anstrengung 8 zu viel?", "Ich bin 10 km gelaufen, reicht das?",
-                     "Ist 11 Stunden stehen gesund?", "Sind 3 Liter Wasser zu viel?", "Sind 12 Schritte wenig?"] { #expect(PersonalHint.applies(to: text, values: values), "\(text)") }
-        for text in ["Wie trainiere ich für 10 km in 7 Wochen?", "Hilft Fasten für 3 Tage?", "Welche 8 Vitamine sind in 14 Lebensmitteln?", "Hilft Magnesium beim Einschlafen?"] { #expect(!PersonalHint.applies(to: text, values: values), "\(text)") }
+                     "Ist 11 Stunden stehen gesund?", "Sind 3 Liter Wasser zu viel?", "Sind 12 Schritte wenig?", "Ist ein VO2max von 19 schlecht?", "Ist VO2 max 19 schlecht?"] { #expect(PersonalHint.applies(to: text, values: values), "\(text)") }
+        for text in ["Wie trainiere ich für 10 km in 7 Wochen?", "Hilft Fasten für 3 Tage?", "Welche 8 Vitamine sind in 14 Lebensmitteln?", "Soll ich 1 Stunde vor dem Training essen?", "Reicht es, 3 mal pro Woche zu trainieren?", "Wachsen Muskeln mit 3 Sätzen?", "Hilft Magnesium beim Einschlafen?"] { #expect(!PersonalHint.applies(to: text, values: values), "\(text)") }
+    }
+
+    /// Dreimal wach gewesen: Das sagt nur eine Frage, in der es um das Wachsein geht.
+    @Test func wachseinIstNichtWachsen() throws {
+        var report = try #require(World.shared.output.days.values.first { $0.sleep != nil })
+        report.sleep?.awakenings = 3
+        let values = PersonalHint.values(nil, report)
+        #expect(PersonalHint.applies(to: "Ist es normal, nachts 3 mal wach zu sein?", values: values))
+        for text in ["Reicht es, 3 mal pro Woche zu trainieren?", "Wachsen Muskeln mit 3 Sätzen?"] { #expect(!PersonalHint.applies(to: text, values: values.filter { $0.words.contains("wach") }), "\(text)") }
     }
 
     /// Auch was heute gegessen wurde und was der Schlafbericht dazu sagt.

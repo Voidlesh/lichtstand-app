@@ -29,7 +29,7 @@ enum NachgestellteRecherche {
         switch fall {
         case .rechercheOffline where isFirst: return .offline
         // Lang genug, um das Blatt zu schließen.
-        case .rechercheAbgerissen where isFirst: return .stream(": start\n\n: ping\n\n", after: .seconds(8))
+        case .rechercheAbgerissen where isFirst: return .stream(": start\n\n: ping\n\n", after: .seconds(20))
         case .rechercheAus: return .refused(503, ["type": "error", "code": "research_off"])
         case .rechercheKontingent: return .refused(429, ["type": "error", "code": "quota_used", "resets_at": .string(monday)])
         case .rechercheOhne: return .stream(done([], []), after: .seconds(1))

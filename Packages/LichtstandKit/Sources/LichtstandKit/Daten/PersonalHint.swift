@@ -12,8 +12,8 @@ public enum PersonalHint {
     public static func applies(to question: String, values: [Value]) -> Bool {
         if PrivateWords.hide(memory: question) { return true }
         let text = question.lowercased(), parts = Set(text.split { !$0.isLetter && $0 != "%" }.map(String.init))
-        // Kurzes wie „h“ und „min“ nur als eigenes Wort: „Vitamin“ ist keine Minute.
-        func names(_ value: Value) -> Bool { value.words.contains { $0.count <= 3 ? parts.contains($0) : text.contains($0) } }
+        // Kurzes nur als eigenes Wort: „Vitamin“ ist keine Minute, und „wachsen“ hat nichts mit „wach“ zu tun.
+        func names(_ value: Value) -> Bool { value.words.contains { $0.count <= 3 || $0 == "wach" ? parts.contains($0) : text.contains($0) } }
         // „10 km“ und „3 Tage“ sagen allein nichts, „52“ oder „7,2“ schon. Bei kleinen ganzen Zahlen zählt, was dabeisteht.
         return numbers(in: question).contains { number in values.contains { number.fits($0.number) && (number.isTelling || names($0)) } }
     }
@@ -22,16 +22,16 @@ public enum PersonalHint {
     public static func values(_ record: DayRecord?, _ report: DayReport?) -> [Value] {
         var found: [Value] = []
         func add(_ number: Double?, _ words: String...) { if let number { found.append(Value(number, words)) } }
-        /// Dieselbe Dauer in Minuten und in Stunden.
-        func time(_ minutes: Double?, _ words: String...) {
+        /// Dieselbe Dauer in Minuten und in Stunden. Ohne Namen genügt die Einheit nur bei `isUsual`, sonst träfe fast jede Frage mit „Stunde“.
+        func time(_ minutes: Double?, isUsual: Bool = false, _ words: String...) {
             guard let minutes else { return }
-            found += [Value(minutes, words + ["minute", "min"]), Value(minutes / 60, words + ["stunde", "std", "h"])]
+            found += [Value(minutes, words + (isUsual ? ["minute", "min"] : [])), Value(minutes / 60, words + (isUsual ? ["stunde", "std", "h"] : []))]
         }
         add(report?.sleep?.score, "schlaf", "punkt", "score"); add(report?.recovery?.score, "erhol", "punkt", "score"); add(report?.load?.score, "belast", "punkt", "score")
         add(report?.stress?.shown, "stress", "punkt", "score"); add(report?.energy?.current, "energie", "punkt", "score")
         if let sleep = report?.sleep {
             time(sleep.needMinutes, "bedarf"); time(sleep.debtMinutes, "schuld", "defizit"); time(sleep.latencyMinutes, "einschlaf", "eingeschlafen")
-            add(Double(sleep.awakenings), "wach", "mal"); add(sleep.efficiency * 100, "effizienz", "%", "prozent")
+            add(Double(sleep.awakenings), "wach", "aufgewacht"); add(sleep.efficiency * 100, "effizienz", "%", "prozent")
         }
         if let food = report?.nutrition {
             let eaten = food.totals
@@ -41,19 +41,19 @@ public enum PersonalHint {
         }
         if let record {
             for session in [record.sleep].compactMap({ $0 }) + record.naps {
-                time(session.asleepMinutes, "schlaf", "geschlafen", "schläfchen"); time(session.inBedMinutes, "bett")
+                time(session.asleepMinutes, isUsual: !session.isNap, "schlaf", "geschlafen", "schläfchen"); time(session.inBedMinutes, isUsual: !session.isNap, "bett")
                 time(session.minutes(.deep), "tief"); time(session.minutes(.rem), "rem"); time(session.minutes(.core), "leicht", "kern"); time(session.minutes(.awake), "wach")
             }
             for workout in record.workouts {
-                time(workout.minutes); add(workout.averageHeartRate, "puls", "herz", "bpm"); add(workout.maxHeartRate, "puls", "herz", "bpm")
+                time(workout.minutes, isUsual: true); add(workout.averageHeartRate, "puls", "herz", "bpm"); add(workout.maxHeartRate, "puls", "herz", "bpm")
                 add(workout.heartRateRecovery, "puls", "herz", "bpm"); add(workout.energyKcal, "kcal", "kalorie"); add(workout.effort, "anstreng", "rpe")
                 add(workout.distanceMeters.map { $0 / 1000 }, "gelaufen", "gefahren", "gegangen", "geschwommen", "strecke", "distanz")
             }
-            time(record.exerciseMinutes, "beweg"); time(record.daylightMinutes, "tageslicht"); add(record.standHours, "steh", "gestanden", "stunde", "std", "h")
+            time(record.exerciseMinutes, "beweg"); time(record.daylightMinutes, "tageslicht"); add(record.standHours, "steh", "gestanden")
             for rate in [record.restingHeartRate, record.overnightHeartRate, record.walkingHeartRate] { add(rate, "puls", "herz", "bpm", "schläge") }
             add(record.overnightHRV, "hrv", "variabilität", "ms"); add(record.respiratoryRate, "atem", "atmung"); add(record.oxygenSaturation.map { $0 * 100 }, "sauerstoff", "%", "prozent")
             add(record.wristTemperature, "temperatur", "grad"); add(record.steps, "schritt"); add(record.distanceMeters.map { $0 / 1000 }, "gelaufen", "gegangen", "strecke", "distanz")
-            add(record.activeKcal, "kcal", "kalorie"); add(record.basalKcal, "kcal", "kalorie"); add(record.vo2Max, "vo2", "vo₂"); add(record.walkingSpeed.map { $0 * 3.6 }, "tempo", "geschwindigkeit", "km/h")
+            add(record.activeKcal, "kcal", "kalorie"); add(record.basalKcal, "kcal", "kalorie"); add(record.vo2Max, "vo2max", "vo2 ", "vo₂max", "vo₂ "); add(record.walkingSpeed.map { $0 * 3.6 }, "tempo", "geschwindigkeit", "km/h")
             add(record.weightKg, "gewicht", "wiege", "kg", "kilo"); add(record.bodyFat.map { $0 * 100 }, "fett", "%", "prozent"); add(record.leanMassKg, "masse", "kg", "kilo")
             add(record.systolic); add(record.diastolic); add(record.bloodGlucose)      // schon ihr Name löst den Hinweis aus
             add(record.waterMl, "wasser", "getrunken", "ml"); add(record.waterMl.map { $0 / 1000 }, "wasser", "getrunken", "liter"); add(record.caffeineMg, "koffein", "mg")

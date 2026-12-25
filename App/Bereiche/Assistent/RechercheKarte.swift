@@ -33,6 +33,7 @@ struct RechercheKarte: View {
         .sheet(isPresented: $showsSetup) { ClaudeEinrichtung() }
         .onChange(of: card.state) { if let spoken { AccessibilityNotification.Announcement(spoken).post() } }
         .task(id: warnings) {
+            guard card.isEditable else { return }
             // Was schon mit der Karte erschien, liest VoiceOver im Vorbeigehen.
             guard let known = heard else { heard = warnings; return }
             // Erst, wenn das Tippen kurz ruht, und jede Warnung nur beim Erscheinen.
@@ -77,7 +78,8 @@ struct RechercheKarte: View {
 
     /// Was beim Tippen neben dem Feld erscheint.
     private var warnings: [String] {
-        [needsHelp ? QuestionTopic.hint : nil, isPersonal ? Self.personal : nil, tooMany > 0 ? "Die Frage ist zu lang." : nil].compactMap { $0 }
+        guard card.isEditable else { return [] }
+        return [needsHelp ? QuestionTopic.hint : nil, isPersonal ? Self.personal : nil, tooMany > 0 ? "Die Frage ist zu lang." : nil].compactMap { $0 }
     }
 
     /// Was VoiceOver sagt, sobald sich der Zustand ändert, bei einem Fehler mit dem Grund.
@@ -191,7 +193,7 @@ private struct RechercheErgebnis<Help: View>: View {
         Text.ganz("Quellen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
         VStack(alignment: .leading, spacing: 0) { ForEach(findings.sources, id: \.address) { row($0) } }
         if findings.hidden > 0 {
-            Text.ganz(findings.hidden == 1 ? "Eine weitere Quelle wird nicht gezeigt, weil ihre Adresse unsicher ist." : "\(findings.hidden) weitere Quellen werden nicht gezeigt, weil ihre Adressen unsicher sind.").font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz(findings.hidden == 1 ? "Eine weitere Quelle wird hier nicht gezeigt." : "\(findings.hidden) weitere Quellen werden hier nicht gezeigt.").font(.footnote).foregroundStyle(Theme.textSoft)
         }
         Text.ganz("Zusammengefasst von Claude aus fremden Seiten, nicht aus deinen Werten. Kein Ersatz für ärztlichen Rat.").font(.footnote).foregroundStyle(Theme.textSoft)
     }
