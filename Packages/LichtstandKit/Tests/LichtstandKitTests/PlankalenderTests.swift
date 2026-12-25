@@ -369,4 +369,60 @@ private extension PlanCalendar {
             #expect(DayKey(lastOf: start, next.addingTimeInterval(1), calendar: berlin) == day.adding(1))
         }
     }
+
+    // MARK: Funde der Nachprüfung
+
+    /// Fällt der Abgleich gerade in dem Start aus, der den Schaden bemerkt, weiß es der nächste trotzdem noch.
+    @Test(arguments: ["Beispieldaten", "andere Datei gesperrt", "beendet vor dem ersten Abgleich"]) func verlustBleibtBekannt(_ way: String) throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("plan-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        func files() -> FileStore { FileStore(folder: home, confidentialFolder: home.appendingPathComponent("vertraulich")) }
+        func read(_ files: inout FileStore) throws -> (UserData, PlanReading, isLocked: Bool) {
+            do { return (UserData(own: try files.load()), files.plans, false) } catch let problem as FileStore.LoadProblem { return (UserData(own: problem.collections), problem.plans, !problem.locked.isEmpty) }
+        }
+        var first = files(), own = UserCollections()
+        own.plans = plans; own.settings.demoMode = way == "Beispieldaten"
+        try first.save(UserData(own: own))
+        start().turnOn(plans)
+        try Data("kaputt".utf8).write(to: home.appendingPathComponent("plaene.json"))
+        // Ein Ordner an der Stelle der Datei lässt sich nicht lesen, wie eine gesperrte Datei.
+        let meals = home.appendingPathComponent("mahlzeiten.json")
+        if way == "andere Datei gesperrt" { try FileManager.default.removeItem(at: meals); try FileManager.default.createDirectory(at: meals, withIntermediateDirectories: true) }
+
+        var second = files()
+        var (data, reading, isLocked) = try read(&second)
+        #expect(isLocked == (way == "andere Datei gesperrt"))
+        if way == "Beispieldaten" { #expect(data.ownPlans(reading) == nil); try second.save(data) }
+        if isLocked { try FileManager.default.removeItem(at: meals) }
+
+        var third = files()
+        (data, reading, isLocked) = try read(&third)
+        data.change(\.settings) { $0.demoMode = false }
+        let calendar = start()
+        calendar.sync(data.ownPlans(reading))
+        #expect(!isLocked && data.own.plans.isEmpty && titles().count == 5 && calendar.isWaiting)
+
+        // Mit einem neuen Plan ist der Verlust vorbei, auch für spätere Starts.
+        data.change(\.plans) { $0 = self.plans }
+        try third.save(data)
+        calendar.sync(data.ownPlans(reading))
+        #expect(!calendar.isWaiting)
+        data.change(\.plans) { $0 = [] }
+        try third.save(data)
+        var fourth = files()
+        (data, reading, isLocked) = try read(&fourth)
+        start().sync(data.ownPlans(reading))
+        #expect(titles().isEmpty)
+    }
+
+    /// Geht ein pausierter Plan weiter, rückt auch Erledigtes auf einen neuen Tag. Was vergangen ist, bleibt trotzdem stehen.
+    @Test func erledigtesWandertNicht() {
+        let own = start()
+        own.turnOn(plans)
+        var moved = plans
+        moved[0].weeks[1][0].isDone = true; moved[0].weeks[1][0].weekday = 5
+        store.calendars["neu1"]!["erledigt"] = .init(unit: plans[0].weeks[1][0].id, day: lastDay.adding(-2), title: "Lauf 2a, 30 Minuten")
+        for _ in 0..<2 { own.sync(moved) }
+        #expect(store.calendars["neu1"]!["erledigt"]?.day == lastDay.adding(-2) && store.commits == 2)
+    }
 }
