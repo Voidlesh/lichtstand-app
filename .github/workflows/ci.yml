@@ -25,7 +25,7 @@ jobs:
     # Teile aus der Repo-Variable BLACKSMITH_TEILE laufen bei Blacksmith, alles andere bei GitHub. Ein Start von Hand nimmt immer die Eingabe „mac“.
     runs-on: ${{ inputs.mac || (contains(fromJSON(vars.BLACKSMITH_TEILE || '[]'), matrix.teil) && 'blacksmith-6vcpu-macos-26') || 'macos-26' }}
     # Der KI-Teil bedient jeden Fehlerfall einzeln und braucht allein gut 70 Minuten. Das kleine iPhone hat deshalb einen eigenen Teil.
-    timeout-minutes: ${{ (matrix.teil == 'KIServer' || matrix.teil == 'EigeneKI') && 90 || 60 }}
+    timeout-minutes: ${{ (matrix.teil == 'KIServer' || matrix.teil == 'EigeneKI' || matrix.teil == 'EigeneKIKlein') && 90 || 60 }}
     strategy:
       fail-fast: false
       # Nebeneinander, sonst dauert die Bedienung im Simulator eine halbe Stunde.

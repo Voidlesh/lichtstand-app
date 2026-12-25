@@ -65,6 +65,9 @@ final class EigeneKITests: XCTestCase {
         user.app.buttons["Schließen"].firstMatch.tap(); user.settle()
         choose(user)
         show("eigene-ki-zustimmung", user, pages: 3)
+        // Im Blatt zählt der Bereich um den Knopf: Die Seite darunter hat ihre eigene Kopfleiste.
+        let back = user.app.buttons.matching(identifier: "Zurück").allElementsBoundByIndex.first { $0.isHittable }?.frame ?? .zero
+        seeCleanHead(user, "Zustimmung, gerollt", bar: CGRect(x: back.minX, y: back.minY, width: back.width, height: back.height + 10))
         XCTAssertEqual(requests(user), 0, "Vor der Zustimmung ging etwas hinaus")
         user.tap("Zustimmen")
         user.expect("K7QM-4XRT".map { $0 == "-" ? "Strich" : String($0) }.joined(separator: ", "), timeout: 20)
@@ -147,7 +150,8 @@ final class EigeneKITests: XCTestCase {
         user = open("kiVerbunden", more: Self.largest)
         user.expect("Zuletzt übertragen", timeout: 20); user.tap("ChatGPT"); user.expect("Verbunden seit"); show("riesig-eigene-ki-verbindung", user, pages: 4)
         user = open("kiWartet", more: Self.largest)
-        choose(user, isLarge: true); user.tap("Zustimmen"); user.expect("Wartet auf deine KI", timeout: 30); show("riesig-eigene-ki-code", user, pages: 4)
+        choose(user, isLarge: true); user.tap("Zustimmen"); user.expect("Wartet auf deine KI", timeout: 30); show("riesig-eigene-ki-code", user, pages: 24)
+        for name in ["Adresse kopieren", "Neuer Code"] { XCTAssertTrue(user.reach(user.app.buttons[name].firstMatch), "„\(name)“ ist in größter Schrift nicht zu erreichen") }
     }
 
     /// Alle neun Bereiche, erst beim Zustimmen, dann beim Erlauben.
@@ -214,7 +218,7 @@ final class EigeneKITests: XCTestCase {
     /// App gelöscht und neu geladen: Die Seite findet, was dort noch besteht, und behauptet vorher nichts.
     func testFrueheresFinden() {
         var user = open("kiFund")
-        user.expect("Von früher ist noch eine KI verbunden", timeout: 30); show("eigene-ki-gefunden", user, pages: 2)
+        user.expect("Von früher bestehen noch 3\u{A0}Verbindungen", timeout: 30); show("eigene-ki-gefunden", user, pages: 2)
         user.tap("ChatGPT"); user.expect("Hier nicht freigegeben"); user.expect("wenn du neu einrichtest"); show("eigene-ki-gefunden-rechte", user, pages: 2)
         XCTAssertTrue(isOn("Training und Pläne", user), "Ein altes Recht fehlt")
         user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
@@ -273,7 +277,7 @@ final class EigeneKITests: XCTestCase {
         user = open("kiAblehnung")
         user.expect("Nicht übertragen: Training und Pläne", timeout: 30); show("eigene-ki-abgelehnter-bereich", user)
         user = open("kiOhneBereich")
-        user.expect("Es ist kein Bereich freigegeben", timeout: 20); user.expect("Schalte zuerst unter „Freigaben“ einen Bereich ein"); show("eigene-ki-kein-bereich", user, pages: 2)
+        user.expect("Es ist kein Bereich freigegeben", timeout: 20); user.expect("Schalte zuerst unter „Freigaben“ einen Bereich ein"); XCTAssertFalse(user.element("Zuletzt übertragen").exists || user.element("Noch nichts übertragen").exists, "Ohne Bereich steht eine Zeit der Übertragung da"); show("eigene-ki-kein-bereich", user, pages: 2)
         user = open("kiLaedt")
         user.expect("Verbindungen werden geladen", timeout: 20); user.photograph("eigene-ki-laedt", in: self)
 
@@ -343,6 +347,26 @@ final class EigeneKITests: XCTestCase {
         user.app.alerts.buttons["Verstanden"].firstMatch.tap()
         // Hier liegt die Seite nicht in einem Blatt und bleibt stehen. Mit dem Zugang verschwindet der Satz über den Server.
         gone("auch deinen Zugang", user); XCTAssertFalse(user.element("Kopie auf dem Server lässt sich").exists, "Das Löschen ging nicht"); user.settle(); user.photograph("eigene-ki-alles-geloescht", in: self)
+    }
+
+    /// Zustimmen und Erlauben in der größten Schrift: Jeder Knopf und das Feld für die Zahl sind zu erreichen, auch mit Tastatur.
+    func testGroessteSchrift() {
+        let user = open("ki", more: Self.largest)
+        choose(user, isLarge: true); show("riesig-eigene-ki-zustimmung", user, pages: 24)
+        for name in ["Nicht jetzt", "Zustimmen"] { XCTAssertTrue(user.reach(user.app.buttons[name].firstMatch), "„\(name)“ ist nicht zu erreichen") }
+        user.app.buttons["Zustimmen"].firstMatch.tap(); user.expect("Claude möchte zugreifen", timeout: 40); show("riesig-eigene-ki-erlauben", user, pages: 24)
+        let field = user.app.textFields["Zahl von der Seite, zwei Ziffern"]
+        XCTAssertTrue(user.reach(field), "Das Feld für die Zahl ist nicht zu erreichen")
+        field.tap(); field.typeText("4"); user.settle(); user.photograph("riesig-eigene-ki-tastatur", in: self)
+        let keyboard = user.app.keyboards.firstMatch, top = user.app.navigationBars.allElementsBoundByIndex.map(\.frame.maxY).max() ?? 0
+        XCTAssertTrue(keyboard.exists && field.frame.minY >= top - 1 && field.frame.maxY <= keyboard.frame.minY + 1, "Das Feld liegt nicht frei über der Tastatur: \(field.frame), Kopfleiste bis \(top), Tastatur \(keyboard.exists ? "\(keyboard.frame)" : "fehlt")")
+        field.typeText("2"); XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), "Die Tastatur verdeckt „Erlauben“"); user.settle()
+        for name in ["Ich sehe keine Zahl", "Ablehnen", "Erlauben"] {
+            let button = user.app.buttons[name].firstMatch
+            XCTAssertTrue(user.reach(button) && button.isEnabled, "„\(name)“ ist nicht zu erreichen")
+        }
+        user.photograph("riesig-eigene-ki-zahl", in: self)
+        user.app.buttons["Erlauben"].firstMatch.tap(); user.expect("Claude ist verbunden", timeout: 20); show("riesig-eigene-ki-verbunden", user, pages: 8)
     }
 
     func testGrosseSchrift() {

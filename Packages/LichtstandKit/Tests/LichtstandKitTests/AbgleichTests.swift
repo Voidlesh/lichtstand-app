@@ -931,9 +931,39 @@ private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
         #expect(text(0).text == "heute, 19:00" && SyncText.moment(now, today: lastDay.adding(1), calendar: berlin) == "gestern, 19:00" && text(20).text == "gestern, 23:00" && !text(23.9).isOld)
         #expect(text(24).text == "vor 1\u{A0}Tag" && text(50) == .init(text: "vor 2\u{A0}Tagen", hint: "Öffne Lichtstand öfter, damit deine KI neue Werte bekommt.", isOld: true))
         #expect(SyncText.freshness(nil, now: now, today: lastDay).text == "Noch nichts übertragen")
-        let texts = ShareArea.allCases.flatMap { [$0.title, $0.content, $0.caution ?? ""] } + [SyncText.schedule, SyncText.neverShared, SyncText.expiry, PairingFlow.Ending.withdrawn.text] + ServerProblem.Code.allCases.map { ServerProblem($0).copyText() }
+        let texts = ShareArea.allCases.flatMap { [$0.title, $0.content, $0.caution ?? "", $0.question] } + [SyncText.schedule, SyncText.neverShared, SyncText.expiry, SyncText.expiryOtherwise, PairingFlow.Ending.withdrawn.text] + ServerProblem.Code.allCases.map { ServerProblem($0).copyText() }
         for word in ["live", "Echtzeit", "Ende zu Ende", "Abo", "Pro "] { for text in texts { #expect(!text.contains(word), "\(text)") } }
         for code in ServerProblem.Code.allCases { #expect(ServerProblem(code).copyText(calendar: berlin).hasSuffix("."), "\(code)") }
+    }
+
+    /// Mit dem letzten Bereich geht auch die Zeit seiner Übertragung. „Noch nichts übertragen“ stünde dann falsch da.
+    @Test func ohneBereichKeineZeitDerUebertragung() async throws {
+        let phone = Phone()
+        await phone.share([.sleep, .load])
+        func shown() -> SyncText.Freshness? { SyncText.freshness(of: phone.engine.state, now: phone.clock.now, today: lastDay, calendar: berlin) }
+        #expect(shown()?.text == "heute, 19:00")
+        phone.engine.stopSharing(.sleep); await phone.engine.run()
+        #expect(shown()?.text == "heute, 19:00")
+        phone.engine.stopSharing(.load); await phone.engine.run()
+        #expect(phone.engine.state.shared.isEmpty && shown() == nil, "\(shown()?.text ?? "")")
+    }
+
+    /// Jeder Bereich allein: Die Beispielfrage passt zu dem, was diese Verbindung lesen darf, auch wenn mehr freigegeben ist.
+    @Test func beispielfragePasstZurVerbindung() async throws {
+        #expect(Set(ShareArea.allCases.map(\.question)).count == ShareArea.allCases.count)
+        for area in ShareArea.allCases {
+            let phone = Phone()
+            await phone.share(ShareArea.allCases)
+            let flow = PairingFlow(engine: phone.engine, page: "seite.invalid")
+            await flow.requestCode(); phone.server.pairing = claimed; await flow.poll()
+            #expect(flow.example == nil)
+            await flow.approve(number: 42, areas: [area])
+            #expect(flow.phase == .connected(AIService(claimed)) && flow.granted == [area] && flow.example == area.question, "\(area)")
+        }
+        // Fehlte nur die Antwort auf das Erlauben, gilt dieselbe Auswahl.
+        let flow = await unclear(Phone())
+        await flow.poll()
+        #expect(flow.phase == .connected(AIService(claimed)) && flow.example == ShareArea.sleep.question)
     }
 
     // MARK: Geschütztes

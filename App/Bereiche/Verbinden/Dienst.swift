@@ -30,8 +30,8 @@ enum Dienst: CaseIterable {
     /// Bis zur Seite für den Code. Wann die sich öffnet, ist je Dienst verschieden, deshalb verspricht es kein Schritt.
     var steps: [Step] {
         switch self {
-        case .claude: [Step(text: "Öffne im Browser die Seite „Connectoren“ (Connectors) von Claude:", address: .page("https://claude.ai/customize/connectors")),
-                       Step(text: "Tippe auf „Hinzufügen“ (Add), dann auf „Benutzerdefinierten Connector hinzufügen“ (Add custom connector). Als Adresse gibst du ein:", address: .lichtstand),
+        case .claude: [Step(text: "Öffne im Browser die Seite „Connectoren“ von Claude (englisch „Connectors“):", address: .page("https://claude.ai/customize/connectors")),
+                       Step(text: "Tippe auf „Hinzufügen“ oder „Add“, dann auf „Benutzerdefinierten Connector hinzufügen“ oder „Add custom connector“. Als Adresse gibst du ein:", address: .lichtstand),
                        Step(text: "Tippe auf „Weiter“. Beim „Anmeldeverfahren“ bleibt „OAuth“ stehen, wie Claude es vorschlägt. Tippe auf „Hinzufügen“ und, falls es dort steht, auf „Verbinden“.")]
         case .chatgpt: [Step(text: "Öffne chatgpt.com im Browser und dort die Seite „Plugins“."),
                         Step(text: "Tippe auf das Plus und dann auf „Add custom MCP server“. Gib einen Namen ein, zum Beispiel „Lichtstand“. Unter „Connection“ gibst du als Adresse ein:", address: .lichtstand),

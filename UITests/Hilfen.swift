@@ -120,7 +120,7 @@ struct Bediener {
 
     /// Rollt, bis `place` frei zwischen Kopfleiste und unterem Rand liegt. Ein ganzer Wisch schöbe ein Ziel knapp unter dem Rand auf dem kleinen
     /// iPhone bis unter die Kopfleiste, wo kein Tipp ankommt. Deshalb kleine Schritte, die am Ende halten, und notfalls einer zurück.
-    private func reach(_ target: XCUIElement, at place: XCUICoordinate) -> Bool {
+    private func reach(_ target: XCUIElement, at place: XCUICoordinate, margin: CGFloat = 40) -> Bool {
         func drag(from start: CGFloat, to end: CGFloat) {
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: start)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: end))
             from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3)
@@ -128,7 +128,7 @@ struct Bediener {
         for _ in 0..<40 {
             if target.exists {
                 let top = app.navigationBars.allElementsBoundByIndex.map(\.frame.maxY).max() ?? 0, height = place.screenPoint.y
-                if height > top + 16, isFree(target) { return true }
+                if height > top + 16, isFree(target, margin: margin) { return true }
                 if height <= top + 16 { drag(from: 0.4, to: 0.6); continue }
             }
             drag(from: 0.7, to: 0.35)
@@ -136,6 +136,9 @@ struct Bediener {
         // Am Ende der Seite geht es nicht weiter.
         return target.exists && target.isHittable
     }
+
+    /// Rollt in beide Richtungen, bis die Mitte frei liegt. Für Seiten, auf denen das Ziel auch weiter oben stehen kann.
+    func reach(_ target: XCUIElement) -> Bool { reach(target, at: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), margin: app.frame.height > 800 ? 40 : 0) }
 
     /// So lange darf iOS für seinen Rechte-Dialog brauchen. Auf einem frisch gestarteten Simulator waren 21 Sekunden schon zu wenig.
     static let healthDialog: TimeInterval = 90
@@ -195,8 +198,8 @@ struct Bediener {
         return target.exists && target.isHittable
     }
 
-    /// Ganz unten fängt iOS das Tippen für die Home-Geste ab.
-    private func isFree(_ target: XCUIElement) -> Bool { target.exists && target.isHittable && target.frame.maxY < app.frame.maxY - 40 }
+    /// Ganz unten fängt iOS das Tippen für die Home-Geste ab. Das kleine iPhone hat sie nicht, dort darf `margin` null sein.
+    private func isFree(_ target: XCUIElement, margin: CGFloat = 40) -> Bool { target.exists && target.isHittable && target.frame.maxY < app.frame.maxY - margin }
 
     /// Ein Bild je Bildschirmhöhe bis zum Seitenende.
     func photograph(_ name: String, pages: Int = 1, from start: CGFloat = 0.78, in test: XCTestCase) {
@@ -224,7 +227,8 @@ struct Bediener {
         var found: [String] = [], open: [any XCUIElementSnapshot] = [root]
         while let next = open.popLast() {
             if [.tabBar, .navigationBar].contains(next.elementType) { continue }
-            if next.elementType == .staticText { found.append("\(next.label)|\(Int(next.frame.minY))") }
+            // Die Restzeit eines Codes läuft weiter, auch wenn die Seite steht.
+            if next.elementType == .staticText, !next.label.hasPrefix("Gilt noch") { found.append("\(next.label)|\(Int(next.frame.minY))") }
             open += next.children
         }
         return found
@@ -240,6 +244,26 @@ struct Bediener {
 }
 
 extension XCTestCase {
+    /// Zwischen den Knöpfen der Kopfleiste liegt nur der dunkle Seitengrund. Text oder eine weiße Frage dahinter wäre viel heller.
+    @MainActor
+    func seeCleanHead(_ user: Bediener, _ place: String, bar given: CGRect? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        let bar = given ?? user.app.navigationBars.firstMatch.frame, screen = user.app.frame
+        guard let picture = user.app.screenshot().image.cgImage, bar.height > 20 else { XCTFail("\(place): Kein Bild der Kopfleiste", file: file, line: line); return }
+        let scale = CGFloat(picture.width) / screen.width
+        // Links stehen zwei Knöpfe, rechts zwei, ganz unten beginnt der Übergang.
+        let area = CGRect(x: screen.width * 0.32, y: bar.minY, width: screen.width * 0.30, height: bar.height - 13).applying(CGAffineTransform(scaleX: scale, y: scale)).integral
+        guard let part = picture.cropping(to: area) else { XCTFail("\(place): Kein Ausschnitt der Kopfleiste", file: file, line: line); return }
+        var bytes = [UInt8](repeating: 0, count: part.width * part.height * 4)
+        let isDrawn = bytes.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(data: buffer.baseAddress, width: part.width, height: part.height, bitsPerComponent: 8, bytesPerRow: part.width * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            context.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
+            return true
+        }
+        let brightest = stride(from: 0, to: bytes.count, by: 4).map { min(bytes[$0], bytes[$0 + 1], bytes[$0 + 2]) }.max() ?? 255
+        XCTAssertTrue(isDrawn && brightest < 100, "\(place): In der Kopfleiste scheint etwas durch, hellster Punkt \(brightest) von 255", file: file, line: line)
+    }
+
     /// Öffnet jede Ansicht, prüft Knopfgrößen und fotografiert sie von oben bis unten.
     @MainActor
     func showScreens(_ screens: [String], pages: Int, prefix: String = "", options: [String] = []) {
