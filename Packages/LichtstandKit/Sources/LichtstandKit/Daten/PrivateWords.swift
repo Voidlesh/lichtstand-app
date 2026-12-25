@@ -74,10 +74,10 @@ public enum PrivateWords {
         return !sugarFoods.contains(String(word[..<sugar.lowerBound]))
     }
 
-    /// „140/90“ und „140 zu 90“ sind ein Blutdruck, auch ohne ein Wort davor. „120/80 g“ ist eine Menge.
+    /// „140/90“ und „140 zu 90“ sind ein Blutdruck, auch ohne ein Wort davor. „120/80 g“ ist eine Menge, „180/110 mg/dl“ nicht.
     static func hasPressure(_ text: String) -> Bool {
         let plain = text.lowercased().replacingOccurrences(of: " zu ", with: "/").replacingOccurrences(of: " over ", with: "/").replacingOccurrences(of: " / ", with: "/")
-        let amount = "[0-9]+/[0-9]+\\s*(g|gramm|kg|mg|ml|cl|l|km|m|cm|min|minuten|kcal|watt|euro|wdh|wiederholungen)(?!\\p{L})"
+        let amount = "[0-9]+/[0-9]+\\s*(g|gramm|kg|mg|ml|cl|l|km|m|cm|min|minuten|kcal|watt|euro|wdh|wiederholungen)(?!\\p{L}|/)"
         let parts = plain.replacingOccurrences(of: amount, with: " ", options: .regularExpression).split { !$0.isNumber && $0 != "/" }
         return parts.contains { part in
             let numbers = part.split(separator: "/", omittingEmptySubsequences: false).compactMap { Int($0) }

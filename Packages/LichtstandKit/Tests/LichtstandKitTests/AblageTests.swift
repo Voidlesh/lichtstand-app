@@ -348,7 +348,7 @@ import Testing
         "Vitamin D ist niedrig", "B12 ist niedrig", "Vitamin-B12-Mangel", "Du hast Eisenmangel", "Schilddrüsenwerte sind gut", "Die Blutuntersuchung war gut", "Der Laborbericht liegt vor", "Cholesterol 240", "Lab results are fine",
         "Iron deficiency", "Der Arztbefund liegt vor",
         "Deine Tage beginnen am 3. März", "Deine Regel ist stark", "Ihre Tage sind kurz", "Your cycle is 28 days", "Period on March 3", "Birth control pill", "Cycle length 28", "She takes the pill",
-        "Nüchternglucose 110", "Hb-Wert 11", "140 zu 90", "Wake-up time 6:10", "Get up time is 6:10",
+        "Nüchternglucose 110", "Hb-Wert 11", "140 zu 90", "Zuletzt 180/110 mg/dl", "Zuletzt 95/80 ml/min", "Wake-up time 6:10", "Get up time is 6:10",
         "Mein Handywecker steht auf 6:10", "Alarm um 6:10", "Wake me at six", "Weckzeit 6:10",
         "Mein Blutdruck ist hoch", "HbA1c 5,4", "Ferritin 20", "Meine Periode", "Der Wecker klingelt",
     ]) func geschuetzt(_ text: String) { #expect(PrivateWords.hide(memory: text)) }

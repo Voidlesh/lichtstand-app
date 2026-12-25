@@ -560,7 +560,7 @@ import Testing
                      "Ich habe gerade gemessen. Es waren 240. Ist das hoch für den Blutzucker?", "Mein Blutzucker war heute hoch. Nämlich 240. Was soll ich essen?", "Mein Blutzucker ist 240 Was tun", "Blutzucker\n240", "Blutzucker um 8:30 Uhr 240",
                      "Haferflocken 50 g, danach Blutzucker 180", "2 Brötchen mit Käse, mein Blutzucker war dann 9,4"]
         let pressure = ["Mein Blutdruck ist 130/85", "Blutdruck 130 zu 85", "Blutdruck 130", "130/85 Blutdruck", "Systolisch 130", "diastolisch liegt bei 85", "Mein Blutdruk ist 130/85", "Blutruck 130/85", "Mein Blutdruck war gestern hoch. 150 zu 95.",
-                        "130/85, ist der Blutdruck ok?", "Blutdruck 130/85 Puls 70", "Salzbrezel, Blutdruck danach 150/95", "Blutdruck 130 mmHg", "130/85", "RR 130/85", "Bluthochdruck 160/100", "Hypertonie, 160 zu 100", "Mein Blutdruckmessgerät sagt 150 zu 95", "Trotz Blutdrucktabletten 160/100", "Gerade 150 zu 95, was tun?"]
+                        "130/85, ist der Blutdruck ok?", "Blutdruck 130/85 Puls 70", "Salzbrezel, Blutdruck danach 150/95", "Blutdruck 130 mmHg", "130/85", "RR 130/85", "Bluthochdruck 160/100", "Hypertonie, 160 zu 100", "Mein Blutdruckmessgerät sagt 150 zu 95", "Trotz Blutdrucktabletten 160/100", "Gerade 150 zu 95, was tun?", "Zuletzt 180/110 mg/dl", "Zuletzt 95/80 ml/min"]
         for isMeal in [false, true] {
             for text in sugar { #expect(reading(text, isMeal: isMeal) == [.bloodGlucose], "\(text)") }
             for text in pressure { #expect(reading(text, isMeal: isMeal) == [.bloodPressure], "\(text)") }
