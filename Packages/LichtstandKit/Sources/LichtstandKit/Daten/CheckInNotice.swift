@@ -11,7 +11,11 @@ public struct CheckInNotice: Sendable, Equatable {
         public init?(id: String) {
             guard id.hasPrefix(CheckInNotice.prefix) else { return nil }
             let rest = id.dropFirst(CheckInNotice.prefix.count)
-            guard let checkIn = UUID(uuidString: String(rest.prefix(36))), rest.dropFirst(36).first == "-", let day = DayKey(isoText: String(rest.dropFirst(37))) else { return nil }
+            guard let checkIn = UUID(uuidString: String(rest.prefix(36))), rest.dropFirst(36).first == "-" else { return nil }
+            let text = String(rest.dropFirst(37)), parts = text.split(separator: "-").compactMap { Int($0) }
+            guard parts.count == 3 else { return nil }
+            let day = DayKey(year: parts[0], month: parts[1], day: parts[2])
+            guard day.description == text else { return nil }
             self.init(checkIn: checkIn, day: day)
         }
     }
