@@ -325,15 +325,15 @@ private extension PlanCalendar {
             #expect(read.plans.isEmpty && titles().count == 5 && own.isWaiting && own.problem == nil)
         }
         // Läuft wieder ein Plan, folgt der Kalender ihm wie sonst, auch wenn er noch in derselben Sitzung endet.
-        let own = start()
-        own.sync(OwnPlans([], isPartial: true))
-        #expect(own.isWaiting)
+        let later = start()
+        later.sync(OwnPlans([], isPartial: true))
+        #expect(later.isWaiting)
         var new = plans
         new[0].weeks = [[], [], [PlannedWorkout(weekday: 3, title: "Neu", kind: .running, targetMinutes: 20)]]
-        own.sync(OwnPlans(new, isPartial: true))
-        #expect(titles() == ["2026-06-24 Neu, 20 Minuten"] && !own.isWaiting)
-        own.sync(OwnPlans([], isPartial: true))
-        #expect(titles().isEmpty && !own.isWaiting)
+        later.sync(OwnPlans(new, isPartial: true))
+        #expect(titles() == ["2026-06-24 Neu, 20 Minuten"] && !later.isWaiting)
+        later.sync(OwnPlans([], isPartial: true))
+        #expect(titles().isEmpty && !later.isWaiting)
     }
 
     /// Gesperrt oder noch nicht gelesen heißt: nichts anfassen. Beispieldaten auch.
