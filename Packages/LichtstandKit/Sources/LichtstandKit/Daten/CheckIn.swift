@@ -76,8 +76,8 @@ public struct CheckIn: Codable, Sendable, Identifiable, Equatable {
         running.isPaused = false
         return running.next(after: now, calendar: calendar) == nil
     }
-    /// Zählt zu den höchstens `most`.
-    public func isActive(at now: Date, calendar: Calendar = .current) -> Bool { !isPaused && !isOver(at: now, calendar: calendar) }
+    /// Zählt zu den höchstens `most`. Mit einer geschützten Aufgabe kommt nichts, der belegt keinen Platz.
+    public func isActive(at now: Date, calendar: Calendar = .current) -> Bool { !isPaused && shareableTask != nil && !isOver(at: now, calendar: calendar) }
 
     // MARK: Was hinausgeht
 

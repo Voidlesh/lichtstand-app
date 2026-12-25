@@ -226,6 +226,10 @@ grep -q 'Gespraeche\.shared\.know(' <<<"$(body 'update<')" && grep -q 'catchUp(.
 hits=$(grep -rnE '(userData\.change|changeUserData).*[.](memories|editable)' App --include='*.swift')
 [ -n "$hits" ] && report "Gedächtnis an AppModel.update vorbei geändert. Lösung: model.update benutzen, sonst erfahren die Gespräche nichts davon." "$hits"
 
+# Ein #require im anderen übersetzt Swift nicht, das zeigt sonst erst der Lauf auf GitHub.
+hits=$(find Packages/LichtstandKit/Tests -name '*.swift' -print0 | xargs -0 perl -ne 'while (/#require(\((?:[^()]++|(?1))*\))/g) { if (index($1, "#require") >= 0) { print "$ARGV:$.: $_"; last } } close ARGV if eof')
+[ -n "$hits" ] && report "Ein #require im anderen. Lösung: das innere vorher in eine Konstante." "$hits"
+
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.
   out=$(find "${src[@]}" UITests -name '*.swift' -print0 | xargs -0 -n 1 -P 4 swiftc -frontend -parse 2>&1 | grep -E 'error:')

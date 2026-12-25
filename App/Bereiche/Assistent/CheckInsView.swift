@@ -34,16 +34,8 @@ struct CheckInsView: View {
     private var checkIns: [CheckIn] { model.data.checkIns }
 
     var body: some View {
-        Form {
-            if !model.canRunCheckIns { needsClaude } else if isDenied, !checkIns.isEmpty { denied }
-            if checkIns.isEmpty {
-                if model.canRunCheckIns { empty }
-            } else {
-                TimelineView(.everyMinute) { _ in list(at: Gespraeche.now) }
-            }
-            if model.canRunCheckIns { new }
-        }
-        .unterLeisteAusblenden().lichtForm().ohneSilbentrennung().umbruchwache()
+        // Um das ganze Formular: Darin gälte die Zeitansicht als eine einzige Zeile.
+        TimelineView(.everyMinute) { _ in form(at: Gespraeche.now) }
         .navigationTitle("Check-ins").navigationBarTitleDisplayMode(.inline)
         .sheet(item: $edited) { CheckInBearbeiten($0.checkIn, isNew: $0.isNew) }
         .alert("Check-in löschen?", isPresented: Binding(get: { doomed != nil }, set: { if !$0 { doomed = nil } }), presenting: doomed) { checkIn in
@@ -57,6 +49,15 @@ struct CheckInsView: View {
         // Zurück aus den iPhone-Einstellungen kann es sich geändert haben. Geplant wird dabei von selbst neu.
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { isDenied = await Reminders.isDenied() } } }
         .onChange(of: checkIns) { Task { isDenied = await Reminders.isDenied() } }
+    }
+
+    private func form(at now: Date) -> some View {
+        Form {
+            if !model.canRunCheckIns { needsClaude } else if isDenied, !checkIns.isEmpty { denied }
+            if !checkIns.isEmpty { list(at: now) } else if model.canRunCheckIns { empty }
+            if model.canRunCheckIns { new }
+        }
+        .unterLeisteAusblenden().lichtForm().ohneSilbentrennung().umbruchwache()
     }
 
     // MARK: Zustände
