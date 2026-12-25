@@ -14,7 +14,7 @@ public final class ChangeInbox {
 
     @ObservationIgnored private let engine: SyncEngine
     @ObservationIgnored private let runner: ActionRunner
-    @ObservationIgnored private unowned let host: any ActionHost
+    @ObservationIgnored private let host: any ActionHost
     @ObservationIgnored private let arrived: @MainActor (Arrivals) -> Void
     @ObservationIgnored private var last: Task<Void, Never>?
     @ObservationIgnored private var queued: Task<Void, Never>?
