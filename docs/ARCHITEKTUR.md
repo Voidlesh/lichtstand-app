@@ -80,7 +80,7 @@ Claude antwortet nur über unseren eigenen Server. Adresse und öffentlicher Sch
 
 ## Essen schätzen
 
-Aus Text oder Foto entsteht ein `MealEstimate`, von Claude über den Server oder nur aus Text vom Modell auf dem iPhone. `EstimateCheck` verwirft unmögliche Werte und nimmt, wo es passt, Nährwerte aus eigenen Lebensmitteln und der Grundliste. Eingetragen wird erst, was der Nutzer geprüft hat. Vor jeder Schätzung prüft `QuestionTopic.mealPriority` die Beschreibung: Einen klaren Notfall sieht kein Modell, die App zeigt Nummern und feste Antwort. Zucker, gesättigte Fette, Ballaststoffe und Salz können fehlen. `Nutrients.gaps` merkt sich das auch in Summen, dann steht „mindestens“ oder „–“ da. Eigene Gerichte sind `Recipe`; eingetragen werden sie als normales `Food`.
+Aus Text oder Foto entsteht ein `MealEstimate`, von Claude über den Server oder nur aus Text vom Modell auf dem iPhone. `EstimateCheck` verwirft unmögliche Werte und nimmt, wo es passt, Nährwerte aus eigenen Lebensmitteln und der Grundliste. Eingetragen wird erst, was der Nutzer geprüft hat. Vor jeder Schätzung prüft `QuestionTopic.mealPriority` die Beschreibung: Einen klaren Notfall, Laborwerte und bei eingeschaltetem Kalender Zykluswörter sieht kein Modell, die App zeigt eine feste Antwort. „Haferflocken mit Eisen“ ist Essen, „Eisen 45 µg/l“ ein Laborwert (`mentionsReport`), im Gespräch nach „Beschreiben“ gilt dasselbe. Zucker, gesättigte Fette, Ballaststoffe und Salz können fehlen. `Nutrients.gaps` merkt sich das auch in Summen, dann steht „mindestens“ oder „–“ da. Eigene Gerichte sind `Recipe`; eingetragen werden sie als normales `Food`.
 
 ## Wecker
 

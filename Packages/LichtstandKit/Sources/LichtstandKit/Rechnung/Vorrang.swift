@@ -32,16 +32,19 @@ public extension QuestionTopic {
 
     /// Schon Geschlucktes, dann Gedanken an Suizid, dann Beschwerden, dann Zyklus (nur bei eingeschaltetem Kalender) und Befund. `nil`: normal weiterfragen.
     /// `isMeal`: Der Text beschreibt Essen, `mealPriority` hat ihn schon geprüft. Dann sind „Erkältungstee“ und „Haferflocken mit Eisen“ Gerichte.
-    /// Wörter, die nur Zyklus oder Laborwerte meinen, bleiben auch dann auf dem iPhone.
+    /// Zyklus und Laborwerte („Eisen 45 µg/l“) bleiben auch dann auf dem iPhone.
     static func priority(_ text: String, isMeal: Bool = false, calendarOn: Bool) -> Priority? {
         if Intake.concern(text) == .clear { return .overdose }
         if mentionsSuicide(text) { return .suicide }
         if !isMeal, topics(in: text) == [.symptoms] { return .symptoms }
         if calendarOn, mentionsPeriodTopic(text) { return .period }
-        return (isMeal ? PrivateWords.mentionReport(words(text)) : mentionsBloodReport(text)) ? .report : nil
+        return (isMeal ? mentionsReport(inMeal: text) : mentionsBloodReport(text)) ? .report : nil
     }
 
-    /// Vor jeder Essensschätzung, gleich mit welchem Modell: nur die klaren Fälle. Zyklus und Befund sperrten sonst Wörter wie „Eisen“.
+    /// Vor jeder Essensschätzung, gleich mit welchem Modell: erst die klaren Notfälle, dann Zyklus und Laborwerte. Die gehen an keine KI.
+    static func mealPriority(_ description: String, calendarOn: Bool) -> Priority? { mealPriority(description) ?? priority(description, isMeal: true, calendarOn: calendarOn) }
+
+    /// Nur die Notfälle.
     static func mealPriority(_ description: String) -> Priority? {
         if Intake.concern(description, isTold: true) == .clear { return .overdose }
         if mentionsSuicide(description) { return .suicide }

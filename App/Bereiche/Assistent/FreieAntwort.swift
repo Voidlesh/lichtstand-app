@@ -23,6 +23,9 @@ extension RegelCoach {
         QuestionTopic.route(typed(question.text, model: model), meal: question.meal, calendarOn: model.data.settings.cycle.isOn, app: app, coach: coach)
     }
 
+    /// Dieselbe Prüfung für die Beschreibung auf der Schätzseite.
+    static func mealPriority(_ text: String, model: AppModel) -> Priority? { QuestionTopic.mealPriority(text, calendarOn: model.data.settings.cycle.isOn) }
+
     /// Thema und Tag einer Frage, ohne Werte zu nennen.
     static func understand(_ text: String, model: AppModel) -> RegelFrage {
         if let fixed = CoachFrage.allCases.first(where: { $0.title(model) == text }) { return .fixed(fixed) }

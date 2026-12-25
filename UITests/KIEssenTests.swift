@@ -352,6 +352,24 @@ final class KIEssenTests: XCTestCase {
         }
     }
 
+    /// Die Schätzseite in größter Schrift, ein Laborwert, der dort nicht hinausgeht, und die Werte einer Schätzung.
+    func testSchaetzseite() {
+        func meal(_ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Beschreibung' AND elementType IN {49, 52}")).firstMatch }
+        func open(_ options: [String]) -> Bediener { Bediener("schaetzung", options: Self.server("text") + ["-umbruch"] + options) }
+        for (name, options) in [("gross-", Self.large), ("riesig-", Self.largest)] {
+            let user = open(options)
+            user.expect("Was hast du gegessen?"); user.settle(); user.photograph(name + "schaetzseite", pages: 4, in: self); seeCall(user, name + "Schätzseite")
+        }
+        var user = open([])
+        user.expect("Was hast du gegessen?"); let before = requests(user)
+        user.type("Haferflocken, mein Cholesterin ist 240", into: meal(user)); user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("Werte aus Blutbefunden").waitForExistence(timeout: 5) }
+        user.expect("Werte aus Blutbefunden"); user.settle(); user.photograph("schaetzseite-laborwert", in: self); XCTAssertEqual(requests(user), before, "Ein Laborwert ging hinaus")
+        user = open([])
+        user.expect("Was hast du gegessen?")
+        user.type("Zwei Brötchen mit Bergkäse", into: meal(user)); user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.app.keyboards.firstMatch.waitForNonExistence(timeout: 5) }
+        user.expect("Bergkäse", timeout: 20); user.settle(); user.photograph("schaetzseite-werte", in: self)
+    }
+
     /// Das Fotoblatt in großer Schrift: Weg und Hinweis sind zu erreichen.
     func testBlattGross() {
         for (name, options) in [("", [String]()), ("riesig-", Self.largest)] {

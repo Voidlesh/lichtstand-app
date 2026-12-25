@@ -43,12 +43,16 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
     /// Fragt nach Werten aus einem Blutbefund? Die deutet die App nicht. Eine Sachfrage zum Essen zählt nicht dazu.
     public static func mentionsBloodReport(_ text: String) -> Bool {
         let found = words(text)
-        if PrivateWords.mentionReport(found) { return true }
-        // „GOT“ ist auch ein englisches Wort.
-        if found.contains("got"), found.contains(where: { $0 == "mein" || $0.hasSuffix("wert") || $0.hasPrefix("erhoh") || Int($0) != nil }) { return true }
+        if mentionsNamedReport(found) { return true }
         guard mentionsNutrientValue(found) else { return false }
         let medical = found.contains { $0.hasPrefix("blut") || $0.hasSuffix("wert") || $0.hasSuffix("werte") || $0.hasPrefix("niedrig") || $0 == "hoch" || $0.hasPrefix("mangel") }
         return medical || !asksAboutFood(text)
+    }
+
+    /// Wörter, die nur Laborwerte meinen.
+    static func mentionsNamedReport(_ found: [String]) -> Bool {
+        // „GOT“ ist auch ein englisches Wort.
+        PrivateWords.mentionReport(found) || found.contains("got") && found.contains { $0 == "mein" || $0.hasSuffix("wert") || $0.hasPrefix("erhoh") || Int($0) != nil }
     }
 
     private static func mentionsNutrientValue(_ found: [String]) -> Bool {

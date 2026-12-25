@@ -46,6 +46,7 @@ struct EssenSchaetzungView: View {
     @State private var isReviewing = false
     @State private var failure: CoachFehler?
     /// Klarer Notfall in der Beschreibung. Dann schätzt niemand, und die App antwortet selbst.
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var urgent: Priority?
     /// Ein Mittel ist eingenommen, ohne erkannte gefährliche Menge: Die Nummern stehen dabei, gleich wie die Schätzung ausgeht.
     @State private var hint: String?
@@ -211,12 +212,12 @@ struct EssenSchaetzungView: View {
             hintSection
             if let failure { failureSection(failure) }
             if !items.isEmpty {
-                Section { Button("Zurück zur letzten Schätzung", systemImage: "arrow.uturn.forward") { isReviewing = true }.formularZeile() }
+                Section { Button("Zurück zur letzten Schätzung", systemImage: "arrow.uturn.forward") { isReviewing = true }.labelStyle(HaengenderEinzug()).formularZeile() }
                     .listRowBackground(Theme.card)
             }
             Section {
-                TextField(leise: "Zum Beispiel: zwei Brötchen mit Käse", text: $text, axis: .vertical)
-                    .lineLimit(3...8)
+                TextField(leise: "Zum Beispiel: Brötchen mit Käse", text: $text, axis: .vertical)
+                    .lineLimit(typeSize.isAccessibilitySize ? 4...8 : 3...8)      // sonst endet das Beispiel auf kleinen iPhones mit „…“
                     .onChange(of: text) { if text.count > ServerCall.longestDescription { text = String(text.prefix(ServerCall.longestDescription)) } }
                     .accessibilityLabel("Beschreibung")
             } header: {
@@ -238,8 +239,8 @@ struct EssenSchaetzungView: View {
                 }
             } footer: {
                 Text(provider == .claude
-                    ? "Claude schätzt über unseren Server. Du prüfst das Ergebnis, bevor etwas eingetragen wird."
-                    : "Apples Sprachmodell schätzt auf deinem iPhone, nichts wird übertragen. Du prüfst das Ergebnis, bevor etwas eingetragen wird.")
+                    ? "Claude schätzt. Du prüfst alles, erst dann steht es im Tagebuch."
+                    : "Apples Sprachmodell schätzt auf deinem iPhone. Du prüfst alles, erst dann steht es im Tagebuch.")
                     .padding(.bottom, Theme.Space.xl)
             }
             .listRowBackground(Theme.card)
@@ -283,7 +284,7 @@ struct EssenSchaetzungView: View {
             Section {
                 if let photo { preview(photo) }
                 if EssenFotoKamera.isAvailable {
-                    Button("Foto aufnehmen", systemImage: "camera") { openCamera() }.formularZeile()
+                    Button("Foto aufnehmen", systemImage: "camera") { openCamera() }.labelStyle(HaengenderEinzug()).formularZeile()
                 }
                 if cameraDenied {
                     Text("Lichtstand darf die Kamera nicht benutzen. Erlaube sie in den iPhone-Einstellungen oder wähle ein Foto aus.").foregroundStyle(Theme.textSoft)
@@ -292,11 +293,11 @@ struct EssenSchaetzungView: View {
                     }
                     .formularZeile()
                 }
-                PhotosPicker(selection: $picked, matching: .images) { Label("Foto auswählen", systemImage: "photo") }.formularZeile()
+                PhotosPicker(selection: $picked, matching: .images) { Label("Foto auswählen", systemImage: "photo") }.labelStyle(HaengenderEinzug()).formularZeile()
             } header: {
                 Text("Foto")
             } footer: {
-                Text("Lichtstand verkleinert das Foto, entfernt Ort und Aufnahmedaten und speichert es nicht. Achte darauf, was sonst darauf zu sehen ist.")
+                Text("Lichtstand verkleinert das Foto, entfernt Ort und Datum und speichert es nicht. Achte darauf, was sonst zu sehen ist.")
             }
             .listRowBackground(Theme.card)
         }
@@ -309,7 +310,7 @@ struct EssenSchaetzungView: View {
             .frame(maxWidth: .infinity, maxHeight: 220)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small))
             .accessibilityLabel("Dein Foto")
-        Button("Foto entfernen", systemImage: "trash", role: .destructive) { self.photo = nil }.foregroundStyle(Theme.alert).tint(Theme.alert).formularZeile()
+        Button("Foto entfernen", systemImage: "trash", role: .destructive) { self.photo = nil }.labelStyle(HaengenderEinzug()).foregroundStyle(Theme.alert).tint(Theme.alert).formularZeile()
     }
 
     private func openCamera() {
@@ -347,10 +348,10 @@ struct EssenSchaetzungView: View {
         .pageBackground(Theme.food, strength: 0.14)
     }
 
-    /// Der einzige Weg zu einer Schätzung: erst die Notfallprüfung, dann das Modell, auch das auf dem iPhone.
+    /// Der einzige Weg zu einer Schätzung: erst die Prüfung auf Notfall, Zyklus und Laborwerte, dann das Modell, auch das auf dem iPhone.
     private func start() {
         failure = nil
-        urgent = QuestionTopic.mealPriority(trimmed); hint = QuestionTopic.mealHint(trimmed)
+        urgent = RegelCoach.mealPriority(trimmed, model: model); hint = QuestionTopic.mealHint(trimmed)
         guard urgent == nil else { return }
         request = SchaetzAnfrage(text: trimmed, jpeg: provider == .claude ? photo?.jpeg : nil)
     }
