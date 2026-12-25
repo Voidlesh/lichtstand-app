@@ -14,10 +14,10 @@ struct FreigabeZeile: View {
     var body: some View {
         Toggle(isOn: $isOn) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(area.title).foregroundStyle(Theme.text)
-                Text(area.content).font(.footnote).foregroundStyle(Theme.textSoft)
-                if let caution = area.caution { Text(caution).font(.footnote).foregroundStyle(Theme.text) }
-                if let status { Text(status).font(.footnote.weight(.semibold)).foregroundStyle(Theme.attention) }
+                Text.ganz(area.title).foregroundStyle(Theme.text)
+                Text.ganz(area.content).font(.footnote).foregroundStyle(Theme.textSoft)
+                if let caution = area.caution { Text.ganz(caution).font(.footnote).foregroundStyle(Theme.text) }
+                if let status { Text.ganz(status).font(.footnote.weight(.semibold)).foregroundStyle(Theme.attention) }
             }
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -46,7 +46,7 @@ struct FreigabenView: View {
                                   status: status(area), isLocked: !engine.mayShare(area))
                     if area == .journal { EigeneEintraege() }
                 }
-            } footer: { Text("\(SyncText.neverShared)\n\nAusschalten löscht den Bereich auf dem Server. Schaltest du einen Bereich neu ein, sieht ihn eine verbundene KI erst, wenn du ihn auch bei ihr erlaubst.") }
+            } footer: { Text.ganz("\(SyncText.neverShared)\n\nAusschalten löscht den Bereich auf dem Server. Schaltest du einen Bereich neu ein, sieht ihn eine verbundene KI erst, wenn du ihn auch bei ihr erlaubst.") }
             .listRowBackground(Theme.card)
             if let problem = engine.problem, !engine.isWorking {
                 Section {
@@ -106,9 +106,9 @@ struct EigeneKIEinrichtung: View {
         Form {
             Section {
                 PillPicker(Dienst.allCases, selection: $service, wraps: true) { $0.name }.listRowInsets(EdgeInsets(top: Theme.Space.m, leading: Theme.Space.l, bottom: Theme.Space.s, trailing: Theme.Space.l))
-                Text(service.note).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                Text.ganz(service.note).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 if let help = service.help { DienstHilfe(help: help) }
-            } header: { Text("Welche KI möchtest du verbinden?") }
+            } header: { Text.ganz("Welche KI möchtest du verbinden?") }
             .listRowBackground(Theme.card)
             Section {
                 ForEach(ShareArea.allCases, id: \.self) { area in
@@ -117,16 +117,16 @@ struct EigeneKIEinrichtung: View {
                 }
             } header: {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Was darf deine KI sehen?")
+                    Text.ganz("Was darf deine KI sehen?")
                     Spacer(minLength: Theme.Space.s)
                     Button(chosen.count == ShareArea.allCases.count ? "Alle abwählen" : "Alle auswählen") { chosen = chosen.count == ShareArea.allCases.count ? [] : Set(ShareArea.allCases) }
                         .buttonStyle(TextButtonStyle(alignment: .trailing)).foregroundStyle(Theme.accent)
                 }
-            } footer: { Text(SyncText.neverShared) }
+            } footer: { Text.ganz(SyncText.neverShared) }
             .listRowBackground(Theme.card)
             Section {
                 Button("Weiter") { step = .consent }.buttonStyle(.main).disabled(chosen.isEmpty)
-            } footer: { if chosen.isEmpty { Text("Schalte mindestens einen Bereich ein.").padding(.horizontal, Theme.Space.l) } }
+            } footer: { if chosen.isEmpty { Text.ganz("Schalte mindestens einen Bereich ein.").padding(.horizontal, Theme.Space.l) } }
             .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
         }
         .lichtForm(Theme.sleep).umbruchwache()
@@ -164,7 +164,7 @@ struct EigeneKIEinrichtung: View {
     }
 
     private func text(_ text: String, _ color: Color = Theme.text) -> some View {
-        Text(text).foregroundStyle(color).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+        Text.ganz(text).foregroundStyle(color).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Anmeldung
@@ -201,7 +201,7 @@ struct DienstHilfe: View {
     let help: (title: String, url: URL)
     var body: some View {
         Link(destination: help.url) {
-            Label { Text(help.title).underline() } icon: { Image(systemName: "arrow.up.right.square").accessibilityHidden(true) }
+            Label { Text.ganz(help.title).underline() } icon: { Image(systemName: "arrow.up.right.square").accessibilityHidden(true) }
                 .foregroundStyle(Theme.text).frame(minHeight: 44).contentShape(.rect)
         }
     }

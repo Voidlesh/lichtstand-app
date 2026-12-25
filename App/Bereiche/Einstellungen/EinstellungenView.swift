@@ -111,8 +111,8 @@ struct FarbLabel: View {
             FarbSymbol(symbol: symbol, color: color)
             VStack(alignment: .leading, spacing: 2) {
                 // Bei großer Schrift wachsen beide in die Höhe statt mit „…“ zu enden.
-                Text(title).foregroundStyle(titleColor).fixedSize(horizontal: false, vertical: true)
-                if let detail { Text(detail).font(.footnote).foregroundStyle(detailColor).fixedSize(horizontal: false, vertical: true) }
+                Text.ganz(title).foregroundStyle(titleColor).fixedSize(horizontal: false, vertical: true)
+                if let detail { Text.ganz(detail).font(.footnote).foregroundStyle(detailColor).fixedSize(horizontal: false, vertical: true) }
             }
             .lineLimit(nil)
         }

@@ -91,7 +91,7 @@ private struct EigeneKIInhalt: View {
     private func point(_ symbol: String, _ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
             Image(systemName: symbol).foregroundStyle(Theme.accent).frame(width: symbolWidth).accessibilityHidden(true)
-            Text(text).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            Text.ganz(text).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
     }
@@ -120,7 +120,7 @@ private struct EigeneKIInhalt: View {
 
     private var demo: some View {
         Section { Hinweiszeile(text: "Im Demo-Modus ruht die Übertragung. Beispieldaten gehen nie an den Server.", symbol: "pause.fill", color: Theme.accent) } footer: {
-            Text("Was dort schon liegt, bleibt, und eine verbundene KI kann es lesen. Trennen und Löschen gehen auch jetzt.")
+            Text.ganz("Was dort schon liegt, bleibt, und eine verbundene KI kann es lesen. Trennen und Löschen gehen auch jetzt.")
         }
         .listRowBackground(Theme.card)
     }
@@ -139,7 +139,7 @@ private struct EigeneKIInhalt: View {
                 Hinweiszeile(text: "Von früher ist noch eine KI verbunden. Sie kann deine alte Kopie auf dem Server lesen.")
                 if flow.canConnect { Button("Neu einrichten") { showsSetup = true }.formularZeile() }
             }
-        } footer: { if !engine.isUnchecked { Text("Beim Einrichten wählst du neu aus, was deine KI sehen darf. Was du nicht auswählst, löscht Lichtstand aus der alten Kopie. \(SyncText.expiry)") } }
+        } footer: { if !engine.isUnchecked { Text.ganz("Beim Einrichten wählst du neu aus, was deine KI sehen darf. Was du nicht auswählst, löscht Lichtstand aus der alten Kopie. \(SyncText.expiry)") } }
         .listRowBackground(Theme.card)
     }
 
@@ -151,7 +151,7 @@ private struct EigeneKIInhalt: View {
             } else {
                 Wartezeile(text: "Kopie wird gelöscht, alle Verbindungen werden getrennt")
             }
-        } footer: { Text("Übertragen wird schon nichts mehr. Bis der Server das Löschen bestätigt, kann eine verbundene KI weiter lesen. Klappt es nicht gleich, holt Lichtstand es beim nächsten Öffnen nach. \(SyncText.expiry)") }
+        } footer: { Text.ganz("Übertragen wird schon nichts mehr. Bis der Server das Löschen bestätigt, kann eine verbundene KI weiter lesen. Klappt es nicht gleich, holt Lichtstand es beim nächsten Öffnen nach. \(SyncText.expiry)") }
         .listRowBackground(Theme.card)
     }
 
@@ -159,7 +159,7 @@ private struct EigeneKIInhalt: View {
         Section {
             Hinweiszeile(text: "Deine Anmeldung ist abgelaufen. Lichtstand überträgt nichts mehr.")
             if flow.canConnect { Button("Neu einrichten") { showsSetup = true }.formularZeile() }
-        } footer: { Text("\(SyncText.expired(state, now: Date()))\n\nMit einem neuen Einladungscode beginnst du neu und verbindest deine KI noch einmal.") }
+        } footer: { Text.ganz("\(SyncText.expired(state, now: Date()))\n\nMit einem neuen Einladungscode beginnst du neu und verbindest deine KI noch einmal.") }
         .listRowBackground(Theme.card)
     }
 
@@ -170,7 +170,7 @@ private struct EigeneKIInhalt: View {
                 let fresh = SyncText.freshness(state.lastSent, now: time.date)
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     ValueLine("Zuletzt übertragen", fresh.text, color: fresh.isOld ? Theme.textSoft : Theme.text)
-                    if let hint = fresh.hint { Text(hint).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+                    if let hint = fresh.hint { Text.ganz(hint).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
                 }
             }
             if engine.isWorking { Wartezeile(text: engine.deleting.isEmpty ? "Wird übertragen" : "Wird gelöscht") } else {
@@ -179,10 +179,10 @@ private struct EigeneKIInhalt: View {
                     Hinweiszeile(text: isPaused ? "\(problem.copyText()) Trennen und Löschen gehen trotzdem." : refused.isEmpty ? problem.copyText() : "Nicht übertragen: \(refused.map(\.title).joined(separator: ", ")). \(problem.copyText())")
                 }
                 if !state.shared.isEmpty { Button("Jetzt übertragen") { Task { await engine.uploadNow() } }.formularZeile() } else if engine.deleting.isEmpty {
-                    Text("Es ist kein Bereich freigegeben. Deine KI bekommt keine Werte.").foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                    Text.ganz("Es ist kein Bereich freigegeben. Deine KI bekommt keine Werte.").foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
             }
-        } header: { Text("Übertragung") } footer: { Text(SyncText.schedule) }
+        } header: { Text.ganz("Übertragung") } footer: { Text.ganz(SyncText.schedule) }
         .listRowBackground(Theme.card)
     }
 
@@ -196,9 +196,9 @@ private struct EigeneKIInhalt: View {
                     // Ohne Ziel, solange getrennt wird. Ein gesperrter Link wäre zu blass.
                     if isLeaving { row } else { NavigationLink { VerbindungView(engine: engine, id: connection.id, isDemo: isDemo) } label: { row } }
                 }
-                if list.isEmpty { Text("Noch keine KI verbunden").foregroundStyle(Theme.textSoft) }
+                if list.isEmpty { Text.ganz("Noch keine KI verbunden").foregroundStyle(Theme.textSoft) }
             } else if isDemo {
-                Text("Welche KI verbunden ist, lädt Lichtstand erst ohne Demo-Modus.").foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                Text.ganz("Welche KI verbunden ist, lädt Lichtstand erst ohne Demo-Modus.").foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             } else if engine.connectionProblem == nil, !isExpired {
                 Wartezeile(text: "Verbindungen werden geladen")
             }
@@ -207,10 +207,10 @@ private struct EigeneKIInhalt: View {
                     Hinweiszeile(text: state.connections == nil ? problem.copyText() : "Stand von vorhin. \(problem.copyText())")
                     Button("Erneut laden") { Task { await engine.loadConnections() } }.formularZeile()
                 }
-                if flow.canConnect, state.hasConsent { Button { showsConnect = true } label: { Text("KI verbinden") }.disabled(state.shared.isEmpty).formularZeile() }
+                if flow.canConnect, state.hasConsent { Button { showsConnect = true } label: { Text.ganz("KI verbinden") }.disabled(state.shared.isEmpty).formularZeile() }
             }
-        } header: { Text("Verbunden") } footer: {
-            if let repeated { Text("\(repeated) ist mehrfach verbunden. Jede Verbindung gilt weiter, bis du sie trennst.") }
+        } header: { Text.ganz("Verbunden") } footer: {
+            if let repeated { Text.ganz("\(repeated) ist mehrfach verbunden. Jede Verbindung gilt weiter, bis du sie trennst.") }
         }
         .listRowBackground(Theme.card)
     }
@@ -227,7 +227,7 @@ private struct EigeneKIInhalt: View {
                 FarbLabel("Freigaben", "eye.fill", Theme.accent, detail: "\(state.shared.count) von \(ShareArea.allCases.count) Bereichen")
             }
         } footer: {
-            if let area = ShareArea.allCases.first(where: { state[$0]?.phase == .ended }) { Text("Die Freigabe für „\(area.title)“ ist beendet. Schalte sie bitte neu ein, wenn deine KI sie weiter sehen soll.") }
+            if let area = ShareArea.allCases.first(where: { state[$0]?.phase == .ended }) { Text.ganz("Die Freigabe für „\(area.title)“ ist beendet. Schalte sie bitte neu ein, wenn deine KI sie weiter sehen soll.") }
         }
         .listRowBackground(Theme.card)
     }
@@ -236,7 +236,7 @@ private struct EigeneKIInhalt: View {
         Section {
             Button(role: .destructive) { asksToStop = true } label: { FarbLabel("Übertragung beenden und Kopie löschen", "trash.fill", Theme.alert) }
                 .confirmationDialog("Übertragung beenden?", isPresented: $asksToStop, titleVisibility: .visible) { Button("Beenden und löschen", role: .destructive, action: stopAll) } message: {
-                    Text("Lichtstand löscht die Kopie deiner Werte auf dem Server und trennt jede verbundene KI. Was deine KI schon gelesen hat, kann Lichtstand nicht zurückholen.")
+                    Text.ganz("Lichtstand löscht die Kopie deiner Werte auf dem Server und trennt jede verbundene KI. Was deine KI schon gelesen hat, kann Lichtstand nicht zurückholen.")
                 }
             if let message { Hinweiszeile(text: message) }
         }
@@ -281,7 +281,7 @@ struct Hinweiszeile: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
             Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true)
-            Text(text).foregroundStyle(Theme.text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            Text.ganz(text).foregroundStyle(Theme.text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.subheadline).accessibilityElement(children: .combine)
     }
@@ -294,7 +294,7 @@ struct Wartezeile: View {
     var body: some View {
         HStack(spacing: Theme.Space.m) {
             ProgressView().id(turn).accessibilityHidden(true)
-            Text(text).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            Text.ganz(text).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
         .onAppear { turn += 1 }
     }

@@ -38,8 +38,8 @@ struct ClaudeEinrichtung: View {
 
     private func heading(_ title: String, _ text: String) -> some View {
         VStack(spacing: Theme.Space.s) {
-            Text(title).font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            Text(text).font(.subheadline).foregroundStyle(Theme.textSoft)
+            Text.ganz(title).font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft)
         }
         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
     }
@@ -49,18 +49,18 @@ struct ClaudeEinrichtung: View {
     @ViewBuilder private var consent: some View {
         heading("Darf Claude mitlesen?", "Claude ist die KI von Anthropic. Damit Claude antworten kann, verlassen diese Angaben dein iPhone.")
         if server.hadOlderConsent {
-            Label { Text("Du hast schon einmal zugestimmt. Neu ist: Was der Assistent sich über dich merkt und dein Wunsch, wie er mit dir reden soll, gehen jetzt mit. Deshalb fragen wir noch einmal.").foregroundStyle(Theme.text) }
+            Label { Text.ganz("Du hast schon einmal zugestimmt. Neu ist: Was der Assistent sich über dich merkt und dein Wunsch, wie er mit dir reden soll, gehen jetzt mit. Deshalb fragen wir noch einmal.").foregroundStyle(Theme.text) }
                 icon: { Image(systemName: "info.circle.fill").foregroundStyle(Theme.accent) }
                 .font(.subheadline).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).glassCard()
         }
         Hinausliste(leaves: SharedWithClaude.allCases.map(\.text), stays: Hinausliste.never + ["„Krank gefühlt“ und „Schmerzen“ aus dem Journal", Hinausliste.ownEntries],
                     note: "Außer du schreibst es selbst in eine Frage oder es ist auf einem Foto.")
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            Text("Der Weg führt verschlüsselt über unseren Server in Frankfurt zu Anthropic in den USA. Unser Server speichert keine Inhalte. Anthropic löscht sie in der Regel nach 30 Tagen, nur bei einem Verstoß gegen die Nutzungsregeln später.")
-            Text("Claude ist eine KI und kann sich irren. Kein Ersatz für ärztlichen Rat.").foregroundStyle(Theme.text)
-            Text("Du kannst die Zustimmung jederzeit in den Einstellungen unter „Assistent“ zurückziehen.")
+            Text.ganz("Der Weg führt verschlüsselt über unseren Server in Frankfurt zu Anthropic in den USA. Unser Server speichert keine Inhalte. Anthropic löscht sie in der Regel nach 30 Tagen, nur bei einem Verstoß gegen die Nutzungsregeln später.")
+            Text.ganz("Claude ist eine KI und kann sich irren. Kein Ersatz für ärztlichen Rat.").foregroundStyle(Theme.text)
+            Text.ganz("Du kannst die Zustimmung jederzeit in den Einstellungen unter „Assistent“ zurückziehen.")
             Link(destination: URL(string: "https://www.anthropic.com/legal/privacy")!) {
-                Text("Datenschutz bei Anthropic").underline().foregroundStyle(Theme.text).frame(minHeight: 44)
+                Text.ganz("Datenschutz bei Anthropic").underline().foregroundStyle(Theme.text).frame(minHeight: 44)
             }
         }
         .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
@@ -108,13 +108,13 @@ struct EinladungsCode: View {
                 .frame(minHeight: 56).glassCard(padding: Theme.Space.s)
             // Mit dem neuen Code ist die alte Kopie von hier nicht mehr zu erreichen. Das gehört vor den Knopf.
             if ServerZugang.shared.access == .expired, let engine = Abgleich.shared.engine, engine.hasSomething {
-                Text(SyncText.expired(engine.state, now: Date())).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                Text.ganz(SyncText.expired(engine.state, now: Date())).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
             if let problem {
-                Label { Text(problem.text()).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
+                Label { Text.ganz(problem.text()).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
                     .font(.subheadline).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             } else if InviteCode.hasForeign(code) {
-                Text("Im Code kommen nur Buchstaben und Ziffern vor, aber kein I, L, O, 0 und 1.").font(.subheadline).foregroundStyle(Theme.text)
+                Text.ganz("Im Code kommen nur Buchstaben und Ziffern vor, aber kein I, L, O, 0 und 1.").font(.subheadline).foregroundStyle(Theme.text)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -124,7 +124,7 @@ struct EinladungsCode: View {
             try? await Task.sleep(for: .milliseconds(400))      // bis die Tastatur steht
             if !Task.isCancelled { withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(Self.connectID) } }
         }
-        Button(action: send) { if isSending { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird geprüft") } else { Text("Verbinden") } }
+        Button(action: send) { if isSending { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird geprüft") } else { Text.ganz("Verbinden") } }
             .buttonStyle(.main).disabled(isSending || InviteCode(code) == nil)
             // Beim Rollen bleibt so etwas Luft zur Tastatur.
             .padding(.bottom, Theme.Space.m).id(Self.connectID)

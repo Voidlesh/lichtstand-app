@@ -75,10 +75,12 @@ final class KIServerTests: XCTestCase {
         var user = open("coach", "text")
         // Das Kontingent kommt nach und schiebt den Knopf nach unten.
         user.expect("dieser Woche genutzt"); user.settle()
+        // Der Abschnitt liegt unter dem Rand. Ohne Rollen wäre auch der Nachweis danach nichts wert.
+        XCTAssertTrue(user.scroll(to: user.element("Verbindung zu Claude")), "Der Abschnitt fehlt")
         user.tap("Verbindung zum Server löschen"); user.app.buttons["Löschen"].firstMatch.tap(); user.settle()
         XCTAssertFalse(user.element("Verbindung zu Claude").exists, "Die Verbindung steht noch da")
         user = open("coach", "loeschenOffline")
-        user.expect("Verbindung zu Claude"); user.settle()
+        user.expect("dieser Woche genutzt"); user.settle()
         user.tap("Verbindung zum Server löschen"); user.app.buttons["Löschen"].firstMatch.tap()
         user.expect("Die Verbindung besteht noch"); user.settle()
         user.photograph("coach-loeschen-offline", pages: 2, in: self)

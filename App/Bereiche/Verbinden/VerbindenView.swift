@@ -72,23 +72,23 @@ struct VerbindenView: View {
     @ViewBuilder private func waiting(_ code: String, _ expires: Date) -> some View {
         HStack(spacing: Theme.Space.m) {
             ProgressView().accessibilityHidden(true)
-            Text("Wartet auf deine KI").font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+            Text.ganz("Wartet auf deine KI").font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
         VStack(spacing: Theme.Space.s) {
-            Text("Dein Code").font(.subheadline).foregroundStyle(Theme.textSoft)
+            Text.ganz("Dein Code").font(.subheadline).foregroundStyle(Theme.textSoft)
             // Der Code bleibt in einer Zeile, auch in großer Schrift auf einem kleinen iPhone.
-            Text(code).font(.system(.largeTitle, design: .monospaced).weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.4)
+            Text.ganz(code).font(.system(.largeTitle, design: .monospaced).weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.4)
                 .accessibilityLabel("Dein Code: \(spelled(code))")
-            TimelineView(.periodic(from: .now, by: 1)) { time in Text(rest(expires, time.date)).font(.subheadline).monospacedDigit().foregroundStyle(Theme.textSoft) }
+            TimelineView(.periodic(from: .now, by: 1)) { time in Text.ganz(rest(expires, time.date)).font(.subheadline).monospacedDigit().foregroundStyle(Theme.textSoft) }
             CodeKopieren(code: code, expires: expires)
-            Text(flow.codeNote).font(.footnote).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Text.ganz(flow.codeNote).font(.footnote).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity).glassCard(padding: Theme.Space.l)
         if let problem = flow.problem { Hinweiszeile(text: problem.copyText()) }
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Text("Starte die Verbindung erst jetzt in deiner KI.").font(.headline).foregroundStyle(Theme.text)
-            Text("Du kannst in den Browser wechseln, der Code gilt weiter.").font(.subheadline).foregroundStyle(Theme.textSoft)
+            Text.ganz("Starte die Verbindung erst jetzt in deiner KI.").font(.headline).foregroundStyle(Theme.text)
+            Text.ganz("Du kannst in den Browser wechseln, der Code gilt weiter.").font(.subheadline).foregroundStyle(Theme.textSoft)
         }
         .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         PillPicker(Dienst.allCases, selection: $service, wraps: true) { $0.name }
@@ -96,8 +96,8 @@ struct VerbindenView: View {
             ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                 VStack(alignment: .leading, spacing: Theme.Space.m) {
                     HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
-                        Text("\(index + 1).").monospacedDigit().foregroundStyle(Theme.accent).accessibilityLabel("Schritt \(index + 1)")
-                        Text(step).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                        Text.ganz("\(index + 1).").monospacedDigit().foregroundStyle(Theme.accent).accessibilityLabel("Schritt \(index + 1)")
+                        Text.ganz(step).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityElement(children: .combine)
                     if index == 1, let address = Abgleich.address { Adresse(text: address) }
@@ -126,9 +126,9 @@ struct VerbindenView: View {
     private func heading(_ symbol: String, _ color: Color, _ title: String, _ text: String?) -> some View {
         VStack(spacing: Theme.Space.s) {
             LightOrb(isMoving: true).frame(width: 84, height: 84).accessibilityHidden(true)
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) { Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true); Text(title) }
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) { Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true); Text.ganz(title) }
                 .font(.pageTitle).foregroundStyle(Theme.text).multilineTextAlignment(.center).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-            if let text { Text(text).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center) }
+            if let text { Text.ganz(text).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center) }
         }
         .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
     }
@@ -182,8 +182,8 @@ struct VerbindenView: View {
 
     private func paragraph(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.headline).foregroundStyle(Theme.text)
-            Text(text).font(.subheadline).foregroundStyle(Theme.text)
+            Text.ganz(title).font(.headline).foregroundStyle(Theme.text)
+            Text.ganz(text).font(.subheadline).foregroundStyle(Theme.text)
         }
         .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
@@ -210,7 +210,7 @@ private struct Adresse: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Text(text).font(.system(.footnote, design: .monospaced)).foregroundStyle(Theme.text).textSelection(.enabled)
+            Text.ganz(text).font(.system(.footnote, design: .monospaced)).foregroundStyle(Theme.text).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             Button { UIPasteboard.general.string = text; isCopied = true } label: { Label(isCopied ? "Kopiert" : "Adresse kopieren", systemImage: isCopied ? "checkmark" : "doc.on.doc") }
                 .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
@@ -236,21 +236,21 @@ private struct ErlaubenView: View {
     var body: some View {
         PageTitle(who.request, alignment: .center)
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            Text("Darf lesen").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            Text.ganz("Darf lesen").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             ForEach(engine.state.shared, id: \.self) { area in
                 Toggle(isOn: Binding(get: { !denied.contains(area) }, set: { isOn in if isOn { denied.remove(area) } else { denied.insert(area) } })) {
-                    Text(area.title).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                    Text.ganz(area.title).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 }
                 .toggleStyle(SchalterStil()).tint(Theme.accent).frame(minHeight: 44)
             }
-            if areas.isEmpty { Text("Schalte mindestens einen Bereich ein.").font(.footnote).foregroundStyle(Theme.attention) }
+            if areas.isEmpty { Text.ganz("Schalte mindestens einen Bereich ein.").font(.footnote).foregroundStyle(Theme.attention) }
         }
         .disabled(isSending).glassCard()
         number
         if let problem = flow.problem { Hinweiszeile(text: "\(problem.copyText()) Es wurde noch nichts freigegeben.") }
         VStack(spacing: Theme.Space.m) {
             Button { if let value { isTyping = false; Task { await flow.approve(number: value, areas: areas) } } } label: {
-                if isSending { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird erlaubt") } else { Text("Erlauben") }
+                if isSending { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird erlaubt") } else { Text.ganz("Erlauben") }
             }
             .buttonStyle(.main).disabled(isSending || value == nil || areas.isEmpty)
             Button("Ablehnen") { Task { await flow.refuse() } }.buttonStyle(GleicherKnopf()).disabled(isSending)
@@ -261,20 +261,20 @@ private struct ErlaubenView: View {
     /// Wer es ist, die Warnung und das Feld gehören in eine Karte: Mit offener Tastatur ist auf einem kleinen iPhone nur sie zu sehen.
     private var number: some View {
         VStack(spacing: Theme.Space.s) {
-            Text(who.kind == .computer ? "Welche Zahl zeigt die Seite für dieses Programm?" : "Welche Zahl zeigt die Seite für \(who.title)?").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            Text.ganz(who.kind == .computer ? "Welche Zahl zeigt die Seite für dieses Programm?" : "Welche Zahl zeigt die Seite für \(who.title)?").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             VStack(spacing: 2) {
-                Text(who.kind == .computer ? "\(who.host), ein Computer, keine Webseite" : "\(who.title) · \(who.host)").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                if let name = who.calledItself { Text("nennt sich „\(name)“").font(.footnote).foregroundStyle(Theme.textSoft) }
+                Text.ganz(who.kind == .computer ? "\(who.host), ein Computer, keine Webseite" : "\(who.title) · \(who.host)").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                if let name = who.calledItself { Text.ganz("nennt sich „\(name)“").font(.footnote).foregroundStyle(Theme.textSoft) }
             }
             Hinweiszeile(text: "Erlaube es nur, wenn du es gerade selbst gestartet hast.")
-            Text(flow.numberNote).font(.footnote).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
+            Text.ganz(flow.numberNote).font(.footnote).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
             TextField(leise: "00", text: $typed)
                 .font(.system(.largeTitle, design: .monospaced).weight(.semibold)).foregroundStyle(Theme.text)
                 .keyboardType(.numberPad).focused($isTyping).accessibilityLabel("Zahl von der Seite, zwei Ziffern")
                 .frame(minHeight: 56).background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.small, style: .continuous))
                 // Mit der zweiten Ziffer geht die Tastatur weg, sonst verdeckt sie „Erlauben“.
                 .onChange(of: typed) { if value != nil { isTyping = false } }
-            if typed.count > 1, value == nil { Text("Die Zahl hat genau zwei Ziffern.").font(.footnote).foregroundStyle(Theme.attention) }
+            if typed.count > 1, value == nil { Text.ganz("Die Zahl hat genau zwei Ziffern.").font(.footnote).foregroundStyle(Theme.attention) }
         }
         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity).disabled(isSending).glassCard().id(Self.numberID)
         .task(id: isTyping) {

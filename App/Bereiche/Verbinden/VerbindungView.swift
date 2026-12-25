@@ -45,16 +45,16 @@ struct VerbindungView: View {
             ForEach(areas, id: \.self) { area in
                 Toggle(isOn: Binding(get: { connection.areas.contains(area) }, set: { set(area, $0, connection) })) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(area.title).foregroundStyle(Theme.text)
-                        if !shared.contains(area) { Text("Hier nicht freigegeben. Auf dem Server kann noch eine alte Kopie liegen.").font(.footnote).foregroundStyle(Theme.textSoft) }
+                        Text.ganz(area.title).foregroundStyle(Theme.text)
+                        if !shared.contains(area) { Text.ganz("Hier nicht freigegeben. Auf dem Server kann noch eine alte Kopie liegen.").font(.footnote).foregroundStyle(Theme.textSoft) }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 }
                 .disabled(isSaving || isDemo || (!shared.contains(area) && !connection.areas.contains(area)))
             }
-            if areas.isEmpty { Text("Es ist kein Bereich freigegeben.").foregroundStyle(Theme.textSoft) }
+            if areas.isEmpty { Text.ganz("Es ist kein Bereich freigegeben.").foregroundStyle(Theme.textSoft) }
             if isSaving { Wartezeile(text: "Wird geändert") } else if let message { Hinweiszeile(text: message) }
-        } header: { Text("Darf lesen") } footer: { Text(isDemo ? "Ändern kannst du das erst ohne Demo-Modus. Trennen geht auch jetzt." : "Gilt ab der nächsten Frage. Weitere Bereiche schaltest du zuerst unter „Freigaben“ ein.") }
+        } header: { Text.ganz("Darf lesen") } footer: { Text.ganz(isDemo ? "Ändern kannst du das erst ohne Demo-Modus. Trennen geht auch jetzt." : "Gilt ab der nächsten Frage. Weitere Bereiche schaltest du zuerst unter „Freigaben“ ein.") }
         .listRowBackground(Theme.card)
     }
 
@@ -73,9 +73,9 @@ struct VerbindungView: View {
         Section {
             Button(role: .destructive) { asksToLeave = true } label: { FarbLabel("Trennen", "xmark", Theme.alert) }
                 .confirmationDialog("\(connection.who.title) trennen?", isPresented: $asksToLeave, titleVisibility: .visible) { Button("Verbindung trennen", role: .destructive) { engine.disconnect(connection) } } message: {
-                    Text("Diese KI bekommt dann keine Werte mehr. Was sie schon gelesen hat, kann Lichtstand nicht zurückholen.")
+                    Text.ganz("Diese KI bekommt dann keine Werte mehr. Was sie schon gelesen hat, kann Lichtstand nicht zurückholen.")
                 }
-        } footer: { Text("Danach kannst du sie auch in deiner KI entfernen.") }
+        } footer: { Text.ganz("Danach kannst du sie auch in deiner KI entfernen.") }
         .listRowBackground(Theme.card)
     }
 }

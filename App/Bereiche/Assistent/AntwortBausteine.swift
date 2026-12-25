@@ -116,7 +116,7 @@ struct AntwortText: View {
         .font(.subheadline).lineSpacing(4).foregroundStyle(isTorn ? Theme.textFaint : Theme.text).textSelection(.enabled).padding(.top, 4)
     }
 
-    private func styled(_ text: String) -> Text { Text(Self.parsed(text.withGluedNumbers)).accessibilityLabel(Self.spoken(text)) }
+    private func styled(_ text: String) -> Text { Text(Self.parsed(text.withGluedNumbers)).typesettingLanguage(Umbruchwache.language).accessibilityLabel(Self.spoken(text)) }
 
     nonisolated private static func parsed(_ text: String) -> AttributedString {
         (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
