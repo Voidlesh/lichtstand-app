@@ -25,10 +25,11 @@ struct KalenderEchtprobe: View {
 private final class Echtprobe {
     /// Zählt, wie oft wirklich geschrieben wird.
     private final class Counting: PlanCalendarStore {
-        let inner = EventKitDienst()
+        let inner: EventKitDienst
         var writes = 0
         /// Einträge, die angeblich im eigenen Kalender liegen. So kommt eine fremde Kennung bis zum Schreiben.
         var smuggled: [StoredEntry] = []
+        init(_ inner: EventKitDienst) { self.inner = inner }
         var access: CalendarAccess { inner.access }
         func hasCalendar(_ id: String) -> Bool { inner.hasCalendar(id) }
         func createCalendar(_ remember: (String) throws -> Void) throws -> String { try inner.createCalendar(remember) }
@@ -45,22 +46,28 @@ private final class Echtprobe {
     private struct Missing: Error {}
 
     private var lines: [String] = []
-    /// Termine gelten nur, solange es ihren Zugang gibt.
-    private var opened: [EKEventStore] = []
-    private func open() -> EKEventStore { let store = EKEventStore(); opened.append(store); return store }
+    /// Wenige Zugänge für die ganze Probe: Mit einem neuen für jeden Blick sahen die späteren gar keine Kalender mehr.
+    private let reader = EKEventStore(), hand = EKEventStore()
     private let memory = Memory()
     private let today = DayKey.today
 
     private func check(_ what: String, _ isRight: Bool, _ found: @autoclosure () -> String = "") { lines.append(isRight ? "ok \(what)" : "FALSCH \(what) \(found())") }
 
-    /// Wie nach einem Neustart: neuer Zugang, neuer Ablauf, dasselbe Gedächtnis.
-    private func start() -> (PlanCalendar, Counting) { let store = Counting(); return (PlanCalendar(store: store, memory: memory), store) }
+    /// Wie nach einem Neustart: neuer Ablauf, dasselbe Gedächtnis.
+    private func start(_ dienst: EventKitDienst) -> (PlanCalendar, Counting) { let store = Counting(dienst); return (PlanCalendar(store: store, memory: memory), store) }
+    /// Was ein anderer Zugang ändert, meldet iOS etwas später.
+    private func arrive() async throws { try await Task.sleep(for: .seconds(1)) }
 
-    // Gelesen wird immer mit einem eigenen, frischen Zugang, nie mit dem geprüften.
+    // Gelesen wird immer mit einem eigenen Zugang, nie mit dem geprüften, und jedes Mal ohne Zwischenstand.
+    private func look() -> EKEventStore {
+        reader.reset()
+        if reader.calendars(for: .event).isEmpty { lines.append("FALSCH Der lesende Zugang sieht keinen Kalender") }
+        return reader
+    }
 
     /// Alles, was außerhalb des eigenen Kalenders steht, mit jedem Feld.
     private func foreign() -> [String] {
-        let store = open()
+        let store = look()
         // Ohne abonnierte: iOS lädt Feiertage nach, wann es will.
         let calendars = store.calendars(for: .event).filter { $0.type == .local && $0.calendarIdentifier != memory.record?.calendar }
         var found = calendars.map { "Kalender \($0.calendarIdentifier) \($0.title)" }
@@ -73,12 +80,21 @@ private final class Echtprobe {
         }
         return found.sorted()
     }
-    private func own() -> [EKEvent] {
-        let store = open()
-        guard let id = memory.record?.calendar, let calendar = store.calendar(withIdentifier: id) else { return [] }
-        return store.events(matching: store.predicateForEvents(withStart: today.adding(-30).start(), end: today.adding(400).start(), calendars: [calendar]))
+    /// Als Werte, denn mit dem nächsten `reset()` verfallen die Termine selbst.
+    private struct Found {
+        let id: String, title: String, unit: UUID?, first: DayKey, last: DayKey, isAllDay: Bool, isPlain: Bool, isBusy: Bool
+        init(_ event: EKEvent) {
+            id = event.eventIdentifier ?? "-"; title = event.title ?? "-"; unit = PlanEntry.unit(link: event.url?.absoluteString, note: event.notes)
+            first = DayKey(event.startDate); last = DayKey(lastOf: event.startDate, event.endDate)
+            isAllDay = event.isAllDay; isPlain = !event.hasAlarms && !event.hasRecurrenceRules
+            isBusy = event.calendar?.supportedEventAvailabilities.contains(.free) == true && event.availability != .free
+        }
     }
-    private func unit(_ event: EKEvent) -> UUID? { PlanEntry.unit(link: event.url?.absoluteString, note: event.notes) }
+    private func own() -> [Found] {
+        let store = look()
+        guard let id = memory.record?.calendar, let calendar = store.calendar(withIdentifier: id) else { return [] }
+        return store.events(matching: store.predicateForEvents(withStart: today.adding(-30).start(), end: today.adding(400).start(), calendars: [calendar])).map { Found($0) }
+    }
 
     /// Jede Einheit genau einmal, ganztägig am richtigen Tag, ohne Erinnerung und ohne „beschäftigt“.
     private func compare(_ what: String, _ plan: TrainingPlan) {
@@ -89,18 +105,18 @@ private final class Echtprobe {
                 if day >= today { wanted.append("\(unit.id) \(day) bis \(day) ganztägig \(unit.title), \(unit.targetMinutes) Minuten") }
             }
         }
-        let events = own().filter { unit($0) != nil }
-        let found = events.map { event in "\(unit(event)?.uuidString ?? "-") \(DayKey(event.startDate)) bis \(DayKey(lastOf: event.startDate, event.endDate)) \(event.isAllDay ? "ganztägig" : "mit Uhrzeit") \(event.title ?? "-")" }
+        let events = own().filter { $0.unit != nil }
+        let found = events.map { event in "\(event.unit?.uuidString ?? "-") \(event.first) bis \(event.last) \(event.isAllDay ? "ganztägig" : "mit Uhrzeit") \(event.title)" }
         let extra = Set(found).symmetricDifference(wanted).sorted()
         check("\(what): \(wanted.count) Einträge", found.count == wanted.count && extra.isEmpty, "\(found.count) gefunden, anders: \(extra.prefix(6))")
-        check("\(what): keine Erinnerung", events.allSatisfy { !$0.hasAlarms && !$0.hasRecurrenceRules })
-        let isBusy = events.filter { $0.calendar?.supportedEventAvailabilities.contains(.free) == true && $0.availability != .free }
+        check("\(what): keine Erinnerung", events.allSatisfy { $0.isPlain })
+        let isBusy = events.filter { $0.isBusy }
         check("\(what): Tag bleibt frei", isBusy.isEmpty, "\(isBusy.count)")
     }
 
     /// Ein Kalender, der auch „Lichtstand“ heißt, mit einem Termin, der sogar das Zeichen der App trägt.
     private func addNamesake() throws -> String {
-        let store = open()
+        let store = hand
         guard let source = store.sources.first(where: { $0.sourceType == .local }) ?? store.defaultCalendarForNewEvents?.source else { throw Missing() }
         let calendar = EKCalendar(for: .event, eventStore: store)
         calendar.title = KalenderZugang.name; calendar.source = source
@@ -160,18 +176,18 @@ private final class Echtprobe {
         var plan = try plan()
 
         // Anlegen und eintragen
-        let (first, firstStore) = start()
+        let (first, firstStore) = start(dienst)
         first.turnOn(try read([plan]))
         check("Eingeschaltet", first.state == .on && first.problem == nil && firstStore.writes == 1, "\(first.state) \(first.problem ?? "") \(firstStore.writes)")
         check("Eigener Kalender ist neu", memory.record?.calendar != nil && memory.record?.calendar != namesake)
         lines.append("Kennungen beim Anlegen: \(memory.ids.count)")
         compare("Eingetragen", plan)
-        let (again, againStore) = start()
+        let restarted = EventKitDienst(), (again, againStore) = start(restarted)
         for _ in 0..<2 { again.sync(try read([plan])) }
         check("Neustart schreibt nichts", againStore.writes == 0 && again.problem == nil, "\(againStore.writes) \(again.problem ?? "")")
 
         // Ändern: umbenennen, verschieben, streichen, dazunehmen
-        let ids = Dictionary(own().compactMap { event in unit(event).map { ($0, event.eventIdentifier ?? "") } }, uniquingKeysWith: { a, _ in a })
+        let ids = Dictionary(own().compactMap { event in event.unit.map { ($0, event.id) } }, uniquingKeysWith: { a, _ in a })
         let filled = plan.weeks.indices.filter { !plan.weeks[$0].isEmpty }
         guard let last = filled.last, let some = filled.dropFirst().first else { throw Missing() }
         plan.weeks[some][0].title = "Umbenannt"
@@ -181,20 +197,21 @@ private final class Echtprobe {
         again.sync(try read([plan]))
         compare("Geändert", plan)
         let changed = own()
-        check("Geändertes behält seinen Eintrag", changed.allSatisfy { event in unit(event).flatMap { ids[$0] }.map { $0 == event.eventIdentifier } ?? true } && !changed.contains { unit($0) == removed.id })
+        check("Geändertes behält seinen Eintrag", changed.allSatisfy { event in event.unit.flatMap { ids[$0] }.map { $0 == event.id } ?? true } && !changed.contains { $0.unit == removed.id })
         check("Einmal geschrieben", againStore.writes == 1, "\(againStore.writes)")
         again.sync(try read([plan]))
         check("Danach ist Ruhe", againStore.writes == 1 && again.problem == nil, "\(againStore.writes) \(again.problem ?? "")")
 
         // Eigener Eintrag des Nutzers im Kalender der App
-        let hand = open()
+        try await arrive()
         guard let id = memory.record?.calendar, let calendar = hand.calendar(withIdentifier: id) else { throw Missing() }
         let shoes = EKEvent(eventStore: hand)
         shoes.calendar = calendar; shoes.title = "Laufschuhe abholen"; shoes.startDate = today.adding(4).start().addingTimeInterval(36_000); shoes.endDate = shoes.startDate.addingTimeInterval(1800)
         try hand.save(shoes, span: .thisEvent, commit: true)
-        let (third, thirdStore) = start()
+        try await arrive()
+        let (third, thirdStore) = start(restarted)
         third.sync(try read([plan]))
-        check("Eintrag des Nutzers bleibt", thirdStore.writes == 0 && own().contains { $0.title == "Laufschuhe abholen" && unit($0) == nil })
+        check("Eintrag des Nutzers bleibt", thirdStore.writes == 0 && own().contains { $0.title == "Laufschuhe abholen" && $0.unit == nil })
         check("Rückfrage zählt richtig", third.contents == CalendarContents(planned: own().count - 1, others: 1), "\(String(describing: third.contents))")
 
         // Lesen für den Assistenten
@@ -204,23 +221,25 @@ private final class Echtprobe {
 
         // Scheitert das Sichern, bleibt nichts Halbes zurück, und derselbe Zugang schreibt danach richtig.
         plan.weeks[some][0].title = "Zweiter Name"; plan.weeks[last + 1].append(PlannedWorkout(weekday: 5, title: "Noch dazu", kind: .running, targetMinutes: 20))
-        let steady = own().map { "\($0.eventIdentifier ?? "-") \($0.title ?? "-")" }.sorted()
+        let steady = own().map { "\($0.id) \($0.title)" }.sorted()
         thirdStore.inner.failsToCommit = true
         third.sync(try read([plan]))
-        check("Fehler beim Sichern ändert nichts", third.problem != nil && own().map { "\($0.eventIdentifier ?? "-") \($0.title ?? "-")" }.sorted() == steady, third.problem ?? "kein Hinweis")
+        check("Fehler beim Sichern ändert nichts", third.problem != nil && own().map { "\($0.id) \($0.title)" }.sorted() == steady, third.problem ?? "kein Hinweis")
         thirdStore.inner.failsToCommit = false
         third.sync(try read([plan]))
         check("Danach ohne Hinweis", third.problem == nil, third.problem ?? "")
         compare("Nach dem Fehler", plan)
 
         // Vom Nutzer in einen fremden Kalender verschoben: Dort rührt die App den Eintrag nicht mehr an, selbst wenn sie seine Kennung bekommt.
-        let mover = open(), moving = own().first { unit($0) == plan.weeks[some][0].id }
-        guard let moving, let event = mover.event(withIdentifier: moving.eventIdentifier), let target = mover.calendar(withIdentifier: namesake) else { throw Missing() }
+        try await arrive()
+        let moving = own().first { $0.unit == plan.weeks[some][0].id }
+        guard let moving, let event = hand.event(withIdentifier: moving.id), let target = hand.calendar(withIdentifier: namesake) else { throw Missing() }
         event.calendar = target
-        try mover.save(event, span: .futureEvents, commit: true)
+        try hand.save(event, span: .futureEvents, commit: true)
+        try await arrive()
         let moved = foreign(), foreignID = event.eventIdentifier ?? ""
-        check("Verschoben", moved.contains { $0.contains("Zweiter Name") } && !own().contains { unit($0) == plan.weeks[some][0].id })
-        let (guarded, guardedStore) = start()
+        check("Verschoben", moved.contains { $0.contains("Zweiter Name") } && !own().contains { $0.unit == plan.weeks[some][0].id })
+        let (guarded, guardedStore) = start(restarted)
         guardedStore.smuggled = [StoredEntry(id: foreignID, unit: plan.weeks[some][0].id, day: today, title: "anders", isPlain: true)]
         guarded.sync(try read([plan]))
         check("Fremde Kennung wird nicht geändert", guardedStore.writes == 1 && foreign() == moved, "\(guardedStore.writes) \(Set(foreign()).symmetricDifference(moved))")
@@ -232,15 +251,15 @@ private final class Echtprobe {
 
         // Abschalten löscht nur den eigenen
         third.turnOff(deletes: true)
-        check("Eigener Kalender gelöscht", third.state == .off && third.problem == nil && open().calendar(withIdentifier: id) == nil && memory.record?.calendar == nil, "\(third.state) \(third.problem ?? "")")
+        check("Eigener Kalender gelöscht", third.state == .off && third.problem == nil && look().calendar(withIdentifier: id) == nil && memory.record?.calendar == nil, "\(third.state) \(third.problem ?? "")")
         check("Fremdes nach dem Löschen gleich", foreign() == moved, "\(Set(foreign()).symmetricDifference(moved))")
 
         // Von Hand gelöscht: Die App merkt es, legt nichts von selbst an und rührt nichts an.
-        let (fourth, fourthStore) = start()
+        let (fourth, fourthStore) = start(dienst)
         fourth.turnOn(try read([plan]))
-        let other = open()
-        guard let second = memory.record?.calendar, let gone = other.calendar(withIdentifier: second) else { throw Missing() }
-        try other.removeCalendar(gone, commit: true)
+        try await arrive()
+        guard let second = memory.record?.calendar, let gone = hand.calendar(withIdentifier: second) else { throw Missing() }
+        try hand.removeCalendar(gone, commit: true)
         for _ in 0..<20 { fourth.sync(try read([plan])); if fourth.state == .missing { break }; try await Task.sleep(for: .milliseconds(500)) }
         check("Von Hand gelöscht", fourth.state == .missing && fourthStore.writes == 1 && memory.record?.calendar == second, "\(fourth.state) \(fourthStore.writes)")
         fourth.turnOff(deletes: true)
