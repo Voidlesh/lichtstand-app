@@ -4,7 +4,7 @@ import Testing
 @testable import LichtstandKit
 
 /// Unser Server im Kleinen: Kopie, Nummern der Freigaben, Verbindungen und ein laufendes Verbinden.
-private final class CopyServer: ServerTransport, TokenStore, @unchecked Sendable {
+final class CopyServer: ServerTransport, TokenStore, @unchecked Sendable {
     typealias Kind = ServerCall.Kind
     private let lock = NSLock()
     private var token: ServerToken?
@@ -16,6 +16,8 @@ private final class CopyServer: ServerTransport, TokenStore, @unchecked Sendable
     /// So oft wirkt eine Anfrage dieser Art, und nur ihre Antwort geht verloren.
     var lostReplies: [Kind: Int] = [:]
     var pairing: JSONValue = ["state": "open"], number = 42
+    /// Was verbundene KIs abgegeben haben, der gemeldete Zustand dazu und jede Meldung.
+    var changes: [[String: JSONValue]] = [], states: [String: String] = [:], reports: [(id: String, state: String, reason: String?)] = []
     /// Was in einem früheren Konto liegt. Mit einem neuen Code kommt niemand mehr heran.
     var left: [(areas: [String: JSONValue], connections: [[String: JSONValue]])] = [], isRefreshRefused = false, isLocked = false
     /// Läuft vor jeder Antwort dieser Art.
@@ -59,7 +61,7 @@ private final class CopyServer: ServerTransport, TokenStore, @unchecked Sendable
         switch call.kind {
         case .account:
             let sharing = Dictionary(uniqueKeysWithValues: ShareArea.allCases.map { ($0.rawValue, JSONValue.number(Double(numbers[$0.rawValue] ?? 1))) })
-            return (200, ["features": ["ai": true, "sync": .bool(hasSync), "mcp_read": true], "models": [], "quota": ["used": 0, "resets_at": "2026-06-21T22:00:00Z"], "photos_left": 1, "sharing": .object(sharing)])
+            return (200, ["features": ["ai": true, "sync": .bool(hasSync), "mcp_read": true, "mcp_write": true], "models": [], "quota": ["used": 0, "resets_at": "2026-06-21T22:00:00Z"], "photos_left": 1, "sharing": .object(sharing)])
         case .putArea:
             guard let area = ShareArea(rawValue: last), let data = call.content?["data"], AreaExport.isValid(data, for: area) else { return refuse(400, "invalid_request") }
             guard call.content?["sharing"]?.int == numbers[last] ?? 1 else { return refuse(409, "sharing_stopped") }
@@ -67,14 +69,24 @@ private final class CopyServer: ServerTransport, TokenStore, @unchecked Sendable
             return (204, nil)
         case .deleteArea: 
             areas[last] = nil; numbers[last, default: 1] += 1
-            for i in connections.indices { connections[i]["areas"] = .array((connections[i]["areas"]?.items ?? []).filter { $0.text != last }) }
+            for i in connections.indices { for key in ["areas", "write_areas"] { connections[i][key] = .array((connections[i][key]?.items ?? []).filter { $0.text != last }) } }
             return (204, nil)
         case .deleteCopy: areas = [:]; connections = []; for area in ShareArea.allCases { numbers[area.rawValue, default: 1] += 1 }; return (204, nil)
         case .connections: return (200, ["connections": .array(connections.map { .object($0) })])
         case .deleteConnection: connections.removeAll { $0["id"]?.text == last }; return (204, nil)
         case .changeConnection:
             guard let i = connections.firstIndex(where: { $0["id"]?.text == last }) else { return refuse(404, "not_found") }
-            connections[i]["areas"] = call.content?["areas"]; return (204, nil)
+            connections[i]["areas"] = call.content?["areas"]; connections[i]["write_areas"] = call.content?["write_areas"]; return (204, nil)
+        case .changes:
+            let writers = Set(connections.filter { $0["write_areas"]?.items?.isEmpty == false }.compactMap { $0["id"]?.text })
+            return (200, ["changes": .array(changes.filter { states[$0["id"]?.text ?? ""] == nil && writers.contains($0["connection_id"]?.text ?? "") }.prefix(50).map { .object($0) })])
+        // Wie der echte Server: Was abgeschlossen ist, bleibt es. Dieselbe Meldung noch einmal ist in Ordnung.
+        case .reportChange:
+            guard changes.contains(where: { $0["id"]?.text == last }), let state = call.content?["state"]?.text else { return refuse(404, "not_found") }
+            reports.append((last, state, call.content?["reason"]?.text))
+            if states[last] == state { return (204, nil) }
+            guard [nil, "needs_confirmation"].contains(states[last]) || (state == "undone" && states[last] == "applied") else { return refuse(409, "change_closed") }
+            states[last] = state; return (204, nil)
         case .revokeClient: revoked.append(String(call.path.split(separator: "=").last ?? "")); return (204, nil)
         case .newPairing: pairing = ["state": "open"]; return (200, ["code": "ABCD-EFGH", "expires_at": "2026-06-17T17:10:00Z"])
         case .pairing: return (200, pairing)
@@ -109,10 +121,22 @@ private func connection(_ number: Int, _ areas: JSONValue? = ["sleep"]) -> [Stri
 }
 private let claimed: JSONValue = ["state": "claimed", "label": "Claude", "client_name": "Clau\u{202E}de\n", "address": "https://claude.ai/api/mcp/auth_callback"]
 
+extension CopyServer {
+    /// Eine Verbindung, die ändern darf.
+    static func writer(_ number: Int = 1, _ areas: JSONValue = ["training", "nutrition", "journal"]) -> [String: JSONValue] {
+        var new = connection(number, areas); new["write_areas"] = areas; return new
+    }
+    static func id(_ number: Int) -> UUID { UUID(uuidString: "00000000-0000-4000-8000-00000000000\(number)")! }
+}
+
 /// Ein iPhone mit Werten, Uhr und Speicher.
-@MainActor private final class Phone {
+@MainActor final class Phone {
     let server = CopyServer()
     var world = World.shared, isDemo = false, canRead = true, waits: [Duration] = []
+    /// Eigene Daten und Änderungen von außen.
+    let app = FakeApp()
+    private(set) var inbox: ChangeInbox!
+    var arrivals: [ChangeInbox.Arrivals] = []
     /// Beide Ablagen als Datei, wie sie ein Neustart fände. `nil`: nicht da.
     var saved: Data?, order: Data?, failsToSaveOrder = false, accountDeletions = 0, hasAssistant = false
     private(set) var engine: SyncEngine!
@@ -126,7 +150,7 @@ private let claimed: JSONValue = ["state": "claimed", "label": "Claude", "client
     private func write(_ removals: Removals) throws { if failsToSaveOrder { throw CocoaError(.fileWriteNoPermission) }; order = try JSONEncoder().encode(removals) }
 
     private func start(_ state: SyncState) {
-        let clock = Clock()
+        let clock = TestClock()
         self.clock = clock
         session = ServerSession(transport: server, store: server, isAllowed: { [weak self] in await self?.hasAssistant ?? false }, mayCopy: { [weak self] call in await self?.engine.allows(call) ?? false })
         engine = SyncEngine(session: session, state: state, host: SyncHost(
@@ -136,16 +160,19 @@ private let claimed: JSONValue = ["state": "claimed", "label": "Claude", "client
                 await self?.note(time)
                 // Die Pause vor einem neuen Durchgang läuft im Test nie ab, die kurzen zwischen drei Versuchen sofort.
                 if time > .seconds(9) { try await Task.sleep(for: .seconds(3600)) }
-            }))
+            }, takeChanges: { [weak self] in await self?.inbox.run() }, rightsShrank: { [weak self] in Task { await self?.inbox.sweep() } }))
+        inbox = ChangeInbox(engine: engine, runner: app.actions, host: app) { [weak self] in self?.arrivals.append($0) }
+        app.rights = { [weak self] in self?.engine.rights(of: $0) }
+        app.askServer = { [weak self] _ in await self?.inbox.clearance() }
     }
-    private(set) var clock = Clock()
+    private(set) var clock = TestClock()
     private func note(_ time: Duration) { waits.append(time) }
     func share(_ areas: [ShareArea]) async { engine.agree(); try? await engine.setUp(areas); await engine.run() }
     /// Neuer Einladungscode für den Assistenten, wie in `ServerZugang`.
     func signUp() async throws { hasAssistant = true; try await session.signUp(InviteCode("ABCDEFGH23")!); try await engine.startOver(); await engine.run() }
     func offline(_ kind: ServerCall.Kind, _ times: Int = 3) { server.refusals[kind] = Array(repeating: (0, ""), count: times) }
 }
-private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
+final class TestClock: @unchecked Sendable { var now = at(lastDay, 19) }
 
 @MainActor @Suite struct AbgleichTests {
     // MARK: Übertragen
@@ -423,7 +450,7 @@ private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
         await phone.engine.run()
         #expect(!phone.engine.isUnchecked && phone.engine.hasSomething && phone.engine.state.connections?.first?.areas == [.sleep, .journal] && phone.server.count(.putArea) == 0)
         // Die gefundene Verbindung lässt sich ändern, ohne etwas freizugeben.
-        try await phone.engine.change(try #require(phone.engine.state.connections?.first), to: [.sleep, .journal])
+        try await phone.engine.change(try #require(phone.engine.state.connections?.first), to: [.sleep, .journal], writing: [])
         // Was die Einrichtung nicht nennt, verschwindet auch aus der alten Kopie.
         await phone.share([.sleep])
         #expect(Set(phone.server.areas.keys) == ["sleep"] && phone.server.areas["sleep"] != [:] && phone.engine.state.connections?.first?.areas == [.sleep])
@@ -540,9 +567,9 @@ private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
         let first = try #require(phone.engine.state.connections?.first)
         #expect(first.who.title == "Claude" && first.who.host == "claude.ai" && first.areas == [.sleep, .load] && first.lastUsed == nil)
         phone.server.refusals[.changeConnection] = [(0, "")]
-        await #expect(throws: ServerProblem(.offline)) { try await phone.engine.change(first, to: [.sleep]) }
+        await #expect(throws: ServerProblem(.offline)) { try await phone.engine.change(first, to: [.sleep], writing: []) }
         #expect(phone.engine.state.connections?.first?.areas == [.sleep, .load], "Was der Server nicht bestätigt hat, zeigt die Seite nicht")
-        try await phone.engine.change(first, to: [.sleep])
+        try await phone.engine.change(first, to: [.sleep], writing: [])
         #expect(phone.engine.state.connections?.first?.areas == [.sleep])
         phone.server.refusals[.deleteConnection] = Array(repeating: (0, ""), count: 3)
         phone.engine.disconnect(first); await phone.engine.run()

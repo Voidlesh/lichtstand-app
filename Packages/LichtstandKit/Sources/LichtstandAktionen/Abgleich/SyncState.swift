@@ -125,7 +125,7 @@ public struct AIConnection: Codable, Sendable, Equatable, Identifiable {
     /// Wo sie jetzt ändern darf.
     public var mayChange: [ShareArea] { writeAreas.filter { !withdrawn.contains($0) } }
     /// Ein Recht ist hier schon weg, und der Server weiß es noch nicht.
-    public var isWaitingForServer: Bool { !withdrawn.isEmpty }
+    public var isWaitingForServer: Bool { withdrawn.contains(where: writeAreas.contains) }
 
     init?(_ value: JSONValue) {
         guard let id = value["id"]?.text?.lowercased(), UUID(uuidString: id) != nil, let client = value["client_id"]?.text, UUID(uuidString: client) != nil,

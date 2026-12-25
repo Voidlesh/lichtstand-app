@@ -108,7 +108,7 @@ final class FakeApp: ActionHost, ChatHost {
     var duringSave: ((FakeApp) -> Void)?
     var failsToSave = false, failsToRemove = false
     /// Stand auf der Platte, wie ihn ein Neustart fände.
-    var disk: UserCollections?
+    var disk: UserCollections?, saves: [UserCollections] = []
     /// Berichte wie in der App: Messwerte und Getränke, gerechnet erst, wenn `gate` offen ist.
     let gate: Gate
     var shown: [DayKey: DayRecord] = [:], calculations = 0
@@ -140,7 +140,7 @@ final class FakeApp: ActionHost, ChatHost {
         let work = duringSave
         duringSave = nil
         work?(self)
-        disk = world.own
+        disk = world.own; saves.append(world.own)
     }
     func report(_ problem: String) { notices.append(problem) }
     func enter(_ drink: LocalValue) async { drinks[drink.id] = drink }
@@ -149,6 +149,11 @@ final class FakeApp: ActionHost, ChatHost {
         drinks[drink.id] = nil
     }
     func recalculate() { recalculation.request() }
+    /// Was verbundene KIs ändern dürfen, und was der Server vor dem Übernehmen sagt.
+    var rights: (UUID) -> ConnectionRights? = { _ in nil }, askServer: (ChangeRecord) async -> String? = { _ in nil }, outsideChanges = 0
+    func rights(of connection: UUID) -> ConnectionRights? { rights(connection) }
+    func clearance(for record: ChangeRecord) async -> String? { await askServer(record) }
+    func outsideChanged() { outsideChanges += 1 }
     /// Was der Assistent für heute an Wasser liest.
     func water(_ settled: Settled) -> Double {
         let output = World(own: world.own, records: shown).output

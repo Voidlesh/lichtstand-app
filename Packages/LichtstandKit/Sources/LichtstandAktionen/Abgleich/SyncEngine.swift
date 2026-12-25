@@ -66,6 +66,7 @@ public final class SyncEngine {
     /// Zählt getrennte Verbindungen und gelöschte Bereiche.
     @ObservationIgnored private var cuts = 0
     @ObservationIgnored private var listsWanted = 0
+    @ObservationIgnored private var telling: Task<Void, any Error>?
     @ObservationIgnored private var listing: Task<Void, Never>?
     @ObservationIgnored private var current: Task<Void, Never>?
     @ObservationIgnored private var pause: Task<Void, Never>?
@@ -312,7 +313,20 @@ public final class SyncEngine {
             edit(connection.id) { $0.withdrawn = ShareArea.changeable.filter(Set($0.withdrawn + lost).contains) }
             host.rightsShrank()
         }
-        try await tell(connection, areas, writing)
+        try await tell(connection) { _ in (areas, writing) }
+    }
+
+    /// Nacheinander, damit beim Server zuletzt ankommt, was zuletzt gewählt wurde. `rights` rechnet mit dem Stand, wenn sie an der Reihe ist.
+    private func tell(_ connection: AIConnection, _ rights: @escaping @MainActor (AIConnection) -> (areas: [ShareArea], writing: [ShareArea])) async throws {
+        let before = telling
+        let task = Task {
+            _ = await before?.result
+            guard let now = state.connections?.first(where: { $0.id == connection.id }) else { throw ServerProblem(.notFound) }
+            let (areas, writing) = rights(now)
+            try await tell(now, areas, writing)
+        }
+        telling = task
+        try await task.value
     }
 
     private func tell(_ connection: AIConnection, _ areas: [ShareArea], _ writing: [ShareArea]) async throws {
@@ -325,13 +339,16 @@ public final class SyncEngine {
         guard started == round else { return }
         // Eine Liste, die gerade unterwegs ist, nennt noch die alten Rechte.
         cuts += 1
-        edit(connection.id) { $0.areas = areas; $0.writeAreas = writing; $0.withdrawn = $0.withdrawn.filter(writing.contains) }
+        edit(connection.id) { $0.areas = areas; $0.writeAreas = writing; 
+            // Nur was während der Anfrage dazukam, ist noch offen.
+            $0.withdrawn = $0.withdrawn.filter { writing.contains($0) && !connection.withdrawn.contains($0) }
+        }
     }
 
     /// Rechte, die hier schon weg sind, auch auf dem Server beenden. Bis dahin lehnt dieses iPhone ab, was noch kommt.
     private func tellWithdrawn() async throws {
         for connection in state.connections ?? [] where connection.isWaitingForServer && !leaving.contains(connection.id) {
-            do { try await tell(connection, connection.areas, connection.mayChange) } catch let problem as ServerProblem where problem.code == .notFound {}
+            do { try await tell(connection) { ($0.areas, $0.mayChange) } } catch let problem as ServerProblem where problem.code == .notFound {}
         }
     }
 

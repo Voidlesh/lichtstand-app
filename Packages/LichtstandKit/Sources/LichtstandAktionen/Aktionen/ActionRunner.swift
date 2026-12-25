@@ -144,6 +144,7 @@ public final class ActionRunner {
             let now = host.clock      // vorher lesen: `updateChanges` hält die Daten der App fest
             host.updateChanges { $0.tidy(now: now) }
             for record in host.changes where record.state == .running {
+                if !isPermitted(record), await callOff(record) { continue }
                 guard host.editable.recovery(of: record) != .ask else {
                     var waiting = record
                     waiting.state = .waiting; waiting.note = "Lichtstand wurde beim Ausführen beendet, und danach hat sich etwas geändert."
@@ -156,6 +157,22 @@ public final class ActionRunner {
                 _ = await carryOut(record, restoring: nil, isRepeated: true)
             }
         }
+    }
+
+    /// Eine unterbrochene Änderung, deren Verbindung inzwischen getrennt ist. `false`: Ein Teil ist schon geschehen, dann wird sie fertig.
+    private func callOff(_ record: ChangeRecord) async -> Bool {
+        for edit in record.edits {
+            switch edit {
+            // Liegt es schon in Apple Health, muss es dort wieder weg. Sonst stünde es da, ohne dass der Verlauf es kennt.
+            case .drink(let value, isAdded: true): do { try await host.remove(value) } catch { return false }
+            case .drink, .meal: return false
+            default: if !host.editable.isApplied(edit.reversed) { return false }
+            }
+        }
+        var closed = record
+        closed.state = .declined; closed.arguments = nil; closed.edits = []; closed.outside?.reason = ChangeReport.Reason.notAllowed.rawValue
+        put(closed)
+        return true
     }
 
     // MARK: Von außen

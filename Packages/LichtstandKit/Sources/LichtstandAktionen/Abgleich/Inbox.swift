@@ -122,8 +122,9 @@ public enum Inbox {
 
     /// Nur eigene Änderungen derselben Verbindung.
     static func target(of change: IncomingChange, in log: [ChangeRecord]) -> ChangeRecord? {
-        guard let id = change.arguments["change_id"]?.text.flatMap(UUID.init(uuidString:)) else { return nil }
-        return log.first { $0.id == id && $0.source.isSame(as: .connection(id: change.connection, name: "")) }
+        let own = log.filter { $0.source.isSame(as: .connection(id: change.connection, name: "")) }
+        guard let text = change.arguments["change_id"]?.text, let id = try? ShortID.find(text, among: own.map(\.id), what: .change) else { return nil }
+        return own.first { $0.id == id }
     }
 
     /// Fehlen Tag oder Uhrzeit, gilt der Zeitpunkt des Aufrufs: Das iPhone holt ihn vielleicht erst Tage später.
@@ -151,7 +152,7 @@ public enum Inbox {
         let states = outcome.edits.map { edit -> Freshness in
             switch edit {
             case .journal(let day, let tag, let before?, let after):
-                if before.value == after?.value || isOwn({ if case .journal(day, tag, _, _) = $0 { true } else { false } }) { return .fresh }
+                if before.value == after?.value || isOwn({ if case .journal(let d, let t, _, _) = $0 { d == day && t == tag } else { false } }) { return .fresh }
                 guard let base = change.base else { return .unknown }
                 return before.updated > base ? .changed : .fresh
             case .routine(let before?, _):
@@ -190,8 +191,8 @@ struct SeenObjects: Codable, Sendable, Equatable {
     mutating func note(_ marks: [UUID: String], asOf: Date) {
         var next: [String: Entry] = [:]
         for (id, mark) in marks {
-            let key = id.uuidString
-            next[key] = if let old = entries[key] { old.mark == mark ? old : Entry(mark: mark, since: asOf, isReplacement: true) } else { Entry(mark: mark, since: asOf, isReplacement: false) }
+            let key = id.uuidString, old = entries[key]
+            if let old, old.mark == mark { next[key] = old } else { next[key] = Entry(mark: mark, since: asOf, isReplacement: old != nil) }
         }
         entries = next
     }
