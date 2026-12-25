@@ -25,10 +25,8 @@ final class AblaufTests: XCTestCase {
     func testAppleHealthVerbinden() {
         let user = Bediener()
         user.tap("Los geht"); user.tap("Weiter"); user.tap("Zugriff erlauben")
-        Thread.sleep(forTimeInterval: 6)
-        user.photograph("health-dialog", in: self)
         // Der Dialog gehört iOS und folgt der Sprache des Geräts, nicht der App.
-        user.tapFirst(["Turn On All", "Alle aktivieren", "Alles aktivieren"])
+        user.tapFirst(["Turn On All", "Alle aktivieren", "Alles aktivieren"], timeout: Bediener.healthDialog, picture: ("health-dialog", self))
         user.tapFirst(["Allow", "Erlauben"])
         Thread.sleep(forTimeInterval: 3)
         user.photograph("health-danach", in: self)
@@ -178,7 +176,7 @@ final class AblaufTests: XCTestCase {
 
     func testEinstellungenUnterseiten() {
         let user = Bediener("einstellungen")
-        for (row, name) in [("Profil", "profil"), ("Apple Health", "health"), ("Coach", "coach"), ("Wie wird gerechnet", "rechnung"), ("Datenquellen", "quellen")] {
+        for (row, name) in [("Profil", "profil"), ("Apple Health", "health"), ("Assistent", "assistent"), ("Wie wird gerechnet", "rechnung"), ("Datenquellen", "quellen")] {
             user.tap(row)
             Thread.sleep(forTimeInterval: 0.8)
             user.photograph("einstellungen-\(name)", pages: name == "rechnung" ? 6 : 2, in: self)

@@ -16,4 +16,28 @@ struct GespraechsrollenTests {
     @Test func grosseSchrift() { #expect(target(450, 130, 370) == .help) }
     @Test func genauPassend() { #expect(target(240, 40, 160) == .question) }
     @Test func ohneHilfe() { #expect(target(100, 300, nil) == .question) }
+
+    @Test func schwankungIstKeineNeueLage() {
+        #expect(ChatScroll.height(411.6, after: 0) == 412)
+        var height = 412.0
+        for measured in [411.99, 412, 411.4, 412.9, 411.01] { height = ChatScroll.height(measured, after: height); #expect(height == 412, "\(measured)") }
+        #expect(ChatScroll.height(413, after: 412) == 413 && ChatScroll.height(300.4, after: 412) == 300 && ChatScroll.height(0, after: 412) == 0)
+    }
+
+    /// Ändert sich die Lage endlos, endet das Rollen trotzdem. Die nächste Runde beginnt von vorn.
+    @Test func jeRundeHoechstensZehnmal() {
+        var round = ChatScroll.Round()
+        #expect((0..<50).filter { _ in round.roll("a") }.count == ChatScroll.Round.limit && !round.isOpen("a"))
+        #expect(round.isOpen("b") && round.roll("b") && round.count == 1)
+    }
+
+    @Test func nachDerRuheKeinRollen() {
+        var round = ChatScroll.Round()
+        #expect(round.roll("a") && round.isOpen("a"))
+        round.settle("a")
+        #expect(!round.isOpen("a") && !round.roll("a") && round.count == 1)
+        // Rollt der Nutzer, bevor überhaupt entschieden wurde, gilt das für diese Runde genauso.
+        round.settle("b")
+        #expect(!round.roll("b") && round.roll("c"))
+    }
 }

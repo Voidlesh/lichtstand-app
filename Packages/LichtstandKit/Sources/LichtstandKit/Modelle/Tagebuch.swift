@@ -4,9 +4,20 @@ public struct JournalTag: Codable, Sendable, Identifiable, Hashable {
     public enum Input: Codable, Sendable, Hashable { case yesNo, amount(unit: String, step: Double), scale /* 1–5 */ }
     public enum Daypart: String, Codable, Sendable, CaseIterable { case morning, day, evening }
     public var id: String, name: String, symbol: String /* SF Symbol */, input: Input, daypart: Daypart, isPinned: Bool, isActive: Bool, isCustom: Bool
-    public init(id: String, name: String, symbol: String, input: Input = .yesNo, daypart: Daypart = .day, isPinned: Bool = false, isActive: Bool = true, isCustom: Bool = false) {
+    /// Eigener Eintrag, den der Nutzer einzeln für eine KI freigegeben hat.
+    public var isShared: Bool
+    public init(id: String, name: String, symbol: String, input: Input = .yesNo, daypart: Daypart = .day, isPinned: Bool = false, isActive: Bool = true, isCustom: Bool = false, isShared: Bool = false) {
         self.id = id; self.name = name; self.symbol = symbol; self.input = input; self.daypart = daypart
-        self.isPinned = isPinned; self.isActive = isActive; self.isCustom = isCustom
+        self.isPinned = isPinned; self.isActive = isActive; self.isCustom = isCustom; self.isShared = isShared
+    }
+
+    // Ältere Dateien kennen `isShared` nicht: Dann ist nichts freigegeben.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id); name = try c.decode(String.self, forKey: .name); symbol = try c.decode(String.self, forKey: .symbol)
+        input = try c.decode(Input.self, forKey: .input); daypart = try c.decode(Daypart.self, forKey: .daypart)
+        isPinned = try c.decode(Bool.self, forKey: .isPinned); isActive = try c.decode(Bool.self, forKey: .isActive); isCustom = try c.decode(Bool.self, forKey: .isCustom)
+        isShared = try c.decodeIfPresent(Bool.self, forKey: .isShared) ?? false
     }
 }
 

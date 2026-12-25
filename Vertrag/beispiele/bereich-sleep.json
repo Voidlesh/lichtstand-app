@@ -1,0 +1,60 @@
+{
+  "as_of" : "2026-06-17T19:00:00+02:00",
+  "days" : [
+    {
+      "asleep_min" : 430,
+      "awake_min" : 35,
+      "awakenings" : 1,
+      "bedtime" : "23:00",
+      "core_min" : 230,
+      "date" : "2026-06-16",
+      "debt_min" : 155,
+      "deep_min" : 74,
+      "efficiency_pct" : 92,
+      "in_bed_min" : 465,
+      "nap_min" : 0,
+      "need_min" : 505,
+      "rem_min" : 126,
+      "score" : 84,
+      "wake_time" : "06:45"
+    },
+    {
+      "asleep_min" : 485,
+      "awake_min" : 17,
+      "awakenings" : 0,
+      "bedtime" : "22:35",
+      "core_min" : 270,
+      "date" : "2026-06-17",
+      "debt_min" : 123,
+      "deep_min" : 65,
+      "efficiency_pct" : 97,
+      "in_bed_min" : 502,
+      "nap_min" : 0,
+      "need_min" : 510,
+      "rem_min" : 150,
+      "score" : 94,
+      "wake_time" : "06:57"
+    }
+  ],
+  "guide" : "Fehlende Werte wurden nicht gemessen, sie sind nicht 0. Einheiten stehen im Feldnamen. Heute ist noch nicht vollständig. Eine Nacht zählt zu dem Tag, an dem man aufwacht. score 0 bis 100, höher ist besser. need_min ist der persönliche Bedarf, debt_min das gewichtete Defizit der letzten 14 Nächte.",
+  "is_demo" : false,
+  "overview" : {
+    "asleep_min" : 485,
+    "awake_min" : 17,
+    "awakenings" : 0,
+    "bedtime" : "22:35",
+    "core_min" : 270,
+    "date" : "2026-06-17",
+    "debt_min" : 123,
+    "deep_min" : 65,
+    "efficiency_pct" : 97,
+    "in_bed_min" : 502,
+    "nap_min" : 0,
+    "need_min" : 510,
+    "rem_min" : 150,
+    "score" : 94,
+    "wake_time" : "06:57"
+  },
+  "schema" : 1,
+  "today" : "2026-06-17"
+}

@@ -1,0 +1,494 @@
+import Foundation
+import Testing
+@testable import LichtstandAktionen
+@testable import LichtstandKit
+
+/// Was die App verlassen darf: Geschützte Werte stehen in keiner Ausgabe, und jede Ausgabe passt zum Schema.
+@Suite struct FreigabeTests {
+    private let world = World.shared
+
+    /// Alles, was lesende Aktionen und der Export liefern, je Kanal und über alle Zeiträume.
+    private func outputs(_ world: World) -> [String: String] {
+        var result: [String: String] = [:]
+        let context = world.read
+        for spec in ActionCatalog.all where spec.kind == .read {
+            for channel in ActionSpec.Channel.allCases where spec.channels.contains(channel) && spec.id != "get_changes" {
+                let hasPeriod = spec.schema.fields.contains { $0.name == "from" }
+                for days in hasPeriod ? [1, 7, 31, 32, 92] : [0] {
+                    let arguments: JSONValue = hasPeriod ? period(days) : spec.id == "search_exercises" ? ["query": "Kniebeuge"] : [:]
+                    switch ActionReader.run(spec.id, arguments, channel: channel, in: context) {
+                    case .success(let value): result["\(spec.id) \(channel) \(days)"] = value.string
+                    case .failure(let failure): Issue.record("\(spec.id): \(failure)")
+                    }
+                }
+            }
+        }
+        for area in ShareArea.allCases { result["Export \(area)"] = AreaExport.data(area, in: context).string }
+        return result
+    }
+
+    /// Auffällige Werte in allem, was geschützt ist, danach neu gerechnet.
+    private func marked() -> World {
+        var world = world
+        for day in world.records.keys {
+            world.records[day]?.systolic = 7771; world.records[day]?.diastolic = 7772; world.records[day]?.bloodGlucose = 7773
+        }
+        // Ein Tag, an dem nur der Blutdruck gemessen wurde, darf nicht einmal als leerer Tag auftauchen.
+        world.records[lastDay.adding(-118)] = nil
+        world.own.profile.name = "Kanarienname"
+        let marker = LabMarker.own(name: "Kanarienwert", unit: "mg/dl")
+        world.own.labMarkers = [marker]
+        world.own.labResults = [LabResult(markerID: "ldl", day: lastDay, value: 7774, unit: "mg/dl"), LabResult(markerID: marker.id, day: lastDay, value: 7775, unit: "mg/dl")]
+        world.own.cycle = (0..<5).map { CycleEntry(day: lastDay.adding(-$0), mark: .heavy) }
+        for (index, name) in hiddenNames.enumerated() {
+            let id = "custom-" + UUID().uuidString
+            // Auch ausdrücklich freigegeben und mit einem gefundenen Zusammenhang.
+            world.own.tags.append(JournalTag(id: id, name: name, symbol: "drop", isCustom: true, isShared: true))
+            for back in 0..<80 { world.own.journal.append(JournalEntry(day: lastDay.adding(-back), tagID: id, value: Double(back % 2))) }
+        }
+        world.compute()
+        world.output.insights += world.own.tags.suffix(hiddenNames.count).map { insight($0) }
+        return world
+    }
+    private let hiddenNames = ["Periode", "Regelschmerzen", "Ferritin", "Zyklustag", "Blutzucker gemessen", "Meine Tage", "Pille", "PMS", "Verhütung", "Laborwerte", "Blutdruck hoch"]
+
+    private func insight(_ tag: JournalTag) -> JournalInsight {
+        JournalInsight(tagID: tag.id, tagName: tag.name, outcome: .sleep, difference: 7.7, differenceText: "Nach „\(tag.name)“ mehr", daysWith: 40, daysWithout: 40, certainty: 0.99, isHelpful: true)
+    }
+
+    @Test func kanarie() {
+        var clean = world
+        clean.records[lastDay.adding(-118)] = nil
+        clean.compute()
+        let before = outputs(clean), marked = marked(), after = outputs(marked)
+        #expect(before.count > 60 && before.keys.sorted() == after.keys.sorted())
+        // Gleicher Text heißt: kein geschützter Wert kommt vor und keiner hat etwas verschoben.
+        for (name, text) in after {
+            guard let old = before[name], text != old else { continue }
+            let at = max(0, zip(text, old).prefix { $0 == $1 }.count - 60)
+            Issue.record("\(name) ändert sich durch geschützte Werte: „\(old.dropFirst(at).prefix(120))“ wird „\(text.dropFirst(at).prefix(120))“")
+        }
+    }
+
+    /// Was der Coach an ein Sprachmodell gibt, auf dem Gerät oder bei Claude.
+    @Test func kanarieImCoach() {
+        let marked = marked()
+        let values = CoachValues(marked.own, Settled(), records: marked.records, output: marked.output, completed: [], needsHealthAccess: false)
+        #expect(values.days.count > 100 && !values.insights.isEmpty && values.training != nil && values.biologicalAge != nil)
+        let text = String(reflecting: values.days.values.sorted { $0.day < $1.day }.suffix(3)) + String(reflecting: values.insights) + String(reflecting: values.training)
+        for word in (7771...7775).map({ "\($0).0" }) + ["Kanarie", "kanarie"] + hiddenNames { #expect(!text.contains(word), "\(word)") }
+    }
+
+    /// Die Weckzeit, auch auf dem Umweg über Bettzeit, Energieverlauf und Hinweise. Beide Male ist ein Wecker gestellt, nur zu verschiedenen Zeiten.
+    @Test func kanarieWeckzeit() throws {
+        func alarmed(_ hour: Int, _ minute: Int) throws -> World {
+            var world = world
+            world.own.wakeAlarm.hour = hour; world.own.wakeAlarm.minute = minute; world.own.wakeAlarm.weekdays = Array(1...7)
+            world.own.wakeAlarm = world.own.wakeAlarm.armed(at: world.now, calendar: berlin)
+            world.compute()
+            // Sonst hätte der Wecker den Plan nicht erreicht, und die Probe wäre wertlos.
+            let plan = try #require(world.output.days[lastDay]?.sleep?.tonight), ring = Double(hour) + Double(minute) / 60
+            #expect(plan.followsAlarm && abs(plan.wakeTime.timeIntervalSince(at(lastDay.adding(1), ring))) < 1)
+            return world
+        }
+        let early = try alarmed(6, 7), late = try alarmed(7, 53)
+        #expect(early.output.days[lastDay]?.energy?.forecast.map(\.value) != late.output.days[lastDay]?.energy?.forecast.map(\.value))
+
+        let before = outputs(early), after = outputs(late)
+        #expect(before.count > 60 && before.keys.sorted() == after.keys.sorted())
+        for (name, text) in after where text != before[name] { Issue.record("\(name) ändert sich durch die Weckzeit") }
+
+        // Mit Wecker fehlen die Zeiten der kommenden Nacht, ohne ihn sind es die des Berichts.
+        func coming(_ world: World) -> [ShareableSleep.Tonight?] {
+            let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
+            return [world.read.days[lastDay]?.sleep?.tonight, coach.days[lastDay]?.sleep?.tonight]
+        }
+        for plan in coming(early) { #expect(plan != nil && plan?.times == nil) }
+        var off = world
+        off.own.wakeAlarm.isOn = false
+        off.compute()
+        let usual = try #require(off.output.days[lastDay]?.sleep?.tonight)
+        for plan in coming(off) { #expect(plan?.times?.bedtime == usual.bedtime && plan?.times?.wakeTime == usual.wakeTime && plan?.needMinutes == usual.needMinutes) }
+
+        // Auch was noch in keinem Text steht: Kein Feld der Tage, aus denen Aktionen und Assistent lesen, hängt an der Weckzeit.
+        func fields(_ world: World) -> (actions: String, coach: String) {
+            let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
+            return (rendered(world.read.days), rendered(coach.days))
+        }
+        let first = fields(early), second = fields(late)
+        #expect(first.actions.count > 10_000 && first.coach.count > 10_000)
+        // Nur die erste Abweichung: Am ganzen Text scheitert die Ausgabe des Testlaufs.
+        for (name, one, other) in [("Aktionen und Export", first.actions, second.actions), ("Der Assistent", first.coach, second.coach)] {
+            let same = one == other
+            #expect(same, "\(name): Weckzeit in „\(String(other.dropFirst(max(0, zip(one, other).prefix { $0 == $1 }.count - 60)).prefix(120)))“")
+        }
+
+        func questions(_ world: World) -> [String] {
+            (world.output.days[lastDay]?.briefings ?? []).compactMap { CoachQuestion(about: $0, tags: world.own.tags).outgoing?.text }
+        }
+        #expect(!questions(early).isEmpty && questions(early) == questions(late))
+    }
+
+    /// Alle Felder als Text. Wörterbücher sortiert, ihre Reihenfolge ist sonst zufällig.
+    private func rendered(_ value: Any) -> String {
+        let mirror = Mirror(reflecting: value)
+        if mirror.children.isEmpty { return "\(value)" }
+        let parts = mirror.children.map { ($0.label ?? "") + ":" + rendered($0.value) }
+        return "(" + (mirror.displayStyle == .dictionary || mirror.displayStyle == .set ? parts.sorted() : parts).joined(separator: ",") + ")"
+    }
+
+    /// Namen, die keine Wortliste kennt: Ein eigener Eintrag geht nur freigegeben an ein Sprachmodell.
+    @Test func nichtFreigegebeneEinblickeBleibenHier() {
+        var world = world
+        let names = ["Regelbeschwerden", "Insulin", "Lesen"]
+        for name in names { world.own.tags.append(JournalTag(id: "custom-" + UUID().uuidString, name: name, symbol: "book", isCustom: true, isShared: name == "Lesen")) }
+        #expect(!PrivateWords.hide(entryNamed: "Regelbeschwerden") && !PrivateWords.hide(entryNamed: "Insulin"))
+        world.output.insights += world.own.tags.suffix(names.count).map(insight)
+        let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
+        #expect(coach.insights.map(\.tagName).filter(names.contains) == ["Lesen"])
+        #expect(Set(coach.insights.map(\.tagID)) == Set(world.read.journal.readable(in: .assistant).insights.map(\.tagID)))
+    }
+
+    /// Ein Hinweis aus nicht freigegebenen Einträgen: Die Rückfrage dazu geht an kein Sprachmodell, auch später im Verlauf nicht.
+    @Test func rueckfragenZuHinweisenBleibenHier() throws {
+        func tag(_ name: String, isShared: Bool = false) -> JournalTag { JournalTag(id: "custom-" + UUID().uuidString, name: name, symbol: "book", isCustom: true, isShared: isShared) }
+        let symptoms = try ["illness", "pain"].map { id in try #require(DefaultTags.all.first { $0.id == id }) }, alcohol = try #require(DefaultTags.all.first { $0.id == "alcohol" })
+        let cases: [(tag: JournalTag, leaves: Bool)] = [(tag("Zwirbelkur"), false), (tag("Insulin"), false), (tag("Periode", isShared: true), false), (tag("Lesen", isShared: true), true), (alcohol, true)]
+            + symptoms.map { ($0, false) }
+        for (tag, leaves) in cases {
+            var world = world
+            world.own.tags.removeAll { $0.id == tag.id }
+            world.own.tags.append(tag)
+            let nights = world.output.days.compactMap { day, report in report.sleep.map { (day: day, score: $0.score) } }.filter { $0.day > lastDay.adding(-80) }
+            let middle = nights.map(\.score).sorted()[nights.count / 2]
+            world.own.journal = nights.map { JournalEntry(day: $0.day.adding(-1), tagID: tag.id, value: $0.score < middle ? 1 : 0) }
+            world.compute()
+            let briefings = world.output.days.values.flatMap(\.briefings) + world.output.insights.map { Briefing.journal($0, on: lastDay, at: world.now) }
+            #expect(briefings.contains { $0.topic == .journal && $0.text.contains("„\(tag.name)“") }, "\(tag.name) kommt in keinem Hinweis vor")
+            var found = 0
+            for briefing in briefings {
+                let question = CoachQuestion(about: briefing, dated: "Mo., 15.06.", tags: world.own.tags), names = briefing.text.contains("„\(tag.name)“")
+                if names { found += 1 }
+                #expect((question.outgoing != nil) == (leaves || !names) && (CoachRound(question, answer: "Antwort") != nil) == (leaves || !names), "\(briefing.text)")
+                #expect(question.text.contains(briefing.text) && question.outgoing.map { $0.text == question.text } ?? true)
+            }
+            #expect(found > 0)
+            // Freigabe entzogen, umbenannt oder Herkunft unbekannt: Der Satz bleibt ebenfalls hier.
+            let hint = try #require(briefings.last { $0.topic == .journal })
+            var renamed = world.own.tags, unknown = hint
+            renamed[renamed.count - 1].name = "Etwas anderes"; renamed[renamed.count - 1].isShared = false
+            unknown.insight = nil
+            #expect(CoachQuestion(about: hint, tags: renamed).outgoing == nil && CoachQuestion(about: hint, tags: []).outgoing == nil)
+            #expect(CoachQuestion(about: unknown, tags: world.own.tags).outgoing == nil)
+        }
+    }
+
+    /// Ändernde Aktionen, ihre Fehler und die Zeilen im Verlauf hängen nicht an geschützten Werten.
+    @Test func kanarieBeimAendern() throws {
+        let marked = marked(), id = UUID(), today: JSONValue = .string(lastDay.description)
+        let file = Self.folder.appendingPathComponent("beispiele/aufrufe.json")
+        let samples: [JSONValue] = try JSONValue(data: Data(contentsOf: file))["calls"]?.items ?? []
+        var calls: [(String, JSONValue)] = samples.map { ($0["name"]?.text ?? "", $0["input"] ?? [:]) }
+        calls += [
+            ("log_drink", ["kind": "water", "amount": 300]), ("set_journal_entry", ["tag_id": "mood", "date": today, "value": 4]),
+            ("set_journal_entry", ["tag_id": .string(marked.own.tags.last?.id ?? ""), "date": today, "value": 1]),
+            ("log_workout", ["kind": "yoga", "date": today, "time": "08:00", "minutes": 30]), ("undo_change", ["change_id": "00000000"]),
+        ]
+        var done = 0
+        func texts(_ name: String, _ input: JSONValue, _ world: World) -> String {
+            switch ActionEngine.plan(name, input, channel: .mcp, in: world.edit(id)) {
+            case .success(let outcome): done += 1; return outcome.summary + outcome.proposal + outcome.reply.string
+            case .failure(let failure): return failure.reply.string
+            }
+        }
+        for (name, input) in calls where ActionCatalog.find(name)?.kind == .write { #expect(texts(name, input, world) == texts(name, input, marked), "\(name)") }
+        #expect(done >= 6)
+    }
+
+    /// Alkohol und Rauchen stammen aus dem Journal und gehen nur mit ihm hinaus.
+    @Test func koerperOhneJournalNenntKeineGewohnheiten() {
+        var world = world
+        for back in 0..<60 { for id in ["alcohol", "smoking"] { world.own.journal.append(JournalEntry(day: lastDay.adding(-back), tagID: id, value: 2)) } }
+        world.compute()
+        var context = world.read
+        func markers(_ value: JSONValue) -> [String] { (value["markers"]?.items ?? []).compactMap { $0["name"]?.text } }
+        #expect(markers(AreaExport.data(.body, in: context)).filter(["Alkohol", "Rauchen"].contains).count == 2)
+        context.shared.remove(.journal)
+        let left = markers(AreaExport.data(.body, in: context))
+        #expect(!left.isEmpty && !left.contains("Alkohol") && !left.contains("Rauchen"))
+        for channel in ActionSpec.Channel.allCases {
+            guard case .success(let value) = ActionReader.run("get_body_age", [:], channel: channel, in: context) else { Issue.record("keine Antwort"); continue }
+            #expect(markers(value) == left)
+        }
+    }
+
+    @Test func umbenanntBleibtVerborgen() {
+        var world = world
+        world.own.tags.append(JournalTag(id: "custom-aaaaaaaa-0000-4000-8000-000000000000", name: "Lesen", symbol: "book", isCustom: true, isShared: true))
+        world.own.journal.append(JournalEntry(day: lastDay, tagID: "custom-aaaaaaaa-0000-4000-8000-000000000000", value: 1))
+        world.output.insights = world.own.tags.suffix(1).map(insight)
+        #expect(world.get("get_journal", period(3)).string.contains("custom-aaaa") && world.get("get_journal", period(3))["insights"]?.items?.count == 1)
+        // Nach dem Umbenennen gilt der neue Name, auch für schon gerechnete Zusammenhänge und beim Schreiben.
+        world.own.tags[world.own.tags.count - 1].name = "Periode"
+        #expect(!world.get("get_journal", period(3), .mcp).string.contains("custom-aaaa"))
+        let write = ActionEngine.plan("set_journal_entry", ["tag_id": "custom-aaaaaaaa-0000-4000-8000-000000000000", "date": .string(lastDay.description), "value": 1], channel: .assistant, in: world.edit())
+        guard case .notFound(let reason) = write.failure else { Issue.record("Schreiben auf Verborgenes"); return }
+        #expect(!reason.model.contains("Periode") && !reason.user.contains("Periode"))
+        // Auch ein umbenannter mitgelieferter Eintrag.
+        world.own.tags[0].name = "Zyklus"
+        #expect(!world.get("get_journal", period(3), .mcp).string.contains("\"\(world.own.tags[0].id)\""))
+    }
+
+    @Test func nichtFreigegebeneZaehlenNurAlsAnzahl() {
+        var world = world
+        let before = world.get("get_journal", period(7))["not_shared"]?.int ?? -1
+        world.own.tags += [JournalTag(id: "custom-bbbbbbbb-0000-4000-8000-000000000000", name: "Tagebuch geführt", symbol: "book", isCustom: true), JournalTag(id: "custom-cccccccc-0000-4000-8000-000000000000", name: "Eisprung", symbol: "drop", isCustom: true)]
+        world.own.journal.append(JournalEntry(day: lastDay, tagID: "custom-bbbbbbbb-0000-4000-8000-000000000000", value: 1))
+        let after = world.get("get_journal", period(7))
+        #expect(after["not_shared"]?.int == before + 1 && !after.string.contains("custom-") && !after.string.contains("Tagebuch"))
+        #expect(ActionEngine.plan("set_journal_entry", ["tag_id": "custom-bbbbbbbb-0000-4000-8000-000000000000", "date": .string(lastDay.description), "value": 1], channel: .mcp, in: world.edit()).failure != nil)
+    }
+
+    @Test func beschwerdenLiestNurDieEigeneKI() {
+        var world = world
+        for id in ["illness", "pain"] { world.own.journal.append(JournalEntry(day: lastDay, tagID: id, value: 1)) }
+        world.output.insights = world.own.tags.filter { ["illness", "pain"].contains($0.id) }.map(insight)
+        // Jede lesende Aktion des Assistenten, dazu der Text für ein Sprachmodell. Der Export geht nur an die eigene KI.
+        let assistant = outputs(world).filter { $0.key.contains(" assistant ") }
+        #expect(assistant.count > 20)
+        let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
+        for (name, text) in assistant.merging(["Coach": String(reflecting: coach.insights)], uniquingKeysWith: { $1 }) {
+            for word in ["illness", "\"pain\"", "Krank", "Schmerz"] { #expect(!text.contains(word), "\(name): \(word)") }
+        }
+        let own = world.get("get_journal", period(7), .mcp).string
+        #expect(own.contains("illness") && own.contains("\"pain\""))
+    }
+
+    @Test func verborgeneNamen() {
+        for name in hiddenNames + ["REGEL", "regel", "Mens", "Schwangerschaftstest", "Hämoglobin", "HbA1c", "Zwischenblutung"] { #expect(PrivateWords.hide(entryNamed: name), "\(name)") }
+        for name in ["Sauna", "Regelmäßig gegessen", "Tagebuch", "Arbeit", "Schlafzyklus App", "Vitamin D", "Eisen", "Menschen getroffen"] { #expect(!PrivateWords.hide(entryNamed: name), "\(name)") }
+    }
+
+    // MARK: Werte
+
+    @Test func fehlendesFehltUndNullBleibtNull() throws {
+        var world = world
+        world.records[lastDay]?.steps = 0; world.records[lastDay]?.caffeineMg = 0; world.records[lastDay]?.waterMl = nil; world.records[lastDay]?.vo2Max = nil
+        world.own.meals = []
+        world.compute()
+        let load = try #require(world.get("get_load", period(1))["days"]?.items?.first), food = try #require(world.get("get_nutrition", period(1))["days"]?.items?.first)
+        #expect(load["steps"] == 0 && food["caffeine_mg"] == 0 && food["water_ml"] == nil && food["kcal"] == nil && food["meals"] == nil && food["goals"] != nil)
+        #expect(world.get("get_vitals", period(1))["days"]?.items?.first?["vo2max"] == nil)
+        #expect(planWorld().get("get_sleep", period(7))["days"] == [] && planWorld().get("get_body_age") == [:])
+    }
+
+    @Test func wochenmittelNurFuerDenAssistenten() throws {
+        #expect(world.get("get_sleep", period(31))["days"]?.items?.count == 31 && world.get("get_sleep", period(32), .mcp)["days"]?.items?.count == 32)
+        let weeks = try #require(world.get("get_sleep", period(32))["weeks"]?.items), days = try #require(world.get("get_sleep", period(3), .mcp)["days"]?.items)
+        #expect(world.get("get_sleep", period(32))["days"] == nil && weeks.last?["days"]?.int == 3)
+        let mean = days.compactMap { $0["asleep_min"]?.double }.reduce(0, +) / 3
+        #expect(abs((weeks.last?["asleep_min"]?.double ?? 0) - mean) < 0.06)
+    }
+
+    @Test func zahlenGleichenDenBerichten() throws {
+        let day = try #require(world.output.days[lastDay]), sleep = try #require(world.get("get_sleep", period(1))["days"]?.items?.first)
+        #expect(sleep["score"]?.double == day.sleep?.score.rounded() && sleep["need_min"]?.double == day.sleep?.needMinutes.rounded())
+        #expect(sleep["wake_time"]?.text == day.sleep?.wakeTime.clock(berlin))
+        #expect(world.get("get_body_age")["age_years"]?.double == world.output.bioAge.map { $0.chronological.rounded(.down) })
+        #expect(world.get("search_exercises", ["query": "curl"])["exercises"]?.items?.count == 20)
+    }
+
+    // MARK: Export
+
+    @Test func exportPasstZumSchemaUndZurUebersicht() throws {
+        let overview = world.get("get_overview", [:], .mcp)
+        for area in ShareArea.allCases {
+            for world in [world, planWorld()] {
+                let data = AreaExport.data(area, in: world.read)
+                do { try AreaExport.form(area).check(data) } catch { Issue.record("\(area): \(error)") }
+            }
+            let data = AreaExport.data(area, in: world.read), bytes = data.encoded().count
+            #expect(bytes < AreaExport.maximumBytes, "\(area): \(bytes) Byte")
+            #expect(data["overview"] == overview["areas"]?[area.rawValue], "\(area)")
+            #expect(data["is_demo"] == false && data["as_of"] == "2026-06-17T19:00:00+02:00" && data["schema"] == 1)
+        }
+        #expect(AreaExport.data(.sleep, in: world.read)["days"]?.items?.count == 90)
+        #expect(throws: ActionFailure.self) { try AreaExport.form(.sleep).check(AreaExport.data(.sleep, in: world.read).with("bloodPressure", 120)) }
+    }
+
+    @Test func zuGrosserExportVerliertZuerstAlteMahlzeiten() throws {
+        let full = AreaExport.data(.nutrition, in: world.read), bytes = full.encoded().count
+        let cut = AreaExport.fitted(full.fields ?? [:], today: lastDay, limit: bytes - 1)
+        let days = try #require(cut["days"]?.items)
+        #expect(days.count == full["days"]?.items?.count)
+        #expect(days.allSatisfy { ($0["date"]?.text ?? "") >= lastDay.adding(-30).description || $0["meals"] == nil } && days.contains { $0["meals"] != nil })
+        let training = AreaExport.data(.training, in: world.read)
+        #expect(training["strength"] != nil && AreaExport.fitted(training.fields ?? [:], today: lastDay, limit: 10)["strength"] == nil)
+    }
+
+    /// Journal und Pläne verlieren zuerst das Älteste, der laufende Plan bleibt ganz, und der Text sagt es dazu.
+    @Test func zuGrosserExportVerliertDasAeltesteZuerst() throws {
+        let journal = AreaExport.data(.journal, in: world.read), all = try #require(journal["entries"]?.items)
+        let limit = journal.encoded().count * 2 / 3, short = AreaExport.fitted(journal.fields ?? [:], today: lastDay, limit: limit)
+        let left = try #require(short["entries"]?.items)
+        #expect(short.encoded().count <= limit && !left.isEmpty && left == Array(all.suffix(left.count)) && short["tags"] == journal["tags"])
+        #expect(short["guide"]?.text?.contains("Ältere Einträge fehlen") == true && journal["guide"]?.text?.contains("fehlen, weil") == false)
+
+        var world = planWorld()
+        for weeks in 1...4 {
+            var old = world.own.plans[0]
+            old.id = UUID(); old.name = "Alt \(weeks)"; old.start = lastDay.monday.adding(-70 * weeks); old.status = .finished
+            world.own.plans.insert(old, at: 0)
+        }
+        let training = AreaExport.data(.training, in: world.read)
+        func names(_ limit: Int) throws -> [String] {
+            let cut = AreaExport.fitted(training.fields ?? [:], today: lastDay, limit: limit)
+            try AreaExport.form(.training).check(cut)
+            return (cut["plans"]?.items ?? []).compactMap { $0["name"]?.text }
+        }
+        #expect(try names(training.encoded().count - 1).contains("Alt 1") && !names(training.encoded().count - 1).contains("Alt 4"))
+        #expect(try names(10) == ["Laufplan"])
+    }
+
+    /// Was `search_exercises` liefert, lässt sich wieder als Filter benutzen.
+    @Test func gefundeneMuskelnSindWiederEinFilter() throws {
+        let hit = try #require(world.get("search_exercises", ["query": "Kniebeuge"])["exercises"]?.items?.first)
+        let muscle = try #require(hit["muscles"]?.items?.first)
+        #expect(world.get("search_exercises", ["query": "Kniebeuge", "muscle": muscle])["exercises"]?.items?.contains(hit) == true)
+    }
+
+    // MARK: Vertrag
+
+    /// Je Fassung der Fingerabdruck von Katalog und Bereichen. Liegt eine Fassung auf `main`, bleibt ihre Zeile für immer:
+    /// Dann braucht jede Änderung die nächste Nummer und eine neue Zeile. `Scripts/pruefe.sh` vergleicht zusätzlich mit `main`.
+    private static let fingerprints = [1: "f53a6731"]
+    @Test func geaenderterVertragBrauchtEineNeueNummer() {
+        let print = Stable.short(Contract.actions.string + Contract.areas.string)
+        #expect(Self.fingerprints[ActionCatalog.contract] == print,
+                "Katalog oder Bereiche sind anders, neu ist \(print). Lösung: Liegt Fassung \(ActionCatalog.contract) schon auf main, die Nummer erhöhen und eine Zeile ergänzen, sonst die Zeile ersetzen.")
+    }
+
+    /// `Scripts/vertrag.sh` setzt `VERTRAG_SCHREIBEN`, dann entstehen die Dateien neu. Sonst müssen sie zum Code passen.
+    @Test func vertragIstGleichDemCode() throws {
+        for (name, value) in Contract.files {
+            let url = Self.folder.appendingPathComponent(name)
+            if ProcessInfo.processInfo.environment["VERTRAG_SCHREIBEN"] != nil {
+                try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+                try (value.encoded(pretty: true) + Data("\n".utf8)).write(to: url)
+            }
+            let saved = try? JSONValue(data: Data(contentsOf: url))
+            #expect(saved == value, "Vertrag/\(name) ist veraltet. Lösung: Scripts/vertrag.sh ausführen und bei neuem Inhalt die Nummer erhöhen.")
+        }
+    }
+    private static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../Vertrag").standardizedFileURL
+
+    @Test func beispielePassenZumCode() throws {
+        let names = try FileManager.default.contentsOfDirectory(atPath: Self.folder.appendingPathComponent("beispiele").path).sorted()
+        #expect(names.count >= 12)
+        for name in names {
+            let data = try Data(contentsOf: Self.folder.appendingPathComponent("beispiele/\(name)"))
+            if name.hasSuffix(".sse") { try checkStream(String(decoding: data, as: UTF8.self), name); continue }
+            let json = try JSONValue(data: data)
+            if name.hasPrefix("aufrufe") {
+                for call in json["calls"]?.items ?? [] { try checkCall(call["name"], call["input"], isValid: call["valid"]?.flag ?? true, name) }
+                #expect(Set((json["calls"]?.items ?? []).compactMap { $0["name"]?.text }) == Set(ActionCatalog.all.map(\.id)))
+            } else if name.hasPrefix("bereich-") {
+                let area = try #require(ShareArea(rawValue: String(name.dropFirst(8).dropLast(5))))
+                do { try AreaExport.form(area).check(json) } catch { Issue.record("\(name): \(error)") }
+            } else if name.hasPrefix("mahlzeit") {
+                #expect(EstimateCheck.review(try JSONDecoder().decode(MealEstimate.self, from: data), own: []).dropped == 0, "\(name)")
+            } else {
+                #expect(json["messages"]?.items?.isEmpty == false && json["contract"]?.int == ActionCatalog.contract, "\(name)")
+                try checkOpening(json["messages"]?.items?.first, name)
+                try checkResults(json["messages"]?.items ?? [], name)
+                for message in json["messages"]?.items ?? [] { for block in message["content"]?.items ?? [] where block["type"] == "tool_use" { try checkCall(block["name"], block["input"], isValid: true, name) } }
+            }
+        }
+        for area in ShareArea.allCases { #expect(names.contains("bereich-\(area.rawValue).json")) }
+    }
+
+    private func checkCall(_ name: JSONValue?, _ input: JSONValue?, isValid: Bool, _ file: String) throws {
+        let spec = try #require(name?.text.flatMap(ActionCatalog.find), "\(file): unbekannte Aktion"), input = try #require(input)
+        if isValid { do { try spec.schema.check(input) } catch { Issue.record("\(file), \(spec.id): \(error)") } }
+        else { #expect(throws: ActionFailure.self, "\(file), \(spec.id)") { try spec.schema.check(input) } }
+    }
+
+    /// Übersicht als JSON in einem eigenen Block, die Frage zuletzt.
+    private func checkOpening(_ message: JSONValue?, _ file: String) throws {
+        let texts = (message?["content"]?.items ?? []).compactMap { $0["text"]?.text }
+        let values = texts.compactMap { try? JSONValue(data: Data($0.utf8)) }.filter { $0.fields != nil }
+        #expect(texts.count >= 3 && texts.last?.hasSuffix("?") == true && values.count == 1, "\(file)")
+        expect(try #require(values.first, "\(file)"), fits: "get_overview", file)
+    }
+
+    private func checkResults(_ messages: [JSONValue], _ file: String) throws {
+        let blocks = messages.flatMap { $0["content"]?.items ?? [] }
+        for block in blocks where block["type"] == "tool_result" {
+            let call = try #require(blocks.first { $0["type"] == "tool_use" && $0["id"] == block["tool_use_id"] }, "\(file)")
+            expect(try JSONValue(data: Data((block["content"]?.text ?? "").utf8)), fits: call["name"]?.text ?? "", file)
+        }
+    }
+
+    /// Setzt die Stücke eines Stroms zusammen und prüft jeden Aufruf darin.
+    private func checkStream(_ text: String, _ file: String) throws {
+        var calls: [Int: (name: String, json: String)] = [:], types: [String] = []
+        for event in text.components(separatedBy: "\n\n") {
+            guard let line = event.split(separator: "\n").first(where: { $0.hasPrefix("data: ") }) else { continue }
+            let value = try JSONValue(data: Data(line.dropFirst(6).utf8)), index = value["index"]?.int ?? -1
+            types.append(value["type"]?.text ?? "")
+            if value["content_block"]?["type"] == "tool_use" { calls[index] = (value["content_block"]?["name"]?.text ?? "", "") }
+            if let part = value["delta"]?["partial_json"]?.text { calls[index]?.json += part }
+        }
+        #expect(types.first == "message_start", "\(file)")
+        try checkEnd(text, file)
+        guard types.contains("message_stop") else { return }
+        for (_, call) in calls { try checkCall(.string(call.name), JSONValue(data: Data((call.json.isEmpty ? "{}" : call.json).utf8)), isValid: true, file) }
+    }
+
+    /// Jeder nicht abgerissene Strom endet mit `event: lichtstand`, entweder `done` mit Kontingent oder `error` mit Grund.
+    private func checkEnd(_ text: String, _ file: String) throws {
+        let ends = text.components(separatedBy: "\n\n").filter { $0.hasPrefix("event: lichtstand\n") }
+        guard file != "strom-abgerissen.sse" else { #expect(ends.isEmpty, "\(file)"); return }
+        let last = try #require(text.trimmingCharacters(in: .newlines).components(separatedBy: "\n\n").last), end = try #require(ends.first, "\(file)")
+        #expect(ends.count == 1 && end == last, "\(file)")
+        let value = try JSONValue(data: Data(end.dropFirst("event: lichtstand\ndata: ".count).utf8))
+        guard value["type"] == "done" else {
+            #expect(value["type"] == "error" && value["code"]?.text?.isEmpty == false, "\(file)")
+            return
+        }
+        let quota = value["quota"], used = try #require(quota?["used"]?.double, "\(file)"), reset = try #require(quota?["resets_at"]?.text, "\(file)")
+        #expect((0...1).contains(used) && reset.hasSuffix("Z") && ISO8601DateFormatter().date(from: reset) != nil, "\(file)")
+    }
+
+    /// Erzeugt die Beispiele der Bereiche aus erfundenen Werten, nur wenn sie fehlen: Ihre Kennungen sind zufällig.
+    @Test func bereichsbeispiele() throws {
+        guard ProcessInfo.processInfo.environment["VERTRAG_SCHREIBEN"] != nil else { return }
+        let folder = Self.folder.appendingPathComponent("beispiele")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let first = folder.appendingPathComponent("anfrage-erste-frage.json"), next = folder.appendingPathComponent("anfrage-nach-werkzeug.json")
+        if !FileManager.default.fileExists(atPath: first.path) {
+            let question = try #require(CoachQuestion(typed: "Wie habe ich diese Woche geschlafen?").outgoing)
+            let opening: JSONValue = ["role": "user", "content": .array(ChatOpening.blocks(question, in: world.read))]
+            let request: JSONValue = ["kind": "chat", "contract": .number(Double(ActionCatalog.contract)), "model": "standard", "persona": "calm", "messages": [opening]]
+            try (request.encoded(pretty: true) + Data("\n".utf8)).write(to: first)
+            // Dasselbe Gespräch eine Runde später.
+            let old = try JSONValue(data: Data(contentsOf: next)), rest = (old["messages"]?.items ?? []).dropFirst()
+            try (old.with("messages", .array([opening] + rest)).encoded(pretty: true) + Data("\n".utf8)).write(to: next)
+        }
+        for area in ShareArea.allCases {
+            let url = folder.appendingPathComponent("bereich-\(area.rawValue).json")
+            guard !FileManager.default.fileExists(atPath: url.path) else { continue }
+            var data = AreaExport.data(area, in: world.read).with("is_demo", false)
+            // Zwei Tage und je zwei Einträge reichen als Beispiel.
+            for key in ["days", "workouts", "entries"] { if let items = data[key]?.items { data = data.with(key, .array(Array(items.suffix(2)))) } }
+            for key in ["routines", "tags", "insights", "markers"] { if let items = data[key]?.items { data = data.with(key, .array(Array(items.prefix(2)))) } }
+            if let plan = data["plans"]?.items?.first { data = data.with("plans", [plan.with("weeks", .array(Array((plan["weeks"]?.items ?? []).prefix(2))))]) }
+            if let strength = data["strength"] {
+                var short = strength
+                for key in ["exercises", "muscles"] { short = short.with(key, .array(Array((strength[key]?.items ?? []).prefix(2)))) }
+                data = data.with("strength", short)
+            }
+            try (data.encoded(pretty: true) + Data("\n".utf8)).write(to: url)
+        }
+    }
+}

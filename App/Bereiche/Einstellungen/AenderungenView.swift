@@ -1,0 +1,75 @@
+import LichtstandAktionen
+import LichtstandKit
+import LichtstandUI
+import SwiftUI
+
+/// Verlauf von allem, was der Assistent oder eine verbundene KI geändert hat. Wartendes steht oben.
+struct AenderungenView: View {
+    private enum Filter: Hashable {
+        case all, waiting, assistant, ownAI
+        var name: String {
+            switch self { case .all: "Alle"; case .waiting: "Wartet"; case .assistant: "Assistent"; case .ownAI: "Eigene KI" }
+        }
+        func includes(_ record: ChangeRecord) -> Bool {
+            switch self {
+            case .all: true
+            case .waiting: record.state == .waiting
+            case .assistant: !record.source.isOwnAI
+            case .ownAI: record.source.isOwnAI
+            }
+        }
+    }
+
+    @Environment(AppModel.self) private var model
+    @State private var choice = Filter.all
+
+    /// Nur, was gerade etwas zeigt. „Assistent“ trennt erst, sobald es auch eine eigene KI gibt.
+    private func available(_ records: [ChangeRecord]) -> [Filter] {
+        func has(_ filter: Filter) -> Bool { records.contains(where: filter.includes) }
+        var shown = [Filter.all]
+        if has(.waiting) { shown.append(.waiting) }
+        if has(.ownAI) { shown += has(.assistant) ? [.assistant, .ownAI] : [.ownAI] }
+        return shown
+    }
+
+    var body: some View {
+        let records = model.data.changes, filters = available(records), filter = filters.contains(choice) ? choice : .all
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                PageTitle("Änderungen", subtitle: records.isEmpty ? nil : "Rückgängig geht \(ChangeRecord.undoDays) Tage lang").padding(.bottom, Theme.Space.s)
+                if records.isEmpty {
+                    EmptyNote(symbol: "arrow.uturn.backward", title: "Noch nichts geändert", text: "Hier steht alles, was der Assistent einträgt.")
+                } else {
+                    if filters.count > 1 { PillPicker(filters, selection: Binding(get: { filter }, set: { choice = $0 })) { $0.name } }
+                    list(records.filter(filter.includes).sorted { $0.date > $1.date })
+                }
+            }
+            .padding(Theme.Space.l)
+        }
+        .pageBackground(Theme.load, trailing: Theme.sleep)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder private func list(_ records: [ChangeRecord]) -> some View {
+        let waiting = records.filter { $0.state == .waiting }, days = Dictionary(grouping: records.filter { $0.state != .waiting }) { DayKey($0.date) }
+        if !waiting.isEmpty {
+            heading("Wartet auf dich")
+            ForEach(waiting) { PlanVorschlag(record: $0) }
+        }
+        ForEach(days.keys.sorted(by: >), id: \.self) { day in
+            heading(TrainingText.day(day))
+            let rows = days[day] ?? []
+            VStack(spacing: 0) {
+                ForEach(rows) { record in
+                    Aktionszeile(record: record).padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.m)
+                    if record.id != rows.last?.id { Divider().overlay(Theme.line).padding(.leading, 68) }
+                }
+            }
+            .padding(.vertical, Theme.Space.xs).glassCard(padding: 0)
+        }
+    }
+
+    private func heading(_ text: String) -> some View {
+        Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).padding(.top, Theme.Space.m).accessibilityAddTraits(.isHeader)
+    }
+}

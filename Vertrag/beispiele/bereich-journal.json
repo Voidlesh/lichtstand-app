@@ -1,0 +1,74 @@
+{
+  "as_of" : "2026-06-17T19:00:00+02:00",
+  "entries" : [
+    {
+      "date" : "2026-06-17",
+      "tag_id" : "morning-light",
+      "value" : 1
+    },
+    {
+      "date" : "2026-06-17",
+      "tag_id" : "soreness",
+      "value" : 3
+    }
+  ],
+  "guide" : "Fehlende Werte wurden nicht gemessen, sie sind nicht 0. Einheiten stehen im Feldnamen. Heute ist noch nicht vollständig. value: yes_no 1 oder 0, scale 1 bis 5, amount Menge. insights zeigen Unterschiede, keine Ursachen. not_shared zählt eigene, nicht freigegebene Einträge.",
+  "insights" : [
+    {
+      "certainty_pct" : 99,
+      "days_with" : 13,
+      "days_without" : 77,
+      "difference" : -27.6,
+      "outcome" : "deepSleep",
+      "tag_id" : "alcohol"
+    },
+    {
+      "certainty_pct" : 99,
+      "days_with" : 21,
+      "days_without" : 69,
+      "difference" : -18.4,
+      "outcome" : "deepSleep",
+      "tag_id" : "late-caffeine"
+    }
+  ],
+  "is_demo" : false,
+  "not_shared" : 0,
+  "overview" : {
+    "entries" : [
+      {
+        "date" : "2026-06-17",
+        "tag_id" : "creatine",
+        "value" : 1
+      },
+      {
+        "date" : "2026-06-17",
+        "tag_id" : "illness",
+        "value" : 0
+      },
+      {
+        "date" : "2026-06-17",
+        "tag_id" : "morning-light",
+        "value" : 1
+      },
+      {
+        "date" : "2026-06-17",
+        "tag_id" : "soreness",
+        "value" : 3
+      }
+    ]
+  },
+  "schema" : 1,
+  "tags" : [
+    {
+      "id" : "mood",
+      "kind" : "scale",
+      "name" : "Stimmung"
+    },
+    {
+      "id" : "soreness",
+      "kind" : "scale",
+      "name" : "Muskelkater"
+    }
+  ],
+  "today" : "2026-06-17"
+}

@@ -1,0 +1,95 @@
+import Foundation
+import LichtstandKit
+
+// Die einzige Stelle, an der aus den eigenen Daten und den Berichten die Sicht der Aktionen wird.
+// Jede Zeile ist eine bewusste Freigabe. Laborwerte, Zyklus, Blutzucker, Blutdruck, Name und Geburtsdatum werden hier nie gelesen.
+// Die Weckzeit steckt auch in Berichten (Plan für die Nacht, Energie danach). Hier fällt sie heraus.
+
+public extension ReadContext {
+    /// `workouts`: alle Trainings samt der Krafteinheiten, die nur in der App liegen. `completed`: erledigte Einheiten aller Pläne.
+    /// Der Beleg `Settled` heißt: Alles Eingetragene ist eingerechnet.
+    init(_ own: UserCollections, _: Settled, records: [DayKey: DayRecord], output: EngineOutput, workouts: [Workout]? = nil, completed: Set<UUID>,
+         now: Date, calendar: Calendar = .current, isDemo: Bool) {
+        self.init(now: now, calendar: calendar, isDemo: isDemo)
+        for (key, report) in output.days { days[key] = Self.day(key, report, records[key]) }
+        for sample in output.training?.fitnessCurve ?? [] { days[DayKey(sample.date, calendar: calendar)]?.fitness = sample.value }
+        for sample in output.training?.fatigueCurve ?? [] { days[DayKey(sample.date, calendar: calendar)]?.fatigue = sample.value }
+        phase = output.training?.phase.rawValue
+        bodyAge = output.bioAge.map { age in
+            ShareableBodyAge(ageYears: Int(age.chronological), biological: age.biological, confidence: age.confidence, weekChange: age.weekChange,
+                             markers: age.markers, asOf: age.asOf, nextUpdate: age.nextUpdate)
+        }
+        self.workouts = (workouts ?? records.values.flatMap(\.workouts)).map(Self.workout).sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }
+        meals = own.meals.filter { $0.grams.isFinite && $0.nutrients.kcal.isFinite }.sorted { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
+        journal = ShareableJournal(tags: own.tags, entries: own.journal, insights: output.insights)
+        plans = own.plans; routines = own.routines; self.completed = completed
+        customExercises = own.customExercises; sessions = own.sessions.filter { $0.end != nil }; strength = output.strength
+    }
+
+    private static func day(_ key: DayKey, _ report: DayReport, _ record: DayRecord?) -> ShareableDay {
+        var day = ShareableDay(day: key)
+        day.sleep = report.sleep.map { ShareableSleep($0) }; day.recovery = report.recovery; day.load = report.load; day.stress = report.stress; day.energy = report.energy?.withoutAlarm
+        day.vitals = report.vitals
+        day.sleepZone = record?.sleep?.timeZoneID
+        day.steps = record?.steps; day.activeKcal = record?.activeKcal; day.exerciseMinutes = record?.exerciseMinutes
+        day.vo2Max = record?.vo2Max; day.weightKg = record?.weightKg; day.bodyFat = record?.bodyFat
+        day.waterMl = record?.waterMl; day.caffeineMg = record?.caffeineMg
+        day.goal = report.nutrition?.goal; day.waterGoalMl = report.nutrition?.waterGoalMl
+        return day
+    }
+
+    private static func workout(_ workout: Workout) -> ShareableWorkout {
+        ShareableWorkout(id: workout.id, kind: workout.kind, title: workout.title, start: workout.start, minutes: workout.minutes,
+                         energyKcal: workout.energyKcal, distanceMeters: workout.distanceMeters, averageHeartRate: workout.averageHeartRate,
+                         maxHeartRate: workout.maxHeartRate, effort: workout.effort, isManual: workout.isManual)
+    }
+}
+
+public extension CoachValues {
+    /// `completed`: erledigte Einheiten des laufenden Plans. `Settled` wie oben.
+    init(_ own: UserCollections, _: Settled, records: [DayKey: DayRecord], output: EngineOutput, completed: Set<UUID>, needsHealthAccess: Bool) {
+        self.init(isDemo: own.settings.demoMode, needsHealthAccess: needsHealthAccess, age: own.profile.age(), sex: own.profile.sex)
+        for (key, report) in output.days {
+            func vital(_ kind: VitalReport.Kind) -> Double? { report.vitals.first { $0.kind == kind }?.value }
+            days[key] = Day(day: key, sleep: report.sleep.map { ShareableSleep($0) }, recovery: report.recovery, load: report.load, stress: report.stress, energy: report.energy?.withoutAlarm,
+                            vitals: report.vitals, nutrition: report.nutrition, hrv: vital(.hrv) ?? records[key]?.overnightHRV,
+                            restingHeartRate: vital(.restingHeartRate) ?? records[key]?.restingHeartRate)
+        }
+        training = output.training
+        plan = own.plans.first { $0.status == .active }; self.completed = completed
+        insights = ShareableJournal(tags: own.tags, entries: [], insights: output.insights).readable(in: .assistant).insights
+        biologicalAge = output.bioAge.map { ($0.biological, $0.chronological) }
+    }
+}
+
+public extension EditContext {
+    /// `workouts`: Trainings aus Apple Health, die nachgetragenen kommen von selbst dazu.
+    init(_ own: UserCollections, workouts: [Workout] = [], completed: Set<UUID>, changeID: UUID, source: ChangeRecord.Source, now: Date, calendar: Calendar = .current) {
+        self.init(changeID: changeID, source: source, now: now, calendar: calendar)
+        tags = own.tags.filter(ShareableJournal.isShared)
+        let ids = Set(tags.map(\.id))
+        data = own.editable
+        data.journal = own.journal.filter { ids.contains($0.tagID) }
+        self.completed = completed
+        customExercises = own.customExercises
+        ownFoods = own.foods.filter { $0.origin == .own } + own.recipes.compactMap(\.food)
+        changes = own.changes
+        recorded = (workouts + own.manualWorkouts).filter { $0.start <= $0.end }.map { DateInterval(start: $0.start, end: $0.end) }
+    }
+}
+
+private extension ShareableSleep {
+    init(_ report: SleepReport) {
+        let plan = report.tonight
+        self.init(score: report.score, headline: report.headline, parts: report.parts,
+                  asleepMinutes: report.asleepMinutes, inBedMinutes: report.inBedMinutes, needMinutes: report.needMinutes, debtMinutes: report.debtMinutes, napMinutes: report.napMinutes,
+                  efficiency: report.efficiency, awakenings: report.awakenings, stageMinutes: report.stageMinutes, bedtime: report.bedtime, wakeTime: report.wakeTime,
+                  // Folgt der Plan dem Wecker, verrieten beide Uhrzeiten seine Zeit.
+                  tonight: Tonight(needMinutes: plan.needMinutes, times: plan.followsAlarm ? nil : (bedtime: plan.bedtime, wakeTime: plan.wakeTime)))
+    }
+}
+
+private extension EnergyReport {
+    /// Die Schätzung für den Rest des Tages knickt an der Bettzeit ab und verriete sie.
+    var withoutAlarm: EnergyReport { var copy = self; copy.forecast = []; return copy }
+}

@@ -12,6 +12,7 @@ enum Pruefansicht: String, CaseIterable {
     case wecker, weckerStellen
     case labor, laborwert, laborwechsel, blutalter, laborEintrag, laborlang, laborpunkt, laborgeburt
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
+    case aenderungen, aenderungenVoll, assistentAktion
 
     /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch den Demo-Modus einschalten.
     private static let arguments: [String] = {
@@ -34,6 +35,15 @@ enum Pruefansicht: String, CaseIterable {
     /// `-wetter`: Wetter eingeschaltet, mit festen Werten.
     static let hasWeather = arguments.contains("-wetter")
 
+    /// `-ladefehler`: Apple Health liefert nichts, sondern meldet einen Fehler.
+    static let failsLoading = arguments.contains("-ladefehler")
+
+    /// `-rollzaehler`: zählt mit, wie oft das Gespräch neu entscheidet, wohin es rollt.
+    static let countsScrolling = arguments.contains("-rollzaehler")
+
+    /// `-langsam`: Nach dem ersten Laden dauert jedes Rechnen 15 Sekunden länger, jedes Zurücknehmen drei.
+    static let isSlow = arguments.contains("-langsam")
+
     /// `-weckerprobe <zustand>`: ersetzt die Wecker des Systems, siehe `WeckerProbe`.
     static let alarmProbe: String? = {
         guard let i = arguments.firstIndex(of: "-weckerprobe"), arguments.indices.contains(i + 1) else { return nil }
@@ -52,6 +62,7 @@ enum Pruefansicht: String, CaseIterable {
         case .startEnde: StartView(step: .finish)
         case .eintrag: SchnellEintragSheet()
         case .assistent: AssistentView()
+        case .assistentAktion: AssistentView().task(id: model.phase == .ready) { if model.phase == .ready { await CoachGespraech.shared.showEntryWithNote(model) } }
         case .einstellungen: EinstellungenView()
         case .zyklusEintrag: ZyklusEintragBlatt(day: .today)
         case .essen: EssenEintragenView(slot: .lunch, day: .today)
@@ -110,6 +121,8 @@ enum Pruefansicht: String, CaseIterable {
         case .laborwert: LaborWertView("ldl")
         case .laborwechsel: LaborWertView("ferritin")
         case .blutalter: BlutalterView()
+        case .aenderungen: AenderungenView()
+        case .aenderungenVoll: AenderungenBeispiel()
         case .laborlang: LaborWertView("crp")
         case .laborpunkt: LaborWertView("ferritin", preselects: true)
         case .laborgeburt: BlutalterView().task { model.update(\.profile) { $0.birthDate = nil } }

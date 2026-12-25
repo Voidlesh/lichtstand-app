@@ -1,0 +1,66 @@
+{
+  "as_of" : "2026-06-17T19:00:00+02:00",
+  "days" : [
+    {
+      "active_kcal" : 810,
+      "date" : "2026-06-16",
+      "exercise_min" : 78,
+      "fatigue" : 140.2,
+      "fitness" : 117.8,
+      "form" : -22.4,
+      "score" : 67,
+      "steps" : 10398,
+      "target_high" : 80,
+      "target_low" : 60,
+      "zone_min" : [
+        29,
+        23,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "active_kcal" : 480,
+      "date" : "2026-06-17",
+      "exercise_min" : 15,
+      "fatigue" : 121.6,
+      "fitness" : 114.9,
+      "form" : -6.7,
+      "score" : 28,
+      "steps" : 10310,
+      "target_high" : 77,
+      "target_low" : 57,
+      "zone_min" : [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "guide" : "Fehlende Werte wurden nicht gemessen, sie sind nicht 0. Einheiten stehen im Feldnamen. Heute ist noch nicht vollständig. score 0 bis 100 wächst über den Tag, target_low bis target_high ist das Tagesziel. form ist fitness minus fatigue.",
+  "is_demo" : false,
+  "overview" : {
+    "active_kcal" : 480,
+    "date" : "2026-06-17",
+    "exercise_min" : 15,
+    "fatigue" : 121.6,
+    "fitness" : 114.9,
+    "form" : -6.7,
+    "score" : 28,
+    "steps" : 10310,
+    "target_high" : 77,
+    "target_low" : 57,
+    "zone_min" : [
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "schema" : 1,
+  "today" : "2026-06-17"
+}

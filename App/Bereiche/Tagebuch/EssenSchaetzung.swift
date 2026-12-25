@@ -97,7 +97,7 @@ struct EssenSchaetzungView: View {
         switch provider {
         case .rules:
             blocked("text.bubble", "Dafür braucht es ein Sprachmodell",
-                    "Wähle in den Coach-Einstellungen „Auf dem iPhone“ für Beschreibungen oder „Claude“ für Beschreibungen und Fotos.", "Coach einstellen")
+                    "Wähle in den Einstellungen des Assistenten „Auf dem iPhone“ für Beschreibungen oder „Claude“ für Beschreibungen und Fotos.", "Assistent einstellen")
         case .onDevice:
             if let reason = GeraeteCoach.unavailableReason { blocked("iphone.slash", "Modell nicht verfügbar", reason, "Anderen Anbieter wählen") } else { form }
         case .claude:
@@ -165,7 +165,7 @@ struct EssenSchaetzungView: View {
             Label(failure.message, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.text)
             switch failure.remedy {
             case .retry: Button("Erneut versuchen") { start() }.disabled(trimmed.isEmpty && photo == nil).formularZeile()
-            case .settings: Button("Coach einstellen") { showSettings = true }.formularZeile()
+            case .settings: Button("Assistent einstellen") { showSettings = true }.formularZeile()
             case .none: EmptyView()
             }
         }
@@ -176,7 +176,7 @@ struct EssenSchaetzungView: View {
         Section {
             if provider != .claude {
                 Text("Fotos kann nur Claude auswerten.").foregroundStyle(Theme.textSoft)
-                Button("Coach einstellen", systemImage: "slider.horizontal.3") { showSettings = true }.formularZeile()
+                Button("Assistent einstellen", systemImage: "slider.horizontal.3") { showSettings = true }.formularZeile()
             } else {
                 if let photo { preview(photo) }
                 if EssenFotoKamera.isAvailable {

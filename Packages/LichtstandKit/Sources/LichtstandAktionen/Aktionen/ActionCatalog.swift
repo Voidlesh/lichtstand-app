@@ -1,0 +1,184 @@
+import Foundation
+import LichtstandKit
+
+/// Beschreibung einer Aktion, für App, Server und Modell dieselbe.
+public struct ActionSpec: Sendable, Identifiable {
+    public enum Kind: String, Sendable { case read, write }
+    public enum Channel: String, Sendable, CaseIterable { case assistant, mcp }
+    /// `whenReplacing`: Neues legt sie direkt an, Vorhandenes ändert sie nur mit Bestätigung.
+    /// `byChange`: wartet, wenn die ursprüngliche Änderung eine Mahlzeit, einen Plan oder eine vorhandene Routine betrifft.
+    public enum Confirmation: String, Sendable { case none, always, whenReplacing = "when_replacing", byChange = "by_change" }
+    public enum Access: Sendable, Equatable {
+        /// Lesen braucht das Leserecht, Ändern das Schreibrecht für diesen Bereich.
+        case area(ShareArea)
+        /// Nur die Teile freigegebener Bereiche.
+        case anyShared
+        /// Schreibrecht für den Bereich der ursprünglichen Änderung.
+        case originalChange
+        case ownChanges
+        case phoneOnly
+    }
+    public let id: String, title: String
+    /// Für das Modell: wann benutzen, was kommt zurück.
+    public let summary: String
+    public let schema: ActionSchema, access: Access, kind: Kind, channels: Set<Channel>, confirmation: Confirmation
+    /// Form der Antwort, `nil` nur bei `get_changes`.
+    public var result: ActionSchema? { ActionResults.form(id) }
+}
+
+public enum ActionCatalog {
+    /// Fassung des Vertrags mit dem Server. Jede Änderung am Katalog braucht die nächste Nummer.
+    public static let contract = 1
+    public static func find(_ id: String) -> ActionSpec? { all.first { $0.id == id } }
+
+    /// Die Stelle, an der später entschieden wird, was ein Gerät benutzen darf. Heute ist alles frei.
+    static func isAvailable(_ spec: ActionSpec) -> Bool { true }
+
+    static func checked(_ id: String, _ arguments: JSONValue, kind: ActionSpec.Kind, channel: ActionSpec.Channel) throws -> ActionSpec {
+        guard let spec = find(id), spec.kind == kind, spec.channels.contains(channel), isAvailable(spec) else { throw ActionFailure.unknown }
+        try spec.schema.check(arguments)
+        return spec
+    }
+
+    public static let all: [ActionSpec] = reading + writing
+
+    // MARK: Bausteine
+
+    private typealias Field = ActionSchema.Field
+    static let kinds = ActionSchema.choice(WorkoutKind.allCases.map(\.rawValue))
+    static let name = ActionSchema.text(max: 60)
+    private static let id = ActionSchema.id(.object)
+    private static let weekday = ActionSchema.integer(min: 1, max: 7)
+    private static let minutes = ActionSchema.integer(min: 1, max: 600)
+    private static let weekNumber = ActionSchema.integer(min: 1, max: PlanLimits.weeks)
+    private static let period: ActionSchema = .object([
+        Field("from", .date, note: "erster Tag, JJJJ-MM-TT"), Field("to", .date, note: "letzter Tag, JJJJ-MM-TT, höchstens 92 Tage"),
+    ])
+    private static let moment = [
+        Field("date", .date, isRequired: false, note: "JJJJ-MM-TT, ohne Angabe heute, höchstens 30 Tage zurück"),
+        Field("time", .time, isRequired: false, note: "HH:MM in Ortszeit, ohne Angabe jetzt"),
+    ]
+    private static let nothing = ActionSchema.object([])
+    private static let both: Set<ActionSpec.Channel> = [.assistant, .mcp]
+
+    private static func read(_ id: String, _ title: String, _ access: ActionSpec.Access, _ schema: ActionSchema, channels: Set<ActionSpec.Channel> = both, _ summary: String) -> ActionSpec {
+        ActionSpec(id: id, title: title, summary: summary, schema: schema, access: access, kind: .read, channels: channels, confirmation: .none)
+    }
+    private static func write(_ id: String, _ title: String, _ access: ActionSpec.Access, _ confirmation: ActionSpec.Confirmation, _ schema: ActionSchema, _ summary: String) -> ActionSpec {
+        ActionSpec(id: id, title: title, summary: summary, schema: schema, access: access, kind: .write, channels: both, confirmation: confirmation)
+    }
+
+    // MARK: Lesen
+
+    private static let reading: [ActionSpec] = [
+        read("get_overview", "Übersicht von heute", .anyShared, nothing,
+             "Heutige Werte aller freigegebenen Bereiche mit Trainingsplan für heute. Zuerst benutzen, wenn es um den Tag insgesamt geht. Fehlende Werte wurden nicht gemessen."),
+        read("get_sleep", "Schlaf", .area(.sleep), period,
+             "Schlaf je Nacht: Score, Dauer, Bedarf, Defizit, Phasen, Bettzeiten. Eine Nacht zählt zu dem Tag, an dem man aufwacht. Über 31 Tage kommen Wochenmittel."),
+        read("get_recovery", "Erholung", .area(.recovery), period, "Erholung je Tag: Score mit Bestandteilen, Herzfrequenzvariabilität, Ruhepuls."),
+        read("get_load", "Belastung", .area(.load), period, "Belastung je Tag: Score und Ziel, Minuten je Pulszone, Schritte, aktive Kalorien, Fitness und Ermüdung."),
+        read("get_stress", "Stress und Energie", .area(.stress), period, "Stress je Tag: Mittel, höchster Wert, Minuten je Stufe, dazu die Energie beim Aufwachen und zuletzt."),
+        read("get_vitals", "Vitalwerte", .area(.vitals), period, "Atemfrequenz, Sauerstoffsättigung, Temperatur am Handgelenk, VO₂max, Gewicht und Körperfett je Tag, mit persönlichem üblichem Bereich."),
+        read("get_body_age", "Biologisches Alter", .area(.body), nothing, "Geschätztes biologisches Alter mit seinen Einflüssen aus Alltag, Schlaf und Fitness. Eine Schätzung, keine Untersuchung."),
+        read("get_workouts", "Trainings", .area(.training), period, "Trainings im Zeitraum mit Art, Dauer, Puls, Kalorien und Anstrengung."),
+        read("get_strength", "Krafttraining", .area(.training),
+             .object([Field("exercise_id", .id(.exercise), isRequired: false, note: "nur diese Übung, Kennung aus search_exercises")]),
+             "Bestwerte und letzte Sätze je Übung, Sätze und Erholung je Muskel."),
+        read("get_plans", "Trainingspläne", .area(.training), nothing,
+             "Alle Trainingspläne mit Wochen und Einheiten, dazu die Routinen. Vor change_plan immer lesen: Dort stehen id und revision jeder Einheit."),
+        read("search_exercises", "Übungen suchen", .area(.training),
+             .object([
+                Field("query", .text(max: 60), note: "Name, Muskel oder Gerät auf Deutsch oder Englisch"),
+                Field("muscle", .choice(Muscle.allCases.map(\.rawValue)), isRequired: false), Field("equipment", .choice(Equipment.allCases.map(\.rawValue)), isRequired: false),
+             ]),
+             "Findet Übungen aus der Bibliothek, höchstens 20. Routinen dürfen nur Kennungen von hier enthalten."),
+        read("get_nutrition", "Ernährung", .area(.nutrition), period, "Ernährung je Tag: Summen, Ziele, Wasser, Koffein und die Mahlzeiten. Ein Tag ohne Mahlzeiten wurde nicht eingetragen, er heißt nicht gefastet."),
+        read("get_journal", "Journal", .area(.journal), period,
+             "Journal: mögliche Einträge (tags), Antworten im Zeitraum und gefundene Zusammenhänge. not_shared nennt, wie viele eigene Einträge nicht freigegeben sind."),
+        read("get_changes", "Eigene Änderungen", .ownChanges, nothing, channels: [.mcp], "Stand der eigenen Änderungen: wartet auf das iPhone, wartet auf Bestätigung, übernommen, abgelehnt oder zurückgenommen."),
+    ]
+
+    // MARK: Ändern
+
+    static let food: ActionSchema = .object([
+        Field("name", .text(max: 60), note: "kurzer deutscher Name ohne Menge"), Field("grams", .number(min: 1, max: 3000), note: "verzehrte Menge in Gramm"),
+        Field("kcal", .number(min: 0, max: 900), note: "alle Nährwerte je 100 g"), Field("protein", .number(min: 0, max: 100)),
+        Field("carbs", .number(min: 0, max: 100)), Field("fat", .number(min: 0, max: 100)),
+        Field("fiber", .nullable(.number(min: 0, max: 100)), isRequired: false), Field("sugar", .nullable(.number(min: 0, max: 100)), isRequired: false),
+        Field("saturatedFat", .nullable(.number(min: 0, max: 100)), isRequired: false), Field("salt", .nullable(.number(min: 0, max: 100)), isRequired: false),
+    ])
+    private static let block: ActionSchema = .object([
+        Field("exercise_id", .id(.exercise), note: "Kennung aus search_exercises"), Field("sets", .integer(min: 1, max: 10), note: "Arbeitssätze"),
+        Field("reps", .integer(min: 1, max: 100), isRequired: false, note: "Wiederholungen, außer bei Halteübungen"),
+        Field("seconds", .integer(min: 5, max: 3600), isRequired: false, note: "nur bei Halteübungen"),
+        Field("weight_kg", .number(min: 0, max: 500), isRequired: false), Field("rest_seconds", .integer(min: 0, max: 600)),
+    ])
+    private static let planUnit = [
+        Field("weekday", weekday, note: "1 = Montag bis 7 = Sonntag"), Field("title", name), Field("kind", kinds), Field("minutes", minutes),
+        Field("routine_id", id, isRequired: false, note: "Kennung aus get_plans"),
+    ]
+    private static let known = [Field("unit_id", id), Field("revision", .id(.revision), note: "aus get_plans")]
+
+    private static let planEdits: ActionSchema = .oneOf(key: "type", [
+        .init("move", known + [Field("week", weekNumber), Field("weekday", weekday)]),
+        .init("update", known + [
+            Field("title", name, isRequired: false), Field("minutes", minutes, isRequired: false), Field("kind", kinds, isRequired: false),
+            Field("routine_id", .nullable(id), isRequired: false, note: "null entfernt die Routine"),
+        ]),
+        .init("add", [Field("week", weekNumber)] + planUnit),
+        .init("remove", known),
+        .init("rename", [Field("name", name, isRequired: false), Field("goal", .text(max: 200), isRequired: false)]),
+        .init("add_week", []),
+        .init("remove_week", [Field("week", weekNumber)]),
+    ])
+
+    private static let writing: [ActionSpec] = [
+        write("log_drink", "Getränk eintragen", .area(.nutrition), .none,
+              .object([Field("kind", .choice(["water", "caffeine"])), Field("amount", .number(min: 1, max: 3000), note: "Wasser 10 bis 3000 ml, Koffein 1 bis 600 mg")] + moment),
+              "Trägt Wasser in ml oder Koffein in mg ein. Nur benutzen, wenn die Person etwas eintragen möchte."),
+        write("log_meal", "Mahlzeit eintragen", .area(.nutrition), .always,
+              .object([Field("items", .list(food, min: 1, max: EstimateCheck.maximumItems)), Field("slot", .choice(MealSlot.allCases.map(\.rawValue)))] + moment),
+              "Schlägt eine Mahlzeit mit ihren Lebensmitteln vor. Die Person bestätigt sie, vorher ist nichts eingetragen."),
+        write("set_journal_entry", "Journal-Eintrag setzen", .area(.journal), .none,
+              .object([
+                Field("tag_id", .id(.tag), note: "Kennung aus get_journal"), Field("date", .date, note: "JJJJ-MM-TT, höchstens 30 Tage zurück"),
+                Field("value", .nullable(.number(min: 0, max: 10_000)), note: "yes_no: 1 oder 0, scale: 1 bis 5, amount: Menge, null leert den Eintrag"),
+              ]),
+              "Beantwortet einen Journal-Eintrag für einen Tag oder leert ihn."),
+        write("log_workout", "Training nachtragen", .area(.training), .none,
+              .object([
+                Field("kind", kinds), Field("date", .date), Field("time", .time, note: "Beginn, HH:MM"), Field("minutes", minutes),
+                Field("effort", .number(min: 1, max: 10), isRequired: false, note: "gefühlte Anstrengung. Ohne sie zählt das Training nicht zur Belastung"),
+              ]),
+              "Trägt ein Training nach, das keine Uhr aufgezeichnet hat."),
+        write("save_routine", "Routine sichern", .area(.training), .whenReplacing,
+              .object([
+                Field("id", id, isRequired: false, note: "nur zum Ändern einer vorhandenen Routine"), Field("name", name),
+                Field("blocks", .list(block, min: 1, max: 20)),
+              ]),
+              "Legt eine Routine fürs Krafttraining an. Mit id ändert sie eine vorhandene, das bestätigt die Person."),
+        write("create_plan", "Trainingsplan anlegen", .area(.training), .always,
+              .object([
+                Field("name", name), Field("goal", .text(max: 200), isRequired: false), Field("start", .date, note: "ein Montag"),
+                Field("active", .boolean, isRequired: false, note: "true startet den Plan gleich, der laufende pausiert dann. Sonst bleibt er ein Entwurf"),
+                Field("weeks", .list(.object([
+                    Field("repeat", .list(weekNumber, min: 1, max: PlanLimits.weeks), isRequired: false, note: "Nummern weiterer Wochen mit denselben Einheiten"),
+                    Field("units", .list(.object(planUnit), min: 0, max: PlanLimits.unitsPerWeek)),
+                ]), min: 1, max: PlanLimits.weeks), note: "Jeder Eintrag belegt die nächste freie Woche und dazu alle Wochen in repeat. Gleiche Wochen immer mit repeat zusammenfassen"),
+              ]),
+              "Schlägt einen neuen Trainingsplan über 1 bis 16 Wochen vor. Die Person bestätigt ihn, vorher ist nichts angelegt."),
+        write("change_plan", "Trainingsplan ändern", .area(.training), .always,
+              .object([Field("plan_id", id), Field("edits", .list(planEdits, min: 1, max: PlanLimits.unitsPerCall), note: "wird der Reihe nach angewendet, ganz oder gar nicht")]),
+              "Schlägt Änderungen an einem Plan vor: Einheiten verschieben, ändern, ergänzen, entfernen, Wochen anhängen oder entfernen. Erledigte Einheiten und vergangene Wochen bleiben, wie sie sind. Vorher get_plans lesen."),
+        write("set_plan_status", "Trainingsplan starten oder anhalten", .area(.training), .always,
+              .object([Field("plan_id", id), Field("status", .choice(["active", "paused", "finished"]))]),
+              "Schlägt vor, einen Plan zu starten, zu pausieren oder zu beenden. Startet einer, pausiert der laufende."),
+        write("undo_change", "Änderung zurücknehmen", .originalChange, .byChange,
+              .object([Field("change_id", id)]),
+              "Nimmt eine eigene Änderung der letzten 30 Tage zurück. Getränk, Journal, Training und eine neu angelegte Routine gehen sofort. Bei Mahlzeiten, Plänen und geänderten Routinen bestätigt die Person, ebenso, wenn sie danach selbst etwas daran geändert hat."),
+    ]
+}
+
+enum PlanLimits {
+    static let weeks = 16, unitsPerWeek = 14, unitsPerCall = 40, characters = 6000
+}

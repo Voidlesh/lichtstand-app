@@ -1,0 +1,39 @@
+{
+  "as_of" : "2026-06-17T19:00:00+02:00",
+  "days" : [
+    {
+      "date" : "2026-06-16",
+      "energy_now" : 58,
+      "energy_wake" : 90,
+      "high_min" : 0,
+      "low_min" : 585,
+      "medium_min" : 150,
+      "stress_avg" : 27,
+      "stress_high" : 63
+    },
+    {
+      "date" : "2026-06-17",
+      "energy_now" : 61,
+      "energy_wake" : 92,
+      "high_min" : 15,
+      "low_min" : 495,
+      "medium_min" : 120,
+      "stress_avg" : 34,
+      "stress_high" : 74
+    }
+  ],
+  "guide" : "Fehlende Werte wurden nicht gemessen, sie sind nicht 0. Einheiten stehen im Feldnamen. Heute ist noch nicht vollständig. stress 0 bis 100, niedriger ist ruhiger. energy 0 bis 100, höher ist besser.",
+  "is_demo" : false,
+  "overview" : {
+    "date" : "2026-06-17",
+    "energy_now" : 61,
+    "energy_wake" : 92,
+    "high_min" : 15,
+    "low_min" : 495,
+    "medium_min" : 120,
+    "stress_avg" : 34,
+    "stress_high" : 74
+  },
+  "schema" : 1,
+  "today" : "2026-06-17"
+}

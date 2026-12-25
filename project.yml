@@ -31,6 +31,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
       - { package: LichtstandKit, product: LichtstandKit }
+      - { package: LichtstandKit, product: LichtstandAktionen }
       - { package: LichtstandKit, product: LichtstandUI }
       - { package: LichtstandKit, product: LichtstandHealth }
       - target: LichtstandWidgets

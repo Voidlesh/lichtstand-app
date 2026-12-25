@@ -54,15 +54,39 @@ struct Bediener {
         target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
     }
 
-    /// Tippt das erste Element, das genau eine der Beschriftungen trägt.
-    func tapFirst(_ labels: [String], file: StaticString = #filePath, line: UInt = #line) {
+    /// So lange darf iOS für seinen Rechte-Dialog brauchen. Auf einem frisch gestarteten Simulator waren 21 Sekunden schon zu wenig.
+    static let healthDialog: TimeInterval = 90
+
+    /// Tippt das erste Element, das genau eine der Beschriftungen trägt. `picture`: vorher fotografieren.
+    func tapFirst(_ labels: [String], timeout: TimeInterval = 15, picture: (name: String, test: XCTestCase)? = nil, file: StaticString = #filePath, line: UInt = #line) {
         let target = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", labels)).firstMatch
-        guard target.waitForExistence(timeout: 15) else { XCTFail("Keines von \(labels) da", file: file, line: line); return }
+        let isThere = target.waitForExistence(timeout: timeout)
+        if let picture { settle(); photograph(picture.name, in: picture.test) }
+        guard isThere else { XCTFail("Keines von \(labels) da", file: file, line: line); return }
         target.tap()
     }
 
     func expect(_ text: String, timeout: TimeInterval = 8, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(element(text).waitForExistence(timeout: timeout), "„\(text)“ erscheint nicht", file: file, line: line)
+        expect(element(text), text, timeout, file, line)
+    }
+
+    /// Genau dieser Text. „Wird zurückgenommen“ ist noch nicht „Zurückgenommen“.
+    func expect(exactly text: String, timeout: TimeInterval = 8, file: StaticString = #filePath, line: UInt = #line) {
+        expect(app.staticTexts[text].firstMatch, text, timeout, file, line)
+    }
+
+    private func expect(_ target: XCUIElement, _ text: String, _ timeout: TimeInterval, _ file: StaticString, _ line: UInt) {
+        guard !target.waitForExistence(timeout: timeout) else { return }
+        // Das Bild zeigt, was stattdessen da war.
+        XCTContext.runActivity(named: "Bild zum Fehler") { step in
+            let picture = XCTAttachment(screenshot: app.screenshot())
+            picture.name = "fehler-zeile-\(line)"; picture.lifetime = .keepAlways
+            step.add(picture)
+        }
+        // Wuchs „zeile“ nach einem Tipp, kam er an.
+        let counter = app.descendants(matching: .any)["rollzaehler"]
+        if counter.exists { XCTContext.runActivity(named: "Zähler zum Fehler: \(counter.label)") { _ in } }
+        XCTFail("„\(text)“ erscheint nicht", file: file, line: line)
     }
 
     /// Eigene Knöpfe, die kleiner als 44 × 44 Punkt sind. Bedienelemente von iOS legen ihre Trefferfläche selbst fest.

@@ -1,4 +1,5 @@
 #if DEBUG
+import Foundation
 import LichtstandKit
 
 /// Probe für `Kanarienprobe`: die Weckzeit, auch auf dem Umweg über die empfohlene Schlafenszeit.
@@ -11,6 +12,10 @@ extension Kanarienprobe {
             guard model.today?.sleep?.tonight.followsAlarm == true else { return false }
             set(6, 7, in: model)
             return model.data.wakeAlarm.minute == 7
+        },
+        arrived: { model in
+            guard let plan = model.today?.sleep?.tonight else { return false }
+            return plan.followsAlarm && Calendar.current.component(.minute, from: plan.wakeTime) == 7
         },
         words: ["Wecker"])
 

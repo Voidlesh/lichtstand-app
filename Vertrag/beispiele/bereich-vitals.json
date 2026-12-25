@@ -1,0 +1,78 @@
+{
+  "as_of" : "2026-06-17T19:00:00+02:00",
+  "days" : [
+    {
+      "body_fat_pct" : 14,
+      "date" : "2026-06-16",
+      "respiratory_rate" : 13.8,
+      "spo2_pct" : 97.4,
+      "usual" : {
+        "respiratory_rate" : {
+          "high" : 15.1,
+          "low" : 13.5
+        },
+        "spo2_pct" : {
+          "high" : 97.9,
+          "low" : 95.5
+        },
+        "wrist_temp_c" : {
+          "high" : 36,
+          "low" : 35.3
+        }
+      },
+      "vo2max" : 52,
+      "weight_kg" : 74.3,
+      "wrist_temp_c" : 35.57
+    },
+    {
+      "body_fat_pct" : 13.8,
+      "date" : "2026-06-17",
+      "respiratory_rate" : 14.4,
+      "spo2_pct" : 97.2,
+      "usual" : {
+        "respiratory_rate" : {
+          "high" : 15,
+          "low" : 13.6
+        },
+        "spo2_pct" : {
+          "high" : 97.9,
+          "low" : 95.6
+        },
+        "wrist_temp_c" : {
+          "high" : 36,
+          "low" : 35.3
+        }
+      },
+      "vo2max" : 52.5,
+      "weight_kg" : 74.3,
+      "wrist_temp_c" : 35.53
+    }
+  ],
+  "guide" : "Fehlende Werte wurden nicht gemessen, sie sind nicht 0. Einheiten stehen im Feldnamen. Heute ist noch nicht vollständig. usual ist der persönliche übliche Bereich. Keine Diagnose daraus ableiten.",
+  "is_demo" : false,
+  "overview" : {
+    "body_fat_pct" : 13.8,
+    "date" : "2026-06-17",
+    "respiratory_rate" : 14.4,
+    "spo2_pct" : 97.2,
+    "usual" : {
+      "respiratory_rate" : {
+        "high" : 15,
+        "low" : 13.6
+      },
+      "spo2_pct" : {
+        "high" : 97.9,
+        "low" : 95.6
+      },
+      "wrist_temp_c" : {
+        "high" : 36,
+        "low" : 35.3
+      }
+    },
+    "vo2max" : 52.5,
+    "weight_kg" : 74.3,
+    "wrist_temp_c" : 35.53
+  },
+  "schema" : 1,
+  "today" : "2026-06-17"
+}

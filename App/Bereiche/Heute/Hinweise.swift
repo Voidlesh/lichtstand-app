@@ -1,3 +1,4 @@
+import LichtstandAktionen
 import LichtstandKit
 import LichtstandUI
 import SwiftUI
@@ -10,7 +11,7 @@ struct HinweisStapel: View {
     @State private var isExpanded = false
     @State private var open: Briefing?
     /// Frage, die nach dem Schließen des Blatts ans Gespräch geht.
-    @State private var question: String?
+    @State private var question: CoachQuestion?
 
     init(briefings: [Briefing]) { self.briefings = briefings }
 
@@ -72,7 +73,7 @@ struct HinweisStapel: View {
 
 /// Ganzer Text eines Hinweises mit dem Weg ins Gespräch.
 private struct HinweisBlatt: View {
-    let briefing: Briefing, ask: (String) -> Void
+    let briefing: Briefing, ask: (CoachQuestion) -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
@@ -100,9 +101,8 @@ private struct HinweisBlatt: View {
     /// Aus dem Tagesbericht, weil das Datum am Tagesende schon auf den nächsten Tag fällt.
     private var day: DayKey { model.output.days.first { $0.value.briefings.contains { $0.id == briefing.id } }?.key ?? DayKey(briefing.date) }
 
-    /// Mit dem ganzen Hinweis, damit die Antwort genau zu ihm passt, mit und ohne Sprachmodell.
-    private var question: String {
-        "Was bedeutet der Hinweis „\(briefing.title)“\(day == .today ? "" : " vom \(HeuteText.compactDay(day))") für mich? \(briefing.text)"
+    private var question: CoachQuestion {
+        CoachQuestion(about: briefing, dated: day == .today ? nil : HeuteText.compactDay(day), tags: model.data.tags)
     }
 }
 

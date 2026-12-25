@@ -1,0 +1,367 @@
+{
+  "calls": [
+    {
+      "name": "get_overview",
+      "input": {},
+      "valid": true
+    },
+    {
+      "name": "get_sleep",
+      "input": {
+        "from": "2026-06-11",
+        "to": "2026-06-17"
+      },
+      "valid": true
+    },
+    {
+      "name": "get_recovery",
+      "input": {
+        "from": "2026-06-11",
+        "to": "2026-06-17"
+      },
+      "valid": true
+    },
+    {
+      "name": "get_load",
+      "input": {
+        "from": "2026-06-11",
+        "to": "2026-06-17"
+      },
+      "valid": true
+    },
+    {
+      "name": "get_stress",
+      "input": {
+        "from": "2026-06-11",
+        "to": "2026-06-17"
+      },
+      "valid": true
+    },
+    {
+      "name": "get_vitals",
+      "input": {
+        "from": "2026-06-11",
+        "to": "2026-06-17"
+      },
+      "valid": true
+    },
+    {
+      "name": "get_workouts",
+      "input": {
+        "from": "2026-06-11",
+        "to": "2026-06-17"
+      },
+      "valid": true
+    },
+    {
+      "name": "get_nutrition",
+      "input": {
+        "from": "2026-06-11",
+        "to": "2026-06-17"
+      },
+      "valid": true
+    },
+    {
+      "name": "get_journal",
+      "input": {
+        "from": "2026-06-11",
+        "to": "2026-06-17"
+      },
+      "valid": true
+    },
+    {
+      "name": "get_body_age",
+      "input": {},
+      "valid": true
+    },
+    {
+      "name": "get_strength",
+      "input": {},
+      "valid": true
+    },
+    {
+      "name": "get_strength",
+      "input": {
+        "exercise_id": "barbell-back-squat"
+      },
+      "valid": true
+    },
+    {
+      "name": "get_plans",
+      "input": {},
+      "valid": true
+    },
+    {
+      "name": "search_exercises",
+      "input": {
+        "query": "Kniebeuge",
+        "equipment": "barbell"
+      },
+      "valid": true
+    },
+    {
+      "name": "get_changes",
+      "input": {},
+      "valid": true
+    },
+    {
+      "name": "log_drink",
+      "input": {
+        "kind": "water",
+        "amount": 300
+      },
+      "valid": true
+    },
+    {
+      "name": "log_drink",
+      "input": {
+        "kind": "caffeine",
+        "amount": 80,
+        "date": "2026-06-17",
+        "time": "08:15"
+      },
+      "valid": true
+    },
+    {
+      "name": "log_meal",
+      "input": {
+        "items": [
+          {
+            "name": "Haferbrei",
+            "grams": 300,
+            "kcal": 110,
+            "protein": 4.5,
+            "carbs": 16,
+            "fat": 2.8,
+            "fiber": 2,
+            "sugar": null,
+            "saturatedFat": null,
+            "salt": null
+          }
+        ],
+        "slot": "breakfast",
+        "time": "07:30"
+      },
+      "valid": true
+    },
+    {
+      "name": "set_journal_entry",
+      "input": {
+        "tag_id": "mood",
+        "date": "2026-06-17",
+        "value": 4
+      },
+      "valid": true
+    },
+    {
+      "name": "set_journal_entry",
+      "input": {
+        "tag_id": "mood",
+        "date": "2026-06-17",
+        "value": null
+      },
+      "valid": true
+    },
+    {
+      "name": "log_workout",
+      "input": {
+        "kind": "running",
+        "date": "2026-06-16",
+        "time": "18:00",
+        "minutes": 45,
+        "effort": 6
+      },
+      "valid": true
+    },
+    {
+      "name": "save_routine",
+      "input": {
+        "name": "Beine kurz",
+        "blocks": [
+          {
+            "exercise_id": "barbell-back-squat",
+            "sets": 3,
+            "reps": 5,
+            "weight_kg": 60,
+            "rest_seconds": 150
+          },
+          {
+            "exercise_id": "plank",
+            "sets": 2,
+            "seconds": 40,
+            "rest_seconds": 60
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "create_plan",
+      "input": {
+        "name": "Laufen im Sommer",
+        "goal": "Dreimal pro Woche locker laufen",
+        "start": "2026-06-22",
+        "active": false,
+        "weeks": [
+          {
+            "repeat": [
+              2,
+              3
+            ],
+            "units": [
+              {
+                "weekday": 1,
+                "title": "Lockerer Lauf",
+                "kind": "running",
+                "minutes": 30
+              },
+              {
+                "weekday": 5,
+                "title": "Kraft",
+                "kind": "strength",
+                "minutes": 45,
+                "routine_id": "1a2b3c4d"
+              }
+            ]
+          },
+          {
+            "units": [
+              {
+                "weekday": 3,
+                "title": "Kurzer Lauf",
+                "kind": "running",
+                "minutes": 20
+              }
+            ]
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "change_plan",
+      "input": {
+        "plan_id": "9f8e7d6c",
+        "edits": [
+          {
+            "type": "move",
+            "unit_id": "11aa22bb",
+            "revision": "0f1e2d3c",
+            "week": 2,
+            "weekday": 4
+          },
+          {
+            "type": "update",
+            "unit_id": "33cc44dd",
+            "revision": "4b5a6978",
+            "minutes": 40,
+            "routine_id": null
+          },
+          {
+            "type": "remove",
+            "unit_id": "55ee66ff",
+            "revision": "8796a5b4"
+          },
+          {
+            "type": "add",
+            "week": 3,
+            "weekday": 6,
+            "title": "Dehnen",
+            "kind": "mobility",
+            "minutes": 20
+          },
+          {
+            "type": "rename",
+            "name": "Laufen im Juli"
+          },
+          {
+            "type": "add_week"
+          },
+          {
+            "type": "remove_week",
+            "week": 4
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "set_plan_status",
+      "input": {
+        "plan_id": "9f8e7d6c",
+        "status": "active"
+      },
+      "valid": true
+    },
+    {
+      "name": "undo_change",
+      "input": {
+        "change_id": "77889900"
+      },
+      "valid": true
+    },
+    {
+      "name": "get_sleep",
+      "input": {
+        "from": "17.06.2026",
+        "to": "2026-06-17"
+      },
+      "valid": false
+    },
+    {
+      "name": "log_drink",
+      "input": {
+        "kind": "water"
+      },
+      "valid": false
+    },
+    {
+      "name": "log_drink",
+      "input": {
+        "kind": "water",
+        "amount": "300"
+      },
+      "valid": false
+    },
+    {
+      "name": "log_drink",
+      "input": {
+        "kind": "water",
+        "amount": 300,
+        "note": "x"
+      },
+      "valid": false
+    },
+    {
+      "name": "log_meal",
+      "input": {
+        "items": [],
+        "slot": "lunch"
+      },
+      "valid": false
+    },
+    {
+      "name": "change_plan",
+      "input": {
+        "plan_id": "9f8e7d6c",
+        "edits": [
+          {
+            "type": "move",
+            "unit_id": "11aa22bb",
+            "week": 2,
+            "weekday": 4
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "set_plan_status",
+      "input": {
+        "plan_id": "9f8e7d6c",
+        "status": "draft"
+      },
+      "valid": false
+    }
+  ]
+}

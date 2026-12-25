@@ -157,6 +157,32 @@ import Testing
         #expect(cache.records.isEmpty); #expect(cache.take(loaded(water: 100), for: cache.ticket) == .taken)
     }
 
+    /// Die Tagessumme zeigt einen Eintrag sofort, ob er in Apple Health oder nur in der App liegt, und vergisst ihn ebenso schnell.
+    @Test func tagessummeWartetNichtAufDieRechnung() {
+        var cache = RecordCache()
+        #expect(cache.day(lastDay, with: []) == nil)
+        #expect(cache.take(loaded(water: 250), for: cache.ticket) == .taken)
+        let noon = lastDay.start().addingTimeInterval(12 * 3600)
+        let glass = LocalValue(kind: .water, amount: 300, date: noon), old = LocalValue(kind: .water, amount: 100, date: noon.addingTimeInterval(-86400))
+        #expect(cache.day(lastDay, with: [glass, old])?.waterMl == 550 && cache.records[lastDay]?.waterMl == 250)
+        #expect(cache.day(lastDay, with: [old])?.waterMl == 250)
+        cache.endWrite(cache.beginWrite()) { $0.add(glass) }
+        #expect(cache.day(lastDay, with: [])?.waterMl == 550)
+    }
+
+    /// Nur ein gelungenes Laden darf Widgets und Uhr überschreiben, nicht ein Eintrag nach einem Ladefehler.
+    @Test func veroeffentlichtWirdErstNachDemLaden() {
+        var cache = RecordCache()
+        let early = cache.ticket, write = cache.beginWrite()
+        #expect(cache.take(loaded(water: nil), for: early) == .outdated && cache.loaded == nil)
+        cache.endWrite(write) { $0 = self.loaded(water: 250) }
+        #expect(cache.loaded == nil && cache.records[lastDay]?.waterMl == 250)
+        #expect(cache.take(loaded(water: 250), for: cache.ticket) == .taken && cache.loaded != nil)
+        let old = cache.ticket
+        cache.reset()
+        #expect(cache.loaded == nil && cache.take(loaded(water: 1), for: old) == .foreign && cache.loaded == nil)
+    }
+
     @Test func beispielHatEinVollstaendigesGericht() {
         let demo = UserCollections(demo: DemoData.make(days: 10, now: noon))
         #expect(demo.recipes.first?.ingredients.count == 4 && !demo.meals.isEmpty && demo.plans.count == 1)

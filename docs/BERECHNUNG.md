@@ -292,7 +292,7 @@ Quellen: Zykluslänge 29,3 ± 5,2 Tage, zweite Hälfte 12,4 ± 2,4 (95 %: 7 bis 
 Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an der folgenden Nacht und der Erholung am Folgetag.
 
 - Je Gruppe mindestens 5 Tage. Unbeantwortete Tage zählen nicht als „ohne“. Skalen: 4 bis 5 gegen 1 bis 2.
-- Welch-t-Test mit mindestens 95 % Sicherheit und Korrektur für viele Vergleiche (Benjamini-Hochberg, 10 %).
+- Welch-t-Test mit mindestens 95 % Sicherheit und Korrektur für viele Vergleiche (Benjamini-Hochberg, 10 %). Eigene Einträge zu Zyklus oder Blutwerten zählen dabei für sich, damit ihre Anzahl keine anderen Treffer verschiebt.
 - Mindestunterschied: 3 Punkte bei Schlaf und Erholung, 2,5 ms HRV, 1 S/min Puls im Schlaf, 5 Minuten Tiefschlaf.
 
 **Grenzen:** Ein Zusammenhang ist kein Beweis für eine Ursache. Angezeigt werden höchstens 99 % Sicherheit.

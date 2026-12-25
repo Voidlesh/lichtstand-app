@@ -7,9 +7,5 @@ public enum PeriodQuestion {
 }
 
 extension QuestionTopic {
-    static func mentionsPeriodTopic(_ text: String) -> Bool {
-        // Wortanfänge, damit z. B. „Schlafzyklus“ nicht darunter fällt. `words` schreibt „ü“ als „u“.
-        let starts = ["zyklus", "periode", "menstru", "fruchtbar", "eisprung", "verhut", "schwanger"]
-        return words(text).contains { word in starts.contains { word.hasPrefix($0) } }
-    }
+    static func mentionsPeriodTopic(_ text: String) -> Bool { PrivateWords.mentionPeriod(words(text)) }
 }

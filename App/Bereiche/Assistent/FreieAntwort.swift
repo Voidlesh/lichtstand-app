@@ -8,6 +8,13 @@ struct RegelAntwort {
     var suggestions: [CoachFrage] = []
 }
 
+/// Was die Regeln beantworten sollen. Steht fest, bevor auf neue Werte gewartet wird: Danach kann ein Hinweis anders lauten oder „gestern“ ein anderer Tag sein.
+enum RegelFrage {
+    case fixed(CoachFrage)
+    /// Ohne Themen haben die Regeln keine Antwort.
+    case topics([QuestionTopic], on: DayKey)
+}
+
 /// Frei getippte Fragen und Rückfragen zu Hinweisen. Welche Themen gemeint sind, entscheidet `QuestionTopic`.
 extension RegelCoach {
     /// Vorrang-Prüfung vor jeder Antwort. Bekommt nur den Text und „an oder aus“, nie das Datenmodell.
@@ -15,19 +22,27 @@ extension RegelCoach {
         QuestionTopic.route(typed(question, model: model), calendarOn: model.data.settings.cycle.isOn, app: app, coach: coach)
     }
 
-    /// Die Antwort der Regeln zu allem, was kein Vorrangfall ist.
-    static func answer(_ text: String, model: AppModel) -> RegelAntwort {
-        if let fixed = CoachFrage.allCases.first(where: { $0.title(model) == text }) { return RegelAntwort(text: answer(fixed, model: model)) }
-        if let hint = hint(in: text, model: model) { return RegelAntwort(text: section(hint.topic, on: hint.day, model: model)) }
-        let topics = QuestionTopic.topics(in: text)
+    /// Thema und Tag einer Frage, ohne Werte zu nennen.
+    static func understand(_ text: String, model: AppModel) -> RegelFrage {
+        if let fixed = CoachFrage.allCases.first(where: { $0.title(model) == text }) { return .fixed(fixed) }
+        if let hint = hint(in: text, model: model) { return .topics([hint.topic], on: hint.day) }
+        return .topics(QuestionTopic.topics(in: text), on: DayKey.today.adding(-QuestionTopic.daysBack(in: text)))
+    }
+
+    /// Die Antwort der Regeln zu allem, was kein Vorrangfall ist. Der Beleg `Settled` heißt: Alles Eingetragene ist eingerechnet.
+    static func answer(_ question: RegelFrage, model: AppModel, _ settled: Settled) -> RegelAntwort {
+        let topics: [QuestionTopic], day: DayKey
+        switch question {
+        case .fixed(let fixed): return RegelAntwort(text: answer(fixed, model: model, settled))
+        case .topics(let asked, let date): topics = asked; day = date
+        }
         guard !topics.isEmpty else {
             return RegelAntwort(text: "Darauf habe ich ohne Sprachmodell keine Antwort. Ich kenne deine Werte zu Schlaf, Erholung, Training, Stress, Energie, Ernährung und Körper. Bei starken Beschwerden ruf die 112, zum Reden erreichst du die TelefonSeelsorge unter 0800 111 0 111. Frag mich sonst zum Beispiel das hier.",
                                 suggestions: suggestions(model))
         }
-        let day = DayKey.today.adding(-QuestionTopic.daysBack(in: text))
         var sections: [String] = []
         for topic in topics {
-            let section = section(topic, on: day, model: model)
+            let section = section(topic, on: day, model: model, settled)
             if !sections.contains(section) { sections.append(section) }
         }
         return RegelAntwort(text: sections.joined(separator: "\n\n"))
@@ -87,18 +102,18 @@ extension RegelCoach {
         return Array((usable.isEmpty ? CoachFrage.allCases : usable).prefix(4))
     }
 
-    private static func section(_ topic: QuestionTopic, on day: DayKey, model: AppModel) -> String {
+    private static func section(_ topic: QuestionTopic, on day: DayKey, model: AppModel, _ settled: Settled) -> String {
         switch topic {
         case .symptoms: symptoms
         case .overview: overview(day, model)
         case .sleep: night(day, model)
         case .stages: stages(day, model)
-        case .bedtime: answer(.bedtime, model: model)
+        case .bedtime: answer(.bedtime, model: model, settled)
         case .recovery: recovery(model, on: day)
         case .vitals: vitals(day, model)
-        case .load, .training: day == .today ? answer(.training, model: model) : load(day, model)
-        case .form: answer(.form, model: model)
-        case .week: answer(.week, model: model)
+        case .load, .training: day == .today ? answer(.training, model: model, settled) : load(day, model)
+        case .form: answer(.form, model: model, settled)
+        case .week: answer(.week, model: model, settled)
         case .stress: stress(model, on: day)
         case .energy: energy(day, model)
         case .nutrition: nutrition(day, model)

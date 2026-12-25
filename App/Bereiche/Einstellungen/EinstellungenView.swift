@@ -55,7 +55,7 @@ struct EinstellungenView: View {
     private var personal: some View {
         Section {
             NavigationLink { HealthEinstellungenView() } label: { FarbLabel("Apple Health", "heart.fill", Theme.food, detail: healthText) }
-            NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Coach", "bubble.left.and.text.bubble.right.fill", Theme.sleep, detail: model.data.settings.coach.coachName) }
+            NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Assistent", "bubble.left.and.text.bubble.right.fill", Theme.sleep, detail: model.data.settings.coach.coachName) }
             NavigationLink { WeckerView() } label: { FarbLabel("Wecker", "alarm.fill", Theme.load, detail: model.wecker.display.settings(now: model.wecker.now(Date()))) }
             NavigationLink { ZyklusEinstellungenView() } label: { FarbLabel("Zyklus", "calendar", Theme.food, detail: model.data.settings.cycle.isOn ? "An" : "Aus") }
         }
@@ -229,6 +229,13 @@ private struct DatenAbschnitt: View {
         .listRowBackground(Theme.card)
 
         Section {
+            NavigationLink { AenderungenView() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: changesText) }
+        } header: { Text("Daten") } footer: {
+            Text("Was der Assistent eingetragen hat. Du kannst es 30 Tage lang zurücknehmen.")
+        }
+        .listRowBackground(Theme.card)
+
+        Section {
             Toggle(isOn: $includesHealth) { FarbLabel("Mit Tageswerten aus Apple Health", "heart.fill", Theme.food) }
             Button(action: export) { HStack { FarbLabel("Daten als JSON sichern", "square.and.arrow.down", Theme.accent); Spacer(); if isPreparing { ProgressView() } } }
                 .disabled(isPreparing || model.data.settings.demoMode)
@@ -259,6 +266,11 @@ private struct DatenAbschnitt: View {
         .listRowBackground(Theme.card)
     }
 
+    private var changesText: String? {
+        let waiting = model.data.changes.filter { $0.state == .waiting }.count
+        return waiting == 0 ? nil : waiting == 1 ? "1 wartet auf dich" : "\(waiting) warten auf dich"
+    }
+
     private var exportNote: String {
         if model.data.settings.demoMode { return "Im Demo-Modus gesperrt. Schalte ihn aus, um deine eigenen Daten zu sichern." }
         let note = "Enthält alles, was du in Lichtstand eingetragen hast, und deine Einstellungen. Die Datei ist nicht verschlüsselt. Dein Claude-Schlüssel ist nie dabei."
@@ -270,7 +282,7 @@ private struct DatenAbschnitt: View {
 
     private var eraseList: String {
         let periods = hasPeriodData ? "Zyklus-Einträge, " : ""
-        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Wecker, Laborwerte, \(periods)"
+        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Wecker, Laborwerte, Änderungen, \(periods)"
     }
 
     private func switchDemo(_ isOn: Bool) {

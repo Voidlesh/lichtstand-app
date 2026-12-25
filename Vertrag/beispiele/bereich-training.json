@@ -1,0 +1,334 @@
+{
+  "as_of" : "2026-06-17T19:00:00+02:00",
+  "guide" : "Fehlende Werte wurden nicht gemessen, sie sind nicht 0. Einheiten stehen im Feldnamen. Heute ist noch nicht vollständig. Einheiten ändern nur mit id und revision. weekday 1 ist Montag. done heißt erledigt.",
+  "is_demo" : false,
+  "overview" : {
+    "active_plan" : "Kraft, Ausdauer, Fußball",
+    "phase" : "maintaining",
+    "units" : [
+      {
+        "done" : false,
+        "id" : "519c7d89",
+        "kind" : "football",
+        "minutes" : 75,
+        "revision" : "85dad2eb",
+        "title" : "Fußballtraining",
+        "weekday" : 3
+      }
+    ],
+    "workouts" : [
+
+    ]
+  },
+  "plans" : [
+    {
+      "current_week" : 3,
+      "goal" : "Zweimal Kraft, dazu Laufen oder Radfahren und Fußball. Jede vierte Woche ist ruhiger.",
+      "id" : "6d649903",
+      "name" : "Kraft, Ausdauer, Fußball",
+      "start" : "2026-06-01",
+      "status" : "active",
+      "weeks" : [
+        {
+          "start" : "2026-06-01",
+          "units" : [
+            {
+              "done" : true,
+              "id" : "7ac1fd3f",
+              "kind" : "hiit",
+              "minutes" : 36,
+              "revision" : "71f734ae",
+              "title" : "Intervalle auf der Bahn",
+              "weekday" : 1
+            },
+            {
+              "done" : true,
+              "id" : "40997c2b",
+              "kind" : "strength",
+              "minutes" : 65,
+              "revision" : "595e8277",
+              "routine_id" : "6c1a0001-4c49-4348-5453-54414e440001",
+              "title" : "Ganzkörper A",
+              "weekday" : 2
+            },
+            {
+              "done" : true,
+              "id" : "7d00543b",
+              "kind" : "football",
+              "minutes" : 75,
+              "revision" : "74b108eb",
+              "title" : "Fußballtraining",
+              "weekday" : 3
+            },
+            {
+              "done" : true,
+              "id" : "0dda9ad9",
+              "kind" : "strength",
+              "minutes" : 65,
+              "revision" : "f1643dee",
+              "routine_id" : "6c1a0001-4c49-4348-5453-54414e440002",
+              "title" : "Ganzkörper B",
+              "weekday" : 5
+            },
+            {
+              "done" : true,
+              "id" : "2b3775ce",
+              "kind" : "running",
+              "minutes" : 70,
+              "revision" : "2ac0bbd3",
+              "title" : "Langer Lauf",
+              "weekday" : 6
+            },
+            {
+              "done" : true,
+              "id" : "a02d44e8",
+              "kind" : "cycling",
+              "minutes" : 100,
+              "revision" : "108d554c",
+              "title" : "Lange Radrunde",
+              "weekday" : 7
+            }
+          ],
+          "week" : 1
+        },
+        {
+          "start" : "2026-06-08",
+          "units" : [
+            {
+              "done" : true,
+              "id" : "a9f7ec34",
+              "kind" : "cycling",
+              "minutes" : 60,
+              "revision" : "4d16a454",
+              "title" : "Lockere Radrunde",
+              "weekday" : 1
+            },
+            {
+              "done" : true,
+              "id" : "5cb6d4e9",
+              "kind" : "strength",
+              "minutes" : 65,
+              "revision" : "505cef77",
+              "routine_id" : "6c1a0001-4c49-4348-5453-54414e440001",
+              "title" : "Ganzkörper A",
+              "weekday" : 2
+            },
+            {
+              "done" : true,
+              "id" : "377bd620",
+              "kind" : "football",
+              "minutes" : 75,
+              "revision" : "8edd0beb",
+              "title" : "Fußballtraining",
+              "weekday" : 3
+            },
+            {
+              "done" : true,
+              "id" : "18a504a1",
+              "kind" : "strength",
+              "minutes" : 65,
+              "revision" : "0b904cee",
+              "routine_id" : "6c1a0001-4c49-4348-5453-54414e440002",
+              "title" : "Ganzkörper B",
+              "weekday" : 5
+            },
+            {
+              "done" : true,
+              "id" : "e0dff304",
+              "kind" : "football",
+              "minutes" : 90,
+              "revision" : "494d5ba5",
+              "title" : "Fußballspiel",
+              "weekday" : 7
+            }
+          ],
+          "week" : 2
+        }
+      ]
+    }
+  ],
+  "routines" : [
+    {
+      "blocks" : [
+        {
+          "exercise_id" : "barbell-back-squat",
+          "name" : "Kniebeuge",
+          "reps" : 6,
+          "rest_seconds" : 180,
+          "sets" : 3,
+          "warmup_sets" : 2
+        },
+        {
+          "exercise_id" : "barbell-bench-press",
+          "name" : "Bankdrücken",
+          "reps" : 6,
+          "rest_seconds" : 180,
+          "sets" : 3,
+          "warmup_sets" : 2
+        },
+        {
+          "exercise_id" : "barbell-row",
+          "name" : "Vorgebeugtes Rudern",
+          "reps" : 8,
+          "rest_seconds" : 120,
+          "sets" : 3
+        },
+        {
+          "exercise_id" : "lateral-raise",
+          "name" : "Seitheben",
+          "reps" : 12,
+          "rest_seconds" : 75,
+          "sets" : 2
+        },
+        {
+          "exercise_id" : "plank",
+          "name" : "Unterarmstütz",
+          "rest_seconds" : 60,
+          "seconds" : 40,
+          "sets" : 3
+        }
+      ],
+      "id" : "6c1a0001-4c49-4348-5453-54414e440001",
+      "name" : "Ganzkörper A"
+    },
+    {
+      "blocks" : [
+        {
+          "exercise_id" : "romanian-deadlift",
+          "name" : "Rumänisches Kreuzheben",
+          "reps" : 8,
+          "rest_seconds" : 180,
+          "sets" : 3,
+          "warmup_sets" : 2
+        },
+        {
+          "exercise_id" : "overhead-press",
+          "name" : "Schulterdrücken im Stand",
+          "reps" : 6,
+          "rest_seconds" : 150,
+          "sets" : 3,
+          "warmup_sets" : 1
+        },
+        {
+          "exercise_id" : "lat-pulldown",
+          "name" : "Latzug",
+          "reps" : 10,
+          "rest_seconds" : 120,
+          "sets" : 3
+        },
+        {
+          "exercise_id" : "bulgarian-split-squat",
+          "name" : "Bulgarische Kniebeuge",
+          "reps" : 10,
+          "rest_seconds" : 90,
+          "sets" : 2
+        },
+        {
+          "exercise_id" : "dumbbell-curl",
+          "name" : "Bizepscurl mit Kurzhanteln",
+          "reps" : 12,
+          "rest_seconds" : 75,
+          "sets" : 2
+        },
+        {
+          "exercise_id" : "rope-pushdown",
+          "name" : "Trizepsdrücken mit Seil",
+          "reps" : 12,
+          "rest_seconds" : 75,
+          "sets" : 2
+        }
+      ],
+      "id" : "6c1a0001-4c49-4348-5453-54414e440002",
+      "name" : "Ganzkörper B"
+    }
+  ],
+  "schema" : 1,
+  "strength" : {
+    "exercises" : [
+      {
+        "best_1rm_kg" : 126,
+        "exercise_id" : "barbell-back-squat",
+        "last_date" : "2026-06-16",
+        "last_sets" : [
+          {
+            "reps" : 6,
+            "weight_kg" : 105
+          },
+          {
+            "reps" : 6,
+            "weight_kg" : 105
+          },
+          {
+            "reps" : 6,
+            "weight_kg" : 105
+          }
+        ],
+        "name" : "Kniebeuge"
+      },
+      {
+        "best_1rm_kg" : 96,
+        "exercise_id" : "barbell-bench-press",
+        "last_date" : "2026-06-16",
+        "last_sets" : [
+          {
+            "reps" : 6,
+            "weight_kg" : 80
+          },
+          {
+            "reps" : 6,
+            "weight_kg" : 80
+          },
+          {
+            "reps" : 6,
+            "weight_kg" : 80
+          }
+        ],
+        "name" : "Bankdrücken"
+      }
+    ],
+    "muscles" : [
+      {
+        "freshness_pct" : 80,
+        "muscle" : "chest",
+        "name" : "Brust",
+        "sets_7d" : 3
+      },
+      {
+        "freshness_pct" : 78,
+        "muscle" : "upperBack",
+        "name" : "Oberer Rücken",
+        "sets_7d" : 6
+      }
+    ]
+  },
+  "today" : "2026-06-17",
+  "workouts" : [
+    {
+      "avg_hr_bpm" : 129,
+      "date" : "2026-06-15",
+      "distance_km" : 8.55,
+      "effort" : 5,
+      "id" : "4095d28f",
+      "is_manual" : false,
+      "kcal" : 529,
+      "kind" : "running",
+      "max_hr_bpm" : 139,
+      "minutes" : 46,
+      "time" : "17:00",
+      "title" : "Lockerer Lauf"
+    },
+    {
+      "avg_hr_bpm" : 104,
+      "date" : "2026-06-16",
+      "effort" : 7,
+      "id" : "9c690de0",
+      "is_manual" : false,
+      "kcal" : 391,
+      "kind" : "strength",
+      "max_hr_bpm" : 122,
+      "minutes" : 63,
+      "time" : "17:00",
+      "title" : "Ganzkörper A"
+    }
+  ]
+}

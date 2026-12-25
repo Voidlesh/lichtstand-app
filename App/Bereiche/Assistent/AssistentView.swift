@@ -1,4 +1,5 @@
 import Accessibility
+import LichtstandAktionen
 import LichtstandKit
 import LichtstandUI
 import SwiftUI
@@ -14,8 +15,9 @@ struct AssistentView: View {
     @State private var hasKey = false
     @State private var showsSettings = false
     @State private var draft = ""
-    /// Mitgebrachte Frage. Sie steht im Eingabefeld, bis sie gestellt werden kann.
-    @State private var pending: String?
+    /// Mitgebrachte Frage. Sie steht im Eingabefeld, bis sie gestellt werden kann. Darf sie das iPhone nicht verlassen, wartet sie
+    /// unsichtbar: Aus dem Feld heraus gälte sie als selbst geschrieben.
+    @State private var pending: CoachQuestion?
     @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var isTyping: Bool
     /// Sichtbare Höhe des Gesprächs und gemessene Höhen: der Fragen je Frage, der Notrufblöcke je Antwort.
@@ -23,8 +25,8 @@ struct AssistentView: View {
     @State private var heights: [UUID: CGFloat] = [:]
     @State private var failureHeight: CGFloat = 0
     private static let failureID = UUID()
-    /// Runde, für die nicht mehr gerollt wird: zur Ruhe gekommen oder der Nutzer rollt selbst.
-    @State private var settledTurn = ""
+    /// Zählt mit, wie oft in dieser Runde gerollt wurde und ob sie zur Ruhe gekommen ist.
+    @State private var scrolling = ChatScroll.Round()
 
     init() {}
 
@@ -46,9 +48,15 @@ struct AssistentView: View {
     private var canAsk: Bool { obstacle == .ready }
 
     var body: some View {
+        #if DEBUG
+        let _ = RollZaehler.shared.drewConversation()
+        #endif
         NavigationStack {
             content
                 .safeAreaInset(edge: .bottom, spacing: 0) { input }
+                #if DEBUG
+                .overlay(alignment: .topLeading) { RollZaehlerAnzeige() }
+                #endif
                 .pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { barItems }
@@ -68,7 +76,7 @@ struct AssistentView: View {
         }
         .onChange(of: talk.messages.count) {
             // Antworten ohne Sprachmodell und Vorrangfälle sind sofort da, `isAnswering` ändert sich dabei nicht.
-            guard let last = talk.messages.last, last.role == .coach, provider == .rules || last.isOwn else { return }
+            guard let last = talk.messages.last, last.role == .coach, last.state == .done, provider == .rules || last.isOwn else { return }
             AccessibilityNotification.Announcement([last.note, last.text].compactMap { $0 }.joined(separator: " ")).post()
         }
     }
@@ -83,18 +91,21 @@ struct AssistentView: View {
     private func takeQuestion() {
         guard let question = router.question else { return }
         router.question = nil
-        draft = question; pending = question
+        pending = question
+        if question.outgoing != nil { draft = question.text }
         askPending(question)
     }
 
     /// Stellt die mitgebrachte Frage, sobald das Gespräch bereit ist. Wer sie inzwischen geändert hat, schickt sie selbst ab.
     /// Solange die Einstellungen offen sind, wartet sie: Danach beginnt bei neuem Anbieter ein neues Gespräch.
-    private func askPending(_ fresh: String? = nil) {
+    private func askPending(_ fresh: CoachQuestion? = nil) {
         guard let question = fresh ?? pending, !talk.isAnswering, !showsSettings else { return }
-        guard fresh != nil || draft == question else { pending = nil; return }
+        let isInField = question.outgoing != nil
+        guard fresh != nil || !isInField || draft == question.text else { pending = nil; return }
         guard canAsk else { return }
         talk.ask(question, model: model)
-        pending = nil; draft = ""
+        pending = nil
+        if isInField { draft = "" }
     }
 
     // MARK: Aufbau
@@ -103,7 +114,7 @@ struct AssistentView: View {
         ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } }
         ToolbarItemGroup(placement: .topBarTrailing) {
             Button("Neues Gespräch", systemImage: "square.and.pencil") { talk.reset() }.disabled(talk.messages.isEmpty)
-            Button("Coach einstellen", systemImage: "slider.horizontal.3") { showsSettings = true }
+            Button("Assistent einstellen", systemImage: "slider.horizontal.3") { showsSettings = true }
         }
     }
 
@@ -150,8 +161,8 @@ struct AssistentView: View {
                     ForEach(talk.messages) { message in
                         let isLast = message.id == talk.messages.last?.id
                         VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                            NachrichtZeile(message: message) { heights[message.id] = $0 }
-                            if isLast, !message.suggestions.isEmpty {
+                            NachrichtZeile(message: message) { if let new = changed($0, heights[message.id]) { heights[message.id] = new } }
+                            if isLast, !message.isEmergency, !message.suggestions.isEmpty {
                                 AssistentFragen(questions: message.suggestions) { talk.ask($0, model: model) }.padding(.horizontal, -Theme.Space.l)
                             }
                         }
@@ -163,7 +174,7 @@ struct AssistentView: View {
                             if let note = talk.failureNote { Notrufblock(note: note, calls: HelpLine.allCases) }
                             FehlerKarte(failure: failure, retry: { talk.retry(model) }, settings: { showsSettings = true })
                         }
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { failureHeight = $0 }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, failureHeight) { failureHeight = new } }
                         .id(Self.failureID)
                     }
                 }
@@ -171,28 +182,41 @@ struct AssistentView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             // Höhe ohne Kopfleiste, Eingabe und Tastatur.
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { visibleHeight = $0 }
-            .onScrollPhaseChange { _, phase in if phase == .interacting { settledTurn = turn } }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, visibleHeight) { visibleHeight = new } }
+            .onScrollPhaseChange { _, phase in if phase == .interacting { scrolling.settle(turn) } }
             // Solange sich Höhe oder Messwerte ändern, etwa weil die Tastatur noch geht, wird neu entschieden.
             .task(id: layout) {
-                guard settledTurn != turn else { return }
+                #if DEBUG
+                RollZaehler.shared.moved(turn: turn, layout: layout)
+                #endif
+                guard scrolling.isOpen(turn) else { return }
                 try? await Task.sleep(for: .milliseconds(100))
-                guard !Task.isCancelled, let target = scrollTarget else { return }
+                guard !Task.isCancelled, let target = scrollTarget, scrolling.roll(turn) else { return }
+                #if DEBUG
+                RollZaehler.shared.roll()
+                #endif
                 withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(target, anchor: .top) }
                 try? await Task.sleep(for: .seconds(1))
-                if !Task.isCancelled { settledTurn = turn }
+                if !Task.isCancelled { scrolling.settle(turn) }
             }
         }
     }
 
     private var lastQuestion: CoachGespraech.Message? { talk.messages.last { $0.role == .user } }
 
-    private var turn: String { "\(talk.messages.last?.id.uuidString ?? "") \(talk.failure != nil)" }
+    /// Mit der Zahl der Nummern: Kommt die Hilfe erst nach einer abgelehnten Eintragung dazu, wird auch nach der Ruhe neu gerollt.
+    private var turn: String { "\(talk.messages.last?.id.uuidString ?? "") \(talk.failure != nil) \(talk.messages.last?.calls.count ?? 0)" }
 
     /// Alles, wovon das Rollziel abhängt.
     private var layout: [String] {
         let measured = [lastQuestion?.id, talk.messages.last?.id].map { $0.flatMap { heights[$0] } ?? 0 }
         return [turn] + ([visibleHeight, failureHeight] + measured).map { "\(Int($0))" }
+    }
+
+    /// Neue Höhe, oder `nil`, wenn sie praktisch gleich ist. Jedes Schreiben zeichnete das Gespräch neu.
+    private func changed(_ measured: CGFloat, _ old: CGFloat?) -> CGFloat? {
+        let new = CGFloat(ChatScroll.height(Double(measured), after: Double(old ?? 0)))
+        return new == old ? nil : new
     }
 
     private var restHeight: CGFloat {
@@ -246,7 +270,7 @@ struct AssistentView: View {
     }
 
     private func send() {
-        let question = draft
+        let question = CoachQuestion(typed: draft.trimmingCharacters(in: .whitespacesAndNewlines))
         draft = ""; pending = nil
         // Die Tastatur gäbe sonst zu wenig Höhe für Frage und Hilfe.
         isTyping = false
@@ -345,6 +369,7 @@ private struct AssistentVorschlaege: View {
 }
 
 private struct NachrichtZeile: View {
+    @Environment(AppModel.self) private var model
     let message: CoachGespraech.Message
     /// Höhe der Frage oder des Notrufblocks.
     let measured: (CGFloat) -> Void
@@ -368,6 +393,8 @@ private struct NachrichtZeile: View {
                     }
                     if message.text.isEmpty, message.state == .running {
                         Text("Lichtstand denkt nach").font(.subheadline).foregroundStyle(Theme.textSoft).padding(.top, 4)
+                    } else if !message.isEmergency, let change = model.data.changes.first(where: { $0.id == message.change }) {
+                        Aktionszeile(record: change).padding(Theme.Space.m).glassCard(padding: 0, radius: 22)
                     } else if !message.text.isEmpty {
                         Text(formatted).font(.subheadline).lineSpacing(4).foregroundStyle(Theme.text).textSelection(.enabled).padding(.top, 4)
                     }
@@ -423,7 +450,7 @@ private struct FehlerKarte: View {
                 .fixedSize(horizontal: false, vertical: true)
             switch failure.remedy {
             case .retry: Button("Erneut versuchen", action: retry).buttonStyle(.main)
-            case .settings: Button("Coach einstellen", action: settings).buttonStyle(.main)
+            case .settings: Button("Assistent einstellen", action: settings).buttonStyle(.main)
             case .none: EmptyView()
             }
         }

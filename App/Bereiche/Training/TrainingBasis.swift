@@ -111,19 +111,8 @@ extension TrainingPlan.Status {
 }
 
 extension TrainingPlan {
-    var trainingUnits: [PlannedWorkout] { weeks.flatMap { $0 } }
     var trainingLastDay: DayKey { start.adding(max(0, weeks.count * 7 - 1)) }
-    mutating func markDone(_ units: Set<UUID>) {
-        guard !units.isEmpty else { return }
-        for w in weeks.indices { for u in weeks[w].indices where units.contains(weeks[w][u].id) { weeks[w][u].isDone = true } }
-    }
     func trainingDay(week: Int, weekday: Int) -> DayKey { start.adding(week * 7 + weekday - 1) }
-    /// Woche, ab der es nach einer Pause weitergeht: die letzte mit erledigten Einheiten, oder die danach, wenn dort nichts mehr offen ist.
-    var trainingResumeWeek: Int {
-        guard let last = weeks.lastIndex(where: { week in week.contains { $0.isDone } }) else { return 0 }
-        let isComplete = weeks[last].allSatisfy(\.isDone)
-        return min(isComplete ? last + 1 : last, max(0, weeks.count - 1))
-    }
 }
 
 extension AppModel {
@@ -262,35 +251,14 @@ extension AppModel {
         }
     }
 
-    /// Sichert einen Plan. Wird er aktiv, pausiert der bisher aktive.
+    /// Sichert einen Plan. Wird er aktiv, pausiert der bisher aktive. Die Regeln dafür stehen im Rechenkern.
     func savePlan(_ plan: TrainingPlan) {
-        // Hält ein Plan an, werden erkannte Einheiten fest abgehakt: Beim Fortsetzen verschieben sich seine Tage.
-        let running = activePlan, stops = running?.id == plan.id ? plan.status != .active : plan.status == .active
-        var settled: Set<UUID> = []
-        if stops, let running { settled = completedUnits(in: running) }
-        storePlan(plan, settled: settled, runningID: running?.id)
-        guard plan.status == .active else { return }
-        // Mitgelieferte Routinen, die der Plan braucht, aber gelöscht wurden, wiederherstellen.
-        let needed = Set(plan.trainingUnits.compactMap(\.routineID)).subtracting(data.routines.map(\.id))
-        let missing = StarterRoutines.all.filter { needed.contains($0.id) }
-        if !missing.isEmpty { update(\.routines) { $0.append(contentsOf: missing) } }
-    }
-
-    private func storePlan(_ plan: TrainingPlan, settled: Set<UUID>, runningID: UUID?) {
-        update(\.plans, recompute: false) { plans in
-            if plan.status == .active { for i in plans.indices where plans[i].status == .active && plans[i].id != plan.id { plans[i].status = .paused } }
-            if let i = plans.firstIndex(where: { $0.id == plan.id }) { plans[i] = plan } else { plans.insert(plan, at: 0) }
-            if let i = plans.firstIndex(where: { $0.id == runningID }) { plans[i].markDone(settled) }
-        }
+        let completed = activePlan.map { completedUnits(in: $0) } ?? []
+        update(\.editable) { $0.save(plan, completed: completed) }
     }
 
     /// Setzt einen pausierten oder beendeten Plan in dieser Woche fort.
-    func resumePlan(_ plan: TrainingPlan) {
-        var resumed = plan
-        resumed.start = DayKey.today.trainingMonday.adding(-7 * plan.trainingResumeWeek)
-        resumed.status = .active
-        savePlan(resumed)
-    }
+    func resumePlan(_ plan: TrainingPlan) { savePlan(plan.resumed(on: .today)) }
 }
 
 struct TrainingBest: Identifiable { let id: String, name: String, text: String }

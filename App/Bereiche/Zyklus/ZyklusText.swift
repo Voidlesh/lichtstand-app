@@ -17,7 +17,7 @@ enum ZyklusText {
     static let points = [
         "Einträge liegen in Apple Health. Lichtstand liest dort auch Einträge anderer Apps. Was dort noch fehlt, liegt auf deinem iPhone und in dessen Sicherung, auch bei iCloud.",
         "Apple Health fragt dich gleich nach Periode, Zwischenblutung, Schwangerschaft, Stillzeit und Verhütung. Die letzten drei braucht Lichtstand nur, um dann nichts zu schätzen.",
-        "Der Coach bekommt nichts davon, außer du schreibst es ihm selbst. Widgets, Mitteilungen und Uhr zeigen nichts vom Zyklus.",
+        "Der Assistent bekommt nichts davon, außer du schreibst es ihm selbst. Widgets, Mitteilungen und Uhr zeigen nichts vom Zyklus.",
         "Alles ist eine Schätzung. Sie eignet sich nicht zur Verhütung und ersetzt keine ärztliche Untersuchung.",
     ]
 

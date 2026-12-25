@@ -192,6 +192,8 @@ public struct StrengthReport: Codable, Sendable {
 public struct Briefing: Codable, Sendable, Identifiable {
     public enum Topic: String, Codable, Sendable { case morning, sleep, recovery, load, stress, vitals, training, journal }
     public var id: String, topic: Topic, title: String, text: String, date: Date
+    /// Zusammenhang, aus dem der Text stammt. Danach richtet sich, ob er an ein Sprachmodell darf.
+    public var insight: JournalInsight?
 }
 
 /// Alles zu einem Tag.

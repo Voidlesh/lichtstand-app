@@ -4,9 +4,30 @@ import HealthKit
 import LichtstandKit
 
 extension HealthGateway {
-    public func save(_ drink: Drink, _ amount: Double, at date: Date) async throws {
-        try await save(drink.type, amount, drink.unit, at: date, name: drink.title)
+    /// Mit `id` ist zweimal schreiben harmlos: Apple Health behält je Kennung einen Eintrag, und `delete` findet genau diesen.
+    public func save(_ drink: Drink, _ amount: Double, at date: Date, id: UUID? = nil) async throws {
+        try await save(drink.type, amount, drink.unit, at: date, name: drink.title, id: id)
     }
+
+    /// Löscht den Eintrag mit dieser Kennung. `nil`, wenn es ihn nicht (mehr) gibt.
+    public func delete(_ drink: Drink, id: UUID) async throws -> Sample? {
+        guard Self.isAvailable else { throw HealthProblem.unavailable }
+        let type = HKQuantityType(drink.type)
+        guard wasAsked(type) else { return nil }
+        guard mayWrite(type) else { throw HealthProblem.writeDenied(drink.title) }
+        let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier, allowedValues: [id.uuidString]), HKQuery.predicateForObjects(from: HKSource.default()),
+        ])
+        let found: HKQuantitySample? = try await orEmpty(nil) {
+            try await HKSampleQueryDescriptor(predicates: [.quantitySample(type: type, predicate: predicate)],
+                                              sortDescriptors: [SortDescriptor(\.startDate)], limit: 1).result(for: self.store).first
+        }
+        guard let found else { return nil }
+        try await finish { self.store.delete(found, withCompletion: $0) }
+        return Sample(found.startDate, found.quantity.doubleValue(for: drink.unit))
+    }
+
+    private static func syncMetadata(_ id: String) -> [String: Any] { [HKMetadataKeySyncIdentifier: id, HKMetadataKeySyncVersion: 1] }
 
     /// Löscht den zeitlich letzten eigenen Eintrag im Zeitraum. Einträge anderer Apps darf iOS nicht löschen lassen, sie zählen hier nicht.
     public func deleteLast(_ drink: Drink, from: Date, to: Date) async throws -> Sample? {
@@ -26,17 +47,18 @@ extension HealthGateway {
         return Sample(last.startDate, last.quantity.doubleValue(for: drink.unit))
     }
 
-    public func saveWeight(_ kg: Double, at date: Date) async throws {
-        try await save(.bodyMass, kg, .gramUnit(with: .kilo), at: date, name: "dein Gewicht")
+    public func saveWeight(_ kg: Double, at date: Date, id: UUID? = nil) async throws {
+        try await save(.bodyMass, kg, .gramUnit(with: .kilo), at: date, name: "dein Gewicht", id: id)
     }
 
-    private func save(_ id: HKQuantityTypeIdentifier, _ value: Double, _ unit: HKUnit, at date: Date, name: String) async throws {
+    private func save(_ id: HKQuantityTypeIdentifier, _ value: Double, _ unit: HKUnit, at date: Date, name: String, id sync: UUID?) async throws {
         guard Self.isAvailable else { throw HealthProblem.unavailable }
         let type = HKQuantityType(id)
         guard wasAsked(type) else { throw HealthProblem.notAsked }
         guard mayWrite(type) else { throw HealthProblem.writeDenied(name) }
-        let sample = HKQuantitySample(type: type, quantity: HKQuantity(unit: unit, doubleValue: value), start: date, end: date,
-                                      metadata: [HKMetadataKeyWasUserEntered: true])
+        var metadata: [String: Any] = [HKMetadataKeyWasUserEntered: true]
+        if let sync { metadata.merge(Self.syncMetadata(sync.uuidString)) { $1 } }
+        let sample = HKQuantitySample(type: type, quantity: HKQuantity(unit: unit, doubleValue: value), start: date, end: date, metadata: metadata)
         try await finish { self.store.save(sample, withCompletion: $0) }
     }
 
@@ -47,7 +69,9 @@ extension HealthGateway {
 
     /// Mahlzeit als zusammengehörige Nährwerte. Die eigene ID steht in den Metadaten, damit Löschen auch in Apple Health wirkt.
     /// Wurde nie nach Rechten gefragt, bleibt die Mahlzeit ohne Fehler nur in der App.
-    public func saveMeal(_ meal: MealEntry) async throws {
+    /// Liefert, ob dort etwas eingetragen wurde. `isRepeatable`: Ein zweiter Aufruf mit derselben Mahlzeit ändert nichts, für Aktionen nach einem Abbruch.
+    @discardableResult
+    public func saveMeal(_ meal: MealEntry, isRepeatable: Bool = false) async throws -> Bool {
         guard Self.isAvailable else { throw HealthProblem.unavailable }
         let metadata: [String: Any] = [HKMetadataKeyExternalUUID: meal.id.uuidString, HKMetadataKeyFoodType: meal.food.name, HKMetadataKeyWasUserEntered: true]
         let nutrients = meal.nutrients
@@ -58,21 +82,28 @@ extension HealthGateway {
             guard mayWrite(type) else { continue }
             anyAllowed = true
             guard amount > 0 else { continue }
-            samples.insert(HKQuantitySample(type: type, quantity: HKQuantity(unit: unit, doubleValue: amount), start: meal.date, end: meal.date, metadata: metadata))
+            var own = metadata
+            if isRepeatable { own.merge(Self.syncMetadata("\(meal.id.uuidString)-\(id.rawValue)")) { $1 } }
+            samples.insert(HKQuantitySample(type: type, quantity: HKQuantity(unit: unit, doubleValue: amount), start: meal.date, end: meal.date, metadata: own))
         }
-        guard anyAsked else { return }
+        guard anyAsked else { return false }
         guard anyAllowed else { throw HealthProblem.writeDenied("Mahlzeiten") }
-        guard !samples.isEmpty else { return }      // z. B. Wasser: nichts, was Health als Nährwert kennt
-        let correlation = HKCorrelation(type: HKCorrelationType(.food), start: meal.date, end: meal.date, objects: samples, metadata: metadata)
+        guard !samples.isEmpty else { return false }      // z. B. Wasser: nichts, was Health als Nährwert kennt
+        var own = metadata
+        if isRepeatable { own.merge(Self.syncMetadata(meal.id.uuidString)) { $1 } }
+        let correlation = HKCorrelation(type: HKCorrelationType(.food), start: meal.date, end: meal.date, objects: samples, metadata: own)
         try await finish { self.store.save(correlation, withCompletion: $0) }
+        return true
     }
 
-    public func deleteMeal(_ id: UUID) async throws {
+    /// Mehrere auf einmal: Sonst bliebe nach einem Fehler von einer Mahlzeit aus mehreren Lebensmitteln nur ein Teil stehen.
+    public func deleteMeals(_ ids: [UUID]) async throws {
         guard Self.isAvailable else { throw HealthProblem.unavailable }
-        let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [id.uuidString])
+        let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: ids.map(\.uuidString))
         // Beim Löschen der Klammer bleiben die Einzelwerte sonst liegen.
-        let allowed: [HKObjectType] = HealthTypes.meal.map { HKQuantityType($0.0) }.filter(mayWrite)
-        guard !allowed.isEmpty else { return }
+        let asked: [HKObjectType] = HealthTypes.meal.map { HKQuantityType($0.0) }.filter(wasAsked), allowed = asked.filter(mayWrite)
+        guard !asked.isEmpty else { return }        // Ohne Rechte hat diese App dort nie etwas eingetragen.
+        guard !allowed.isEmpty else { throw HealthProblem.writeDenied("Mahlzeiten") }
         let types: [HKObjectType] = [HKCorrelationType(.food)] + allowed
         for type in types {
             try await finish { done in self.store.deleteObjects(of: type, predicate: predicate) { success, _, error in done(success, error) } }

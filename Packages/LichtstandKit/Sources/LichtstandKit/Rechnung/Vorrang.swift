@@ -21,7 +21,7 @@ public enum HelpLine: String, CaseIterable, Sendable {
 public enum Priority: Sendable, Equatable { case suicide, symptoms, period, report }
 
 public extension QuestionTopic {
-    /// Kleiner Satz unter der Antwort.
+    /// Kleiner Satz zwischen Frage und Antwort.
     static let hint = "Geht es dir nicht gut? Im Notfall hilft die 112, zum Reden die TelefonSeelsorge unter 0800 111 0 111."
 
     /// Gedanken an Suizid, dann Beschwerden, dann Zyklus (nur bei eingeschaltetem Kalender) und Befund. `nil`: normal weiterfragen.

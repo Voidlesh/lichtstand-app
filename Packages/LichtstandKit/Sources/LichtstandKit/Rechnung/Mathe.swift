@@ -148,14 +148,14 @@ struct Baseline {
 
 extension DayKey {
     /// Fortlaufende Tagesnummer ohne Kalender und Zeitzone (0 = 1. Januar 1970).
-    var number: Int {
+    package var number: Int {
         let y = month <= 2 ? year - 1 : year
         let era = (y >= 0 ? y : y - 399) / 400, yoe = y - era * 400
         let doy = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1
         return era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
     }
 
-    init(number: Int) {
+    package init(number: Int) {
         let z = number + 719_468, era = (z >= 0 ? z : z - 146_096) / 146_097, doe = z - era * 146_097
         let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365
         let doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153
@@ -166,5 +166,5 @@ extension DayKey {
     /// 1 = Montag … 7 = Sonntag.
     public var weekday: Int { let r = (number + 3) % 7; return (r < 0 ? r + 7 : r) + 1 }
     /// Montag derselben Woche.
-    var monday: DayKey { DayKey(number: number - weekday + 1) }
+    package var monday: DayKey { DayKey(number: number - weekday + 1) }
 }

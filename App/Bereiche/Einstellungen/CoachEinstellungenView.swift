@@ -24,7 +24,7 @@ struct CoachEinstellungenView: View {
             }
         }
         .lichtForm()
-        .navigationTitle("Coach").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Assistent").navigationBarTitleDisplayMode(.inline)
         .onAppear { hasKey = SchluesselTresor.read() != nil }
     }
 

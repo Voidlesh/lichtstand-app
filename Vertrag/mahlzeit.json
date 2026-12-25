@@ -1,0 +1,76 @@
+{
+  "additionalProperties" : false,
+  "properties" : {
+    "isFood" : {
+      "type" : "boolean"
+    },
+    "items" : {
+      "items" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "carbs" : {
+            "type" : "number"
+          },
+          "fat" : {
+            "type" : "number"
+          },
+          "fiber" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "grams" : {
+            "type" : "number"
+          },
+          "kcal" : {
+            "type" : "number"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "protein" : {
+            "type" : "number"
+          },
+          "salt" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "saturatedFat" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "sugar" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "name",
+          "grams",
+          "kcal",
+          "protein",
+          "carbs",
+          "fat",
+          "fiber",
+          "sugar",
+          "saturatedFat",
+          "salt"
+        ],
+        "type" : "object"
+      },
+      "type" : "array"
+    }
+  },
+  "required" : [
+    "isFood",
+    "items"
+  ],
+  "type" : "object"
+}

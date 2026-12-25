@@ -1,4 +1,5 @@
 import Foundation
+import LichtstandAktionen
 import LichtstandHealth
 import LichtstandKit
 import Observation
@@ -23,12 +24,17 @@ final class AppModel {
     private(set) var output = EngineOutput()
     var selectedDay = DayKey.today
     let cycle = ZyklusStand()
+    @ObservationIgnored private(set) lazy var actions = ActionRunner(host: self)
 
     @ObservationIgnored let health: HealthGateway
     @ObservationIgnored private let store: LocalStore
-    @ObservationIgnored private var computeTask: Task<Void, Never>?
+    /// Berichte, Widgets und Uhr. Einträge melden sich nur an, wer frische Werte braucht, wartet mit `settled()`.
+    @ObservationIgnored private lazy var recalculation = Recalculation<Calculation, Calculation>(
+        read: { [weak self] in self?.calculation }, calculate: { input in await Task.detached(priority: .userInitiated) { await input.run() }.value },
+        take: { [weak self] in self?.show($0) })
     /// Messwerte aus Apple Health oder, im Demo-Modus, aus dem Beispiel; ohne die eigenen Einträge.
-    @ObservationIgnored var cache = RecordCache()
+    /// Beobachtet, damit Tagessummen einen Eintrag sofort zeigen.
+    var cache = RecordCache()
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var isStarting = false
     /// Nummer der letzten Speicherung, damit eine ältere keine neuere überholt.
@@ -37,10 +43,8 @@ final class AppModel {
     @ObservationIgnored private var refreshAgain = false
     /// Verweigerte Schreibrechte einmal je App-Start melden, nicht bei jedem Glas Wasser.
     @ObservationIgnored private var toldAboutDenial = false
-    /// Zählt Berechnungen, damit eine langsame ältere kein neueres Ergebnis überschreibt.
-    @ObservationIgnored private var computeRun = 0
     /// Im Demo-Modus eingetragene Getränke; nur sie lassen sich dort zurücknehmen.
-    @ObservationIgnored private var demoDrinks: [(drink: Drink, amount: Double, date: Date)] = []
+    @ObservationIgnored private var demoDrinks: [LocalValue] = []
 
     init(health: HealthGateway = HealthGateway(), store: LocalStore = LocalStore()) { self.health = health; self.store = store }
 
@@ -52,6 +56,8 @@ final class AppModel {
     var selected: DayReport? { output.days[selectedDay] }
     func report(_ day: DayKey) -> DayReport? { output.days[day] }
     func record(_ day: DayKey) -> DayRecord? { records[day] }
+    /// Der Tag mit allem bis eben Eingetragenen. `record` und die Berichte folgen erst nach dem Rechnen, bis dahin trüge man sonst doppelt ein.
+    func entered(_ day: DayKey) -> DayRecord? { cache.day(day, with: data.localValues) }
     /// Tage aufsteigend, die Daten haben; höchstens `count` bis heute.
     func recentDays(_ count: Int) -> [DayReport] { (0..<count).reversed().compactMap { output.days[DayKey.today.adding(-$0)] } }
     var allWorkouts: [Workout] { records.values.flatMap(\.workouts).sorted { $0.start > $1.start } }
@@ -89,6 +95,7 @@ final class AppModel {
         #endif
         forgetValues()
         connectWatch()
+        await actions.recover()
         await refresh()
         observeHealth()
     }
@@ -128,7 +135,7 @@ final class AppModel {
                 guard accept(demo.input.records, for: ticket) else { return }
                 userData.show(sample: UserCollections(demo: demo), for: day)
             }
-            await compute()
+            await recalculation.calculateNow()
         } else if data.settings.onboardingDone {
             let needsAccess = await health.needsAuthorization()
             guard cache.isCurrent(ticket) else { return }
@@ -140,18 +147,29 @@ final class AppModel {
             let cycleValues = await loadCycle()
             let cycleTicket = ticket
             do {
+                #if DEBUG
+                if Pruefansicht.failsLoading { throw HealthProblem.unavailable }
+                #endif
                 // Ohne Zugriff kommt ein leeres Ergebnis: Dann zählen nur die eigenen Einträge.
                 let loaded = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile)
                 guard accept(loaded, for: ticket) else { return }
                 takeCycle(cycleValues, for: cycleTicket)
-                await compute()
+                await recalculation.calculateNow()
             } catch {
-                if cache.isCurrent(ticket) { phase = .failed(error.localizedDescription); takeCycle(cycleValues, for: cycleTicket) }
+                // Die eigenen Einträge sind trotzdem da. Ohne sie stünde „Heute noch nichts“, und man trüge alles doppelt ein.
+                // Nicht nach der Phase fragen: Auch nach gescheitertem Löschen oder der Einrichtung sind die Berichte noch leer.
+                if cache.loaded == nil {
+                    var counted: [LocalValue]
+                    repeat { counted = data.localValues; await recalculation.calculateNow() } while counted != data.localValues      // kam beim Rechnen etwas dazu?
+                }
+                guard cache.isCurrent(ticket) else { return }
+                takeCycle(cycleValues, for: cycleTicket); finishLoading(.failed(error.localizedDescription))
+                if cache.loaded == nil { SnapshotPublisher.clearSample() }
                 return
             }
         }
         guard cache.isCurrent(ticket) else { return }
-        lastRefresh = Date(); phase = .ready
+        lastRefresh = Date(); finishLoading(.ready)
         await Reminders.reschedule(settings: data.settings, today: today)
     }
 
@@ -166,55 +184,77 @@ final class AppModel {
 
     /// Andere Herkunft der Daten: verwirft alle Werte und alles, was gerade noch lädt oder rechnet.
     private func forgetValues() {
-        computeTask?.cancel(); computeRun += 1
+        recalculation.discard()
         cache.reset(); demoDrinks = []; cycle.forget()
         records = [:]; output = EngineOutput()
     }
 
-    private func compute() async {
-        computeRun += 1
-        let run = computeRun
-        var merged = cache.records
-        for workout in data.manualWorkouts {
-            let day = DayKey(workout.start)
-            merged[day, default: DayRecord(day: day)].workouts.append(workout)
+    /// Alles für eine Rechnung, als Kopie: Die Oberfläche läuft währenddessen weiter.
+    private struct Calculation: Sendable {
+        var input: EngineInput, output = EngineOutput()
+        let manualWorkouts: [Workout], localValues: [LocalValue], efforts: [UUID: Double], isDemo: Bool, now: Date
+        var isSlow = false
+
+        func run() async -> Calculation {
+            #if DEBUG
+            if isSlow { try? await Task.sleep(for: .seconds(15)) }
+            #endif
+            var done = self, merged = input.records
+            for workout in manualWorkouts {
+                let day = DayKey(workout.start)
+                merged[day, default: DayRecord(day: day)].workouts.append(workout)
+            }
+            for value in localValues { merged.add(value) }
+            for (day, var record) in merged {
+                for i in record.workouts.indices { if let effort = efforts[record.workouts[i].id] { record.workouts[i].effort = effort } }
+                record.workouts.sort { $0.start < $1.start }
+                merged[day] = record
+            }
+            done.input.records = merged
+            done.output = Engine.run(done.input, now: now)
+            return done
         }
-        for value in data.localValues { merged.add(value) }
-        for (day, var record) in merged {
-            for i in record.workouts.indices { if let effort = data.efforts[record.workouts[i].id] { record.workouts[i].effort = effort } }
-            record.workouts.sort { $0.start < $1.start }
-            merged[day] = record
-        }
-        let input = EngineInput(
-            records: merged, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
-            journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises, wakeAlarm: data.wakeAlarm)
-        let isDemo = userData.isDemo, now = clock
-        let result = await Task.detached(priority: .userInitiated) { Engine.run(input, now: now) }.value
-        guard run == computeRun else { return }
-        records = merged; output = result
-        refreshCycle()
-        let snapshot = Snapshot(output: result, day: .today, record: merged[.today], profile: input.profile, now: now, isDemo: isDemo)
-        // Mit den Gewichten vom letzten Mal, sonst müsste man sie auf der Uhr jedes Mal neu eindrehen.
-        let routines = data.routines.map { StrengthMath.filled($0, from: input.strength) }
-        SnapshotPublisher.publish(snapshot, routines: routines, exercises: exercises,
-                                  maxHeartRate: HeartZones.maxHeartRate(profile: input.profile, workouts: allWorkouts, on: now))
     }
 
-    /// Rechnet nach Eingaben neu, zusammengefasst nach kurzer Pause.
-    private func scheduleCompute() {
-        computeTask?.cancel()
-        computeTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled, let self else { return }
-            await self.compute()
-        }
+    private var calculation: Calculation {
+        let input = EngineInput(
+            records: cache.records, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
+            journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises, wakeAlarm: data.wakeAlarm)
+        var next = Calculation(input: input, manualWorkouts: data.manualWorkouts, localValues: data.localValues, efforts: data.efforts, isDemo: userData.isDemo, now: clock)
+        #if DEBUG
+        next.isSlow = Pruefansicht.isSlow && phase == .ready
+        #endif
+        return next
     }
+
+    private func show(_ done: Calculation) {
+        records = done.input.records; output = done.output
+        refreshCycle()
+        // Ohne Messwerte behalten Widgets und Uhr den letzten vollständigen Stand.
+        // Kam beim Rechnen etwas dazu, veröffentlicht erst die nächste Rechnung. `settledNow` gibt es beim ersten Laden noch nicht.
+        guard let loaded = cache.loaded, recalculation.isUpToDate else { return }
+        let snapshot = Snapshot(output: output, day: .today, record: records[.today], profile: done.input.profile, now: done.now, isDemo: done.isDemo)
+        // Mit den Gewichten vom letzten Mal, sonst müsste man sie auf der Uhr jedes Mal neu eindrehen.
+        let routines = data.routines.map { StrengthMath.filled($0, from: done.input.strength) }
+        SnapshotPublisher.publish(snapshot, from: loaded, routines: routines, exercises: exercises,
+                                  maxHeartRate: HeartZones.maxHeartRate(profile: done.input.profile, workouts: allWorkouts, on: done.now))
+    }
+
+    /// Wartet, bis geladen ist und alles Eingetragene in den Berichten steckt. Ohne diesen Beleg liest der Assistent keine Werte.
+    func settled() async throws -> Settled { try await recalculation.settled() }
+    /// Beleg ohne zu warten, `nil`, solange noch geladen oder gerechnet wird.
+    var settledNow: Settled? { recalculation.settledNow }
+
+    func recalculate() { recalculation.request() }
+
+    /// Jedes Ende des Ladens geht hier durch, sonst wartete `settled()` für immer.
+    private func finishLoading(_ result: Phase) { phase = result; recalculation.finishLoading() }
 
     /// Einziger Weg, eigene Daten zu ändern: ändern, sichern, neu rechnen.
     func update<Value>(_ path: WritableKeyPath<UserCollections, Value>, recompute: Bool = true, _ change: (inout Value) -> Void) {
         userData.change(path, change)
         save()
-        if recompute { scheduleCompute() }
+        if recompute { recalculation.request(after: .milliseconds(250)) }      // schnelle Eingaben zusammenfassen
     }
 
     /// Wie `update`, aber immer für die eigenen Daten, auch wenn ein Eintrag erst im Demo-Modus ankommt.
@@ -228,6 +268,21 @@ final class AppModel {
         }
     }
 
+    /// Wie `save`, kehrt aber erst zurück, wenn die Dateien geschrieben sind.
+    func saveNow() async throws {
+        saveNumber += 1
+        try await store.save(userData, number: saveNumber)
+    }
+
+    // MARK: Aktionen
+
+    var isFullyLoaded: Bool { isLoaded }
+
+    /// Was ein Sprachmodell erfahren darf.
+    func coachValues(_ settled: Settled) -> CoachValues {
+        CoachValues(data, settled, records: records, output: output, completed: activePlan.map { completedUnits(in: $0) } ?? [], needsHealthAccess: needsHealthAccess)
+    }
+
     // MARK: Eintragen
 
     func setEntry(_ tagID: String, on day: DayKey, value: Double?) {
@@ -237,30 +292,53 @@ final class AppModel {
         }
     }
 
-    func addWater(_ ml: Double, at date: Date = Date()) async { await enter(LocalValue(kind: .water, amount: ml, date: date)) }
-    func addCaffeine(_ mg: Double, at date: Date = Date()) async { await enter(LocalValue(kind: .caffeine, amount: mg, date: date)) }
-    func addWeight(_ kg: Double, at date: Date = Date()) async { await enter(LocalValue(kind: .weight, amount: kg, date: date)) }
+    func addWater(_ ml: Double, at date: Date = Date()) async { await enter(LocalValue(kind: .water, amount: ml, date: date)); recalculate() }
+    func addCaffeine(_ mg: Double, at date: Date = Date()) async { await enter(LocalValue(kind: .caffeine, amount: mg, date: date)); recalculate() }
+    func addWeight(_ kg: Double, at date: Date = Date()) async { await enter(LocalValue(kind: .weight, amount: kg, date: date)); recalculate() }
 
     /// Schreibt nach Apple Health, im Demo-Modus nur ins Beispiel. Nimmt Health den Wert nicht an, bleibt er in der App.
+    /// Kehrt zurück, sobald der Wert dort oder auf der Platte liegt. Neu gerechnet wird danach, darauf wartet hier niemand.
     /// Einen Hinweis gibt es nur, wenn etwas schiefging, nicht wenn nie nach Zugriff gefragt wurde.
-    private func enter(_ value: LocalValue) async {
+    func enter(_ value: LocalValue) async {
         var isWritten = true, problem: Error?
         let ticket = cache.beginWrite()
         if userData.isDemo {
-            if let drink = value.drink { demoDrinks.append((drink, value.amount, value.date)) }
+            if value.drink != nil { demoDrinks.append(value) }
         } else {
             do { try await write(value) }
             catch HealthProblem.notAsked { isWritten = false }
             catch { isWritten = false; problem = error }
         }
-        if isWritten { cache.endWrite(ticket) { $0.add(value) } } else { cache.endWrite(ticket, nil); userData.keep(value); save() }
-        await compute()
+        guard !isWritten else { cache.endWrite(ticket) { $0.add(value) }; return }
+        cache.endWrite(ticket, nil); userData.keep(value)
+        do { try await saveNow() } catch { notice = "Sichern fehlgeschlagen: \(error.localizedDescription)"; return }
         if let problem { reportUnsynced("Der Eintrag", problem) }      // zuletzt, damit das offene Blatt ihn gleich abholt
     }
 
     private func write(_ value: LocalValue) async throws {
-        if let drink = value.drink { try await health.save(drink, value.amount, at: value.date) }
-        else { try await health.saveWeight(value.amount, at: value.date) }
+        if let drink = value.drink { try await health.save(drink, value.amount, at: value.date, id: value.id) }
+        else { try await health.saveWeight(value.amount, at: value.date, id: value.id) }
+    }
+
+    /// Nimmt genau dieses Getränk zurück, wo immer es liegt. Ist es schon weg, passiert nichts. Rechnet nicht neu, das meldet der Aufrufer.
+    func remove(_ value: LocalValue) async throws {
+        guard let drink = value.drink else { return }
+        #if DEBUG
+        if Pruefansicht.isSlow { try? await Task.sleep(for: .seconds(3)) }
+        #endif
+        let ticket = cache.beginWrite(), entry = Sample(value.date, value.amount), day = DayKey(value.date)
+        if userData.isDemo {
+            let isThere = demoDrinks.contains { $0.id == value.id }
+            demoDrinks.removeAll { $0.id == value.id }
+            if isThere { cache.endWrite(ticket) { $0[day]?.remove(drink, entry) } } else { cache.endWrite(ticket, nil) }
+        } else if data.localValues.contains(where: { $0.id == value.id }) {
+            cache.endWrite(ticket, nil)
+            update(\.localValues, recompute: false) { $0.removeAll { $0.id == value.id } }
+        } else {
+            let removed: Sample?
+            do { removed = try await health.delete(drink, id: value.id) } catch { cache.endWrite(ticket, nil); throw error }
+            if let removed { cache.endWrite(ticket) { $0[day]?.remove(drink, removed) } } else { cache.endWrite(ticket, nil) }
+        }
     }
 
     /// Reicht Werte nach, die bisher nur in der App liegen. Was Apple Health nicht annimmt, bleibt hier.
@@ -268,6 +346,12 @@ final class AppModel {
         for value in data.localValues {
             let ticket = cache.beginWrite()
             do { try await write(value) } catch { cache.endWrite(ticket, nil); continue }
+            // Inzwischen in der App zurückgenommen: auch in Apple Health wieder entfernen.
+            guard userData.own.localValues.contains(where: { $0.id == value.id }) else {
+                cache.endWrite(ticket, nil)
+                if let drink = value.drink { _ = try? await health.delete(drink, id: value.id) }
+                continue
+            }
             cache.endWrite(ticket) { $0.add(value) }
             userData.handedOver(value.id); save()
             guard cache.isCurrent(ticket) else { return }
@@ -284,8 +368,9 @@ final class AppModel {
             removed = index.map { let entry = demoDrinks.remove(at: $0); return Sample(entry.date, entry.amount) }
         } else if let local = data.localValues.filter({ $0.drink == drink && DayKey($0.date) == day }).max(by: { $0.date < $1.date }) {
             cache.endWrite(ticket, nil)
-            update(\.localValues, recompute: false) { $0.removeAll { $0.id == local.id } }
-            await compute()
+            userData.change(\.localValues) { $0.removeAll { $0.id == local.id } }
+            recalculate()
+            do { try await saveNow() } catch { notice = "Sichern fehlgeschlagen: \(error.localizedDescription)" }
             return local.amount
         } else {
             do { removed = try await health.deleteLast(drink, from: day.start(), to: day.adding(1).start()) }
@@ -297,7 +382,7 @@ final class AppModel {
             return nil
         }
         cache.endWrite(ticket) { $0[day]?.remove(drink, removed) }
-        await compute()
+        recalculate()
         return removed.value
     }
 
@@ -318,7 +403,7 @@ final class AppModel {
     func deleteMeal(_ meal: MealEntry) {
         update(\.meals) { $0.removeAll { $0.id == meal.id } }
         guard !userData.isDemo else { return }
-        Task { try? await health.deleteMeal(meal.id) }
+        Task { try? await health.deleteMeals([meal.id]) }
     }
 
     func addManualWorkout(_ workout: Workout) { update(\.manualWorkouts) { $0.append(workout) } }
@@ -341,23 +426,25 @@ final class AppModel {
     func finishOnboarding(profile: UserProfile, demo: Bool, weather: Bool) async {
         update(\.profile, recompute: false) { $0 = profile }
         update(\.settings, recompute: false) { $0.onboardingDone = true; $0.demoMode = demo; $0.weatherEnabled = weather }
+        recalculation.discard()      // bis zum Ende des ersten Ladens gibt es keinen Beleg
         if demo { phase = .loading }
         await refresh()
     }
     func setDemoMode(_ on: Bool) async {
         update(\.settings, recompute: false) { $0.demoMode = on }
         forgetValues(); phase = .loading
+        if !on { await actions.recover() }
         await refresh()
         if !on { connectWatch() }      // liefert nach, was die Uhr im Demo-Modus geschickt hat
     }
     func eraseAll() async {
         let before = userData
-        userData = UserData(); forgetValues(); needsHealthAccess = false; phase = .ready
+        userData = UserData(); forgetValues(); needsHealthAccess = false; finishLoading(.ready)
         observeHealth()      // ohne die Zyklusdaten weiter beobachten
         saveNumber += 1
         do { try await store.erase(number: saveNumber); WeatherService.shared.stop() }
         catch {
-            userData = before; save()
+            userData = before; save(); recalculation.discard()
             await refresh()
             notice = "Löschen fehlgeschlagen: \(error.localizedDescription)"
         }

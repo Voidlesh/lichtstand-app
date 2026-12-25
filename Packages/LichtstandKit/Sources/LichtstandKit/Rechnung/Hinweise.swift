@@ -69,7 +69,7 @@ enum Briefings {
             add(.training, training.headline, "Deine letzten 7 Tage liegen beim \(Text.number(ratio, 1))-Fachen deiner Gewohnheit. Du steigerst dich, aber nicht sprunghaft.", at: day.limit)
         }
         if let insight {
-            add(.journal, "Aus deinem Journal", "\(insight.differenceText) Das ist ein Zusammenhang, kein Beweis für eine Ursache.", at: day.limit)
+            list.append(.journal(insight, on: day.key, at: day.limit))
         }
         return Array(list.prefix(4))
     }
@@ -79,5 +79,13 @@ enum Briefings {
         let digits = VitalsModel.describe(v.kind).digits, unit = v.unit.hasPrefix("/") ? v.unit : " " + v.unit
         guard let low = v.low, let high = v.high else { return "\(v.name) \(Text.number(value, digits))\(unit)" }
         return "\(v.name) \(Text.number(value, digits))\(unit) (üblich \(Text.number(low, digits)) bis \(Text.number(high, digits)))"
+    }
+}
+
+public extension Briefing {
+    /// Hinweis zu einem Zusammenhang aus dem Journal. Er trägt ihn bei sich, damit seine Herkunft bekannt bleibt.
+    static func journal(_ insight: JournalInsight, on day: DayKey, at date: Date) -> Briefing {
+        Briefing(id: "\(day)-\(Topic.journal.rawValue)", topic: .journal, title: "Aus deinem Journal",
+                 text: "\(insight.differenceText) Das ist ein Zusammenhang, kein Beweis für eine Ursache.", date: date, insight: insight)
     }
 }

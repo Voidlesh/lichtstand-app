@@ -14,8 +14,8 @@ extension AppModel {
         guard !data.settings.demoMode else { return }
         Task {
             do {
-                try await health.deleteMeal(meal.id)
-                try await health.saveMeal(changed)
+                try await health.deleteMeals([meal.id])
+                if try await health.saveMeal(changed) { noteMealInHealth(meal.id) }
             } catch {
                 notice = "Die Menge ist gespeichert, aber nicht in Apple Health: \(error.localizedDescription)"
             }
