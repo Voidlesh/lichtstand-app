@@ -475,6 +475,19 @@ import Testing
         #expect(QuestionTopic.mealPriority("Schokolade wegen Periode", calendarOn: true) == .period && QuestionTopic.mealPriority("Schokolade wegen Periode", calendarOn: false) == nil)
     }
 
+    @Test func eigeneWerteBleibenHier() {
+        let sugar = ["Mein Blutzucker ist 240", "Blutzucker 5,8", "Blutzucker: 240", "240 Blutzucker", "Blutzucker 240 mg/dl", "Blutzucker nach dem Essen 240 mg", "mein blutzucker240 was tun", "Ist ein Blutzucker von 5,8 normal?",
+                     "Glukose 5,8", "Nüchternglukose 110", "BZ 240", "Mein Zuckerwert liegt bei 180", "Mein Zucker liegt bei 180", "Nüchternzucker 110", "Mein Blutzucker ist zweihundert", "Mein Blutzuker ist 240", "Bluzucker 240",
+                     "Ich habe gerade gemessen. Es waren 240. Ist das hoch für den Blutzucker?", "Mein Blutzucker war heute hoch. Nämlich 240. Was soll ich essen?", "Mein Blutzucker ist 240 Was tun", "Blutzucker\n240", "Blutzucker um 8:30 Uhr 240",
+                     "Haferflocken 50 g, danach Blutzucker 180", "2 Brötchen mit Käse, mein Blutzucker war dann 9,4"]
+        let pressure = ["Mein Blutdruck ist 130/85", "Blutdruck 130 zu 85", "Blutdruck 130", "130/85 Blutdruck", "Systolisch 130", "diastolisch liegt bei 85", "Mein Blutdruk ist 130/85", "Blutruck 130/85", "Mein Blutdruck war gestern hoch. 150 zu 95.",
+                        "130/85, ist der Blutdruck ok?", "Blutdruck 130/85 Puls 70", "Salzbrezel, Blutdruck danach 150/95", "Blutdruck 130 mmHg"]
+        for text in sugar + pressure {
+            #expect(QuestionTopic.priority(text, calendarOn: false) != nil, "frei: \(text)")
+            #expect(QuestionTopic.mealPriority(text, calendarOn: false) != nil, "Essen: \(text)")
+        }
+    }
+
     /// Wechselt die Person das Gespräch, geht nie ein Foto mit und aus einem vertraulichen nichts. Setzt die App es fort, geht das Feld mit.
     @Test func wasInsAndereGespraechMitgeht() {
         for isConfidential in [false, true] {
