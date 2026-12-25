@@ -25,6 +25,8 @@ final class AppRouter {
     var sheet: Sheet?
     /// Kommt, sobald das offene Blatt zu ist.
     private(set) var next: Sheet?
+    /// Aus dem Gespräch geöffnet: Danach geht es dort weiter.
+    private var returnsToTalk = false
     /// Frage, mit der das Gespräch beginnt. Der Assistent nimmt sie heraus, sobald er offen ist.
     var question: CoachQuestion?
     /// Die Frage gehört in ein eigenes Gespräch.
@@ -33,9 +35,16 @@ final class AppRouter {
 
     /// Schließt erst jedes offene Blatt. Über einem zweiten Blatt ginge auf der Planseite kein Menü auf: iOS baut das untere dabei neu,
     /// die Seite darüber beginnt von vorn und schließt, was sie gerade geöffnet hat.
-    func openAlone(_ wanted: Sheet) { next = wanted; sheet = nil }
-    /// Ein Blatt ist ganz zu.
-    func closed() { if sheet == nil, let next { self.next = nil; sheet = next } }
+    func openAlone(_ wanted: Sheet) {
+        if case .assistent = sheet { returnsToTalk = true } else { returnsToTalk = false }
+        next = wanted; sheet = nil
+    }
+    /// Ein Blatt ist ganz zu. Jetzt kommt das gewünschte, danach das Gespräch, aus dem es kam.
+    func closed() {
+        // Etwas anderes ist schon offen, etwa nach einem Tipp auf eine Mitteilung.
+        guard sheet == nil else { next = nil; returnsToTalk = false; return }
+        if let next { self.next = nil; sheet = next } else if returnsToTalk { returnsToTalk = false; sheet = .assistent }
+    }
 
     /// Öffnet das Gespräch, auf Wunsch gleich mit einer Frage.
     func ask(_ question: CoachQuestion? = nil, inNewTalk: Bool = false) { startsNewTalk = inNewTalk; self.question = question; sheet = .assistent }
