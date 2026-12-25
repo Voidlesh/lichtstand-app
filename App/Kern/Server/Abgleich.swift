@@ -104,7 +104,7 @@ final class Abgleich {
         if isBlocked { return "Pausiert, Demo-Modus ist an" }
         if ServerZugang.shared.access == .expired { return "Anmeldung abgelaufen" }
         if engine.isUnchecked { return engine.connectionProblem == nil ? "Wird geprüft" : "Noch nicht geprüft" }
-        if engine.isWithdrawing { return "Verbindung wird geprüft" }
+        if engine.isWithdrawing || engine.isApprovalOpen { return "Verbindung wird geprüft" }
         // Noch nie geladen: Dann steht hier nur, was das iPhone selbst weiß.
         guard let known = engine.state.connections else {
             guard engine.state.hasConsent else { return "Nicht verbunden" }

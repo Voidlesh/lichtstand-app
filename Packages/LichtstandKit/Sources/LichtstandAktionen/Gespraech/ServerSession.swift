@@ -8,6 +8,8 @@ public struct ServerToken: Codable, Sendable, Equatable {
     var isExpired = false
     /// Kennung dieser Anmeldung. Sie bleibt beim Erneuern und geht nie hinaus. Zustimmung und Freigaben gelten nur zusammen mit ihr.
     var signIn: String?
+    /// Mit dieser Anmeldung wurde schon einmal eine eigene KI eingerichtet. Übersteht wie sie das Löschen und Neuladen der App.
+    var hadCopy: Bool?
 
     init?(_ value: JSONValue?, now: Date) {
         guard let access = value?["access_token"]?.text, let refresh = value?["refresh_token"]?.text, !access.isEmpty, !refresh.isEmpty else { return nil }
@@ -39,7 +41,7 @@ public protocol ServerTransport: Sendable { func send(_ request: ServerRequest) 
 public actor ServerSession: ChatServer {
     /// `unreadable`: Der Schlüsselbund ist gesperrt. Das ist nicht dasselbe wie „nicht angemeldet“.
     public enum Access: Sendable, Equatable { case none, ready, expired, unreadable }
-    struct SignIn: Sendable, Equatable { let id: String, isExpired: Bool }
+    struct SignIn: Sendable, Equatable { let id: String, isExpired: Bool, hadCopy: Bool }
 
     private let transport: any ServerTransport, store: any TokenStore
     /// Zustimmung liegt vor und es sind keine Beispieldaten. Wird direkt vor jedem Senden gefragt.
@@ -65,7 +67,15 @@ public actor ServerSession: ChatServer {
         do { return try current().map { $0.isExpired ? .expired : .ready } ?? .none } catch { return .unreadable }
     }
     /// `nil`: nicht angemeldet. Wirft, solange der Schlüsselbund gesperrt ist.
-    func signIn() throws -> SignIn? { try current().map { SignIn(id: $0.signIn ?? "", isExpired: $0.isExpired) } }
+    func signIn() throws -> SignIn? { try current().map { SignIn(id: $0.signIn ?? "", isExpired: $0.isExpired, hadCopy: $0.hadCopy == true) } }
+    /// Vor der ersten Übertragung. Lässt es sich nicht sichern, wirft es.
+    func noteCopy() throws {
+        if let unsaved { try keep(unsaved) }
+        guard var found = try current(), found.hadCopy != true else { return }
+        found.hadCopy = true
+        do { try store.save(found) } catch { throw ServerProblem(.notSaved) }
+        token = found
+    }
     /// `nil`, wenn der Schlüsselbund gesperrt ist. Dann steht nicht fest, ob ein Zugang da ist.
     public func knownAccess() -> Access? { let access = access(); return access == .unreadable ? nil : access }
 
@@ -206,12 +216,12 @@ public actor ServerSession: ChatServer {
         switch status {
         case 200...299:
             guard var new = ServerToken(body, now: now()) else { throw ServerProblem(.unavailable) }
-            new.signIn = old.signIn
+            new.signIn = old.signIn; new.hadCopy = token?.hadCopy ?? old.hadCopy
             try keep(new)
             return new
         case 400, 401:
             var expired = old
-            expired.isExpired = true
+            expired.isExpired = true; expired.hadCopy = token?.hadCopy ?? old.hadCopy
             // Auch ohne Schlüsselbund gilt es für diesen Lauf der App.
             token = expired; try? store.save(expired)
             throw ServerProblem(.unauthorized)

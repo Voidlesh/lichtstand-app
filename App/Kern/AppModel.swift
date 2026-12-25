@@ -16,9 +16,10 @@ final class AppModel {
     /// Apple Health wurde noch nie um Zugriff gebeten. Eigene Einträge funktionieren trotzdem. In den Beispieldaten immer `false`.
     private(set) var needsHealthAccess = false
     /// Letzter Fehler beim Speichern oder Schreiben nach Apple Health; die Oberfläche zeigt ihn als Hinweis.
-    var notice: String? { didSet { if notice == nil { noticeTitle = nil } } }
-    /// Überschrift über `notice`, vorher zu setzen. Sonst „Hinweis“.
-    var noticeTitle: String?
+    var notice: String? { didSet { noticeTitle = nil } }
+    /// Überschrift über genau diesem `notice`, sonst „Hinweis“. Nur `tell` setzt sie, jeder weitere Hinweis beginnt ohne.
+    private(set) var noticeTitle: String?
+    func tell(_ text: String, title: String) { notice = text; noticeTitle = title }
     /// Eine Antwort des Assistenten ist da, und niemand hat sie gesehen. Eigener Hinweis mit einem Knopf dorthin.
     var finishedAnswer: FinishedAnswer?
 

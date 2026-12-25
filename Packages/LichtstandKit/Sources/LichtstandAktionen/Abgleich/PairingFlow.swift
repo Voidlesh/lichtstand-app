@@ -72,7 +72,8 @@ public final class PairingFlow {
     }
 
     public func text(of ending: Ending) -> String {
-        ending == .withdrawn && engine.hasWithdrawn ? "Abgelehnt. Es besteht keine neue Verbindung." : ending.text
+        guard ending == .withdrawn, engine.hasWithdrawn else { return ending.text }
+        return "Abgelehnt. Es besteht keine neue Verbindung." + (engine.hasLostEarlier ? " Diese KI war schon vorher verbunden. Auch das ist jetzt getrennt, denn dein Erlauben hatte die frühere Verbindung ersetzt. Verbinde sie neu, wenn sie weiter lesen soll." : "")
     }
     /// Der Server hat bestätigt, dass nichts verbunden ist.
     public func isCertain(_ ending: Ending) -> Bool { ending != .withdrawn || engine.hasWithdrawn }
@@ -82,13 +83,10 @@ public final class PairingFlow {
         guard canConnect else { begin(.failed(ServerProblem(.mcpOff))); return }
         begin(.loading)
         let started = round
-        // Zuerst muss das letzte Ablehnen erledigt sein: Es träfe sonst den neuen Vorgang.
-        if engine.isWithdrawing {
-            await engine.run()
-            guard started == round else { return }
-            guard !engine.isWithdrawing else { phase = .failed(engine.problem ?? ServerProblem(.unavailable)); return }
-        }
         do {
+            // Zuerst muss das letzte Ablehnen oder Trennen erledigt sein: Es träfe sonst den neuen Vorgang.
+            try await engine.finishCuts()
+            guard started == round else { return }
             let answer = try await session.perform(.newPairing)
             guard started == round else { return }
             guard let code = answer?["code"]?.text, let expires = answer?["expires_at"]?.text.flatMap(Date.init(serverText:)) else { throw ServerProblem(.unavailable) }
@@ -100,6 +98,14 @@ public final class PairingFlow {
     }
 
     public func reset() { begin(.idle) }
+
+    /// Die Seite ist zu. Ist ein Erlauben noch offen, fragt sonst niemand mehr nach.
+    public func closed() async {
+        while case .approving = phase, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
+        guard engine.isApprovalOpen else { return }
+        await engine.loadConnections()
+        if engine.isApprovalOpen { engine.changed() }
+    }
 
     /// Fragt alle zwei Sekunden, solange die Seite offen ist.
     public func follow() async {
@@ -130,9 +136,24 @@ public final class PairingFlow {
         // Bestätigt, aber noch nicht erlaubt: Das geht nur von hier aus weiter.
         case "confirmed": if authorization == nil { begin(.ended(.server(.notReady))) }
         case "approved": if let answer { await succeed(AIService(answer)) }
-        case "denied": begin(.ended(.server(answer?["reason"]?.text.flatMap(ServerProblem.Code.init(rawValue:)) ?? .denied)))
-        case "expired": begin(.ended(.server(.codeExpired)))
+        case "denied": await end(answer?["reason"]?.text.flatMap(ServerProblem.Code.init(rawValue:)) ?? .denied)
+        case "expired": await end(.codeExpired)
         default: problem = ServerProblem(.unavailable)
+        }
+    }
+
+    /// Der Vorgang ist vorbei. Nach einem Erlauben ohne Antwort heißt das nicht, dass nichts verbunden ist: Der Server vergisst auch gelungene
+    /// Vorgänge. Dann entscheidet die Liste der Verbindungen.
+    private func end(_ code: ServerProblem.Code) async {
+        guard isUnclear, case .asking(let who) = phase else { begin(.ended(.server(code))); return }
+        let started = round
+        do {
+            let list = try await engine.knownConnections()
+            guard started == round, phase == .asking(who) else { return }
+            if list.contains(where: { known[$0.key] != $0.value }) { await succeed(who) } else { begin(.ended(.server(code))) }
+        } catch {
+            guard started == round, phase == .asking(who) else { return }
+            problem = error as? ServerProblem ?? ServerProblem(.interrupted)
         }
     }
 
@@ -162,6 +183,7 @@ public final class PairingFlow {
             }
             guard let redirect else { throw ServerProblem(.unavailable) }
             if !isUnclear {
+                try await engine.finishCuts()
                 let before = try await engine.knownConnections()
                 guard started == round else { return }
                 known = before; sentAreas = areas
@@ -171,7 +193,7 @@ public final class PairingFlow {
             guard !allowed.isEmpty else { throw ServerProblem(.sharingStopped) }
             let wasUnclear = isUnclear
             isUnclear = true
-            do { try await session.perform(.approvePairing(allowed, redirect: redirect)) } catch let found as ServerProblem where !found.isPassing {
+            do { try await engine.approve(allowed, redirect: redirect) } catch let found as ServerProblem where !found.isPassing {
                 // Der Server hat geantwortet, dieses Erlauben gilt nicht. Ein früheres vielleicht doch.
                 if started == round, !wasUnclear { isUnclear = false }
                 throw found
@@ -194,9 +216,10 @@ public final class PairingFlow {
                     return
                 }
             }
+            phase = .asking(who)
             switch found.code {
-            case .wrongNumber, .usedTwice, .codeExpired, .requestExpired, .denied, .addressNotAllowed, .startedBefore, .notReady: begin(.ended(.server(found.code)))
-            default: phase = .asking(who); problem = found
+            case .wrongNumber, .usedTwice, .codeExpired, .requestExpired, .denied, .addressNotAllowed, .startedBefore, .notReady: await end(found.code)
+            default: problem = found
             }
         }
     }

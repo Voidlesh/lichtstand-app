@@ -347,9 +347,9 @@ private struct DatenAbschnitt: View {
         // Ging es hier schief, steht das schon da.
         guard app.notice == nil else { return }
         if let rest {
-            app.noticeTitle = "Nur hier gelöscht"; app.notice = "Deine Daten auf diesem iPhone sind gelöscht. \(rest)"
+            app.tell("Deine Daten auf diesem iPhone sind gelöscht. \(rest)", title: "Nur hier gelöscht")
         } else if hadCopy || hadAccess {
-            app.noticeTitle = "Alles gelöscht"; app.notice = "Deine Daten auf diesem iPhone und \(hadCopy ? "die Kopie" : "dein Zugang") auf dem Server sind gelöscht."
+            app.tell("Deine Daten auf diesem iPhone und \(hadCopy ? "die Kopie" : "dein Zugang") auf dem Server sind gelöscht.", title: "Alles gelöscht")
         }
     }
 }

@@ -27,6 +27,8 @@ public struct SyncState: Codable, Sendable, Equatable {
     /// Diese Anmeldung gab es schon, bevor es diesen Stand gab, etwa nach dem Löschen und Neuladen der App. Dann liegt dort vielleicht noch
     /// eine Kopie, von der dieses iPhone nichts mehr weiß.
     public internal(set) var mayHoldOldCopy = false
+    /// Ein Erlauben ging hinaus, und seitdem nannte der Server die Verbindungen nicht. Bis dahin sagt niemand „nicht verbunden“, auch nach einem Neustart.
+    var isApprovalOpen = false
 
     public init() {}
     init(signIn: String, connections: [AIConnection]? = nil, mayHoldOldCopy: Bool = false) { self.signIn = signIn; self.connections = connections; self.mayHoldOldCopy = mayHoldOldCopy }
@@ -37,6 +39,7 @@ public struct SyncState: Codable, Sendable, Equatable {
         areas = try c.decodeIfPresent([String: Area].self, forKey: .areas) ?? [:]
         connections = try? c.decodeIfPresent([AIConnection].self, forKey: .connections)
         mayHoldOldCopy = try c.decodeIfPresent(Bool.self, forKey: .mayHoldOldCopy) ?? false
+        isApprovalOpen = try c.decodeIfPresent(Bool.self, forKey: .isApprovalOpen) ?? false
     }
 
     public internal(set) subscript(area: ShareArea) -> Area? { get { areas[area.rawValue] } set { areas[area.rawValue] = newValue } }

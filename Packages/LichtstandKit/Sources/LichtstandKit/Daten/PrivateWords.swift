@@ -67,8 +67,10 @@ public enum PrivateWords {
     /// Auch mitten im Wort: „Handywecker“, „Arztbefund“, „Antibabypille“. „pille“ allein träfe auch „Pupille“.
     private static let inside = ["wecker", "befund", "glucose", "glukose", "babypille", "minipille", "hormonpille"]
     /// Blutsauerstoff („ue“ wird beim Zerlegen zu „u“) gehört zu den Vitalwerten, die sich freigeben lassen.
-    private static let harmlessStarts = ["blutorange", "blutwurst", "bluterguss", "blutsbruder", "blutsaurstoff", "laborant", "weckle", "weckmann", "weckglas"]
-    private static let harmlessExact: Set<String> = ["befunden"]
+    /// Nur Anfänge, hinter denen nichts Geschütztes mehr folgen kann. Sie heben allein `starts` auf: „Blutsauerstoffbefund“ bleibt hier.
+    private static let harmlessStarts = ["blutorange", "blutwurst", "bluterguss", "blutsbruder", "blutsaurstoff"]
+    /// Nur als ganzes Wort: „Weckleuchte“ und „Laborantwort“ beginnen genauso.
+    private static let harmlessExact: Set<String> = ["befunden", "laborant", "laboranten", "laborantin", "laborantinnen", "weckle", "weckmann", "weckmanner", "weckmannern", "weckglas", "weckglaser", "weckglasern"]
     /// „Nüchternzucker“ und „Langzeitzucker“ sind Messwerte, „Rohrzucker“ ist Essen. Vorn im Wort ist Zucker harmlos: „zuckerfrei“, „Zuckerrübe“.
     private static let sugarFoods = ["rohr", "rohrohr", "trauben", "frucht", "milch", "puder", "vanille", "vanillin", "haushalts", "kristall", "wurfel", "malz", "kandis", "ruben", "roh", "kokos", "birken",
                                      "staub", "gelier", "hagel", "industrie", "ahorn", "palm", "zimt", "braun", "perl", "dattel", "block", "back", "orangen", "zitronen"]
@@ -91,8 +93,9 @@ public enum PrivateWords {
     }
 
     private static func isPrivate(_ word: String) -> Bool {
-        if harmlessExact.contains(word) || harmlessStarts.contains(where: word.hasPrefix) { return false }
-        if exact.contains(word) || starts.contains(where: word.hasPrefix) || inside.contains(where: { word.contains($0) }) { return true }
+        if harmlessExact.contains(word) { return false }
+        if exact.contains(word) || inside.contains(where: { word.contains($0) }) { return true }
+        if starts.contains(where: word.hasPrefix), !harmlessStarts.contains(where: word.hasPrefix) { return true }
         guard let sugar = word.range(of: "zucker"), sugar.lowerBound > word.startIndex else { return false }
         return !sugarFoods.contains(String(word[..<sugar.lowerBound]))
     }

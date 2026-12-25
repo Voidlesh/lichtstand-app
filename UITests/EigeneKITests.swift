@@ -186,6 +186,19 @@ final class EigeneKITests: XCTestCase {
         user.expect("Noch keine KI verbunden", timeout: 20); XCTAssertFalse(user.element("bevor klar war").exists)
     }
 
+    /// Dasselbe, aber „Schließen“ statt „Ablehnen“: Die Übersicht behauptet nicht, es sei nichts verbunden, und findet die Verbindung danach.
+    func testSchliessenNachErlaubenVerloren() {
+        let user = verbinden("kiErlaubenVerloren", bis: "Claude möchte zugreifen")
+        type("42", user); user.tap("Erlauben"); let lost = Date()
+        user.expect("weiß noch nicht, ob dein Erlauben angekommen ist", timeout: 20)
+        user.app.buttons["Schließen"].firstMatch.tap(); user.settle()
+        user.expect("Vielleicht kann die KI schon lesen"); user.photograph("eigene-ki-uebersicht-erlauben-unklar", in: self)
+        XCTAssertFalse(user.element("Noch keine KI verbunden").exists, "Die App behauptet etwas, das sie nicht weiß")
+        Thread.sleep(forTimeInterval: max(0, 46 - Date().timeIntervalSince(lost)))
+        if user.element("Erneut laden").exists { user.tap("Erneut laden") }
+        user.expect("Noch nicht benutzt", timeout: 30); gone("Vielleicht kann die KI schon lesen", user)
+    }
+
     /// ChatGPT und ein Programm auf dem Computer nach dem Verbinden.
     func testAndereDienste() {
         var user = verbinden("kiChatGPT", bis: "ChatGPT möchte zugreifen")
