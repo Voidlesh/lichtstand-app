@@ -694,6 +694,58 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         }
     }
 
+    /// Neu eingerichtet, und die Liste der Verbindungen fehlt noch, oder sie lässt sich nach einem Neustart nicht mehr lesen: Der Abgleich lädt sie
+    /// selbst nach. Sonst holte die App keinen Vorschlag ab, bis jemand die Seite öffnet.
+    @Test func fehlendeListeWirdNachgeladen() async throws {
+        let phone = Phone(SyncState(signIn: "konto"))
+        phone.server.connections = [CopyServer.writer()]
+        phone.offline(.connections, 20)
+        let first = give(phone, raw("log_drink", water))
+        await phone.share(ShareArea.changeable)
+        #expect(phone.server.areas.count == 3 && phone.engine.state.connections == nil && phone.app.changes.isEmpty)
+        phone.server.refusals = [:]
+        await phone.engine.run()
+        #expect(phone.app.state(first) == .applied && state(phone, first) == "applied")
+
+        var saved = try #require(JSONValue(data: try #require(phone.saved)).fields)
+        saved["connections"] = "unlesbar"
+        phone.saved = JSONValue.object(saved).encoded()
+        try phone.restart()
+        #expect(phone.engine.state.hasConsent && phone.engine.state.connections == nil)
+        let second = give(phone, raw("log_drink", water))
+        await phone.engine.run()
+        #expect(phone.app.state(second) == .applied)
+        // Ist sie da, lädt sie nicht jeder Durchgang neu.
+        let before = phone.server.count(.connections)
+        await phone.engine.run()
+        #expect(phone.server.count(.connections) == before)
+    }
+
+    /// Nimmt der Nutzer etwas an einem Journal-Eintrag zurück, den keine KI sieht, verrät ihr das auch kein Konflikt. Gibt er ihn wieder frei, zählt es.
+    @Test func ruecknahmeAnVerborgenemVerraetNichts() async throws {
+        let phone = try await reading(), tag = "custom-" + UUID().uuidString, id = UUID()
+        func share(_ isOn: Bool) { phone.app.world.own.tags.removeAll { $0.id == tag }; phone.app.world.own.tags.append(JournalTag(id: tag, name: "Lesen", symbol: "book", isCustom: true, isShared: isOn)) }
+        share(true)
+        _ = await phone.app.actions.run("set_journal_entry", ["tag_id": .string(tag), "date": .string(lastDay.description), "value": 1], from: .assistant, callID: id)
+        #expect(phone.app.state(id) == .applied)
+        share(false)
+        await phone.engine.run()
+        let old = try read(phone, .journal), uploads = phone.server.count(.putArea)
+        phone.app.world.now += 60
+        guard case .done = await phone.app.actions.undo(id) else { Issue.record("Rückgängig scheitert"); return }
+        let hidden = give(phone, "set_journal_entry", mood(4), read: old)
+        await phone.inbox.run()
+        #expect(phone.app.state(hidden) == .applied && phone.server.reports.last?.reason == nil)
+        _ = await phone.app.actions.undo(hidden); phone.app.world.own.changes.removeAll { $0.target == hidden || $0.id == hidden }
+        await phone.engine.run()
+        #expect(phone.server.count(.putArea) == uploads, "Auch eine neue Übertragung verriete es")
+
+        share(true)
+        let shown = give(phone, "set_journal_entry", mood(5), read: old)
+        await phone.inbox.run()
+        #expect(phone.app.state(shown) == .waiting && phone.server.reports.last?.reason == "conflict")
+    }
+
     /// Was der Assistent in einem vertraulichen Gespräch vorschlägt, einträgt und der Nutzer zurücknimmt, steht in keiner Meldung, keiner Übertragung,
     /// keinem gemerkten Lesestand und auf keiner Karte der eigenen KI. Umgekehrt ändert der Eingang nichts am Gespräch.
     @Test func vertraulichesBleibtAusDemEingang() async throws {
