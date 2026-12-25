@@ -25,6 +25,10 @@ final class EventKitDienst: KalenderDienst {
     private var observer: (any NSObjectProtocol)?
     /// Weiter reicht eine Suche in EventKit nicht.
     private static let longestSearch = 4
+    #if DEBUG
+    /// Für `KalenderEchtprobe`: Das Sichern scheitert, nachdem alles vorgemerkt ist.
+    var failsToCommit = false
+    #endif
 
     var access: CalendarAccess {
         switch EKEventStore.authorizationStatus(for: .event) {
@@ -127,6 +131,9 @@ final class EventKitDienst: KalenderDienst {
                 guard let event = own(gone) else { continue }
                 try store.remove(event, span: .futureEvents, commit: false)
             }
+            #if DEBUG
+            if failsToCommit { throw EKError(.internalFailure) }
+            #endif
             try store.commit()
         } catch { store.reset(); throw error }
     }

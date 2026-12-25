@@ -32,6 +32,8 @@ final class NachgestellterKalender: KalenderDienst, PlanCalendarMemory {
         case liegengeblieben
         /// Eingeschaltet, aber der eigene Kalender ist weg.
         case fort
+        /// Wie `fort`, aber ein Kalender mit gleichem Namen steht da, zum Beispiel weil iCloud neue Kennungen vergeben hat.
+        case fortDoppelt
         /// Ein anderes iPhone hat schon einen Kalender „Lichtstand“ angelegt.
         case doppelt
         /// Eintragen scheitert.
@@ -89,6 +91,7 @@ final class NachgestellterKalender: KalenderDienst, PlanCalendarMemory {
         case .eingetragen, .liegengeblieben:
             new.access = "granted"; new.record = PlanCalendarRecord(calendar: own, isOn: fall == .eingetragen)
             new.shelves.append(Shelf(id: own, title: KalenderZugang.name, account: "iCloud", entries: [Entry(id: "fremd", unit: nil, day: today.adding(2), title: "Laufschuhe abholen", isPlain: true)]))
+        case .fortDoppelt: new.access = "granted"; new.record = PlanCalendarRecord(calendar: own, isOn: true); new.shelves.append(Shelf(id: "anderes", title: KalenderZugang.name, account: "iCloud"))
         case .fort: new.access = "granted"; new.record = PlanCalendarRecord(calendar: own, isOn: true)
         case .doppelt: new.access = "granted"; new.shelves.append(Shelf(id: "anderes", title: KalenderZugang.name, account: "iCloud"))
         case .fehler: new.access = "granted"; new.isBroken = true

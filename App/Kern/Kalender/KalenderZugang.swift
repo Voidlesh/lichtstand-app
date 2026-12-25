@@ -149,5 +149,5 @@ final class KalenderZugang {
     func turnOff(deletes: Bool) { plan.turnOff(deletes: deletes) }
 
     /// Bevor alles auf diesem iPhone gelöscht wird: Die App liest und trägt nichts mehr ein. Der Kalender bleibt und lässt sich in den Einstellungen löschen.
-    func forget() { withdraw(); plan.turnOff(deletes: false) }
+    func forget() { withdraw(); plan.forget() }
 }

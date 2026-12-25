@@ -7,6 +7,7 @@ import LichtstandKit
 /// Ein geplantes Training, wie es im Kalender steht: ganztägig, denn ein Plan kennt keine Uhrzeit.
 public struct PlanEntry: Sendable, Equatable {
     public let unit: UUID, day: DayKey, title: String
+    var isDone = false
     /// So weit voraus wird eingetragen. Weiter reicht kein Plan.
     static let daysAhead = 3 * 365
     /// So weit zurück sucht die App den Eintrag einer verpassten Einheit, die auf einen späteren Tag gerückt ist.
@@ -20,7 +21,7 @@ public struct PlanEntry: Sendable, Equatable {
             for unit in week where (1...7).contains(unit.weekday) {
                 let day = plan.start.adding(index * 7 + unit.weekday - 1), ahead = day.number - today.number
                 guard ahead >= 0, ahead <= daysAhead, seen.insert(unit.id).inserted else { continue }
-                found.append(PlanEntry(unit: unit.id, day: day, title: name(unit)))
+                found.append(PlanEntry(unit: unit.id, day: day, title: name(unit), isDone: unit.isDone))
             }
         }
         return found
@@ -172,6 +173,8 @@ public final class PlanCalendar {
     private static let mostRepeats = 3
     /// Unvollständig Gelesenes zählt einmal je Start. Danach stammt jede Änderung am Plan vom Nutzer.
     private var hasSeenLoss = false
+    /// Alles gelöscht: Eingetragen wird erst wieder nach dem Einschalten, auch wenn sich das nicht sichern ließ.
+    private var isForgotten = false
 
     public init(store: any PlanCalendarStore, memory: any PlanCalendarMemory, clock: @escaping @MainActor () -> Date = { Date() }, calendar: @escaping @MainActor () -> Calendar = { .current }) {
         self.store = store; self.memory = memory; self.clock = clock; self.calendar = calendar
@@ -185,6 +188,7 @@ public final class PlanCalendar {
     /// Liest den Stand neu, trägt aber nichts ein.
     public func check() {
         if record == nil { record = try? memory.load() ?? PlanCalendarRecord() }
+        if isForgotten { record?.isOn = false; record?.waits = false }
         guard let record else { state = .unknown; onChange(); return }
         let exists = store.access == .granted && record.calendar.map(store.hasCalendar) == true
         state = switch (record.isOn, store.access, exists) {
@@ -204,9 +208,9 @@ public final class PlanCalendar {
         guard let plans, mayWrite(plans), state == .on, let id = record?.calendar else { return }
         let calendar = calendar(), today = DayKey(clock(), calendar: calendar)
         do {
-            let wanted = PlanEntry.all(plans.all, from: today), units = Set(wanted.map(\.unit))
-            // Vergangenes bleibt, außer die Einheit steht jetzt an einem späteren Tag.
-            let stored = try store.entries(in: id, from: today.adding(-PlanEntry.daysBack).start(calendar)).filter { entry in entry.day >= today || entry.unit.map(units.contains) == true }
+            let wanted = PlanEntry.all(plans.all, from: today), missed = Set(wanted.filter { !$0.isDone }.map(\.unit))
+            // Vergangenes bleibt, außer eine verpasste Einheit steht jetzt an einem späteren Tag.
+            let stored = try store.entries(in: id, from: today.adding(-PlanEntry.daysBack).start(calendar)).filter { entry in entry.day >= today || entry.unit.map(missed.contains) == true }
             let steps = CalendarSteps(wanted, stored: stored)
             guard !steps.isEmpty else { last = nil; problem = nil; onChange(); return }
             let count = last?.steps == steps ? (last?.count ?? 0) + 1 : 1
@@ -259,7 +263,7 @@ public final class PlanCalendar {
             let hasPlan = plans?.all.contains { $0.status == .active } == true
             next.waits = try !hasPlan && next.calendar.map(hasTrainings) == true
             try memory.save(next)
-            record = next
+            record = next; isForgotten = false
         } catch { problem = "Der Kalender „Lichtstand“ ließ sich nicht anlegen."; check(); return }
         sync(plans)
     }
@@ -287,6 +291,13 @@ public final class PlanCalendar {
                 record = next; try? memory.save(next)
             } catch { problem = "Der Kalender „Lichtstand“ ließ sich nicht löschen. Er steht noch da." }
         }
+        check()
+    }
+
+    /// Bevor die App alle eigenen Daten löscht: Danach gibt es keinen Plan mehr, und nichts davon darf den Kalender leeren.
+    public func forget() {
+        turnOff(deletes: false)
+        isForgotten = true; problem = nil
         check()
     }
 

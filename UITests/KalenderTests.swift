@@ -199,6 +199,13 @@ final class KalenderTests: XCTestCase {
         user.tap("Trotzdem anlegen"); waitForListing(user, "Nach dem Anlegen") { $0.contains("neu-1:") }
     }
 
+    /// Steht schon ein Kalender mit dem Namen da, sagt die Rückfrage das, auch wenn der eigene verschwunden ist.
+    func testFehltNebenGleichemNamen() {
+        let user = open("kalender", "fortDoppelt", more: ["-frisch"])
+        user.tap("Neu anlegen"); user.expect("Es gibt schon einen Kalender"); user.settle(); user.photograph("kalender-neu-neben-altem", in: self)
+        XCTAssertFalse(listing(user).contains("neu-"), "Ungefragt angelegt")
+    }
+
     /// Eine beschädigte Plandatei leert den Kalender nicht, auch nicht beim übernächsten Start.
     func testPlaeneUnlesbar() {
         var user = open("assistent", "eingetragen", server: "plan", more: ["-frisch"])
@@ -237,12 +244,14 @@ final class KalenderEchtTests: XCTestCase {
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = system.alerts.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'full access' OR label CONTAINS[c] 'vollen zugriff' OR label CONTAINS[c] 'vollzugriff'")).firstMatch
         let report = user.app.staticTexts["echtprobe"], end = Date().addingTimeInterval(120)
-        while Date() < end, !report.label.hasSuffix("fertig") { if allow.exists { allow.tap() }; Thread.sleep(forTimeInterval: 1) }
+        // Die Rückfrage kann vor der Probe erscheinen. Und `label` gibt es erst, wenn das Element da ist.
+        while Date() < end, !(report.exists && report.label.hasSuffix("fertig")) { if allow.exists { allow.tap() }; Thread.sleep(forTimeInterval: 1) }
+        guard report.exists else { XCTFail("Die Probe am echten Kalender erscheint nicht"); return }
         let lines = report.label.components(separatedBy: "\n")
         print("Echter Kalender:\n" + report.label)
         XCTAssertEqual(lines.last, "fertig", "Die Probe ist nicht fertig")
         XCTAssertEqual(lines.filter { $0.hasPrefix("FALSCH") }, [])
-        XCTAssertGreaterThan(lines.filter { $0.hasPrefix("ok ") }.count, 20)
+        XCTAssertGreaterThan(lines.filter { $0.hasPrefix("ok ") }.count, 30)
         user.photograph("kalender-echt", in: self)
     }
 }

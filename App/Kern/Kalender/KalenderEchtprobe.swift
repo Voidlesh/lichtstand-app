@@ -27,10 +27,12 @@ private final class Echtprobe {
     private final class Counting: PlanCalendarStore {
         let inner = EventKitDienst()
         var writes = 0
+        /// Einträge, die angeblich im eigenen Kalender liegen. So kommt eine fremde Kennung bis zum Schreiben.
+        var smuggled: [StoredEntry] = []
         var access: CalendarAccess { inner.access }
         func hasCalendar(_ id: String) -> Bool { inner.hasCalendar(id) }
         func createCalendar(_ remember: (String) throws -> Void) throws -> String { try inner.createCalendar(remember) }
-        func entries(in id: String, from: Date) throws -> [StoredEntry] { try inner.entries(in: id, from: from) }
+        func entries(in id: String, from: Date) throws -> [StoredEntry] { try inner.entries(in: id, from: from) + smuggled }
         func apply(_ steps: CalendarSteps, in id: String) throws { writes += 1; try inner.apply(steps, in: id) }
         func contents(of id: String) -> CalendarContents { inner.contents(of: id) }
         func deleteCalendar(_ id: String) throws { try inner.deleteCalendar(id) }
@@ -43,6 +45,9 @@ private final class Echtprobe {
     private struct Missing: Error {}
 
     private var lines: [String] = []
+    /// Termine gelten nur, solange es ihren Zugang gibt.
+    private var opened: [EKEventStore] = []
+    private func open() -> EKEventStore { let store = EKEventStore(); opened.append(store); return store }
     private let memory = Memory()
     private let today = DayKey.today
 
@@ -55,7 +60,7 @@ private final class Echtprobe {
 
     /// Alles, was außerhalb des eigenen Kalenders steht, mit jedem Feld.
     private func foreign() -> [String] {
-        let store = EKEventStore()
+        let store = open()
         // Ohne abonnierte: iOS lädt Feiertage nach, wann es will.
         let calendars = store.calendars(for: .event).filter { $0.type == .local && $0.calendarIdentifier != memory.record?.calendar }
         var found = calendars.map { "Kalender \($0.calendarIdentifier) \($0.title)" }
@@ -69,7 +74,7 @@ private final class Echtprobe {
         return found.sorted()
     }
     private func own() -> [EKEvent] {
-        let store = EKEventStore()
+        let store = open()
         guard let id = memory.record?.calendar, let calendar = store.calendar(withIdentifier: id) else { return [] }
         return store.events(matching: store.predicateForEvents(withStart: today.adding(-30).start(), end: today.adding(400).start(), calendars: [calendar]))
     }
@@ -95,7 +100,7 @@ private final class Echtprobe {
 
     /// Ein Kalender, der auch „Lichtstand“ heißt, mit einem Termin, der sogar das Zeichen der App trägt.
     private func addNamesake() throws -> String {
-        let store = EKEventStore()
+        let store = open()
         guard let source = store.sources.first(where: { $0.sourceType == .local }) ?? store.defaultCalendarForNewEvents?.source else { throw Missing() }
         let calendar = EKCalendar(for: .event, eventStore: store)
         calendar.title = KalenderZugang.name; calendar.source = source
@@ -182,7 +187,7 @@ private final class Echtprobe {
         check("Danach ist Ruhe", againStore.writes == 1 && again.problem == nil, "\(againStore.writes) \(again.problem ?? "")")
 
         // Eigener Eintrag des Nutzers im Kalender der App
-        let hand = EKEventStore()
+        let hand = open()
         guard let id = memory.record?.calendar, let calendar = hand.calendar(withIdentifier: id) else { throw Missing() }
         let shoes = EKEvent(eventStore: hand)
         shoes.calendar = calendar; shoes.title = "Laufschuhe abholen"; shoes.startDate = today.adding(4).start().addingTimeInterval(36_000); shoes.endDate = shoes.startDate.addingTimeInterval(1800)
@@ -197,21 +202,49 @@ private final class Echtprobe {
         check("Gelesen wird nur Gewähltes", dienst.appointments(in: [namesake], during: week).count == 2 && dienst.appointments(in: [], during: week).isEmpty && dienst.appointments(in: ["gibt es nicht"], during: week).isEmpty)
         check("Fremdes nach dem Eintragen gleich", foreign() == before, "\(Set(foreign()).symmetricDifference(before))")
 
+        // Scheitert das Sichern, bleibt nichts Halbes zurück, und derselbe Zugang schreibt danach richtig.
+        plan.weeks[some][0].title = "Zweiter Name"; plan.weeks[last + 1].append(PlannedWorkout(weekday: 5, title: "Noch dazu", kind: .running, targetMinutes: 20))
+        let steady = own().map { "\($0.eventIdentifier ?? "-") \($0.title ?? "-")" }.sorted()
+        thirdStore.inner.failsToCommit = true
+        third.sync(try read([plan]))
+        check("Fehler beim Sichern ändert nichts", third.problem != nil && own().map { "\($0.eventIdentifier ?? "-") \($0.title ?? "-")" }.sorted() == steady, third.problem ?? "kein Hinweis")
+        thirdStore.inner.failsToCommit = false
+        third.sync(try read([plan]))
+        check("Danach ohne Hinweis", third.problem == nil, third.problem ?? "")
+        compare("Nach dem Fehler", plan)
+
+        // Vom Nutzer in einen fremden Kalender verschoben: Dort rührt die App den Eintrag nicht mehr an, selbst wenn sie seine Kennung bekommt.
+        let mover = open(), moving = own().first { unit($0) == plan.weeks[some][0].id }
+        guard let moving, let event = mover.event(withIdentifier: moving.eventIdentifier), let target = mover.calendar(withIdentifier: namesake) else { throw Missing() }
+        event.calendar = target
+        try mover.save(event, span: .futureEvents, commit: true)
+        let moved = foreign(), foreignID = event.eventIdentifier ?? ""
+        check("Verschoben", moved.contains { $0.contains("Zweiter Name") } && !own().contains { unit($0) == plan.weeks[some][0].id })
+        let (guarded, guardedStore) = start()
+        guardedStore.smuggled = [StoredEntry(id: foreignID, unit: plan.weeks[some][0].id, day: today, title: "anders", isPlain: true)]
+        guarded.sync(try read([plan]))
+        check("Fremde Kennung wird nicht geändert", guardedStore.writes == 1 && foreign() == moved, "\(guardedStore.writes) \(Set(foreign()).symmetricDifference(moved))")
+        guardedStore.smuggled = [StoredEntry(id: foreignID, unit: UUID(), day: today.adding(1), title: "anders", isPlain: true)]
+        guarded.sync(try read([plan]))
+        check("Fremde Kennung wird nicht gelöscht", guardedStore.writes == 2 && foreign() == moved, "\(guardedStore.writes) \(Set(foreign()).symmetricDifference(moved))")
+        third.sync(try read([plan]))
+        compare("Verschobenes neu eingetragen", plan)
+
         // Abschalten löscht nur den eigenen
         third.turnOff(deletes: true)
-        check("Eigener Kalender gelöscht", third.state == .off && third.problem == nil && EKEventStore().calendar(withIdentifier: id) == nil && memory.record?.calendar == nil, "\(third.state) \(third.problem ?? "")")
-        check("Fremdes nach dem Löschen gleich", foreign() == before, "\(Set(foreign()).symmetricDifference(before))")
+        check("Eigener Kalender gelöscht", third.state == .off && third.problem == nil && open().calendar(withIdentifier: id) == nil && memory.record?.calendar == nil, "\(third.state) \(third.problem ?? "")")
+        check("Fremdes nach dem Löschen gleich", foreign() == moved, "\(Set(foreign()).symmetricDifference(moved))")
 
         // Von Hand gelöscht: Die App merkt es, legt nichts von selbst an und rührt nichts an.
         let (fourth, fourthStore) = start()
         fourth.turnOn(try read([plan]))
-        let other = EKEventStore()
+        let other = open()
         guard let second = memory.record?.calendar, let gone = other.calendar(withIdentifier: second) else { throw Missing() }
         try other.removeCalendar(gone, commit: true)
         for _ in 0..<20 { fourth.sync(try read([plan])); if fourth.state == .missing { break }; try await Task.sleep(for: .milliseconds(500)) }
         check("Von Hand gelöscht", fourth.state == .missing && fourthStore.writes == 1 && memory.record?.calendar == second, "\(fourth.state) \(fourthStore.writes)")
         fourth.turnOff(deletes: true)
-        check("Fremdes nach allem gleich", foreign() == before, "\(Set(foreign()).symmetricDifference(before))")
+        check("Fremdes nach allem gleich", foreign() == moved, "\(Set(foreign()).symmetricDifference(moved))")
     }
 
     /// Die Kennung im echten Schlüsselbund, danach wieder leer.

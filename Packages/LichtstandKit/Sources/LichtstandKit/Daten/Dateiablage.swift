@@ -44,6 +44,8 @@ public struct FileStore: Sendable {
 
     public init(folder: URL, confidentialFolder: URL) { self.folder = folder; self.confidentialFolder = confidentialFolder }
 
+    /// Liegt da, solange Trainingspläne durch eine beschädigte Datei fehlen.
+    private var planLoss: URL { folder.appendingPathComponent("plaene.fehlen") }
     private func url(_ slot: CollectionFile) -> URL { (slot.isConfidential ? confidentialFolder : folder).appendingPathComponent(slot.file) }
 
     public mutating func load(now: Date = Date()) throws -> UserCollections {
@@ -62,7 +64,10 @@ public struct FileStore: Sendable {
             } catch { damaged.append(slot) }
         }
         collections.settle()
-        plans = PlanReading(isRead: !locked.contains { $0.key == PlanReading.key }, isPartial: damaged.contains { $0.key == PlanReading.key } || shortened.contains { $0 == PlanReading.file })
+        // Vor dem Beiseitelegen vermerkt: Endet die App danach, läse der nächste Start sonst nur „keine Pläne“.
+        let isDamaged = damaged.contains { $0.key == PlanReading.key }, losesPlans = isDamaged || shortened.contains(PlanReading.file)
+        if losesPlans { do { try Data().write(to: planLoss, options: Self.options) } catch { if isDamaged { unread.insert(PlanReading.file) } } }
+        plans = PlanReading(isRead: !locked.contains { $0.key == PlanReading.key }, isPartial: losesPlans || FileManager.default.fileExists(atPath: planLoss.path))
         guard !damaged.isEmpty || !locked.isEmpty else { return collections }
 
         if !damaged.isEmpty {
@@ -72,6 +77,7 @@ public struct FileStore: Sendable {
             for slot in damaged {
                 // Vertrauliches hebt niemand auf, auch nicht unlesbar.
                 if slot.isConfidential { do { try FileManager.default.removeItem(at: url(slot)) } catch { unread.insert(slot.file) }; continue }
+                guard !unread.contains(slot.file) else { continue }
                 do { try FileManager.default.moveItem(at: url(slot), to: url(slot).appendingPathExtension("defekt-\(stamp)")) }
                 catch { unread.insert(slot.file) }         // Beiseitelegen misslungen: dann eben nie überschreiben.
             }
@@ -106,6 +112,8 @@ public struct FileStore: Sendable {
                 written[slot.file] = data; stamps[slot.file] = stamp
             } catch { failure = failure ?? error }         // Die übrigen Sammlungen trotzdem sichern.
         }
+        // Liegt wieder ein laufender Plan auf der Platte, zählt der alte Verlust nicht mehr.
+        if failure == nil, collections.plans.contains(where: { $0.status == .active }), !unread.contains(PlanReading.file) { try? FileManager.default.removeItem(at: planLoss) }
         if let failure { throw failure }
         if !blocked.isEmpty { throw SaveProblem.notRead(blocked) }
     }

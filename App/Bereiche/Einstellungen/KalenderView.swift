@@ -119,6 +119,9 @@ struct KalenderView: View {
         .listRowBackground(Theme.card)
     }
 
+    private static let lostText = "Vielleicht sind nur die iCloud-Kalender auf diesem iPhone ausgeschaltet. Dann kommt der alte Kalender zurück, sobald du sie wieder einschaltest. Legst du jetzt einen neuen an, kennt Lichtstand den alten nicht mehr: Er bliebe daneben stehen, und du könntest ihn nur in der Kalender-App löschen."
+    private static let namesakeText = "Es gibt schon einen Kalender „Lichtstand“, den diese App nicht wiedererkennt. Vielleicht ist es der alte, vielleicht stammt er von einem anderen iPhone. Lichtstand lässt ihn, wie er ist. Legst du einen neuen an, stehen deine Trainings in beiden, und den alten kannst du nur in der Kalender-App löschen."
+
     private var entering: some View {
         Toggle(isOn: Binding(get: { isOn }, set: { $0 ? begin() : end() })) { FarbLabel("Geplante Trainings eintragen", "calendar.badge.plus", Theme.strength) }
             .disabled(isWorking)
@@ -137,7 +140,7 @@ struct KalenderView: View {
                 Button("Trotzdem anlegen") { zugang.turnOn() }
                 Button("Abbrechen", role: .cancel) { asksToReplace = false }
             } message: {
-                Text("Vielleicht sind nur die iCloud-Kalender auf diesem iPhone ausgeschaltet. Dann kommt der alte Kalender zurück, sobald du sie wieder einschaltest. Legst du jetzt einen neuen an, kennt Lichtstand den alten nicht mehr: Er bliebe daneben stehen, und du könntest ihn nur in der Kalender-App löschen.")
+                Text(zugang.hasNamesake ? Self.namesakeText : Self.lostText)
             }
     }
 
@@ -146,7 +149,7 @@ struct KalenderView: View {
         case .on:
             if let contents = zugang.contents { Text.ganz(Self.count(contents)).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
             if zugang.isWaiting, zugang.contents?.planned ?? 0 > 0 {
-                Hinweiszeile(text: "Die Trainings im Kalender stammen aus einem Plan, den es in Lichtstand nicht mehr gibt. Sie bleiben stehen, bis wieder ein Plan läuft. Dann ersetzt Lichtstand sie.")
+                Hinweiszeile(text: "Die Trainings im Kalender stammen aus einem Plan, der in Lichtstand nicht läuft. Sie bleiben stehen, bis wieder ein Plan läuft. Dann ersetzt Lichtstand sie.")
             } else if model.activePlan == nil { Text.ganz("Du hast gerade keinen laufenden Plan. Sobald einer läuft, stehen seine Einheiten im Kalender.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
         case .left:
             Text.ganz("Der Kalender „Lichtstand“ steht noch da, wird aber nicht mehr aktualisiert.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)

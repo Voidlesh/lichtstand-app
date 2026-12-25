@@ -425,4 +425,20 @@ private extension PlanCalendar {
         for _ in 0..<2 { own.sync(moved) }
         #expect(store.calendars["neu1"]!["erledigt"]?.day == lastDay.adding(-2) && store.commits == 2)
     }
+
+    /// „Alles löschen“ hält auch, wenn der Schlüsselbund nichts annimmt oder den Stand erst danach hergibt.
+    @Test func vergessenGiltAuchOhneSichern() {
+        start().turnOn(plans)
+        let own = start(), late = start()
+        own.sync(plans)
+        memory.isLocked = true
+        own.forget(); late.forget()
+        own.sync([])
+        memory.isLocked = false
+        own.sync([]); late.sync([])
+        #expect(titles().count == 5 && own.state == .left && late.state == .left && own.problem == nil)
+        own.turnOn(plans)
+        own.sync([])
+        #expect(own.state == .on && titles().isEmpty, "Nach dem Einschalten folgt er wieder dem Plan")
+    }
 }
