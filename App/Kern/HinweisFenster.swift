@@ -12,7 +12,7 @@ enum HinweisFenster {
     static func show(_ text: String, onClose: @escaping @MainActor () -> Void) -> Bool {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) else { return false }
-        let root = UIViewController()
+        let root = UIViewController(), before = scene.keyWindow
         let new = UIWindow(windowScene: scene)
         new.windowLevel = .alert
         new.overrideUserInterfaceStyle = .dark
@@ -24,6 +24,8 @@ enum HinweisFenster {
         let alert = UIAlertController(title: "Hinweis", message: text, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Verstanden", style: .default) { _ in
             window?.isHidden = true; window = nil
+            // Sonst entscheidet iOS, welches Fenster die Eingaben bekommt, und ein Textfeld öffnet vielleicht keine Tastatur.
+            before?.makeKey()
             onClose()
         })
         root.present(alert, animated: true)

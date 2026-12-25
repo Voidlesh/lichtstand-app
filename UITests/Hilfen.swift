@@ -34,9 +34,25 @@ struct Bediener {
         if left > 0, left < 90 { Thread.sleep(forTimeInterval: left + 2) }
     }
 
-    /// Zeitzone, in der es jetzt kurz nach 20 Uhr ist. Ab 19 Uhr läuft die Uhr der Beispieldaten mit.
-    static var evening: [String: String] {
-        let hour = Int(Date().timeIntervalSince1970 / 3600) % 24, ahead = (20 - hour + 24) % 24, offset = ahead > 14 ? ahead - 24 : ahead
+    /// So oft wurde in diesem Durchgang nachgetippt.
+    private static var repeated = 0
+
+    /// Ab 19 Uhr läuft die Uhr der Beispieldaten mit.
+    static var evening: [String: String] { zone(at: 20) }
+    /// Weit weg von Mitternacht, zu jeder Zeit des Laufs.
+    static var noon: [String: String] { zone(at: 12) }
+
+    /// Zeitzone, in der es jetzt 23:58 Uhr ist, mit dem Tag davor und dem danach, geschrieben wie „24. Dezember“.
+    static var beforeMidnight: (environment: [String: String], old: String, new: String) {
+        let now = Date(), minute = Int(now.timeIntervalSince1970 / 60) % 1440, ahead = 23 * 60 + 58 - minute, offset = ahead > 14 * 60 ? ahead - 1440 : ahead
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "de_DE"); formatter.timeZone = TimeZone(secondsFromGMT: offset * 60); formatter.dateFormat = "d. MMMM"
+        return (["TZ": String(format: "GMT%@%02d%02d", offset < 0 ? "-" : "+", abs(offset) / 60, abs(offset) % 60)], formatter.string(from: now), formatter.string(from: now.addingTimeInterval(300)))
+    }
+
+    /// Zeitzone, in der diese Stunde gerade läuft.
+    private static func zone(at wanted: Int) -> [String: String] {
+        let hour = Int(Date().timeIntervalSince1970 / 3600) % 24, ahead = (wanted - hour + 24) % 24, offset = ahead > 14 ? ahead - 24 : ahead
         return ["TZ": offset == 0 ? "GMT" : "Etc/GMT\(offset > 0 ? "-" : "+")\(abs(offset))"]
     }
 
@@ -53,11 +69,18 @@ struct Bediener {
         target.typeText(text)
     }
 
-    /// Unter Last verschluckt der Simulator vereinzelt einen Tipp. Genau ein zweiter ist erlaubt, er steht im Protokoll.
+    /// Vereinzelt kommt ein Tipp nicht an, die Ursache ist offen. Genau ein zweiter ist erlaubt. `Scripts/tipps.sh` macht daraus eine Warnung am Lauf, ab dem dritten je Teil wird er rot.
     func tap(_ target: XCUIElement, until hasArrived: () -> Bool) {
         target.tap()
         guard !hasArrived() else { return }
-        XCTContext.runActivity(named: "Zweiter Tipp, der erste kam nicht an") { _ in target.tap() }
+        Self.repeated += 1
+        let name = target.identifier.isEmpty ? target.label : target.identifier
+        XCTContext.runActivity(named: "NACHGETIPPT „\(name)“ bei \(target.frame), Bild nachgetippt-\(Self.repeated)") { step in
+            let picture = XCTAttachment(screenshot: app.screenshot())
+            picture.name = "nachgetippt-\(Self.repeated)"; picture.lifetime = .keepAlways
+            step.add(picture)
+        }
+        target.tap()
     }
 
     /// Wartet, bis geladen ist und Balken und Bögen eingelaufen sind.

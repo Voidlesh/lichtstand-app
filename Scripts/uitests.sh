@@ -80,6 +80,7 @@ print(next((d[n] for n in ('iPhone SE (3rd generation)','iPhone 16e','iPhone 17e
 fi
 grep -E "Test Case .*failed|: error:" uitests.log | sed -E 's/^.*(UITests\/)/\1/' | sort -u
 "$(dirname "$0")/ruhe.sh" uitests.log
+"$(dirname "$0")/tipps.sh" uitests.log || result=1
 ls "$out" | wc -l
 # Bei Rot die Ursache ins Protokoll holen. Das Protokoll ist öffentlich, deshalb ohne Rechner- und Nutzernamen.
 if [ $result -ne 0 ]; then

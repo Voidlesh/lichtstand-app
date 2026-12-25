@@ -30,5 +30,8 @@ public struct DayKey: Hashable, Comparable, Codable, Sendable, CustomStringConve
         calendar.dateComponents([.day], from: other.start(calendar), to: start(calendar)).day ?? 0
     }
 
+    /// Der gezeigte Tag nach einem Tageswechsel: „Heute“ wandert mit, ein bewusst gewählter Tag bleibt stehen.
+    public func following(from previous: DayKey, to today: DayKey) -> DayKey { self == previous ? today : self }
+
     public static func < (a: DayKey, b: DayKey) -> Bool { a.id < b.id }
 }

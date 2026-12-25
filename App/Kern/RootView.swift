@@ -31,6 +31,14 @@ struct RootView: View {
                 guard phase == .active, let last = model.lastRefresh, Date().timeIntervalSince(last) > 300 else { return }
                 Task { await model.refresh() }
             }
+            // An der Wurzel, damit es auf jeder Seite gilt, auch im Gespräch und in Blättern.
+            .onNewDay { previous in
+                model.changeDay(from: previous)
+                Task {
+                    await model.refresh()
+                    if model.data.settings.weatherEnabled { await WeatherService.shared.refresh() }
+                }
+            }
             .onChange(of: model.notice) { showNotice() }
     }
 

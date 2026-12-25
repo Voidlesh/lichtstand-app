@@ -4,6 +4,15 @@ import Testing
 
 /// Eigene Daten und Beispieldaten: Was gespeichert, gezeigt und exportiert wird.
 @Suite struct DatenhaltungTests {
+    /// Die App bleibt über Mitternacht offen, oder sie wird Tage später wieder geöffnet.
+    @Test func tageswechsel() {
+        let evening = DayKey(at(lastDay, 23.99), calendar: berlin), morning = DayKey(at(lastDay, 24.01), calendar: berlin), chosen = lastDay.adding(-1)
+        #expect(evening == lastDay && morning == lastDay.adding(1))
+        #expect(evening.following(from: evening, to: morning) == morning)
+        #expect(evening.following(from: evening, to: lastDay.adding(3)) == lastDay.adding(3))
+        #expect(chosen.following(from: evening, to: morning) == chosen)
+    }
+
     private let noon = at(lastDay, 12)
 
     private func meal(_ name: String) -> MealEntry { MealEntry(date: noon, slot: .lunch, food: Food(id: name, name: name, per100g: Nutrients(kcal: 100)), grams: 100) }

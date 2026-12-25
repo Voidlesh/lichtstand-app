@@ -24,6 +24,8 @@ final class AppModel {
     private(set) var records: [DayKey: DayRecord] = [:]
     private(set) var output = EngineOutput()
     var selectedDay = DayKey.today
+    /// Der laufende Tag, beobachtet: `DayKey.today` allein zeichnet um Mitternacht nichts neu.
+    private(set) var day = DayKey.today
     let cycle = ZyklusStand()
     @ObservationIgnored private(set) lazy var actions = ActionRunner(host: self)
 
@@ -52,6 +54,12 @@ final class AppModel {
     @ObservationIgnored var lastPage: ShownPage?
 
     init(health: HealthGateway = HealthGateway(), store: LocalStore = LocalStore()) { self.health = health; self.store = store }
+
+    /// Um Mitternacht oder beim ersten Öffnen am neuen Tag.
+    func changeDay(from previous: DayKey) {
+        day = .today
+        selectedDay = selectedDay.following(from: previous, to: day)
+    }
 
     // MARK: Lesen
 

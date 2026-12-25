@@ -350,7 +350,7 @@ private struct AssistentKopf: View {
     var body: some View {
         VStack(spacing: Theme.Space.xs) {
             LightOrb(isMoving: true).frame(width: size, height: size).shadow(color: Theme.load.opacity(0.28), radius: size * 0.22, y: size * 0.1).padding(.bottom, Theme.Space.l)
-            Text(KoerperText.weekdayDate(.today)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+            Text(KoerperText.weekdayDate(model.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
             Text(greeting).font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             if let note { Text(note).font(.footnote).foregroundStyle(Theme.textFaint).padding(.top, Theme.Space.xs) }
         }

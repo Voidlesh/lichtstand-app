@@ -32,13 +32,27 @@ final class WeckerTests: XCTestCase {
         let sentences = [("bereit", promise), ("abgelehnt", "Dein Wecker klingelt nicht, die Erlaubnis fehlt"), ("fehler", "Dein Wecker ist nicht gestellt"),
                          ("ablauf", "die App läuft vorher ab"), ("aus", "Dein Wecker ist aus"), ("demo", "er klingelt nicht")]
         for (state, sentence) in sentences {
-            let user = Bediener("schlaf", options: state == "demo" ? [] : ["-weckerprobe", state])
+            let user = Bediener("schlaf", options: state == "demo" ? [] : ["-weckerprobe", state], environment: Bediener.noon)
             XCTAssertTrue(user.app.staticTexts.firstMatch.waitForExistence(timeout: 20), "Die Schlafseite bleibt leer")
             // Der Satz steht am Ende der Karte, die Überschrift ist dann mit im Bild.
             let line = user.app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", sentence, "07:00")).firstMatch
             XCTAssertTrue(user.scroll(to: line), "\(state): „\(sentence)“ fehlt")
             if state != "bereit" { XCTAssertFalse(user.element(promise).exists, "\(state): Der Wecker klingelt nicht, die Karte verspricht es aber") }
             user.photograph("\(state)-heute-nacht", in: self)
+        }
+    }
+
+    /// Wer die App über Mitternacht offen hat, sieht danach den neuen Tag, und die Schlafseite nennt den Wecker wieder.
+    func testUeberMitternacht() {
+        continueAfterFailure = true
+        for screen in ["schlaf", "heute", "assistent"] {
+            let (environment, old, new) = Bediener.beforeMidnight, user = Bediener(screen, options: ["-weckerprobe", "fehler"], environment: environment)
+            user.expect(old, timeout: 30)
+            user.expect(new, timeout: 150); user.settle()
+            XCTAssertFalse(user.element(old).exists, "\(screen): Der alte Tag steht noch da")
+            user.photograph("mitternacht-\(screen)", in: self)
+            guard screen == "schlaf" else { continue }
+            XCTAssertTrue(user.scroll(to: user.element("Dein Wecker ist nicht gestellt")), "Nach Mitternacht fehlt „Heute Nacht“")
         }
     }
 
