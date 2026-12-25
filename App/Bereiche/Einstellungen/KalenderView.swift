@@ -162,7 +162,12 @@ struct KalenderView: View {
     @MainActor static func summary(_ model: AppModel) -> String {
         let zugang = KalenderZugang.shared
         if model.data.settings.demoMode { return "Pausiert, Demo-Modus ist an" }
-        let parts = [zugang.consent.isGiven ? "Assistent: \(reading(model))" : nil, zugang.state == .on ? "Trainings werden eingetragen" : [.noPermission, .missing].contains(zugang.state) ? "Trainings: unterbrochen" : nil].compactMap { $0 }
+        var parts: [String] = zugang.consent.isGiven ? ["Assistent: \(reading(model))"] : []
+        switch zugang.state {
+        case .on: parts.append("Trainings werden eingetragen")
+        case .noPermission, .missing: parts.append("Trainings: unterbrochen")
+        case .off, .left, .unknown: break
+        }
         return parts.isEmpty ? "Aus" : parts.joined(separator: ", ")
     }
 

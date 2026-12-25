@@ -18,6 +18,8 @@ final class KalenderTests: XCTestCase {
         XCTAssertTrue(small.isEmpty, "\(name): zu klein \(small)", file: file, line: line)
         user.photograph("kalender-" + name, pages: pages, in: self)
     }
+    /// `toggle` und `tap` suchen nur nach unten.
+    private func up(_ user: Bediener) { user.app.swipeDown(velocity: .fast); user.app.swipeDown(velocity: .fast); user.settle() }
     /// Was wirklich in den Kalendern steht.
     private func listing(_ user: Bediener) -> String { user.app.descendants(matching: .any)["Kalenderprobe"].value as? String ?? "" }
     private func waitForListing(_ user: Bediener, _ what: String, file: StaticString = #filePath, line: UInt = #line, _ isRight: (String) -> Bool) {
@@ -49,7 +51,7 @@ final class KalenderTests: XCTestCase {
         user = open("kalender", "gespeichert")
         user.expect("12\u{A0}Trainings stehen im Kalender"); user.settle()
         XCTAssertEqual(listing(user), before, "Nach dem Neustart steht etwas anderes im Kalender")
-        show("eingetragen", user, pages: 2)
+        show("eingetragen", user, pages: 2); up(user)
         user.toggle(Self.entering); user.expect("Nicht mehr eintragen?")
         XCTAssertTrue(user.element("verschwinden 12\u{A0}Trainings und 1\u{A0}anderer Eintrag").exists, "Die Rückfrage nennt nicht, was verschwindet")
         user.settle(); user.photograph("kalender-loeschen", in: self)
@@ -71,7 +73,7 @@ final class KalenderTests: XCTestCase {
     /// Einschalten fragt iOS und legt genau einen Kalender an. Behalten und später löschen geht auch.
     func testEinschaltenUndBehalten() {
         let user = open("kalender", "bereit", more: ["-frisch"])
-        user.expect(Self.entering); XCTAssertFalse(listing(user).contains("neu-")); show("aus", user, pages: 2)
+        user.expect(Self.entering); XCTAssertFalse(listing(user).contains("neu-")); show("aus", user, pages: 2); up(user)
         user.toggle(Self.entering, turnsOn: true)
         waitForListing(user, "Nach dem Einschalten") { $0.contains("neu-1:") && !$0.contains("neu-2:") }
         user.expect("steht noch kein Training"); show("an-ohne-plan", user)
@@ -114,7 +116,7 @@ final class KalenderTests: XCTestCase {
         XCTAssertTrue(["Arbeit", "Familie", "Feiertage"].allSatisfy { !isOn($0, user) }, "Ein Kalender ist schon gewählt")
         show("keiner-gewaehlt", user)
         user.toggle("Arbeit", turnsOn: true); user.settle()
-        XCTAssertFalse(user.element("Wähle mindestens einen Kalender").exists); show("einer-gewaehlt", user, pages: 2)
+        XCTAssertFalse(user.element("Wähle mindestens einen Kalender").exists); show("einer-gewaehlt", user, pages: 2); up(user)
         user.toggle(Self.reading); user.settle(); XCTAssertFalse(user.element("Arbeit", in: .switch).exists, "Nach dem Ausschalten bleibt die Auswahl")
     }
 
@@ -123,7 +125,7 @@ final class KalenderTests: XCTestCase {
         var user = open("assistent", "gewaehlt", server: "termine", more: ["-frisch"])
         ask("Wann passt morgen ein Lauf?", user); user.expect("wenig Platz", timeout: 20); user.settle()
         XCTAssertTrue(sent(user).contains("Teamrunde"), "Der Termin kam nicht an: \(sent(user).suffix(600))")
-        XCTAssertFalse(sent(user).contains("Laborwerte"), "Ein geschützter Titel ging hinaus")
+        XCTAssertFalse(sent(user).contains("besprechen"), "Ein geschützter Titel ging hinaus")
         user.photograph("kalender-gelesen", in: self)
         // Der Verlauf wird kurz nach der Antwort gesichert.
         Thread.sleep(forTimeInterval: 2)

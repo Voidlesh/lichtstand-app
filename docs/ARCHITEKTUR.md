@@ -107,6 +107,23 @@ Regeln: Die Einrichtung setzt die Auswahl, sie ergänzt keine frühere. Jede Fre
 
 Aus Text oder Foto entsteht ein `MealEstimate`, von Claude über den Server oder nur aus Text vom Modell auf dem iPhone. `EstimateCheck` verwirft unmögliche Werte und nimmt, wo es passt, Nährwerte aus eigenen Lebensmitteln und der Grundliste. Eingetragen wird erst, was der Nutzer geprüft hat. Vor jeder Schätzung prüft `QuestionTopic.mealPriority` die Beschreibung: Einen klaren Notfall sieht kein Modell, die App zeigt Nummern und feste Antwort. Zucker, gesättigte Fette, Ballaststoffe und Salz können fehlen. `Nutrients.gaps` merkt sich das auch in Summen, dann steht „mindestens“ oder „–“ da. Eigene Gerichte sind `Recipe`; eingetragen werden sie als normales `Food`.
 
+## Kalender
+
+Zwei getrennte Dinge auf einer Seite (`KalenderView`), beide am Anfang aus. `KalenderZugang` verbindet sie mit der App, `KalenderDienst.swift` ist die einzige Datei mit EventKit. Im Simulator gibt es nur `NachgestellterKalender` (`-kalender <fall>`).
+
+**Lesen für den Assistenten.** `get_calendar` gibt es nur im Gespräch, nie für eine verbundene KI. `ChatTools` öffnet den Kalender nur für einen gültigen Aufruf, höchstens 14 Tage auf einmal und 60 Termine, der Rest steht als Zahl in `omitted`.
+- **Zustimmung:** eine eigene, `ki.kalender.zustimmung.1`, weil die Titel von anderen stammen können. Dazu wählt der Nutzer jeden Kalender einzeln. Endet die Zustimmung zu Claude, endet diese mit.
+- **Hinaus** gehen Beginn, Ende, ganztägig und Titel. Links und Mailadressen fallen aus dem Titel, und klingt er nach Geschütztem (`PrivateWords`), fehlt er ganz.
+- **Fremder Text:** Sobald ein Titel geliefert ist, wird jede Änderung in diesem Gespräch ein Vorschlag, auch eine in derselben Antwort.
+- **Speichern:** Während der Antwort braucht Claude die Termine im Verlauf. Beim Sichern ersetzt `ChatLog.record` das Ergebnis durch „nicht gespeichert“ und lässt die Denkblöcke weg, die Anzeige verliert ihre Zeilen (`ReadActivity.kept`). Export und Sicherung kennen nur diesen Stand. Es bleibt, was der Assistent in seiner Antwort selbst schreibt. Das sagt die Zustimmung.
+- **Widerruf:** `ChatRecord.calendars` merkt sich die Kennungen der gelesenen Kalender. Ist einer davon nicht mehr freigegeben, geht aus diesem Gespräch nichts mehr hinaus.
+
+**Geplante Trainings.** `PlanCalendar` (Rechenkern, mit nachgestelltem Kalender getestet) hält den Kalender „Lichtstand“ gleich mit dem laufenden Plan, ab heute und nur in diese Richtung. Er vergleicht jedes Mal den ganzen Stand statt einzelner Änderungen. Deshalb ist egal, wer den Plan geändert hat: `AppModel.save` meldet jede Änderung, auch von Assistent, eigener KI und „Rückgängig“. Einträge sind ganztägig, denn ein Plan kennt keine Uhrzeit.
+- **Welcher Kalender:** nur der, dessen Kennung beim Anlegen gespeichert wurde (`KalenderMerker`, Schlüsselbund). Fehlt sie oder passt sie nicht, ändert und löscht die App nichts.
+- **Keine doppelten Einträge:** Jeder Eintrag trägt die Kennung seiner Einheit im Link und in der Notiz. Gesichert wird alles auf einmal oder nichts, und die Kennung des Kalenders liegt schon da, bevor er entsteht. Neustart und Abbruch hinterlassen deshalb nichts Doppeltes. Eine Neuinstallation findet den Kalender wieder, trägt aber erst nach dem Einschalten ein, sonst räumte die leere App ihn aus.
+- **Grenzen:** Ein zweites iPhone kennt die Kennung nicht und legt nach einer Warnung einen eigenen Kalender an. Dasselbe gilt für ein neues iPhone aus einer Sicherung. Vergibt iCloud nach einem vollständigen Abgleich neue Kennungen, meldet die App den Kalender als verschwunden und fasst den alten nicht an. Verschiebt der Nutzer einen Eintrag in einen anderen Kalender, bleibt er dort, und Lichtstand trägt ihn neu ein.
+- **Alles löschen** beendet das Eintragen, der Kalender bleibt bis zum ausdrücklichen Löschen stehen.
+
 ## Wecker
 
 Das iPhone ist die Absicherung. Der ganze Ablauf liegt im Rechenkern und ist dort mit nachgestellten Fehlern getestet: `PhoneWaker` gleicht die AlarmKit-Wecker mit `PhoneAlarm.wanted` ab, erst stellen, dann absagen. `WatchWaker` folgt auf der Uhr `WakeMachine`. `Wecker`, `AlarmKitDienst` und `WeckerUhr` verbinden sie nur mit iOS und watchOS.

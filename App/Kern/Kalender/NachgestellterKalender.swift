@@ -54,7 +54,7 @@ final class NachgestellterKalender: KalenderDienst, PlanCalendarMemory {
 
     private static let suite = "kalenderprobe", key = "inhalt"
     @ObservationIgnored let defaults: UserDefaults
-    private var content: Content { didSet { if let data = try? JSONEncoder().encode(content) { defaults.set(data, forKey: Self.key) } } }
+    private var content = Content() { didSet { if let data = try? JSONEncoder().encode(content) { defaults.set(data, forKey: Self.key) } } }
 
     private init(_ fall: Fall) {
         defaults = UserDefaults(suiteName: Self.suite) ?? .standard

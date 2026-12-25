@@ -334,7 +334,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             if fall == .aenderung, results.count == 1, messages.count == 3, let text = results[0]["content"]?.text, let read = try? JSONValue(data: Data(text.utf8)), let plan = Self.planChange(read) { await stream(Strom.answer([Strom.tool(0, "p1", "change_plan", plan)], "tool_use")); return }
             if fall == .terminBefehl, messages.count == 3, results.first?["content"]?.text?.contains("Koffein") == true { await stream(Strom.answer([Strom.tool(0, "k1", "log_drink", ["kind": "caffeine", "amount": 500])], "tool_use")); return }
             if fall == .merken, results.first?["content"]?.text?.contains("shown_to_user") == true { await stream(Strom.answer([Strom.thinking(0), Strom.text(1, Self.closing(.vorschlagen))], "end_turn")); return }
-            await stream(Strom.answer([Strom.thinking(0), Strom.text(1, messages.count > 3 && ![.aenderung, .lang].contains(fall) ? "Gern geschehen." : Self.closing(fall))], "end_turn"))
+            await stream(Strom.answer([Strom.thinking(0), Strom.text(1, messages.count > 3 && ![.aenderung, .lang, .terminBefehl].contains(fall) ? "Gern geschehen." : Self.closing(fall))], "end_turn"))
         }
     }
 
@@ -414,7 +414,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             var hasPeriod = false
             if case .object(let fields) = spec.schema { hasPeriod = fields.contains { $0.name == "from" } }
             // Der Kalender kennt nur kurze Zeiträume.
-            if spec.id == "get_calendar" { calls.append(calendarCall); continue }
+            if spec.id == "get_calendar" { calls.append(NachgestellterServer.calendarCall); continue }
             // Jedes Diagramm einmal, seine Antwort nennt keine Werte.
             if spec.id == "show_chart" {
                 for metric in ChartMetric.allCases { calls.append((spec.id, ["metric": .string(metric.rawValue), "from": .string(DayKey.today.adding(-30).description), "to": .string(DayKey.today.description)])) }

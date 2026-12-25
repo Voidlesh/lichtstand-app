@@ -75,14 +75,15 @@ final class EventKitDienst: KalenderDienst {
 
     /// Am liebsten in iCloud, sonst auf dem iPhone. Manche Konten lassen keinen neuen Kalender zu, dann kommt das nächste.
     func createCalendar(_ remember: (String) throws -> Void) throws -> String {
-        let sources = store.sources.filter { $0.sourceType == .calDAV && $0.title == "iCloud" } + store.sources.filter { $0.sourceType == .local }
-            + [store.defaultCalendarForNewEvents?.source].compactMap { $0 }
+        var sources: [EKSource] = store.sources.filter { $0.sourceType == .calDAV && $0.title == "iCloud" }
+        sources += store.sources.filter { $0.sourceType == .local }
+        if let usual = store.defaultCalendarForNewEvents?.source { sources.append(usual) }
         var problem: any Error = EKError(.noCalendar)
         for source in sources {
             let calendar = EKCalendar(for: .event, eventStore: store)
             calendar.title = KalenderZugang.name; calendar.cgColor = UIColor(Theme.strength).cgColor; calendar.source = source
             try remember(calendar.calendarIdentifier)
-            do { try store.saveCalendar(calendar, commit: true); return calendar.calendarIdentifier } catch { problem = error; store.reset() }
+            do { try store.saveCalendar(calendar, commit: true); return calendar.calendarIdentifier } catch { problem = error; calendar.rollback() }
         }
         throw problem
     }
