@@ -110,8 +110,7 @@ struct RechercheKarte: View {
             .accessibilityIdentifier("recherche-frage")
             .padding(Theme.Space.m).frame(minHeight: 50).background(Theme.track, in: .rect(cornerRadius: Theme.Radius.row, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous).strokeBorder(isTyping ? Theme.textSoft : Theme.line, lineWidth: 1) }
-            // Beim Rollen bleibt Luft unter dem Feld, dort liegt der Übergang zur Eingabe.
-            .padding(.bottom, Theme.Space.xl).id(RechercheFeld(id: id)).padding(.bottom, -Theme.Space.xl)
+            .id(RechercheFeld(id: id))
         if tooMany > 0 { hint(tooMany == 1 ? "Ein Zeichen zu viel. Kürze die Frage." : "\(tooMany) Zeichen zu viel. Kürze die Frage.") }
         Text.ganz("Nur diese Frage geht an die Suche, ohne deine Werte. Lies sie vorher durch.").font(.subheadline).foregroundStyle(Theme.textSoft)
         if model.isServerBlocked { hint("Mit Beispieldaten geht nichts ins Netz.") } else if !talk.maySearch(model) { hint("Dieses Gespräch geht nicht weiter, deshalb lässt sich hier nicht mehr suchen.") }
