@@ -93,7 +93,7 @@ import Testing
         try Data("{kaputt".utf8).write(to: file(name))
         do { _ = try files.load(); Issue.record("kein Fehler") } catch let problem as FileStore.LoadProblem {
             let text = problem.localizedDescription
-            #expect(text.contains("bleibt aufgehoben.") && text.contains("Löschst du später") == (sentence != nil) && text.contains(sentence ?? ""), "\(text)")
+            #expect(text.contains("bleibt aufgehoben.") && text.contains("Löschst du später") == (sentence != nil) && sentence.map { text.contains($0) } != false, "\(text)")
         }
     }
 
