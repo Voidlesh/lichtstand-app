@@ -1,0 +1,99 @@
+import Foundation
+
+/// Was auf dem Server noch wegmuss, weil der Nutzer es verlangt hat. Liegt in einer eigenen Datei, getrennt vom Stand der Freigaben:
+/// Kein neuer Stand, kein Neustart, kein „Nur hier löschen“ und kein neuer Code kann den Auftrag überschreiben. Er wird nur größer
+/// (`ask`), durch eine Bestätigung des Servers kleiner (`confirm…`) oder, wenn die Anmeldung weg ist, zu einem Hinweis (`giveUp`).
+public struct Removals: Codable, Sendable, Equatable {
+    struct Order: Codable, Sendable, Equatable {
+        /// Die Anmeldung, zu der Kopie und Verbindungen gehören. Mit einer anderen erreicht man sie nicht.
+        let signIn: String
+        /// Übertragung beenden: ganze Kopie und jede Verbindung.
+        var hasEverything = false
+        /// Dazu das Konto selbst, nach „Nur hier löschen“.
+        var hasAccount = false
+        var areas: Set<ShareArea> = [], connections: Set<String> = []
+        /// Programme, deren Zustimmung bei der Anmeldung nach dem Trennen noch zu widerrufen ist.
+        var clients: Set<String> = []
+        /// Letzte Übertragung, von der dieses iPhone weiß.
+        var lastSent: Date?
+
+        init(signIn: String) { self.signIn = signIn }
+        /// Fehlt ein Feld, etwa nach einem Update, bleibt der Rest des Auftrags.
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            signIn = try c.decode(String.self, forKey: .signIn)
+            hasEverything = try c.decodeIfPresent(Bool.self, forKey: .hasEverything) ?? false
+            hasAccount = try c.decodeIfPresent(Bool.self, forKey: .hasAccount) ?? false
+            areas = try c.decodeIfPresent(Set<ShareArea>.self, forKey: .areas) ?? []
+            connections = try c.decodeIfPresent(Set<String>.self, forKey: .connections) ?? []
+            clients = try c.decodeIfPresent(Set<String>.self, forKey: .clients) ?? []
+            lastSent = try c.decodeIfPresent(Date.self, forKey: .lastSent)
+        }
+        var isEmpty: Bool { !hasEverything && !hasAccount && areas.isEmpty && connections.isEmpty && clients.isEmpty }
+        /// Der Nutzer wartet noch auf etwas. Der Widerruf danach räumt nur auf.
+        var hasCopy: Bool { hasEverything || !areas.isEmpty || !connections.isEmpty }
+        var isPromise: Bool { hasAccount || hasCopy }
+    }
+
+    /// Was dort bleibt, weil die Anmeldung dafür weg ist. Steht auf der Seite, bis der Nutzer es gelesen hat.
+    public struct Leftover: Codable, Sendable, Equatable {
+        /// Spätestens dann hat der Server die Werte von selbst gelöscht. `nil`: Dort liegt keine Kopie mehr, nur noch der Zugang.
+        public let until: Date?
+        /// Das Löschen oder Trennen war schon verlangt.
+        public let wasPromised: Bool
+    }
+
+    private(set) var order: Order?
+    public private(set) var leftover: Leftover?
+
+    public init() {}
+    var isEmpty: Bool { order == nil && leftover == nil }
+
+    /// Übernimmt, was gesichert war. Dazwischen kann schon etwas Neues verlangt worden sein.
+    mutating func take(_ saved: Removals) {
+        let new = self
+        self = saved
+        if let more = new.order {
+            if let order, order.signIn != more.signIn { giveUp(until: (order.lastSent ?? Date()).addingTimeInterval(SyncText.keepingTime)) }
+            ask(more.signIn, lastSent: more.lastSent) {
+                $0.hasEverything = $0.hasEverything || more.hasEverything; $0.hasAccount = $0.hasAccount || more.hasAccount
+                $0.areas.formUnion(more.areas); $0.connections.formUnion(more.connections); $0.clients.formUnion(more.clients)
+            }
+        }
+        leftover = new.leftover ?? leftover
+    }
+
+    /// Ergänzt den Auftrag. Einen für eine andere Anmeldung muss vorher `giveUp` abgeschlossen haben.
+    mutating func ask(_ signIn: String, lastSent: Date?, _ more: (inout Order) -> Void) {
+        var next = order ?? Order(signIn: signIn)
+        more(&next)
+        next.lastSent = [next.lastSent, lastSent].compactMap { $0 }.max()
+        order = next.isEmpty ? nil : next
+    }
+
+    // MARK: Vom Server bestätigt
+
+    private mutating func confirm(_ change: (inout Order) -> Void) {
+        guard var next = order else { return }
+        change(&next)
+        order = next.isEmpty ? nil : next
+    }
+    mutating func confirmAccount() { order = nil }
+    /// Mit der Kopie sind auch alle Bereiche und Verbindungen weg.
+    mutating func confirmEverything(clients: Set<String>) { confirm { $0.hasEverything = false; $0.areas = []; $0.connections = []; $0.clients.formUnion(clients) } }
+    mutating func confirm(_ area: ShareArea) { confirm { $0.areas.remove(area) } }
+    mutating func confirm(connection: String, client: String?) { confirm { $0.connections.remove(connection); if let client { $0.clients.insert(client) } } }
+    mutating func confirm(clients: Set<String>) { confirm { $0.clients.subtract(clients) } }
+
+    // MARK: Nicht mehr möglich
+
+    /// Der Nutzer benutzt sein Konto weiter, nachdem er alles gelöscht hatte. Kopie und Verbindungen gehen trotzdem weg.
+    mutating func keepAccount() { confirm { if $0.hasAccount { $0.hasAccount = false; $0.hasEverything = true } } }
+    /// Die Anmeldung ist weg. `until`: `nil`, wenn dort keine Kopie mehr liegt.
+    mutating func giveUp(until: Date?) {
+        let last = [until, leftover?.until].compactMap { $0 }.max()
+        if last != nil || order?.hasAccount == true { leftover = Leftover(until: last, wasPromised: order?.isPromise == true || leftover?.wasPromised == true) }
+        order = nil
+    }
+    mutating func dismissLeftover() { leftover = nil }
+}

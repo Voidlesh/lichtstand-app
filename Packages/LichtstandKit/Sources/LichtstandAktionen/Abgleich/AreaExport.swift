@@ -6,46 +6,38 @@ public enum AreaExport {
     public static let schema = 2, days = 90, maximumBytes = 256 * 1024
 
     /// `context.shared`: alle freigegebenen Bereiche. Einflüsse aus dem Journal stehen in `body` nur, wenn auch das Journal dabei ist.
-    public static func data(_ area: ShareArea, in context: ReadContext) -> JSONValue {
+    /// Wirft, wenn sich etwas nicht lesen lässt: Ein leerer Bereich ersetzt nie einen guten.
+    static func content(_ area: ShareArea, in context: ReadContext) throws -> JSONValue {
         let today = context.today
         let period: JSONValue = ["from": .string(today.adding(1 - days, calendar: context.calendar).description), "to": .string(today.description)]
-        func read(_ id: String, _ arguments: JSONValue = [:]) -> [String: JSONValue] {
+        func read(_ id: String, _ arguments: JSONValue = [:]) throws -> [String: JSONValue] {
             var all = context
             all.shared.insert(area)
-            guard case .success(let value) = ActionReader.run(id, arguments, channel: .mcp, in: all) else { return [:] }
+            let value = try ActionReader.run(id, arguments, channel: .mcp, in: all).get()
             return (value.fields ?? [:]).filter { !["from", "to", "today"].contains($0.key) }
         }
         var fields: [String: JSONValue]
         switch area {
-        case .sleep: fields = read("get_sleep", period)
-        case .recovery: fields = read("get_recovery", period)
-        case .load: fields = read("get_load", period)
-        case .stress: fields = read("get_stress", period)
-        case .vitals: fields = read("get_vitals", period)
-        case .nutrition: fields = read("get_nutrition", period)
-        case .journal: fields = read("get_journal", period)
-        case .body: fields = read("get_body_age")
+        case .sleep: fields = try read("get_sleep", period)
+        case .recovery: fields = try read("get_recovery", period)
+        case .load: fields = try read("get_load", period)
+        case .stress: fields = try read("get_stress", period)
+        case .vitals: fields = try read("get_vitals", period)
+        case .nutrition: fields = try read("get_nutrition", period)
+        case .journal: fields = try read("get_journal", period)
+        case .body: fields = try read("get_body_age")
         case .training:
-            fields = read("get_workouts", period).merging(read("get_plans")) { first, _ in first }
-            fields["strength"] = .object(read("get_strength"))
+            fields = try read("get_workouts", period).merging(read("get_plans")) { first, _ in first }
+            fields["strength"] = .object(try read("get_strength"))
         }
-        // Selbst vergebene Namen können etwas Geschütztes nennen, etwa „Plan nach Zyklus“. Dann fehlt der Name.
-        if area == .training || area == .nutrition { fields = fields.mapValues(withoutPrivateNames) }
-        fields["schema"] = .number(Double(schema)); fields["as_of"] = .string(context.now.stamp(context.calendar)); fields["is_demo"] = .bool(context.isDemo)
+        fields["schema"] = .number(Double(schema)); fields["as_of"] = .string(min(context.valuesFrom ?? context.now, context.now).stamp(context.calendar)); fields["is_demo"] = .bool(context.isDemo)
         fields["today"] = .string(today.description)
-        fields["overview"] = withoutPrivateNames(ActionReader.overview(area, .mcp, context))
+        fields["overview"] = ActionReader.overview(area, .mcp, context)
         return fitted(fields, today: today)
     }
 
-    private static let ownNames: Set<String> = ["name", "title", "active_plan"]
-    private static func withoutPrivateNames(_ value: JSONValue) -> JSONValue {
-        switch value {
-        case .array(let items): return .array(items.map(withoutPrivateNames))
-        case .object(let fields):
-            return .object(fields.filter { key, value in !(ownNames.contains(key) && value.text.map(PrivateWords.hide(text:)) == true) }.mapValues(withoutPrivateNames))
-        default: return value
-        }
-    }
+    /// Passt der Inhalt zum Schema, wie der Server es prüft?
+    public static func isValid(_ data: JSONValue, for area: ShareArea) -> Bool { (try? form(area).check(data)) != nil && data.encoded().count <= maximumBytes }
 
     /// Kürzt, was über `limit` liegt, das Älteste zuerst. Der laufende Plan bleibt immer ganz.
     static func fitted(_ fields: [String: JSONValue], today: DayKey, limit: Int = maximumBytes) -> JSONValue {

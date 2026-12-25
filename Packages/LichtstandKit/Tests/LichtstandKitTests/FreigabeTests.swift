@@ -257,7 +257,7 @@ import Testing
         return server.bodies.map(\.string)
     }
 
-    /// Es gibt genau sechs Anfragen an den Server. Hier steht zu jeder, was hinausgeht. Ein neuer Fall ohne Zeile übersetzt nicht.
+    /// Alle Anfragen an den Server. Hier steht zu jeder, was hinausgeht. Ein neuer Fall ohne Zeile übersetzt nicht.
     @MainActor @Test func jederAusgangZumServer() async throws {
         var clean = world
         clean.records[lastDay.adding(-118)] = nil
@@ -381,6 +381,12 @@ import Testing
     @Test func verborgeneNamen() {
         for name in hiddenNames + ["REGEL", "regel", "Mens", "Schwangerschaftstest", "Hämoglobin", "HbA1c", "Zwischenblutung"] { #expect(PrivateWords.hide(entryNamed: name), "\(name)") }
         for name in ["Sauna", "Regelmäßig gegessen", "Tagebuch", "Arbeit", "Schlafzyklus App", "Vitamin D", "Eisen", "Menschen getroffen"] { #expect(!PrivateWords.hide(entryNamed: name), "\(name)") }
+        for name in ["Mens", "Pille", "Blutung", "Blutungen", "Tage", "Regel", "Meine Tage", "Meine Regel stark", "Lauf mit Mens-Schmerzen"] { #expect(PrivateWords.hide(text: name), "\(name)") }
+        for name in ["5 Tage Split", "Regel Nummer 1", "Drei-Tage-Plan", "Menschenkette", "Pillen sortieren"] { #expect(!PrivateWords.hide(text: name), "\(name)") }
+        // Die Einheit verrät es auch hinter einem harmlosen Namen.
+        func tag(_ unit: String) -> JournalTag { JournalTag(id: "custom-x", name: "Oberer Wert", symbol: "book", input: .amount(unit: unit, step: 1), isCustom: true, isShared: true) }
+        for unit in ["mmHg", "mg/dl", "mg / dL", "mmol/l"] { #expect(PrivateWords.hide(tag(unit)), "\(unit)") }
+        for unit in ["Min.", "Seiten", "mg", "ml", "km"] { #expect(!PrivateWords.hide(tag(unit)), "\(unit)") }
     }
 
     /// Fremder Text kann in keinem festen Feld stehen: Die Form lässt nur die Namen der App durch.
@@ -405,15 +411,46 @@ import Testing
         }
     }
 
-    /// Auch Namen, die man selbst vergibt: Plan, Einheit, Routine, Mahlzeit.
+    /// Auch Namen, die man selbst vergibt, auf beiden Wegen: Export und jede lesende Aktion, für den Assistenten wie für die eigene KI.
     @Test func eigeneNamenOhneGeschuetztes() throws {
-        var world = planWorld()
-        world.own.plans[0].name = "Plan nach Zyklus"
-        world.own.plans[0].weeks[1][0].title = "Lauf trotz Blutdruck 140"
-        world.own.routines = [Routine(name: "Kraft bei Menstruation", blocks: [])]
-        let sent = AreaExport.data(.training, in: world.read).string
-        for word in ["Zyklus", "Blutdruck", "Menstruation"] { #expect(!sent.contains(word), "\(word)") }
-        #expect(sent.contains("Lauf 2b") && sent.contains("Kraftplan"))
+        for word in ["Zyklus", "Blutdruck", "Menstruation", "Mens", "Pille", "Blutung", "Blutungen", "Meine Tage", "Ferritin"] {
+            let world = named("\(word) Zwirbel"), all = outputs(world)
+            #expect(all.count > 60)
+            for (name, text) in all { #expect(!text.contains("Zwirbel"), "\(word) in \(name)") }
+            let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
+            #expect(!rendered(coach.days).contains("Zwirbel") && !rendered(coach.training as Any).contains("Zwirbel") && !rendered(coach.plan as Any).contains("Zwirbel"), "\(word) im Assistenten")
+        }
+        // Harmlose Namen bleiben, sonst prüfte das hier nichts.
+        let all = outputs(named("5 Tage Zwirbel"))
+        for name in ["Export training", "Export nutrition", "get_plans assistant 0", "get_nutrition mcp 7", "get_overview mcp 0"] { #expect(all[name]?.contains("Zwirbel") == true, "\(name)") }
+    }
+
+    /// Alles, was einen Namen vom Nutzer trägt.
+    private func named(_ name: String) -> World {
+        var world = world
+        world.own.plans = planWorld().own.plans
+        world.own.plans[0].name = "\(name) Plan"; world.own.plans[0].goal = "\(name) Ziel"
+        for week in world.own.plans[0].weeks.indices { for unit in world.own.plans[0].weeks[week].indices { world.own.plans[0].weeks[week][unit].title = "\(name) Einheit" } }
+        world.own.routines = [Routine(name: "\(name) Routine", blocks: [])]
+        for index in world.own.meals.indices.suffix(20) { world.own.meals[index].food.name = "\(name) Essen"; world.own.meals[index].food.brand = "\(name) Marke" }
+        world.own.customExercises = [Exercise(id: "custom-" + UUID().uuidString, name: "\(name) Übung", primary: [.chest], equipment: .bodyweight)]
+        for day in world.records.keys { for index in world.records[day]?.workouts.indices ?? 0..<0 { world.records[day]?.workouts[index].title = "\(name) Training" } }
+        world.compute()
+        return world
+    }
+
+    /// Ein gestrichener Titel steckt auch nicht in der Kennung der Einheit. Alles Übrige ist bekannt, er ließe sich sonst erraten.
+    @Test func gestricheneNamenStehenInKeinerKennung() throws {
+        func revisions(_ title: String) throws -> (export: [String], unit: PlannedWorkout) {
+            var world = planWorld()
+            world.own.plans[0].weeks[1][0].title = title
+            let units = AreaExport.data(.training, in: world.read)["plans"]?.items?.first { $0["name"] == "Laufplan" }?["weeks"]?.items?.flatMap { $0["units"]?.items ?? [] } ?? []
+            return (units.compactMap { $0["revision"]?.text }, world.own.plans[0].weeks[1][0])
+        }
+        let first = try revisions("Lauf trotz Zyklus"), second = try revisions("Pille danach"), open = try revisions("Lauf 2a")
+        #expect(first.export.count == 8 && first.export == second.export && open.export != first.export)
+        // Dieselbe Rechnung prüft beim Ändern, ob die Einheit noch die gelesene ist.
+        #expect(first.export.contains(first.unit.revision(week: 2)))
     }
 
     // MARK: Werte

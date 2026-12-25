@@ -92,10 +92,10 @@ enum CoachKontext {
         let names = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
         let items: [String] = plan.weeks[week].sorted { $0.weekday < $1.weekday }.map { item in
             let done: String = values.completed.contains(item.id) ? ", erledigt" : ""
-            return "- \(names[min(max(item.weekday - 1, 0), 6)]): \(item.title), \(item.targetMinutes) Min.\(done)"
+            return "- \(names[min(max(item.weekday - 1, 0), 6)]): \(item.title.isEmpty ? item.kind.name : item.title), \(item.targetMinutes) Min.\(done)"
         }
         guard !items.isEmpty else { return nil }
-        return "Trainingsplan diese Woche (\(plan.name)):\n" + items.joined(separator: "\n")
+        return "Trainingsplan diese Woche\(plan.name.isEmpty ? "" : " (\(plan.name))"):\n" + items.joined(separator: "\n")
     }
 
     private static func insights(_ values: CoachValues, limit: Int) -> String? {

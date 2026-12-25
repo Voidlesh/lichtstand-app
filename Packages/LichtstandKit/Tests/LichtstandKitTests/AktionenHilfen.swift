@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 @testable import LichtstandAktionen
 @testable import LichtstandKit
 
@@ -34,6 +35,12 @@ struct World: Sendable {
     }
     func get(_ id: String, _ arguments: JSONValue = [:], _ channel: ActionSpec.Channel = .assistant) -> JSONValue {
         switch ActionReader.run(id, arguments, channel: channel, in: read) { case .success(let value): value; case .failure(let failure): .string("Fehler: \(failure)") }
+    }
+}
+
+extension AreaExport {
+    static func data(_ area: ShareArea, in context: ReadContext) -> JSONValue {
+        do { return try content(area, in: context) } catch { Issue.record("Export \(area): \(error)"); return [:] }
     }
 }
 
