@@ -76,15 +76,15 @@ public extension ChatRecord {
 }
 
 private extension [Memory] {
-    /// Zeilen, die wortgleich in einem Vorschlag in `wire` stehen, verglichen wie im Gedächtnis.
+    /// Zeilen, die in einem Vorschlag in `wire` stehen, verglichen wie im Gedächtnis (`Memory.compared`).
     func proposed(in wire: [JSONValue]) -> [Memory] {
         var texts: Set<String> = []
         for message in wire {
             for block in message["content"]?.items ?? [] where block["type"]?.text == "tool_use" && block["name"]?.text == "remember" {
-                for entry in block["input"]?["entries"]?.items ?? [] { texts.insert(Memory.tidied(entry.text ?? "").lowercased()) }
+                for entry in block["input"]?["entries"]?.items ?? [] { texts.insert(Memory.compared(entry.text ?? "")) }
             }
         }
-        return texts.isEmpty ? [] : filter { texts.contains($0.text.lowercased()) }
+        return texts.isEmpty ? [] : filter { texts.contains(Memory.compared($0.text)) }
     }
 }
 
@@ -99,17 +99,22 @@ public extension ChatRecord {
 }
 
 public extension ConversationBook {
-    /// Wie bei einem einzelnen Gespräch, für alle gespeicherten.
+    /// Wie bei einem einzelnen Gespräch, für alle gespeicherten. Gespräche ohne Gemerktes zählen nicht mit: Dort benutzt Claude kein
+    /// Gedächtnis, der Satz stammt aus dem Gespräch selbst.
     mutating func know(_ lines: [Memory]) -> Bool {
         var isNew = false
-        for talk in sorted { if var chat = talk.chat, chat.know(lines) { isNew = true; change(talk.id) { $0.chat = chat } } }
+        for talk in sorted where talk.usesMemory { if var chat = talk.chat, chat.know(lines) { isNew = true; change(talk.id) { $0.chat = chat } } }
         return isNew
     }
 
     /// Nach einem Neustart: Hat die Person einen Vorschlag übernommen und endete die App, bevor das Gespräch davon wusste, steht die Zeile
-    /// in dessen Verlauf, ohne dass die Sperre für Gelöschtes sie kennt. Liefert, ob etwas dazukam.
+    /// in dessen Verlauf, ohne dass die Sperre für Gelöschtes sie kennt. Ebenso bei selbst Eingetragenem (`memories`). Liefert, ob etwas dazukam.
     @discardableResult
-    mutating func catchUp(with changes: [ChangeRecord]) -> Bool {
+    mutating func catchUp(with changes: [ChangeRecord], memories lines: [Memory]) -> Bool {
+        let isNew = know(lines)
+        return catchUp(with: changes) || isNew
+    }
+    private mutating func catchUp(with changes: [ChangeRecord]) -> Bool {
         let made = changes.filter { [.applied, .undone].contains($0.state) && !$0.newMemories.isEmpty }
         guard !made.isEmpty else { return false }
         var isNew = false

@@ -32,6 +32,7 @@ import Testing
             do { _ = try book.checked(text, replacing: replacing); return nil } catch { return error }
         }
         #expect(problem(" \n") == .empty && problem(String(repeating: "a", count: 201)) == .tooLong && problem(String(repeating: "a", count: 200)) == nil)
+        #expect(["Ich trainiere morgens", "- ich trainiere morgens!", "„Ich trainiere  morgens.“"].allSatisfy { problem($0) == .known(book.lines[0]) } && problem("Ich trainiere morgens, meist") == nil)
         #expect(problem("ich trainiere morgens.") == .known(book.lines[0]) && problem("ich trainiere morgens.", replacing: 1) == nil)
         for text in ["Meine Blutwerte sind gut.", "Mein Zyklus ist kurz.", "Ich bekomme meine Tage bald.", "Mein Blutdruck ist hoch.", "Weck mich um sieben.", "Mein Blutzucker schwankt."] {
             #expect(problem(text) == .hidden, "\(text)")
@@ -589,16 +590,16 @@ import Testing
             var talk = Conversation(id: id, at: start, usesMemory: true, provider: .claude, isThorough: false, persona: .calm, sharing: "a"); talk.chat = engine.record
             book.put(talk)
         }
-        #expect(!book.catchUp(with: app.changes) && engine.record.memories.isEmpty, "Ein wartender Vorschlag steht noch nicht im Gedächtnis")
+        #expect(!book.catchUp(with: app.changes, memories: app.world.own.memories.lines) && engine.record.memories.isEmpty, "Ein wartender Vorschlag steht noch nicht im Gedächtnis")
         guard case .done(let record) = await app.actions.accept(try #require(app.changes.first).id) else { Issue.record("nicht übernommen"); return }
-        #expect(book.catchUp(with: app.changes) && !book.catchUp(with: app.changes))
+        #expect(book.catchUp(with: app.changes, memories: []) && !book.catchUp(with: app.changes, memories: []))
         #expect(book[app.chatID]?.chat?.memories.map(\.text) == [Self.secret + ".", "Sonntags ruhe ich."] && book.sorted.filter { $0.chat?.memories.isEmpty == true }.count == 1)
         guard case .done = await app.actions.undo(record.id) else { Issue.record("nicht zurückgenommen"); return }
         #expect(book[app.chatID]?.continuation(provider: .claude, sharing: "a", memories: app.world.own.sharedMemories, now: start) == .otherMemory)
     }
 
     /// Statt zu übernehmen, trägt die Person den vorgeschlagenen Satz selbst ein. Löscht sie ihn später, geht auch der alte Vorschlag nicht mehr hinaus.
-    @MainActor @Test(arguments: ["danach", "in der ersten Runde", "geändert"]) func selbstEingetragenesZaehltMit(_ way: String) async throws {
+    @MainActor @Test(arguments: ["danach", "in der ersten Runde", "geändert", "ohne Punkt"]) func selbstEingetragenesZaehltMit(_ way: String) async throws {
         let app = FakeApp(), server = ScriptedServer([Self.proposal, Script.says("Gern."), Script.says("Zu spät.")]), engine = ChatEngine(server: server, host: app, runner: app.actions)
         var book = app.world.own.talks
         func enter() {
@@ -608,7 +609,7 @@ import Testing
                 engine.know(app.world.own.memories.lines)
                 #expect(engine.record.memories.isEmpty, "Ein anderer Satz zählt nicht")
                 try? app.world.own.memories.change(1, to: Self.secret + ".", at: now)
-            } else { _ = try? app.world.own.memories.add("ich  trainiere morgens.", at: now, isOwn: true) }
+            } else { _ = try? app.world.own.memories.add(way == "ohne Punkt" ? "„Ich trainiere morgens“" : "ich  trainiere morgens.", at: now, isOwn: true) }
         }
         if way == "in der ersten Runde" { engine.onStep = { app.duringRead = { if texts(app).isEmpty { enter(); engine.know(app.world.own.memories.lines) } } } }
         _ = await engine.ask(try #require(CoachQuestion(typed: "Hallo").outgoing), model: .standard) { _ in }
@@ -629,6 +630,30 @@ import Testing
         #expect(book.sorted.isEmpty || book.sorted.filter { state($0) == .otherMemory }.count == 1)
         let next = await engine.ask(try #require(CoachQuestion(typed: "Und jetzt?").outgoing), model: .standard) { _ in }
         #expect(next.state == .failed(ServerProblem(.memoryChanged), isTorn: false) && server.calls.count == 2, "Der Satz darf nicht mehr hinaus")
+    }
+
+    /// Auch was die Person selbst eingetragen hat, holt der Start nach: Zwischen den beiden Sicherungen kann die App enden.
+    /// Gespräche ohne Gemerktes zählen nie mit. Dort stammt der Satz aus dem Gespräch selbst, und sie wären sofort gesperrt.
+    @MainActor @Test func selbstEingetragenesVorDemNeustart() async throws {
+        let app = FakeApp(), engine = ChatEngine(server: ScriptedServer([Self.proposal, Script.says("Gern.")]), host: app, runner: app.actions)
+        _ = await engine.ask(try #require(CoachQuestion(typed: "Hallo").outgoing), model: .standard) { _ in }
+        var book = app.world.own.talks
+        var ids: [UUID] = []
+        for (usesMemory, lifetime) in [(true, nil), (true, .day), (false, nil), (false, .day)] as [(Bool, Conversation.Lifetime?)] {
+            var talk = Conversation(at: start, lifetime: lifetime, usesMemory: usesMemory, provider: .claude, isThorough: false, persona: .calm, sharing: "a"); talk.chat = engine.record
+            book.put(talk); ids.append(talk.id)
+        }
+        try app.world.own.memories.add("Ich trainiere morgens", at: app.clock, isOwn: true)
+        let lines = app.world.own.memories.lines
+        var direct = book
+        #expect(book.catchUp(with: [], memories: lines) && !book.catchUp(with: [], memories: lines))
+        let isNew = direct.know(lines)
+        #expect(isNew)
+        for one in [book, direct] { #expect(ids.map { one[$0]?.chat?.memories.count } == [1, 1, 0, 0]) }
+        func states() -> [Conversation.Continuation?] { ids.map { book[$0]?.continuation(provider: .claude, sharing: "a", memories: app.world.own.sharedMemories, now: start) } }
+        #expect(states() == [.possible, .possible, .possible, .possible])
+        app.world.own.memories.remove(1)
+        #expect(states() == [.otherMemory, .otherMemory, .possible, .possible])
     }
 
     /// Will der Assistent etwas merken, das schon dasteht, steht der Text trotzdem im Verlauf.
