@@ -191,19 +191,20 @@ public enum SyncText {
 
     public struct Freshness: Equatable, Sendable { public let text: String, hint: String?, isOld: Bool }
 
-    public static func freshness(_ last: Date?, now: Date, calendar: Calendar = .current) -> Freshness {
+    /// `today`: der Tag, den die App gerade zeigt, damit alle Seiten gleichzeitig wechseln.
+    public static func freshness(_ last: Date?, now: Date, today: DayKey, calendar: Calendar = .current) -> Freshness {
         guard let last else { return Freshness(text: "Noch nichts übertragen", hint: nil, isOld: false) }
         let hours = now.timeIntervalSince(last) / 3600
-        guard hours >= 24 else { return Freshness(text: moment(last, now: now, calendar: calendar), hint: nil, isOld: false) }
+        guard hours >= 24 else { return Freshness(text: moment(last, today: today, calendar: calendar), hint: nil, isOld: false) }
         let days = Int(hours / 24)
         return Freshness(text: days == 1 ? "vor 1\u{A0}Tag" : "vor \(days)\u{A0}Tagen", hint: "Öffne Lichtstand öfter, damit deine KI neue Werte bekommt.", isOld: true)
     }
 
     /// „heute, 14:38“, „gestern, 09:05“ oder „12.06.2026“.
-    public static func moment(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
+    public static func moment(_ date: Date, today: DayKey, calendar: Calendar = .current) -> String {
         let c = calendar.dateComponents([.hour, .minute], from: date)
         let time = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
-        switch DayKey(now, calendar: calendar).number - DayKey(date, calendar: calendar).number {
+        switch today.number - DayKey(date, calendar: calendar).number {
         case ...0: return "heute, \(time)"
         case 1: return "gestern, \(time)"
         default: return self.date(date, calendar)

@@ -27,6 +27,9 @@ struct World: Sendable {
         own.wakeAlarm = own.wakeAlarm.armed(at: now, calendar: berlin)
     }
 
+    /// Kommen Blutdruck, Blutzucker und Laborwert dort an, wo gerechnet und exportiert wird? Sonst wäre eine Probe blind.
+    func carriesMarks(on day: DayKey) -> Bool { records[day]?.carriesMarks(until: now) == true && own.labResults.contains { $0.value == CanaryValue.lab.value } }
+
     var read: ReadContext {
         ReadContext(own, Settled(), records: records, output: output, completed: Set(own.plans.flatMap { Array($0.doneUnits) }), now: now, calendar: berlin, isDemo: false)
     }

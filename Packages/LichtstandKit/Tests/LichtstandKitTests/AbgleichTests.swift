@@ -927,13 +927,43 @@ private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
 
     @Test func alterDerKopie() {
         let now = at(lastDay, 19)
-        func text(_ hours: Double) -> SyncText.Freshness { SyncText.freshness(now.addingTimeInterval(-hours * 3600), now: now, calendar: berlin) }
-        #expect(text(0).text == "heute, 19:00" && text(20).text == "gestern, 23:00" && !text(23.9).isOld)
+        func text(_ hours: Double) -> SyncText.Freshness { SyncText.freshness(now.addingTimeInterval(-hours * 3600), now: now, today: lastDay, calendar: berlin) }
+        #expect(text(0).text == "heute, 19:00" && SyncText.moment(now, today: lastDay.adding(1), calendar: berlin) == "gestern, 19:00" && text(20).text == "gestern, 23:00" && !text(23.9).isOld)
         #expect(text(24).text == "vor 1\u{A0}Tag" && text(50) == .init(text: "vor 2\u{A0}Tagen", hint: "Öffne Lichtstand öfter, damit deine KI neue Werte bekommt.", isOld: true))
-        #expect(SyncText.freshness(nil, now: now).text == "Noch nichts übertragen")
+        #expect(SyncText.freshness(nil, now: now, today: lastDay).text == "Noch nichts übertragen")
         let texts = ShareArea.allCases.flatMap { [$0.title, $0.content, $0.caution ?? ""] } + [SyncText.schedule, SyncText.neverShared, SyncText.expiry, PairingFlow.Ending.withdrawn.text] + ServerProblem.Code.allCases.map { ServerProblem($0).copyText() }
         for word in ["live", "Echtzeit", "Ende zu Ende", "Abo", "Pro "] { for text in texts { #expect(!text.contains(word), "\(text)") } }
         for code in ServerProblem.Code.allCases { #expect(ServerProblem(code).copyText(calendar: berlin).hasSuffix("."), "\(code)") }
+    }
+
+    // MARK: Geschütztes
+
+    /// Der ganze Weg der eigenen KI, bis zu dem, was den Abgleich verlässt: Alle Bereiche sind gleich, ob es geschützte Werte gibt oder nicht.
+    @Test func kanarieImAbgleich() async throws {
+        let clean = Phone(), marked = Phone()
+        clean.world.records[lastDay.adding(-118)] = nil; clean.world.compute()
+        marked.world = FreigabeTests().marked()
+        #expect(marked.world.carriesMarks(on: lastDay))
+        await clean.share(ShareArea.allCases); await marked.share(ShareArea.allCases)
+        #expect(clean.server.areas.count == ShareArea.allCases.count && clean.server.areas == marked.server.areas && clean.savedState == marked.savedState)
+        for text in marked.server.calls.compactMap({ $0.content?.string }) { for word in CanaryValue.allCases.flatMap(\.words) { #expect(!text.contains(word), "\(word) geht hinaus") } }
+    }
+
+    /// Käme ein Markierwert im Export anders heraus oder fiele er unterwegs weg, wäre die Probe dort blind. In erlaubten Feldern muss er deshalb
+    /// ankommen, als Zahl gerundet und als Text am Stück, neben einem geschützten Wort nie.
+    @Test(arguments: ["Rekord", "Blutzucker"]) func markierwerteUeberstehenDenExport(word: String) async throws {
+        let phone = Phone(), lab = "\(CanaryValue.lab.value)", glucose = "\(CanaryValue.glucose.value)"
+        phone.world.own.tags.append(JournalTag(id: "custom-" + UUID().uuidString, name: "\(word) \(lab)", symbol: "book", isCustom: true, isShared: true))
+        phone.world.own.journal.append(JournalEntry(day: lastDay, tagID: try #require(phone.world.own.tags.last?.id), value: 1))
+        let newest = try #require(phone.world.own.meals.indices.max { phone.world.own.meals[$0].date < phone.world.own.meals[$1].date })
+        phone.world.own.meals[newest].food.name = "\(word) \(glucose)"
+        phone.world.records[lastDay]?.weightKg = CanaryValue.systolic.value; phone.world.records[lastDay]?.caffeineMg = CanaryValue.diastolic.value; phone.world.records[lastDay]?.waterMl = CanaryValue.glucose.value
+        phone.world.compute()
+        await phone.share(ShareArea.allCases)
+        func sent(_ area: ShareArea) -> String { phone.server.areas[area.rawValue]?.string ?? "" }
+        #expect(phone.server.areas.count == ShareArea.allCases.count)
+        #expect(sent(.vitals).contains("187.7") && sent(.nutrition).contains("123") && sent(.nutrition).contains("988"), "Zahlen fehlen")
+        #expect(sent(.journal).contains(lab) == (word == "Rekord") && sent(.nutrition).contains(glucose) == (word == "Rekord"))
     }
 
     @Test func gespeicherterStandNenntKeineWerte() async throws {

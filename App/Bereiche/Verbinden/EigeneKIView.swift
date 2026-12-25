@@ -35,6 +35,7 @@ private struct EigeneKIInhalt: View {
     let engine: SyncEngine, flow: PairingFlow
     /// Beispieldaten: Es wird nichts geladen und nichts übertragen. Trennen und Löschen gehen trotzdem.
     let isDemo: Bool
+    @Environment(AppModel.self) private var model
     @State private var server = ServerZugang.shared
     @State private var showsSetup = false
     @State private var showsConnect = false
@@ -168,7 +169,7 @@ private struct EigeneKIInhalt: View {
         Section {
             // „Heute“ veraltet um Mitternacht.
             TimelineView(.everyMinute) { time in
-                let fresh = SyncText.freshness(state.lastSent, now: time.date)
+                let fresh = SyncText.freshness(state.lastSent, now: time.date, today: model.day)
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     ValueLine("Zuletzt übertragen", fresh.text, color: fresh.isOld ? Theme.textSoft : Theme.text)
                     if let hint = fresh.hint { Text.ganz(hint).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
@@ -268,6 +269,7 @@ struct VerbindungZeile: View {
     var isExpired = false
     /// Unterscheidet mehrere Verbindungen desselben Dienstes.
     var showsStart = false
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         FarbLabel(connection.who.title, connection.who.symbol, isLeaving ? Theme.attention : Theme.sleep, detail: detail, detailColor: isLeaving ? Theme.attention : Theme.textSoft)
@@ -277,9 +279,9 @@ struct VerbindungZeile: View {
         if isLeaving { return isWaiting ? "Wird getrennt, sobald Internet da ist. Bis dahin kann sie noch lesen." : "Wird getrennt" }
         let start = showsStart ? "Verbunden seit \(day(connection.created))\n" : ""
         if connection.areas.isEmpty { return start + "Darf nichts mehr lesen" }
-        return start + (connection.lastUsed.map { "Zuletzt benutzt: \(SyncText.moment($0, now: Date()))" } ?? "Noch nicht benutzt")
+        return start + (connection.lastUsed.map { "Zuletzt benutzt: \(SyncText.moment($0, today: model.day))" } ?? "Noch nicht benutzt")
     }
-    private func day(_ date: Date) -> String { SyncText.moment(date, now: Date()) }
+    private func day(_ date: Date) -> String { SyncText.moment(date, today: model.day) }
 }
 
 extension AIService {
