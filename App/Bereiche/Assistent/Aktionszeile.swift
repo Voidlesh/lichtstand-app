@@ -209,7 +209,8 @@ extension ChangeRecord {
         switch state {
         case .applied, .waiting: nil
         case .running: "Wird ausgeführt"
-        case .declined: "Verworfen"
+        case .declined: outside?.reason == "not_allowed" ? "Nicht ausgeführt. \(authorName) darf das nicht mehr." : "Verworfen"
+        case .withdrawn: "Gilt nicht mehr"
         case .undone: "Zurückgenommen"
         case .failed: "Nicht ausgeführt"
         case .expired: "Nach \(Self.waitingDays) Tagen verfallen"

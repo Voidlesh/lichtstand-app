@@ -80,6 +80,7 @@ struct TagebuchView: View {
 
     /// Eigene Einträge brauchen keine Messwerte und bleiben auch nach einem Ladefehler benutzbar.
     @ViewBuilder private var entries: some View {
+        FremdeKarten(areas: [.journal, .nutrition])
         intro
         TagebuchGruppe(title: "Angeheftet") {
             TagebuchTrinken(day: model.selectedDay, hint: $hint)

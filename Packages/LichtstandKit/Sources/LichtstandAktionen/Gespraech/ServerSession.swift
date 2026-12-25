@@ -156,7 +156,7 @@ public actor ServerSession: ChatServer {
 
     func authorized(_ call: ServerCall) async throws -> (Int, JSONValue?) {
         let response = try await sendAuthorized(call)
-        return (response.status, try await Self.json(response.body))
+        return (response.status, try await Self.json(response.body, longest: call.longestAnswer))
     }
     private func answer(_ call: ServerCall, access: String?) async throws -> (Int, JSONValue?) {
         let response = try await send(ServerRequest(call: call, access: access))
@@ -229,10 +229,10 @@ public actor ServerSession: ChatServer {
         }
     }
 
-    /// Kurze Antworten. Mehr als 64 KB liest niemand.
-    private static func json(_ body: AsyncThrowingStream<Data, any Error>) async throws -> JSONValue? {
+    /// Was länger ist als erlaubt, liest niemand zu Ende.
+    private static func json(_ body: AsyncThrowingStream<Data, any Error>, longest: Int = 65_536) async throws -> JSONValue? {
         var data = Data()
-        for try await chunk in body { data += chunk; if data.count > 65_536 { break } }
+        for try await chunk in body { data += chunk; if data.count > longest { break } }
         return try? JSONValue(data: data)
     }
 }

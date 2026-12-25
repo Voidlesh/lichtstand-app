@@ -9,6 +9,8 @@ public struct ServerCall: Sendable, Equatable {
         // Deine eigene KI: Kopie der freigegebenen Bereiche, Verbinden, Verbindungen.
         case putArea, deleteArea, deleteCopy, newPairing, pairing, confirmPairing, authorization, consentToClient, approvePairing, denyPairing
         case connections, changeConnection, deleteConnection, revokeClient
+        // Was eine verbundene KI ändern möchte, und was daraus wurde.
+        case changes, reportChange
     }
     /// Welche Zustimmung eine Anfrage braucht.
     enum Consent { case none, claude, copy, any }
@@ -30,10 +32,13 @@ public struct ServerCall: Sendable, Equatable {
         switch kind {
         case .chat, .meal: .claude
         case .signUp, .account: .any
-        case .putArea, .newPairing, .pairing, .confirmPairing, .authorization, .consentToClient, .approvePairing, .changeConnection: .copy
-        case .refresh, .deleteAccount, .deleteArea, .deleteCopy, .denyPairing, .connections, .deleteConnection, .revokeClient: .none
+        case .putArea, .newPairing, .pairing, .confirmPairing, .authorization, .consentToClient, .approvePairing, .changeConnection, .changes: .copy
+        case .refresh, .deleteAccount, .deleteArea, .deleteCopy, .denyPairing, .connections, .deleteConnection, .revokeClient, .reportChange: .none
         }
     }
+
+    /// So viel liest die App höchstens von einer Antwort. Nur Pläne von außen sind lang: höchstens 50 Änderungen zu je etwa 40 KB.
+    var longestAnswer: Int { kind == .changes ? 4_194_304 : 65_536 }
 
     static func signUp(_ invite: InviteCode) -> ServerCall { ServerCall(.signUp, "POST", "/auth/v1/signup", ["data": ["invite": .string(invite.text)]]) }
     static func refresh(_ token: String) -> ServerCall { ServerCall(.refresh, "POST", "/auth/v1/token?grant_type=refresh_token", ["refresh_token": .string(token)]) }
@@ -56,20 +61,28 @@ public struct ServerCall: Sendable, Equatable {
     static let pairing = ServerCall(.pairing, "GET", "/functions/v1/connect/pairings/current")
     static func confirmPairing(_ number: Int) -> ServerCall { ServerCall(.confirmPairing, "POST", "/functions/v1/connect/confirm", ["number": .number(Double(number))]) }
     static let denyPairing = ServerCall(.denyPairing, "POST", "/functions/v1/connect/deny")
-    /// `redirect`: Dorthin springt nur das Browserfenster mit der Zahl, nie die App. Ändern darf eine KI noch nichts.
-    static func approvePairing(_ areas: [ShareArea], redirect: String) -> ServerCall {
-        ServerCall(.approvePairing, "POST", "/functions/v1/connect/approve", ["areas": names(areas), "write_areas": [], "redirect_url": .string(redirect)])
+    /// `redirect`: Dorthin springt nur das Browserfenster mit der Zahl, nie die App. `writing`: wo sie auch ändern darf.
+    static func approvePairing(_ areas: [ShareArea], writing: [ShareArea], redirect: String) -> ServerCall {
+        ServerCall(.approvePairing, "POST", "/functions/v1/connect/approve", ["areas": names(areas), "write_areas": names(writing), "redirect_url": .string(redirect)])
     }
     /// Die Kennung stammt vom Server und landet im Pfad, deshalb nur harmlose Zeichen.
     static func authorization(_ id: String) -> ServerCall? { isPlain(id) ? ServerCall(.authorization, "GET", "/auth/v1/oauth/authorizations/\(id)") : nil }
     static func consentToClient(_ id: String) -> ServerCall? { isPlain(id) ? ServerCall(.consentToClient, "POST", "/auth/v1/oauth/authorizations/\(id)/consent", ["action": "approve"]) : nil }
 
     static let connections = ServerCall(.connections, "GET", "/functions/v1/connect/connections")
-    static func changeConnection(_ connection: AIConnection, _ areas: [ShareArea]) -> ServerCall {
-        ServerCall(.changeConnection, "PATCH", "/functions/v1/connect/connections/\(connection.id)", ["areas": names(areas), "write_areas": []])
+    static func changeConnection(_ connection: AIConnection, _ areas: [ShareArea], writing: [ShareArea]) -> ServerCall {
+        ServerCall(.changeConnection, "PATCH", "/functions/v1/connect/connections/\(connection.id)", ["areas": names(areas), "write_areas": names(writing)])
     }
     static func deleteConnection(_ id: String) -> ServerCall? { isPlain(id) ? ServerCall(.deleteConnection, "DELETE", "/functions/v1/connect/connections/\(id)") : nil }
     static func revokeClient(_ id: String) -> ServerCall? { isPlain(id) ? ServerCall(.revokeClient, "DELETE", "/auth/v1/user/oauth/grants?client_id=\(id)") : nil }
+
+    static let changes = ServerCall(.changes, "GET", "/functions/v1/sync/changes")
+    /// Nur ein Zustand und höchstens ein fester Grund. Texte aus Ablehnungen und Ergebnissen haben hier keinen Platz.
+    static func reportChange(_ id: UUID, _ report: ChangeReport) -> ServerCall {
+        var body: [String: JSONValue] = ["state": .string(report.state.rawValue)]
+        if let reason = report.reason { body["reason"] = .string(reason.rawValue) }
+        return ServerCall(.reportChange, "POST", "/functions/v1/sync/changes/\(id.uuidString.lowercased())", .object(body))
+    }
 
     private static func names(_ areas: [ShareArea]) -> JSONValue { .array(areas.map { .string($0.rawValue) }) }
     private static func isPlain(_ id: String) -> Bool { !id.isEmpty && id.count <= 100 && id.utf8.allSatisfy { $0 == 45 || $0 == 95 || (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) } }

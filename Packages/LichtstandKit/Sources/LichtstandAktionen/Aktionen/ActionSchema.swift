@@ -18,6 +18,10 @@ public enum ActionFailure: Error, Equatable, Sendable {
     case refused(JSONValue, user: String)
     /// Es ließ sich nicht sichern, es ist nichts geschehen.
     case notSaved
+    /// Apple Health lässt den Eintrag nicht löschen. Es ist nichts geschehen.
+    case notDeleted
+    /// Die verbundene KI ist getrennt, oder ihr fehlt inzwischen das Recht. Es ist nichts geschehen.
+    case notAllowed
 
     private var reason: Reason {
         switch self {
@@ -28,6 +32,8 @@ public enum ActionFailure: Error, Equatable, Sendable {
         case .broken: .both("Diese Werte lassen sich gerade nicht lesen.")
         case .refused(_, let user): .both(user)
         case .notSaved: .both("Das ließ sich gerade nicht sichern, es ist nichts geändert.")
+        case .notDeleted: .both("Das ließ sich in Apple Health nicht löschen, es ist nichts geändert.")
+        case .notAllowed: .both("Diese KI darf hier nichts mehr ändern. Es ist nichts geändert.")
         }
     }
     /// Ein Satz für Menschen. Die KI bekommt `reply`.
@@ -41,7 +47,8 @@ public enum ActionFailure: Error, Equatable, Sendable {
         case .notFound: "not_found"
         case .conflict, .refused: "conflict"
         case .tooOld: "too_old"
-        case .broken, .notSaved: "internal"
+        case .broken, .notSaved, .notDeleted: "internal"
+        case .notAllowed: "not_allowed"
         }
     }
     /// Antwort an das Modell, wenn eine Aktion nicht ging.

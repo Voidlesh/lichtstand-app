@@ -726,6 +726,35 @@ enum Script {
         #expect(again.state == .done && sent.contains("Frage Apfel") && !sent.contains("Frage Birne"))
     }
 
+    /// Ein Vorschlag wartet im Gespräch, einer der eigenen KI daneben, und die nächste Frage kommt ohne Netz zurück: Beide warten unverändert weiter,
+    /// der eigene lässt sich genau einmal übernehmen, und der fremde kommt in diesem Gespräch nicht vor.
+    @Test func zurueckgelegteFrageNebenOffenenVorschlaegen() async throws {
+        let app = FakeApp(planWorld()), plan = app.world.own.plans[0].id.uuidString
+        var foreign = ChangeRecord(id: UUID(), date: app.clock, source: .connection(id: UUID(), name: "Claude"), actionID: "create_plan", summary: "Zwirbelplan", state: .waiting,
+                                   arguments: ["name": "Zwirbelplan"])
+        foreign.outside = .init()
+        app.updateChanges { $0.put(foreign) }
+        let (engine, server, _) = engine([Script.calls([("t1", "set_plan_status", "{\"plan_id\":\"\(plan)\",\"status\":\"paused\"}")]), Script.says("Schau es dir an."),
+                                          .problem(ServerProblem(.offline)), Script.says("Gut.")], app)
+        let first = await engine.ask(try question("Halte den Plan an"), id: UUID(), model: .standard) { _ in }
+        let own = try #require(first.effects(in: app.changes).first), before = app.changes, record = engine.record
+        #expect(first.state == .done && own.state == .waiting && first.effects(in: app.changes).count == 1 && before.count == 2)
+
+        let failed = await engine.ask(try question("Frage Birne"), id: UUID(), model: .standard) { _ in }
+        #expect(failed.state == .failed(ServerProblem(.offline), isTorn: false) && failed.effects(in: app.changes).isEmpty)
+        let restart = ChatRestart(question: "Frage Birne", reply: failed, earlier: [first], changes: app.changes, isTooLong: false, plan: .normal)
+        #expect(restart.draft == "Frage Birne" && restart.note == nil)
+        engine.withdraw()
+        #expect(app.changes == before && engine.record == record && engine.openQuestion == nil)
+
+        guard case .done = await app.actions.accept(own.id) else { Issue.record("nicht übernommen"); return }
+        #expect(app.state(own.id) == .applied && app.world.own.plans[0].status == .paused && app.changes.first { $0.id == foreign.id } == foreign)
+        #expect(await engine.ask(try question("Frage Kirsche"), id: UUID(), model: .standard) { _ in }.state == .done)
+        let sent = server.bodies.last?.string ?? ""
+        #expect(sent.contains("Frage Kirsche") && !sent.contains("Frage Birne") && !server.bodies.contains { $0.string.contains("Zwirbelplan") })
+        check(server)
+    }
+
     /// Frage A hat etwas eingetragen, das Claude noch nicht bestätigt bekam. Kommt danach Frage B zurück, gehört das Ergebnis nicht zu ihr,
     /// geht aber mit der nächsten Frage hinaus.
     @Test func offenesBleibtBeiSeinerFrage() async throws {

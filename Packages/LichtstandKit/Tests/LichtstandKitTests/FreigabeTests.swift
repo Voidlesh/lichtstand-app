@@ -372,13 +372,19 @@ import Testing
             case .confirmPairing: #expect(ServerCall.confirmPairing(42).content == ["number": 42])
             case .authorization: #expect(ServerCall.authorization("a-1")?.content == nil && ServerCall.authorization("a/../b") == nil && ServerCall.authorization("") == nil)
             case .consentToClient: #expect(ServerCall.consentToClient("a-1")?.content == ["action": "approve"])
-            case .approvePairing: #expect(ServerCall.approvePairing([.sleep, .body], redirect: "r").content == ["areas": ["sleep", "body"], "write_areas": [], "redirect_url": "r"])
+            case .approvePairing: #expect(ServerCall.approvePairing([.sleep, .training], writing: [.training], redirect: "r").content == ["areas": ["sleep", "training"], "write_areas": ["training"], "redirect_url": "r"])
             case .denyPairing: #expect(ServerCall.denyPairing.content == nil)
             case .connections: #expect(ServerCall.connections.content == nil)
             case .changeConnection:
                 let raw: JSONValue = ["id": "3F2504E0-4F89-11D3-9A0C-0305E82C3301", "client_id": "3f2504e0-4f89-11d3-9a0c-0305e82c3302", "created_at": "2026-06-17T10:00:00Z"]
-                let call = ServerCall.changeConnection(try #require(AIConnection(raw)), [.load])
+                let call = ServerCall.changeConnection(try #require(AIConnection(raw)), [.load], writing: [])
                 #expect(call.content == ["areas": ["load"], "write_areas": []] && call.path == "/functions/v1/connect/connections/3f2504e0-4f89-11d3-9a0c-0305e82c3301")
+            case .changes: #expect(ServerCall.changes.content == nil && ServerCall.changes.path == "/functions/v1/sync/changes")
+            // Der Typ kennt nur feste Zustände und Gründe, keinen Text.
+            case .reportChange:
+                let call = ServerCall.reportChange(try #require(UUID(uuidString: "3F2504E0-4F89-11D3-9A0C-0305E82C3301")), ChangeReport(.needsConfirmation, .conflict))
+                #expect(call.content == ["state": "needs_confirmation", "reason": "conflict"] && call.path == "/functions/v1/sync/changes/3f2504e0-4f89-11d3-9a0c-0305e82c3301")
+                #expect(ServerCall.reportChange(UUID(), ChangeReport(.applied, .conflict)).content == ["state": "applied"])
             case .deleteConnection: #expect(ServerCall.deleteConnection("a")?.content == nil)
             case .revokeClient: #expect(ServerCall.revokeClient("a")?.path == "/auth/v1/user/oauth/grants?client_id=a" && ServerCall.revokeClient("a&b=c") == nil)
             }
@@ -655,9 +661,19 @@ import Testing
 
     // MARK: Vertrag
 
+    /// Eine verbundene KI bekommt `waiting_for_iphone`, nie die Antworten des Assistenten, und bei ihr geschieht nichts sofort.
+    @Test func beschreibungenPassenZuBeidenKanaelen() {
+        let shared = ActionCatalog.all.filter { $0.channels.contains(.mcp) }
+        for spec in shared {
+            #expect(!spec.summary.contains("shown_to_user") && !spec.summary.contains("state:") && !spec.summary.contains("sofort") && !spec.summary.contains("Gespräch"), "\(spec.id)")
+        }
+        #expect(shared.filter { $0.assistantNote?.contains("shown_to_user") == true }.map(\.id) == ["log_drink", "set_journal_entry", "log_workout"])
+        #expect(ActionCatalog.all.allSatisfy { $0.assistantNote == nil || $0.channels.contains(.assistant) })
+    }
+
     /// Je Fassung der Fingerabdruck von Katalog und Bereichen. Liegt eine Fassung auf `main`, bleibt ihre Zeile für immer:
     /// Dann braucht jede Änderung die nächste Nummer und eine neue Zeile. `Scripts/pruefe.sh` vergleicht zusätzlich mit `main`.
-    private static let fingerprints = [1: "2e6d883b", 2: "65bef429", 3: "6a21fcff"]
+    private static let fingerprints = [1: "2e6d883b", 2: "65bef429", 3: "6a21fcff", 4: "297a993c"]
     @Test func geaenderterVertragBrauchtEineNeueNummer() {
         let print = Stable.short(Contract.actions.string + Contract.areas.string)
         #expect(Self.fingerprints[ActionCatalog.contract] == print,

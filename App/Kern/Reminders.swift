@@ -1,4 +1,5 @@
 import Foundation
+import LichtstandAktionen
 import LichtstandKit
 import LichtstandUI
 import UIKit
@@ -46,6 +47,25 @@ enum Reminders {
         center.removeAllPendingNotificationRequests(); center.removeAllDeliveredNotifications()
         for key in [Key.wake, Key.bed, Key.need, Key.done] { defaults.removeObject(forKey: key) }
     }
+
+    // MARK: Deine eigene KI
+
+    nonisolated static let ownAI = "eigene-ki"
+
+    /// Nur, dass es etwas gibt. Was es ist, steht erst in der App, denn die Mitteilung ist auch auf dem Sperrbildschirm zu lesen.
+    /// `waiting`: alles, was gerade wartet, auch von früher. Die neue Mitteilung ersetzt die alte, und Wartendes darf dabei nicht untergehen.
+    static func tellOwnAI(_ arrivals: ChangeInbox.Arrivals, waiting: Int) async {
+        // Bei offener App stehen Karte und Zeile schon da.
+        guard UIApplication.shared.applicationState != .active else { return }
+        let content = UNMutableNotificationContent(), names = Set(arrivals.applied.map(\.authorName))
+        if waiting > 0 { content.title = waiting == 1 ? "Eine Änderung wartet auf dich" : "\(waiting) Änderungen warten auf dich" }
+        else if let name = names.first { content.title = names.count == 1 ? "\(name) hat etwas geändert" : "Deine KIs haben etwas geändert" }
+        else { return }
+        content.body = "Tippe hier, um es anzusehen."
+        content.sound = .default
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: ownAI, content: content, trigger: nil))
+    }
+    static func clearOwnAI() { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [ownAI]) }
 
     // MARK: Schlafenszeit
 

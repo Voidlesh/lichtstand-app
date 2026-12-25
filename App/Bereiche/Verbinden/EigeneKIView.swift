@@ -43,6 +43,8 @@ private struct EigeneKIInhalt: View {
     @State private var asksToStop = false
     @State private var message: String?
     @State private var service = Dienst.claude
+    @State private var opened: Vorschlagsgruppe?
+    @State private var isDenied = false
     @ScaledMetric(relativeTo: .body) private var symbolWidth = 26.0
 
     private var state: SyncState { engine.state }
@@ -80,6 +82,7 @@ private struct EigeneKIInhalt: View {
                     point("bubble.left.and.text.bubble.right.fill", "Frag deine eigene KI nach Schlaf, Erholung, Training und mehr.")
                     point("person.crop.circle.badge.checkmark", "Geht mit Claude, auch kostenlos. Bei ChatGPT nur mit Business, Enterprise oder Edu.")
                     point("eye.fill", "Sie sieht nur die Bereiche, die du einschaltest. Am Anfang ist alles aus.")
+                    point("pencil", "Ändern darf sie nur, was du ihr extra erlaubst, zum Beispiel deinen Trainingsplan.")
                     point("xmark.circle.fill", "Du trennst sie hier jederzeit. Die Kopie deiner Werte löschst du mit einem eigenen Knopf.")
                 }
                 .glassCard(padding: Theme.Space.xl)
@@ -110,14 +113,35 @@ private struct EigeneKIInhalt: View {
         Form {
             if let left = engine.leftover { Section { rest(left) }.listRowBackground(Theme.card) }
             if engine.isStopping { stopping } else {
+                if FremdeZeilen.hasAny(model) { Section { FremdeZeilen(opened: $opened) } header: { Text.ganz("Wartet auf dich") }.listRowBackground(Theme.card) }
                 if isDemo { demo } else if isExpired { expired } else if state.hasConsent { transfer } else { found }
                 // Ohne Anmeldung lässt sich nichts laden, umschalten oder auf dem Server löschen.
                 if !engine.isUnchecked, !isExpired || state.connections?.isEmpty == false { connections }
+                if engine.hasWriters, !isDemo, !isExpired { changes }
                 if state.hasConsent, !isDemo, !isExpired { sharing }
                 if !isExpired, !engine.isUnchecked { stop }
             }
         }
         .lichtForm(Theme.sleep).umbruchwache()
+        .sheet(item: $opened) { VorschlaegeBlatt(group: $0) }
+        .task { isDenied = await Reminders.isDenied() }
+    }
+
+    /// Nur, solange eine verbundene KI etwas ändern darf.
+    private var changes: some View {
+        Section {
+            NavigationLink { AenderungenView() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: "Ansehen und zurücknehmen") }
+            Toggle(isOn: Binding(get: { model.data.settings.notifyOwnAI }, set: notify)) { FarbLabel("Mitteilungen", "bell.fill", Theme.accent, detail: "Wenn deine KI etwas ändert oder vorschlägt") }
+            if isDenied, model.data.settings.notifyOwnAI { Hinweiszeile(text: "iOS zeigt keine Mitteilungen von Lichtstand. Schalte sie in den iPhone-Einstellungen ein.") }
+            if engine.problem == nil, let problem = Abgleich.shared.inbox?.problem { Hinweiszeile(text: "Neue Vorschläge ließen sich nicht laden. \(problem.copyText())") }
+        } header: { Text.ganz("Änderungen deiner KI") } footer: { Text.ganz("Lichtstand holt sie, während die App offen ist, und ab und zu im Hintergrund. Die Mitteilung sagt nur, dass es etwas gibt, nie was.") }
+        .listRowBackground(Theme.card)
+    }
+
+    private func notify(_ isOn: Bool) {
+        model.update(\.settings, recompute: false) { $0.notifyOwnAI = isOn }
+        guard isOn else { return }
+        Task { isDenied = await !Reminders.requestPermission() }
     }
 
     private var demo: some View {
@@ -279,7 +303,8 @@ struct VerbindungZeile: View {
         if isLeaving { return isWaiting ? "Wird getrennt, sobald Internet da ist. Bis dahin kann sie noch lesen." : "Wird getrennt" }
         let start = showsStart ? "Verbunden seit \(day(connection.created))\n" : ""
         if connection.areas.isEmpty { return start + "Darf nichts mehr lesen" }
-        return start + (connection.lastUsed.map { "Zuletzt benutzt: \(SyncText.moment($0, today: model.day))" } ?? "Noch nicht benutzt")
+        let use = connection.lastUsed.map { "Zuletzt benutzt: \(SyncText.moment($0, today: model.day))" } ?? "Noch nicht benutzt", writing = connection.mayChange
+        return start + use + (writing.isEmpty ? "" : "\nDarf ändern: \(writing.map(\.title).joined(separator: ", "))")
     }
     private func day(_ date: Date) -> String { SyncText.moment(date, today: model.day) }
 }

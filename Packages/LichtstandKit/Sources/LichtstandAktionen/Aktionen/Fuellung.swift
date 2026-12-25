@@ -25,6 +25,7 @@ public extension ReadContext {
         journal = ShareableJournal(tags: own.tags, entries: own.journal, insights: output.insights)
         plans = own.plans.map(\.shareable); routines = own.routines.map(\.shareable); self.completed = completed
         customExercises = own.customExercises.map(\.shareable); sessions = own.sessions.filter { $0.end != nil }; strength = output.strength
+        for area in ShareArea.changeable { undone[area] = Set(Inbox.undone(in: area, own.changes, tags: own.tags).map(\.id)) }
         for metric in ChartMetric.allCases {
             chartDays[metric] = Set(Set(records.keys).union(output.days.keys).filter { Self.hasValue(metric, output.days[$0], records[$0]) })
         }
@@ -151,7 +152,7 @@ extension String {
     /// Leer, wenn der Text etwas Geschütztes nennt. Ein leerer Name fehlt in jeder Antwort.
     var shareable: String { PrivateWords.hide(text: self) ? "" : self }
 }
-private extension TrainingPlan {
+extension TrainingPlan {
     var shareable: TrainingPlan {
         var copy = self
         copy.name = name.shareable; copy.goal = goal.shareable
@@ -159,7 +160,7 @@ private extension TrainingPlan {
         return copy
     }
 }
-private extension Routine { var shareable: Routine { var copy = self; copy.name = name.shareable; copy.note = note.shareable; return copy } }
+extension Routine { var shareable: Routine { var copy = self; copy.name = name.shareable; copy.note = note.shareable; return copy } }
 private extension Exercise { var shareable: Exercise { var copy = self; copy.name = name.shareable; copy.hint = hint.shareable; return copy } }
 private extension MealEntry { var shareable: MealEntry { var copy = self; copy.food.name = food.name.shareable; copy.food.brand = food.brand?.shareable; return copy } }
 /// Fingerabdruck der Freigaben. Ändert er sich, stammen Werte und Verlauf eines Gesprächs noch von vorher.

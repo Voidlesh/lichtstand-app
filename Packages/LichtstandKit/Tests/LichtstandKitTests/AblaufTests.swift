@@ -65,6 +65,7 @@ import Testing
         for (source, name) in [(ChangeRecord.Source.assistant, "Assistent"), (.rules, "Assistent"), (own, "Meine KI")] {
             for isByUser in [true, false] {
                 let app = FakeApp()
+                app.rights = { _ in ConnectionRights(areas: Set(ShareArea.changeable)) }
                 guard case .done(let entry) = await app.actions.run("log_drink", ["kind": "water", "amount": 300], from: source) else { Issue.record("\(name) trägt nichts ein"); continue }
                 #expect(entry.authorName == name && entry.isByUser == nil)
                 let answer = isByUser ? await app.actions.undo(entry.id) : await app.actions.run("undo_change", ["change_id": .string(entry.id.uuidString)], from: source)

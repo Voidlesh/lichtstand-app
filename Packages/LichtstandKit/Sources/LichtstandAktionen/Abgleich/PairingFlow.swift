@@ -59,6 +59,7 @@ public final class PairingFlow {
     /// Verbindungen direkt vor dem Erlauben und die Auswahl, die dabei hinausging.
     @ObservationIgnored private var known: [String: Date] = [:]
     @ObservationIgnored private var sentAreas: [ShareArea] = []
+    @ObservationIgnored private var sentWriting: [ShareArea] = []
 
     public init(engine: SyncEngine, page: String?, now: @escaping @Sendable () -> Date = { Date() }) { self.engine = engine; self.page = page; self.now = now }
 
@@ -68,7 +69,7 @@ public final class PairingFlow {
     private func begin(_ next: Phase) {
         round += 1; phase = next; problem = nil
         hasSentNumber = false; authorization = nil; redirect = nil
-        isUnclear = false; known = [:]; sentAreas = []
+        isUnclear = false; known = [:]; sentAreas = []; sentWriting = []
         engine.isConnecting = false
     }
 
@@ -159,7 +160,8 @@ public final class PairingFlow {
     }
 
     /// `number`: die zwei Ziffern von der Seite. Ein zweiter Versuch nach einer Störung macht dort weiter, wo es hing.
-    public func approve(number: Int, areas: [ShareArea]) async {
+    /// `writing`: Bereiche, in denen die KI auch ändern darf. Ohne Angabe keine.
+    public func approve(number: Int, areas: [ShareArea], writing: [ShareArea] = []) async {
         guard case .asking(let who) = phase, (10...99).contains(number), !areas.isEmpty else { return }
         let started = round
         phase = .approving(who); problem = nil
@@ -192,14 +194,14 @@ public final class PairingFlow {
             if !isUnclear {
                 let before = try await engine.knownConnections()
                 guard started == round else { return }
-                known = before; sentAreas = areas
+                known = before; sentAreas = areas; sentWriting = writing.filter { areas.contains($0) && ShareArea.changeable.contains($0) }
             }
             // Während der Schritte kann eine Freigabe geendet haben. Ein zweiter Versuch schickt dieselbe Auswahl: Vielleicht gilt sie schon.
             let allowed = sentAreas.filter { engine.state.shared.contains($0) }
             guard !allowed.isEmpty else { throw ServerProblem(.sharingStopped) }
             let wasUnclear = isUnclear
             isUnclear = true
-            do { try await engine.approve(allowed, redirect: redirect) } catch let found as ServerProblem where !found.isPassing {
+            do { try await engine.approve(allowed, writing: sentWriting.filter(allowed.contains), redirect: redirect) } catch let found as ServerProblem where !found.isPassing {
                 // Der Server hat geantwortet, dieses Erlauben gilt nicht. Ein früheres vielleicht doch.
                 if started == round, !wasUnclear { isUnclear = false }
                 throw found

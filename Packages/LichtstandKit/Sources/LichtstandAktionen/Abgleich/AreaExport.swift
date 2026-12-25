@@ -36,11 +36,14 @@ public enum AreaExport {
         return fitted(fields, today: today)
     }
 
+    /// Platz für den Bruchteil, den `SentCopies` an den Zeitpunkt hängt.
+    private static let reserve = 16
+
     /// Passt der Inhalt zum Schema, wie der Server es prüft?
     public static func isValid(_ data: JSONValue, for area: ShareArea) -> Bool { (try? form(area).check(data)) != nil && data.encoded().count <= maximumBytes }
 
     /// Kürzt, was über `limit` liegt, das Älteste zuerst. Der laufende Plan bleibt immer ganz.
-    static func fitted(_ fields: [String: JSONValue], today: DayKey, limit: Int = maximumBytes) -> JSONValue {
+    static func fitted(_ fields: [String: JSONValue], today: DayKey, limit: Int = maximumBytes - reserve) -> JSONValue {
         guard JSONValue.object(fields).encoded().count > limit else { return .object(fields) }
         var fields = fields
         // Ohne den Hinweis hieße eine Lücke „nicht gemessen“.

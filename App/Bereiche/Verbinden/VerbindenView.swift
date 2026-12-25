@@ -228,17 +228,20 @@ private struct Adresse: View {
     }
 }
 
-/// Wer zugreifen möchte, was er lesen darf, und die Zahl von der Seite.
+/// Wer zugreifen möchte, was er lesen und ändern darf, und die Zahl von der Seite.
 private struct ErlaubenView: View {
     let engine: SyncEngine, flow: PairingFlow
     let who: AIService, isSending: Bool, reader: ScrollViewProxy
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let numberID = "zahl"
     @State private var denied: Set<ShareArea> = []
+    /// Ändern ist nie vorausgewählt.
+    @State private var writing: Set<ShareArea> = []
     @State private var typed = ""
     @FocusState private var isTyping: Bool
 
     private var areas: [ShareArea] { engine.state.shared.filter { !denied.contains($0) } }
+    private var changeable: [ShareArea] { ShareArea.changeable.filter(areas.contains) }
     private var value: Int? { typed.count == 2 ? Int(typed).flatMap { (10...99).contains($0) ? $0 : nil } : nil }
 
     var body: some View {
@@ -248,7 +251,7 @@ private struct ErlaubenView: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             Text.ganz("Darf lesen").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             ForEach(engine.state.shared, id: \.self) { area in
-                Toggle(isOn: Binding(get: { !denied.contains(area) }, set: { isOn in if isOn { denied.remove(area) } else { denied.insert(area) } })) {
+                Toggle(isOn: Binding(get: { !denied.contains(area) }, set: { isOn in if isOn { denied.remove(area) } else { denied.insert(area); writing.remove(area) } })) {
                     Text.ganz(area.title).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 }
                 .toggleStyle(SchalterStil()).tint(Theme.accent).frame(minHeight: 44)
@@ -257,10 +260,19 @@ private struct ErlaubenView: View {
         }
         // Ging schon ein Erlauben hinaus, gilt vielleicht diese Auswahl. Eine andere würde etwas Falsches zeigen.
         .disabled(isSending || flow.isUnclear).glassCard()
+        if !changeable.isEmpty {
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                Text.ganz("Darf ändern").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                AendernSchalter(areas: changeable, writing: writing) { area, isOn in if isOn { writing.insert(area) } else { writing.remove(area) } }
+                    .toggleStyle(SchalterStil()).tint(Theme.accent).frame(minHeight: 44)
+                Text.ganz("\(AendernSchalter.note) Du kannst das später jederzeit umstellen.").font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+            }
+            .disabled(isSending || flow.isUnclear).glassCard()
+        }
         number
         if let problem = flow.problem { Hinweiszeile(text: "\(problem.copyText()) \(flow.isUnclear ? "Lichtstand weiß noch nicht, ob dein Erlauben angekommen ist. Tippe noch einmal auf „Erlauben“. Lehnst du ab, trennt Lichtstand die Verbindung, falls sie schon besteht." : "Es wurde noch nichts freigegeben.")") }
         VStack(spacing: Theme.Space.m) {
-            Button { if let value { isTyping = false; Task { await flow.approve(number: value, areas: areas) } } } label: {
+            Button { if let value { isTyping = false; Task { await flow.approve(number: value, areas: areas, writing: changeable.filter(writing.contains)) } } } label: {
                 if isSending { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird erlaubt") } else { Text.ganz("Erlauben") }
             }
             .buttonStyle(.main).disabled(isSending || value == nil || areas.isEmpty)

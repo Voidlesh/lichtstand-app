@@ -8,6 +8,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var isShowingNotice = false
     @State private var place = Place.section(.heute)
+    @State private var target = Mitteilungsziel.shared
 
     /// Ziele der unteren Leiste: die vier Bereiche und das Plus.
     private enum Place: Hashable { case section(AppRouter.Section), add }
@@ -37,11 +38,13 @@ struct RootView: View {
                 guard phase == .active, let last = model.lastRefresh, Date().timeIntervalSince(last) > 300 else { return }
                 Task { await model.refresh() }
             }
+            .task(id: scenePhase == .active) { if scenePhase == .active { await Abgleich.shared.watch() } }
             // An der Wurzel, damit es auf jeder Seite gilt, auch im Gespräch und in Blättern.
             // Verglichen wird mit dem Tag im Modell, gleich beim Erscheinen und danach kurz nach Mitternacht.
             // Die Meldung von iOS richtet sich nach dessen eigener Uhr und Zeitzone, deshalb sieht die App zusätzlich selbst nach.
             .task { repeat { checkDay() } while (try? await Task.sleep(for: .seconds(DayKey.nextCheck(after: Date())))) != nil }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in checkDay() }
+            .onChange(of: target.opensChanges, initial: true) { _, isOn in if isOn { target.opensChanges = false; router.sheet = .aenderungen } }
             .onChange(of: model.notice) { showNotice() }
             .onChange(of: model.finishedAnswer) { showNotice() }
     }
@@ -105,6 +108,7 @@ struct RootView: View {
             case .schnellEintrag: SchnellEintragSheet()
             case .assistent: AssistentView()
             case .einstellungen: EinstellungenView()
+            case .aenderungen: AenderungenBlatt()
             }
         }
     }

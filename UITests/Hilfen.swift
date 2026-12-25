@@ -203,7 +203,9 @@ struct Bediener {
         var last: [String]?
         for page in 1...pages {
             let now = pages > 1 ? visibleTexts() : nil
-            if page > 1, now == last { return }      // Seite steht still, das Ende ist erreicht
+            // Nicht lesbar heißt, die App antwortet nicht. Das ist nie das Ende der Seite.
+            if pages > 1, now == nil { XCTFail("\(name)-\(page): Die App antwortet nicht") }
+            if page > 1, let now, now == last { return }      // Seite steht still, das Ende ist erreicht
             last = now
             let attachment = XCTAttachment(screenshot: app.screenshot())
             attachment.name = pages == 1 ? name : "\(name)-\(page)"

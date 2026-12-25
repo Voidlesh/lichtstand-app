@@ -3,6 +3,14 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
+/// Die Seite als eigenes Blatt, nach einem Tipp auf eine Mitteilung.
+struct AenderungenBlatt: View {
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack { AenderungenView().toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } } }
+    }
+}
+
 /// Verlauf von allem, was der Assistent oder eine verbundene KI geändert hat. Wartendes steht oben.
 struct AenderungenView: View {
     private enum Filter: Hashable {
@@ -38,7 +46,7 @@ struct AenderungenView: View {
             VStack(alignment: .leading, spacing: 10) {
                 PageTitle("Änderungen", subtitle: records.isEmpty ? nil : "Rückgängig geht \(ChangeRecord.undoDays)\u{A0}Tage lang").padding(.bottom, Theme.Space.s)
                 if records.isEmpty {
-                    EmptyNote(symbol: "arrow.uturn.backward", title: "Noch nichts geändert", text: "Hier steht alles, was der Assistent einträgt.")
+                    EmptyNote(symbol: "arrow.uturn.backward", title: "Noch nichts geändert", text: "Hier steht alles, was der Assistent oder deine eigene KI ändert.")
                 } else {
                     if filters.count > 1 { PillPicker(filters, selection: Binding(get: { filter }, set: { choice = $0 })) { $0.name } }
                     list(records.filter(filter.includes).sorted { $0.date > $1.date })

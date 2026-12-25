@@ -43,7 +43,16 @@ public struct ChangeRecord: Codable, Sendable, Identifiable, Equatable {
         }
     }
     /// `waiting` wartet auf den Nutzer und läuft nie von selbst. `running`: zugestimmt, die Ausführung ist noch nicht gesichert.
-    public enum State: String, Codable, Sendable { case waiting, running, applied, declined, undone, failed, expired }
+    /// `withdrawn`: Der Vorschlag der eigenen KI gilt nicht mehr, bevor jemand entschieden hat: zurückgezogen, ersetzt oder auf dem Server beendet.
+    public enum State: String, Codable, Sendable { case waiting, running, applied, declined, undone, failed, expired, withdrawn }
+    /// Was eine verbundene KI über ihre Änderung erfährt. Nur feste Kennungen, nie ein Inhalt.
+    public struct Outside: Codable, Sendable, Equatable {
+        /// Grund zum jetzigen Zustand, etwa `conflict`.
+        public var reason: String?
+        /// Zuletzt gemeldeter Zustand. `nil`: Der Server weiß noch von nichts.
+        public var reported: String?
+        public init(reason: String? = nil, reported: String? = nil) { self.reason = reason; self.reported = reported }
+    }
 
     public var id: UUID, date: Date, source: Source, actionID: String, summary: String, edits: [Edit], state: State, note: String?
     /// Argumente einer wartenden Änderung. Beim Übernehmen wird damit gegen den dann gültigen Stand neu gerechnet.
@@ -56,6 +65,8 @@ public struct ChangeRecord: Codable, Sendable, Identifiable, Equatable {
     public var mealsInHealth: [UUID]?
     /// Der Nutzer hat selbst auf „Rückgängig“ getippt. `source` bleibt dann die Quelle der ursprünglichen Änderung, daran hängt, was eine KI sieht.
     public var isByUser: Bool?
+    /// Nur bei Änderungen, die vom Server kamen.
+    public var outside: Outside?
 
     public init(id: UUID, date: Date, source: Source, actionID: String, summary: String, edits: [Edit] = [], state: State, note: String? = nil,
                 arguments: JSONValue? = nil, target: UUID? = nil) {
