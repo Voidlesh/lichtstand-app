@@ -11,8 +11,11 @@ public struct OutgoingText: Sendable, Equatable {
     let memories: [Memory]
     /// Kalender, aus denen etwas in diesem Ende stehen kann.
     let calendars: Set<String>
-    fileprivate init(_ text: String, isForeign: Bool = false, memories: [Memory] = [], calendars: Set<String> = [], photo: OutgoingPhoto? = nil) {
-        self.text = text; self.isForeign = isForeign || photo != nil; self.memories = memories; self.calendars = calendars; self.photo = photo
+    /// Die Aufgabe eines Check-ins. Davor steht `CheckInRun.lead`, und in der Antwort darauf ändert die App nichts.
+    var isCheckIn: Bool { term != nil }
+    let term: CheckIn.Term?
+    fileprivate init(_ text: String, isForeign: Bool = false, memories: [Memory] = [], calendars: Set<String> = [], photo: OutgoingPhoto? = nil, term: CheckIn.Term? = nil) {
+        self.text = text; self.isForeign = isForeign || photo != nil; self.memories = memories; self.calendars = calendars; self.photo = photo; self.term = term
     }
 }
 
@@ -41,7 +44,7 @@ extension OutgoingText {
     /// `plan`: die Einstellungen des Gesprächs, in dem die Frage gestellt wird.
     public func following(_ carry: ChatCarry?, in plan: ConversationStage.Plan, sharing shared: [Memory], calendars allowed: Set<String> = []) -> OutgoingText {
         guard let carry, carry.isAllowed(in: plan, sharing: shared, calendars: allowed) else { return self }
-        return OutgoingText("Zuletzt hast du geschrieben: „\(carry.text)“\n\(text)", isForeign: isForeign || carry.isForeign, memories: carry.memories, calendars: carry.calendars, photo: photo)
+        return OutgoingText("Zuletzt hast du geschrieben: „\(carry.text)“\n\(text)", isForeign: isForeign || carry.isForeign, memories: carry.memories, calendars: carry.calendars, photo: photo, term: term)
     }
 }
 
@@ -101,6 +104,21 @@ public struct CoachQuestion: Sendable, Equatable {
     /// Text aus einer anderen KI, wie ihn `MemoryImport` vorbereitet hat.
     public var isImport: Bool { hasForeignText && text.hasPrefix(MemoryImport.heading) }
     public var isForeign: Bool { outgoing?.isForeign ?? false }
+    /// Die Aufgabe eines Check-ins. Darauf trägt auch die App selbst nichts ein.
+    public var isCheckIn: Bool { outgoing?.isCheckIn ?? false }
+
+    /// Die Aufgabe eines Check-ins, wie sie sichtbar im Gespräch steht. Nennt sie etwas Geschütztes, bleibt sie hier, auch wenn sie vor
+    /// einer strengeren Wortliste entstanden ist.
+    public init(checkIn task: String, term: CheckIn.Term) {
+        text = task; outgoing = CheckIn.isShareable(task: task) ? OutgoingText(task, term: term) : nil
+    }
+
+    /// „Dazu nachfragen“ an einer Karte: ihr Text und ihre Frage, beides steht vorher sichtbar da.
+    public init(about card: AssistantCard) {
+        text = "\(card.question)\n\nZur Karte „\(card.title)“: \(card.text)"
+        // Gespeicherte Karten können aus einer Fassung mit kürzerer Wortliste stammen.
+        outgoing = PrivateWords.hide(text: text) || PrivateWords.hide(memory: text) || QuestionTopic.staysHere(imported: text) ? nil : OutgoingText(text)
+    }
 
     /// Feste Frage der App, ohne Namen und Werte aus eigenen Einträgen.
     public init(fixed text: String) { self.text = text; outgoing = OutgoingText(text) }

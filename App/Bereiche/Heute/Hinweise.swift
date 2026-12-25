@@ -5,45 +5,54 @@ import SwiftUI
 
 /// Hinweise als Stapel: Der erste liegt oben, bis zu zwei schauen darunter hervor. Der Pfeil legt sie untereinander.
 struct HinweisStapel: View {
-    let briefings: [Briefing]
+    let items: [HintItem]
     @Environment(AppRouter.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isExpanded = false
-    @State private var open: Briefing?
-    /// Frage, die nach dem Schließen des Blatts ans Gespräch geht.
+    @State private var open: HintItem?
+    /// Hinweis, zu dem es nach dem Schließen des Blatts im Gespräch weitergeht.
     @State private var question: CoachQuestion?
+    @State private var card: AssistantCard?
 
-    init(briefings: [Briefing]) { self.briefings = briefings }
+    init(briefings: [Briefing]) { items = briefings.map(HintItem.fixed) }
+    /// Mit Karten vom Assistenten, siehe `Kartenvorrat`.
+    init(items: [HintItem]) { self.items = items }
 
-    private var isStacked: Bool { briefings.count > 1 && !isExpanded }
+    private var isStacked: Bool { items.count > 1 && !isExpanded }
 
     var body: some View {
-        if !briefings.isEmpty {
+        if !items.isEmpty {
             VStack(spacing: 0) {
                 VStack(spacing: Abstand.card) {
-                    ForEach(isExpanded ? briefings : Array(briefings.prefix(1))) { (item: Briefing) in card(item) }
+                    ForEach(isExpanded ? items : Array(items.prefix(1))) { (item: HintItem) in button(item) }
                 }
                 .background(alignment: .bottom) { if isStacked { edges } }
                 .padding(.bottom, isStacked ? 13 : 0)
-                if briefings.count > 1 { toggle }
+                if items.count > 1 { toggle }
             }
-            .sheet(item: $open, onDismiss: ask) { (item: Briefing) in
-                HinweisBlatt(briefing: item) { question = $0; open = nil }
+            .sheet(item: $open, onDismiss: ask) { (item: HintItem) in
+                switch item {
+                case .fixed(let briefing): HinweisBlatt(briefing: briefing) { question = $0; open = nil }
+                case .card(let card, let made): KartenBlatt(card: card, made: made) { self.card = card; open = nil }
+                }
             }
         }
     }
 
-    private func card(_ item: Briefing) -> some View {
+    private func button(_ item: HintItem) -> some View {
         Button { open = item } label: {
-            InsightCard(emoji: item.topic.emoji, title: item.title, text: item.text, stamp: item.stamp)
+            switch item {
+            case .fixed(let briefing): InsightCard(emoji: briefing.topic.emoji, title: briefing.title, text: briefing.text, stamp: briefing.stamp)
+            case .card(let card, let made): InsightCard(emoji: card.topic.emoji, title: card.title, text: card.text, stamp: "Vom Assistenten, \(Format.time(made))")
+            }
         }
-        .buttonStyle(.card).accessibilityHint("Öffnet den ganzen Hinweis").accessibilityIdentifier("hinweis")
+        .buttonStyle(.card).accessibilityHint(item.isFixed ? "Öffnet den ganzen Hinweis" : "Vom Assistenten geschrieben. Öffnet den ganzen Hinweis").accessibilityIdentifier(item.isFixed ? "hinweis" : "karte")
     }
 
     /// Unterkanten der Karten darunter, die hintere schmaler und blasser.
     private var edges: some View {
         ZStack(alignment: .bottom) {
-            if briefings.count > 2 { edge(inset: 28, drop: 13, opacity: 0.55) }
+            if items.count > 2 { edge(inset: 28, drop: 13, opacity: 0.55) }
             edge(inset: 14, drop: 7, opacity: 0.85)
         }.accessibilityHidden(true)
     }
@@ -61,13 +70,47 @@ struct HinweisStapel: View {
                 .frame(width: 88, height: 44).contentShape(.rect)
         }
         .buttonStyle(.plain).padding(.bottom, -Theme.Space.m)
-        .accessibilityLabel(isExpanded ? "Hinweise stapeln" : "Alle \(briefings.count) Hinweise zeigen")
+        .accessibilityLabel(isExpanded ? "Hinweise stapeln" : "Alle \(items.count) Hinweise zeigen")
     }
 
     private func ask() {
+        if let card { self.card = nil; router.ask(about: card) }
         guard let question else { return }
         self.question = nil
         router.ask(question)
+    }
+}
+
+private extension HintItem { var isFixed: Bool { if case .fixed = self { true } else { false } } }
+
+/// Ganzer Text einer Karte vom Assistenten. Fremder Text: Er erscheint nur als Text, ohne Link und Markdown.
+private struct KartenBlatt: View {
+    let card: AssistantCard, made: Date, ask: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Space.m) {
+                    Text(card.topic.emoji).font(.largeTitle).accessibilityHidden(true)
+                    PageTitle(card.title, subtitle: "Vom Assistenten, heute um \(Format.time(made)) Uhr")
+                    Text.ganz(card.text).font(.body).lineSpacing(5).foregroundStyle(Theme.text).padding(.top, Theme.Space.xs)
+                    Text.ganz("Claude hat das aus deinen Werten geschrieben und kann sich irren.").font(.footnote).foregroundStyle(Theme.textSoft)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text.ganz("Diese Frage geht mit dem Text der Karte an Claude:").font(.footnote).foregroundStyle(Theme.textSoft)
+                        Text.ganz(card.question).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                    }
+                    .padding(.top, Theme.Space.s)
+                }
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.xl).padding(.bottom, Theme.Space.xl)
+            }
+            .safeAreaInset(edge: .bottom) {
+                Button("Dazu nachfragen", systemImage: "bubble.left.fill", action: ask).buttonStyle(.main).padding(.horizontal, Theme.Space.xl).padding(.bottom, Theme.Space.s)
+            }
+            .pageBackground(card.topic.color, strength: 0.16)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 

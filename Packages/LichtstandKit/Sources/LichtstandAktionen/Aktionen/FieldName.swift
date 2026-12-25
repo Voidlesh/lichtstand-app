@@ -16,5 +16,6 @@ enum FieldName {
         "slot": "Mahlzeit", "start": "Beginn", "status": "Status", "sugar": "Zucker", "tag_id": "Journal-Eintrag", "time": "Uhrzeit", "title": "Titel",
         "to": "Letzter Tag", "type": "Art der Änderung", "unit_id": "Einheit", "units": "Einheiten", "value": "Wert", "week": "Woche", "weekday": "Wochentag",
         "weeks": "Wochen", "weight_kg": "Gewicht",
+        "check_in_id": "Check-in", "day": "Tag im Monat", "end": "Enddatum", "paused": "Pausiert", "rhythm": "Rhythmus", "task": "Aufgabe", "weekdays": "Wochentage",
     ]
 }

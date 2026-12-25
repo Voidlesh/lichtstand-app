@@ -72,7 +72,7 @@ struct AssistentView: View {
         } message: { _ in Text("Die Schätzung wird verworfen. Eingetragen wird nichts.") }
         // Fotos versteht nur Claude.
         .onChange(of: provider) { talk.entry.removePhoto() }
-        .onAppear { talks.isVisible = true; talks.prepare(for: model); talks.seen(model); takeQuestion() }
+        .onAppear { talks.isVisible = true; talks.prepare(for: model); talks.seen(model); takeQuestion(); takeOther() }
         .onDisappear { talks.isVisible = false }
         // Läuft ein vertrauliches Gespräch ab, während jemand liest, verschwindet es auch hier.
         .task(id: model.data.talks.nextExpiry) {
@@ -81,6 +81,7 @@ struct AssistentView: View {
             if !Task.isCancelled { talks.prune(model) }
         }
         .onChange(of: router.question) { takeQuestion() }
+        .onChange(of: router.checkIn) { takeOther() }
         .onChange(of: showsSettings) { talks.prepare(for: model); askPending() }
         .onChange(of: talk.isAnswering) { _, answering in
             guard !answering else { return }
@@ -109,6 +110,12 @@ struct AssistentView: View {
         if router.startsNewTalk { router.startsNewTalk = false; showsSettings = false; showsTalks = false; talks.startNew(.normal) }
         pending = question
         askPending()
+    }
+
+    /// Check-in oder Karte: immer ein eigenes Gespräch. Was im Eingabefeld steht, bleibt dort, und eine laufende Antwort läuft weiter.
+    private func takeOther() {
+        if let target = router.checkIn { router.checkIn = nil; showsSettings = false; showsTalks = false; talks.open(target, model) }
+        if let card = router.card { router.card = nil; talks.begin(CoachGespraech(about: card)); talks.ask(CoachQuestion(about: card), model) }
     }
 
     /// Stellt die mitgebrachte Frage, sobald keine Antwort mehr läuft. Nichts steht davor: Fehlt dem gewählten Sprachmodell noch etwas,
@@ -265,6 +272,7 @@ struct AssistentView: View {
                         }
                         .padding(.horizontal, Theme.Space.xl)
                         Spacer(minLength: 0)
+                        OffeneCheckIns { talks.open($0, model) }
                         AssistentFragen { talks.ask($0, model) }
                         if model.needsHealthAccess {
                             HealthZugriffHinweis(text: "Ohne Apple Health kennt Lichtstand deine Messwerte nicht und kann das meiste nur allgemein beantworten.").padding(.horizontal, Theme.Space.l)
@@ -457,8 +465,12 @@ struct AssistentView: View {
                 if let attached {
                     AnhangLeiste(attached: attached, showsQuestions: !(typeSize.isAccessibilitySize && isTyping), isDisabled: talk.isAnswering, ask: { send($0) }, remove: { talk.entry.removePhoto() })
                 }
-                AssistentEingabe(draft: Bindable(talk).entry.text, isTyping: $isTyping, isAnswering: talk.isAnswering, hasPhoto: attached != nil, isDescribing: talk.entry.isDescribing,
-                                 plus: provider == .claude ? { isTyping = false; picking = Fotoziel(id: talk.id) } : nil, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
+                VStack(spacing: 0) {
+                    // Auf der Startseite stehen sie als Karten. Beim Tippen bleibt der Platz für den Verlauf. Ob einer offen ist, prüft die Zeile jede Minute selbst.
+                    if !isTyping, !talk.messages.isEmpty || talk.failure != nil || talk.failureNote != nil { OffeneCheckIns(isNarrow: true) { talks.open($0, model) } }
+                    AssistentEingabe(draft: Bindable(talk).entry.text, isTyping: $isTyping, isAnswering: talk.isAnswering, hasPhoto: attached != nil, isDescribing: talk.entry.isDescribing,
+                                     plus: provider == .claude ? { isTyping = false; picking = Fotoziel(id: talk.id) } : nil, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
+                }
             }
             // Immer allein in der Zeile: Daneben läse sich jeder andere Text in sie hinein.
             Notrufzeile.talk.padding(.top, isEditingResearch ? 0 : -Theme.Space.m)

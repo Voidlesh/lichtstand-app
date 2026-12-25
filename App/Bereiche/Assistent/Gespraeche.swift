@@ -55,7 +55,8 @@ final class Gespraeche {
     }
 
     /// `plan` ohne Vorgabe: Jede Stelle sagt, ob das neue vertraulich bleibt.
-    func startNew(_ plan: ConversationStage.Plan) { let text = kept; leave(); current = CoachGespraech(plan); current.entry = text }
+    func startNew(_ plan: ConversationStage.Plan) { begin(CoachGespraech(plan)) }
+    func begin(_ talk: CoachGespraech) { let text = kept; leave(); current = talk; current.entry = text }
 
     /// Was beim Wechsel und beim Löschen des offenen Gesprächs im Eingabefeld bleibt: Getipptes, aber nie ein Foto und nichts aus einem vertraulichen Gespräch.
     private var kept: CoachGespraech.Eingabe { current.entry.moved(EntryMove(continues: false, isConfidential: current.lifetime != nil, readsPhotos: false)) }

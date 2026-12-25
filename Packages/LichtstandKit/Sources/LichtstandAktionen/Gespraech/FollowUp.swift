@@ -37,6 +37,7 @@ public enum FollowUp {
         case "get_journal": ["Was verbessert meine Erholung?", "Was verbessert meinen Schlaf?"]
         case "show_chart": ["Wie war das diese Woche?", "Was beeinflusst die Werte?"]
         case "get_calendar": ["Was steht diese Woche an?", "Was soll ich morgen trainieren?"]
+        case "get_check_ins": ["Wie war das diese Woche?"]
         case "log_drink": ["Wie viel Wasser soll ich heute trinken?"]
         // Nach Journal, Rücknahme und Gedächtnis gibt es nichts, was naheliegt, nach einem Vorschlag zur Suche liegt die Karte vor.
         default: []

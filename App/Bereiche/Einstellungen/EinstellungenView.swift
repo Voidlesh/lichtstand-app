@@ -299,7 +299,7 @@ private struct DatenAbschnitt: View {
 
     private var eraseList: String {
         let periods = hasPeriodData ? "Zyklus-Einträge, " : ""
-        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Wecker, Laborwerte, Gespräche, Gemerktes, Änderungen, \(periods)"
+        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Wecker, Laborwerte, Gespräche, Gemerktes, Check-ins, Änderungen, \(periods)"
     }
 
     private func switchDemo(_ isOn: Bool) {
@@ -345,6 +345,7 @@ private struct DatenAbschnitt: View {
         KraftMitteilung.cancel(); KraftAnzeige.end(except: nil)
         server.setConsent(false)
         await app.eraseAll()
+        Kartenvorrat.shared.clear()
         // Ging es hier schief, steht das schon da.
         guard app.notice == nil else { return }
         if let rest {

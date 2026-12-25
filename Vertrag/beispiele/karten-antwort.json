@@ -1,0 +1,25 @@
+{
+  "cards" : [
+    {
+      "page" : "overview",
+      "question" : "Was hat meinen Schlaf diese Woche verbessert?",
+      "text" : "Du hast 8 Std. 5 Min. geschlafen, dein Schlafwert liegt bei 94 %. In der Vorwoche waren es im Mittel 81 %. Halte die Bettzeit um 22:35 Uhr ruhig bei.",
+      "title" : "Starke Nacht",
+      "topic" : "sleep"
+    },
+    {
+      "page" : "overview",
+      "question" : "Wie hart darf ich heute trainieren?",
+      "text" : "Deine Erholung liegt bei 74 %, die Herzfrequenzvariabilität bei 79 ms. Ein Belastungsziel von 57 bis 77 % passt heute gut.",
+      "title" : "Gut erholt für das Fußballtraining",
+      "topic" : "recovery"
+    },
+    {
+      "page" : "fitness",
+      "question" : "Reicht das Fußballtraining für mein Ziel heute?",
+      "text" : "Deine Belastung steht bei 28 %, dein Bereich beginnt bei 57 %. Heute sind noch 75 Minuten Fußball geplant.",
+      "title" : "Noch Luft bis zum Ziel",
+      "topic" : "training"
+    }
+  ]
+}

@@ -225,7 +225,7 @@ public final class ChatEngine {
                 rounds += 1
                 reply.state = .thinking; onChange(reply)
                 let before = reply.parts, hasResearch = before.contains { if case .research = $0 { true } else { false } }
-                let results = await tools.run(answer.calls, asksFirst: log.asksFirst, after: before, hasResearch: hasResearch) { soFar in
+                let results = await tools.run(answer.calls, asksFirst: log.asksFirst, onlyReads: log.onlyReads, after: before, hasResearch: hasResearch) { soFar in
                     var copy = log
                     copy.take(answer, results: soFar.map(\.reply), remembered: soFar.flatMap(\.memories), read: Self.calendars(soFar), isForeign: soFar.contains(where: \.isForeign))
                     interim = copy

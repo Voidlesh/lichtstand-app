@@ -53,6 +53,7 @@ public struct AppHint: Sendable, Equatable {
         case "log_meal": "Mahlzeit"
         case "undo_change": "Rücknahme"
         case "remember", "forget": "Änderung am Gedächtnis"
+        case "save_check_in", "delete_check_in": "Check-in"
         default: "Eintrag"
         }
         // Unter welchen Kennungen es jetzt im Gedächtnis steht, erfährt das Modell sonst erst im nächsten Gespräch.
@@ -169,6 +170,11 @@ struct ChatLog: Sendable {
     private(set) var calendars: Set<String> = []
     /// Alles drei vor der laufenden Frage. Wird sie abgelehnt, steht auch ihr Text nicht mehr im Verlauf.
     private var before = (asksFirst: false, memories: [Memory](), calendars: Set<String>())
+    /// Die laufende Frage ist die Aufgabe eines Check-ins. Abgelesen aus dem Verlauf selbst, damit es auch nach einem Neustart mitten in der Antwort gilt.
+    var onlyReads: Bool {
+        let asked = wire.indices.contains(start) ? wire[start]["content"]?.items ?? [] : draft.texts
+        return asked.contains { $0["text"]?.text.map(CheckInRun.isLead) ?? false }
+    }
     /// Kennung der Frage, zu der die offenen Ergebnisse gehören.
     private(set) var question: UUID?
 
@@ -263,7 +269,10 @@ struct ChatLog: Sendable {
         // Am Anfang gibt es nichts, worauf sich ein Hinweis beziehen könnte.
         if wire.isEmpty { hints = [] }
         draft.hints = hints.count
-        draft.texts = (hints.map(\.text) + texts).map(Self.block) + [question.photo?.block, Self.block(question.text)].compactMap { $0 }
+        // Die Zeile zum Check-in steht direkt vor seiner Aufgabe.
+        let lead = question.term.map { CheckInRun.lead($0, today: context.today) }
+        let ahead: [String] = hints.map(\.text) + texts + [lead].compactMap { $0 }
+        draft.texts = ahead.map(Self.block) + [question.photo?.block, Self.block(question.text)].compactMap { $0 }
     }
 
     private static func block(_ text: String) -> JSONValue { ["type": "text", "text": .string(text)] }

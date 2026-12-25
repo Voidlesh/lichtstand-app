@@ -154,6 +154,14 @@ hits=$(grep -rnE '"[^"]*\bCoach\b[^"]*"' "${src[@]}" --include='*.swift')
 hits=$(grep -rnE 'CoachQuestion\((typed|fixed|stored):' App --include='*.swift' | grep -vE '^App/Bereiche/Assistent/(AssistentView|CoachGespraech|Kanarie)\.swift:')
 [ -n "$hits" ] && report "Vorbereiteter Text als eigene Frage. Lösung: CoachQuestion(about:dated:tags:) benutzen, dann bleiben nicht freigegebene Einträge auf dem iPhone." "$hits"
 
+# Die Aufgabe eines Check-ins geht nur im Lauf hinaus, Karten holt nur der Vorrat: Dort stehen Zustimmung, Beispieldaten und die Grenze je Tag.
+hits=$(grep -rnE 'CoachQuestion\(checkIn:' App --include='*.swift' | grep -vE '^App/Bereiche/Assistent/(CheckInLauf|CoachGespraech|Kanarie)\.swift:'
+  grep -rnE 'CardServer|CardBrief' App --include='*.swift' | grep -vE '^App/(Kern/Server/Kartenvorrat|Bereiche/Assistent/Kanarie)\.swift:')
+[ -n "$hits" ] && report "Check-in oder Karten an der Prüfung vorbei. Lösung: Gespraeche.open(_:_:) oder Kartenvorrat.refresh benutzen." "$hits"
+# Mitteilungen stehen auf dem Sperrbildschirm. Name und Text eines Check-ins kommen fertig geprüft aus CheckInNotice.
+hits=$(grep -nE 'content\.|shareable|\.task([^A-Za-z(]|$)|checkIn\.title' App/Kern/CheckInMitteilungen.swift | grep -vE ':  *content\.title = notice\.title; content\.body = CheckInNotice\.body; content\.sound = \.default$')
+[ -n "$hits" ] && report "Eigener Text in der Mitteilung eines Check-ins. Lösung: nur notice.title und CheckInNotice.body zeigen." "$hits"
+
 # Claude antwortet nur über unseren Server, dessen Adresse aus der Bau-Einstellung kommt. Ins Netz für Claude geht nur ServerClient.swift.
 hits=$(grep -rnE 'api\.anthropic\.com|x-api-key|anthropic-version|sk-ant-' "${src[@]}" Vertrag Config --include='*' | grep -v 'https://www.anthropic.com/legal')
 [ -n "$hits" ] && report "Direkter Weg zu Anthropic. Lösung: ServerCall benutzen, die App kennt keinen Schlüssel." "$hits"
@@ -174,15 +182,18 @@ hits=$(grep -rnE '\.search\((id|message)' App --include='*.swift' | grep -v '^Ap
 hits=$(grep -nE 'Link\(|markdown|AttributedString|LocalizedStringKey|AsyncImage|URL\(string' App/Bereiche/Assistent/RechercheKarte.swift)
 [ -n "$hits" ] && report "Fremder Text mit Link, Bild oder Auszeichnung. Lösung: Text.ganz mit fertigem String, geöffnet wird nur WebAddress.url." "$hits"
 
-# Eine Fassung des Vertrags, die auf main liegt, ändert sich nie mehr: Ein Server kennt sie schon. Ohne main (Kopie, erster Klon) entfällt das.
+# Eine Fassung des Vertrags, die ein Server kennt oder die auf main liegt, ändert sich nie mehr. Ohne main (Kopie, erster Klon) entfällt der Vergleich damit.
 for item in aktionen.json:contract:ActionCatalog.swift bereiche.json:schema:AreaExport.swift; do
   IFS=: read -r file key place <<<"$item"
   number() { grep -m1 -E "^  \"$key\" : [0-9]+" | tr -dc 0-9; }
-  # Mit PR 8 kam ein Zwischenstand der Fassung 1 auf main, den kein Server kennt. Solange er dort liegt, gelten statt seiner die Fassungen der Server.
-  if [ "$(git -c safe.directory='*' rev-parse -q --verify "origin/main:Vertrag/$file")" = 471c6e161972f800afb4a5ee9cb54cbbadf7dfe7 ]; then
-    case $(number <"Vertrag/$file") in 1) known=e228b4e523587779347204b55517d29a101ae3f8 ;; 2) known=24d39fafea9b01d566b3780ffc6f23c13edb0598 ;; 3) known=dd6297e452bbc0e34c94a993a96d75a22ec16496 ;; *) known= ;; esac
-    [ -n "$known" ] && [ "$(git hash-object "Vertrag/$file")" != "$known" ] \
-      && report "Vertrag geändert, Nummer nicht. Lösung: \"$key\" in $place erhöhen, dann Scripts/vertrag.sh." "Vertrag/$file"
+  # Diese Fassungen kennt ein Server. Sie gelten auch ohne main und solange dort noch eine andere Nummer liegt.
+  case $file:$(number <"Vertrag/$file") in
+    aktionen.json:1) known=e228b4e523587779347204b55517d29a101ae3f8 ;; aktionen.json:8) known=34080492dbeb3c0f5fe859354346eb03dabf0f7c ;;
+    bereiche.json:1) known=48a3c32e428209badf9e25af3f96820682324adc ;; bereiche.json:2) known=a81f59bf295cde6cb3c25db527ab8aff7b4cf0de ;; *) known= ;;
+  esac
+  if [ -n "$known" ]; then
+    [ "$(git hash-object "Vertrag/$file")" != "$known" ] \
+      && report "Vertrag geändert, Nummer nicht. Lösung: \"$key\" in $place erhöhen, dann Scripts/vertrag.sh und die Prüfsumme der neuen Nummer hier eintragen." "Vertrag/$file"
     continue
   fi
   old=$(git -c safe.directory='*' show "origin/main:Vertrag/$file" 2>/dev/null) || continue
@@ -253,6 +264,9 @@ grep -qE 'let plans = model\.calendarPlans$' App/Kern/Kalender/KalenderZugang.sw
   || report "Der Kalender erfährt zu spät vom Löschen. Lösung: KalenderZugang.shared.forget() in eraseAll vor store.erase aufrufen." App/Kern/AppModel.swift
 # Den Satz im Rechte-Dialog von iOS sieht auch, wer eine App ohne Server hat.
 grep -q "Claude" App/Info.plist && report "Claude im Rechte-Dialog. Lösung: neutral schreiben und den Dienst außerhalb des iPhones trotzdem nennen." App/Info.plist
+# Ein #require im anderen übersetzt Swift nicht, das zeigt sonst erst der Lauf auf GitHub.
+hits=$(find Packages/LichtstandKit/Tests -name '*.swift' -print0 | xargs -0 perl -ne 'while (/#require(\((?:[^()]++|(?1))*\))/g) { if (index($1, "#require") >= 0) { print "$ARGV:$.: $_"; last } } close ARGV if eof')
+[ -n "$hits" ] && report "Ein #require im anderen. Lösung: das innere vorher in eine Konstante." "$hits"
 
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.

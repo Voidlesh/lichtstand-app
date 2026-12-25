@@ -213,7 +213,7 @@ public enum Inbox {
                 case .journal(_, let tag, _, _): area == .journal && shared.contains(tag)
                 case .drink, .meal: area == .nutrition
                 case .plan, .routine, .workout: area == .training
-                case .memory: false
+                case .memory, .checkIn: false
                 }
             }
         }

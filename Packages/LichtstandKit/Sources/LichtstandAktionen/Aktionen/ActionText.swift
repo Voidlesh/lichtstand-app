@@ -202,9 +202,9 @@ enum ShortID {
     }
     /// Was gesucht wird, für die Meldung an die KI und an Menschen.
     enum Kind {
-        case plan, unit, routine, change
-        var any: String { switch self { case .plan: "Einen Plan"; case .unit: "Eine Einheit"; case .routine: "Eine Routine"; case .change: "Eine eigene Änderung" } }
-        var this: String { switch self { case .plan: "Diesen Plan"; case .unit: "Diese Einheit"; case .routine: "Diese Routine"; case .change: "Diese Änderung" } }
+        case plan, unit, routine, change, checkIn
+        var any: String { switch self { case .plan: "Einen Plan"; case .unit: "Eine Einheit"; case .routine: "Eine Routine"; case .change: "Eine eigene Änderung"; case .checkIn: "Einen Check-in" } }
+        var this: String { switch self { case .plan: "Diesen Plan"; case .unit: "Diese Einheit"; case .routine: "Diese Routine"; case .change: "Diese Änderung"; case .checkIn: "Diesen Check-in" } }
     }
     static func find(_ text: String, among all: [UUID], what: Kind) throws -> UUID {
         let wanted = text.lowercased()

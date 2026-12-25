@@ -3040,6 +3040,171 @@
       "title" : "Kalender"
     },
     {
+      "access" : "phone_only",
+      "channels" : [
+        "assistant"
+      ],
+      "confirmation" : "none",
+      "id" : "get_check_ins",
+      "kind" : "read",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "check_ins" : {
+            "items" : {
+              "additionalProperties" : false,
+              "properties" : {
+                "check_in_id" : {
+                  "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                  "type" : "string"
+                },
+                "end" : {
+                  "description" : "letzter Tag",
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "next_date" : {
+                  "description" : "nächster Termin. Fehlt er, kommt keiner mehr oder der Check-in ist pausiert",
+                  "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type" : "string"
+                },
+                "paused" : {
+                  "type" : "boolean"
+                },
+                "rhythm" : {
+                  "anyOf" : [
+                    {
+                      "additionalProperties" : false,
+                      "properties" : {
+                        "date" : {
+                          "description" : "JJJJ-MM-TT, höchstens 366 Tage voraus",
+                          "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                          "type" : "string"
+                        },
+                        "type" : {
+                          "enum" : [
+                            "once"
+                          ],
+                          "type" : "string"
+                        }
+                      },
+                      "required" : [
+                        "type",
+                        "date"
+                      ],
+                      "type" : "object"
+                    },
+                    {
+                      "additionalProperties" : false,
+                      "properties" : {
+                        "type" : {
+                          "enum" : [
+                            "daily"
+                          ],
+                          "type" : "string"
+                        }
+                      },
+                      "required" : [
+                        "type"
+                      ],
+                      "type" : "object"
+                    },
+                    {
+                      "additionalProperties" : false,
+                      "properties" : {
+                        "type" : {
+                          "enum" : [
+                            "weekly"
+                          ],
+                          "type" : "string"
+                        },
+                        "weekdays" : {
+                          "description" : "1 = Montag bis 7 = Sonntag",
+                          "items" : {
+                            "maximum" : 7,
+                            "minimum" : 1,
+                            "type" : "integer"
+                          },
+                          "maxItems" : 7,
+                          "minItems" : 1,
+                          "type" : "array"
+                        }
+                      },
+                      "required" : [
+                        "type",
+                        "weekdays"
+                      ],
+                      "type" : "object"
+                    },
+                    {
+                      "additionalProperties" : false,
+                      "properties" : {
+                        "day" : {
+                          "description" : "Tag im Monat. Fehlt er in einem Monat, zählt dessen letzter Tag",
+                          "maximum" : 31,
+                          "minimum" : 1,
+                          "type" : "integer"
+                        },
+                        "type" : {
+                          "enum" : [
+                            "monthly"
+                          ],
+                          "type" : "string"
+                        }
+                      },
+                      "required" : [
+                        "type",
+                        "day"
+                      ],
+                      "type" : "object"
+                    }
+                  ]
+                },
+                "task" : {
+                  "maxLength" : 300,
+                  "minLength" : 1,
+                  "type" : "string"
+                },
+                "time" : {
+                  "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                  "type" : "string"
+                },
+                "title" : {
+                  "maxLength" : 40,
+                  "minLength" : 1,
+                  "type" : "string"
+                }
+              },
+              "required" : [
+                "check_in_id",
+                "rhythm",
+                "time",
+                "paused"
+              ],
+              "type" : "object"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "check_ins"
+        ],
+        "type" : "object"
+      },
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+
+        },
+        "required" : [
+
+        ],
+        "type" : "object"
+      },
+      "summary" : "Check-ins der Person: Aufgaben, die sie sich zu festen Zeiten stellen lässt, mit Kennung, Rhythmus und Uhrzeit. Lies sie, bevor du einen änderst oder löschst.",
+      "title" : "Check-ins"
+    },
+    {
       "access" : "area",
       "area" : "nutrition",
       "assistant_note" : "Kommt state: shown_to_user zurück, ist es nur vorgeschlagen und noch nicht geschehen: Die Person entscheidet.",
@@ -3518,6 +3683,7 @@
     {
       "access" : "area",
       "area" : "training",
+      "assistant_note" : "Eine Änderung an einer vorhandenen legt die App der Person erst als Vorschlag vor. Kommt state: shown_to_user zurück, ist es nur vorgeschlagen und noch nicht geschehen: Die Person entscheidet.",
       "channels" : [
         "assistant",
         "mcp"
@@ -3625,12 +3791,13 @@
         ],
         "type" : "object"
       },
-      "summary" : "Legt eine Routine fürs Krafttraining an. Mit id ändert sie eine vorhandene, das bestätigt die Person.",
+      "summary" : "Legt eine Routine fürs Krafttraining an. Mit id ändert sie eine vorhandene.",
       "title" : "Routine sichern"
     },
     {
       "access" : "area",
       "area" : "training",
+      "assistant_note" : "Das ist erst ein Vorschlag: Die Person bestätigt ihn im Gespräch, vorher ist nichts geändert.",
       "channels" : [
         "assistant",
         "mcp"
@@ -3772,12 +3939,13 @@
         ],
         "type" : "object"
       },
-      "summary" : "Schlägt einen neuen Trainingsplan über 1 bis 16 Wochen vor. Die Person bestätigt ihn, vorher ist nichts angelegt.",
+      "summary" : "Legt einen neuen Trainingsplan über 1 bis 16 Wochen an.",
       "title" : "Trainingsplan anlegen"
     },
     {
       "access" : "area",
       "area" : "training",
+      "assistant_note" : "Das ist erst ein Vorschlag: Die Person bestätigt ihn im Gespräch, vorher ist nichts geändert.",
       "channels" : [
         "assistant",
         "mcp"
@@ -4095,12 +4263,13 @@
         ],
         "type" : "object"
       },
-      "summary" : "Schlägt Änderungen an einem Plan vor: Einheiten verschieben, ändern, ergänzen, entfernen, Wochen anhängen oder entfernen. Erledigte Einheiten und vergangene Wochen bleiben, wie sie sind. Vorher get_plans lesen.",
+      "summary" : "Ändert einen Plan: Einheiten verschieben, ändern, ergänzen, entfernen, Wochen anhängen oder entfernen. Erledigte Einheiten und vergangene Wochen bleiben, wie sie sind. Vorher get_plans lesen.",
       "title" : "Trainingsplan ändern"
     },
     {
       "access" : "area",
       "area" : "training",
+      "assistant_note" : "Das ist erst ein Vorschlag: Die Person bestätigt ihn im Gespräch, vorher ist nichts geändert.",
       "channels" : [
         "assistant",
         "mcp"
@@ -4146,11 +4315,12 @@
         ],
         "type" : "object"
       },
-      "summary" : "Schlägt vor, einen Plan zu starten, zu pausieren oder zu beenden. Startet einer, pausiert der laufende.",
+      "summary" : "Startet, pausiert oder beendet einen Plan. Startet einer, pausiert der laufende.",
       "title" : "Trainingsplan starten oder anhalten"
     },
     {
       "access" : "original_change",
+      "assistant_note" : "Bei Mahlzeiten, Plänen und geänderten Routinen bestätigt die Person, ebenso, wenn sie danach selbst etwas daran geändert hat. Alles andere nimmt die App gleich zurück. Kommt state: shown_to_user zurück, ist es nur vorgeschlagen und noch nicht geschehen: Die Person entscheidet.",
       "channels" : [
         "assistant",
         "mcp"
@@ -4198,7 +4368,7 @@
         ],
         "type" : "object"
       },
-      "summary" : "Nimmt eine eigene Änderung der letzten 30 Tage zurück. Getränk, Journal, Training und eine neu angelegte Routine brauchen keine Bestätigung. Bei Mahlzeiten, Plänen und geänderten Routinen bestätigt die Person, ebenso, wenn sie danach selbst etwas daran geändert hat.",
+      "summary" : "Nimmt eine eigene Änderung der letzten 30 Tage zurück. Ob die Person vorher gefragt wird, entscheidet Lichtstand.",
       "title" : "Änderung zurücknehmen"
     },
     {
@@ -4349,9 +4519,247 @@
       },
       "summary" : "Löscht einen gemerkten Eintrag. Nur, wenn die Person es will oder er durch ihre neue Aussage nicht mehr stimmt. Hat sich etwas geändert, erst löschen, dann das Neue merken. Kommt state: shown_to_user zurück, ist es nur vorgeschlagen und noch nicht geschehen: Die Person entscheidet.",
       "title" : "Etwas vergessen"
+    },
+    {
+      "access" : "phone_only",
+      "channels" : [
+        "assistant"
+      ],
+      "confirmation" : "none",
+      "id" : "save_check_in",
+      "kind" : "write",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "change_id" : {
+            "description" : "für undo_change, nur wenn es ausgeführt ist",
+            "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "type" : "string"
+          },
+          "check_in_id" : {
+            "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "type" : "string"
+          },
+          "next_date" : {
+            "description" : "nächster Termin, fehlt bei Pause",
+            "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type" : "string"
+          },
+          "state" : {
+            "description" : "nur vorgeschlagen: wartet auf die Zustimmung der Person, noch ist nichts geändert. Dann fehlen summary und change_id",
+            "enum" : [
+              "shown_to_user"
+            ],
+            "type" : "string"
+          },
+          "summary" : {
+            "description" : "ist ausgeführt. Fehlt, solange es nur vorgeschlagen ist",
+            "maxLength" : 300,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "check_in_id"
+        ],
+        "type" : "object"
+      },
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "check_in_id" : {
+            "description" : "nur zum Ändern, Kennung aus get_check_ins",
+            "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "type" : "string"
+          },
+          "end" : {
+            "anyOf" : [
+              {
+                "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type" : "string"
+              },
+              {
+                "type" : "null"
+              }
+            ],
+            "description" : "letzter Tag, JJJJ-MM-TT. Ohne Angabe oder mit null läuft er ohne Ende"
+          },
+          "paused" : {
+            "description" : "true hält ihn an, ohne Angabe läuft er",
+            "type" : "boolean"
+          },
+          "rhythm" : {
+            "anyOf" : [
+              {
+                "additionalProperties" : false,
+                "properties" : {
+                  "date" : {
+                    "description" : "JJJJ-MM-TT, höchstens 366 Tage voraus",
+                    "pattern" : "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                    "type" : "string"
+                  },
+                  "type" : {
+                    "enum" : [
+                      "once"
+                    ],
+                    "type" : "string"
+                  }
+                },
+                "required" : [
+                  "type",
+                  "date"
+                ],
+                "type" : "object"
+              },
+              {
+                "additionalProperties" : false,
+                "properties" : {
+                  "type" : {
+                    "enum" : [
+                      "daily"
+                    ],
+                    "type" : "string"
+                  }
+                },
+                "required" : [
+                  "type"
+                ],
+                "type" : "object"
+              },
+              {
+                "additionalProperties" : false,
+                "properties" : {
+                  "type" : {
+                    "enum" : [
+                      "weekly"
+                    ],
+                    "type" : "string"
+                  },
+                  "weekdays" : {
+                    "description" : "1 = Montag bis 7 = Sonntag",
+                    "items" : {
+                      "maximum" : 7,
+                      "minimum" : 1,
+                      "type" : "integer"
+                    },
+                    "maxItems" : 7,
+                    "minItems" : 1,
+                    "type" : "array"
+                  }
+                },
+                "required" : [
+                  "type",
+                  "weekdays"
+                ],
+                "type" : "object"
+              },
+              {
+                "additionalProperties" : false,
+                "properties" : {
+                  "day" : {
+                    "description" : "Tag im Monat. Fehlt er in einem Monat, zählt dessen letzter Tag",
+                    "maximum" : 31,
+                    "minimum" : 1,
+                    "type" : "integer"
+                  },
+                  "type" : {
+                    "enum" : [
+                      "monthly"
+                    ],
+                    "type" : "string"
+                  }
+                },
+                "required" : [
+                  "type",
+                  "day"
+                ],
+                "type" : "object"
+              }
+            ]
+          },
+          "task" : {
+            "description" : "was du dann tun sollst, als Auftrag in ein bis drei Sätzen und ohne heutige Werte, z. B. „Fass meinen Schlaf dieser Woche zusammen.“",
+            "maxLength" : 300,
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "time" : {
+            "description" : "HH:MM in Ortszeit",
+            "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type" : "string"
+          },
+          "title" : {
+            "description" : "kurzer Name, z. B. „Wochenrückblick“",
+            "maxLength" : 40,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "title",
+          "task",
+          "rhythm",
+          "time"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Legt einen Check-in an: eine Aufgabe, die du zu einer festen Zeit für die Person bearbeitest, z. B. ein Rückblick am Sonntagabend. Nur, wenn sie es möchte. Mit check_in_id ersetzt du einen vorhandenen ganz, lies ihn deshalb vorher mit get_check_ins. Hat sie Mitteilungen erlaubt, erinnert das iPhone sie zur Uhrzeit, und erst wenn sie den Check-in öffnet, entsteht deine Antwort mit den Werten von dann. Versprich nicht, dass etwas von allein läuft oder fertig bereitliegt. Höchstens 5 laufen gleichzeitig. Kommt state: shown_to_user zurück, ist es nur vorgeschlagen und noch nicht geschehen: Die Person entscheidet.",
+      "title" : "Check-in sichern"
+    },
+    {
+      "access" : "phone_only",
+      "channels" : [
+        "assistant"
+      ],
+      "confirmation" : "none",
+      "id" : "delete_check_in",
+      "kind" : "write",
+      "result" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "change_id" : {
+            "description" : "für undo_change, nur wenn es ausgeführt ist",
+            "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "type" : "string"
+          },
+          "state" : {
+            "description" : "nur vorgeschlagen: wartet auf die Zustimmung der Person, noch ist nichts geändert. Dann fehlen summary und change_id",
+            "enum" : [
+              "shown_to_user"
+            ],
+            "type" : "string"
+          },
+          "summary" : {
+            "description" : "ist ausgeführt. Fehlt, solange es nur vorgeschlagen ist",
+            "maxLength" : 300,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+
+        ],
+        "type" : "object"
+      },
+      "schema" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "check_in_id" : {
+            "description" : "Kennung aus get_check_ins",
+            "pattern" : "^([0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "check_in_id"
+        ],
+        "type" : "object"
+      },
+      "summary" : "Löscht einen Check-in. Nur, wenn die Person es möchte. Soll er nur ruhen, sichere ihn mit save_check_in und paused: true. Kommt state: shown_to_user zurück, ist es nur vorgeschlagen und noch nicht geschehen: Die Person entscheidet.",
+      "title" : "Check-in löschen"
     }
   ],
-  "contract" : 6,
+  "contract" : 8,
   "failure" : {
     "additionalProperties" : false,
     "properties" : {

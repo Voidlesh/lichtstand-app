@@ -1,4 +1,5 @@
 #if DEBUG
+import Foundation
 import LichtstandAktionen
 import LichtstandKit
 
@@ -11,6 +12,9 @@ extension Kanarienprobe {
         arrived: { model in model.data.plans.contains { $0.trainingUnits.contains { $0.title.contains("Zwirbel") } } },
         words: ["Zwirbel"])
 
+    static let harmlessTask = "Sag mir, wie mein Schlaf war."
+    private static let first = UUID(), second = UUID()
+
     @MainActor private static func rename(_ name: String, in model: AppModel) {
         model.update(\.plans, recompute: false) { plans in
             for plan in plans.indices {
@@ -20,6 +24,9 @@ extension Kanarienprobe {
         }
         model.update(\.routines, recompute: false) { for index in $0.indices { $0[index].name = "\(name) Routine" } }
         model.update(\.customExercises, recompute: false) { for index in $0.indices { $0[index].name = "\(name) Übung" } }
+        // Ein geschützter Name und eine geschützte Aufgabe. So kämen sie aus einer Fassung mit kürzerer Wortliste.
+        model.update(\.checkIns, recompute: false) { $0 = [CheckIn(id: first, title: "\(name) Check-in", task: harmlessTask, rhythm: .daily, hour: 8, minute: 0, since: .distantPast),
+                                                            CheckIn(id: second, title: "Abend", task: "\(name): Wie war mein Tag?", rhythm: .daily, hour: 20, minute: 0, since: .distantPast)] }
         model.update(\.meals, recompute: false) { for index in $0.indices { $0[index].food.name = "\(name) Essen"; $0[index].food.brand = nil } }
     }
 }
