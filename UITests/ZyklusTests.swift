@@ -164,7 +164,10 @@ private extension XCTestCase {
     }
 
     func enable(_ user: Bediener) {
-        user.tap("Einstellungen")
+        let settings = user.element("Einstellungen", in: .button)
+        XCTAssertTrue(settings.waitForExistence(timeout: 20), "Der Knopf „Einstellungen“ fehlt")
+        user.settle()
+        user.tap(settings) { user.app.navigationBars["Einstellungen"].waitForExistence(timeout: 15) }
         user.tap("Zyklus")
         user.tap("Zyklus einschalten")
         Thread.sleep(forTimeInterval: 5)

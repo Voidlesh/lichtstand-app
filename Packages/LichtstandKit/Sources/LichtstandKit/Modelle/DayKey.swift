@@ -33,5 +33,11 @@ public struct DayKey: Hashable, Comparable, Codable, Sendable, CustomStringConve
     /// Der gezeigte Tag nach einem Tageswechsel: „Heute“ wandert mit, ein bewusst gewählter Tag bleibt stehen.
     public func following(from previous: DayKey, to today: DayKey) -> DayKey { self == previous ? today : self }
 
+    /// Sekunden bis zum nächsten Blick auf den Tag: gleich nach Mitternacht, sonst nach einer Stunde, falls Uhr oder Zeitzone verstellt wurden.
+    public static func nextCheck(after now: Date, calendar: Calendar = .current) -> TimeInterval {
+        let midnight = DayKey(now, calendar: calendar).adding(1, calendar: calendar).start(calendar)
+        return min(max(midnight.timeIntervalSince(now), 0) + 1, 3600)
+    }
+
     public static func < (a: DayKey, b: DayKey) -> Bool { a.id < b.id }
 }

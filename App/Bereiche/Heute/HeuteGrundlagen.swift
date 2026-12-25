@@ -163,6 +163,7 @@ struct CalendarSheet: View {
 // MARK: Seitengerüst
 
 /// Meldet einen neuen Tag, auch wenn die App über Mitternacht offen bleibt oder im Hintergrund war.
+/// Die Meldung von iOS richtet sich nach dessen eigener Uhr und Zeitzone, deshalb sieht die App zusätzlich selbst nach.
 private struct NewDay: ViewModifier {
     let action: (_ previous: DayKey) -> Void
     @Environment(\.scenePhase) private var scenePhase
@@ -172,6 +173,9 @@ private struct NewDay: ViewModifier {
         content
             .onChange(of: scenePhase) { _, phase in if phase == .active { check() } }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in check() }
+            .task {
+                while (try? await Task.sleep(for: .seconds(DayKey.nextCheck(after: Date())))) != nil { check() }
+            }
     }
     private func check() {
         let previous = known

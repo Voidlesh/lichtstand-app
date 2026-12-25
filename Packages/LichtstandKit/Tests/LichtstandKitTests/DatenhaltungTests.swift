@@ -13,6 +13,20 @@ import Testing
         #expect(chosen.following(from: evening, to: morning) == chosen)
     }
 
+    /// Die App sieht kurz nach Mitternacht selbst nach, auch an den Tagen mit Zeitumstellung.
+    @Test func naechsterBlickAufDenTag() {
+        for day in [lastDay, DayKey(year: 2026, month: 3, day: 29), DayKey(year: 2026, month: 10, day: 25), DayKey(year: 2026, month: 12, day: 31)] {
+            let midnight = day.adding(1, calendar: berlin).start(berlin)
+            for left in [0.5, 90, 1800] {
+                let now = midnight.addingTimeInterval(-left), wait = DayKey.nextCheck(after: now, calendar: berlin)
+                #expect(abs(wait - left - 1) < 0.01)
+                #expect(DayKey(now, calendar: berlin) == day && DayKey(now.addingTimeInterval(wait), calendar: berlin) == day.adding(1, calendar: berlin))
+            }
+            #expect(DayKey.nextCheck(after: midnight, calendar: berlin) == 3600)
+            #expect(DayKey.nextCheck(after: midnight.addingTimeInterval(-7200), calendar: berlin) == 3600)
+        }
+    }
+
     private let noon = at(lastDay, 12)
 
     private func meal(_ name: String) -> MealEntry { MealEntry(date: noon, slot: .lunch, food: Food(id: name, name: name, per100g: Nutrients(kcal: 100)), grams: 100) }
