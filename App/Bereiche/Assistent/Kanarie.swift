@@ -33,10 +33,17 @@ import SwiftUI
 @MainActor private final class KanarienWirt: ChatHost {
     let chatID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
     let isConfidential = false
-    private let model: AppModel
-    init(_ model: AppModel) { self.model = model }
+    private let model: AppModel, isMarked: Bool
+    init(_ model: AppModel, isMarked: Bool) { self.model = model; self.isMarked = isMarked }
     var chatFacts: ChatFacts { model.chatFacts() }
     func readContext() async throws -> ReadContext { try await model.readContext() }
+    /// Zwei feste Termine, nie der Kalender des Geräts. Einen Titel mit Geschütztem ersetzt die App durch keinen, dann sind beide Durchgänge gleich.
+    func appointments(in period: CalendarPeriod) async -> CalendarAnswer {
+        let start = period.interval.start.addingTimeInterval(32_400)
+        return .read([Appointment(start: start, end: start.addingTimeInterval(3600), isAllDay: false, title: Kanarienprobe.appointment),
+                      Appointment(start: start.addingTimeInterval(7200), end: start.addingTimeInterval(9000), isAllDay: false, title: isMarked ? "Ferritin \(CanaryValue.lab.value) besprechen" : nil)], calendars: sharedCalendars)
+    }
+    let sharedCalendars: Set<String> = ["probe"]
 }
 
 private extension Kanarienprobe {
@@ -70,6 +77,9 @@ private extension Kanarienprobe {
     private static func book(_ more: String = "") -> MemoryBook? {
         try? JSONDecoder().decode(MemoryBook.self, from: Data(#"{"lines":[{"number":1,"text":"\#(remembered)","date":0,"isOwn":true}\#(more)],"last":2}"#.utf8))
     }
+
+    /// Ein Termin, der ankommen muss und nach dem Speichern nirgends mehr steht.
+    static let appointment = "Teamrunde im Erdgeschoss"
 
     /// Text aus einer anderen KI, mit und ohne Sätze, die hierbleiben müssen. Was davon hinausgeht, muss gleich sein.
     static let imported = "Fährt gern Rad."
@@ -162,7 +172,7 @@ struct KanarienView: View {
         let questions = asked + loaded.messages.compactMap(\.question)
         let history = talk.rounds() + loaded.rounds() + questions.compactMap { CoachRound($0, answer: "Antwort") }
         let onDevice = ([CoachKontext.rules, CoachKontext.text(model.coachValues(settled))] + history.map { "\($0.question.text)\n\($0.answer)" }).joined(separator: "\n")
-        let server = MitschreibServer(), host = KanarienWirt(model), engine = ChatEngine(server: server, host: host, runner: model.actions)
+        let server = MitschreibServer(), host = KanarienWirt(model, isMarked: isMarked), engine = ChatEngine(server: server, host: host, runner: model.actions)
         // Die Vorschläge sollen weder liegen bleiben noch den zweiten Durchgang abkürzen.
         let changes = model.data.changes
         defer { model.updateChanges { $0 = changes }; withExtendedLifetime(host) {} }
@@ -174,7 +184,9 @@ struct KanarienView: View {
         let last = server.bodies.last ?? "", hasAll = [Kanarienprobe.remembered, Kanarienprobe.imported].allSatisfy { last.contains($0) }
         // Das Bild geht mit seiner Frage mit und nach dem Laden nicht mehr.
         let image = #""type":"image""#, sendsPhoto = server.bodies.contains { $0.contains(image) } && !last.contains(image)
-        let isComplete = hasAll && sendsPhoto && server.bodies.count == asked.compactMap(\.outgoing).count + 2
+        // Der Termin ist beim Lesen da und im gespeicherten Gespräch weg.
+        let readsCalendar = server.bodies.dropLast().contains { $0.contains(Kanarienprobe.appointment) } && !last.contains(Kanarienprobe.appointment)
+        let isComplete = hasAll && sendsPhoto && readsCalendar && server.bodies.count == asked.compactMap(\.outgoing).count + 2
         // Die Suche im Netz, aus derselben App mit denselben Werten.
         let searched = await research(on: server)
         return [talk.isAnswering ? "Ein Sprachmodell wurde gefragt" : "", onDevice, isComplete && searched ? "" : "Anfragen fehlen \(UUID())"] + server.bodies

@@ -11,6 +11,10 @@ public protocol ChatHost: AnyObject {
     var chatFacts: ChatFacts { get }
     /// Die Werte von jetzt. Wartet, bis eine laufende Berechnung fertig ist.
     func readContext() async throws -> ReadContext
+    /// Termine im Zeitraum. Der einzige Anlass, für den die App den Kalender zum Lesen öffnet.
+    func appointments(in period: CalendarPeriod) async -> CalendarAnswer
+    /// Kalender, die der Assistent gerade lesen darf. Leer ohne Zustimmung, ohne Recht und mit Beispieldaten.
+    var sharedCalendars: Set<String> { get }
 }
 
 /// Werte für eine Antwort, oder warum es keine gibt.
@@ -179,6 +183,7 @@ public final class ChatEngine {
         while true {
             // Die letzte Sperre direkt vor dem Senden: Gelöschtes oder Geändertes steht noch im Verlauf, auch wenn es eben erst geschah.
             guard !log.isOutdated(by: host.chatFacts.memories, except: gone) else { reply.parts = settled; return fail(.memoryChanged) }
+            guard !log.isRevoked(by: host.sharedCalendars) else { reply.parts = settled; return fail(.calendarChanged) }
             let answer: ServerAnswer
             do {
                 answer = try await listen(ServerCall.chat(log, model: model), &reply, onChange)
@@ -222,11 +227,11 @@ public final class ChatEngine {
                 let before = reply.parts, hasResearch = before.contains { if case .research = $0 { true } else { false } }
                 let results = await tools.run(answer.calls, asksFirst: log.asksFirst, after: before, hasResearch: hasResearch) { soFar in
                     var copy = log
-                    copy.take(answer, results: soFar.map(\.reply), remembered: soFar.flatMap(\.memories))
+                    copy.take(answer, results: soFar.map(\.reply), remembered: soFar.flatMap(\.memories), read: Self.calendars(soFar), isForeign: soFar.contains(where: \.isForeign))
                     interim = copy
                     reply.parts = before + soFar.compactMap(\.part); onChange(reply); onStep()
                 }
-                log.take(answer, results: results.map(\.reply), remembered: results.flatMap(\.memories))
+                log.take(answer, results: results.map(\.reply), remembered: results.flatMap(\.memories), read: Self.calendars(results), isForeign: results.contains(where: \.isForeign))
                 interim = nil
                 know(host.chatFacts.memories)      // auch, was eben während des Sicherns dazukam
                 gone += results.compactMap(\.change).flatMap(\.goneMemories)
@@ -236,6 +241,8 @@ public final class ChatEngine {
             }
         }
     }
+
+    private static func calendars(_ results: [ChatTools.Result]) -> Set<String> { results.reduce(into: []) { $0.formUnion($1.calendars) } }
 
     private func listen(_ call: ServerCall, _ reply: inout ChatReply, _ onChange: (ChatReply) -> Void) async throws -> ServerAnswer {
         reply.state = .thinking

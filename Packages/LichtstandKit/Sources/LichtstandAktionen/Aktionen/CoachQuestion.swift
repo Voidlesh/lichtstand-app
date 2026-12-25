@@ -9,8 +9,10 @@ public struct OutgoingText: Sendable, Equatable {
     let photo: OutgoingPhoto?
     /// Gemerktes, das im mitgenommenen Ende eines früheren Gesprächs stehen kann.
     let memories: [Memory]
-    fileprivate init(_ text: String, isForeign: Bool = false, memories: [Memory] = [], photo: OutgoingPhoto? = nil) {
-        self.text = text; self.isForeign = isForeign || photo != nil; self.memories = memories; self.photo = photo
+    /// Kalender, aus denen etwas in diesem Ende stehen kann.
+    let calendars: Set<String>
+    fileprivate init(_ text: String, isForeign: Bool = false, memories: [Memory] = [], calendars: Set<String> = [], photo: OutgoingPhoto? = nil) {
+        self.text = text; self.isForeign = isForeign || photo != nil; self.memories = memories; self.calendars = calendars; self.photo = photo
     }
 }
 
@@ -19,27 +21,27 @@ public struct OutgoingText: Sendable, Equatable {
 public struct ChatCarry: Sendable, Equatable {
     public let text: String
     /// Stammt aus einem Gespräch mit fremdem Text. Der Schutz geht dann mit.
-    let isForeign: Bool, memories: [Memory]
+    let isForeign: Bool, memories: [Memory], calendars: Set<String>
     /// Stammt aus einem vertraulichen Gespräch und darf nur in ein vertrauliches.
     let isConfidential: Bool
     init?(_ reply: ChatReply?, from chat: ChatRecord? = nil, plan: ConversationStage.Plan) {
         isConfidential = plan.lifetime != nil
-        isForeign = chat?.asksFirst ?? false; memories = chat?.memories ?? []
+        isForeign = chat?.asksFirst ?? false; memories = chat?.memories ?? []; calendars = chat?.calendars ?? []
         guard let reply, reply.state == .done, !reply.text.isEmpty else { return nil }
         let plain = reply.text.replacingOccurrences(of: "**", with: "")
         text = plain.count > 300 ? plain.prefix(300).trimmingCharacters(in: .whitespacesAndNewlines) + " …" : plain
     }
     /// Ob ein Gespräch mit diesen Einstellungen es mitnehmen darf. Ein normales bliebe dauerhaft. `shared`: das Gemerkte, das gerade
-    /// hinausdarf. Kann eine andere Zeile darin stehen, oder kennt das Gespräch kein Gemerktes, bleibt es weg.
-    public func isAllowed(in plan: ConversationStage.Plan, sharing shared: [Memory]) -> Bool {
-        (!isConfidential || plan.lifetime != nil) && !memories.isOutdated(by: plan.usesMemory ? shared : [])
+    /// hinausdarf. Kann eine andere Zeile darin stehen, oder kennt das Gespräch kein Gemerktes, bleibt es weg. `allowed`: die Kalender, die der Assistent gerade lesen darf.
+    public func isAllowed(in plan: ConversationStage.Plan, sharing shared: [Memory], calendars allowed: Set<String> = []) -> Bool {
+        (!isConfidential || plan.lifetime != nil) && !memories.isOutdated(by: plan.usesMemory ? shared : []) && calendars.isSubset(of: allowed)
     }
 }
 extension OutgoingText {
     /// `plan`: die Einstellungen des Gesprächs, in dem die Frage gestellt wird.
-    public func following(_ carry: ChatCarry?, in plan: ConversationStage.Plan, sharing shared: [Memory]) -> OutgoingText {
-        guard let carry, carry.isAllowed(in: plan, sharing: shared) else { return self }
-        return OutgoingText("Zuletzt hast du geschrieben: „\(carry.text)“\n\(text)", isForeign: isForeign || carry.isForeign, memories: carry.memories, photo: photo)
+    public func following(_ carry: ChatCarry?, in plan: ConversationStage.Plan, sharing shared: [Memory], calendars allowed: Set<String> = []) -> OutgoingText {
+        guard let carry, carry.isAllowed(in: plan, sharing: shared, calendars: allowed) else { return self }
+        return OutgoingText("Zuletzt hast du geschrieben: „\(carry.text)“\n\(text)", isForeign: isForeign || carry.isForeign, memories: carry.memories, calendars: carry.calendars, photo: photo)
     }
 }
 

@@ -30,8 +30,13 @@ struct World: Sendable {
     /// Kommen Blutdruck, Blutzucker und Laborwert dort an, wo gerechnet und exportiert wird? Sonst wäre eine Probe blind.
     func carriesMarks(on day: DayKey) -> Bool { records[day]?.carriesMarks(until: now) == true && own.labResults.contains { $0.value == CanaryValue.lab.value } }
 
+    /// Der Kalender des iPhones, wie ihn die App für einen Aufruf gelesen hätte.
+    var appointments = CalendarAnswer.read(sampleAppointments, calendars: ["arbeit"])
+
     var read: ReadContext {
-        ReadContext(own, Settled(), records: records, output: output, completed: Set(own.plans.flatMap { Array($0.doneUnits) }), now: now, calendar: berlin, isDemo: false)
+        var context = ReadContext(own, Settled(), records: records, output: output, completed: Set(own.plans.flatMap { Array($0.doneUnits) }), now: now, calendar: berlin, isDemo: false)
+        context.appointments = appointments
+        return context
     }
     func edit(_ id: UUID = UUID(), source: ChangeRecord.Source = .assistant, completed: Set<UUID> = []) -> EditContext {
         EditContext(own, completed: completed, changeID: id, source: source, now: now, calendar: berlin)
@@ -47,6 +52,11 @@ extension AreaExport {
     }
 }
 
+let sampleAppointments = [
+    Appointment(start: at(lastDay, 9), end: at(lastDay, 10), isAllDay: false, title: "Teamrunde"),
+    Appointment(start: at(lastDay, 20), end: at(lastDay, 21), isAllDay: false, title: nil),
+]
+
 func period(_ days: Int) -> JSONValue { ["from": .string(lastDay.adding(1 - days).description), "to": .string(lastDay.description)] }
 
 /// Ein gültiger Aufruf einer lesenden Aktion.
@@ -55,6 +65,7 @@ func question(_ spec: ActionSpec, days: Int) -> JSONValue {
     case "search_exercises": ["query": "Kniebeuge"]
     case "suggest_research": ["question": "Hilft Magnesium beim Einschlafen?"]
     case "show_chart": period(days).with("metric", "recovery")
+    case "get_calendar": period(min(days, CalendarLimits.days))
     default: spec.schema.fields.contains { $0.name == "from" } ? period(days) : [:]
     }
 }
@@ -206,6 +217,9 @@ final class FakeApp: ActionHost, ChatHost {
         fresh.records = shown
         return fresh.read
     }
+    /// Der Kalender des iPhones: was die App las, und was sie gerade lesen darf.
+    var calendarReads: [CalendarPeriod] = [], sharedCalendars: Set<String> = ["arbeit"]
+    func appointments(in period: CalendarPeriod) async -> CalendarAnswer { calendarReads.append(period); return world.appointments }
     func state(_ id: UUID) -> ChangeRecord.State? { changes.first { $0.id == id }?.state }
 }
 

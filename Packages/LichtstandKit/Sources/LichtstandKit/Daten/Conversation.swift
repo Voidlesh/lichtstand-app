@@ -13,6 +13,15 @@ public struct ReadActivity: Codable, Sendable, Equatable, Identifiable {
     public init(id: UUID = UUID(), actionID: String, title: String, lines: [Line], isFailed: Bool) {
         self.id = id; self.actionID = actionID; self.title = title; self.lines = lines; self.isFailed = isFailed
     }
+
+    /// Termine sind fremder Text aus einem anderen Programm. Sie stehen nur da, solange das Gespräch offen ist, und kommen in keine Datei.
+    static let unkept: Set<String> = ["get_calendar"]
+    public static let unkeptNote = "Was im Kalender stand, ist nicht gespeichert."
+    /// So kommt es in die Ablage.
+    public var kept: ReadActivity {
+        guard Self.unkept.contains(actionID), !isFailed else { return self }
+        return ReadActivity(id: id, actionID: actionID, title: title, lines: [Line(title: nil, text: Self.unkeptNote)], isFailed: false)
+    }
 }
 
 /// Ein Stück einer Antwort. Text und Aktionen wechseln sich ab.
@@ -20,6 +29,7 @@ public enum ReplyPart: Codable, Sendable, Equatable {
     case text(String), read(ReadActivity), change(UUID), chart(ChartRequest)
     /// Vorschlag, im Netz zu suchen: die vorgeschlagene Frage. Was daraus wurde, steht in `Conversation.Item.research`.
     case research(String)
+    var kept: ReplyPart { if case .read(let activity) = self { .read(activity.kept) } else { self } }
 }
 
 /// Zählt beim Lesen einer Datei, was diese Fassung nicht kennt und deshalb beim nächsten Sichern fehlte. Die Ablage gibt den Zähler mit.
@@ -85,13 +95,16 @@ public struct ChatRecord: Codable, Sendable, Equatable {
     public var midway: UUID?
     /// Nur mit `midway`: An dieser Stelle in `wire` steht die Frage.
     public var asked: Int?
-    public init(wire: [JSONValue] = [], revision: String? = nil, open: [JSONValue] = [], hints: [String] = [], asksFirst: Bool = false, memories: [Memory] = [], midway: UUID? = nil, asked: Int? = nil) {
-        self.wire = wire; self.revision = revision; self.open = open; self.hints = hints; self.asksFirst = asksFirst; self.memories = memories; self.midway = midway; self.asked = asked
+    /// Kalender des iPhones, aus denen etwas im Verlauf steht. Darf der Assistent einen davon nicht mehr lesen, geht der Verlauf nie wieder hinaus.
+    public var calendars: Set<String>
+    public init(wire: [JSONValue] = [], revision: String? = nil, open: [JSONValue] = [], hints: [String] = [], asksFirst: Bool = false, memories: [Memory] = [], midway: UUID? = nil, asked: Int? = nil, calendars: Set<String> = []) {
+        self.wire = wire; self.revision = revision; self.open = open; self.hints = hints; self.asksFirst = asksFirst; self.memories = memories; self.midway = midway; self.asked = asked; self.calendars = calendars
     }
     /// Ohne den Verlauf selbst ist nichts zu retten, und fehlt eine Schutzangabe, gilt das Strengere.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         wire = try c.decode([JSONValue].self, forKey: .wire); asksFirst = try c.decode(Bool.self, forKey: .asksFirst); memories = try c.decode([Memory].self, forKey: .memories)
+        calendars = try c.decodeIfPresent(Set<String>.self, forKey: .calendars) ?? []      // Ältere Verläufe kennen keinen Kalender.
         let losses = decoder.losses
         revision = c.lenient(.revision, losses); open = c.lenient(.open, losses) ?? []; hints = c.lenient(.hints, losses) ?? []
         midway = c.lenient(.midway, losses); asked = c.lenient(.asked, losses)
@@ -165,7 +178,7 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
 
     /// Ob es weitergehen kann. Sonst lässt es sich nur lesen, und die nächste Frage beginnt ein neues.
     public enum Continuation: Sendable, Equatable {
-        case possible, otherProvider, otherSharing, otherMemory, otherDay, tooOld
+        case possible, otherProvider, otherSharing, otherMemory, otherDay, tooOld, otherCalendar
         public var text: String? {
             switch self {
             case .possible: nil
@@ -174,6 +187,7 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
             case .otherMemory: "Dieses Gespräch kennt Gemerktes, das du inzwischen gelöscht, geändert oder ausgeschaltet hast. Deshalb geht davon nichts mehr an Claude. Deine nächste Frage beginnt ein neues Gespräch."
             case .otherDay: "Dieses Gespräch gehört zu einem anderen Tag. Deine nächste Frage beginnt ein neues Gespräch."
             case .tooOld: "Dieses Gespräch ist zu alt zum Weiterführen, lesen kannst du es weiter. Deine nächste Frage beginnt ein neues Gespräch."
+            case .otherCalendar: "Für dieses Gespräch hat der Assistent in einem Kalender gelesen, den er jetzt nicht mehr lesen darf. Deshalb geht davon nichts mehr an Claude. Deine nächste Frage beginnt ein neues Gespräch."
             }
         }
     }
@@ -243,8 +257,8 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
         return (word.count > longestTitle / 2 ? word : cut).trimmingCharacters(in: .whitespaces) + "…"
     }
 
-    /// `memories`: was gerade hinausdarf, leer bei ausgeschaltetem Gedächtnis.
-    public func continuation(provider: AppSettings.CoachProvider, sharing: String, memories: [Memory], now: Date, calendar: Calendar = .current) -> Continuation {
+    /// `memories`: was gerade hinausdarf, leer bei ausgeschaltetem Gedächtnis. `calendars`: was der Assistent gerade lesen darf.
+    public func continuation(provider: AppSettings.CoachProvider, sharing: String, memories: [Memory], calendars: Set<String> = [], now: Date, calendar: Calendar = .current) -> Continuation {
         guard provider == self.provider else { return .otherProvider }
         switch provider {
         case .rules: return .possible      // Der feste Coach schaut nie zurück.
@@ -253,6 +267,7 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
         case .claude:
             guard sharing == self.sharing else { return .otherSharing }
             guard let chat else { return .tooOld }
+            guard chat.calendars.isSubset(of: calendars) else { return .otherCalendar }
             return chat.memories.isOutdated(by: usesMemory ? memories : []) ? .otherMemory : .possible
         }
     }
@@ -333,7 +348,9 @@ public struct ConversationBook: Sendable, Equatable {
     public var sorted: [Conversation] { (kept.all + confidential.all).sorted { ($0.isPinned ? 1 : 0, $0.updated) > ($1.isPinned ? 1 : 0, $1.updated) } }
 
     /// Der einzige Weg hinein. Wohin es kommt, entscheidet das Gespräch selbst, und es steht nie in beiden Listen.
-    public mutating func put(_ conversation: Conversation) {
+    public mutating func put(_ new: Conversation) {
+        var conversation = new
+        for index in conversation.items.indices { conversation.items[index].parts = conversation.items[index].parts?.map(\.kept) }
         if conversation.isConfidential { kept.remove { $0.id == conversation.id }; confidential.put(conversation) }
         else { confidential.remove { $0.id == conversation.id }; kept.put(conversation) }
     }

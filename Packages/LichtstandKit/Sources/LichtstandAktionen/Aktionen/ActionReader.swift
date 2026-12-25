@@ -30,6 +30,7 @@ public enum ActionReader {
         case "get_journal": return try journal(arguments, channel, context)
         case "show_chart": return try chart(arguments, context).reply
         case "suggest_research": return ["state": "shown_to_user"]      // zeigt nur eine Karte, ins Netz geht hier nichts
+        case "get_calendar": return try appointments(arguments, context)
         default: throw ActionFailure.unknown      // `get_changes` beantwortet der Server selbst
         }
     }

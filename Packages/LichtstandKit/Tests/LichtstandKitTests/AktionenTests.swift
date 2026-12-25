@@ -31,7 +31,7 @@ import Testing
 
     @Test func katalogIstVollstaendigUndEindeutig() {
         let ids = ActionCatalog.all.map(\.id)
-        #expect(Set(ids).count == ids.count && ids.count == 27)
+        #expect(Set(ids).count == ids.count && ids.count == 28)
         #expect(ActionCatalog.all.allSatisfy { !$0.title.isEmpty && !$0.summary.isEmpty && !$0.channels.isEmpty })
         #expect(ActionCatalog.find("get_changes")?.channels == [.mcp])
         #expect(ActionCatalog.all.filter { $0.confirmation == .always }.map(\.id) == ["log_meal", "create_plan", "change_plan", "set_plan_status"])

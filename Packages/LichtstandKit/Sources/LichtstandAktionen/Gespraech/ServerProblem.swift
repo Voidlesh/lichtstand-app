@@ -16,6 +16,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case researchOff = "research_off"
         // Auf dem iPhone festgestellt.
         case offline, notLoaded, interrupted, noConsent, inviteInvalid, tooManyTries, notSaved, refused, schemaFailed, cut, empty, tooManySteps, unusable, memoryChanged, photosFull
+        case calendarChanged
     }
     /// Was die App als Knopf anbietet, das Wichtigste zuerst.
     public enum Remedy: Sendable, Equatable { case retry, newChat, withoutClaude, signIn, settings, describe, byHand }
@@ -39,7 +40,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
     public func remedies(hasEffect: Bool, hasPhoto: Bool = false) -> [Remedy] {
         let known: [Remedy] = switch code {
         case .interrupted where hasEffect: [.retry]
-        case .invalidRequest, .conversationTooLong, .memoryChanged, .photosFull: [.newChat]
+        case .invalidRequest, .conversationTooLong, .memoryChanged, .calendarChanged, .photosFull: [.newChat]
         case .unauthorized: [.signIn, .withoutClaude]
         case .inviteInvalid: [.signIn]
         case .noConsent: [.settings, .withoutClaude]
@@ -103,6 +104,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .memoryChanged: "Dieses Gespräch kennt Gemerktes, das du gelöscht, geändert oder ausgeschaltet hast. Davon geht nichts mehr an Claude. Beginne ein neues."
         case .photosFull: "In diesem Gespräch stecken schon \(CoachQuestion.mostPhotos) Fotos, mehr gehen nicht. In einem neuen kannst du wieder eins anhängen."
         case .researchOff: "Die Suche im Netz macht gerade Pause. Versuche es später noch einmal."
+        case .calendarChanged: "Hier stehen Termine, die der Assistent nicht mehr lesen darf. Davon geht nichts mehr an Claude. Beginne ein neues Gespräch."
         case .unusable: "Es kam keine brauchbare Schätzung zurück. Versuche es noch einmal."
         }
     }

@@ -64,6 +64,9 @@ struct CoachEinstellungenView: View {
             if model.coach == .claude || !model.data.memories.lines.isEmpty {
                 NavigationLink { GedaechtnisView() } label: { Einstellwert(title: "Was ich mir merke", value: remembered) }.formularZeile()
             }
+            if model.coach == .claude || KalenderZugang.shared.consent.isGiven {
+                NavigationLink { KalenderView() } label: { Einstellwert(title: "Kalender", value: KalenderView.reading(model)) }.formularZeile()
+            }
             MenueFeld(title: "Vertrauliche verschwinden nach", selection: setting(\.confidentialLifetime), options: Conversation.Lifetime.allCases.map { ($0, $0.title) })
             if model.coach == .claude, model.data.settings.usesMemory {
                 Toggle("Gemerktes in vertraulichen verwenden", isOn: setting(\.confidentialUsesMemory)).foregroundStyle(Theme.text)

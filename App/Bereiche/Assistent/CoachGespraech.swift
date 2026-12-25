@@ -80,7 +80,7 @@ final class CoachGespraech {
     /// Ende der letzten Antwort aus einem zu langen Gespräch. Geht mit der nächsten Frage an Claude, steht aber nie in ihrem Text.
     private var carry: ChatCarry?
     /// Aus einem vertraulichen Gespräch geht es nur mit, solange auch dieses vertraulich ist, und nur mit Gemerktem, das dieses kennt.
-    func hasCarry(_ model: AppModel) -> Bool { carry?.isAllowed(in: stage.plan, sharing: model.data.sharedMemories) ?? false }
+    func hasCarry(_ model: AppModel) -> Bool { carry?.isAllowed(in: stage.plan, sharing: model.data.sharedMemories, calendars: KalenderZugang.shared.sharedCalendars) ?? false }
     func dropCarry() { carry = nil }
     /// Nach „Neues Gespräch“: was von der offenen Frage schon erledigt ist.
     private(set) var restartNote: String?
@@ -346,7 +346,7 @@ final class CoachGespraech {
         let line = connect(session, model), asked = messages.last?.id
         let reply = Message(role: .coach, text: "", state: .running, note: note, calls: HelpLine.offered(note: note, ownAnswer: nil))
         messages.append(reply)
-        listen(reply.id, question.following(carry, in: stage.plan, sharing: model.data.sharedMemories), asked: asked, on: line, model)
+        listen(reply.id, question.following(carry, in: stage.plan, sharing: model.data.sharedMemories, calendars: KalenderZugang.shared.sharedCalendars), asked: asked, on: line, model)
     }
 
     private func connect(_ session: ServerSession, _ model: AppModel) -> ClaudeLeitung {
@@ -423,9 +423,10 @@ final class CoachGespraech {
     nonisolated static func stored(_ item: Conversation.Item) -> CoachQuestion { CoachQuestion(stored: item.text, staysHere: item.staysHere, isForeign: item.isForeign, hasPhoto: item.hasPhoto) }
 
     /// Was in ein neues Gespräch mitgeht: die offene Frage, wenn sie noch nichts bewirkt hat, und das Ende der letzten Antwort.
-    /// Ist Gemerktes daraus inzwischen gelöscht, bleibt das Ende hier: Es könnte darin stehen.
+    /// Ist Gemerktes daraus inzwischen gelöscht oder ein gelesener Kalender nicht mehr freigegeben, bleibt das Ende hier: Es könnte darin stehen.
     func rest(_ model: AppModel) -> ChatRestart {
-        let isLast = messages.last?.role == .coach, isOutdated = record?.memories.isOutdated(by: usesMemory ? model.data.sharedMemories : []) ?? false
+        let isLast = messages.last?.role == .coach, isOutdated = (record?.memories.isOutdated(by: usesMemory ? model.data.sharedMemories : []) ?? false)
+            || !(record?.calendars ?? []).isSubset(of: KalenderZugang.shared.sharedCalendars)
         return ChatRestart(question: messages.last { $0.role == .user }?.question?.text ?? "", reply: isLast ? messages.last?.reply : nil,
                                earlier: (isLast ? messages.dropLast() : messages[...]).compactMap(\.reply), changes: model.data.changes, isTooLong: failure?.code == .conversationTooLong && !isOutdated, chat: record, plan: stage.plan)
     }

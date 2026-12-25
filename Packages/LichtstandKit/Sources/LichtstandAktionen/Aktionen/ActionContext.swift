@@ -71,6 +71,8 @@ public struct ReadContext: Sendable {
     /// An welchen Tagen es einen Wert für ein Diagramm gibt, ohne den Wert.
     var chartDays: [ChartMetric: Set<DayKey>] = [:]
     var customExercises: [Exercise] = [], sessions: [StrengthSession] = [], strength: StrengthReport?
+    /// Termine für genau einen Aufruf von `get_calendar`. Ohne diesen Aufruf bleibt der Kalender ungelesen.
+    var appointments = CalendarAnswer.off
 
     init(now: Date, calendar: Calendar, isDemo: Bool) { self.now = now; self.calendar = calendar; self.isDemo = isDemo }
 

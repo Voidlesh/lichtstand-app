@@ -146,8 +146,8 @@ struct ChatLog: Sendable {
     private struct Draft: Sendable {
         var question: OutgoingText?
         var results: [JSONValue] = [], texts: [JSONValue] = [], stand: Stand?, hints = 0
-        /// Gemerktes, das in dieser Frage steht.
-        var memories: [Memory] = []
+        /// Gemerktes, das in dieser Frage steht, und Kalender, aus denen ihr mitgenommenes Ende stammt.
+        var memories: [Memory] = [], calendars: Set<String> = []
         var content: [JSONValue] { results + texts }
     }
     /// Was das Modell zuletzt erfahren hat: wann, und was es da lesen konnte.
@@ -165,8 +165,10 @@ struct ChatLog: Sendable {
     private(set) var asksFirst = false
     /// Gemerktes, das irgendwo im Verlauf steht.
     private(set) var memories: [Memory] = []
-    /// Beides vor der laufenden Frage. Wird sie abgelehnt, steht auch ihr Text nicht mehr im Verlauf.
-    private var before = (asksFirst: false, memories: [Memory]())
+    /// Kalender des iPhones, aus denen etwas im Verlauf steht.
+    private(set) var calendars: Set<String> = []
+    /// Alles drei vor der laufenden Frage. Wird sie abgelehnt, steht auch ihr Text nicht mehr im Verlauf.
+    private var before = (asksFirst: false, memories: [Memory](), calendars: Set<String>())
     /// Kennung der Frage, zu der die offenen Ergebnisse gehören.
     private(set) var question: UUID?
 
@@ -176,9 +178,9 @@ struct ChatLog: Sendable {
     /// Führt ein gespeichertes Gespräch weiter. Ohne `stand` geht vor der nächsten Frage immer ein neuer Stand mit.
     init(_ record: ChatRecord = ChatRecord(), persona: Persona = .calm) {
         wire = record.wire; revision = record.revision; hints = record.hints.map(AppHint.init(saved:)); self.persona = persona
-        draft = Draft(results: record.open); asksFirst = record.asksFirst; memories = record.memories; question = record.midway
+        draft = Draft(results: record.open); asksFirst = record.asksFirst; memories = record.memories; calendars = record.calendars; question = record.midway
         // Wie es vor der Frage war, weiß niemand mehr. Dann gilt das Strengere.
-        before = (record.asksFirst, record.memories)
+        before = (record.asksFirst, record.memories, record.calendars)
         if record.midway != nil, let asked = record.asked, wire.indices.contains(asked) {
             start = asked
             openBefore = wire[asked]["content"]?.items?.filter { $0["type"]?.text == "tool_result" } ?? []
@@ -197,9 +199,26 @@ struct ChatLog: Sendable {
                 return .object(fields)
             }
         }
+        // Auch gelesene Termine bleiben nicht. Was das Modell darüber gedacht hat, könnte sie wiederholen und muss mit weg.
+        let calls = calendarCalls
+        func isRead(_ block: JSONValue) -> Bool { block["type"]?.text == "tool_result" && block["is_error"] == nil && calls.contains(block["tool_use_id"]?.text ?? "") }
+        func kept(_ block: JSONValue) -> JSONValue { isRead(block) ? OutgoingReply.lostCalendar.block(id: block["tool_use_id"]?.text ?? "") : block }
+        if wire.contains(where: { $0["content"]?.items?.contains(where: isRead) ?? false }) {
+            copy.revise(to: revision)
+            copy.wire = copy.wire.map { message in
+                guard let blocks = message["content"]?.items, var fields = message.fields else { return message }
+                fields["content"] = .array(blocks.map(kept))
+                return .object(fields)
+            }
+        }
         let isMidway = draft.question == nil && !draft.results.isEmpty && question != nil
-        return ChatRecord(wire: copy.wire, revision: revision, open: draft.results, hints: hints.map(\.text), asksFirst: asksFirst, memories: memories,
-                          midway: isMidway ? question : nil, asked: isMidway ? start : nil)
+        return ChatRecord(wire: copy.wire, revision: revision, open: draft.results.map(kept), hints: hints.map(\.text), asksFirst: asksFirst, memories: memories,
+                          midway: isMidway ? question : nil, asked: isMidway ? start : nil, calendars: calendars)
+    }
+    /// Kennungen aller Aufrufe, die den Kalender gelesen haben.
+    private var calendarCalls: Set<String> {
+        let blocks = wire.flatMap { $0["content"]?.items ?? [] }
+        return Set(blocks.filter { $0["type"]?.text == "tool_use" && $0["name"]?.text == "get_calendar" }.compactMap { $0["id"]?.text })
     }
 
     /// Gemerktes aus dem Verlauf, das es so nicht mehr gibt oder das gerade nicht hinausdarf. Dann geht dieser Verlauf nie wieder hinaus.
@@ -216,15 +235,17 @@ struct ChatLog: Sendable {
             return sum + (message["content"]?.items ?? []).count { $0["type"]?.text == "image" || $0["text"]?.text == Self.lostPhoto }
         }
     }
+    /// Im Verlauf stehen Termine aus einem Kalender, den der Assistent nicht mehr lesen darf. Dann geht er nie wieder hinaus.
+    func isRevoked(by allowed: Set<String>) -> Bool { !calendars.union(draft.calendars).isSubset(of: allowed) }
 
     var messages: [JSONValue] { draft.content.isEmpty ? wire : wire + [["role": "user", "content": .array(draft.content)]] }
 
     /// Eine neue Frage. Ergebnisse, die das Modell noch nicht gesehen hat, bleiben davor stehen.
     mutating func ask(_ question: OutgoingText, id: UUID? = nil, facts: ChatFacts, in context: ReadContext) {
-        // Die vorige Frage blieb unbeantwortet und fällt weg, mit ihr auch ihr Foto oder fremder Text.
-        if draft.question != nil { (asksFirst, memories) = before }
+        // Die vorige Frage blieb unbeantwortet und fällt weg, mit ihr auch ihr Foto, fremder Text oder gelesene Termine.
+        if draft.question != nil { (asksFirst, memories, calendars) = before }
         start = wire.count
-        before = (asksFirst, memories); self.question = id
+        before = (asksFirst, memories, calendars); self.question = id
         asksFirst = asksFirst || question.isForeign
         openBefore = wire.isEmpty ? [] : draft.results
         var texts: [String] = []
@@ -238,6 +259,7 @@ struct ChatLog: Sendable {
         }
         draft.question = question
         draft.memories = question.memories + (wire.isEmpty ? facts.memories : [])
+        draft.calendars = question.calendars
         // Am Anfang gibt es nichts, worauf sich ein Hinweis beziehen könnte.
         if wire.isEmpty { hints = [] }
         draft.hints = hints.count
@@ -274,8 +296,10 @@ struct ChatLog: Sendable {
 
     /// Übernimmt Frage und Antwort. `results`: was die aufgerufenen Aktionen lieferten, sie warten auf die nächste Anfrage.
     /// `remembered`: was sich der Assistent dabei gemerkt hat oder schon wusste, es steht in seinem Aufruf.
-    mutating func take(_ answer: ServerAnswer, results: [JSONValue] = [], remembered: [Memory] = []) {
+    /// `read`: Kalender, aus denen etwas in `results` steht. `isForeign`: Darunter ist Text, den jemand anders geschrieben hat.
+    mutating func take(_ answer: ServerAnswer, results: [JSONValue] = [], remembered: [Memory] = [], read: Set<String> = [], isForeign: Bool = false) {
         memories.add(draft.memories + remembered)
+        calendars.formUnion(draft.calendars.union(read)); asksFirst = asksFirst || isForeign
         wire = messages + [["role": "assistant", "content": .array(answer.content)]]
         if let new = draft.stand { stand = new }
         hints.removeFirst(draft.hints)
@@ -291,9 +315,9 @@ struct ChatLog: Sendable {
         wire.removeSubrange(start...)
         // Offene Ergebnisse gehören zu einer früheren Frage, nicht zu dieser.
         draft = Draft(results: openBefore); question = nil
-        (asksFirst, memories) = before
+        (asksFirst, memories, calendars) = before
         // War es die erste Frage, steht auch der Vorschlag nicht mehr da, auf den sich ein Hinweis bezog.
-        if wire.isEmpty { hints = []; memories = [] }
+        if wire.isEmpty { hints = []; memories = []; calendars = [] }
     }
 
     /// Neue Regeln auf dem Server: Alle Denkblöcke müssen weg, der Rest bleibt.

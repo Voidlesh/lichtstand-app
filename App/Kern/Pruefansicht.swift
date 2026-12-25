@@ -20,6 +20,7 @@ enum Pruefansicht: String, CaseIterable {
     case gespraeche, gespraecheLeer, gespraecheVoll, gespraecheUnlesbar, gespraech, gespraechsprobe, gedaechtnis, gedaechtnisLeer, gedaechtnisAus, gedaechtnisVoll, persoenlichkeit, diagramme
     case textLeer, textLang, textOhneClaude, textAus
     case recherche
+    case kalender, kalenderZustimmung, kalenderEcht
     /// Schätzseite ohne und mit auffälligen Werten in jeder geschützten Datenart, zum Vergleich der gesendeten Anfrage.
     case schaetzungOhneWerte, schaetzungMitWerten
 
@@ -85,6 +86,13 @@ enum Pruefansicht: String, CaseIterable {
         guard let i = arguments.firstIndex(of: "-weckerprobe"), arguments.indices.contains(i + 1) else { return nil }
         return arguments[i + 1]
     }()
+    /// Die Plandatei ist beim Start beschädigt.
+    static let breaksPlans = arguments.contains("-plaene-defekt")
+    /// `-kalender <fall>`: was im nachgestellten Kalender steht, siehe `NachgestellterKalender`.
+    static let calendarSample: String? = {
+        guard let i = arguments.firstIndex(of: "-kalender"), arguments.indices.contains(i + 1) else { return nil }
+        return arguments[i + 1]
+    }()
     /// `-zyklus` oder eine Zyklus-Ansicht: Zykluskalender eingeschaltet.
     static let hasCycle = arguments.contains("-zyklus") || current.map { [.zyklus, .zyklusEintrag, .zyklusEinstellungen, .zyklusFaelle, .zyklusLadefehler].contains($0) } == true
 
@@ -136,6 +144,8 @@ enum Pruefansicht: String, CaseIterable {
         case .laborEintrag: LaborEintragView()
         case .kanarie: KanarienView()
         case .fotospuren: FotospurenView()
+        case .kalenderZustimmung: KalenderZustimmung {}
+        case .kalenderEcht: KalenderEchtprobe()
         default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }.environment(TrainingAblauf())
         }
     }
@@ -193,6 +203,7 @@ enum Pruefansicht: String, CaseIterable {
         case .aenderungenVoll: AenderungenBeispiel()
         case .laborlang: LaborWertView("crp")
         case .laborpunkt: LaborWertView("ferritin", preselects: true)
+        case .kalender: KalenderView()
         case .laborgeburt: BlutalterView().task { model.update(\.profile) { $0.birthDate = nil } }
         default: EmptyView()
         }

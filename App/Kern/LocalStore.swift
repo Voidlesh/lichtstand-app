@@ -11,7 +11,12 @@ actor LocalStore {
 
     init() {}
 
-    func load() async throws -> UserCollections { try files.load() }
+    func load() async throws -> (UserCollections, PlanReading) { (try files.load(), files.plans) }
+
+    #if DEBUG
+    /// Für den Bedientest: beschädigt die Plandatei, bevor sie gelesen wird.
+    func breakPlans() { try? Data("kaputt".utf8).write(to: Self.folder.appendingPathComponent("plaene.json")) }
+    #endif
 
     /// Sichert die eigenen Daten, nie die Beispieldaten.
     func save(_ data: UserData, number: Int) async throws {

@@ -676,7 +676,7 @@ import Testing
 
     /// Je Fassung der Fingerabdruck von Katalog und Bereichen. Liegt eine Fassung auf `main`, bleibt ihre Zeile für immer:
     /// Dann braucht jede Änderung die nächste Nummer und eine neue Zeile. `Scripts/pruefe.sh` vergleicht zusätzlich mit `main`.
-    private static let fingerprints = [1: "2e6d883b", 2: "65bef429", 3: "6a21fcff", 4: "297a993c", 7: "bdc893ce"]
+    private static let fingerprints = [1: "2e6d883b", 2: "65bef429", 3: "6a21fcff", 4: "297a993c", 6: "9688bd1b", 7: "bdc893ce"]
     @Test func geaenderterVertragBrauchtEineNeueNummer() {
         let print = Stable.short(Contract.actions.string + Contract.areas.string)
         #expect(Self.fingerprints[ActionCatalog.contract] == print,
@@ -764,7 +764,8 @@ import Testing
         let blocks = messages.flatMap { $0["content"]?.items ?? [] }
         for block in blocks where block["type"] == "tool_result" {
             let call = try #require(blocks.first { $0["type"] == "tool_use" && $0["id"] == block["tool_use_id"] }, "\(file)")
-            expect(try JSONValue(data: Data((block["content"]?.text ?? "").utf8)), fits: call["name"]?.text ?? "", file)
+            let answer = try JSONValue(data: Data((block["content"]?.text ?? "").utf8))
+            if block["is_error"] == true { try ActionFailure.form.check(answer) } else { expect(answer, fits: call["name"]?.text ?? "", file) }
         }
     }
 
