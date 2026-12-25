@@ -21,6 +21,8 @@ public enum HelpLine: String, CaseIterable, Sendable {
 public enum Priority: Sendable, Equatable {
     /// `overdose`: Es ist schon passiert, dann zählt jede Minute. `suicide`: Gedanken daran.
     case overdose, suicide, symptoms, period, report
+    /// Ein selbst getippter Wert zu Blutzucker oder Blutdruck. Die Antwort kommt vom festen Assistenten zu diesen Themen.
+    case reading([QuestionTopic])
 
     /// Darunter steht nichts, was ablenkt.
     public var isEmergency: Bool { [.overdose, .suicide, .symptoms].contains(self) }
@@ -30,7 +32,7 @@ public extension QuestionTopic {
     /// Kleiner Satz zwischen Frage und Antwort.
     static let hint = "Geht es dir nicht gut? Im Notfall hilft die 112, zum Reden die TelefonSeelsorge unter 0800 111 0 111."
 
-    /// Schon Geschlucktes, dann Gedanken an Suizid, dann Beschwerden, dann Zyklus (nur bei eingeschaltetem Kalender) und Befund. `nil`: normal weiterfragen.
+    /// Schon Geschlucktes, dann Gedanken an Suizid, dann Beschwerden, dann Zyklus (nur bei eingeschaltetem Kalender), Befund und eigene Werte zu Blutzucker und Blutdruck. `nil`: normal weiterfragen.
     /// `isMeal`: Der Text beschreibt Essen, `mealPriority` hat ihn schon geprüft. Dann sind „Erkältungstee“ und „Haferflocken mit Eisen“ Gerichte.
     /// Zyklus und Laborwerte („Eisen 45 µg/l“) bleiben auch dann auf dem iPhone.
     static func priority(_ text: String, isMeal: Bool = false, calendarOn: Bool) -> Priority? {
@@ -38,10 +40,14 @@ public extension QuestionTopic {
         if mentionsSuicide(text) { return .suicide }
         if !isMeal, topics(in: text) == [.symptoms] { return .symptoms }
         if calendarOn, mentionsPeriodTopic(text) { return .period }
-        return (isMeal ? mentionsReport(inMeal: text) : mentionsBloodReport(text)) ? .report : nil
+        let own = readings(in: text)
+        // „Blutzucker 240 mg/dl“ hat beim Essen auch eine Einheit vom Befund, gemeint ist trotzdem der Blutzucker.
+        if isMeal, !own.isEmpty { return .reading(own) }
+        if isMeal ? mentionsReport(inMeal: text) : mentionsBloodReport(text) { return .report }
+        return own.isEmpty ? nil : .reading(own)
     }
 
-    /// Vor jeder Essensschätzung, gleich mit welchem Modell: erst die klaren Notfälle, dann Zyklus und Laborwerte. Die gehen an keine KI.
+    /// Vor jeder Essensschätzung, gleich mit welchem Modell: erst die klaren Notfälle, dann Zyklus, Laborwerte, Blutzucker und Blutdruck. Die gehen an keine KI.
     static func mealPriority(_ description: String, calendarOn: Bool) -> Priority? { mealPriority(description) ?? priority(description, isMeal: true, calendarOn: calendarOn) }
 
     /// Nur die Notfälle.

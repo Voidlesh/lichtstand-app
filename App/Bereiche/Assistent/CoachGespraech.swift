@@ -254,7 +254,7 @@ final class CoachGespraech {
         let coach = model.coach
         RegelCoach.route(question, model: model) { priority, note in
             hints.clearCase()
-            answerFirst(priority, note: note)
+            answerFirst(priority, to: question, note: note, reason: coach == .rules ? nil : Self.measured, model)
         } coach: { note in
             guard coach != .rules, let outgoing = question.outgoing else {
                 answerHere(question, note: note, reason: coach == .rules ? nil : Self.unshared, model)
@@ -269,19 +269,24 @@ final class CoachGespraech {
         }
     }
 
-    /// Vorrangfall: Die feste Antwort der App, nie die eines Sprachmodells.
-    private func answerFirst(_ priority: Priority, note: String?) {
+    /// Vorrangfall: Die feste Antwort der App, nie die eines Sprachmodells. Zu Blutzucker und Blutdruck gibt es eine aus den eigenen Werten.
+    private func answerFirst(_ priority: Priority, to question: CoachQuestion, note: String?, reason: String?, _ model: AppModel) {
+        if case .reading(let topics) = priority {
+            answerHere(question, as: .topics(topics, on: DayKey.today.adding(-QuestionTopic.daysBack(in: question.text))), note: note, reason: reason, mayEnter: false, model)
+            return
+        }
         let text = RegelCoach.answer(priority).text
         messages.append(Message(role: .coach, text: text, note: note, calls: HelpLine.offered(note: note, ownAnswer: text), isOwn: true, isEmergency: priority.isEmergency))
     }
 
+    private static let measured = "Das hat dein iPhone selbst beantwortet, weil Werte zu Blutzucker und Blutdruck an keine KI gehen."
     private static let unshared = "Das hat dein iPhone selbst beantwortet, weil dieser Hinweis auf Einträgen beruht, die du nicht für KI freigegeben hast."
 
     /// Der feste Coach. `mayEnter`: ob „300 ml Wasser“ auch eingetragen wird.
     /// Meist ist alles eingerechnet, dann steht die Antwort sofort da. Gleich nach einem Eintrag wartet sie auf die neuen Werte.
-    private func answerHere(_ question: CoachQuestion, note: String?, reason: String?, mayEnter: Bool = true, _ model: AppModel) {
+    private func answerHere(_ question: CoachQuestion, as known: RegelFrage? = nil, note: String?, reason: String?, mayEnter: Bool = true, _ model: AppModel) {
         if mayEnter, question.outgoing != nil, !question.hasPhoto, let drink = DrinkSentence.arguments(question.text) { enter(drink, note: note, reason: reason, model); return }
-        let asked = RegelCoach.understand(question.hasPhoto ? PhotoQuestion.own(question.text) : question.text, model: model)
+        let asked = known ?? RegelCoach.understand(question.hasPhoto ? PhotoQuestion.own(question.text) : question.text, model: model)
         var reply = Message(role: .coach, text: "", reason: reason, isOwn: true)
         func fill(_ message: inout Message, _ settled: Settled) {
             let answer = RegelCoach.answer(asked, model: model, settled)
@@ -378,7 +383,7 @@ final class CoachGespraech {
         if let last = messages.last, last.role == .coach, !last.isOwn, last.reply?.parts.isEmpty ?? last.text.isEmpty { messages.removeLast() }
         // Der Hinweis muss auch hier mit, selbst wenn er bei Claude heute schon stand: Er entscheidet mit, was die Regeln sagen dürfen.
         RegelCoach.route(question, model: model) { priority, note in
-            answerFirst(priority, note: note)
+            answerFirst(priority, to: question, note: note, reason: nil, model)
         } coach: { note in answerHere(question, note: note, reason: nil, mayEnter: !hasEffect, model) }
         save(model)
     }

@@ -475,6 +475,40 @@ import Testing
         #expect(QuestionTopic.mealPriority("Schokolade wegen Periode", calendarOn: true) == .period && QuestionTopic.mealPriority("Schokolade wegen Periode", calendarOn: false) == nil)
     }
 
+    /// Eigene Werte zu Blutzucker und Blutdruck bleiben auf dem iPhone: im Gespräch, nach „Beschreiben“ und auf der Schätzseite.
+    @Test func blutzuckerUndBlutdruckBleibenHier() {
+        func reading(_ text: String, isMeal: Bool) -> [QuestionTopic]? {
+            if case .reading(let topics) = QuestionTopic.priority(text, isMeal: isMeal, calendarOn: true) { topics } else { nil }
+        }
+        let sugar = ["Mein Blutzucker ist 240", "Blutzucker 5,8", "Blutzucker: 240", "240 Blutzucker", "Blutzucker 240 mg/dl", "Blutzucker nach dem Essen 240 mg", "mein blutzucker240 was tun", "Ist ein Blutzucker von 5,8 normal?",
+                     "Glukose 5,8", "Nüchternglukose 110", "BZ 240", "Mein Zuckerwert liegt bei 180", "Mein Zucker liegt bei 180", "Nüchternzucker 110", "Mein Blutzucker ist zweihundert", "Mein Blutzuker ist 240", "Bluzucker 240",
+                     "Ich habe gerade gemessen. Es waren 240. Ist das hoch für den Blutzucker?", "Mein Blutzucker war heute hoch. Nämlich 240. Was soll ich essen?", "Mein Blutzucker ist 240 Was tun", "Blutzucker\n240", "Blutzucker um 8:30 Uhr 240",
+                     "Haferflocken 50 g, danach Blutzucker 180", "2 Brötchen mit Käse, mein Blutzucker war dann 9,4"]
+        let pressure = ["Mein Blutdruck ist 130/85", "Blutdruck 130 zu 85", "Blutdruck 130", "130/85 Blutdruck", "Systolisch 130", "diastolisch liegt bei 85", "Mein Blutdruk ist 130/85", "Blutruck 130/85", "Mein Blutdruck war gestern hoch. 150 zu 95.",
+                        "130/85, ist der Blutdruck ok?", "Blutdruck 130/85 Puls 70", "Salzbrezel, Blutdruck danach 150/95", "Blutdruck 130 mmHg"]
+        for isMeal in [false, true] {
+            for text in sugar { #expect(reading(text, isMeal: isMeal) == [.bloodGlucose], "\(text)") }
+            for text in pressure { #expect(reading(text, isMeal: isMeal) == [.bloodPressure], "\(text)") }
+            #expect(reading("Blutdruck 130/85 und Blutzucker 110", isMeal: isMeal) == [.bloodPressure, .bloodGlucose])
+        }
+        let goes = ["Wie senke ich meinen Blutdruck?", "Was ist ein normaler Blutzucker?", "Welches Obst hat wenig Glukose?", "Wie ist mein Blutdruck?", "Wie war mein Blutdruck in den letzten 30 Tagen?", "Wie war mein Blutzucker um 8:30 Uhr?",
+                    "Welcher Blutdruck ist mit 45 Jahren normal?", "Hilft Omega 3 gegen hohen Blutdruck?", "Senken 30 Minuten Laufen den Blutdruck?", "3 Tipps gegen hohen Blutdruck", "Sind 2 Kaffee schlecht für den Blutdruck?", "Wie steigt der Blutzucker nach 2 Brötchen?",
+                    "Wie oft soll ich den Blutdruck messen, 2 mal am Tag?", "Was essen bei Typ 2 Diabetes für den Blutzucker?", "Ist ein Blutdruckmessgerät für 50 Euro gut?", "Wie viel Zucker hat 1 Apfel?", "Mein Puls ist 180", "Bankdrücken 80 kg"]
+        for text in goes { #expect(reading(text, isMeal: false) == nil, "\(text)") }
+        let meals = ["Glukosesirup 20 g", "10 g Traubenzucker", "Tee mit 2 TL Zucker", "Haferflocken 50 g, gut für den Blutzucker", "2 Brötchen wegen Blutzucker", "Glukose 10 g und 1 Banane", "Blutorange 150 g", "Druckwurst 80 g"]
+        for text in meals + BasicFoods.all.map(\.name) { #expect(QuestionTopic.mealPriority(text, calendarOn: true) == nil, "\(text)") }
+        for text in sugar + pressure { if case .reading = QuestionTopic.mealPriority(text, calendarOn: false) {} else { Issue.record("Schätzseite: \(text)") } }
+
+        // Notfälle gehen vor, und die Hilfe steht auch neben der Antwort des iPhones.
+        #expect(QuestionTopic.priority("Mein Blutdruck ist 210 zu 120 und ich habe Brustschmerzen", calendarOn: false) == .symptoms)
+        #expect(QuestionTopic.mealPriority("Mein Blutzucker ist 40, 20 Ibuprofen mit Wodka", calendarOn: false) == .overdose)
+        for text in ["Mein Blutzucker ist 40 und ich zittere", "Mein Blutdruck ist 210 zu 120 und ich habe Kopfweh, was tun?"] {
+            var own: String?, isOut = false
+            QuestionTopic.route(text, calendarOn: false) { _, note in own = note } coach: { _ in isOut = true }
+            #expect(own == QuestionTopic.hint && !isOut, "\(text)")
+        }
+    }
+
     /// Wechselt die Person das Gespräch, geht nie ein Foto mit und aus einem vertraulichen nichts. Setzt die App es fort, geht das Feld mit.
     @Test func wasInsAndereGespraechMitgeht() {
         for isConfidential in [false, true] {

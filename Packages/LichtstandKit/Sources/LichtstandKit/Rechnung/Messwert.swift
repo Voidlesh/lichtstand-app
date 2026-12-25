@@ -67,3 +67,46 @@ extension QuestionTopic {
 
     private static func has(_ unit: String, in plain: String) -> Bool { plain.range(of: "(?<!\\p{L})\(unit)(?!\\p{L})", options: .regularExpression) != nil }
 }
+
+/// Blutzucker und Blutdruck gehen an keine KI, auch nicht selbst getippt. Es zählt das Wort zusammen mit einem Messwert:
+/// „Mein Blutdruck ist 130/85“ bleibt hier, „Wie senke ich meinen Blutdruck?“ geht hinaus. Im Zweifel bleibt es hier, Lücken hat auch diese Liste.
+extension QuestionTopic {
+    /// Wozu ein eigener Wert im Text steht. Leer: kein Wort oder kein Wert.
+    static func readings(in text: String) -> [QuestionTopic] {
+        var plain = text
+        for (pattern, new) in [("(?<=[0-9])[.,](?=[0-9])", ""), ("(?<![0-9])[0-2]?[0-9]:[0-5][0-9](?![0-9])( Uhr)?", " "), ("(\\p{L})([0-9])", "$1 $2"), ("([0-9])(\\p{L})", "$1 $2"), ("%", " prozent "), ("[.,;!?()\n]", " \(gap) ")] {
+            plain = plain.replacingOccurrences(of: pattern, with: new, options: .regularExpression)
+        }
+        let raw = plain.split { !$0.isLetter && !$0.isNumber }.map(String.init), found = raw.map(folded)
+        let named = found.indices.map { measured(found, at: $0) }
+        var topics: [QuestionTopic] = []
+        for topic in named.compactMap({ $0 }) where !topics.contains(topic) { topics.append(topic) }
+        guard !topics.isEmpty else { return [] }
+        let hasValue = found.indices.contains { at in
+            guard Int(found[at]) != nil || found[at].contains("hundert") else { return false }
+            let last = at > 0 ? found[at - 1] : gap, next = at + 1 < found.count ? found[at + 1] : gap
+            if next == "mmol" || next == "mmhg" || next == "mg" && at + 2 < found.count && found[at + 2] == "dl" { return true }
+            // Steht das Wort im selben Satzteil davor, ist auch „240 mg“ ein Messwert.
+            let clause = (found[..<at].lastIndex(of: gap) ?? -1) + 1
+            if next == "mg", named[clause..<at].contains(where: { $0 != nil }) { return true }
+            if ["letzte", "letzten", "letzter", "typ", "omega", "vitamin", "b", "d", "q"].contains(last) || foodUnits.contains(next) || otherUnits.contains(next) || foodUnitStarts.contains(where: next.hasPrefix) { return false }
+            let before = found[..<at].lastIndex { !betweenNameAndValue.contains($0) }
+            if let before, named[before] != nil { return true }
+            // „2 Brötchen“, „3 Tipps“: Hinter der Zahl steht, was gezählt wird.
+            return next == gap || named[at + 1] != nil || raw[at + 1].first?.isUppercase != true
+        }
+        return hasValue ? topics : []
+    }
+
+    private static let otherUnits: Set<String> = ["tag", "tage", "tagen", "stunde", "stunden", "minute", "minuten", "min", "woche", "wochen", "monat", "monate", "monaten", "jahr", "jahre", "jahren", "schritt", "schritte", "schritten", "km", "kilometer",
+                                                  "euro", "januar", "februar", "marz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember"]
+
+    /// Blutzucker oder Blutdruck, auch mit einem falschen Buchstaben. „Blutdruckmessgerät“ und „Glukosesirup“ sind keine Messwerte.
+    private static func measured(_ found: [String], at index: Int) -> QuestionTopic? {
+        let word = found[index]
+        if ["gerat", "tablett", "mittel", "medikament", "senker", "sirup"].contains(where: word.contains) { return nil }
+        if word.contains("blutdruck") || word.hasPrefix("systol") || word.hasPrefix("diastol") || Intake.distance(word, "blutdruck", limit: 1) <= 1 { return .bloodPressure }
+        let isOwnSugar = word == "zucker" && index > 0 && found[index - 1].hasPrefix("mein")
+        return isOwnSugar || word == "bz" || ["blutzucker", "zuckerwert", "zuckerspiegel", "glukose", "glucose", "nuchternzucker", "langzeitzucker"].contains(where: word.contains) || Intake.distance(word, "blutzucker", limit: 1) <= 1 ? .bloodGlucose : nil
+    }
+}

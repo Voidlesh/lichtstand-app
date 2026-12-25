@@ -231,6 +231,13 @@ final class KIEssenTests: XCTestCase {
         XCTAssertTrue(user.element("Geht es dir nicht gut?").exists, "Mit „Beschreiben“ verschwindet der Notrufhinweis"); user.photograph("foto-hinweis-bleibt", in: self)
     }
 
+    /// Ein eigener Wert zu Blutdruck bleibt auf dem iPhone, der feste Assistent antwortet zum Thema.
+    func testBlutdruckBleibtHier() {
+        let user = open("text"), before = requests(user)
+        ask("Mein Blutdruck ist 130/85", user); user.expect("an keine KI gehen", timeout: 20); user.settle(); user.photograph("blutdruck-bleibt-hier", in: self)
+        XCTAssertEqual(requests(user), before, "Ein Blutdruckwert ging hinaus")
+    }
+
     /// Höchstens drei je Gespräch, auch nach einem Neustart. Danach führt das Blatt zu einem neuen.
     func testDreiFotos() {
         var user = open("fotoUnklar", more: ["-frisch", "-foto-probe", "teller"] + Self.own)
@@ -374,6 +381,10 @@ final class KIEssenTests: XCTestCase {
         user.expect("Was hast du gegessen?"); let before = requests(user)
         user.type("Haferflocken, mein Cholesterin ist 240", into: meal(user)); user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("Werte aus Blutbefunden").waitForExistence(timeout: 5) }
         user.expect("Werte aus Blutbefunden"); user.settle(); user.photograph("schaetzseite-laborwert", in: self); XCTAssertEqual(requests(user), before, "Ein Laborwert ging hinaus")
+        user = open([])
+        user.expect("Was hast du gegessen?"); let unsent = requests(user)
+        user.type("Haferflocken, mein Blutzucker ist 240", into: meal(user)); user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("Werte zu Blutzucker").waitForExistence(timeout: 5) }
+        user.expect("Werte zu Blutzucker"); user.settle(); user.photograph("schaetzseite-blutzucker", in: self); XCTAssertEqual(requests(user), unsent, "Ein Blutzuckerwert ging hinaus")
         user = open([])
         user.expect("Was hast du gegessen?")
         user.type("Zwei Brötchen mit Bergkäse", into: meal(user)); user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.app.keyboards.firstMatch.waitForNonExistence(timeout: 5) }
