@@ -45,7 +45,7 @@ struct FotoBlatt: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
                     if isFull {
-                        note("In diesem Gespräch stecken schon \(CoachQuestion.mostPhotos) Fotos, mehr gehen nicht. In einem neuen Gespräch kannst du wieder eins anhängen.")
+                        note(ServerProblem(.photosFull).text())
                         ways([.newChat, .describe, .byHand])
                     } else if isUsedUp {
                         note("Für heute sind alle Fotos verbraucht, morgen geht es weiter. Beschreib dein Essen oder trag es selbst ein.")
@@ -59,7 +59,7 @@ struct FotoBlatt: View {
                         sources
                     }
                     reports
-                    Text("Claude bekommt das Foto mit deiner Frage. Lichtstand verkleinert es, entfernt Ort und Aufnahmedaten und speichert es nicht. Achte darauf, was sonst darauf zu sehen ist.")
+                    Text("Claude bekommt das Foto mit deiner Frage und mit jeder weiteren in diesem Gespräch. Lichtstand verkleinert es, entfernt Ort und Aufnahmedaten und speichert es nicht. Achte darauf, was sonst darauf zu sehen ist.")
                         .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.l)
@@ -103,8 +103,8 @@ struct FotoBlatt: View {
 
     @ViewBuilder private var picker: some View {
         #if DEBUG
-        if let sample = Probefoto.current {
-            Button { take(sample.photo) } label: { row("Foto auswählen", "photo.fill") }.buttonStyle(.plain)
+        if Probefoto.isOn {
+            Button { take(Probefoto.next()?.photo) } label: { row("Foto auswählen", "photo.fill") }.buttonStyle(.plain)
         } else { systemPicker }
         #else
         systemPicker
@@ -230,7 +230,7 @@ private extension PhotoQuestion {
     var symbol: String { switch self { case .meal: "fork.knife"; case .menu: "menucard"; case .fridge: "refrigerator"; case .plan: "calendar" } }
 }
 
-/// Das Foto über der Frage, zu der es gehört. Nach einem Neustart ist es weg, und das steht dann da.
+/// Das Foto über der Frage, zu der es gehört. Nach einem Neustart und nach dem Wechsel in ein anderes Gespräch ist es weg, und das steht dann da.
 struct FotoImGespraech: View {
     static let lost = "Foto nicht mehr vorhanden"
     let photo: OutgoingPhoto?

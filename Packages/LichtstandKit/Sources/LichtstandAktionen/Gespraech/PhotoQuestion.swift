@@ -12,4 +12,14 @@ public enum PhotoQuestion: String, Sendable, CaseIterable {
         case .plan: "Übernimm diesen Trainingsplan. Such die Übungen heraus und sag mir, welche du nicht findest."
         }
     }
+
+    /// Was die Person selbst dazugeschrieben hat: ohne den Satz, den die App für den Vorschlag oder ein Foto allein davorsetzt.
+    public static func own(_ text: String) -> String {
+        for sentence in allCases.map(\.text) + [CoachQuestion.onlyPhoto] where text.hasPrefix(sentence) {
+            return text.dropFirst(sentence.count).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return text
+    }
+    /// Was jemand zu „Essen schätzen“ geschrieben hat. Das ist dieselbe Angabe wie auf der Schätzseite, also gilt dieselbe strenge Notfallprüfung.
+    public static func typedMeal(in text: String) -> String? { text.hasPrefix(meal.text) ? own(text) : nil }
 }

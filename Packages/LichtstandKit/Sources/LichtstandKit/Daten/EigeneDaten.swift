@@ -59,12 +59,21 @@ public extension UserCollections {
 
     /// Ändert etwas und nimmt die Körbe der Gespräche mit, die dabei wegfallen, egal auf welchem Weg.
     internal mutating func change<Value>(_ path: WritableKeyPath<UserCollections, Value>, _ change: (inout Value) -> Void) {
+        // Endet ein vertrauliches Gespräch, während sein Korb noch entsteht, bliebe der sonst bis zum nächsten Start liegen.
+        defer { dropOrphans() }
         guard changes.contains(where: \.isBasket) else { change(&self[keyPath: path]); return }
         let stamps = [conversations.stamp, confidential.stamp], before = talkIDs
         change(&self[keyPath: path])
         guard [conversations.stamp, confidential.stamp] != stamps else { return }
         let gone = before.subtracting(talkIDs)
         if !gone.isEmpty { changes.removeAll { $0.isBasket && $0.chat.map(gone.contains) == true } }
+    }
+    /// Körbe vertraulicher Gespräche, die es nicht mehr gibt.
+    private mutating func dropOrphans() {
+        guard changes.contains(where: \.staysInTalk) else { return }
+        let left = Set(confidential.all.map(\.id))
+        func isOrphan(_ record: ChangeRecord) -> Bool { record.staysInTalk && !(record.chat.map(left.contains) ?? false) }
+        if changes.contains(where: isOrphan) { changes.removeAll(where: isOrphan) }
     }
     private var talkIDs: Set<UUID> { Set((conversations.all + confidential.all).map(\.id)) }
 
@@ -75,8 +84,7 @@ public extension UserCollections {
     /// eine andere Zeile.
     mutating func settle() {
         confidential.dropUnreadable()
-        let left = Set(confidential.all.map(\.id))
-        if changes.contains(where: \.staysInTalk) { changes.removeAll { $0.staysInTalk && !($0.chat.map(left.contains) ?? false) } }
+        dropOrphans()
         let known = (conversations.all + confidential.all).flatMap { $0.chat?.memories ?? [] }.map(\.number)
             + changes.flatMap(\.edits).compactMap { if case .memory(let before, let after) = $0 { (after ?? before)?.number } else { nil } }
         memories.reserve(upTo: known.max() ?? 0)

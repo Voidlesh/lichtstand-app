@@ -117,7 +117,41 @@ import Testing
         #expect(app.world.own.meals.isEmpty)
     }
 
+    /// Die Prüfseite ist offen, während Claude den Korb ersetzt: Dieselbe Mahlzeit wird mit den Mengen der Person eingetragen, und nur einmal.
+    @Test func ersetztWaehrendDerPruefung() async throws {
+        let app = FakeApp()
+        func put(_ name: String, _ slot: String = "breakfast") async throws -> Basket {
+            _ = await app.actions.run("log_meal", try JSONValue(data: Data(meal([name], slot: slot).utf8)), from: .assistant, in: ChatPlace(id: app.chatID, isConfidential: false, answer: [], round: []))
+            return try #require(app.actions.basket(in: app.chatID))
+        }
+        func standing(_ basket: Basket) -> BasketStanding { app.actions.standing(of: basket.record, slot: basket.slot, date: basket.foods[0].date) }
+        let first = try await put("Brei")
+        #expect(standing(first) == .waiting(first.record))
+        let second = try await put("Mus")
+        #expect(standing(first) == .waiting(second.record))
+        let lunch = try await put("Suppe", "lunch")
+        #expect(standing(second) == .gone && standing(lunch) == .waiting(lunch.record))
+        guard case .done = await app.actions.accept(lunch.id, meals: lunch.foods) else { Issue.record("nicht eingetragen"); return }
+        // Eingetragenes geht nicht über einen Umweg ein zweites Mal hinein.
+        #expect(standing(lunch) == .decided && standing(second) == .decided && app.world.own.meals.count == 1)
+        app.world.own.changes.removeAll()
+        #expect(standing(first) == .gone)
+    }
+
     // MARK: Vertraulich
+
+    /// Endet ein vertrauliches Gespräch, während sein Korb noch entsteht, bleibt davon nichts liegen.
+    @Test func verwaisterKorbVerschwindetGleich() {
+        let one = talk(FakeApp(), .day), record = ChangeRecord(id: UUID(), date: start, source: .assistant, actionID: "log_meal", summary: "Brei", state: .waiting)
+        func waiting(_ chat: UUID) -> ChangeRecord { var new = record; new.chat = chat; new.isConfidential = true; return new }
+        var data = UserData()
+        data.change(\.talks) { $0.put(one) }
+        data.change(\.changes) { $0 = [waiting(one.id)] }
+        #expect(data.own.changes.count == 1)
+        data.change(\.talks) { $0.remove(one.id) }
+        data.change(\.changes) { $0 = [waiting(one.id)] }
+        #expect(data.own.changes.isEmpty)
+    }
 
     private func files() -> (store: FileStore, home: URL) {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("lichtstand-\(UUID().uuidString)", isDirectory: true)
@@ -268,6 +302,52 @@ import Testing
         let plain = FakeApp()
         _ = await engine([Script.calls([("t1", "log_drink", #"{"kind":"caffeine","amount":80}"#)]), Script.says("Eingetragen.")], plain).0.ask(try typed("Trag 80 mg Koffein ein"), model: .standard) { _ in }
         #expect(plain.drinks.count == 1)
+    }
+
+    /// Das vierte Foto bleibt hier, auch nach einem Neustart, wenn von den dreien nur noch die Platzhalter da sind. Ohne Foto geht es weiter.
+    @Test func hoechstensDreiFotos() async throws {
+        let app = FakeApp(), question = try #require(CoachQuestion(typed: "Was ist das?", over: nil, photo: try photo()).outgoing)
+        let (first, server) = engine((1...3).map { _ in Script.says("Ein Teller.") }, app)
+        for _ in 1...3 { #expect(await first.ask(question, model: .standard) { _ in }.state == .done) }
+        #expect(await first.ask(question, model: .standard) { _ in }.state == .failed(ServerProblem(.photosFull), isTorn: false) && server.bodies.count == 3)
+        let saved = try JSONDecoder().decode(ChatRecord.self, from: JSONEncoder().encode(first.record))
+        let (later, again) = engine([Script.says("Gern.")], app, record: saved)
+        #expect(await later.ask(question, model: .standard) { _ in }.state == .failed(ServerProblem(.photosFull), isTorn: false) && again.bodies.isEmpty)
+        #expect(await later.ask(try typed("Danke"), model: .standard) { _ in }.state == .done)
+    }
+
+    /// Kam die Frage mit Foto nie an, gilt für die nächste ohne Foto auch dessen Schutz nicht, und das Bild geht nicht mit.
+    @Test func ungesendetesFotoHinterlaesstNichts() async throws {
+        let app = FakeApp()
+        let (engine, server) = engine([.problem(ServerProblem(.offline)), Script.calls([("t1", "log_drink", #"{"kind":"caffeine","amount":80}"#)]), Script.says("Eingetragen.")], app)
+        _ = await engine.ask(try #require(CoachQuestion(typed: "Was ist das?", over: nil, photo: try photo()).outgoing), model: .standard) { _ in }
+        _ = await engine.ask(try typed("Trag 80 mg Koffein ein"), model: .standard) { _ in }
+        #expect(app.drinks.count == 1 && server.bodies.last?.string.contains("image/jpeg") == false && !engine.record.asksFirst)
+    }
+
+    /// Ein Fehlertext verspricht nichts, wofür es keinen Knopf gibt.
+    @Test func mitFotoNenntDerTextNurVorhandeneWege() {
+        for code in ServerProblem.Code.allCases {
+            for hasEffect in [false, true] {
+                let problem = ServerProblem(code), ways = problem.remedies(hasEffect: hasEffect, hasPhoto: true), text = problem.text(hasEffect: hasEffect, hasPhoto: true)
+                for (word, way) in [("ohne Claude", ServerProblem.Remedy.withoutClaude), ("eschreib", .describe), ("selbst ein", .byHand), ("ein neues", .newChat), ("einem neuen geht", .newChat), ("noch einmal", .retry)] where text.contains(word) {
+                    #expect(ways.contains(way), "\(code), \(hasEffect): \(text)")
+                }
+                #expect(text.count < 150 && text.hasSuffix("."), "\(code): \(text)")
+            }
+        }
+    }
+
+    /// „Essen schätzen“ fragt dasselbe wie die Schätzseite, also gilt dieselbe Notfallprüfung. Fürs freie Gespräch bleibt es beim Hinweis.
+    @Test func notfallpruefungBeimSchaetzen() {
+        func first(_ text: String) -> Priority? {
+            var found: Priority?
+            QuestionTopic.route(text, meal: PhotoQuestion.typedMeal(in: text), calendarOn: false) { priority, note in found = priority; #expect(note == nil) } coach: { _ in }
+            return found
+        }
+        #expect(first(PhotoQuestion.meal.text + " 20 Ibuprofen mit Wodka") == .overdose && first("20 Ibuprofen mit Wodka") == nil)
+        #expect(first(PhotoQuestion.meal.text) == nil && first(PhotoQuestion.meal.text + " Zwei Brötchen mit Käse") == nil)
+        #expect(PhotoQuestion.own(PhotoQuestion.menu.text + " Ohne Fleisch") == "Ohne Fleisch" && PhotoQuestion.own(CoachQuestion.onlyPhoto).isEmpty && PhotoQuestion.own("Ohne Fleisch") == "Ohne Fleisch")
     }
 
     /// Eine zurückgelegte Frage behält ihr Foto. Nimmt die Person es weg, ist es wieder nur ihr eigener Text.

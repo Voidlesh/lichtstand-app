@@ -40,15 +40,20 @@ final class Gespraeche {
         identity = new
     }
 
-    func startNew() { leave(); current = CoachGespraech() }
+    func startNew() { let text = kept; leave(); current = CoachGespraech(); current.entry = text }
+
+    /// Was beim Wechsel im Eingabefeld bleibt: Getipptes, aber nie ein Foto und nichts aus einem vertraulichen Gespräch.
+    private var kept: CoachGespraech.Eingabe { current.lifetime == nil ? current.entry.withoutPhoto : CoachGespraech.Eingabe() }
 
     func open(_ id: UUID, _ model: AppModel) {
         guard id != current.id else { return seen(model) }
+        let text = kept
         leave()
         if let live = running.removeValue(forKey: id) { current = live } else if let stored = model.data.talks[id] {
             current = CoachGespraech(stored, isDemo: model.data.settings.demoMode)
             if continuation(model) == .possible { current.offerRetry(model) }
         }
+        if current.entry.isEmpty { current.entry = text }
         seen(model)
     }
 
@@ -57,17 +62,21 @@ final class Gespraeche {
     /// Bricht alles ab. Gespeicherte Gespräche bleiben.
     func forgetAll() {
         for talk in running.values { talk.forget() }
+        let text = kept
         current.forget()
-        running = [:]; current = CoachGespraech()
+        running = [:]; current = CoachGespraech(); current.entry = text
     }
 
-    /// Beginnt neu und liefert, was dafür ins Eingabefeld gehört. Ein vertrauliches Gespräch bleibt vertraulich.
-    func restart(_ model: AppModel) -> CoachQuestion? {
+    /// Beginnt neu, weil es im alten nicht weitergeht. Die gescheiterte Frage steht danach im Eingabefeld, auch mit ihrem Foto: Die Person setzt sie fort.
+    /// Ein vertrauliches Gespräch bleibt vertraulich.
+    func restart(_ model: AppModel) {
         let old = current, next = old.rest(model), question = old.messages.last { $0.role == .user }?.question
         startNew()
         current.lifetime = old.lifetime; current.usesMemory = old.usesMemory
+        current.entry = old.entry
+        guard old.failure != nil else { return }
         current.begin(after: next)
-        return next.draft.isEmpty ? nil : question
+        if old.entry.isEmpty, !next.draft.isEmpty, let question { current.entry.put(question) }
     }
 
     // MARK: Fragen

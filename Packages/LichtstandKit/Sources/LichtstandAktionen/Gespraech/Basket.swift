@@ -19,6 +19,16 @@ public struct Basket: Sendable, Equatable, Identifiable {
     public var text: String { "\(foods.count)\u{A0}Lebensmittel · \(Format.number(foods.reduce(0) { $0 + $1.nutrients.kcal }.rounded()))\u{A0}kcal" }
 }
 
+/// Was „Eintragen“ auf einer offenen Prüfseite tut.
+public enum BasketStanding: Sendable, Equatable {
+    /// Diese Änderung wird bestätigt. Neue Mengen für dieselbe Mahlzeit fallen damit weg, eingetragen wird, was auf der Seite steht.
+    case waiting(ChangeRecord)
+    /// Der Korb ist weg oder gehört einer anderen Mahlzeit. Eingetragen wird wie von Hand.
+    case gone
+    /// Schon eingetragen oder verworfen.
+    case decided
+}
+
 /// Zu welcher Mahlzeit etwas gehört.
 struct BasketMeal: Equatable {
     let slot: MealSlot, day: DayKey

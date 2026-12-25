@@ -37,12 +37,37 @@ final class CoachGespraech {
         var spoken: String { [note, AntwortText.spoken(reply?.text ?? text), reason].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ") }
     }
 
+    /// Was im Eingabefeld steht, Text und Foto der nächsten Frage. Nur das geht hinaus, eine zweite Fassung davon gibt es nirgends.
+    /// Es gehört zum Gespräch und lebt nur im Arbeitsspeicher.
+    struct Eingabe: Equatable {
+        var text = "" { didSet { if trimmed.isEmpty { origin = nil } } }
+        /// Die Frage, die die App zurückgelegt hat. Gilt, bis das Feld leer ist.
+        private(set) var origin: CoachQuestion?
+        var photo: Fotoanhang?
+        /// Das Feld fragt nach dem Essen.
+        var isDescribing = false
+
+        var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        var isEmpty: Bool { trimmed.isEmpty && photo == nil }
+
+        mutating func put(_ question: CoachQuestion) { text = question.text; origin = question; photo = question.photo.flatMap(Fotoanhang.init); isDescribing = false }
+        mutating func attach(_ new: Fotoanhang) { photo = new; isDescribing = false }
+        /// Mit dem Foto geht auch der Satz, den die App dazu geschrieben hat. Eigene Worte bleiben.
+        mutating func removePhoto() {
+            guard photo != nil else { return }
+            photo = nil; text = PhotoQuestion.own(text)
+        }
+        /// Was in ein anderes Gespräch mitdarf: Getipptes, nie ein Foto.
+        var withoutPhoto: Eingabe { var copy = self; copy.removePhoto(); return copy }
+    }
+
     private(set) var messages: [Message] = []
+    var entry = Eingabe()
     private(set) var failure: CoachFehler?
     /// Hinweis zur gescheiterten Frage, steht bei der Fehlerkarte.
     private(set) var failureNote: String?
-    /// Eine Frage, die ohne Netz nicht hinausging. Sie gehört zurück ins Eingabefeld.
-    var returned: CoachQuestion?
+    /// Die gescheiterte Frage ging nicht hinaus und wurde ins Eingabefeld zurückgelegt. „Nochmal versuchen“ sendet dann, was jetzt dort steht.
+    private(set) var isReturned = false
     /// Ende der letzten Antwort aus einem zu langen Gespräch. Geht mit der nächsten Frage an Claude, steht aber nie in ihrem Text.
     var carry: ChatCarry?
     /// Nach „Neues Gespräch“: was von der offenen Frage schon erledigt ist.
@@ -175,7 +200,8 @@ final class CoachGespraech {
             failure = CoachFehler(message: "Diese Antwort wurde nicht fertig, und das Foto ist nicht mehr da. Häng es noch einmal an.", remedies: [.describe, .byHand])
             return
         }
-        failure = CoachFehler(message: "Diese Antwort wurde nicht fertig.", remedies: head?.provider == .claude ? asked.question?.hasPhoto == true ? [.retry, .byHand] : [.retry, .withoutClaude] : [.retry])
+        let isWithoutPhoto = asked.question?.hasPhoto == true
+        failure = CoachFehler(message: isWithoutPhoto ? "Diese Antwort wurde nicht fertig. Das Foto ist nicht mehr da, Claude macht ohne es weiter." : "Diese Antwort wurde nicht fertig.", remedies: head?.provider == .claude ? isWithoutPhoto ? [.retry, .byHand] : [.retry, .withoutClaude] : [.retry])
     }
 
     /// Claude hat für diese Frage schon etwas gelesen oder eingetragen und weiß es noch.
@@ -205,7 +231,7 @@ final class CoachGespraech {
 
     /// Der einzige Weg zu einer Antwort: Erst die Vorrang-Prüfung, dann die Wahl des Anbieters. Was das iPhone nicht verlassen darf, beantwortet der feste Coach.
     private func deliver(_ question: CoachQuestion, _ model: AppModel) {
-        failure = nil; failureNote = nil; returned = nil; restartNote = nil
+        failure = nil; failureNote = nil; isReturned = false; restartNote = nil
         let coach = model.coach
         RegelCoach.route(question.text, model: model) { priority, note in
             hints.clearCase()
@@ -313,17 +339,18 @@ final class CoachGespraech {
         }
         if problem.code == .unauthorized { Task { await ServerZugang.shared.refreshAccess() } }
         // Ohne Netz oder ohne Werte ging nichts hinaus. Dann steht die Frage wieder im Feld statt unbeantwortet im Gespräch.
-        if [.offline, .notLoaded].contains(problem.code), reply.parts.isEmpty, index > 0, let question = messages[index - 1].question {
+        // Schreibt die Person dort schon etwas anderes oder ist das Gespräch nicht offen, bleibt sie im Gespräch stehen.
+        if [.offline, .notLoaded, .photosFull].contains(problem.code), reply.parts.isEmpty, index > 0, let question = messages[index - 1].question, entry.isEmpty, Gespraeche.shared.current === self {
             if let note = messages[index].note { failureNote = note; hints.clearCase() }
             messages.removeSubrange((index - 1)...index)
-            returned = question
+            entry.put(question); isReturned = true
         } else { carry = nil }
     }
 
     /// „Antwort ohne Claude“: Dieselbe Frage beantwortet der feste Coach.
-    func answerWithoutClaude(_ model: AppModel) {
-        // Ohne Netz steht die Frage im Eingabefeld statt im Gespräch.
-        if let question = returned { messages.append(Message(role: .user, text: question.text, question: question)); returned = nil }
+    /// `returned`: Ohne Netz steht die Frage im Eingabefeld statt im Gespräch.
+    func answerWithoutClaude(_ model: AppModel, returned: CoachQuestion? = nil) {
+        if let question = returned { messages.append(Message(role: .user, text: question.text, question: question)); isReturned = false }
         guard !isAnswering, let question = messages.last(where: { $0.role == .user })?.question else { return }
         failure = nil; failureNote = nil
         // Hat Claude schon etwas eingetragen, stünde das Getränk sonst doppelt da.
@@ -346,6 +373,9 @@ final class CoachGespraech {
         return ChatRestart(question: messages.last { $0.role == .user }?.question?.text ?? "", reply: isLast ? messages.last?.reply : nil,
                                earlier: (isLast ? messages.dropLast() : messages[...]).compactMap(\.reply), changes: model.data.changes, isTooLong: failure?.code == .conversationTooLong && !isOutdated, chat: record)
     }
+
+    /// Die Person beschreibt ihr Essen lieber. „Nochmal versuchen“ schickte sonst die alte Frage samt Foto.
+    func dismissFailure() { failure = nil; failureNote = nil; isReturned = false }
 
     /// Nach einer neuen Anmeldung geht es mit derselben Frage weiter.
     func allowRetry() { if let old = failure, old.remedies.contains(.signIn) { failure = CoachFehler(message: "Du bist wieder angemeldet.", remedy: .retry) } }

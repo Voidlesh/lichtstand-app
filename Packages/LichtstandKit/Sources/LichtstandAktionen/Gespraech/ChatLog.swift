@@ -196,10 +196,20 @@ struct ChatLog: Sendable {
     /// `gone`: Zeilen, die der Assistent in der laufenden Antwort selbst gelöscht hat. Diese eine Antwort darf er noch zu Ende bringen.
     func isOutdated(by allowed: [Memory], except gone: [Memory] = []) -> Bool { (memories + draft.memories).isOutdated(by: allowed + gone) }
 
+    /// Fotos im Verlauf, auch solche, von denen nach einem Neustart nur der Platzhalter blieb.
+    var photos: Int {
+        wire.reduce(0) { sum, message in
+            guard message["role"]?.text == "user" else { return sum }
+            return sum + (message["content"]?.items ?? []).count { $0["type"]?.text == "image" || $0["text"]?.text == Self.lostPhoto }
+        }
+    }
+
     var messages: [JSONValue] { draft.content.isEmpty ? wire : wire + [["role": "user", "content": .array(draft.content)]] }
 
     /// Eine neue Frage. Ergebnisse, die das Modell noch nicht gesehen hat, bleiben davor stehen.
     mutating func ask(_ question: OutgoingText, id: UUID? = nil, facts: ChatFacts, in context: ReadContext) {
+        // Die vorige Frage blieb unbeantwortet und fällt weg, mit ihr auch ihr Foto oder fremder Text.
+        if draft.question != nil { (asksFirst, memories) = before }
         start = wire.count
         before = (asksFirst, memories); self.question = id
         asksFirst = asksFirst || question.isForeign

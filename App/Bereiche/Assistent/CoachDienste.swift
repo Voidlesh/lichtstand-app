@@ -15,7 +15,13 @@ struct CoachFehler: LocalizedError, Equatable {
     init(message: String, remedies: [Remedy]) { self.message = message; self.remedies = remedies }
     /// `effects`: was dieselbe Antwort vorher schon eingetragen oder vorgeschlagen hat.
     init(_ problem: ServerProblem, effects: [ChangeRecord] = [], hasPhoto: Bool = false) {
-        message = problem.text(hasEntry: effects.contains { $0.state == .applied }); remedies = problem.remedies(hasEffect: !effects.isEmpty, hasPhoto: hasPhoto); code = problem.code
+        message = problem.text(hasEntry: effects.contains { $0.state == .applied }, hasEffect: !effects.isEmpty, hasPhoto: hasPhoto); remedies = problem.remedies(hasEffect: !effects.isEmpty, hasPhoto: hasPhoto); code = problem.code
+    }
+
+    func without(_ remedy: Remedy) -> CoachFehler {
+        var copy = CoachFehler(message: message, remedies: remedies.filter { $0 != remedy })
+        copy.code = code
+        return copy
     }
 
     static let declined = CoachFehler(message: "Das Sprachmodell hat diese Frage abgelehnt. Formuliere sie anders.", remedy: nil)

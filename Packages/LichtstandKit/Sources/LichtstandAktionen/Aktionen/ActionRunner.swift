@@ -49,6 +49,7 @@ public final class ActionRunner {
     private unowned let host: any ActionHost
     /// Aktionen laufen nacheinander, sonst rechnete eine mit einem Stand, den die andere gerade ändert.
     private var last: Task<Void, Never>?
+    private var lastBasket: Basket?
 
     public init(host: any ActionHost) { self.host = host }
 
@@ -191,7 +192,20 @@ public final class ActionRunner {
 
     /// Was in einem Gespräch darauf wartet, geprüft und eingetragen zu werden.
     public func basket(in chat: UUID) -> Basket? {
-        baskets(in: chat).first.flatMap { record in Basket(record, (try? plan(record).get())?.edits ?? []) }
+        guard let record = baskets(in: chat).first else { return nil }
+        // Das Gespräch fragt bei jedem Zeichnen. Solange dieselbe Mahlzeit wartet, ist auch der Korb derselbe.
+        if let known = lastBasket, known.record == record { return known }
+        let basket = Basket(record, (try? plan(record).get())?.edits ?? [])
+        lastBasket = basket
+        return basket
+    }
+
+    /// Wie es um eine Mahlzeit steht, deren Prüfseite offen ist. Claude kann den Korb inzwischen ersetzt haben, oder das vertrauliche Gespräch ist abgelaufen.
+    public func standing(of record: ChangeRecord, slot: MealSlot, date: Date) -> BasketStanding {
+        guard let now = change(record.id) else { return record.chat == nil ? .decided : .gone }
+        if now.state == .waiting { return .waiting(now) }
+        guard now.isReplaced, let chat = record.chat, let new = basket(in: chat) else { return .decided }
+        return new.slot == slot && new.day() == DayKey(date) ? .waiting(new.record) : .gone
     }
 
     // MARK: Ausführen

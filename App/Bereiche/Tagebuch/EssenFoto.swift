@@ -1,5 +1,6 @@
 import AVFoundation
 import ImageIO
+import LichtstandAktionen
 import SwiftUI
 import UIKit
 
@@ -12,8 +13,10 @@ struct EssenFoto: Identifiable {
     /// Längere Kante in Pixeln. Reicht zum Erkennen und hält Übertragung und Kosten klein.
     private static let maximumSide: CGFloat = 1568
 
+    /// Sehr unruhige Bilder sind auch verkleinert noch zu groß für den Server, dann wird stärker gepackt.
     private init?(small image: UIImage) {
-        guard let jpeg = image.jpegData(compressionQuality: 0.8) else { return nil }
+        let sizes = [0.8, 0.6, 0.4, 0.2].lazy.compactMap { image.jpegData(compressionQuality: $0) }
+        guard let jpeg = sizes.first(where: { $0.count <= OutgoingPhoto.largestSize }) else { return nil }
         self.image = image
         self.jpeg = jpeg
     }

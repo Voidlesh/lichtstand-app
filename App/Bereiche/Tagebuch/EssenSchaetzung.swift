@@ -428,6 +428,9 @@ struct EssenSchaetzungView: View {
     private var review: some View {
         Form {
             hintSection
+            if !isSaving, let changed {
+                Section { Label { Text(changed).foregroundStyle(Theme.text) } icon: { Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(Theme.attention) } }.listRowBackground(Theme.card)
+            }
             if let failure {
                 Section { failureText(failure) }.listRowBackground(Theme.card)
             }
@@ -455,6 +458,19 @@ struct EssenSchaetzungView: View {
             .listRowBackground(Theme.card)
         }
         .lichtForm(Theme.food)
+    }
+
+    private var standing: BasketStanding {
+        guard let record, let planned else { return .decided }
+        return model.actions.standing(of: record, slot: planned.slot, date: planned.date)
+    }
+    /// Was sich im Gespräch getan hat, während diese Seite offen war. Die Mengen hier bleiben, wie die Person sie berichtigt hat.
+    private var changed: String? {
+        switch standing {
+        case .waiting(let now) where now.id != record?.id: "Claude hat inzwischen andere Mengen geschätzt. Eingetragen wird, was hier steht."
+        case .gone: "Im Gespräch liegt diese Mahlzeit nicht mehr im Korb. „Eintragen“ trägt trotzdem ein, was hier steht."
+        case .waiting, .decided: nil
+        }
     }
 
     private var reviewNote: String {
@@ -493,8 +509,17 @@ struct EssenSchaetzungView: View {
         isSaving = true; failure = nil
         Task {
             defer { isSaving = false }
-            if case .failed(let text, _) = await model.actions.accept(record.id, meals: meals) { failure = CoachFehler(message: text, remedy: nil); return }
-            Gespraeche.shared.noted(.accepted, record, model)
+            var waiting = record
+            switch standing {
+            case .waiting(let now): waiting = now
+            case .gone:
+                for meal in meals { model.addMeal(meal) }
+                dismiss()
+                return
+            case .decided: break      // `accept` sagt, warum es nicht geht
+            }
+            if case .failed(let text, _) = await model.actions.accept(waiting.id, meals: meals) { failure = CoachFehler(message: text, remedy: nil); return }
+            Gespraeche.shared.noted(.accepted, waiting, model)
             dismiss()
         }
     }

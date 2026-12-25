@@ -120,6 +120,12 @@ public final class ChatEngine {
     /// `id`: Kennung der Frage im Gespräch. Damit weiß ein Neustart, zu welcher Frage offene Ergebnisse gehören.
     public func ask(_ question: OutgoingText, id: UUID? = nil, model: AssistantModel, onChange: (ChatReply) -> Void) async -> ChatReply {
         settled = []; rounds = 0
+        // Die Oberfläche bietet ein viertes gar nicht erst an. Hier gilt es auf jedem Weg.
+        guard question.photo == nil || log.photos < CoachQuestion.mostPhotos else {
+            let reply = ChatReply(parts: [], state: .failed(ServerProblem(.photosFull), isTorn: false))
+            onChange(reply)
+            return reply
+        }
         return await answer(model, onChange) { log.ask(question, id: id, facts: host.chatFacts, in: $0) }
     }
 
