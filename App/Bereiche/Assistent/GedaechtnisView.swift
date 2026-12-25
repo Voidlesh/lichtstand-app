@@ -88,14 +88,14 @@ extension AppModel {
     func forgetMemories(_ numbers: Set<Int>) {
         update(\.memories, recompute: false) { book in for number in numbers { book.remove(number) } }
         updateChanges { $0.forget(memories: numbers) }
-        removeCopies(of: ["memories"])
+        removeCopies(of: ["memories", "changes"])      // der Text steht auch in „Änderungen“
     }
 
     /// Auch, was der Assistent schon vergessen hatte oder erst vorgeschlagen hat.
     func forgetAllMemories() {
         update(\.memories, recompute: false) { $0.removeAll() }
         updateChanges { $0.forgetAllMemories() }
-        removeCopies(of: ["memories"])
+        removeCopies(of: ["memories", "changes"])      // der Text steht auch in „Änderungen“
     }
 }
 

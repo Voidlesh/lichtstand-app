@@ -47,14 +47,14 @@ struct GespraechsDiagramm: View {
 
     private struct Mark: Identifiable { let date: Date, value: Double, part: Int; var id: Date { date } }
 
-    /// Fehlt ein Tag, beginnt ein neuer Abschnitt: Eine durchgezogene Linie sähe aus wie gemessen. Das 7-Tage-Mittel trägt über sechs fehlende Tage.
+    /// Fehlt ein Tag, beginnt ein neuer Abschnitt: Eine durchgezogene Linie sähe aus wie gemessen. Das 7-Tage-Mittel reißt ab, wo zu wenige Werte darunter liegen.
     private func marks(_ series: TrendSeries) -> [Mark] {
-        let reach = showsDays ? 1 : 7
+        guard showsDays else { return WeeklyMean.line(series.known, from: request.from, to: last).map { Mark(date: $0.day.start().addingTimeInterval(43_200), value: $0.value, part: $0.part) } }
         var part = 0, before: DayKey?
         return series.points.map { point in
-            if let before, point.day.days(since: before) > reach { part += 1 }
+            if let before, point.day.days(since: before) > 1 { part += 1 }
             before = point.day
-            return Mark(date: point.date, value: showsDays ? point.value : point.average, part: part)
+            return Mark(date: point.date, value: point.value, part: part)
         }
     }
 
@@ -85,7 +85,9 @@ struct GespraechsDiagramm: View {
     // Dieselben Zeichen wie in `VerlaufView`: hohle Punkte, Durchschnitt mit Kapsel, letzter Wert hervorgehoben.
 
     @ChartContentBuilder private func curve(_ line: [Mark], _ series: TrendSeries) -> some ChartContent {
-        if !showsDays { ForEach(series.points) { point in PointMark(x: .value("Tag", point.date), y: .value("Wert", point.value)).symbolSize(8).foregroundStyle(tone(point.value).opacity(0.38)) } }
+        // Ohne Linie sind die Tageswerte alles, was da ist, dann stehen sie deutlich da.
+        if !showsDays, line.isEmpty { ForEach(series.points) { point in PointMark(x: .value("Tag", point.date), y: .value("Wert", point.value)).symbol { HohlerPunkt(color: tone(point.value)) } } }
+        if !showsDays, !line.isEmpty { ForEach(series.points) { point in PointMark(x: .value("Tag", point.date), y: .value("Wert", point.value)).symbolSize(8).foregroundStyle(tone(point.value).opacity(0.38)) } }
         let low: Double = line.map(\.value).min() ?? 0, high: Double = line.map(\.value).max() ?? 0
         let gradient = LinearGradient(colors: [tone(low), tone((low + high) / 2), tone(high)], startPoint: .bottom, endPoint: .top)
         ForEach(line) { mark in

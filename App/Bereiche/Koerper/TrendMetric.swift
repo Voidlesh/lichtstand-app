@@ -389,6 +389,8 @@ struct TrendPoint: Identifiable, Hashable {
 /// Aufbereiteter Zeitraum eines Werts samt Vergleich mit dem Zeitraum davor.
 struct TrendSeries {
     let points: [TrendPoint]
+    /// Alle Werte des Zeitraums und der sechs Tage davor.
+    let known: [DayKey: Double]
     let mean: Double?, previousMean: Double?
     let lowerMean: Double?, previousLowerMean: Double?
     let highest: TrendPoint?, lowest: TrendPoint?
@@ -414,6 +416,7 @@ struct TrendSeries {
             result.append(TrendPoint(day: item.day, value: item.value, average: average, lower: item.lower, lowerAverage: Self.average(window.compactMap { $0.lower })))
         }
         points = result
+        known = Dictionary(raw.map { ($0.day, $0.value) }) { $1 }
         mean = Self.average(result.map(\.value))
         lowerMean = Self.average(result.compactMap(\.lower))
         highest = result.max { $0.value < $1.value }

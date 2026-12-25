@@ -68,6 +68,7 @@ struct DiagrammBeispiele: View {
                 GespraechsDiagramm(request: ChartRequest(metric: .weight, from: DayKey.today.adding(-13), to: .today))
                 GespraechsDiagramm(request: ChartRequest(metric: .vo2Max, from: DayKey.today.adding(-29), to: .today))
                 GespraechsDiagramm(request: ChartRequest(metric: .recovery, from: DayKey.today.adding(-59), to: .today))
+                GespraechsDiagramm(request: ChartRequest(metric: .vo2Max, from: DayKey.today.adding(-59), to: .today))
                 GespraechsDiagramm(request: ChartRequest(metric: .vo2Max, from: DayKey.today.adding(-3), to: DayKey.today.adding(-1)))
             }
             .padding(Theme.Space.l)

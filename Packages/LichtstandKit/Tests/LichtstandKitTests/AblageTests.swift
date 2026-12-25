@@ -92,13 +92,15 @@ import Testing
         try Data("{kaputt".utf8).write(to: file("profil.json"))
         #expect(throws: FileStore.LoadProblem.self) { _ = try files.load() }
         try Data("Offene Frage, abgerissen".utf8).write(to: file("gespraeche.json.defekt-2026-01-01-120000"))
+        try Data("Gemerkt: Ich trainiere morgens., abgerissen".utf8).write(to: file("aenderungen.json.defekt-2026-01-01-120000"))
         data.change(\.memories) { $0.removeAll() }; data.change(\.talks) { $0.removeAll() }
         try files.save(data)
         #expect(try contents().contains("Ich trainiere morgens.") && contents().contains("Offene Frage"))
-        try files.removeCopies(of: ["memories", "conversations"])
+        try files.removeCopies(of: ["memories", "changes", "conversations"])
         let left = try contents(), names = try FileManager.default.subpathsOfDirectory(atPath: folder.path)
         #expect(!left.contains("Ich trainiere morgens.") && !left.contains("Offene Frage"))
         #expect(names.contains { $0.hasPrefix("sicherung-") && $0.hasSuffix("mahlzeiten.json") } && names.contains { $0.hasPrefix("profil.json.defekt-") })
+        #expect(!names.contains { $0.contains("aenderungen.json") && $0 != "aenderungen.json" }, "In „Änderungen“ steht derselbe Text")
         clean()
         try files.removeCopies(of: ["memories"])      // ohne Ordner gibt es nichts zu tun
     }
