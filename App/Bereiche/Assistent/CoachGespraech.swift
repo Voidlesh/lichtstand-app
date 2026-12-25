@@ -96,6 +96,8 @@ final class CoachGespraech {
     @ObservationIgnored private var task: Task<Void, Never>?
     /// Laufende Suchen im Netz, je Antwort höchstens eine.
     @ObservationIgnored var searches: [UUID: Task<Void, Never>] = [:]
+    /// Antwort, auf deren Karte gerade die Frage für die Suche geändert wird.
+    var editedResearch: UUID?
     /// Verbindung zu Claude, eine je Gespräch.
     @ObservationIgnored private var line: ClaudeLeitung?
     @ObservationIgnored private var hints = HintMemory()

@@ -4,6 +4,9 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
+/// Ziel beim Rollen: das Feld mit der Frage für die Suche.
+struct RechercheFeld: Hashable { let id: UUID }
+
 /// „Im Netz suchen“ in einer Antwort: die Frage zum Ändern, die Suche und was sie ergab. Text von fremden Seiten steht nur hier.
 struct RechercheKarte: View {
     @Environment(AppModel.self) private var model
@@ -43,9 +46,11 @@ struct RechercheKarte: View {
             let new = warnings.filter { !known.contains($0) }
             if !new.isEmpty { AccessibilityNotification.Announcement(new.joined(separator: " ")).post() }
         }
-        .onChange(of: isTyping) { if !isTyping { keep() } }
+        .onChange(of: isTyping) {
+            if isTyping { talk.editedResearch = id } else { endTyping(); keep() }
+        }
         .onChange(of: scenePhase) { if scenePhase != .active { keep() } }
-        .onDisappear { keep() }
+        .onDisappear { endTyping(); keep() }
         .task(id: card.isSearching) {
             isLong = false
             guard card.isSearching else { return }
@@ -54,6 +59,8 @@ struct RechercheKarte: View {
         }
     }
 
+    /// Ein anderes Feld kann den Platz schon übernommen haben.
+    private func endTyping() { if talk.editedResearch == id { talk.editedResearch = nil } }
     private func keep() { if isUnsaved { isUnsaved = false; talk.save(model) } }
 
     // MARK: Frage
@@ -112,6 +119,8 @@ struct RechercheKarte: View {
             .accessibilityIdentifier("recherche-frage")
             .padding(Theme.Space.m).frame(minHeight: 50).background(Theme.track, in: .rect(cornerRadius: Theme.Radius.row, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous).strokeBorder(isTyping ? Theme.textSoft : Theme.line, lineWidth: 1) }
+            // Beim Rollen bleibt Luft unter dem Feld, dort liegt der Übergang zur Eingabe.
+            .padding(.bottom, Theme.Space.xl).id(RechercheFeld(id: id)).padding(.bottom, -Theme.Space.xl)
         if tooMany > 0 { hint(tooMany == 1 ? "Ein Zeichen zu viel. Kürze die Frage." : "\(tooMany) Zeichen zu viel. Kürze die Frage.") }
         Text.ganz("Nur diese Frage geht an die Suche, ohne deine Werte. Lies sie vorher durch.").font(.subheadline).foregroundStyle(Theme.textSoft)
         if model.isServerBlocked { hint("Mit Beispieldaten geht nichts ins Netz.") } else if !talk.maySearch(model) { hint("Dieses Gespräch geht nicht weiter, deshalb lässt sich hier nicht mehr suchen.") }
