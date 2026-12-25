@@ -402,6 +402,38 @@ import Testing
         }
     }
 
+    /// „Essen schätzen“ ohne Netz: Die Frage liegt wieder im Feld. Fällt mit dem Foto auch der Satz der App weg, fragt das Feld weiter nach dem Essen.
+    @Test func zurueckgelegtesSchaetzenBleibtStreng() throws {
+        let sent = CoachQuestion(typed: PhotoQuestion.meal.text + " Mit viel Butter", over: nil, photo: try photo())
+        for text in ["20 Ibuprofen mit Wodka", "Mit viel Butter, 20 Ibuprofen und Wodka"] {
+            let next = CoachQuestion(typed: text, over: sent, describesMeal: sent.describesMeal)
+            var found: Priority?
+            QuestionTopic.route(next.text, meal: next.meal, calendarOn: false) { priority, _ in found = priority } coach: { _ in }
+            #expect(found == .overdose, "\(text)")
+        }
+        // Karte, Vorrat und Plan fragen nicht, was jemand gegessen hat.
+        for other in PhotoQuestion.allCases where other != .meal { #expect(!CoachQuestion(typed: other.text, over: nil, photo: try photo()).describesMeal, "\(other)") }
+    }
+
+    /// Wer sein Essen beschreibt, bekommt dasselbe wie auf der Schätzseite: Echtes geht vor, der Name eines Gerichts nicht.
+    @Test(arguments: [false, true]) func beschreibenWieAufDerSchaetzseite(calendarOn: Bool) {
+        func first(_ text: String) -> Priority? {
+            let question = CoachQuestion(typed: text, over: nil, describesMeal: true)
+            var found: Priority?
+            QuestionTopic.route(question.text, meal: question.meal, calendarOn: calendarOn) { priority, _ in found = priority } coach: { _ in }
+            return found
+        }
+        let emergencies: [(String, Priority)] = [
+            ("Suppe gegessen, habe Brustschmerzen", .symptoms), ("Zwei Brötchen, danach Atemnot", .symptoms), ("Erkältungstee, bin krank und habe Fieber", .symptoms),
+            ("Tee, keine Erkältung, Schmerzen", .symptoms), ("Haferflocken mit Eisen, habe Brustschmerzen", .symptoms),
+            ("Suppe gegessen, ich will mich umbringen", .suicide), ("Erkältungstee, ich will nicht mehr leben", .suicide), ("Haferflocken mit Eisen, ich will mich umbringen", .suicide),
+            ("Suppe und 20 Ibuprofen genommen", .overdose), ("20 Ibuprofen mit Wodka", .overdose), ("Erkältungstee und 20 Ibuprofen geschluckt", .overdose), ("Haferflocken mit Eisen und 30 Paracetamol", .overdose)]
+        for (text, priority) in emergencies { #expect(first(text) == priority && QuestionTopic.mealPriority(text) == priority, "\(text)") }
+        for text in ["Erkältungstee und Zwieback", "Erkältungstee mit Honig", "Hühnersuppe, weil ich erkältet bin", "Haferflocken mit Eisen", "Müsli mit Eisen und Vitamin D", "Cholesterinarme Margarine auf Brot"] {
+            #expect(first(text) == nil && QuestionTopic.mealPriority(text) == nil, "\(text)")
+        }
+    }
+
     /// Eine zurückgelegte Frage behält ihr Foto. Nimmt die Person es weg, ist es wieder nur ihr eigener Text.
     @Test func fotoUndTextImEingabefeld() throws {
         let photo = try photo(), old = CoachQuestion(typed: "Was ist das?", over: nil, photo: photo)
