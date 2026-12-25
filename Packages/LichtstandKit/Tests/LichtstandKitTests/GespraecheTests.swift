@@ -523,6 +523,80 @@ import Testing
         #expect(server.calls.count == 3, "Die gelöschte Zeile darf nicht mehr hinaus")
     }
 
+    private static let proposal = Script.calls([("t1", "remember", #"{"entries":["\#(secret).","Sonntags ruhe ich."]}"#), ("t2", "get_plans", "{}")])
+
+    /// Die Karte steht schon da, während Claude in der allerersten Runde noch auf Werte wartet. „Übernehmen“ zählt auch dann.
+    @MainActor @Test(arguments: ["gelöscht", "ausgeschaltet", "zurückgenommen"]) func uebernommenInDerErstenRunde(_ way: String) async throws {
+        let app = FakeApp(), server = ScriptedServer([Self.proposal, Script.says("Gern."), Script.says("Zu spät.")]), engine = ChatEngine(server: server, host: app, runner: app.actions)
+        var midway: ChatRecord?
+        engine.onStep = { [unowned engine] in
+            guard midway == nil else { return }
+            app.duringRead = {
+                guard let id = app.changes.first?.id, case .done(let record) = await app.actions.accept(id) else { Issue.record("nicht übernommen"); return }
+                engine.note(AppHint(.accepted, record))
+                midway = engine.record
+            }
+        }
+        let reply = await engine.ask(try #require(CoachQuestion(typed: "Hallo").outgoing), model: .standard) { _ in }
+        let known = [Self.secret + ".", "Sonntags ruhe ich."], saved = try #require(midway)
+        #expect(reply.state == .done && server.calls.count == 2 && texts(app) == known)
+        // Auch der Stand, der bliebe, wenn die App genau dann endet.
+        for record in [saved, engine.record] { #expect(JSONValue.array(record.wire).string.contains(Self.secret) && record.memories.map(\.text) == known && record.hints.count == 1) }
+        let id = try #require(app.changes.first).id
+        switch way {
+        case "gelöscht": app.world.own.memories.remove(1)
+        case "ausgeschaltet": app.world.own.settings.usesMemory = false
+        default: if case .done(let undo) = await app.actions.undo(id) { engine.note(AppHint(.undone, undo)) } else { Issue.record("nicht zurückgenommen") }
+        }
+        let next = await engine.ask(try #require(CoachQuestion(typed: "Und jetzt?").outgoing), model: .standard) { _ in }
+        #expect(next.state == .failed(ServerProblem(.memoryChanged), isTorn: false) && server.calls.count == 2, "Die Zeile darf nicht mehr hinaus")
+    }
+
+    /// Verworfenes stand nie im Gedächtnis und sperrt nichts. Claude erfährt es mit der nächsten Frage.
+    @MainActor @Test func verworfenInDerErstenRunde() async throws {
+        let app = FakeApp(), server = ScriptedServer([Self.proposal, Script.says("Gern."), Script.says("Gut.")]), engine = ChatEngine(server: server, host: app, runner: app.actions)
+        engine.onStep = { [unowned engine] in
+            guard let change = app.changes.first, change.state == .waiting else { return }
+            app.duringRead = { await app.actions.decline(change.id); engine.note(AppHint(.declined, change)) }
+        }
+        _ = await engine.ask(try #require(CoachQuestion(typed: "Hallo").outgoing), model: .standard) { _ in }
+        #expect(texts(app).isEmpty && engine.record.memories.isEmpty)
+        let next = await engine.ask(try #require(CoachQuestion(typed: "Und jetzt?").outgoing), model: .standard) { _ in }
+        #expect(next.state == .done && server.bodies.last?.string.contains("Änderung am Gedächtnis verworfen") == true)
+    }
+
+    /// Lehnt Claude die erste Frage nach dem Übernehmen ab, ist der ganze Verlauf weg. Dann bleibt auch kein Hinweis, und nichts ist gesperrt.
+    @MainActor @Test func abgelehnteErsteFrageHinterlaesstNichts() async throws {
+        let app = FakeApp(), server = ScriptedServer([Self.proposal, Script.answer([Script.text(0, "Nein.")], "refusal"), Script.says("Hallo.")]), engine = ChatEngine(server: server, host: app, runner: app.actions)
+        engine.onStep = { [unowned engine] in
+            guard let id = app.changes.first(where: { $0.state == .waiting })?.id else { return }
+            app.duringRead = { if case .done(let record) = await app.actions.accept(id) { engine.note(AppHint(.accepted, record)) } }
+        }
+        let refused = await engine.ask(try #require(CoachQuestion(typed: "Hallo").outgoing), model: .standard) { _ in }
+        #expect(refused.state == .failed(ServerProblem(.refused), isTorn: false) && texts(app).count == 2)
+        #expect(engine.record.wire.isEmpty && engine.record.memories.isEmpty && engine.record.hints.isEmpty)
+        app.world.own.memories.removeAll()
+        let next = await engine.ask(try #require(CoachQuestion(typed: "Und jetzt?").outgoing), model: .standard) { _ in }
+        #expect(next.state == .done && server.calls.count == 3 && server.bodies.last?.string.contains(Self.secret) == false)
+    }
+
+    /// Endet die App zwischen dem Übernehmen und der Nachricht ans Gespräch, holt der nächste Start sie aus den Änderungen nach.
+    @MainActor @Test func uebernommenVorDemNeustart() async throws {
+        let app = FakeApp(), engine = ChatEngine(server: ScriptedServer([Self.proposal, Script.says("Gern.")]), host: app, runner: app.actions)
+        _ = await engine.ask(try #require(CoachQuestion(typed: "Hallo").outgoing), model: .standard) { _ in }
+        var book = app.world.own.talks
+        for id in [app.chatID, UUID()] {      // Im zweiten Gespräch steht nur zufällig ein Aufruf mit gleicher Kennung.
+            var talk = Conversation(id: id, at: start, usesMemory: true, provider: .claude, isThorough: false, persona: .calm, sharing: "a"); talk.chat = engine.record
+            book.put(talk)
+        }
+        #expect(!book.catchUp(with: app.changes) && engine.record.memories.isEmpty, "Ein wartender Vorschlag steht noch nicht im Gedächtnis")
+        guard case .done(let record) = await app.actions.accept(try #require(app.changes.first).id) else { Issue.record("nicht übernommen"); return }
+        #expect(book.catchUp(with: app.changes) && !book.catchUp(with: app.changes))
+        #expect(book[app.chatID]?.chat?.memories.map(\.text) == [Self.secret + ".", "Sonntags ruhe ich."] && book.sorted.filter { $0.chat?.memories.isEmpty == true }.count == 1)
+        guard case .done = await app.actions.undo(record.id) else { Issue.record("nicht zurückgenommen"); return }
+        #expect(book[app.chatID]?.continuation(provider: .claude, sharing: "a", memories: app.world.own.sharedMemories, now: start) == .otherMemory)
+    }
+
     /// Will der Assistent etwas merken, das schon dasteht, steht der Text trotzdem im Verlauf.
     @MainActor @Test(arguments: [#"["Ich trainiere morgens."]"#, #"["Ich trainiere morgens.","Sonntags ruhe ich."]"#]) func schonBekanntesZaehltMit(_ entries: String) async throws {
         let app = FakeApp()

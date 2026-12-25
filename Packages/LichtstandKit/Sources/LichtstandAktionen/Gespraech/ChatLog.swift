@@ -75,6 +75,31 @@ public extension ChatRecord {
     mutating func note(_ hint: AppHint?) { if let hint, !wire.isEmpty { hints.append(hint.text); memories.add(hint.memories) } }
 }
 
+public extension ConversationBook {
+    /// Nach einem Neustart: Hat die Person einen Vorschlag übernommen und endete die App, bevor das Gespräch davon wusste, steht die Zeile
+    /// in dessen Verlauf, ohne dass die Sperre für Gelöschtes sie kennt. Liefert, ob etwas dazukam.
+    @discardableResult
+    mutating func catchUp(with changes: [ChangeRecord]) -> Bool {
+        let made = changes.filter { [.applied, .undone].contains($0.state) && !$0.newMemories.isEmpty }
+        guard !made.isEmpty else { return false }
+        var isNew = false
+        for talk in sorted {
+            guard let chat = talk.chat else { continue }
+            var calls: Set<UUID> = []
+            for message in chat.wire {
+                for block in message["content"]?.items ?? [] where block["type"]?.text == "tool_use" {
+                    if let id = block["id"]?.text { calls.insert(Stable.id(talk.id, id)) }
+                }
+            }
+            var memories = chat.memories
+            memories.add(made.filter { calls.contains($0.id) }.flatMap(\.newMemories))
+            guard memories.count > chat.memories.count else { continue }
+            isNew = true; change(talk.id) { $0.chat?.memories = memories }
+        }
+        return isNew
+    }
+}
+
 /// Der Verlauf für das Modell. `wire` wird nur verlängert, sonst wären die unterschriebenen Denkblöcke ungültig. Was noch nicht
 /// beantwortet ist, liegt getrennt davon und kommt erst mit der Antwort dazu.
 struct ChatLog: Sendable {
@@ -206,6 +231,8 @@ struct ChatLog: Sendable {
         wire.removeSubrange(start...)
         draft = Draft(results: openBefore)
         (asksFirst, memories) = before
+        // War es die erste Frage, steht auch der Vorschlag nicht mehr da, auf den sich ein Hinweis bezog.
+        if wire.isEmpty { hints = []; memories = [] }
     }
 
     /// Neue Regeln auf dem Server: Alle Denkblöcke müssen weg, der Rest bleibt.

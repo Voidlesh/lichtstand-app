@@ -130,9 +130,16 @@ final class AppModel {
         forgetValues()
         connectWatch()
         await connectServer()
-        await actions.recover()
+        await recoverActions()
         await refresh()
         observeHealth()
+    }
+
+    /// Bringt Unterbrochenes zu Ende. Danach kennt jedes Gespräch, was aus seinen Vorschlägen gemerkt wurde.
+    private func recoverActions() async {
+        await actions.recover()
+        var talks = data.talks
+        if talks.catchUp(with: data.changes) { update(\.talks, recompute: false) { $0 = talks } }
     }
 
     // MARK: Assistent
@@ -531,7 +538,7 @@ final class AppModel {
         Gespraeche.shared.forgetAll()      // Eine laufende Antwort gehört zu den anderen Daten.
         update(\.settings, recompute: false) { $0.demoMode = on }
         forgetValues(); phase = .loading
-        if !on { await actions.recover() }
+        if !on { await recoverActions() }
         await refresh()
         if !on { connectWatch() }      // liefert nach, was die Uhr im Demo-Modus geschickt hat
     }
