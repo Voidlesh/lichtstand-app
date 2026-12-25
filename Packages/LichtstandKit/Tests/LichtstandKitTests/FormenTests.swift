@@ -11,6 +11,7 @@ import Testing
             let hasPeriod = spec.schema.fields.contains { $0.name == "from" }
             let calls: [JSONValue] = switch spec.id {
             case "show_chart": ChartMetric.allCases.flatMap { metric in [7, 92].map { period($0).with("metric", .string(metric.rawValue)) } }
+            case "get_calendar": [1, 7, 14].map(period)
             case _ where hasPeriod: [1, 7, 31, 32, 92].map(period)
             case "search_exercises": ["Kniebeuge", "Eigene", "gibt es nicht", "o"].map { ["query": .string($0)] }
             case "get_strength": [[:]] + context.sessions.flatMap(\.blocks).prefix(3).map { ["exercise_id": .string($0.exerciseID)] }.filter { (try? spec.schema.check($0)) != nil }
@@ -19,7 +20,7 @@ import Testing
             for channel in ActionSpec.Channel.allCases {
                 for call in calls {
                     let place = "\(world), \(spec.id), \(channel), \(call.string)"
-                    do { expect(try ActionReader.answer(spec.id, call, channel, context), fits: spec.id, place) } catch ActionFailure.notFound { continue } catch { Issue.record("\(place): \(error)") }
+                    do { expect(try ActionReader.answer(spec.id, call, channel, context), fits: spec.id, place) } catch ActionFailure.notFound { continue } catch ActionFailure.closed where context.isDemo && spec.id == "get_calendar" { continue } catch { Issue.record("\(place): \(error)") }
                 }
             }
         }

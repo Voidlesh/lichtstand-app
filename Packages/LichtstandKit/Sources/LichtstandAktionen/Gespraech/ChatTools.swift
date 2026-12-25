@@ -113,7 +113,7 @@ struct ChatTools {
 
     /// Was die App ablehnt, sieht die Person, auch wenn das Modell es verschweigt. Falsche Angaben sind kein Nein der App: Das Modell berichtigt sie meist gleich selbst.
     private static func refused(_ call: ToolCall, _ failure: ActionFailure, _ text: String) -> Result {
-        let isMistake = switch failure { case .unknown, .invalid, .notFound, .broken: true; case .notShared, .conflict, .tooOld, .refused, .notSaved, .notDeleted, .notAllowed: false }
+        let isMistake = switch failure { case .unknown, .invalid, .notFound, .broken: true; case .notShared, .closed, .conflict, .tooOld, .refused, .notSaved, .notDeleted, .notAllowed: false }
         return Result(reply: OutgoingReply(failure.reply, isError: true).block(for: call), shown: isMistake ? nil : .read(ReadActivity(refused: call, text)))
     }
 }
@@ -173,6 +173,7 @@ extension ReadActivity {
         case "search_exercises": "Übungen"
         case "get_journal": "Journal"
         case "show_chart": "Diagramm"
+        case "get_calendar": "Kalender"
         default: ActionCatalog.find(call.name)?.title ?? "Werte"
         }
     }
@@ -210,6 +211,7 @@ enum ReadLabels {
         "sugar_g": "Zucker", "tags": "Einträge", "target": "Ziel", "target_high": "Ziel bis", "target_low": "Ziel ab", "time": "Uhrzeit", "title": "Titel", "training": "Training", "unit": "Einheit", "units": "Einheiten",
         "usual": "üblich", "value": "Wert", "vitals": "Vitalwerte", "vo2max": "VO₂max", "wake_time": "aufgewacht", "walking": "Gehen", "warmup_sets": "Aufwärmsätze", "water_ml": "Wasser", "week": "Woche",
         "week_change_years": "Veränderung zur Vorwoche", "weekday": "Wochentag", "weeks": "Wochen", "weight_kg": "Gewicht", "workouts": "Trainings", "wrist_temp_c": "Handgelenktemperatur", "years": "Jahre", "zone_min": "Pulszonen 1 bis 5",
+        "all_day": "ganztägig", "end": "Ende", "end_date": "bis", "events": "Termine", "omitted": "weitere Termine",
     ]
 
     /// „score“ heißt je Bereich anders.

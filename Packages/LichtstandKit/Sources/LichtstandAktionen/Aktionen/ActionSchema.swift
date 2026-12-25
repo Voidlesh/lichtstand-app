@@ -12,6 +12,8 @@ public struct Reason: Equatable, Sendable {
 
 public enum ActionFailure: Error, Equatable, Sendable {
     case unknown, invalid(Reason), notShared, notFound(Reason), conflict(Reason), tooOld
+    /// Der Kalender ist für den Assistenten zu. Anders als `notShared` nennt der Satz, woran es liegt.
+    case closed(Reason)
     /// Die eigene Antwort passt nicht zu ihrer Form. Der Server ließe sie nicht durch, und das Gespräch hinge fest.
     case broken
     /// Kein Eintrag ging. `reply` hat die Form einer gewöhnlichen Antwort und nennt den Grund je Eintrag.
@@ -26,7 +28,7 @@ public enum ActionFailure: Error, Equatable, Sendable {
     private var reason: Reason {
         switch self {
         case .unknown: .both("Diese Aktion gibt es nicht.")
-        case .invalid(let reason), .notFound(let reason), .conflict(let reason): reason
+        case .invalid(let reason), .notFound(let reason), .conflict(let reason), .closed(let reason): reason
         case .notShared: .both("Dieser Bereich ist nicht freigegeben.")
         case .tooOld: .both("Das ist länger als \(ChangeRecord.undoDays) Tage her und lässt sich nicht mehr zurücknehmen.")
         case .broken: .both("Diese Werte lassen sich gerade nicht lesen.")
@@ -43,7 +45,7 @@ public enum ActionFailure: Error, Equatable, Sendable {
         switch self {
         case .unknown: "unknown"
         case .invalid: "invalid"
-        case .notShared: "not_shared"
+        case .notShared, .closed: "not_shared"
         case .notFound: "not_found"
         case .conflict, .refused: "conflict"
         case .tooOld: "too_old"

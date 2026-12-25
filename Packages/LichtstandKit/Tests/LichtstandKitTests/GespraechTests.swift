@@ -85,7 +85,7 @@ enum Script {
     @Test func beispielstroeme() throws {
         let expected: [String: Result<ServerAnswer.Stop, ServerProblem>] = [
             "strom-text.sse": .success(.finished), "strom-werkzeug.sse": .success(.tools), "strom-zwei-werkzeuge.sse": .success(.tools), "strom-eintragen.sse": .success(.tools),
-            "strom-diagramm.sse": .success(.tools), "strom-merken.sse": .success(.tools), "strom-vorschlagen.sse": .success(.tools),
+            "strom-diagramm.sse": .success(.tools), "strom-merken.sse": .success(.tools), "strom-vorschlagen.sse": .success(.tools), "strom-kalender.sse": .success(.tools),
             "strom-ablehnung.sse": .success(.refused), "strom-zu-lang.sse": .success(.cut), "strom-schema-verletzt.sse": .success(.schemaFailed),
             "strom-abgerissen.sse": .failure(ServerProblem(.interrupted)), "strom-ueberlastet.sse": .failure(ServerProblem(.overloaded)), "strom-zeitlimit.sse": .failure(ServerProblem(.timeout)),
         ]

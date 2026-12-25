@@ -503,6 +503,46 @@
       },
       "name" : "forget",
       "valid" : false
+    },
+    {
+      "input" : {
+        "from" : "2026-06-17",
+        "to" : "2026-06-23"
+      },
+      "name" : "get_calendar",
+      "valid" : true
+    },
+    {
+      "input" : {
+        "from" : "2026-06-10",
+        "to" : "2026-06-17"
+      },
+      "name" : "get_calendar",
+      "valid" : true
+    },
+    {
+      "input" : {
+        "from" : "2026-06-17"
+      },
+      "name" : "get_calendar",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "from" : "2026-06-17",
+        "to" : "morgen"
+      },
+      "name" : "get_calendar",
+      "valid" : false
+    },
+    {
+      "input" : {
+        "calendar" : "Arbeit",
+        "from" : "2026-06-17",
+        "to" : "2026-06-23"
+      },
+      "name" : "get_calendar",
+      "valid" : false
     }
   ]
 }

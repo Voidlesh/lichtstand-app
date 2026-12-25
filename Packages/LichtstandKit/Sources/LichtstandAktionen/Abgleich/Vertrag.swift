@@ -32,7 +32,8 @@ enum Contract {
     /// Grenzen, die ein Schema nicht ausdrücken kann, weil sie vom heutigen Tag oder vom ganzen Aufruf abhängen.
     private static var limits: JSONValue {
         ["oldest_days": .number(Double(ActionLimits.oldestDays)), "longest_period_days": .number(Double(ActionLimits.longestPeriod)), "undo_days": .number(Double(ChangeRecord.undoDays)),
-         "plan_start_days_ahead": .number(Double(PlanLimits.daysAhead)), "plan_units_per_call": .number(Double(PlanLimits.unitsPerCall)), "plan_characters": .number(Double(PlanLimits.characters))]
+         "plan_start_days_ahead": .number(Double(PlanLimits.daysAhead)), "plan_units_per_call": .number(Double(PlanLimits.unitsPerCall)), "plan_characters": .number(Double(PlanLimits.characters)),
+         "calendar_period_days": .number(Double(CalendarLimits.days)), "calendar_days_back": .number(Double(CalendarLimits.daysBack)), "calendar_days_ahead": .number(Double(CalendarLimits.daysAhead))]
     }
 
     /// Mitgelieferte Journal-Einträge. `readable_by` nennt die Kanäle, in deren Antworten die Kennung stehen darf, `value` die Form ihres Werts.

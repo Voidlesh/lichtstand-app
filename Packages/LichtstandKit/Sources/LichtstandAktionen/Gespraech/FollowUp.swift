@@ -36,6 +36,7 @@ public enum FollowUp {
         case "search_exercises": ["Welche Übung ist für heute gut?"]
         case "get_journal": ["Was verbessert meine Erholung?", "Was verbessert meinen Schlaf?"]
         case "show_chart": ["Wie war das diese Woche?", "Was beeinflusst die Werte?"]
+        case "get_calendar": ["Was steht diese Woche an?", "Was soll ich morgen trainieren?"]
         case "log_drink": ["Wie viel Wasser soll ich heute trinken?"]
         // Nach Journal, Rücknahme und Gedächtnis gibt es nichts, was naheliegt.
         default: []

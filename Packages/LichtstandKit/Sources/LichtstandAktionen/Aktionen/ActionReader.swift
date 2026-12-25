@@ -29,6 +29,7 @@ public enum ActionReader {
         case "search_exercises": return search(arguments, context)
         case "get_journal": return try journal(arguments, channel, context)
         case "show_chart": return try chart(arguments, context).reply
+        case "get_calendar": return try appointments(arguments, context)
         default: throw ActionFailure.unknown      // `get_changes` beantwortet der Server selbst
         }
     }
