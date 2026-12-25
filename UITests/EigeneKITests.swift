@@ -35,7 +35,7 @@ final class EigeneKITests: XCTestCase {
     /// Einrichten bis zur Zustimmung, mit zwei Bereichen.
     private func choose(_ user: Bediener, isLarge: Bool = false) {
         user.tap("Einrichten"); user.expect("Welche KI möchtest du verbinden?")
-        user.toggle("Schlafwert, Dauer", isLarge: isLarge); user.toggle("Erholungswert", isLarge: isLarge); user.settle()
+        user.toggle("Schlafwert, Dauer", isLarge: isLarge, turnsOn: true); user.toggle("Erholungswert", isLarge: isLarge, turnsOn: true); user.settle()
         XCTAssertTrue(isOn("Erholungswert", user), "Der Schalter ging nicht an")
         user.tap("Weiter"); user.expect("Bist du einverstanden?"); user.settle()
     }

@@ -70,8 +70,9 @@ struct Bediener {
     }
 
     /// Vereinzelt kommt ein Tipp nicht an, die Ursache ist offen. Genau ein zweiter ist erlaubt. `Scripts/tipps.sh` macht daraus eine Warnung am Lauf, ab dem dritten je Teil wird er rot.
-    func tap(_ target: XCUIElement, until hasArrived: () -> Bool) {
-        target.tap()
+    /// `place`: getippt wird dort statt in der Mitte.
+    func tap(_ target: XCUIElement, at place: XCUICoordinate? = nil, until hasArrived: () -> Bool) {
+        if let place { place.tap() } else { target.tap() }
         guard !hasArrived() else { return }
         Self.repeated += 1
         let name = target.identifier.isEmpty ? target.label : target.identifier
@@ -80,7 +81,7 @@ struct Bediener {
             picture.name = "nachgetippt-\(Self.repeated)"; picture.lifetime = .keepAlways
             step.add(picture)
         }
-        target.tap()
+        if let place { place.tap() } else { target.tap() }
     }
 
     /// Wartet, bis geladen ist und Balken und Bögen eingelaufen sind.
@@ -106,15 +107,16 @@ struct Bediener {
 
     /// Legt einen Schalter in einer Liste um. Getippt wird rechts auf den Schalter, die Beschriftung daneben reagiert nicht.
     /// `isLarge`: In sehr großer Schrift steht der Schalter unten rechts unter dem Text.
-    func toggle(_ text: String, isLarge: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
+    /// `turnsOn`: Der Schalter muss danach an sein, sonst gilt der Tipp als verloren. Nicht setzen, wo die App ihn von selbst zurückstellen darf.
+    func toggle(_ text: String, isLarge: Bool = false, turnsOn: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         let target = element(text, in: .switch)
         let isReady = target.waitForExistence(timeout: 8) && isFree(target)
         guard isReady || scroll(to: target) else { XCTFail("Schalter „\(text)“ fehlt", file: file, line: line); return }
         // Solange die Liste ausläuft, hält ein Tipp sie nur an.
         if isLarge || !isReady { settle() }
-        if isLarge { target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 1)).withOffset(CGVector(dx: 0, dy: -22)).tap() } else {
-            target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-        }
+        let place = isLarge ? target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 1)).withOffset(CGVector(dx: 0, dy: -22)) : target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))
+        guard turnsOn else { place.tap(); return }
+        tap(target, at: place) { XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: target)], timeout: 4) == .completed }
     }
 
     /// So lange darf iOS für seinen Rechte-Dialog brauchen. Auf einem frisch gestarteten Simulator waren 21 Sekunden schon zu wenig.
