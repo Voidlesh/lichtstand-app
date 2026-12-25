@@ -4,30 +4,28 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Eine KI verbinden: Code zeigen, warten, mit der Zahl von der Seite erlauben.
 struct VerbindenView: View {
     let engine: SyncEngine, flow: PairingFlow
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    @State private var service = Service.claude
-
-    private enum Service: CaseIterable {
-        case claude, chatgpt, other
-        var name: String { switch self { case .claude: "Claude"; case .chatgpt: "ChatGPT"; case .other: "Andere" } }
-    }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Binding var service: Dienst
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: Theme.Space.xl) {
                     switch flow.phase {
                     case .idle, .loading: Wartezeile(text: "Dein Code wird geholt").glassCard()
                     case .waiting(let code, let expires): waiting(code, expires)
                     // Ein Fall für beides: Sonst vergäße die Ansicht nach einer Störung die Auswahl.
-                    case .asking(let who), .approving(let who): ErlaubenView(engine: engine, flow: flow, who: who, isSending: flow.phase == .approving(who))
+                    case .asking(let who), .approving(let who): ErlaubenView(engine: engine, flow: flow, who: who, isSending: flow.phase == .approving(who), reader: reader)
                     case .connected(let who): connected(who)
-                    case .ended(let ending): stopped("Nicht verbunden", ending.text, "Neuer Code")
+                    case .ended(let ending): stopped("Nicht verbunden", ending.text, "Neuer Code", isOver: ending == .noNumber || ending == .server(.addressNotAllowed))
                     case .failed(let problem): stopped("Gerade kein Code", problem.copyText(), "Nochmal versuchen")
                     }
                 }
@@ -37,6 +35,7 @@ struct VerbindenView: View {
             .id(step)
             .scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize).umbruchwache()
             .pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
+            }
             .navigationTitle("KI verbinden").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { close() } } }
         }
@@ -83,16 +82,18 @@ struct VerbindenView: View {
             Text(code).font(.system(.largeTitle, design: .monospaced).weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.4)
                 .accessibilityLabel("Dein Code: \(spelled(code))")
             TimelineView(.periodic(from: .now, by: 1)) { time in Text(rest(expires, time.date)).font(.subheadline).monospacedDigit().foregroundStyle(Theme.textSoft) }
-            Button("Neuer Code") { Task { await flow.requestCode() } }.buttonStyle(TextButtonStyle()).foregroundStyle(Theme.accent)
-            Text("Nenne das niemandem. Lichtstand fragt nie danach.").font(.footnote).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            CodeKopieren(code: code, expires: expires)
+            Text(flow.codeNote).font(.footnote).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity).glassCard(padding: Theme.Space.l)
         if let problem = flow.problem { Hinweiszeile(text: problem.copyText()) }
-        Text("Lass diese Seite offen und starte die Verbindung erst jetzt in deiner KI.").font(.headline).foregroundStyle(Theme.text)
-            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-        PillPicker(Service.allCases, selection: $service, wraps: true) { $0.name }
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Text("Starte die Verbindung erst jetzt in deiner KI.").font(.headline).foregroundStyle(Theme.text)
+            Text("Du kannst in den Browser wechseln, der Code gilt weiter.").font(.subheadline).foregroundStyle(Theme.textSoft)
+        }
+        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+        PillPicker(Dienst.allCases, selection: $service, wraps: true) { $0.name }
         VStack(alignment: .leading, spacing: Theme.Space.l) {
-            if service == .chatgpt { Hinweiszeile(text: "Geht nur im Browser am Computer, je nach Tarif.", symbol: "desktopcomputer", color: Theme.accent) }
             ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                 VStack(alignment: .leading, spacing: Theme.Space.m) {
                     HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
@@ -103,17 +104,14 @@ struct VerbindenView: View {
                     if index == 1, let address = Abgleich.address { Adresse(text: address) }
                 }
             }
+            if let help = service.help { DienstHilfe(help: help) }
         }
         .glassCard(padding: Theme.Space.l)
+        Button("Neuer Code") { Task { await flow.requestCode() } }.buttonStyle(TextButtonStyle()).foregroundStyle(Theme.accent)
     }
 
     private var steps: [String] {
-        let last = ["Bestätige das Verbinden. Es öffnet sich eine Seite\(Abgleich.page.map { " auf \($0)" } ?? ""). Gib dort deinen Code ein.", "Die Seite zeigt eine Zahl. Tippe sie hier in Lichtstand ein."]
-        switch service {
-        case .claude: return ["Öffne claude.ai im Browser und dort die Seite „Connectors“.", "Füge mit „Add custom connector“ einen eigenen hinzu. Als Adresse gibst du ein:"] + last
-        case .chatgpt: return ["Öffne chatgpt.com im Browser und dort die Seite „Plugins“.", "Füge mit „Add custom MCP server“ einen eigenen Server hinzu. Als Adresse gibst du ein:"] + last
-        case .other: return ["Öffne in deiner KI die Einstellungen für MCP-Server.", "Füge einen Server hinzu, der die Anmeldung mit OAuth benutzt. Als Adresse gibst du ein:"] + last
-        }
+        service.steps + ["Bestätige das Verbinden. Es öffnet sich eine Seite auf \(flow.page ?? ""). Gib dort deinen Code ein.", "Die Seite zeigt eine Zahl. Tippe sie hier in Lichtstand ein."]
     }
 
     /// Zeichen für Zeichen, sonst liest VoiceOver ein Wort vor.
@@ -126,23 +124,43 @@ struct VerbindenView: View {
 
     // MARK: Ergebnis
 
-    private func stopped(_ title: String, _ text: String, _ action: String) -> some View {
-        VStack(spacing: Theme.Space.xl) {
-            Image(systemName: "xmark.circle.fill").font(.system(size: 44)).foregroundStyle(Theme.attention).accessibilityHidden(true)
-            PageTitle(title, subtitle: text, alignment: .center)
-            Button(action) { Task { await flow.requestCode() } }.buttonStyle(.main)
+    private func heading(_ symbol: String, _ color: Color, _ title: String, _ text: String?) -> some View {
+        VStack(spacing: Theme.Space.s) {
+            LightOrb(isMoving: true).frame(width: 84, height: 84).accessibilityHidden(true)
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) { Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true); Text(title) }
+                .font(.pageTitle).foregroundStyle(Theme.text).multilineTextAlignment(.center).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+            if let text { Text(text).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center) }
+        }
+        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
+    }
+
+    /// `isOver`: Ein neuer Code hilft wahrscheinlich nicht. Dann ist „Fertig“ der Hauptknopf.
+    @ViewBuilder private func stopped(_ title: String, _ text: String, _ action: String, isOver: Bool = false) -> some View {
+        heading("xmark.circle.fill", Theme.attention, title, text)
+        VStack(spacing: Theme.Space.m) {
+            if isOver {
+                Button("Fertig") { close() }.buttonStyle(.main)
+                Button(action) { Task { await flow.requestCode() } }.buttonStyle(TextButtonStyle()).foregroundStyle(Theme.text)
+            } else {
+                Button(action) { Task { await flow.requestCode() } }.buttonStyle(.main)
+            }
         }
     }
 
     /// Ältere Verbindungen desselben Dienstes. Sie gelten nach dem neuen Verbinden weiter.
     private func older(_ who: AIService) -> [AIConnection] {
-        let same = (engine.state.connections ?? []).filter { $0.who.kind == who.kind && $0.who.kind != .computer && !engine.state.leaving.contains($0.id) }
+        let same = (engine.state.connections ?? []).filter { $0.who.kind == who.kind && $0.who.kind != .computer && !engine.leaving.contains($0.id) }
         return Array(same.sorted { $0.created > $1.created }.dropFirst())
     }
 
     @ViewBuilder private func connected(_ who: AIService) -> some View {
-        Image(systemName: "checkmark.circle.fill").font(.system(size: 44)).foregroundStyle(Theme.good).accessibilityHidden(true)
-        PageTitle("\(who.title) ist verbunden", subtitle: "Frag dort zum Beispiel: „Wie habe ich diese Woche geschlafen?“ \(SyncText.schedule)", alignment: .center)
+        heading("checkmark.circle.fill", Theme.good, "\(who.title) ist verbunden", nil)
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            if let use = use(who) { paragraph("Bevor du fragst", use) }
+            paragraph("Frag zum Beispiel", "„Wie habe ich diese Woche geschlafen?“")
+            paragraph("Welche Werte sie sieht", SyncText.schedule)
+        }
+        .glassCard(padding: Theme.Space.l)
         let old = older(who)
         if !old.isEmpty {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
@@ -152,6 +170,37 @@ struct VerbindenView: View {
             .glassCard()
         }
         Button("Fertig") { close() }.buttonStyle(.main)
+    }
+
+    /// Verbunden heißt nicht, dass jede Unterhaltung Lichtstand schon benutzt.
+    private func use(_ who: AIService) -> String? {
+        switch who.kind {
+        case .claude: "Schalte Lichtstand in jeder Unterhaltung ein: Tippe auf „+“, dann auf „Connectoren“ (Connectors)."
+        case .chatgpt: "Nutzt ChatGPT Lichtstand in einer Unterhaltung nicht von selbst, wähle es dort aus."
+        case .computer: nil
+        }
+    }
+
+    private func paragraph(_ title: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.headline).foregroundStyle(Theme.text)
+            Text(text).font(.subheadline).foregroundStyle(Theme.text)
+        }
+        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+    }
+}
+
+/// Der Code für den Browser auf demselben iPhone. Er bleibt auf diesem Gerät und verschwindet mit seiner Gültigkeit aus der Zwischenablage.
+private struct CodeKopieren: View {
+    let code: String, expires: Date
+    @State private var isCopied = false
+
+    var body: some View {
+        Button {
+            UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: code]], options: [.localOnly: true, .expirationDate: expires]); isCopied = true
+        } label: { Label(isCopied ? "Kopiert" : "Code kopieren", systemImage: isCopied ? "checkmark" : "doc.on.doc") }
+            .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
+            .task(id: isCopied) { if isCopied { try? await Task.sleep(for: .seconds(2)); isCopied = false } }
     }
 }
 
@@ -165,7 +214,7 @@ private struct Adresse: View {
             Text(text).font(.system(.footnote, design: .monospaced)).foregroundStyle(Theme.text).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             Button { UIPasteboard.general.string = text; isCopied = true } label: { Label(isCopied ? "Kopiert" : "Adresse kopieren", systemImage: isCopied ? "checkmark" : "doc.on.doc") }
-                .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.accent)
+                .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
         }
         .padding(Theme.Space.m).background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.small, style: .continuous))
         .task(id: isCopied) { if isCopied { try? await Task.sleep(for: .seconds(2)); isCopied = false } }
@@ -175,22 +224,18 @@ private struct Adresse: View {
 /// Wer zugreifen möchte, was er lesen darf, und die Zahl von der Seite.
 private struct ErlaubenView: View {
     let engine: SyncEngine, flow: PairingFlow
-    let who: AIService, isSending: Bool
+    let who: AIService, isSending: Bool, reader: ScrollViewProxy
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private static let numberID = "zahl"
     @State private var denied: Set<ShareArea> = []
     @State private var typed = ""
     @FocusState private var isTyping: Bool
 
     private var areas: [ShareArea] { engine.state.shared.filter { !denied.contains($0) } }
-    private var number: Int? { typed.count == 2 ? Int(typed).flatMap { (10...99).contains($0) ? $0 : nil } : nil }
+    private var value: Int? { typed.count == 2 ? Int(typed).flatMap { (10...99).contains($0) ? $0 : nil } : nil }
 
     var body: some View {
         PageTitle(who.request, alignment: .center)
-        Hinweiszeile(text: "Erlaube es nur, wenn du es gerade selbst gestartet hast.")
-        VStack(alignment: .leading, spacing: 2) {
-            Text(who.kind == .computer ? who.host : "\(who.title) · \(who.host)").font(.headline).foregroundStyle(Theme.text)
-            if let name = who.calledItself { Text("nennt sich „\(name)“").font(.footnote).foregroundStyle(Theme.textSoft) }
-        }
-        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).glassCard()
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             Text("Darf lesen").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             ForEach(engine.state.shared, id: \.self) { area in
@@ -202,27 +247,41 @@ private struct ErlaubenView: View {
             if areas.isEmpty { Text("Schalte mindestens einen Bereich ein.").font(.footnote).foregroundStyle(Theme.attention) }
         }
         .disabled(isSending).glassCard()
+        number
+        if let problem = flow.problem { Hinweiszeile(text: "\(problem.copyText()) Es wurde noch nichts freigegeben.") }
         VStack(spacing: Theme.Space.m) {
-            Text("Welche Zahl steht auf der Seite?").font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+            Button { if let value { isTyping = false; Task { await flow.approve(number: value, areas: areas) } } } label: {
+                if isSending { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird erlaubt") } else { Text("Erlauben") }
+            }
+            .buttonStyle(.main).disabled(isSending || value == nil || areas.isEmpty)
+            Button("Ablehnen") { Task { await flow.refuse() } }.buttonStyle(GleicherKnopf()).disabled(isSending)
+            Button("Ich sehe keine Zahl") { Task { await flow.refuse(isStranger: true) } }.buttonStyle(TextButtonStyle()).foregroundStyle(Theme.text).disabled(isSending)
+        }
+    }
+
+    /// Wer es ist, die Warnung und das Feld gehören in eine Karte: Mit offener Tastatur ist auf einem kleinen iPhone nur sie zu sehen.
+    private var number: some View {
+        VStack(spacing: Theme.Space.s) {
+            Text(who.kind == .computer ? "Welche Zahl zeigt die Seite für dieses Programm?" : "Welche Zahl zeigt die Seite für \(who.title)?").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            VStack(spacing: 2) {
+                Text(who.kind == .computer ? "\(who.host), ein Computer, keine Webseite" : "\(who.title) · \(who.host)").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                if let name = who.calledItself { Text("nennt sich „\(name)“").font(.footnote).foregroundStyle(Theme.textSoft) }
+            }
+            Hinweiszeile(text: "Erlaube es nur, wenn du es gerade selbst gestartet hast.")
+            Text(flow.numberNote).font(.footnote).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
             TextField(leise: "00", text: $typed)
-                .font(.system(.largeTitle, design: .monospaced).weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
+                .font(.system(.largeTitle, design: .monospaced).weight(.semibold)).foregroundStyle(Theme.text)
                 .keyboardType(.numberPad).focused($isTyping).accessibilityLabel("Zahl von der Seite, zwei Ziffern")
                 .frame(minHeight: 56).background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.small, style: .continuous))
                 // Mit der zweiten Ziffer geht die Tastatur weg, sonst verdeckt sie „Erlauben“.
-                .onChange(of: typed) { if number != nil { isTyping = false } }
-            Text("Nur eintippen, wenn du die Seite selbst geöffnet hast.\(Abgleich.page.map { " Die Zahl muss auf \($0) stehen." } ?? "") Du hast einen Versuch.")
-                .font(.footnote).foregroundStyle(Theme.text).multilineTextAlignment(.center)
-            if typed.count > 1, number == nil { Text("Die Zahl hat genau zwei Ziffern.").font(.footnote).foregroundStyle(Theme.attention) }
+                .onChange(of: typed) { if value != nil { isTyping = false } }
+            if typed.count > 1, value == nil { Text("Die Zahl hat genau zwei Ziffern.").font(.footnote).foregroundStyle(Theme.attention) }
         }
-        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity).disabled(isSending).glassCard()
-        if let problem = flow.problem { Hinweiszeile(text: "\(problem.copyText()) Es wurde noch nichts freigegeben.") }
-        VStack(spacing: Theme.Space.m) {
-            Button { if let number { isTyping = false; Task { await flow.approve(number: number, areas: areas) } } } label: {
-                if isSending { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird erlaubt") } else { Text("Erlauben") }
-            }
-            .buttonStyle(.main).disabled(isSending || number == nil || areas.isEmpty)
-            Button("Ablehnen") { Task { await flow.refuse() } }.buttonStyle(GleicherKnopf()).disabled(isSending)
-            Button("Ich sehe keine Zahl") { Task { await flow.refuse(isStranger: true) } }.buttonStyle(TextButtonStyle()).foregroundStyle(Theme.text).disabled(isSending)
+        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity).disabled(isSending).glassCard().id(Self.numberID)
+        .task(id: isTyping) {
+            guard isTyping else { return }
+            try? await Task.sleep(for: .milliseconds(400))      // bis die Tastatur steht
+            if !Task.isCancelled { withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(Self.numberID, anchor: .bottom) } }
         }
     }
 }

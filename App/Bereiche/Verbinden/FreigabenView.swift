@@ -61,10 +61,11 @@ struct FreigabenView: View {
     }
 
     private func status(_ area: ShareArea) -> String? {
-        switch state[area]?.phase {
-        case .deleting: "Wird gelöscht"
+        if engine.deleting.contains(area) { return engine.problem?.code == .offline ? "Wird gelöscht, sobald Internet da ist. Bis dahin kann deine KI ihn noch lesen." : "Wird gelöscht" }
+        return switch state[area]?.phase {
         case .ended: "Freigabe beendet, bitte neu einschalten"
-        default: nil
+        case .on: state[area]?.problem.map { "Nicht übertragen. \($0.copyText())" }
+        case nil: nil
         }
     }
 }
@@ -72,12 +73,16 @@ struct FreigabenView: View {
 /// Bereiche wählen, zustimmen, anmelden. Vorher geht nichts hinaus.
 struct EigeneKIEinrichtung: View {
     private enum Step { case areas, consent, code }
-    let engine: SyncEngine, done: () -> Void
+    let engine: SyncEngine
+    @Binding var service: Dienst
+    let done: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var server = ServerZugang.shared
     @State private var step = Step.areas
     @State private var chosen: Set<ShareArea> = []
     @State private var isSending = false
+    @State private var isFinishing = false
+    @State private var problem: ServerProblem?
 
     var body: some View {
         NavigationStack {
@@ -85,11 +90,13 @@ struct EigeneKIEinrichtung: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        if step == .consent { Button("Zurück", systemImage: "chevron.left") { step = .areas } } else { Button("Schließen", systemImage: "xmark") { dismiss() } }
+                        if step == .consent { Button("Zurück", systemImage: "chevron.left") { step = .areas; engine.disagree() } } else { Button("Schließen", systemImage: "xmark") { dismiss() } }
                     }
                 }
         }
-        .interactiveDismissDisabled(isSending)
+        .interactiveDismissDisabled(isSending || isFinishing)
+        // Wer abbricht, hat nicht zugestimmt.
+        .onDisappear { engine.disagree() }
         .task { await server.refreshAccess() }
     }
 
@@ -97,6 +104,12 @@ struct EigeneKIEinrichtung: View {
 
     private var areas: some View {
         Form {
+            Section {
+                PillPicker(Dienst.allCases, selection: $service, wraps: true) { $0.name }.listRowInsets(EdgeInsets(top: Theme.Space.m, leading: Theme.Space.l, bottom: Theme.Space.s, trailing: Theme.Space.l))
+                Text(service.note).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                if let help = service.help { DienstHilfe(help: help) }
+            } header: { Text("Welche KI möchtest du verbinden?") }
+            .listRowBackground(Theme.card)
             Section {
                 ForEach(ShareArea.allCases, id: \.self) { area in
                     FreigabeZeile(area: area, isOn: Binding(get: { chosen.contains(area) }, set: { isOn in if isOn { chosen.insert(area) } else { chosen.remove(area) } }))
@@ -127,24 +140,27 @@ struct EigeneKIEinrichtung: View {
             VStack(spacing: Theme.Space.xl) {
                 PageTitle("Bist du einverstanden?", alignment: .center)
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    text("Die gewählten Werte der letzten 90\u{A0}Tage liegen verschlüsselt auf unserem Server in Frankfurt. Der Server kann sie lesen, sonst könnte er deiner KI nicht antworten.")
+                    text("Die gewählten Werte der letzten 90\u{A0}Tage kommen verschlüsselt auf unseren Server in Frankfurt. Der Server kann sie lesen, sonst könnte er deiner KI nicht antworten.")
                     text("Deine KI bekommt sie, sobald sie danach fragt; dabei können die Werte über Server in den USA laufen. Was sie damit macht, regelt dein Vertrag mit ihrem Anbieter.")
                     text("Verbinde nur eine KI, der du deine Werte anvertraust.").fontWeight(.semibold)
                 }
                 .glassCard(padding: Theme.Space.xl)
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    Text("Du gibst frei").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                    text(ShareArea.allCases.filter(chosen.contains).map(\.title).joined(separator: ", ")).font(.subheadline)
-                    text("Das änderst du jederzeit unter „Deine eigene KI“.", Theme.textSoft).font(.footnote)
-                }
+                Hinausliste(leaves: leaves, stays: Hinausliste.never + [Hinausliste.ownEntries], note: chosen.contains(.journal) ? "Anders als beim Assistenten gehören „Schmerzen“ und „Krank gefühlt“ hier zum Journal und gehen mit hinaus." : nil)
+                text("Das änderst du jederzeit unter „Deine eigene KI“.", Theme.textSoft).font(.footnote)
+                if let problem { Hinweiszeile(text: "Nicht eingerichtet. \(problem.copyText())") }
                 VStack(spacing: Theme.Space.m) {
-                    Button("Zustimmen") { engine.giveConsent(); if server.access == .ready { finish() } else { step = .code } }.buttonStyle(.main)
+                    Button("Zustimmen") { engine.agree(); if server.access == .ready { finish() } else { step = .code } }.buttonStyle(.main).disabled(isFinishing)
                     Button("Nicht jetzt") { dismiss() }.buttonStyle(GleicherKnopf())
                 }
             }
             .padding(Theme.Space.l)
         }
         .umbruchwache().pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
+    }
+
+    /// Je Bereich, was darin steht. Beim Journal gehört dazu mehr als beim Assistenten.
+    private var leaves: [String] {
+        ShareArea.allCases.filter(chosen.contains).map { "\($0.title): \($0.content)\($0 == .journal ? ", auch „Schmerzen“ und „Krank gefühlt“" : "")" }
     }
 
     private func text(_ text: String, _ color: Color = Theme.text) -> some View {
@@ -157,6 +173,7 @@ struct EigeneKIEinrichtung: View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: Theme.Space.xl) {
+                    LightOrb(isMoving: true).frame(width: 84, height: 84).padding(.top, Theme.Space.s).accessibilityHidden(true)
                     PageTitle(server.access == .expired ? "Anmeldung abgelaufen" : "Einladungscode", subtitle: EinladungsCode.note, alignment: .center)
                     EinladungsCode(reader: reader, isSending: $isSending, done: finish)
                 }
@@ -166,8 +183,26 @@ struct EigeneKIEinrichtung: View {
         .scrollDismissesKeyboard(.interactively).umbruchwache().pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
     }
 
+    /// Zustimmung und Auswahl gelten ab hier, für genau diese Anmeldung.
     private func finish() {
-        engine.share(ShareArea.allCases.filter(chosen.contains))
-        done(); dismiss()
+        guard !isFinishing else { return }
+        isFinishing = true; problem = nil
+        Task {
+            defer { isFinishing = false }
+            do { try await engine.setUp(ShareArea.allCases.filter(chosen.contains)); done(); dismiss() } catch {
+                problem = error as? ServerProblem ?? ServerProblem(.unavailable); step = .consent
+            }
+        }
+    }
+}
+
+/// Link zur Hilfeseite des Dienstes. Öffnet den Browser.
+struct DienstHilfe: View {
+    let help: (title: String, url: URL)
+    var body: some View {
+        Link(destination: help.url) {
+            Label { Text(help.title).underline() } icon: { Image(systemName: "arrow.up.right.square").accessibilityHidden(true) }
+                .foregroundStyle(Theme.text).frame(minHeight: 44).contentShape(.rect)
+        }
     }
 }

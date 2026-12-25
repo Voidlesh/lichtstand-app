@@ -46,19 +46,10 @@ struct ClaudeEinrichtung: View {
 
     // MARK: Zustimmung
 
-    private static let kept = [
-        "Name und Geburtsdatum", "Laborwerte und Zyklus", "Blutzucker und Blutdruck", "deine gestellten Weckzeiten", "„Krank gefühlt“ und „Schmerzen“ aus dem Journal", "eigene Journal-Einträge, die du nicht einzeln freigibst",
-    ]
-
     @ViewBuilder private var consent: some View {
         heading("Darf Claude mitlesen?", "Claude ist die KI von Anthropic. Damit Claude antworten kann, verlassen diese Angaben dein iPhone.")
-        VStack(alignment: .leading, spacing: Theme.Space.l) {
-            list("Das geht hinaus", SharedWithClaude.allCases.map(\.text), "arrow.up.right", Theme.accent)
-            Divider().overlay(Theme.line)
-            list("Das geht nie hinaus", Self.kept, "lock.fill", Theme.textSoft)
-            Text("Außer du schreibst es selbst in eine Frage oder es ist auf einem Foto.").font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .glassCard(padding: Theme.Space.xl)
+        Hinausliste(leaves: SharedWithClaude.allCases.map(\.text), stays: Hinausliste.never + ["„Krank gefühlt“ und „Schmerzen“ aus dem Journal", Hinausliste.ownEntries],
+                    note: "Außer du schreibst es selbst in eine Frage oder es ist auf einem Foto.")
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             Text("Der Weg führt verschlüsselt über unseren Server in Frankfurt zu Anthropic in den USA. Unser Server speichert keine Inhalte. Anthropic löscht sie in der Regel nach 30 Tagen, nur bei einem Verstoß gegen die Nutzungsregeln später.")
             Text("Claude ist eine KI und kann sich irren. Kein Ersatz für ärztlichen Rat.").foregroundStyle(Theme.text)
@@ -72,20 +63,6 @@ struct ClaudeEinrichtung: View {
             Button("Zustimmen") { server.setConsent(true); if server.isReady { finish() } }.buttonStyle(.main)
             Button("Nicht jetzt") { dismiss() }.buttonStyle(GleicherKnopf())
         }
-    }
-
-    private func list(_ title: String, _ items: [String], _ symbol: String, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Text(title).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            ForEach(items, id: \.self) { item in
-                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
-                    Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(color).frame(width: 18).accessibilityHidden(true)
-                    // Breite direkt am Text: Sonst misst er in voller Breite, wird in einer knapperen gezeichnet und verliert die letzte Zeile.
-                    Text(item).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Fertig
@@ -124,6 +101,10 @@ struct EinladungsCode: View {
                 .submitLabel(.go).onSubmit(send).focused($isTyping).accessibilityLabel("Einladungscode")
                 .onChange(of: code) { let tidy = InviteCode.tidied(code); if tidy != code { code = tidy }; problem = nil }
                 .frame(minHeight: 56).glassCard(padding: Theme.Space.s)
+            // Mit dem neuen Code ist die alte Kopie von hier nicht mehr zu erreichen. Das gehört vor den Knopf.
+            if ServerZugang.shared.access == .expired, let engine = Abgleich.shared.engine, engine.hasSomething {
+                Text(SyncText.expired(engine.state, now: Date())).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            }
             if let problem {
                 Label { Text(problem.text()).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
                     .font(.subheadline).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)

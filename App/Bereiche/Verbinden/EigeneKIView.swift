@@ -13,7 +13,7 @@ struct EigeneKIView: View {
     var body: some View {
         Group {
             if let engine = sync.engine, let flow = sync.pairing {
-                if model.isServerBlocked { paused } else { EigeneKIInhalt(engine: engine, flow: flow) }
+                if model.isServerBlocked, !engine.hasSomething { paused } else { EigeneKIInhalt(engine: engine, flow: flow, isDemo: model.isServerBlocked) }
             } else {
                 EmptyView()
             }
@@ -24,7 +24,7 @@ struct EigeneKIView: View {
 
     private var paused: some View {
         ScrollView {
-            EmptyNote(symbol: "pause.fill", title: "Im Demo-Modus ruht die Übertragung", text: "Beispieldaten gehen nie an den Server. Was dort schon liegt, bleibt unverändert. Schalte den Demo-Modus in den Einstellungen aus, dann geht es weiter.")
+            EmptyNote(symbol: "pause.fill", title: "Im Demo-Modus ruht die Übertragung", text: "Beispieldaten gehen nie an den Server. Schalte den Demo-Modus in den Einstellungen aus, dann richtest du hier deine KI ein.")
                 .padding(Theme.Space.l)
         }
         .umbruchwache().pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.2)
@@ -33,32 +33,34 @@ struct EigeneKIView: View {
 
 private struct EigeneKIInhalt: View {
     let engine: SyncEngine, flow: PairingFlow
+    /// Beispieldaten: Es wird nichts geladen und nichts übertragen. Trennen und Löschen gehen trotzdem.
+    let isDemo: Bool
     @State private var server = ServerZugang.shared
     @State private var showsSetup = false
     @State private var showsConnect = false
     @State private var connectsNext = false
-    @State private var showsCode = false
     @State private var asksToStop = false
-    @State private var isDeleted = false
+    @State private var message: String?
+    @State private var service = Dienst.claude
+    @ScaledMetric(relativeTo: .body) private var symbolWidth = 26.0
 
     private var state: SyncState { engine.state }
-    private var isSetUp: Bool { state.isStopping || (state.hasConsent && server.access != .none) }
+    private var isSetUp: Bool { engine.isStopping || (engine.hasSomething && server.access != .none) }
+    private var isExpired: Bool { server.access == .expired }
 
     var body: some View {
         Group { if isSetUp { overview } else { welcome } }
-            .task(id: "\(isSetUp) \(server.access == .ready)") {
-                guard isSetUp, server.access == .ready else { return }
+            .task(id: "\(isSetUp) \(server.access == .ready) \(isDemo)") {
+                guard isSetUp, server.access == .ready, !isDemo else { return }
                 await engine.loadConnections()
                 await engine.run()
             }
             // Dass die Anmeldung abgelaufen ist, zeigt sich oft erst an einer Antwort.
             .onChange(of: [engine.problem, engine.connectionProblem]) { Task { await server.refreshAccess() } }
-            .onChange(of: state.isStopping) { was, now in if was, !now { isDeleted = true } }
             .sheet(isPresented: $showsSetup, onDismiss: { if connectsNext { connectsNext = false; showsConnect = true } }) {
-                EigeneKIEinrichtung(engine: engine) { isDeleted = false; connectsNext = true }
+                EigeneKIEinrichtung(engine: engine, service: $service) { connectsNext = flow.canConnect }
             }
-            .sheet(isPresented: $showsConnect) { VerbindenView(engine: engine, flow: flow) }
-            .sheet(isPresented: $showsCode) { NeueAnmeldung() }
+            .sheet(isPresented: $showsConnect) { VerbindenView(engine: engine, flow: flow, service: $service) }
     }
 
     // MARK: Vorstellung
@@ -68,14 +70,18 @@ private struct EigeneKIInhalt: View {
             VStack(spacing: Theme.Space.xl) {
                 LightOrb(isMoving: true).frame(width: 84, height: 84).padding(.top, Theme.Space.s).accessibilityHidden(true)
                 PageTitle("Verbinde Claude oder ChatGPT mit deinen Werten", alignment: .center)
-                if isDeleted { Hinweiszeile(text: "Deine Kopie auf dem Server ist gelöscht, und alle Verbindungen sind getrennt.", symbol: "checkmark.circle.fill", color: Theme.good) }
+                if let left = engine.leftover {
+                    VStack(alignment: .leading, spacing: Theme.Space.m) { rest(left) }.glassCard()
+                } else if engine.hasConfirmedStop {
+                    Hinweiszeile(text: "Deine Kopie auf dem Server ist gelöscht, und alle Verbindungen sind getrennt.", symbol: "checkmark.circle.fill", color: Theme.good)
+                }
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
                     point("bubble.left.and.text.bubble.right.fill", "Frag deine eigene KI nach Schlaf, Erholung, Training und mehr.")
                     point("eye.fill", "Sie sieht nur die Bereiche, die du einschaltest. Am Anfang ist alles aus.")
-                    point("xmark.circle.fill", "Du trennst sie hier jederzeit und löschst dabei auch die Kopie deiner Werte.")
+                    point("xmark.circle.fill", "Du trennst sie hier jederzeit. Die Kopie deiner Werte löschst du mit einem eigenen Knopf.")
                 }
                 .glassCard(padding: Theme.Space.xl)
-                Button("Einrichten") { showsSetup = true }.buttonStyle(.main)
+                if flow.canConnect, !isDemo { Button("Einrichten") { showsSetup = true }.buttonStyle(.main) }
             }
             .padding(Theme.Space.l)
         }
@@ -84,44 +90,76 @@ private struct EigeneKIInhalt: View {
 
     private func point(_ symbol: String, _ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
-            Image(systemName: symbol).foregroundStyle(Theme.accent).frame(width: 26).accessibilityHidden(true)
+            Image(systemName: symbol).foregroundStyle(Theme.accent).frame(width: symbolWidth).accessibilityHidden(true)
             Text(text).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// Was auf dem Server liegen bleibt. Steht da, bis es jemand gelesen hat.
+    @ViewBuilder private func rest(_ left: Removals.Leftover) -> some View {
+        Hinweiszeile(text: SyncText.leftover(left))
+        Button("Verstanden") { engine.dismissLeftover() }.buttonStyle(TextButtonStyle(alignment: .leading)).foregroundStyle(Theme.text).font(.body.weight(.semibold))
     }
 
     // MARK: Übersicht
 
     private var overview: some View {
         Form {
-            if state.isStopping { stopping } else {
-                if server.access == .expired { expired } else { transfer }
+            if let left = engine.leftover { Section { rest(left) }.listRowBackground(Theme.card) }
+            if engine.isStopping { stopping } else {
+                if isDemo { demo } else if state.hasConsent { if isExpired { expired } else { transfer } } else { found }
                 // Ohne Anmeldung lässt sich nichts laden und nichts auf dem Server löschen.
-                if server.access != .expired || state.connections?.isEmpty == false { connections }
-                sharing
-                if server.access != .expired { stop }
+                if !engine.isUnchecked, !isExpired || state.connections?.isEmpty == false { connections }
+                if state.hasConsent, !isDemo { sharing }
+                if !isExpired, !engine.isUnchecked { stop }
             }
         }
         .lichtForm(Theme.sleep).umbruchwache()
     }
 
+    private var demo: some View {
+        Section { Hinweiszeile(text: "Im Demo-Modus ruht die Übertragung. Beispieldaten gehen nie an den Server.", symbol: "pause.fill", color: Theme.accent) } footer: {
+            Text("Was dort schon liegt, bleibt, und eine verbundene KI kann es lesen. Trennen und Löschen gehen auch jetzt.")
+        }
+        .listRowBackground(Theme.card)
+    }
+
+    /// Angemeldet, aber ohne Stand auf diesem iPhone, etwa nach dem Löschen und Neuladen der App.
+    @ViewBuilder private var found: some View {
+        Section {
+            if engine.isUnchecked {
+                if let problem = engine.connectionProblem {
+                    Hinweiszeile(text: "Lichtstand weiß noch nicht, ob von früher eine KI verbunden ist. \(problem.copyText())")
+                    Button("Erneut prüfen") { Task { await engine.loadConnections() } }.formularZeile()
+                } else {
+                    Wartezeile(text: "Wird geprüft, ob von früher eine KI verbunden ist")
+                }
+            } else {
+                Hinweiszeile(text: "Von früher ist noch eine KI verbunden. Sie kann deine alte Kopie auf dem Server lesen.")
+                if flow.canConnect { Button("Neu einrichten") { showsSetup = true }.formularZeile() }
+            }
+        } footer: { if !engine.isUnchecked { Text("Beim Einrichten wählst du neu aus, was deine KI sehen darf. Was du nicht auswählst, löscht Lichtstand aus der alten Kopie. \(SyncText.expiry)") } }
+        .listRowBackground(Theme.card)
+    }
+
     private var stopping: some View {
         Section {
             if let problem = engine.problem, !engine.isWorking {
-                Hinweiszeile(text: "Deine Kopie ist noch nicht gelöscht. \(problem.copyText())")
+                Hinweiszeile(text: problem.code == .offline ? "Deine Kopie ist noch nicht gelöscht. Lichtstand löscht sie, sobald Internet da ist." : "Deine Kopie ist noch nicht gelöscht. \(problem.copyText())")
                 Button("Nochmal versuchen") { Task { await engine.run() } }.formularZeile()
             } else {
                 Wartezeile(text: "Kopie wird gelöscht, alle Verbindungen werden getrennt")
             }
-        } footer: { Text("Übertragen wird schon nichts mehr. Klappt das Löschen nicht gleich, holt Lichtstand es beim nächsten Öffnen nach. \(SyncText.expiry)") }
+        } footer: { Text("Übertragen wird schon nichts mehr. Bis der Server das Löschen bestätigt, kann eine verbundene KI weiter lesen. Klappt es nicht gleich, holt Lichtstand es beim nächsten Öffnen nach. \(SyncText.expiry)") }
         .listRowBackground(Theme.card)
     }
 
     private var expired: some View {
         Section {
             Hinweiszeile(text: "Deine Anmeldung ist abgelaufen. Lichtstand überträgt nichts mehr.")
-            Button("Neuen Code eingeben") { showsCode = true }.formularZeile()
-        } footer: { Text("Mit einem neuen Code beginnst du neu und verbindest deine KI noch einmal. \(SyncText.expiry)") }
+            if flow.canConnect { Button("Neu einrichten") { showsSetup = true }.formularZeile() }
+        } footer: { Text("\(SyncText.expired(state, now: Date()))\n\nMit einem neuen Einladungscode beginnst du neu und verbindest deine KI noch einmal.") }
         .listRowBackground(Theme.card)
     }
 
@@ -135,9 +173,12 @@ private struct EigeneKIInhalt: View {
                     if let hint = fresh.hint { Text(hint).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
                 }
             }
-            if engine.isWorking { Wartezeile(text: state.deleting.isEmpty ? "Wird übertragen" : "Wird gelöscht") } else {
-                if let problem = engine.problem { Hinweiszeile(text: problem.copyText()) }
-                if !state.shared.isEmpty { Button("Jetzt übertragen") { Task { await engine.run() } }.formularZeile() } else if state.deleting.isEmpty {
+            if engine.isWorking { Wartezeile(text: engine.deleting.isEmpty ? "Wird übertragen" : "Wird gelöscht") } else {
+                if let problem = engine.problem {
+                    let isPaused = [.syncOff, .mcpOff].contains(problem.code), refused = state.shared.filter { state[$0]?.problem != nil }
+                    Hinweiszeile(text: isPaused ? "\(problem.copyText()) Trennen und Löschen gehen trotzdem." : refused.isEmpty ? problem.copyText() : "Nicht übertragen: \(refused.map(\.title).joined(separator: ", ")). \(problem.copyText())")
+                }
+                if !state.shared.isEmpty { Button("Jetzt übertragen") { Task { await engine.uploadNow() } }.formularZeile() } else if engine.deleting.isEmpty {
                     Text("Es ist kein Bereich freigegeben. Deine KI bekommt keine Werte.").foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -146,32 +187,37 @@ private struct EigeneKIInhalt: View {
     }
 
     @ViewBuilder private var connections: some View {
+        let twice = twice
         Section {
             if let list = state.connections {
                 ForEach(list) { connection in
-                    let isLeaving = state.leaving.contains(connection.id)
-                    NavigationLink { VerbindungView(engine: engine, id: connection.id) } label: { VerbindungZeile(connection: connection, isLeaving: isLeaving) }.disabled(isLeaving)
+                    let isLeaving = engine.leaving.contains(connection.id)
+                    let row = VerbindungZeile(connection: connection, isLeaving: isLeaving, isWaiting: engine.problem?.code == .offline, showsStart: connection.who.title == twice)
+                    // Ohne Ziel, solange getrennt wird. Ein gesperrter Link wäre zu blass.
+                    if isLeaving { row } else { NavigationLink { VerbindungView(engine: engine, id: connection.id, isDemo: isDemo) } label: { row } }
                 }
                 if list.isEmpty { Text("Noch keine KI verbunden").foregroundStyle(Theme.textSoft) }
-            } else if engine.connectionProblem == nil, server.access != .expired {
+            } else if isDemo {
+                Text("Welche KI verbunden ist, lädt Lichtstand erst ohne Demo-Modus.").foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+            } else if engine.connectionProblem == nil, !isExpired {
                 Wartezeile(text: "Verbindungen werden geladen")
             }
-            if let problem = engine.connectionProblem, server.access != .expired {
-                Hinweiszeile(text: state.connections == nil ? problem.copyText() : "Stand von vorhin. \(problem.copyText())")
-                Button("Erneut laden") { Task { await engine.loadConnections() } }.formularZeile()
-            }
-            if server.access != .expired {
-                Button { showsConnect = true } label: { Text("KI verbinden") }.disabled(state.shared.isEmpty).formularZeile()
+            if !isDemo, !isExpired {
+                if let problem = engine.connectionProblem {
+                    Hinweiszeile(text: state.connections == nil ? problem.copyText() : "Stand von vorhin. \(problem.copyText())")
+                    Button("Erneut laden") { Task { await engine.loadConnections() } }.formularZeile()
+                }
+                if flow.canConnect, state.hasConsent { Button { showsConnect = true } label: { Text("KI verbinden") }.disabled(state.shared.isEmpty).formularZeile() }
             }
         } header: { Text("Verbunden") } footer: {
-            if let service = twice { Text("\(service) ist mehrfach verbunden. Jede Verbindung gilt weiter, bis du sie trennst.") }
+            if let twice { Text("\(twice) ist mehrfach verbunden. Jede Verbindung gilt weiter, bis du sie trennst.") }
         }
         .listRowBackground(Theme.card)
     }
 
     /// Meldet sich eine KI neu an, bleibt ihre alte Verbindung bestehen.
     private var twice: String? {
-        let names = (state.connections ?? []).filter { !state.leaving.contains($0.id) && $0.who.kind != .computer }.map(\.who.title)
+        let names = (state.connections ?? []).filter { !engine.leaving.contains($0.id) && $0.who.kind != .computer }.map(\.who.title)
         return names.first { name in names.filter { $0 == name }.count > 1 }
     }
 
@@ -189,26 +235,38 @@ private struct EigeneKIInhalt: View {
     private var stop: some View {
         Section {
             Button(role: .destructive) { asksToStop = true } label: { FarbLabel("Übertragung beenden und Kopie löschen", "trash.fill", Theme.alert) }
-                .confirmationDialog("Übertragung beenden?", isPresented: $asksToStop, titleVisibility: .visible) { Button("Beenden und löschen", role: .destructive) { flow.reset(); engine.stopEverything() } } message: {
+                .confirmationDialog("Übertragung beenden?", isPresented: $asksToStop, titleVisibility: .visible) { Button("Beenden und löschen", role: .destructive, action: stopAll) } message: {
                     Text("Lichtstand löscht die Kopie deiner Werte auf dem Server und trennt jede verbundene KI. Was deine KI schon gelesen hat, kann Lichtstand nicht zurückholen.")
                 }
+            if let message { Hinweiszeile(text: message) }
         }
         .listRowBackground(Theme.card)
+    }
+
+    private func stopAll() {
+        flow.reset(); message = nil
+        Task { do { try await engine.stopEverything() } catch { message = "Es ist noch nichts gelöscht. \((error as? ServerProblem ?? ServerProblem(.notSaved)).copyText())" } }
     }
 }
 
 /// Eine verbundene KI in der Liste.
 struct VerbindungZeile: View {
     let connection: AIConnection, isLeaving: Bool
+    /// Ohne Netz: Das Trennen ist verlangt, aber noch nicht angekommen.
+    var isWaiting = false
+    /// Unterscheidet mehrere Verbindungen desselben Dienstes.
+    var showsStart = false
 
     var body: some View {
-        FarbLabel(connection.who.title, connection.who.symbol, isLeaving ? Theme.textFaint : Theme.sleep, detail: detail)
+        FarbLabel(connection.who.title, connection.who.symbol, isLeaving ? Theme.attention : Theme.sleep, detail: detail, detailColor: isLeaving ? Theme.attention : Theme.textSoft)
     }
     private var detail: String {
-        if isLeaving { return "Wird getrennt" }
-        if connection.areas.isEmpty { return "Darf nichts mehr lesen" }
-        return connection.lastUsed.map { "Zuletzt benutzt: \(SyncText.moment($0, now: Date()))" } ?? "Noch nicht benutzt"
+        if isLeaving { return isWaiting ? "Wird getrennt, sobald Internet da ist. Bis dahin kann sie noch lesen." : "Wird getrennt" }
+        let start = showsStart ? "Verbunden seit \(day(connection.created))\n" : ""
+        if connection.areas.isEmpty { return start + "Darf nichts mehr lesen" }
+        return start + (connection.lastUsed.map { "Zuletzt benutzt: \(SyncText.moment($0, now: Date()))" } ?? "Noch nicht benutzt")
     }
+    private func day(_ date: Date) -> String { SyncText.moment(date, now: Date()) }
 }
 
 extension AIService {
@@ -239,29 +297,5 @@ struct Wartezeile: View {
             Text(text).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
         .onAppear { turn += 1 }
-    }
-}
-
-/// Neuer Einladungscode nach einer abgelaufenen Anmeldung.
-private struct NeueAnmeldung: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var isSending = false
-
-    var body: some View {
-        NavigationStack {
-            ScrollViewReader { reader in
-                ScrollView {
-                    VStack(spacing: Theme.Space.xl) {
-                        PageTitle("Einladungscode", subtitle: EinladungsCode.note, alignment: .center)
-                        EinladungsCode(reader: reader, isSending: $isSending) { dismiss() }
-                    }
-                    .padding(Theme.Space.l)
-                }
-            }
-            .scrollDismissesKeyboard(.interactively).umbruchwache().pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
-        }
-        .interactiveDismissDisabled(isSending)
     }
 }

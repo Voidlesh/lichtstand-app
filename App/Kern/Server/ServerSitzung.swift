@@ -95,6 +95,8 @@ final class ServerZugang {
 
     func setConsent(_ isGiven: Bool) {
         hasConsent = isGiven
+        // Wer wieder zustimmt, will das Konto behalten, das nach „Nur hier löschen“ noch zu löschen war.
+        if isGiven { Abgleich.shared.engine?.keepAccount() }
         #if DEBUG
         if NachgestellterServer.isOn { return }      // Kein Test hinterlässt eine Zustimmung.
         #endif
@@ -103,10 +105,12 @@ final class ServerZugang {
 
     func signUp(_ code: InviteCode) async throws {
         guard let session else { throw ServerProblem(.unavailable) }
+        // Ein Code von vorhin gehört zum alten Konto.
+        Abgleich.shared.pairing?.reset()
         try await session.signUp(code)
         await refreshAccess()
-        // Nummern und Verbindungen gehörten zum alten Konto.
-        Abgleich.shared.engine?.startOver()
+        // Freigaben und Zustimmung gelten nur für das alte Konto. Geht es jetzt nicht, holt der nächste Abgleich es nach.
+        try? await Abgleich.shared.engine?.startOver()
         await loadAccount()
     }
 
@@ -127,9 +131,17 @@ final class ServerZugang {
     /// Mit abgelaufener Anmeldung lässt sich das Konto nicht löschen, nur hier vergessen. Die Frist steht im Nachtlauf des Servers.
     static let accountRemains = "Weil deine Anmeldung abgelaufen ist, besteht dein Zugang auf dem Server noch. Er wird dort gelöscht, wenn er 180 Tage nicht benutzt wurde."
 
+    /// Nach „Nur hier löschen“ hat der Abgleich das Konto nachträglich gelöscht.
+    func accountIsGone() async { account = nil; quota = nil; problem = nil; await refreshAccess() }
+
     /// Löscht das Konto. Ohne Netz bleibt die Verbindung bestehen. `false`: Nur dieses iPhone hat den Zugang vergessen.
     func deleteAccount() async throws -> Bool {
-        guard let session, access != .none else { Abgleich.shared.engine?.forget(); return true }
+        guard let session else { return true }
+        await refreshAccess()
+        let engine = Abgleich.shared.engine
+        // Gesperrter Schlüsselbund heißt nicht „kein Konto“.
+        guard access != .unreadable else { throw ServerProblem(.notSaved) }
+        guard access != .none else { await engine?.forget(isDeleted: false); return true }
         var isDeleted = false
         if access != .expired {
             do { try await session.deleteAccount(); isDeleted = true } catch {
@@ -139,10 +151,9 @@ final class ServerZugang {
             }
         }
         if !isDeleted { try await session.forget() }
-        account = nil; quota = nil; problem = nil
-        // Mit dem Konto sind auch die Kopie und alle Verbindungen gelöscht.
-        Abgleich.shared.engine?.forget(); Abgleich.shared.pairing?.reset()
-        await refreshAccess()
+        // Mit dem Konto sind auch die Kopie und alle Verbindungen gelöscht. Sonst bleibt ein Hinweis, was dort noch liegt.
+        await engine?.forget(isDeleted: isDeleted); Abgleich.shared.pairing?.reset()
+        await accountIsGone()
         return isDeleted
     }
 }

@@ -439,6 +439,24 @@ import Testing
         return world
     }
 
+    /// Auch was eine Änderung zurückmeldet, nennt sie nicht, weder im Ergebnis noch im Grund einer Ablehnung. Die Karte für den Nutzer schon.
+    @Test func geschuetzteNamenBeimAendernBleibenHier() throws {
+        var world = planWorld()
+        world.own.plans[0].name = "Zyklus Zwirbel"; world.own.plans[0].weeks[1][1].title = "Pille Zwirbel"
+        let plan = try #require(world.get("get_plans")["plans"]?.items?.first), unit = try #require(plan["weeks"]?.items?[1]["units"]?.items?.last)
+        #expect(plan["name"] == nil && unit["title"] == nil)
+        let edit: JSONValue = ["type": "update", "unit_id": unit["id"] ?? .null, "revision": unit["revision"] ?? .null, "minutes": 45]
+        for (edits, isFine) in [([edit], true), ([edit.with("revision", "00000000")], false), ([edit, ["type": "remove_week", "week": 9]], false)] {
+            let input: JSONValue = ["plan_id": plan["id"] ?? .null, "edits": .array(edits)]
+            for channel in ActionSpec.Channel.allCases where ActionCatalog.find("change_plan")?.channels.contains(channel) == true {
+                switch ActionEngine.plan("change_plan", input, channel: channel, in: world.edit()) {
+                case .success(let outcome): #expect(isFine && !outcome.reply.string.contains("Zwirbel"), "\(outcome.reply.string)")
+                case .failure(let failure): #expect(!isFine && !failure.reply.string.contains("Zwirbel"), "\(failure.reply.string)")
+                }
+            }
+        }
+    }
+
     /// Ein gestrichener Titel steckt auch nicht in der Kennung der Einheit. Alles Übrige ist bekannt, er ließe sich sonst erraten.
     @Test func gestricheneNamenStehenInKeinerKennung() throws {
         func revisions(_ title: String) throws -> (export: [String], unit: PlannedWorkout) {

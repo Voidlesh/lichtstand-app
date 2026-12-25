@@ -103,7 +103,7 @@ private let claimed: JSONValue = ["state": "claimed", "label": "Claude", "client
     let server = CopyServer()
     var world = World.shared, isDemo = false, canRead = true, waits: [Duration] = []
     /// Beide Ablagen als Datei, wie sie ein Neustart fände. `nil`: nicht da.
-    var saved: Data?, order: Data?, failsToSaveOrder = false, accountDeletions = 0
+    var saved: Data?, order: Data?, failsToSaveOrder = false, accountDeletions = 0, hasAssistant = false
     private(set) var engine: SyncEngine!
     private(set) var session: ServerSession!
     init(_ state: SyncState = SyncState(signIn: "konto", connections: [])) { start(state) }
@@ -117,7 +117,7 @@ private let claimed: JSONValue = ["state": "claimed", "label": "Claude", "client
     private func start(_ state: SyncState) {
         let clock = Clock()
         self.clock = clock
-        session = ServerSession(transport: server, store: server, isAllowed: { false }, mayCopy: { [weak self] call in await self?.engine.allows(call) ?? false })
+        session = ServerSession(transport: server, store: server, isAllowed: { [weak self] in await self?.hasAssistant ?? false }, mayCopy: { [weak self] call in await self?.engine.allows(call) ?? false })
         engine = SyncEngine(session: session, state: state, host: SyncHost(
             isBlocked: { [weak self] in self?.isDemo ?? true }, values: { [weak self] in self.flatMap { $0.canRead ? $0.world.read : nil } },
             save: { [weak self] in self?.saved = try? JSONEncoder().encode($0) }, readRemovals: { [weak self] in try self?.order.map { try JSONDecoder().decode(Removals.self, from: $0) } },
@@ -130,8 +130,8 @@ private let claimed: JSONValue = ["state": "claimed", "label": "Claude", "client
     private(set) var clock = Clock()
     private func note(_ time: Duration) { waits.append(time) }
     func share(_ areas: [ShareArea]) async { engine.agree(); try? await engine.setUp(areas); await engine.run() }
-    /// Neuer Einladungscode, wie in `ServerZugang`.
-    func signUp() async throws { try await session.signUp(InviteCode("ABCDEFGH23")!); try await engine.startOver(); await engine.run() }
+    /// Neuer Einladungscode für den Assistenten, wie in `ServerZugang`.
+    func signUp() async throws { hasAssistant = true; try await session.signUp(InviteCode("ABCDEFGH23")!); try await engine.startOver(); await engine.run() }
     func offline(_ kind: ServerCall.Kind, _ times: Int = 3) { server.refusals[kind] = Array(repeating: (0, ""), count: times) }
 }
 private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
@@ -319,7 +319,7 @@ private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
         for stops in [false, true] {
             let phone = Phone()
             await phone.share([.sleep, .load])
-            phone.server.expire(); try phone.restart()
+            phone.server.expire(); try phone.restart(); phone.clock.now += 7 * 3600
             if stops { phone.engine.stopSharing(.load) }
             await phone.engine.run()
             #expect(phone.engine.state.hasConsent && phone.engine.leftover == nil && phone.engine.problem?.code == .unauthorized)
