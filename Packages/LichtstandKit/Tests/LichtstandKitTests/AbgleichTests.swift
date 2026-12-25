@@ -470,7 +470,7 @@ private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
         let other = Phone(SyncState())
         other.offline(.connections); await other.engine.run()
         #expect(other.engine.isUnchecked)
-        try other.server.delete(); await other.engine.run()
+        try other.server.delete(); try other.restart(); await other.engine.run()
         #expect(other.engine.leftover?.isUnsure == true)
     }
 
@@ -696,7 +696,7 @@ private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
         let other = Phone(), second = await unclear(other)
         other.offline(.denyPairing)
         await second.refuse()
-        try other.server.delete(); await other.engine.run()
+        try other.server.delete(); try other.restart(); await other.engine.run()
         #expect(other.engine.leftover?.wasPromised == true && !second.isCertain(.withdrawn))
     }
 
