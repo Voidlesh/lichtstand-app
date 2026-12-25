@@ -413,7 +413,7 @@ extension ChangeRecord.State {
         case .undone: "ist schon zurückgenommen"
         case .failed: "wurde nicht ausgeführt"
         case .expired: "ist verfallen"
-        case .withdrawn: "wurde zurückgezogen"
+        case .withdrawn: "gilt nicht mehr"
         }
     }
 }

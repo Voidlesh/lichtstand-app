@@ -139,7 +139,7 @@ final class FremdeAenderungTests: XCTestCase {
     func testZurueckgezogen() {
         let user = open("kiZurueckgezogen")
         user.expect(Self.card, timeout: Self.arrival); user.tap(Self.card); user.expect("Vorschlag: Claude")
-        user.expect("Zurückgezogen, bevor du entschieden hast", timeout: Self.arrival); show("fremd-zurueckgezogen", user)
+        user.expect("Gilt nicht mehr", timeout: Self.arrival); show("fremd-zurueckgezogen", user)
     }
 
     func testGroessteSchrift() {

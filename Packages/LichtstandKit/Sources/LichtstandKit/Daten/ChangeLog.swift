@@ -43,7 +43,7 @@ public struct ChangeRecord: Codable, Sendable, Identifiable, Equatable {
         }
     }
     /// `waiting` wartet auf den Nutzer und läuft nie von selbst. `running`: zugestimmt, die Ausführung ist noch nicht gesichert.
-    /// `withdrawn`: Die eigene KI hat ihren Vorschlag zurückgezogen oder durch einen neuen ersetzt, bevor jemand entschieden hat.
+    /// `withdrawn`: Der Vorschlag der eigenen KI gilt nicht mehr, bevor jemand entschieden hat: zurückgezogen, ersetzt oder auf dem Server beendet.
     public enum State: String, Codable, Sendable { case waiting, running, applied, declined, undone, failed, expired, withdrawn }
     /// Was eine verbundene KI über ihre Änderung erfährt. Nur feste Kennungen, nie ein Inhalt.
     public struct Outside: Codable, Sendable, Equatable {

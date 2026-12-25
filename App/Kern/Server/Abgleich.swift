@@ -109,7 +109,8 @@ final class Abgleich {
     func clearance() async -> String? { await inbox?.clearance() }
     private func tell(_ arrivals: ChangeInbox.Arrivals) {
         guard model?.data.settings.notifyOwnAI == true else { return }
-        Task { await Reminders.tellOwnAI(arrivals) }
+        let waiting = waitingCount
+        Task { await Reminders.tellOwnAI(arrivals, waiting: waiting) }
     }
     /// Vorschläge vom Server, die auf den Nutzer warten.
     private var waitingCount: Int { model?.data.changes.filter { $0.state == .waiting && $0.outside != nil }.count ?? 0 }

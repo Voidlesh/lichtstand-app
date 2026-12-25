@@ -4,15 +4,15 @@ import LichtstandKit
 /// Eine Änderung, die eine verbundene KI beim Server abgegeben hat. Alles daran ist fremder Text, bis `Inbox` und `ActionEngine` es geprüft haben.
 public struct IncomingChange: Sendable, Equatable {
     let id: UUID, connection: UUID, actionID: String, arguments: JSONValue
-    /// Stand der Werte, die die KI zuletzt aus dem Bereich gelesen hat. `nil`: Sie hat nichts gelesen.
-    let base: Date?
+    /// `as_of` der Übertragung, die die KI zuletzt aus dem Bereich gelesen hat, Zeichen für Zeichen. `nil`: Sie hat nichts gelesen.
+    let base: String?
     let created: Date
 
     init?(_ value: JSONValue) {
         guard let id = value["id"]?.text.flatMap(UUID.init(uuidString:)), let connection = value["connection_id"]?.text.flatMap(UUID.init(uuidString:)),
               let action = value["action"]?.text, let created = value["created_at"]?.text.flatMap(Date.init(serverText:)) else { return nil }
         self.id = id; self.connection = connection; actionID = action; arguments = value["args"] ?? .null; self.created = created
-        base = value["base"]?.text.flatMap(Date.init(serverText:))
+        base = value["base"]?.text
     }
 }
 
@@ -21,8 +21,8 @@ public struct ConnectionRights: Sendable, Equatable {
     public let areas: Set<ShareArea>
     /// Der Nutzer hat „Planänderungen ohne Nachfrage“ eingeschaltet.
     public let skipsAsking: Bool
-    let seen: SeenObjects
-    init(areas: Set<ShareArea>, skipsAsking: Bool = false, seen: SeenObjects = SeenObjects()) { self.areas = areas; self.skipsAsking = skipsAsking; self.seen = seen }
+    let seen: SentCopies
+    init(areas: Set<ShareArea>, skipsAsking: Bool = false, seen: SentCopies = SentCopies()) { self.areas = areas; self.skipsAsking = skipsAsking; self.seen = seen }
     /// Für die Beispieldaten. Dort kommt nichts vom Server.
     public static let forDemo = ConnectionRights(areas: Set(ShareArea.changeable))
 }
@@ -145,27 +145,37 @@ public enum Inbox {
     /// `unknown`: Es würde etwas überschrieben, und niemand weiß, ob die KI den jetzigen Stand kannte.
     enum Freshness: Sendable, Equatable { case fresh, unknown, changed }
 
-    private static func freshness(_ outcome: ActionOutcome, of change: IncomingChange, _ seen: SeenObjects, _ log: [ChangeRecord], _ context: EditContext) -> Freshness {
+    private static func freshness(_ outcome: ActionOutcome, of change: IncomingChange, _ seen: SentCopies, _ log: [ChangeRecord], _ context: EditContext) -> Freshness {
         let source = ChangeRecord.Source.connection(id: change.connection, name: "")
-        /// Der jetzige Stand stammt von derselben KI, sie kennt ihn also.
-        func isOwn(_ matches: (Edit) -> Bool) -> Bool {
-            guard let last = log.filter({ $0.state == .applied && $0.edits.contains(where: matches) }).max(by: { $0.date < $1.date }), last.source.isSame(as: source) else { return false }
-            return last.edits.filter(matches).allSatisfy(context.data.isApplied)
+        func read(_ area: ShareArea) -> SentCopies.Copy? { change.base.flatMap { seen.copy(area, asOf: $0) } }
+        /// Wer an diesem Objekt zuletzt entschieden hat. `nil`: Daraus folgt nichts, dann zählt der Inhalt.
+        func verdict(_ area: ShareArea, _ matches: (Edit) -> Bool) -> Freshness? {
+            guard let last = log.filter({ $0.state == .applied && $0.edits.contains(where: matches) }).max(by: { $0.date < $1.date }) else { return nil }
+            // „Rückgängig“ trägt die Herkunft der KI, ist aber die Entscheidung des Nutzers. Danach sieht alles aus wie vorher, also hilft kein Vergleich.
+            if last.isByUser == true {
+                guard change.base != nil else { return .changed }
+                guard let copy = read(area) else { return .unknown }
+                return last.date > copy.taken ? .changed : nil
+            }
+            // Der jetzige Stand stammt von derselben KI, sie kennt ihn also.
+            return last.source.isSame(as: source) && last.edits.filter(matches).allSatisfy(context.data.isApplied) ? .fresh : nil
         }
         let states = outcome.edits.map { edit -> Freshness in
             switch edit {
-            case .journal(let day, let tag, let before?, let after):
-                if before.value == after?.value || isOwn({ if case .journal(let d, let t, _, _) = $0 { d == day && t == tag } else { false } }) { return .fresh }
-                guard let base = change.base else { return .unknown }
-                return before.updated > base ? .changed : .fresh
+            case .journal(let day, let tag, let before, let after):
+                if let before, before.value == after?.value { return .fresh }
+                if let decided = verdict(.journal, { if case .journal(let d, let t, _, _) = $0 { d == day && t == tag } else { false } }) { return decided }
+                guard let before else { return .fresh }
+                guard let copy = read(.journal) else { return .unknown }
+                return before.updated > copy.taken ? .changed : .fresh
             case .routine(let before?, _):
-                if isOwn({ if case .routine(_, let after?) = $0 { after.id == before.id } else { false } }) { return .fresh }
-                return seen.freshness(before.id, SeenObjects.mark(before), base: change.base)
+                if let decided = verdict(.training, { if case .routine(_, let after?) = $0 { after.id == before.id } else { false } }) { return decided }
+                return read(.training)?.freshness(before.id, SentCopies.mark(before)) ?? .unknown
             case .plan(let before?, _):
-                // Einheiten tragen ihre eigene `revision`, und dass ein anderer Plan pausiert, steht im Vorschlag.
-                guard changesWhole(change, before) else { return .fresh }
-                if isOwn({ if case .plan(_, let after?) = $0 { after.id == before.id } else { false } }) { return .fresh }
-                return seen.freshness(before.id, SeenObjects.mark(before), base: change.base)
+                let decided = verdict(.training, { if case .plan(_, let after?) = $0 { after.id == before.id } else { false } })
+                // Einheiten tragen ihre eigene `revision`, und dass ein anderer Plan pausiert, steht im Vorschlag. Nach einem „Rückgängig“ passt die alte wieder.
+                guard changesWhole(change, before) else { return decided ?? .fresh }
+                return decided ?? read(.training)?.freshness(before.id, SentCopies.mark(before)) ?? .unknown
             default: return .fresh
             }
         }
@@ -181,30 +191,45 @@ public enum Inbox {
     }
 }
 
-/// Welche Fassung jedes Plans und jeder Routine zuletzt auf dem Server lag und seit wann. Nur Kennzeichen für den Vergleich hier, sie gehen nie hinaus.
-struct SeenObjects: Codable, Sendable, Equatable {
-    struct Entry: Codable, Sendable, Equatable {
-        var mark: String, since: Date
-        /// Davor lag dort eine andere Fassung. Dann reicht derselbe Zeitpunkt nicht als Beweis, dass die KI diese kennt.
-        var isReplacement: Bool
-    }
-    private(set) var entries: [String: Entry] = [:]
+/// Die letzten Übertragungen, an denen sich ablesen lässt, was eine KI gelesen haben kann. Nur für den Vergleich hier.
+///
+/// `as_of` nennt den Zeitpunkt der Messwerte und bleibt gleich, wenn der Nutzer nur selbst etwas einträgt. Deshalb steht hier dazu, wann die
+/// eigenen Daten dieser Übertragung aufgenommen wurden. Zwei Übertragungen mit demselben Zeitpunkt unterscheidet ein Bruchteil einer Sekunde.
+struct SentCopies: Codable, Sendable, Equatable {
+    struct Copy: Codable, Sendable, Equatable {
+        let asOf: String, taken: Date
+        /// Kennzeichen der Pläne und Routinen darin.
+        let marks: [String: String]
+        /// Zeitpunkt der Messwerte und die wievielte Übertragung damit.
+        fileprivate let values: String, number: Int
+        fileprivate(set) var isConfirmed = false
 
-    /// Nach jeder gelungenen Übertragung von Training und Plänen. `asOf`: der Zeitpunkt, der dabei stand.
-    mutating func note(_ marks: [UUID: String], asOf: Date) {
-        var next: [String: Entry] = [:]
-        for (id, mark) in marks {
-            let key = id.uuidString, old = entries[key]
-            if let old, old.mark == mark { next[key] = old } else { next[key] = Entry(mark: mark, since: asOf, isReplacement: old != nil) }
-        }
-        entries = next
+        func freshness(_ id: UUID, _ mark: String) -> Inbox.Freshness { marks[id.uuidString].map { $0 == mark ? .fresh : .changed } ?? .unknown }
     }
+    /// Nur hier hängt eine Entscheidung am gelesenen Stand.
+    static let areas: Set<ShareArea> = [.training, .journal]
+    static let limit = 30
+    private(set) var copies: [String: [Copy]] = [:]
 
-    func freshness(_ id: UUID, _ mark: String, base: Date?) -> Inbox.Freshness {
-        guard let entry = entries[id.uuidString], let base else { return .unknown }
-        // Der Server nennt den Zeitpunkt ohne Bruchteile, hier kann er welche haben.
-        let read = base.timeIntervalSince1970.rounded(.down), since = entry.since.timeIntervalSince1970.rounded(.down)
-        return entry.mark == mark && (entry.isReplacement ? read > since : read >= since) ? .fresh : .changed
+    func copy(_ area: ShareArea, asOf: String) -> Copy? { copies[area.rawValue]?.last { $0.asOf == asOf } }
+    /// Was gerade auf dem Server liegt.
+    func current(_ area: ShareArea) -> Copy? { copies[area.rawValue]?.last(where: \.isConfirmed) }
+
+    /// Vor dem Senden, denn auch ohne Antwort kann es angekommen sein. Liefert den Zeitpunkt, der hinausgeht.
+    mutating func add(_ area: ShareArea, values: String, taken: Date, marks: [UUID: String] = [:]) -> String {
+        var list = copies[area.rawValue] ?? []
+        let number = (list.filter { $0.values == values }.map(\.number).max() ?? -1) + 1
+        var asOf = values
+        // „2026-06-17T16:00:00+02:00“: Der Bruchteil steht hinter den Sekunden.
+        if number > 0 { asOf.insert(contentsOf: String(format: ".%06d", number), at: asOf.index(asOf.startIndex, offsetBy: min(19, asOf.count))) }
+        list.append(Copy(asOf: asOf, taken: taken, marks: Dictionary(uniqueKeysWithValues: marks.map { ($0.key.uuidString, $0.value) }), values: values, number: number))
+        // Was auf dem Server liegt, bleibt bekannt, auch wenn danach vieles nicht ankam.
+        while list.count > Self.limit, let oldest = list.indices.first(where: { $0 != list.lastIndex(where: \.isConfirmed) }) { list.remove(at: oldest) }
+        copies[area.rawValue] = list
+        return asOf
+    }
+    mutating func confirm(_ area: ShareArea, asOf: String) {
+        if let i = copies[area.rawValue]?.lastIndex(where: { $0.asOf == asOf }) { copies[area.rawValue]?[i].isConfirmed = true }
     }
 
     static func marks(plans: [TrainingPlan], routines: [Routine]) -> [UUID: String] {

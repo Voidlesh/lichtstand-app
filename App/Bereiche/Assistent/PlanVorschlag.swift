@@ -183,6 +183,11 @@ struct Vorschlagsinhalt: View {
             case .plan(nil, let plan?): Planinhalt(plan: plan)
             case .plan(let before?, let after?) where before.status == .active && after.status == .paused && edits.count > 1:
                 Text(verbatim: "„\(before.name)“ pausiert dann.").font(.subheadline).foregroundStyle(Theme.textSoft)
+            // Beim Starten und Fortsetzen verschiebt sich der Plan auf diese Woche.
+            case .plan(let before?, let after?) where after.status == .active && before.status == .paused:
+                note("Geht dann diese Woche mit Woche\u{A0}\(max(0, model.day.days(since: after.start)) / 7 + 1) weiter.")
+            case .plan(let before?, let after?) where after.status == .active && before.status == .draft && before.start != after.start:
+                note("Beginnt dann diese Woche, nicht am \(TrainingText.shortDay(before.start)).")
             case .routine(_, let routine?): Routineninhalt(routine: routine)
             case .drink(let value, isAdded: true): when(DayKey(value.date), value.date)
             case .workout(nil, let workout?): when(DayKey(workout.start), workout.start)
@@ -200,6 +205,7 @@ struct Vorschlagsinhalt: View {
         }
     }
 
+    private func note(_ text: String) -> some View { Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
     private func when(_ day: DayKey, _ time: Date?) -> some View {
         Label("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))\(time.map { ", \(Format.time($0))\u{A0}Uhr" } ?? "")", systemImage: "calendar").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
     }

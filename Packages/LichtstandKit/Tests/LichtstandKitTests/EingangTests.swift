@@ -35,6 +35,11 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         ChangeRecord(id: id, date: at(lastDay, 12), source: .connection(id: connection, name: "Claude"), actionID: action, summary: "x", edits: edits, state: state)
     }
 
+    /// Übertragungen, die eine KI gelesen haben kann, je mit dem Zeitpunkt ihrer eigenen Daten.
+    private func seen(_ area: ShareArea, _ copies: [(Date, [UUID: String])]) -> SentCopies {
+        copies.reduce(into: SentCopies()) { seen, copy in _ = seen.add(area, values: stamp(copy.0).text ?? "", taken: copy.0, marks: copy.1) }
+    }
+
     @Test func aendernGehtNurInDreiBereichen() { #expect(Set(ShareArea.changeable) == [.training, .nutrition, .journal]) }
 
     /// Jede Zeile der Tabelle, in ihrer Reihenfolge.
@@ -84,11 +89,12 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         func decision(updated: Date, base: Date?, value: Double = 2) -> Inbox.Decision {
             var world = planWorld()
             world.own.journal = [JournalEntry(day: lastDay, tagID: "mood", value: value, updated: updated)]
-            return decide(incoming("set_journal_entry", entry, base: base), all, world)
+            return decide(incoming("set_journal_entry", entry, base: base), ConnectionRights(areas: [.journal], seen: seen(.journal, [(at(lastDay, 14), [:])])), world)
         }
         #expect(decide(incoming("set_journal_entry", entry), all) == .execute, "Leer überschreibt nichts")
         #expect(decision(updated: at(lastDay, 12), base: at(lastDay, 14)) == .execute)
         #expect(decision(updated: at(lastDay, 16), base: at(lastDay, 14)) == .ask(isConflict: true))
+        #expect(decision(updated: at(lastDay, 16), base: at(lastDay, 13)) == .ask(isConflict: false), "Diesen Stand hat es hier nie gegeben")
         #expect(decision(updated: at(lastDay, 12), base: nil) == .ask(isConflict: false), "Ohne Lesen weiß niemand, ob die KI den Eintrag kannte")
         #expect(decision(updated: at(lastDay, 16), base: at(lastDay, 14), value: 4) == .execute, "Derselbe Wert ist kein Konflikt")
     }
@@ -96,22 +102,35 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
     /// Pläne anhalten und Routinen ersetzen tragen keine `revision`. Es zählt, welche Fassung die KI gelesen haben kann.
     @Test func ganzePlaeneUndRoutinenNachGelesenemStand() {
         let world = planWorld(), read = at(lastDay, 14)
-        func decision(_ seen: SeenObjects, base: Date?, _ now: World) -> Inbox.Decision {
+        func decision(_ seen: SentCopies, base: Date?, _ now: World) -> Inbox.Decision {
             decide(incoming("set_plan_status", pausing(now), base: base), ConnectionRights(areas: [.training], skipsAsking: true, seen: seen), now)
         }
-        var seen = SeenObjects()
-        #expect(decision(seen, base: read, world) == .ask(isConflict: false), "Nie übertragen")
-        seen.note(SeenObjects.marks(plans: world.own.plans, routines: []), asOf: read)
-        #expect(decision(seen, base: read, world) == .execute && decision(seen, base: nil, world) == .ask(isConflict: false))
+        func marks(_ world: World) -> [UUID: String] { SentCopies.marks(plans: world.own.plans, routines: []) }
+        #expect(decision(SentCopies(), base: read, world) == .ask(isConflict: false), "Nie übertragen")
+        let first = seen(.training, [(read, marks(world))])
+        #expect(decision(first, base: read, world) == .execute && decision(first, base: nil, world) == .ask(isConflict: false))
         var changed = world
         changed.own.plans[0].goal = "Mein Ziel"
-        #expect(decision(seen, base: read, changed) == .ask(isConflict: true))
-        seen.note(SeenObjects.marks(plans: changed.own.plans, routines: []), asOf: read.addingTimeInterval(600))
-        #expect(decision(seen, base: read, changed) == .ask(isConflict: true), "Die KI hat noch die alte Fassung gelesen")
-        #expect(decision(seen, base: read.addingTimeInterval(900), changed) == .execute)
+        #expect(decision(first, base: read, changed) == .ask(isConflict: true))
+        let both = seen(.training, [(read, marks(world)), (read.addingTimeInterval(600), marks(changed))])
+        #expect(decision(both, base: read, changed) == .ask(isConflict: true), "Die KI hat noch die alte Fassung gelesen")
+        #expect(decision(both, base: read.addingTimeInterval(900), changed) == .ask(isConflict: false), "Unbekannter Stand")
+        #expect(decision(both, base: read.addingTimeInterval(600), changed) == .execute)
         // Abhaken ist keine Änderung am Plan.
         changed.own.plans[0].markDone([changed.own.plans[0].weeks[1][0].id])
-        #expect(decision(seen, base: read.addingTimeInterval(900), changed) == .execute)
+        #expect(decision(both, base: read.addingTimeInterval(600), changed) == .execute)
+    }
+
+    /// Eigene Einträge ändern den Zeitpunkt der Messwerte nicht. Trotzdem ist jede Übertragung zu erkennen, und die auf dem Server geht nie verloren.
+    @Test func jedeUebertragungIstZuErkennen() {
+        var seen = SentCopies()
+        let values = "2026-06-17T16:00:00+02:00", first = seen.add(.journal, values: values, taken: at(lastDay, 16)), second = seen.add(.journal, values: values, taken: at(lastDay, 17))
+        #expect(first == values && second == "2026-06-17T16:00:00.000001+02:00" && Date(serverText: second) != nil)
+        #expect(seen.copy(.journal, asOf: first)?.taken == at(lastDay, 16) && seen.copy(.journal, asOf: second)?.taken == at(lastDay, 17) && seen.copy(.training, asOf: first) == nil)
+        seen.confirm(.journal, asOf: second)
+        for _ in 0..<50 { _ = seen.add(.journal, values: values, taken: at(lastDay, 18)) }
+        #expect(seen.current(.journal)?.asOf == second && seen.copy(.journal, asOf: first) == nil && seen.copies["journal"]?.count == SentCopies.limit)
+        #expect(Set(seen.copies["journal"]?.map(\.asOf) ?? []).count == SentCopies.limit)
     }
 
     @Test func ruecknahmeJeNachStand() {

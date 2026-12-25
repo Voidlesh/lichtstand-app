@@ -7,6 +7,8 @@ public protocol ActionHost: AnyObject {
     var clock: Date { get }
     /// `false`, solange beim Start nicht alle Dateien lesbar waren.
     var isFullyLoaded: Bool { get }
+    /// Beispieldaten, oder die eigenen sind noch nicht da. Dann wird nichts ausgeführt, was vom Server kommt.
+    var isServerBlocked: Bool { get }
     var changes: [ChangeRecord] { get }
     /// Der ungefilterte Stand. Er dient nur zum Ausführen und für den Knopf des Nutzers, nie für eine Antwort nach außen.
     var editable: EditableData { get }
@@ -106,7 +108,7 @@ public final class ActionRunner {
         defer { if isOutside { host.outsideChanged() } }
         return await inOrder { [self] in
             guard var record = change(id), record.state == .waiting else {
-                let text = change(id)?.state == .withdrawn ? "Die KI hat das inzwischen zurückgezogen. Es ist nichts geändert." : change(id)?.outside?.reason == ChangeReport.Reason.notAllowed.rawValue ? ActionFailure.notAllowed.userText : "Diese Änderung wartet nicht mehr."
+                let text = change(id)?.state == .withdrawn ? "Der Vorschlag gilt nicht mehr. Es ist nichts geändert." : change(id)?.outside?.reason == ChangeReport.Reason.notAllowed.rawValue ? ActionFailure.notAllowed.userText : "Diese Änderung wartet nicht mehr."
                 return .failed(text, .notFound(.both(text)))
             }
             if asDraft, record.actionID == "create_plan", var fields = record.arguments?.fields { fields["active"] = false; record.arguments = .object(fields) }
@@ -183,17 +185,21 @@ public final class ActionRunner {
     /// Entscheidet und führt aus, beides mit dem Stand und den Rechten von jetzt. `name`: der Dienst, nie ein Name, den sich die KI selbst gab.
     func receive(_ incoming: IncomingChange, name: String) async -> Received {
         await inOrder { [self] in
-            guard host.isFullyLoaded else { return .later }
+            // Erst hier, denn davor kann es auf eine andere Aktion gewartet haben. Mit Beispieldaten bliebe die Änderung sonst dort hängen.
+            guard host.isFullyLoaded, !host.isServerBlocked else { return .later }
             let source = ChangeRecord.Source.connection(id: incoming.connection, name: name), target = Inbox.target(of: incoming, in: host.changes)
             var decision = decide(incoming, source)
             if decision == .execute {
                 var record = ChangeRecord(id: incoming.id, date: host.clock, source: source, actionID: incoming.actionID, summary: "", state: .running,
                                           arguments: Inbox.arguments(of: incoming, host.editContext(for: incoming.id, from: source)), target: target?.id)
                 record.outside = .init()
-                switch await execute(record, isConfirmed: false, mayRun: { self.decide(incoming, source, isRunning: true) == .execute }) {
+                let answer = await execute(record, isConfirmed: false, mayRun: { self.decide(incoming, source, isRunning: true) == .execute })
+                guard !host.isServerBlocked else { return .later }
+                switch answer {
                 case .done(let done): return .logged(done)
-                // Eine Rücknahme scheitert auch, wenn Apple Health nicht löschen lässt. Das ändert sich nicht von selbst.
-                case .failed(_, .notSaved): return target == nil ? .later : .closed(ChangeReport(.rejected, .internal))
+                case .failed(_, .notSaved): return .later
+                // Lässt Apple Health nicht löschen, ändert sich das nicht von selbst.
+                case .failed(_, .notDeleted): return .closed(ChangeReport(.rejected, .internal))
                 case .failed(_, .notAllowed): return .closed(ChangeReport(.rejected, .notAllowed))
                 case .failed, .waiting, .changedSince:
                     decision = decide(incoming, source)
@@ -229,14 +235,17 @@ public final class ActionRunner {
                                   arguments: Inbox.arguments(of: incoming, context), target: target?.id)
         record.outside = .init(reason: isConflict ? ChangeReport.Reason.conflict.rawValue : nil)
         record.summary = proposal(for: record)
-        // Bei einer Planänderung steht es an der Zeile, um die es geht.
-        if isConflict, record.actionID != "change_plan" { record.note = "Das hat sich inzwischen geändert. Beim Übernehmen geht die jetzige Fassung verloren." }
+        // Bei einer Planänderung steht es an der Zeile, um die es geht. Nach einem „Rückgängig“ hat keine einen Konflikt.
+        if isConflict, review(record)?.changes.contains(where: { $0.issue?.isConflict == true }) != true {
+            record.note = "Das hat sich inzwischen geändert. Beim Übernehmen gilt dieser Vorschlag statt der jetzigen Fassung."
+        }
         // Fragt dieselbe KI dasselbe noch einmal, gibt es trotzdem nur eine Karte.
         for old in host.changes where old.state == .waiting && old.outside != nil && old.source.isSame(as: source) && old.actionID == record.actionID && old.arguments == record.arguments {
             close(old.id, as: .withdrawn)
         }
         put(record)
         do { try await host.saveNow() } catch { discard(record.id, restoring: nil); return .later }
+        guard change(record.id) != nil else { return .later }
         return .logged(record)
     }
 
@@ -327,6 +336,7 @@ public final class ActionRunner {
             put(record)
             do { try await host.saveNow() } catch { discard(record.id, restoring: earlier); return .failed(Self.unsaved(error), .notSaved) }
             guard change(record.id) != nil else { return .failed(Self.replaced, .notSaved) }
+            guard mayRun == nil || !host.isServerBlocked else { discard(record.id, restoring: earlier); return .failed(Self.replaced, .notSaved) }
             // Direkt davor, denn während des Sicherns kann der Nutzer die Verbindung getrennt haben.
             guard isPermitted(record) else { discard(record.id, restoring: earlier); return .failed(ActionFailure.notAllowed.userText, .notAllowed) }
             // Auch `applied`: Hat der Nutzer das Objekt schon selbst entfernt, bleibt nur, den Verlauf abzuschließen.
@@ -345,7 +355,7 @@ public final class ActionRunner {
             let text = "Das ließ sich in Apple Health nicht löschen. \(error.localizedDescription)"
             discard(record.id, restoring: earlier)
             host.updateChanges { list in if let i = list.firstIndex(where: { $0.id == record.target }) { list[i].note = text } }
-            return .failed(text, .notSaved)
+            return .failed(text, .notDeleted)
         }
         guard change(record.id) != nil else { return .failed(Self.replaced, .notSaved) }
         let local = record.edits.filter { if case .drink = $0 { false } else { true } }
@@ -362,8 +372,8 @@ public final class ActionRunner {
         }
         guard change(record.id) != nil else { return .failed(Self.replaced, .notSaved) }
         let now = host.clock
-        // „Geändert von …“ nennt, wann es geschah. Gefragt hat die KI vielleicht Tage vorher.
-        if record.outside != nil { record.date = now }
+        // „Geändert von …“ nennt, wann es geschah. Gefragt hat die KI vielleicht Tage vorher. Bei „Rückgängig“ zeigt der Zeitpunkt, welche Übertragung es schon enthält.
+        if record.outside != nil || record.isByUser == true { record.date = now }
         // Die Daten sind geändert, und auf der Platte steht, was zu tun war. Ab hier stimmt die Bestätigung, auch nach einem Abbruch.
         // Im selben Schritt gemeldet: Wer sie sieht und gleich fragt, bekommt den neuen Stand.
         host.updateChanges { list in list.finish(record); list.tidy(now: now) }

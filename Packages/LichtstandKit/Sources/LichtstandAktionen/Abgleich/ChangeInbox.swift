@@ -65,6 +65,7 @@ public final class ChangeInbox {
                 try await engine.refreshConnections()
                 await runner.closeForbidden()
                 do { try await take() } catch let found as ServerProblem where [.mcpOff, .syncOff, .blocked, .noConsent].contains(found.code) {}
+                guard !engine.isBlocked else { return "Gerade zeigt Lichtstand andere Daten." }
                 return nil
             } catch let found as ServerProblem {
                 return "Noch nicht übernommen. Vorher fragt Lichtstand den Server, ob der Vorschlag noch gilt. \(found.copyText())"
@@ -127,6 +128,8 @@ public final class ChangeInbox {
     }
 
     private func send(_ result: ChangeReport, for id: UUID) async throws {
+        // Inzwischen Beispieldaten: Was dort steht, sagt nichts über die eigenen.
+        guard !engine.isBlocked else { throw ServerProblem(.noConsent) }
         do {
             try await engine.session.perform(.reportChange(id, result))
             await runner.noteReported(result, for: id, isGone: false)

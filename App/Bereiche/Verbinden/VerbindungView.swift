@@ -73,7 +73,7 @@ struct VerbindungView: View {
         Task {
             defer { isSaving = false }
             // Was sie nicht mehr lesen darf, ändert sie auch nicht mehr.
-            do { try await engine.change(connection, to: areas, writing: connection.mayChange.filter(areas.contains)) } catch { message = "Nicht geändert. \((error as? ServerProblem ?? ServerProblem(.unavailable)).copyText())" }
+            message = await engine.set(connection, to: areas, writing: connection.mayChange.filter(areas.contains))
         }
     }
 
@@ -104,10 +104,9 @@ struct VerbindungView: View {
         isSaving = true; isSavingRight = true; rightMessage = nil; message = nil
         Task {
             defer { isSaving = false; isSavingRight = false }
-            do { try await engine.change(connection, to: connection.areas, writing: writing) } catch {
-                // Beim Ausschalten steht schon da, dass es hier gilt.
-                if isOn { rightMessage = "Nicht geändert. \((error as? ServerProblem ?? ServerProblem(.unavailable)).copyText())" }
-            }
+            let problem = await engine.set(connection, to: connection.areas, writing: writing)
+            // Beim Ausschalten steht schon da, dass es hier gilt.
+            if isOn { rightMessage = problem }
         }
     }
 

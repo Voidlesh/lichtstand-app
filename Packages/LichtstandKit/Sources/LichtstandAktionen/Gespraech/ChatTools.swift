@@ -113,7 +113,7 @@ struct ChatTools {
 
     /// Was die App ablehnt, sieht die Person, auch wenn das Modell es verschweigt. Falsche Angaben sind kein Nein der App: Das Modell berichtigt sie meist gleich selbst.
     private static func refused(_ call: ToolCall, _ failure: ActionFailure, _ text: String) -> Result {
-        let isMistake = switch failure { case .unknown, .invalid, .notFound, .broken: true; case .notShared, .conflict, .tooOld, .refused, .notSaved, .notAllowed: false }
+        let isMistake = switch failure { case .unknown, .invalid, .notFound, .broken: true; case .notShared, .conflict, .tooOld, .refused, .notSaved, .notDeleted, .notAllowed: false }
         return Result(reply: OutgoingReply(failure.reply, isError: true).block(for: call), shown: isMistake ? nil : .read(ReadActivity(refused: call, text)))
     }
 }

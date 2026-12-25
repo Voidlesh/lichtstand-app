@@ -65,6 +65,8 @@ public final class SyncEngine {
     @ObservationIgnored private var failures = 0
     /// Zählt jeden Wechsel der Anmeldung. Was davor begann, schreibt danach nichts mehr.
     @ObservationIgnored private var round = 0
+    /// Die Anmeldung ist abgelaufen. Dann lässt sich nichts mehr prüfen oder melden, also darf auch keine KI mehr etwas ändern.
+    private var hasExpired = false
     /// Zählt getrennte Verbindungen, gelöschte Bereiche und jedes Erlauben. Eine Liste von vorher gilt danach nicht mehr.
     @ObservationIgnored private var cuts = 0
     @ObservationIgnored private var isApproving = false
@@ -141,9 +143,16 @@ public final class SyncEngine {
     private func change(_ change: (inout SyncState) -> Void) {
         var next = state
         change(&next)
+        // Mit dem Recht für Training endet „ohne Nachfrage“, egal auf welchem Weg es wegfällt. Neu erlaubt fragt die App wieder.
+        for i in (next.connections ?? []).indices where next.connections?[i].mayChange.contains(.training) == false { next.connections?[i].skipsAsking = false }
         guard next != state else { return }
+        let hasShrunk = (state.connections ?? []).contains { old in
+            let left = next.connections?.first { $0.id == old.id }?.mayChange ?? []
+            return old.mayChange.contains { !left.contains($0) }
+        }
         state = next
         if !isUnsaved { host.save(next) }
+        if hasShrunk { host.rightsShrank() }
     }
 
     // MARK: Anmeldung
@@ -153,6 +162,7 @@ public final class SyncEngine {
     private func attach() async throws {
         try readRemovals()
         let found = try await session.signIn()
+        if hasExpired != (found?.isExpired == true) { hasExpired.toggle(); if hasExpired { host.rightsShrank() } }
         // Nie eine eigene KI eingerichtet: Dann gibt es nach dem Ablaufen auch nichts mehr zu prüfen.
         if let found, found.isExpired, !found.hadCopy, state.signIn == found.id, isUnchecked, removals.order == nil { change { $0 = SyncState(signIn: found.id, connections: []) } }
         // Mit abgelaufener Anmeldung lässt sich der Rest nicht mehr löschen.
@@ -229,7 +239,7 @@ public final class SyncEngine {
         if !old.isEmpty { ask { $0.areas.formUnion(old) } }
         change { state in
             let before = state
-            state = SyncState(signIn: id, connections: before.connections); state.hasConsent = true; state.isApprovalOpen = before.isApprovalOpen
+            state = SyncState(signIn: id, connections: before.connections); state.hasConsent = true; state.isApprovalOpen = before.isApprovalOpen; state.seen = before.seen
             for area in areas { state[area] = before[area]?.phase == .on ? before[area] : SyncState.Area() }
         }
         hasAgreed = false; hasConfirmedStop = false
@@ -330,15 +340,19 @@ public final class SyncEngine {
         if !lost.isEmpty {
             for area in lost { withdrawals[Withdrawal(id: connection.id, area: area), default: 0] += 1 }
             edit(connection.id) { $0.withdrawn = ShareArea.changeable.filter(Set($0.withdrawn + lost).contains) }
-            host.rightsShrank()
         }
         try await tell(connection) { _ in (areas, writing) }
     }
 
-    /// Dasselbe für die Schalter der Seite: Ein Text sagt, was nicht ging.
+    /// Dasselbe für die Schalter der Seite. `nil`: Es gilt. Ein Text sagt, was nicht ging, oder dass es offen ist: Ohne Antwort kann der
+    /// Server es trotzdem übernommen haben.
     public func set(_ connection: AIConnection, to areas: [ShareArea], writing: [ShareArea]) async -> String? {
         do { try await change(connection, to: areas, writing: writing); return nil } catch {
-            return "Nicht geändert. \((error as? ServerProblem ?? ServerProblem(.unavailable)).copyText())"
+            let found = error as? ServerProblem ?? ServerProblem(.unavailable)
+            guard found.isPassing else { return "Nicht geändert. \(found.copyText())" }
+            await loadConnections()
+            if connectionProblem == nil, let now = state.connections?.first(where: { $0.id == connection.id }), Set(now.areas) == Set(areas), Set(now.mayChange) == Set(writing).intersection(areas) { return nil }
+            return "Noch nicht bestätigt. \(found.copyText())"
         }
     }
 
@@ -360,7 +374,6 @@ public final class SyncEngine {
         let started = round
         do { try await session.perform(.changeConnection(connection, areas, writing: writing)) } catch let problem as ServerProblem where problem.code == .notFound {
             change { $0.connections?.removeAll { $0.id == connection.id } }
-            host.rightsShrank()
             throw problem
         }
         guard started == round else { return }
@@ -425,7 +438,7 @@ public final class SyncEngine {
     public var hasWriters: Bool { !isStopping && state.signIn != nil && (state.connections ?? []).contains { !rights($0).isEmpty } }
     /// Was hier gilt, auch wenn der Server ein Trennen oder Löschen noch nicht bestätigt hat.
     private func rights(_ connection: AIConnection) -> [ShareArea] {
-        isStopping || leaving.contains(connection.id) ? [] : connection.mayChange.filter { !deleting.contains($0) }
+        isStopping || hasExpired || leaving.contains(connection.id) ? [] : connection.mayChange.filter { !deleting.contains($0) }
     }
     func connection(_ id: UUID) -> AIConnection? { state.connections?.first { $0.id == id.uuidString.lowercased() } }
     public func rights(of id: UUID) -> ConnectionRights? {
@@ -666,11 +679,17 @@ public final class SyncEngine {
             // Ließ sich nicht lesen: Auf dem Server bleibt der letzte gute Stand.
             guard let data = content else { left = ServerProblem(.notLoaded); continue }
             let mark = SyncState.mark(data)
-            guard state.needsUpload(area, mark, now: host.now()) else {
+            guard state.needsUpload(area, mark, now: host.now(), decided: context.lastUndo[area]) else {
                 if state[area]?.refused == mark { left = state[area]?.problem ?? left }
                 continue
             }
-            guard let sharing = state[area]?.sharing, let call = ServerCall.putArea(area, data, sharing: sharing) else { left = ServerProblem(.unavailable); continue }
+            var fields = data.fields ?? [:], asOf = fields["as_of"]?.text ?? ""
+            if SentCopies.areas.contains(area) {
+                let values = asOf
+                change { asOf = $0.seen.add(area, values: values, taken: context.now, marks: area == .training ? SentCopies.marks(plans: context.plans, routines: context.routines) : [:]) }
+                fields["as_of"] = .string(asOf)
+            }
+            guard let sharing = state[area]?.sharing, let call = ServerCall.putArea(area, .object(fields), sharing: sharing) else { left = ServerProblem(.unavailable); continue }
             do {
                 try await trying(isShort: left?.isPassing == true) {
                     let task = Task { [session] in _ = try await session.perform(call) }
@@ -680,7 +699,7 @@ public final class SyncEngine {
                 guard started == round else { return nil }
                 change { state in
                     state[area]?.sent = mark; state[area]?.sentAt = host.now(); state[area]?.refused = nil; state[area]?.refusal = nil
-                    if area == .training, let time = data["as_of"]?.text.flatMap(Date.init(serverText:)) { state.seen.note(SeenObjects.marks(plans: context.plans, routines: context.routines), asOf: time) }
+                    state.seen.confirm(area, asOf: asOf)
                 }
             } catch let problem as ServerProblem {
                 guard started == round else { return nil }

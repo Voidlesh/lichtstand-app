@@ -31,8 +31,8 @@ public struct SyncState: Codable, Sendable, Equatable {
     var wasSetUp = true
     /// Ein Erlauben ging hinaus, und seitdem nannte der Server die Verbindungen nicht. Bis dahin sagt niemand „nicht verbunden“, auch nach einem Neustart.
     var isApprovalOpen = false
-    /// Welche Fassung der Pläne und Routinen eine KI gelesen haben kann.
-    var seen = SeenObjects()
+    /// Was eine KI gelesen haben kann.
+    var seen = SentCopies()
 
     public init() {}
     init(signIn: String, connections: [AIConnection]? = nil, mayHoldOldCopy: Bool = false) { self.signIn = signIn; self.connections = connections; self.mayHoldOldCopy = mayHoldOldCopy }
@@ -45,7 +45,7 @@ public struct SyncState: Codable, Sendable, Equatable {
         mayHoldOldCopy = try c.decodeIfPresent(Bool.self, forKey: .mayHoldOldCopy) ?? false
         wasSetUp = try c.decodeIfPresent(Bool.self, forKey: .wasSetUp) ?? true
         isApprovalOpen = try c.decodeIfPresent(Bool.self, forKey: .isApprovalOpen) ?? false
-        seen = (try? c.decodeIfPresent(SeenObjects.self, forKey: .seen)) ?? SeenObjects()
+        seen = (try? c.decodeIfPresent(SentCopies.self, forKey: .seen)) ?? SentCopies()
     }
 
     public internal(set) subscript(area: ShareArea) -> Area? { get { areas[area.rawValue] } set { areas[area.rawValue] = newValue } }
@@ -68,9 +68,12 @@ public struct SyncState: Codable, Sendable, Equatable {
     /// So alt darf der Zeitpunkt auf dem Server ohne neue Werte höchstens werden.
     static let longestSilence: TimeInterval = 6 * 3600
 
-    func needsUpload(_ area: ShareArea, _ mark: String, now: Date) -> Bool {
+    /// `decided`: Zuletzt hat der Nutzer dort „Rückgängig“ gewählt. Der Inhalt ist dann vielleicht wieder der alte, doch erst mit einem neuen
+    /// Zeitpunkt lässt sich erkennen, dass eine KI danach gelesen hat.
+    func needsUpload(_ area: ShareArea, _ mark: String, now: Date, decided: Date? = nil) -> Bool {
         guard let entry = self[area], entry.phase == .on, entry.refused != mark else { return false }
         guard entry.sent == mark, let at = entry.sentAt else { return true }
+        if let decided, let taken = seen.current(area)?.taken, decided > taken { return true }
         return now.timeIntervalSince(at) >= Self.longestSilence || at > now
     }
 }

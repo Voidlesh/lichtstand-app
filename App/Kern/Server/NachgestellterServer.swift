@@ -159,7 +159,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     private static func changeID(_ number: Int) -> String { "00000000-0000-4000-a000-00000000000\(number)" }
     private static func change(_ number: Int, _ action: String, _ arguments: JSONValue) -> JSONValue {
         let now = JSONValue.string(Date().formatted(.iso8601))
-        return ["id": .string(changeID(number)), "connection_id": "00000000-0000-4000-8000-000000000003", "action": .string(action), "args": arguments, "base": now, "created_at": now]
+        return ["id": .string(changeID(number)), "connection_id": "00000000-0000-4000-8000-000000000003", "action": .string(action), "args": arguments, "base": training?["as_of"] ?? .null, "created_at": now]
     }
     private static func offer(_ training: JSONValue) -> [JSONValue] {
         let plan = planChange(training, isOutdated: fall == .kiKonflikt).map { change(1, "change_plan", $0) }
