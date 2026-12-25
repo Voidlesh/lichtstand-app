@@ -93,8 +93,10 @@ final class KalenderZugang {
     /// Beispieldaten und der echte Kalender kommen nie zusammen.
     private var isBlocked: Bool { model?.isServerBlocked ?? true }
 
+    /// Fragt immer den Kalender selbst. Die beobachteten Werte liest es nur mit, damit ein offenes Gespräch einen Entzug sofort zeigt.
     private var scope: CalendarConsent.Scope {
-        isBlocked ? .closed(.off) : consent.scope(dienst.access, existing: dienst.calendars, own: plan.ownCalendar)
+        _ = (access, calendars)
+        return isBlocked ? .closed(.off) : consent.scope(dienst.access, existing: dienst.calendars, own: plan.ownCalendar)
     }
 
     var sharedCalendars: Set<String> { if case .open(let found) = scope { found } else { [] } }
