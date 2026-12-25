@@ -953,7 +953,7 @@ private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
         #expect(Set(ShareArea.allCases.map(\.question)).count == ShareArea.allCases.count)
         for area in ShareArea.allCases {
             let phone = Phone()
-            await phone.share(ShareArea.allCases)
+            await phone.share([area, area == .sleep ? .body : .sleep])
             let flow = PairingFlow(engine: phone.engine, page: "seite.invalid")
             await flow.requestCode(); phone.server.pairing = claimed; await flow.poll()
             #expect(flow.example == nil)
@@ -961,7 +961,7 @@ private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
             #expect(flow.phase == .connected(AIService(claimed)) && flow.granted == [area] && flow.example == area.question, "\(area)")
         }
         // Fehlte nur die Antwort auf das Erlauben, gilt dieselbe Auswahl.
-        let flow = await unclear(Phone())
+        let phone = Phone(), flow = await unclear(phone)
         await flow.poll()
         #expect(flow.phase == .connected(AIService(claimed)) && flow.example == ShareArea.sleep.question)
     }
