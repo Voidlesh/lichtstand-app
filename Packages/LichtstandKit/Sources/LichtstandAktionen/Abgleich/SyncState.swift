@@ -68,12 +68,12 @@ public struct SyncState: Codable, Sendable, Equatable {
     /// So alt darf der Zeitpunkt auf dem Server ohne neue Werte höchstens werden.
     static let longestSilence: TimeInterval = 6 * 3600
 
-    /// `decided`: Zuletzt hat der Nutzer dort „Rückgängig“ gewählt. Der Inhalt ist dann vielleicht wieder der alte, doch erst mit einem neuen
-    /// Zeitpunkt lässt sich erkennen, dass eine KI danach gelesen hat.
-    func needsUpload(_ area: ShareArea, _ mark: String, now: Date, decided: Date? = nil) -> Bool {
+    /// `undone`: Was der Nutzer dort zurückgenommen hat. Der Inhalt ist dann vielleicht wieder der alte, doch erst an einer neuen Übertragung
+    /// lässt sich erkennen, dass eine KI danach gelesen hat.
+    func needsUpload(_ area: ShareArea, _ mark: String, now: Date, undone: Set<UUID> = []) -> Bool {
         guard let entry = self[area], entry.phase == .on, entry.refused != mark else { return false }
         guard entry.sent == mark, let at = entry.sentAt else { return true }
-        if let decided, let taken = seen.current(area)?.taken, decided > taken { return true }
+        if !undone.isSubset(of: seen.current(area)?.undone ?? []) { return true }
         return now.timeIntervalSince(at) >= Self.longestSilence || at > now
     }
 }

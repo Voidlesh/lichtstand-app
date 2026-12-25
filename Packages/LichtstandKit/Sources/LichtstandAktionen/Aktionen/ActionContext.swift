@@ -59,8 +59,8 @@ public struct ReadContext: Sendable {
     public var shared: Set<ShareArea> = Set(ShareArea.allCases)
     /// Wann Apple Health zuletzt gelesen wurde. Die Kopie darf nicht frischer aussehen als ihre Werte.
     public var valuesFrom: Date?
-    /// Wann der Nutzer je Bereich zuletzt eine Änderung zurückgenommen hat. Geht nie hinaus.
-    var lastUndo: [ShareArea: Date] = [:]
+    /// Kennungen dessen, was der Nutzer je Bereich zurückgenommen hat. Gehen nie hinaus.
+    var undone: [ShareArea: Set<UUID>] = [:]
     var days: [DayKey: ShareableDay] = [:]
     var bodyAge: ShareableBodyAge?
     var phase: String?

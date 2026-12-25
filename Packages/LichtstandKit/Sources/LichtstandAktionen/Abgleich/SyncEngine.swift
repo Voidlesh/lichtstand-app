@@ -679,14 +679,14 @@ public final class SyncEngine {
             // Ließ sich nicht lesen: Auf dem Server bleibt der letzte gute Stand.
             guard let data = content else { left = ServerProblem(.notLoaded); continue }
             let mark = SyncState.mark(data)
-            guard state.needsUpload(area, mark, now: host.now(), decided: context.lastUndo[area]) else {
+            guard state.needsUpload(area, mark, now: host.now(), undone: context.undone[area] ?? []) else {
                 if state[area]?.refused == mark { left = state[area]?.problem ?? left }
                 continue
             }
             var fields = data.fields ?? [:], asOf = fields["as_of"]?.text ?? ""
             if SentCopies.areas.contains(area) {
                 let values = asOf
-                change { asOf = $0.seen.add(area, values: values, taken: context.now, marks: area == .training ? SentCopies.marks(plans: context.plans, routines: context.routines) : [:]) }
+                change { asOf = $0.seen.add(area, values: values, taken: context.now, marks: area == .training ? SentCopies.marks(plans: context.plans, routines: context.routines) : [:], undone: context.undone[area] ?? []) }
                 fields["as_of"] = .string(asOf)
             }
             guard let sharing = state[area]?.sharing, let call = ServerCall.putArea(area, .object(fields), sharing: sharing) else { left = ServerProblem(.unavailable); continue }

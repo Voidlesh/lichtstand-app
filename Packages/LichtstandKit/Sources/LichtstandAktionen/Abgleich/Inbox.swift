@@ -79,8 +79,8 @@ public enum Inbox {
         case withdraw(UUID)
         /// Rücknahme von etwas, das hier nicht oder nicht mehr gilt. Das Gewünschte ist erreicht.
         case done
-        /// Wartet auf den Nutzer. `isConflict`: Er hat daran inzwischen selbst etwas geändert.
-        case ask(isConflict: Bool)
+        /// Wartet auf den Nutzer. `Doubt`: warum sich die KI vielleicht auf Veraltetes stützt.
+        case ask(Doubt?)
         case execute
         /// Das Ziel wird gerade erst fertig. Beim nächsten Abholen kommt es wieder.
         case later
@@ -101,13 +101,13 @@ public enum Inbox {
             }
         }
         switch ActionEngine.plan(change.actionID, arguments(of: change, context), channel: .mcp, in: context) {
-        case .failure(.conflict): return .ask(isConflict: true)
+        case .failure(.conflict): return .ask(.changed)
         case .failure(let failure): return .reject(ChangeReport.Reason(failure))
         case .success(let outcome):
             // Bei einer Rücknahme weiß schon `ActionEngine`, ob sie fragen muss. Den Grund erfährt die KI nicht: Er verriete etwas über Einträge, die sie nicht mehr sieht.
-            let state = target == nil ? freshness(outcome, of: change, rights.seen, log, context) : .fresh
+            let doubt = target == nil ? self.doubt(outcome, of: change, rights.seen, log, context) : nil
             let mayRun = !outcome.needsConfirmation || (rights.skipsAsking && silent.contains(change.actionID))
-            return mayRun && state == .fresh ? .execute : .ask(isConflict: state == .changed)
+            return mayRun && doubt == nil ? .execute : .ask(doubt)
         }
     }
 
@@ -142,15 +142,33 @@ public enum Inbox {
 
     // MARK: Hat der Nutzer es inzwischen geändert?
 
-    /// `unknown`: Es würde etwas überschrieben, und niemand weiß, ob die KI den jetzigen Stand kannte.
-    enum Freshness: Sendable, Equatable { case fresh, unknown, changed }
+    /// Was dagegen spricht, eine Änderung ohne Frage auszuführen. Die Karte sagt genau das und nicht mehr.
+    enum Doubt: Sendable, Equatable {
+        /// Der Nutzer hat in diesem Bereich etwas zurückgenommen, und die KI hat danach nicht gelesen.
+        case undone
+        /// Es ist anders als in dem Stand, den sie gelesen hat.
+        case changed
+        /// Welchen Stand sie kennt, lässt sich nicht sagen.
+        case unknown
 
-    private static func freshness(_ outcome: ActionOutcome, of change: IncomingChange, _ seen: SentCopies, _ log: [ChangeRecord], _ context: EditContext) -> Freshness {
-        // Zuerst der Nutzer: Was er zurückgenommen hat, wiegt schwerer als jeder Vergleich, denn danach sieht alles aus wie vorher.
-        if let undone = lastUndo(of: change, in: log) {
-            guard change.base != nil else { return .changed }
-            guard let knows = hasRead(change, since: undone, seen) else { return .unknown }
-            if !knows { return .changed }
+        var isConflict: Bool { self != .unknown }
+        var text: String {
+            switch self {
+            case .undone: "Du hast hier etwas zurückgenommen. Ob diese KI das schon weiß, ist nicht sicher."
+            case .changed: "Das hat sich geändert, seit diese KI deine Werte gelesen hat."
+            case .unknown: "Es ist nicht sicher, ob diese KI den jetzigen Stand kennt."
+            }
+        }
+    }
+
+    private static func doubt(_ outcome: ActionOutcome, of change: IncomingChange, _ seen: SentCopies, _ log: [ChangeRecord], _ context: EditContext) -> Doubt? {
+        // Zuerst der Nutzer: Was er zurückgenommen hat, wiegt schwerer als jeder Vergleich, denn danach sieht alles aus wie vorher. Von wem es kam, ist egal.
+        if let area = self.area(of: change.actionID, target: nil) {
+            let undone = self.undone(in: area, log)
+            if let last = undone.map(\.date).max() {
+                guard let base = change.base else { return .undone }
+                if let copy = seen.copy(area, asOf: base) { if !copy.undone.isSuperset(of: undone.map(\.id)) { return .undone } } else if !isAfter(base, last) { return .unknown }
+            }
         }
         let source = ChangeRecord.Source.connection(id: change.connection, name: ""), copy = change.base.flatMap { seen.copy(.training, asOf: $0) }
         /// Der jetzige Stand stammt von derselben KI, sie kennt ihn also.
@@ -158,39 +176,45 @@ public enum Inbox {
             guard let last = log.filter({ $0.state == .applied && $0.edits.contains(where: matches) }).max(by: { $0.date < $1.date }), last.isByUser != true, last.source.isSame(as: source) else { return false }
             return last.edits.filter(matches).allSatisfy(context.data.isApplied)
         }
-        let states = outcome.edits.map { edit -> Freshness in
+        let doubts = outcome.edits.compactMap { edit -> Doubt? in
             switch edit {
             case .journal(let day, let tag, let before?, let after):
-                if before.value == after?.value || isOwn({ if case .journal(let d, let t, _, _) = $0 { d == day && t == tag } else { false } }) { return .fresh }
-                return hasRead(change, since: before.updated, seen).map { $0 ? .fresh : .changed } ?? .unknown
+                if before.value == after?.value || isOwn({ if case .journal(let d, let t, _, _) = $0 { d == day && t == tag } else { false } }) { return nil }
+                guard let base = change.base else { return .unknown }
+                if let copy = seen.copy(.journal, asOf: base) { return before.updated > copy.taken ? .changed : nil }
+                return isAfter(base, before.updated) ? nil : .unknown
             case .routine(let before?, _):
-                if isOwn({ if case .routine(_, let after?) = $0 { after.id == before.id } else { false } }) { return .fresh }
-                return copy?.freshness(before.id, SentCopies.mark(before)) ?? .unknown
+                return isOwn { if case .routine(_, let after?) = $0 { after.id == before.id } else { false } } ? nil : compare(copy, before.id, SentCopies.mark(before))
             case .plan(let before?, _):
                 // Einheiten tragen ihre eigene `revision`, und dass ein anderer Plan pausiert, steht im Vorschlag.
-                guard changesWhole(change, before), !isOwn({ if case .plan(_, let after?) = $0 { after.id == before.id } else { false } }) else { return .fresh }
-                return copy?.freshness(before.id, SentCopies.mark(before)) ?? .unknown
-            default: return .fresh
+                guard changesWhole(change, before), !isOwn({ if case .plan(_, let after?) = $0 { after.id == before.id } else { false } }) else { return nil }
+                return compare(copy, before.id, SentCopies.mark(before))
+            default: return nil
             }
         }
-        return states.contains(.changed) ? .changed : states.contains(.unknown) ? .unknown : .fresh
+        return doubts.contains(.changed) ? .changed : doubts.first
     }
 
-    /// Wann der Nutzer in diesem Bereich zuletzt etwas zurückgenommen hat, das von dieser KI kam.
-    private static func lastUndo(of change: IncomingChange, in log: [ChangeRecord]) -> Date? {
-        let area = self.area(of: change.actionID, target: nil), source = ChangeRecord.Source.connection(id: change.connection, name: "")
-        return log.filter { $0.isByUser == true && $0.state == .applied && $0.source.isSame(as: source) && self.area(of: $0, in: log) == area }.map(\.date).max()
+    private static func compare(_ copy: SentCopies.Copy?, _ id: UUID, _ mark: String) -> Doubt? {
+        guard let known = copy?.marks[id.uuidString] else { return .unknown }
+        return known == mark ? nil : .changed
     }
-    /// Hat die KI einen Stand gelesen, der nach `date` aufgenommen wurde? `nil`: Es lässt sich nicht sagen.
-    private static func hasRead(_ change: IncomingChange, since date: Date, _ seen: SentCopies) -> Bool? {
-        guard let base = change.base, let area = self.area(of: change.actionID, target: nil) else { return nil }
-        if let copy = seen.copy(area, asOf: base) { return copy.taken >= date }
-        // Hier schon vergessen: `as_of` liegt nie nach der Aufnahme der eigenen Daten. Ist es jünger, sind sie es auch.
-        return Date(serverText: base).flatMap { $0 >= date ? true : nil }
-    }
-    /// Der Grund für die Karte: Der Nutzer hat etwas von dieser KI zurückgenommen, und sie hat danach nichts gelesen.
-    static func ignoresUndo(_ change: IncomingChange, _ seen: SentCopies, in log: [ChangeRecord]) -> Bool {
-        lastUndo(of: change, in: log).map { hasRead(change, since: $0, seen) != true } ?? false
+    /// Hat jemand mit diesem Lesestand alles bis `date` gelesen? Für einen Stand, der hier schon vergessen ist: `as_of` liegt nie nach der
+    /// Aufnahme der eigenen Daten. Ist es jünger, sind sie es auch.
+    private static func isAfter(_ base: String, _ date: Date) -> Bool { Date(serverText: base).map { $0 >= date } ?? false }
+
+    /// Was der Nutzer in einem Bereich zurückgenommen hat. Der Bereich folgt aus der Rücknahme selbst, die ursprüngliche Zeile kann schon weggeräumt sein.
+    static func undone(in area: ShareArea, _ log: [ChangeRecord]) -> [ChangeRecord] {
+        log.filter { record in
+            record.isByUser == true && record.state == .applied && record.edits.contains { edit in
+                switch edit {
+                case .journal: area == .journal
+                case .drink, .meal: area == .nutrition
+                case .plan, .routine, .workout: area == .training
+                case .memory: false
+                }
+            }
+        }
     }
 
     private static func changesWhole(_ change: IncomingChange, _ plan: TrainingPlan) -> Bool {
@@ -211,11 +235,11 @@ struct SentCopies: Codable, Sendable, Equatable {
         let asOf: String, taken: Date
         /// Kennzeichen der Pläne und Routinen darin.
         let marks: [String: String]
+        /// Rücknahmen des Nutzers, die darin schon enthalten sind. Kennungen statt Uhrzeit: Die Uhr des iPhones lässt sich verstellen.
+        let undone: Set<UUID>
         /// Zeitpunkt der Messwerte und die wievielte Übertragung damit.
         fileprivate let values: String, number: Int
         fileprivate(set) var isConfirmed = false
-
-        func freshness(_ id: UUID, _ mark: String) -> Inbox.Freshness { marks[id.uuidString].map { $0 == mark ? .fresh : .changed } ?? .unknown }
     }
     /// Nur hier hängt eine Entscheidung am gelesenen Stand.
     static let areas = Set(ShareArea.changeable)
@@ -227,13 +251,13 @@ struct SentCopies: Codable, Sendable, Equatable {
     func current(_ area: ShareArea) -> Copy? { copies[area.rawValue]?.last(where: \.isConfirmed) }
 
     /// Vor dem Senden, denn auch ohne Antwort kann es angekommen sein. Liefert den Zeitpunkt, der hinausgeht.
-    mutating func add(_ area: ShareArea, values: String, taken: Date, marks: [UUID: String] = [:]) -> String {
+    mutating func add(_ area: ShareArea, values: String, taken: Date, marks: [UUID: String] = [:], undone: Set<UUID> = []) -> String {
         var list = copies[area.rawValue] ?? []
         let number = (list.filter { $0.values == values }.map(\.number).max() ?? -1) + 1
         var asOf = values
         // „2026-06-17T16:00:00+02:00“: Der Bruchteil steht hinter den Sekunden.
         if number > 0 { asOf.insert(contentsOf: String(format: ".%06d", number), at: asOf.index(asOf.startIndex, offsetBy: min(19, asOf.count))) }
-        list.append(Copy(asOf: asOf, taken: taken, marks: Dictionary(uniqueKeysWithValues: marks.map { ($0.key.uuidString, $0.value) }), values: values, number: number))
+        list.append(Copy(asOf: asOf, taken: taken, marks: Dictionary(uniqueKeysWithValues: marks.map { ($0.key.uuidString, $0.value) }), undone: undone, values: values, number: number))
         // Was auf dem Server liegt, bleibt bekannt, auch wenn danach vieles nicht ankam.
         while list.count > Self.limit, let oldest = list.indices.first(where: { $0 != list.lastIndex(where: \.isConfirmed) }) { list.remove(at: oldest) }
         copies[area.rawValue] = list

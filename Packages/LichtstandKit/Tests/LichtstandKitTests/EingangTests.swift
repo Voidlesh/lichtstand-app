@@ -55,10 +55,10 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         #expect(decide(incoming("wipe_everything", [:]), all) == .reject(.unknown))
         #expect(decide(incoming("log_drink", ["kind": "caffeine", "amount": 900]), all) == .reject(.invalid))
         #expect(decide(incoming("set_plan_status", ["plan_id": .string(UUID().uuidString), "status": "paused"]), all) == .reject(.notFound))
-        #expect(decide(incoming("log_meal", dish), all) == .ask(isConflict: false))
-        #expect(decide(incoming("change_plan", planChange(world)), all, world) == .ask(isConflict: false))
-        #expect(decide(incoming("change_plan", planChange(world, revision: "00000000")), all, world) == .ask(isConflict: true))
-        #expect(decide(incoming("change_plan", planChange(world, revision: "00000000")), silent, world) == .ask(isConflict: true), "Auch ohne Nachfrage fragt ein Konflikt")
+        #expect(decide(incoming("log_meal", dish), all) == .ask(nil))
+        #expect(decide(incoming("change_plan", planChange(world)), all, world) == .ask(nil))
+        #expect(decide(incoming("change_plan", planChange(world, revision: "00000000")), all, world) == .ask(.changed))
+        #expect(decide(incoming("change_plan", planChange(world, revision: "00000000")), silent, world) == .ask(.changed), "Auch ohne Nachfrage fragt ein Konflikt")
         #expect(decide(incoming("change_plan", planChange(world)), silent, world) == .execute)
         #expect(decide(incoming("log_drink", water), all) == .execute)
     }
@@ -78,9 +78,9 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
 
     @Test func ohneNachfrageGiltNurFuerPlaene() {
         #expect(Inbox.silent == ["create_plan", "change_plan", "save_routine", "set_plan_status"])
-        #expect(decide(incoming("log_meal", dish), silent) == .ask(isConflict: false))
+        #expect(decide(incoming("log_meal", dish), silent) == .ask(nil))
         let new: JSONValue = ["name": "Neu", "start": .string(lastDay.monday.description), "weeks": [["units": [["weekday": 1, "title": "Lauf", "kind": "running", "minutes": 30]]]]]
-        #expect(decide(incoming("create_plan", new), silent) == .execute && decide(incoming("create_plan", new), all) == .ask(isConflict: false))
+        #expect(decide(incoming("create_plan", new), silent) == .execute && decide(incoming("create_plan", new), all) == .ask(nil))
     }
 
     /// Hat der Nutzer denselben Eintrag nach dem Lesen selbst gesetzt, fragt es.
@@ -93,9 +93,9 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         }
         #expect(decide(incoming("set_journal_entry", entry), all) == .execute, "Leer überschreibt nichts")
         #expect(decision(updated: at(lastDay, 12), base: at(lastDay, 14)) == .execute)
-        #expect(decision(updated: at(lastDay, 16), base: at(lastDay, 14)) == .ask(isConflict: true))
-        #expect(decision(updated: at(lastDay, 16), base: at(lastDay, 13)) == .ask(isConflict: false), "Diesen Stand hat es hier nie gegeben")
-        #expect(decision(updated: at(lastDay, 12), base: nil) == .ask(isConflict: false), "Ohne Lesen weiß niemand, ob die KI den Eintrag kannte")
+        #expect(decision(updated: at(lastDay, 16), base: at(lastDay, 14)) == .ask(.changed))
+        #expect(decision(updated: at(lastDay, 16), base: at(lastDay, 13)) == .ask(.unknown), "Diesen Stand hat es hier nie gegeben")
+        #expect(decision(updated: at(lastDay, 12), base: nil) == .ask(.unknown), "Ohne Lesen weiß niemand, ob die KI den Eintrag kannte")
         #expect(decision(updated: at(lastDay, 16), base: at(lastDay, 14), value: 4) == .execute, "Derselbe Wert ist kein Konflikt")
     }
 
@@ -106,15 +106,15 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
             decide(incoming("set_plan_status", pausing(now), base: base), ConnectionRights(areas: [.training], skipsAsking: true, seen: seen), now)
         }
         func marks(_ world: World) -> [UUID: String] { SentCopies.marks(plans: world.own.plans, routines: []) }
-        #expect(decision(SentCopies(), base: read, world) == .ask(isConflict: false), "Nie übertragen")
+        #expect(decision(SentCopies(), base: read, world) == .ask(.unknown), "Nie übertragen")
         let first = seen(.training, [(read, marks(world))])
-        #expect(decision(first, base: read, world) == .execute && decision(first, base: nil, world) == .ask(isConflict: false))
+        #expect(decision(first, base: read, world) == .execute && decision(first, base: nil, world) == .ask(.unknown))
         var changed = world
         changed.own.plans[0].goal = "Mein Ziel"
-        #expect(decision(first, base: read, changed) == .ask(isConflict: true))
+        #expect(decision(first, base: read, changed) == .ask(.changed))
         let both = seen(.training, [(read, marks(world)), (read.addingTimeInterval(600), marks(changed))])
-        #expect(decision(both, base: read, changed) == .ask(isConflict: true), "Die KI hat noch die alte Fassung gelesen")
-        #expect(decision(both, base: read.addingTimeInterval(900), changed) == .ask(isConflict: false), "Unbekannter Stand")
+        #expect(decision(both, base: read, changed) == .ask(.changed), "Die KI hat noch die alte Fassung gelesen")
+        #expect(decision(both, base: read.addingTimeInterval(900), changed) == .ask(.unknown), "Unbekannter Stand")
         #expect(decision(both, base: read.addingTimeInterval(600), changed) == .execute)
         // Abhaken ist keine Änderung am Plan.
         changed.own.plans[0].markDone([changed.own.plans[0].weeks[1][0].id])
@@ -125,14 +125,24 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
     @Test func vergessenerStandZaehltNachSeinemZeitpunkt() {
         var world = planWorld()
         let id = UUID()
-        var undo = row(UUID(), .applied, "undo_change"); undo.target = id; undo.isByUser = true
-        world.own.changes = [row(id, .undone), undo]      // 12 Uhr
-        func drink(_ base: Date?) -> Inbox.Decision { decide(incoming("log_drink", water, base: base), all, world) }
-        #expect(drink(at(lastDay, 13)) == .execute && drink(at(lastDay, 11)) == .ask(isConflict: false) && drink(nil) == .ask(isConflict: true))
+        let entry = JournalEntry(day: lastDay, tagID: "mood", value: 3, updated: at(lastDay, 10))
+        // Die ursprüngliche Zeile fehlt schon, und sie kam vom Assistenten.
+        let undo = ChangeRecord(id: id, date: at(lastDay, 12), source: .assistant, actionID: "undo_change", summary: "x", edits: [.journal(day: lastDay, tagID: "mood", before: entry, after: nil)], state: .applied)
+        world.own.changes = [undo]
+        world.own.changes[0].isByUser = true
+        func answer(_ base: Date?, _ seen: SentCopies = SentCopies()) -> Inbox.Decision {
+            decide(incoming("set_journal_entry", ["tag_id": "sauna", "date": .string(lastDay.description), "value": 1], base: base), ConnectionRights(areas: [.journal], seen: seen), world)
+        }
+        #expect(answer(at(lastDay, 13)) == .execute && answer(at(lastDay, 11)) == .ask(.unknown) && answer(nil) == .ask(.undone))
+        // Die Uhr ging beim Übertragen vor: Es zählt, was darin steckte, nicht die Uhrzeit.
+        var ahead = SentCopies(), after = SentCopies()
+        _ = ahead.add(.journal, values: stamp(at(lastDay, 15)).text ?? "", taken: at(lastDay, 15))
+        _ = after.add(.journal, values: stamp(at(lastDay, 11)).text ?? "", taken: at(lastDay, 11), undone: [id])
+        #expect(answer(at(lastDay, 15), ahead) == .ask(.undone) && answer(at(lastDay, 11), after) == .execute)
         world.own.changes = []
         world.own.journal = [JournalEntry(day: lastDay, tagID: "mood", value: 2, updated: at(lastDay, 12))]
         func mood(_ base: Date) -> Inbox.Decision { decide(incoming("set_journal_entry", ["tag_id": "mood", "date": .string(lastDay.description), "value": 4], base: base), all, world) }
-        #expect(mood(at(lastDay, 13)) == .execute && mood(at(lastDay, 11)) == .ask(isConflict: false))
+        #expect(mood(at(lastDay, 13)) == .execute && mood(at(lastDay, 11)) == .ask(.unknown))
     }
 
     /// Eigene Einträge ändern den Zeitpunkt der Messwerte nicht. Trotzdem ist jede Übertragung zu erkennen, und die auf dem Server geht nie verloren.

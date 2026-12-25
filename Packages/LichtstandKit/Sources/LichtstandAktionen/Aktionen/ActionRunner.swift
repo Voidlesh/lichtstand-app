@@ -204,7 +204,7 @@ public final class ActionRunner {
                 case .failed, .waiting, .changedSince:
                     decision = decide(incoming, source)
                     // Es ändert sich gerade zu viel. Dann soll der Nutzer entscheiden.
-                    if decision == .execute { decision = .ask(isConflict: true) }
+                    if decision == .execute { decision = .ask(.unknown) }
                 }
             }
             switch decision {
@@ -218,7 +218,7 @@ public final class ActionRunner {
                 close(id, as: .withdrawn)
                 do { try await host.saveNow() } catch { return .later }
                 return .closed(ChangeReport(.applied))
-            case .ask(let isConflict): return await park(incoming, source, target, isConflict: isConflict)
+            case .ask(let doubt): return await park(incoming, source, target, doubt)
             }
         }
     }
@@ -229,19 +229,14 @@ public final class ActionRunner {
     }
 
     /// Legt eine Änderung von außen als Karte ab. Ausführen kann sie danach nur noch `accept`.
-    private func park(_ incoming: IncomingChange, _ source: ChangeRecord.Source, _ target: ChangeRecord?, isConflict: Bool) async -> Received {
+    private func park(_ incoming: IncomingChange, _ source: ChangeRecord.Source, _ target: ChangeRecord?, _ doubt: Inbox.Doubt?) async -> Received {
         let context = host.editContext(for: incoming.id, from: source)
         var record = ChangeRecord(id: incoming.id, date: min(incoming.created, host.clock), source: source, actionID: incoming.actionID, summary: "", state: .waiting,
                                   arguments: Inbox.arguments(of: incoming, context), target: target?.id)
-        record.outside = .init(reason: isConflict ? ChangeReport.Reason.conflict.rawValue : nil)
+        record.outside = .init(reason: doubt?.isConflict == true ? ChangeReport.Reason.conflict.rawValue : nil)
         record.summary = proposal(for: record)
-        if isConflict, Inbox.ignoresUndo(incoming, host.rights(of: incoming.connection)?.seen ?? SentCopies(), in: host.changes) {
-            record.note = "Du hast etwas von dieser KI zurückgenommen, und sie hat deine Werte seitdem nicht neu gelesen. Beim Übernehmen gilt dieser Vorschlag trotzdem."
-        // Bei einer Planänderung steht es an der Zeile, um die es geht.
-        } else if isConflict, record.actionID != "change_plan" {
-            let replaces = (try? plan(record).get())?.edits.contains { switch $0 { case .plan(.some, _), .routine(.some, _), .journal(_, _, .some, _): true; default: false } } ?? false
-            record.note = "Das hat sich inzwischen geändert." + (replaces ? " Beim Übernehmen geht die jetzige Fassung verloren." : "")
-        }
+        // Zeigt eine Zeile der Planänderung den Konflikt schon selbst, reicht das.
+        if review(record)?.changes.contains(where: { $0.issue?.isConflict == true }) != true { record.note = doubt?.text }
         // Fragt dieselbe KI dasselbe noch einmal, gibt es trotzdem nur eine Karte.
         for old in host.changes where old.state == .waiting && old.outside != nil && old.source.isSame(as: source) && old.actionID == record.actionID && old.arguments == record.arguments {
             close(old.id, as: .withdrawn)
