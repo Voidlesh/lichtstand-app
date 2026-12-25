@@ -107,10 +107,9 @@ final class AblaufTests: XCTestCase {
 
     func testAssistentAntwortet() {
         let user = Bediener("assistent")
-        let question = user.app.descendants(matching: .any)["vorschlaege"].buttons.firstMatch
-        XCTAssertTrue(question.waitForExistence(timeout: 15))
-        question.tap()
-        user.expect("Du:")
+        // Eine Karte der leeren Startseite. Die Leiste „vorschlaege“ gibt es erst im Gespräch.
+        user.tap("Wie hart darf ich heute trainieren?")
+        user.expect("Du: Wie hart darf ich heute trainieren?")
         Thread.sleep(forTimeInterval: 2)
         user.photograph("ablauf-assistent", pages: 2, in: self)
     }

@@ -1,3 +1,4 @@
+import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
@@ -22,6 +23,7 @@ struct RootView: View {
             .task { await model.start() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
+                    checkDay()
                     showNotice()
                     Gespraeche.shared.prune(model)
                     Task { await model.checkWecker() }
@@ -36,16 +38,15 @@ struct RootView: View {
                 Task { await model.refresh() }
             }
             // An der Wurzel, damit es auf jeder Seite gilt, auch im Gespräch und in Blättern.
-            .onNewDay { previous in
-                model.changeDay(from: previous)
-                Task {
-                    await model.refresh()
-                    if model.data.settings.weatherEnabled { await WeatherService.shared.refresh() }
-                }
-            }
+            // Verglichen wird mit dem Tag im Modell, gleich beim Erscheinen und danach kurz nach Mitternacht.
+            // Die Meldung von iOS richtet sich nach dessen eigener Uhr und Zeitzone, deshalb sieht die App zusätzlich selbst nach.
+            .task { repeat { checkDay() } while (try? await Task.sleep(for: .seconds(DayKey.nextCheck(after: Date())))) != nil }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in checkDay() }
             .onChange(of: model.notice) { showNotice() }
             .onChange(of: model.finishedAnswer) { showNotice() }
     }
+
+    private func checkDay() { Task { await model.checkDay() } }
 
     /// Zeigt den wartenden Hinweis, danach einen inzwischen dazugekommenen.
     private func showNotice() {

@@ -192,25 +192,68 @@ struct AssistentView: View {
     private var start: some View {
         GeometryReader { geo in
             ScrollView {
-                VStack(spacing: Theme.Space.xl) {
-                    Spacer(minLength: 0)
-                    // Mit Tastatur kleiner, sonst verdeckt das Eingabefeld auf dem kleinen iPhone die Begrüßung.
-                    VStack(spacing: 0) {
-                        if isConfidential { VertraulichKopf(talk: talk, isSmall: isTyping) } else {
-                            AssistentKopf(size: isTyping ? 72 : 136, note: provider.answerNote)
-                            if provider == .rules, !isTyping { modelLine }
+                if isTyping {
+                    // Unten ragt der Übergang der Eingabe herein, dort wäre Text kaum zu lesen.
+                    typingStart.frame(height: max(geo.size.height - Theme.Space.m - Theme.Space.xl, 0)).padding(.top, Theme.Space.m).padding(.bottom, Theme.Space.xl)
+                } else {
+                    VStack(spacing: Theme.Space.xl) {
+                        Spacer(minLength: 0)
+                        VStack(spacing: 0) {
+                            if isConfidential { VertraulichKopf(talk: talk) } else {
+                                AssistentKopf(size: typeSize.isAccessibilitySize ? 72 : 136, note: provider.answerNote)
+                                if provider == .rules { modelLine }
+                            }
+                        }
+                        .padding(.horizontal, Theme.Space.xl)
+                        Spacer(minLength: 0)
+                        AssistentFragen { talks.ask($0, model) }
+                        if model.needsHealthAccess {
+                            HealthZugriffHinweis(text: "Ohne Apple Health kennt Lichtstand deine Messwerte nicht und kann das meiste nur allgemein beantworten.").padding(.horizontal, Theme.Space.l)
                         }
                     }
-                    .padding(.horizontal, Theme.Space.xl)
-                    Spacer(minLength: 0)
-                    AssistentFragen { talks.ask($0, model) }
-                    if model.needsHealthAccess {
-                        HealthZugriffHinweis(text: "Ohne Apple Health kennt Lichtstand deine Messwerte nicht und kann das meiste nur allgemein beantworten.").padding(.horizontal, Theme.Space.l)
-                    }
+                    .padding(.vertical, Theme.Space.m).frame(minHeight: geo.size.height)
                 }
-                .padding(.vertical, Theme.Space.m).frame(minHeight: geo.size.height)
             }
-            .scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively)
+            // Mit Tastatur immer beweglich: Ein Wischen nach unten schließt sie.
+            .scrollBounceBehavior(isTyping ? .always : .basedOnSize).scrollDismissesKeyboard(.interactively)
+        }
+    }
+
+    /// Mit Tastatur steht nur da, was ganz hineinpasst. Zuerst fallen Kugel und Fragekarten weg, dann der Satz, in der größten Schrift zuletzt alles.
+    @ViewBuilder private var typingStart: some View {
+        if isConfidential { confidentialTypingStart } else { normalTypingStart }
+    }
+
+    /// Dieselbe Reihenfolge. Dass das Gespräch vertraulich ist, fällt zuletzt weg.
+    private var confidentialTypingStart: some View {
+        ViewThatFits(in: .vertical) {
+            typingPage(VertraulichKopf(talk: talk, extent: .small), showsQuestions: true)
+            typingPage(VertraulichKopf(talk: talk, extent: .small), showsQuestions: false)
+            typingPage(VertraulichKopf(talk: talk, extent: .text), showsQuestions: false)
+            typingPage(VertraulichKopf(talk: talk, extent: .short), showsQuestions: false)
+            typingPage(VertraulichKopf(talk: talk, extent: .title), showsQuestions: false)
+            Color.clear
+        }
+    }
+
+    private var normalTypingStart: some View {
+        ViewThatFits(in: .vertical) {
+            typingPage(AssistentKopf(size: 72, note: provider.answerNote), showsQuestions: true)
+            typingPage(AssistentKopf(note: provider.answerNote), showsQuestions: true)
+            typingPage(AssistentKopf(size: 72, note: provider.answerNote), showsQuestions: false)
+            typingPage(AssistentKopf(note: provider.answerNote), showsQuestions: false)
+            typingPage(AssistentKopf(), showsQuestions: false)
+            typingPage(AssistentKopf(showsDate: false), showsQuestions: false)
+            Color.clear
+        }
+    }
+
+    private func typingPage(_ head: some View, showsQuestions: Bool) -> some View {
+        VStack(spacing: Theme.Space.xl) {
+            Spacer(minLength: 0)
+            head.padding(.horizontal, Theme.Space.xl)
+            Spacer(minLength: 0)
+            if showsQuestions { AssistentFragen { talks.ask($0, model) } }
         }
     }
 
@@ -392,14 +435,15 @@ private extension AppSettings.CoachProvider {
         switch self {
         case .rules: "Tippe eine Frage an oder schreib deine eigene. Die Antwort entsteht auf deinem iPhone aus deinen Berichten."
         case .onDevice: "Apples Sprachmodell antwortet auf deinem iPhone. Es kann sich irren, prüfe Wichtiges an deinen Werten."
-        case .claude: "Claude bekommt eine Übersicht deines Tages und liest nach, was es sonst noch braucht. Es kann sich irren, prüfe Wichtiges an deinen Werten."
+        case .claude: "Claude bekommt eine Übersicht deines Tages und liest nach, was es sonst noch braucht. Claude kann sich irren, prüfe Wichtiges an deinen Werten."
         }
     }
 }
 
-/// Große Kugel, Datum und Begrüßung.
+/// Große Kugel, Datum und Begrüßung. Ohne `size` keine Kugel.
 private struct AssistentKopf: View {
-    let size: CGFloat
+    var size: CGFloat?
+    var showsDate = true
     var note: String?
     @Environment(AppModel.self) private var model
 
@@ -410,8 +454,10 @@ private struct AssistentKopf: View {
 
     var body: some View {
         VStack(spacing: Theme.Space.xs) {
-            LightOrb(isMoving: true).frame(width: size, height: size).shadow(color: Theme.load.opacity(0.28), radius: size * 0.22, y: size * 0.1).padding(.bottom, Theme.Space.l)
-            Text(KoerperText.weekdayDate(model.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+            if let size {
+                LightOrb(isMoving: true).frame(width: size, height: size).shadow(color: Theme.load.opacity(0.28), radius: size * 0.22, y: size * 0.1).padding(.bottom, Theme.Space.l)
+            }
+            if showsDate { Text(KoerperText.weekdayDate(model.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft) }
             Text(greeting).font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             if let note { Text(note).font(.footnote).foregroundStyle(Theme.textFaint).padding(.top, Theme.Space.xs) }
         }
@@ -456,17 +502,24 @@ private struct AssistentFragen: View {
 /// Statt der Begrüßung: was „vertraulich“ heißt, und was sich dafür einstellen lässt.
 private struct VertraulichKopf: View {
     @Bindable var talk: CoachGespraech
-    let isSmall: Bool
+    /// `full` mit Auswahl, `small` mit kleinem Zeichen, `text` ohne Zeichen, `short` ohne Erklärung, `title` nur die Überschrift.
+    enum Extent { case full, small, text, short, title }
+    var extent = Extent.full
     @Environment(AppModel.self) private var model
 
     var body: some View {
         VStack(spacing: Theme.Space.m) {
-            Image(systemName: "eye.slash.fill").font(.system(size: isSmall ? 24 : 34, weight: .semibold)).foregroundStyle(Theme.text)
-                .frame(width: isSmall ? 56 : 84, height: isSmall ? 56 : 84).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
+            if extent == .full || extent == .small {
+                let size: CGFloat = extent == .full ? 84 : 56
+                Image(systemName: "eye.slash.fill").font(.system(size: size * 0.4, weight: .semibold)).foregroundStyle(Theme.text)
+                    .frame(width: size, height: size).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
+            }
             Text("Vertrauliches Gespräch").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            Text.tidy("Benutzt du es \(lifetime.wrappedValue.title) nicht, wird es gelöscht, spätestens beim nächsten Öffnen der App. Bis dahin steht es unter „Gespräche“, aber in keinem Export und in keiner Gerätesicherung. Gemerkt wird daraus nichts. Was der Assistent einträgt, bleibt unter „Änderungen“.").font(.footnote).foregroundStyle(Theme.textSoft)
-            if model.coach == .claude { Text("Anthropic kann die Nachrichten bis zu 30 Tage speichern.").font(.footnote.weight(.medium)).foregroundStyle(Theme.text) }
-            if !isSmall {
+            if extent != .short, extent != .title {
+                Text.tidy("Benutzt du es \(lifetime.wrappedValue.title) nicht, wird es gelöscht, spätestens beim nächsten Öffnen der App. Bis dahin steht es unter „Gespräche“, aber in keinem Export und in keiner Gerätesicherung. Gemerkt wird daraus nichts. Was der Assistent einträgt, bleibt unter „Änderungen“.").font(.footnote).foregroundStyle(Theme.textSoft)
+            }
+            if model.coach == .claude, extent != .title { Text("Anthropic kann die Nachrichten bis zu 30 Tage speichern.").font(.footnote.weight(.medium)).foregroundStyle(Theme.text) }
+            if extent == .full {
                 VStack(spacing: 0) {
                     MenueFeld(title: "Verschwindet nach", selection: lifetime, options: Conversation.Lifetime.allCases.map { ($0, $0.title) }).frame(minHeight: 44)
                     if model.coach == .claude, model.data.settings.usesMemory {
@@ -523,7 +576,7 @@ private struct NachrichtZeile: View {
         if message.role == .user {
             HStack {
                 Spacer(minLength: 56)
-                Text(message.text).font(.subheadline.weight(.medium)).foregroundStyle(Theme.onAccent)
+                Text(message.text.withGluedNumbers).font(.subheadline.weight(.medium)).foregroundStyle(Theme.onAccent)
                     .padding(.horizontal, Theme.Space.l).padding(.vertical, 11)
                     .background(Theme.selected, in: .rect(cornerRadius: 22, style: .continuous))
             }
@@ -684,7 +737,7 @@ private struct FehlerKarte: View {
             Label { Text(failure.message).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
                 .fixedSize(horizontal: false, vertical: true)
             if let first = failure.remedies.first { Button(first.title) { help(first) }.buttonStyle(.main) }
-            ForEach(failure.remedies.dropFirst(), id: \.title) { remedy in
+            ForEach(failure.remedies.dropFirst(), id: \.self) { remedy in
                 Button { help(remedy) } label: { Text(remedy.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }
                     .buttonStyle(TextButtonStyle()).padding(.vertical, -Theme.Space.xs)
             }
@@ -694,12 +747,12 @@ private struct FehlerKarte: View {
 }
 
 extension ServerProblem.Remedy {
-    var title: String {
+    @MainActor var title: String {
         switch self {
         case .retry: "Nochmal versuchen"
         case .newChat: "Neues Gespräch"
         case .withoutClaude: "Antwort ohne Claude"
-        case .signIn: "Neuen Code eingeben"
+        case .signIn: ServerZugang.shared.codeTitle
         case .settings: "Assistent einstellen"
         }
     }

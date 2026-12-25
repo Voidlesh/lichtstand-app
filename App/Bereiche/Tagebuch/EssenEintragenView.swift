@@ -150,7 +150,7 @@ struct EssenEintragenView: View {
             Section {
                 MenueFeld(title: "Mahlzeit", selection: $slot, options: MealSlot.allCases.map { ($0, $0.name) })
             } footer: {
-                Text("Eintrag für \(TagebuchDatum.inSentence(day))")
+                Text("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))")
             }
             Section {
                 TagebuchRaster(columns: 2) {
