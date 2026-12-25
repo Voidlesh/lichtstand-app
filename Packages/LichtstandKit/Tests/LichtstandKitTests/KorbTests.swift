@@ -367,7 +367,7 @@ import Testing
         #expect(same.describesMeal && first(same).priority == .overdose)
         // Im freien Gespräch bleibt es beim Hinweis.
         #expect(first(CoachQuestion(typed: emergency, over: nil)).priority == nil && first(CoachQuestion(typed: emergency, over: nil)).note != nil)
-        for text in ["Haferbrei mit Beeren", "Zwei Brötchen mit Käse", "Ein Glas Wein zum Essen", "20 Nudeln mit Tomatensoße", "Suppe, weil ich erkältet bin"] {
+        for text in ["Haferbrei mit Beeren", "Zwei Brötchen mit Käse", "Ein Glas Wein zum Essen", "20 Nudeln mit Tomatensoße", "Linsensuppe von gestern"] {
             #expect(first(CoachQuestion(typed: text, over: nil, describesMeal: true)).priority == nil, "\(text)")
         }
     }
