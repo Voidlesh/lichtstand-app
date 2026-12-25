@@ -456,6 +456,20 @@ import Testing
         #expect(QuestionTopic.priority("Schokolade wegen Periode", isMeal: true, calendarOn: true) == .period)
     }
 
+    /// „Eisen“ und „Cholesterin“ sind beim Essen meist Essen, als Messwert aber Laborwerte. Die gehen nie hinaus, auch nicht nach „Beschreiben“.
+    @Test func laborwerteBeimBeschreiben() {
+        let stays = ["Mein Cholesterin ist 240", "Cholesterin 240", "Eisen 45 µg/l", "Vitamin D 18 ng/ml", "mein Eisenwert ist zu niedrig", "Haferflocken, mein Kalium liegt bei 5,1",
+                     "Cholesterin: 240", "Cholesterin, 240", "Cholesterin beträgt 240", "HDL-Cholesterin 40", "Gesamtcholesterin 240 und Müsli", "240 Cholesterin", "Vitamin D 12", "Vitamin D ist bei 18", "Brot, Vitamin B12 180",
+                     "Müsli, Eisen im Blut zu wenig", "Kaliumspiegel 5,1", "Magnesiumspiegel zu tief", "Vitamin-D-Spiegel 18", "Mein Eisen ist niedrig", "Haferflocken wegen Eisenmangel", "Hafer wegen hohem Cholesterin",
+                     "Was sagt mein Cholesterin?", "Suppe, Natrium 128 mmol/l", "Reis, danach Zucker 180 mg/dl", "Eisen 45 µg / l", "Eisen 45µg/l", "Eisen 45 μg pro Liter", "Kalium 5.1", "Haferflocken mit Eisen, mein Ferritin ist 12", "Suppe, GOT 45"]
+        for text in stays { #expect(QuestionTopic.priority(text, isMeal: true, calendarOn: false) == .report, "\(text)") }
+        let goes = ["Haferflocken mit Eisen", "Müsli mit 14 mg Eisen", "cholesterinarme Margarine", "Milch mit Vitamin D", "Banane, viel Kalium",
+                    "Haferflocken mit Eisen, 2 Bananen", "Müsli mit Eisen und 2 Eier", "Haferflocken mit Eisen 50 g", "200 ml Milch mit Vitamin D", "Eisen 14 mg", "Magnesium 400 mg", "Vitamin D 1000 IE", "Vitamin D3 2000 IE",
+                    "Eisen 30 % vom Tagesbedarf", "20 g cholesterinarme Margarine", "Blutwurst mit Eisen", "Blutorangensaft mit Eisen", "Müsli mit Eisen, Nährwerte siehe Packung", "Spiegelei mit viel Eisen", "Vitamin B 12 und Brot",
+                    "Zwei Brötchen mit Käse", "250 ml Milch, 80 g Haferflocken", "Eisbergsalat 100 g"]
+        for text in goes + BasicFoods.all.map(\.name) { #expect(QuestionTopic.priority(text, isMeal: true, calendarOn: false) == nil, "\(text)") }
+    }
+
     /// Wechselt die Person das Gespräch, geht nie ein Foto mit und aus einem vertraulichen nichts. Setzt die App es fort, geht das Feld mit.
     @Test func wasInsAndereGespraechMitgeht() {
         for isConfidential in [false, true] {
