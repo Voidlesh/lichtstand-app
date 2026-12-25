@@ -5,6 +5,9 @@ data=$1; out=$2; mkdir -p "$out"
 runs=("${3:+-only-testing:$3}")
 # Den Rechte-Dialog gibt es je Simulator nur einmal: Wer ihn ein zweites Mal braucht, läuft danach im zurückgesetzten.
 [ "${3:-}" = LichtstandUITests/ZyklusTests ] && runs+=("-only-testing:LichtstandUITests/ZyklusAblehnenTests")
+# Einzige Tests am echten Kalender von iOS, deshalb für sich im zurückgesetzten Simulator.
+real=-only-testing:LichtstandUITests/KalenderEchtTests
+[ "${3:-}" = LichtstandUITests/KalenderTests ] && runs+=("$real")
 # „KIServerKlein“ und „EigeneKIKlein“ sind dieselben Seiten nur auf dem kleinen iPhone, beides zusammen dauert zu lange.
 [[ "${3:-}" =~ ^LichtstandUITests/(KIServer|EigeneKI)KleinTests$ ]] && runs=()
 phone=$(xcrun simctl list devices available -j | python3 -c "
@@ -49,6 +52,11 @@ for ((n = 0; n < ${#runs[@]}; n++)); do
   [ "$n" -gt 0 ] && xcrun simctl shutdown "$phone" && xcrun simctl erase "$phone"
   xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
   xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
+  if [ "${runs[$n]}" = "$real" ]; then
+    # Das Recht vergibt simctl nur an eine App, die schon da ist.
+    app=$(ls -d "$data"/Build/Products/*-iphonesimulator/Lichtstand.app | head -1)
+    xcrun simctl install "$phone" "$app" && xcrun simctl privacy "$phone" grant calendar "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")"
+  fi
   run_tests "" ${runs[$n]}
 done
 # Zyklus-, Labor-, Änderungs-, Wecker- und Gesprächsseiten und der Notrufhinweis zusätzlich auf dem kleinsten vorhandenen iPhone.
@@ -64,7 +72,7 @@ case "${3:-}" in
   LichtstandUITests/GespraecheTests) for t in testVertraulich testVertraulichOhneNetz testVertraulichBleibt testZurueckgelegtBleibtLesbar testDiagramm testMerken testUngelesen testFremderTextAendertNichts testGedaechtnis; do pages+=("-only-testing:LichtstandUITests/GespraecheTests/$t"); done ;;
   LichtstandUITests/GespraecheBilderTests) for t in testSeiten testGrosseSchrift testGespeichert testUnlesbar; do pages+=("-only-testing:LichtstandUITests/GespraecheBilderTests/$t"); done ;;
   LichtstandUITests/WeckerTests) pages=(-only-testing:LichtstandUITests/WeckerTests/testHauptseiten -only-testing:LichtstandUITests/WeckerTests/testAbgelehnt -only-testing:LichtstandUITests/WeckerTests/testFehler) ;;
-  LichtstandUITests/KalenderTests) for t in testPlanLandetImKalender testEinschaltenUndBehalten testZustimmung testAssistentLiestTermine testBefehlImTermin testZustaende testGrosseSchrift; do pages+=("-only-testing:LichtstandUITests/KalenderTests/$t"); done ;;
+  LichtstandUITests/KalenderTests) for t in testPlanLandetImKalender testEinschaltenUndBehalten testZustimmung testAssistentLiestTermine testBefehlImTermin testZustaende testFehlt testPlaeneUnlesbar testGrosseSchrift; do pages+=("-only-testing:LichtstandUITests/KalenderTests/$t"); done ;;
   *) pages=() ;;
 esac
 if [ ${#pages[@]} -gt 0 ]; then

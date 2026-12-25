@@ -24,8 +24,14 @@ final class KalenderZugang {
     private(set) var consent = CalendarConsent()
     private(set) var state = PlanCalendar.State.unknown
     private(set) var problem: String?
-    /// Was im eigenen Kalender steht. `nil`, wenn es ihn nicht gibt.
+    /// Die Trainings im Kalender stammen aus einem Plan, der der App fehlt, und bleiben deshalb stehen.
+    private(set) var isWaiting = false
+    /// Was im eigenen Kalender steht, nur solange `countsContents` gilt. `nil`, wenn es ihn nicht gibt.
     private(set) var contents: CalendarContents?
+    /// Nur bei offener Kalenderseite: Das Zählen durchsucht viele Jahre und liefe sonst bei jedem Speichern mit.
+    @ObservationIgnored var countsContents = false { didSet { if countsContents != oldValue { show() } } }
+    /// Damit gleicht der Kalender schon.
+    @ObservationIgnored private var synced: OwnPlans?
 
     private init() {
         #if DEBUG
@@ -55,7 +61,10 @@ final class KalenderZugang {
         changed()
     }
 
-    /// Nach jeder Änderung an den eigenen Daten, beim Öffnen der App und wenn sich im Kalender etwas getan hat. Fasst schnelle Änderungen zusammen.
+    /// Nach jeder Änderung an den eigenen Daten. Durchsucht den Kalender nur, wenn sich an den Plänen etwas geändert hat.
+    func dataChanged() { if let model, model.calendarPlans != synced { changed() } }
+
+    /// Beim Öffnen der App oder der Kalenderseite und wenn sich im Kalender etwas getan hat. Fasst schnelle Änderungen zusammen.
     func changed() {
         guard model != nil else { return }
         waiting?.cancel()
@@ -69,7 +78,9 @@ final class KalenderZugang {
     func syncNow() {
         guard let model else { return }
         waiting?.cancel(); waiting = nil
-        plan.sync(model.calendarPlans)
+        let plans = model.calendarPlans
+        plan.sync(plans)
+        synced = plan.problem == nil ? plans : nil
     }
 
     /// Einzige Stelle, die den Stand für die Oberfläche übernimmt.
@@ -79,7 +90,8 @@ final class KalenderZugang {
         if calendars != found { calendars = found }
         if state != plan.state { state = plan.state }
         if problem != plan.problem { problem = plan.problem }
-        let new = state == .on || state == .left ? plan.contents : nil
+        if isWaiting != plan.isWaiting { isWaiting = plan.isWaiting }
+        let new = countsContents && (state == .on || state == .left) ? plan.contents : nil
         if contents != new { contents = new }
     }
 
@@ -130,9 +142,12 @@ final class KalenderZugang {
     /// Ein anderer Kalender heißt schon so, etwa von einem zweiten iPhone. Nur für den Hinweis vor dem Anlegen.
     var hasNamesake: Bool { (state == .off || state == .missing) && calendars.contains { $0.title == Self.name } }
 
+    /// Der eigene Kalender von früher fehlt auf dem iPhone. Vielleicht kommt er wieder, ein neuer stünde dann daneben.
+    var hasLostCalendar: Bool { plan.ownCalendar.map { !dienst.hasCalendar($0) } == true }
+
     func turnOn() { plan.turnOn(model?.calendarPlans) }
     func turnOff(deletes: Bool) { plan.turnOff(deletes: deletes) }
 
-    /// Alles auf diesem iPhone gelöscht: Die App liest und trägt nichts mehr ein. Der Kalender bleibt und lässt sich in den Einstellungen löschen.
+    /// Bevor alles auf diesem iPhone gelöscht wird: Die App liest und trägt nichts mehr ein. Der Kalender bleibt und lässt sich in den Einstellungen löschen.
     func forget() { withdraw(); plan.turnOff(deletes: false) }
 }

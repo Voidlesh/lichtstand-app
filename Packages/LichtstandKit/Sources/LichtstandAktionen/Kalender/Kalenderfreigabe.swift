@@ -35,7 +35,7 @@ public enum SharedFromCalendar: Sendable, CaseIterable {
     public var text: String {
         switch self {
         case .time: "Tag, Beginn und Ende von Terminen aus den Kalendern, die du auswählst, und wie viele es sind"
-        case .title: "die Titel dieser Termine, auch von Terminen, die andere geschrieben haben"
+        case .title: "die Titel dieser Termine, auch von Terminen, die andere geschrieben haben. Was im Titel steht, geht mit hinaus, auch Namen, Orte und Telefonnummern"
         }
     }
 }

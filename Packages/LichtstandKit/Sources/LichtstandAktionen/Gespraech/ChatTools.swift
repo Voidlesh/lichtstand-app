@@ -85,11 +85,12 @@ struct ChatTools {
         if call.name == "show_chart", case .success(let value) = ActionReader.run(call.name, call.input, channel: .assistant, in: context), let chart = try? ActionReader.chart(call.input, context) {
             return Result(reply: OutgoingReply(value).block(for: call), shown: .chart(chart.request))
         }
-        let reply: OutgoingReply = switch ActionReader.run(call.name, call.input, channel: .assistant, in: context) {
-        case .success(let value): OutgoingReply(value)
-        case .failure(let failure): OutgoingReply(failure.reply, isError: true)
+        let reply: OutgoingReply, activity: ReadActivity
+        switch ActionReader.run(call.name, call.input, channel: .assistant, in: context) {
+        case .success(let value): reply = OutgoingReply(value); activity = ReadActivity(call, reply, in: context)
+        case .failure(let failure): reply = OutgoingReply(failure.reply, isError: true); activity = ReadActivity(call, notRead: failure, today: context.today)
         }
-        var result = Result(reply: reply.block(for: call), shown: ActionCatalog.find(call.name) == nil ? nil : .read(ReadActivity(call, reply, in: context)))
+        var result = Result(reply: reply.block(for: call), shown: ActionCatalog.find(call.name) == nil ? nil : .read(activity))
         if call.name == "get_calendar", !reply.isError, case .read(_, let calendars) = context.appointments {
             result.calendars = calendars
             result.isForeign = reply.content["events"]?.items?.contains { $0["title"] != nil } ?? false
@@ -145,14 +146,15 @@ struct ChatTools {
 
 extension ReadActivity {
     init(_ call: ToolCall, _ reply: OutgoingReply, in context: ReadContext) {
-        let subject = Self.subject(call), when = call.name == "get_calendar" ? Self.days(call.input, context.today) : Self.period(call.input, context.today)
+        let subject = Self.subject(call), when = Self.when(call, context.today)
         let title = [subject, when, reply.isError ? "nicht gelesen" : call.name == "search_exercises" ? "gesucht" : "gelesen"].compactMap { $0 }.joined(separator: " ")
         let lines = reply.isError ? [Line(title: nil, text: reply.content["message"]?.text ?? "")] : call.name == "get_calendar" ? ReadLabels.appointments(reply.content) : ReadLabels.lines(reply.content, area: call.name.replacingOccurrences(of: "get_", with: ""), today: context.today)
         self.init(actionID: call.name, title: title, lines: lines, isFailed: reply.isError)
     }
 
-    init(_ call: ToolCall, notRead failure: ActionFailure) {
-        let title = [Self.subject(call), Self.period(call.input, .today), "nicht gelesen"].compactMap { $0 }.joined(separator: " ")
+    /// Mit dem Satz für Menschen: Der andere enthält Anweisungen an das Sprachmodell.
+    init(_ call: ToolCall, notRead failure: ActionFailure, today: DayKey = .today) {
+        let title = [Self.subject(call), Self.when(call, today), "nicht gelesen"].compactMap { $0 }.joined(separator: " ")
         self.init(actionID: call.name, title: title, lines: [Line(title: nil, text: failure.userText)], isFailed: true)
     }
 
@@ -200,6 +202,8 @@ extension ReadActivity {
         default: ActionCatalog.find(call.name)?.title ?? "Werte"
         }
     }
+
+    private static func when(_ call: ToolCall, _ today: DayKey) -> String? { call.name == "get_calendar" ? days(call.input, today) : period(call.input, today) }
 
     /// Termine liegen meist in der Zukunft: „von heute“, „von morgen“, „vom 17.6. bis 23.6.“
     private static func days(_ input: JSONValue, _ today: DayKey) -> String? {
@@ -263,7 +267,7 @@ enum ReadLabels {
     /// Je Termin genau das, was das Modell bekam: Tag, Uhrzeit und Titel.
     static func appointments(_ value: JSONValue) -> [ReadActivity.Line] {
         let events = value["events"]?.items ?? [], omitted = value["omitted"]?.int ?? 0
-        if events.isEmpty { return [.init(title: nil, text: "In diesem Zeitraum steht nichts im Kalender.")] }
+        if events.isEmpty { return [.init(title: nil, text: "In den ausgewählten Kalendern steht in diesem Zeitraum nichts.")] }
         var lines = events.map { event -> ReadActivity.Line in
             let first = event["date"].map { text($0, "date") } ?? "", last = event["end_date"].map { text($0, "date") }
             let start = event["start"]?.text, end = event["end"]?.text

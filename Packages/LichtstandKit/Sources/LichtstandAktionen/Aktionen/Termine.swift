@@ -98,8 +98,7 @@ private extension Appointment {
 
     func reply(_ calendar: Calendar) -> JSONValue {
         let first = DayKey(start, calendar: calendar)
-        // Ein ganztägiger Termin endet je nach Quelle um 23:59 Uhr oder um Mitternacht danach.
-        let last = isAllDay && end > start ? DayKey(end.addingTimeInterval(-1), calendar: calendar) : DayKey(end, calendar: calendar)
+        let last = isAllDay ? DayKey(lastOf: start, end, calendar: calendar) : DayKey(end, calendar: calendar)
         var fields: [String: JSONValue] = ["date": .string(first.description), "all_day": .bool(isAllDay)]
         if last != first { fields["end_date"] = .string(last.description) }
         if !isAllDay { fields["start"] = .string(start.clock(calendar)); fields["end"] = .string(end.clock(calendar)) }

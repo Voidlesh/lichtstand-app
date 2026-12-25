@@ -9,6 +9,7 @@ public struct FileStore: Sendable {
         public let damaged: [String], locked: [String], deleted: [String]
         /// Beim Löschen wovon alte Kopien mit verschwinden.
         let clearing: [String]
+        public let plans: PlanReading
         public var errorDescription: String? {
             var parts: [String] = []
             if !damaged.isEmpty { parts.append("Beschädigt: \(listed(damaged)). Die alte Datei bleibt aufgehoben.") }
@@ -38,6 +39,8 @@ public struct FileStore: Sendable {
     private var unread: Set<String> = []
     /// Dateien, aus denen beim Lesen etwas wegfiel. Vor dem ersten Überschreiben entsteht davon eine Kopie.
     private var shortened: Set<String> = []
+    /// Ob beim letzten Lesen alle Trainingspläne da waren.
+    public private(set) var plans = PlanReading.none
 
     public init(folder: URL, confidentialFolder: URL) { self.folder = folder; self.confidentialFolder = confidentialFolder }
 
@@ -59,6 +62,7 @@ public struct FileStore: Sendable {
             } catch { damaged.append(slot) }
         }
         collections.settle()
+        plans = PlanReading(isRead: !locked.contains { $0.key == PlanReading.key }, isPartial: damaged.contains { $0.key == PlanReading.key } || shortened.contains { $0 == PlanReading.file })
         guard !damaged.isEmpty || !locked.isEmpty else { return collections }
 
         if !damaged.isEmpty {
@@ -73,7 +77,7 @@ public struct FileStore: Sendable {
             }
         }
         throw LoadProblem(collections: collections, damaged: damaged.filter { !$0.isConfidential }.map(\.title), locked: locked.map(\.title),
-                          deleted: damaged.filter(\.isConfidential).map(\.title), clearing: Set(damaged.compactMap { Self.clearable[$0.key] }).sorted())
+                          deleted: damaged.filter(\.isConfidential).map(\.title), clearing: Set(damaged.compactMap { Self.clearable[$0.key] }).sorted(), plans: plans)
     }
 
     /// Schreibt nur, was sich geändert hat. Eine leere Liste vertraulicher Gespräche heißt: Datei weg.
@@ -167,6 +171,26 @@ public struct FileStore: Sendable {
         let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day, .hour, .minute, .second], from: now)
         return String(format: "%04d-%02d-%02d-%02d%02d%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0, c.hour ?? 0, c.minute ?? 0, c.second ?? 0)
     }
+}
+
+/// Wie weit sich die Trainingspläne beim Start lesen ließen. Entsteht nur in `FileStore`, damit niemand Vollständigkeit bloß behauptet.
+public struct PlanReading: Sendable, Equatable {
+    static let key = "plans", file = "plaene.json"
+    let isRead: Bool, isPartial: Bool
+    init(isRead: Bool, isPartial: Bool) { self.isRead = isRead; self.isPartial = isPartial }
+    /// Noch nichts gelesen.
+    public static let none = PlanReading(isRead: false, isPartial: false)
+}
+
+/// Die eigenen Trainingspläne samt der Auskunft, ob beim Start welche fehlten. Nur danach darf der Kalender Einträge entfernen: Eine leere Liste
+/// aus einer beschädigten Datei heißt nicht, dass es keinen Plan gibt.
+public struct OwnPlans: Sendable, Equatable {
+    public let all: [TrainingPlan], isPartial: Bool
+    init(_ all: [TrainingPlan], isPartial: Bool = false) { self.all = all; self.isPartial = isPartial }
+}
+public extension UserData {
+    /// `nil`, solange die eigenen Pläne nicht zu sehen sind: mit Beispieldaten und vor dem Lesen.
+    func ownPlans(_ reading: PlanReading) -> OwnPlans? { isDemo || !reading.isRead ? nil : OwnPlans(own.plans, isPartial: reading.isPartial) }
 }
 
 private func listed(_ names: [String]) -> String { names.formatted(.list(type: .and).locale(Locale(identifier: "de_DE"))) }

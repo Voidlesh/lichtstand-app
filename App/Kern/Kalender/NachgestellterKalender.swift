@@ -18,6 +18,8 @@ final class NachgestellterKalender: KalenderDienst, PlanCalendarMemory {
         case gewaehlt
         /// Zugestimmt, gewählt und eingetragen, danach das Recht entzogen.
         case entzogen
+        /// Wie `entzogen`, aber die Datenschutzeinstellungen sind zurückgesetzt: iOS hat noch nicht wieder gefragt.
+        case ungefragt
         /// Erlaubt und zugestimmt, aber nichts gewählt.
         case ohneWahl
         /// Erlaubt, aber es gibt keinen Kalender.
@@ -62,7 +64,7 @@ final class NachgestellterKalender: KalenderDienst, PlanCalendarMemory {
         defaults.removePersistentDomain(forName: Self.suite)
         content = Self.start(fall)
         let chosen: [String]? = switch fall {
-        case .gewaehlt, .entzogen: ["arbeit"]
+        case .gewaehlt, .entzogen, .ungefragt: ["arbeit"]
         case .verschwunden: ["alt"]
         case .teils: ["arbeit", "alt"]
         case .ohneWahl, .leer: []
@@ -81,6 +83,7 @@ final class NachgestellterKalender: KalenderDienst, PlanCalendarMemory {
         case .bereit, .gespeichert: break
         case .abgelehnt: new.access = "denied"
         case .entzogen: new.access = "denied"; new.record = PlanCalendarRecord(calendar: own, isOn: true); new.shelves.append(Shelf(id: own, title: KalenderZugang.name, account: "iCloud"))
+        case .ungefragt: new.record = PlanCalendarRecord(calendar: own, isOn: true); new.shelves.append(Shelf(id: own, title: KalenderZugang.name, account: "iCloud"))
         case .leer: new.access = "granted"; new.shelves = []
         case .gewaehlt, .ohneWahl, .verschwunden, .teils: new.access = "granted"
         case .eingetragen, .liegengeblieben:

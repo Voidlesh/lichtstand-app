@@ -6,7 +6,7 @@ import LichtstandUI
 import SwiftUI
 import UIKit
 
-/// Der Kalender des iPhones, wie die App ihn braucht. Tests bekommen `NachgestellterKalender`, nie den echten.
+/// Der Kalender des iPhones, wie die App ihn braucht. Bedientests bekommen `NachgestellterKalender`, nur `KalenderEchtprobe` prüft den echten im Simulator.
 @MainActor
 protocol KalenderDienst: PlanCalendarStore {
     /// Fragt iOS um Zugriff, falls das noch nie geschah.
@@ -93,7 +93,7 @@ final class EventKitDienst: KalenderDienst {
         return events(of: id, DateInterval(start: from, end: end)).map { event in
             let day = DayKey(event.startDate)
             return StoredEntry(id: event.eventIdentifier ?? event.calendarItemIdentifier, unit: Self.unit(event), day: day, title: event.title ?? "",
-                               isPlain: event.isAllDay && !event.hasRecurrenceRules && DayKey(event.endDate) == day)
+                               isPlain: event.isAllDay && !event.hasRecurrenceRules && DayKey(lastOf: event.startDate, event.endDate) == day)
         }
     }
 

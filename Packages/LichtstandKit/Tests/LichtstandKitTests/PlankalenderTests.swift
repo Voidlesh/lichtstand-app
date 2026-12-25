@@ -49,6 +49,11 @@ import Testing
     func save(_ record: PlanCalendarRecord) throws { if isLocked { throw Locked() }; self.record = record }
 }
 
+private extension PlanCalendar {
+    func sync(_ plans: [TrainingPlan]) { sync(OwnPlans(plans)) }
+    func turnOn(_ plans: [TrainingPlan]) { turnOn(OwnPlans(plans)) }
+}
+
 /// Geplante Trainings im eigenen Kalender: nichts doppelt, nichts Fremdes angefasst, nichts Geschütztes darin.
 @MainActor @Suite struct PlankalenderTests {
     private let store = FakeStore(), memory = FakeMemory()
@@ -279,7 +284,7 @@ import Testing
         own.turnOn(plans)
         store.access = .notAsked
         own.sync([])
-        #expect(own.state != .noPermission && titles().count == 5)
+        #expect(own.state == .notAsked && titles().count == 5)
         store.access = .granted
         own.sync(plans)
         #expect(own.state == .on && titles().count == 5)
@@ -312,11 +317,56 @@ import Testing
         start().turnOn(plans)
         try Data("kaputt".utf8).write(to: home.appendingPathComponent("plaene.json"))
         for _ in 0..<2 {
-            var next = files(), read = UserCollections()
-            do { read = try next.load() } catch let problem as FileStore.LoadProblem { read = problem.collections }
-            start().sync(read.plans)
-            try next.save(UserData(own: read))
-            #expect(read.plans.isEmpty && titles().count == 5)
+            var next = files(), read = UserCollections(), reading = PlanReading.none
+            do { read = try next.load(); reading = next.plans } catch let problem as FileStore.LoadProblem { read = problem.collections; reading = problem.plans }
+            let own = start(), data = UserData(own: read)
+            own.sync(data.ownPlans(reading))
+            try next.save(data)
+            #expect(read.plans.isEmpty && titles().count == 5 && own.isWaiting && own.problem == nil)
+        }
+        // Läuft wieder ein Plan, folgt der Kalender ihm wie sonst, auch wenn er noch in derselben Sitzung endet.
+        let own = start()
+        own.sync(OwnPlans([], isPartial: true))
+        #expect(own.isWaiting)
+        var new = plans
+        new[0].weeks = [[], [], [PlannedWorkout(weekday: 3, title: "Neu", kind: .running, targetMinutes: 20)]]
+        own.sync(OwnPlans(new, isPartial: true))
+        #expect(titles() == ["2026-06-24 Neu, 20 Minuten"] && !own.isWaiting)
+        own.sync(OwnPlans([], isPartial: true))
+        #expect(titles().isEmpty && !own.isWaiting)
+    }
+
+    /// Gesperrt oder noch nicht gelesen heißt: nichts anfassen. Beispieldaten auch.
+    @Test func ungelesenesUndBeispieldatenSindKeinePlaene() throws {
+        var own = UserCollections()
+        own.plans = plans
+        let whole = PlanReading(isRead: true, isPartial: false)
+        #expect(UserData(own: own).ownPlans(.none) == nil && UserData(own: own).ownPlans(whole) == OwnPlans(plans))
+        own.settings.demoMode = true
+        #expect(UserData(own: own).ownPlans(whole) == nil)
+    }
+
+    /// Nach einer Neuinstallation kennt die App ihren Kalender noch, aber keinen Plan. Einschalten allein löscht nichts.
+    @Test func einschaltenOhnePlanLoeschtNichts() {
+        start().turnOn(plans)
+        memory.record = PlanCalendarRecord(calendar: "neu1")
+        let own = start()
+        own.turnOn([])
+        #expect(own.state == .on && own.isWaiting && titles().count == 5)
+        start().sync([])
+        #expect(titles().count == 5, "Auch nach einem Neustart")
+        own.sync(plans)
+        #expect(!own.isWaiting && titles().count == 5)
+        own.sync([])
+        #expect(titles().isEmpty)
+    }
+
+    /// Ganztägiges endet je nach Kalenderdienst anders, auch am Tag der Zeitumstellung mit 23 oder 25 Stunden.
+    @Test func letzterTagEinesGanztaegigen() {
+        for day in [lastDay, DayKey(year: 2026, month: 3, day: 29), DayKey(year: 2026, month: 10, day: 25)] {
+            let start = day.start(berlin), next = day.adding(1).start(berlin)
+            #expect([start, next, next.addingTimeInterval(-1)].allSatisfy { DayKey(lastOf: start, $0, calendar: berlin) == day })
+            #expect(DayKey(lastOf: start, next.addingTimeInterval(1), calendar: berlin) == day.adding(1))
         }
     }
 }

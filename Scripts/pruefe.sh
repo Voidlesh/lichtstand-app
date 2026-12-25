@@ -121,7 +121,7 @@ guarded "Sammlung aller eigenen Daten" \
   'UserCollections|CollectionFile|userData|zyklus\.json|(^|[^A-Za-z0-9_])(model|m|appModel)\.data([^A-Za-z0-9_.?!]|$)' \
   "Nur die einzelnen Felder benutzen, die wirklich gebraucht werden (model.data.profile)." \
   "$kit"/Daten/{EigeneDaten,Ablage,Dateiablage}.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/Fuellung.swift App/Kern/{AppModel,LocalStore,ZyklusStand}.swift \
-  App/Bereiche/Zyklus/ZyklusView.swift App/Bereiche/Einstellungen/EinstellungenView.swift
+  App/Bereiche/Zyklus/ZyklusView.swift App/Bereiche/Einstellungen/EinstellungenView.swift App/Kern/Kalender/KalenderEchtprobe.swift
 
 # Der Export enthält die offenen Einträge, deshalb gilt für ihn dasselbe.
 guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." \
@@ -219,21 +219,28 @@ hits=$(grep -rnE '(userData\.change|changeUserData).*[.](memories|editable)' App
 [ -n "$hits" ] && report "Gedächtnis an AppModel.update vorbei geändert. Lösung: model.update benutzen, sonst erfahren die Gespräche nichts davon." "$hits"
 
 # Der Kalender des iPhones: Nur eine Datei öffnet ihn. Sonst ließe sich an Zustimmung, Beispieldaten und der gespeicherten Kennung vorbei lesen oder löschen.
-dienst=App/Kern/Kalender/KalenderDienst.swift
+# `KalenderEchtprobe` gibt es nur im Debug-Bau für den Simulator: Sie prüft diese Datei am echten Kalender.
+dienst=App/Kern/Kalender/KalenderDienst.swift probe=App/Kern/Kalender/KalenderEchtprobe.swift
 [ -e "$dienst" ] || report "Datei fehlt. Lösung: dienst in Scripts/pruefe.sh anpassen." "$dienst"
-hits=$(grep -rnE 'import EventKit|(^|[^A-Za-z])EK[A-Z][A-Za-z]+|EventKitDienst\(' . --include='*.swift' --exclude-dir=build --exclude-dir=.build | sed 's#^\./##' | grep -vE "^$dienst:|^App/Kern/Kalender/KalenderZugang\.swift:[0-9]+: *let dienst = EventKitDienst\(\)$")
+[ "$(head -1 "$probe")" = "#if DEBUG" ] && [ "$(tail -1 "$probe")" = "#endif" ] || report "Die Probe am echten Kalender gehört ganz in „#if DEBUG“." "$probe"
+hits=$(grep -rnE 'import EventKit|(^|[^A-Za-z])EK[A-Z][A-Za-z]+|EventKitDienst\(' . --include='*.swift' --exclude-dir=build --exclude-dir=.build | sed 's#^\./##' | grep -vE "^$dienst:|^$probe:|^App/Kern/Kalender/KalenderZugang\.swift:[0-9]+: *let dienst = EventKitDienst\(\)$")
 [ -n "$hits" ] && report "EventKit außerhalb von $dienst. Lösung: KalenderZugang.shared benutzen, dort werden Zustimmung, Auswahl und Beispieldaten geprüft." "$hits"
 # Ort, Teilnehmer, Notizen und Adresse liest die App nie. Notiz und Link gibt es nur an den eigenen Einträgen, in genau zwei Zeilen.
 hits=$(grep -nE '\.(location|structuredLocation|attendees|organizer|hasNotes|hasAttendees|notes|url|virtualConference|birthdayContactIdentifier)([^A-Za-z]|$)' "$dienst" \
   | grep -vE '^[0-9]+: *(private static func unit\(_ event: EKEvent\) -> UUID\? \{ PlanEntry\.unit\(link: event\.url\?\.absoluteString, note: event\.notes\) \}|event\.url = URL\(string: entry\.link\); event\.notes = entry\.note)$')
 [ -n "$hits" ] && report "Mehr als Beginn, Ende und Titel aus dem Kalender. Lösung: weglassen, die Zustimmung nennt nur das." "$hits"
 # Der eigene Kalender wird nur an seiner Kennung erkannt. Der Name dient allein dem Hinweis vor dem Anlegen.
-hits=$(grep -rnE '(title|name) *(==|!=)|(==|!=) *(KalenderZugang\.name|Self\.name|"Lichtstand")' App/Kern/Kalender App/Bereiche/Einstellungen/KalenderView.swift "$actions"/Kalender --include='*.swift' \
+hits=$(grep -rnE '(title|name) *(==|!=)|(==|!=) *(KalenderZugang\.name|Self\.name|"Lichtstand")' App/Kern/Kalender App/Bereiche/Einstellungen/KalenderView.swift "$actions"/Kalender --include='*.swift' --exclude=KalenderEchtprobe.swift \
   | grep -vE '\$0\.title == "iCloud"|var hasNamesake: Bool|isPlain && day == entry\.day && title == entry\.title')
 [ -n "$hits" ] && report "Kalender am Namen erkannt. Lösung: PlanCalendar.ownCalendar benutzen, sonst trifft das Löschen einen fremden Kalender." "$hits"
 # Was der Kalender „Lichtstand“ bekommt, landet vielleicht in iCloud: nur Pläne, und nie die Beispieldaten.
-grep -qE 'plan\.sync\(model\.calendarPlans\)' App/Kern/Kalender/KalenderZugang.swift && grep -qE 'var calendarPlans: .*isLoaded && !isErasing && !userData\.isDemo \?' App/Kern/AppModel.swift && grep -q 'KalenderZugang\.shared\.changed()' <<<"$(body 'save()')" \
-  || report "Der Kalender folgt nicht mehr nur den eigenen Plänen. Lösung: AppModel.calendarPlans benutzen und KalenderZugang.shared.changed() in AppModel.save() aufrufen." App/Kern/AppModel.swift
+grep -qE 'let plans = model\.calendarPlans$' App/Kern/Kalender/KalenderZugang.swift && grep -qE 'var calendarPlans: .*isLoaded && !isErasing \? userData\.ownPlans\(planReading\)' App/Kern/AppModel.swift && grep -q 'KalenderZugang\.shared\.dataChanged()' <<<"$(body 'save()')" \
+  || report "Der Kalender folgt nicht mehr nur den eigenen Plänen. Lösung: AppModel.calendarPlans benutzen und KalenderZugang.shared.dataChanged() in AppModel.save() aufrufen." App/Kern/AppModel.swift
+# Endet die App mitten im Löschen, fände der nächste Start keinen Plan und nähme die Trainings aus dem Kalender.
+[ "$(grep -oE 'KalenderZugang\.shared\.forget|store\.erase' <<<"$(body 'eraseAll()')" | head -1)" = KalenderZugang.shared.forget ] \
+  || report "Der Kalender erfährt zu spät vom Löschen. Lösung: KalenderZugang.shared.forget() in eraseAll vor store.erase aufrufen." App/Kern/AppModel.swift
+# Den Satz im Rechte-Dialog von iOS sieht auch, wer eine App ohne Server hat.
+grep -q "Claude" App/Info.plist && report "Claude im Rechte-Dialog. Lösung: neutral schreiben und den Dienst außerhalb des iPhones trotzdem nennen." App/Info.plist
 
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.

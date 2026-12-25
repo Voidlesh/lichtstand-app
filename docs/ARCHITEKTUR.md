@@ -109,7 +109,7 @@ Aus Text oder Foto entsteht ein `MealEstimate`, von Claude über den Server oder
 
 ## Kalender
 
-Zwei getrennte Dinge auf einer Seite (`KalenderView`), beide am Anfang aus. `KalenderZugang` verbindet sie mit der App, `KalenderDienst.swift` ist die einzige Datei mit EventKit. Im Simulator gibt es nur `NachgestellterKalender` (`-kalender <fall>`).
+Zwei getrennte Dinge auf einer Seite (`KalenderView`), beide am Anfang aus. `KalenderZugang` verbindet sie mit der App, `KalenderDienst.swift` ist die einzige Datei mit EventKit. Im Simulator gibt es nur `NachgestellterKalender` (`-kalender <fall>`), mit einer Ausnahme: `KalenderEchtprobe` prüft den Dienst am echten Kalender eines Simulators, den `Scripts/uitests.sh` davor zurücksetzt. Ohne Server fehlt der Teil zum Lesen.
 
 **Lesen für den Assistenten.** `get_calendar` gibt es nur im Gespräch, nie für eine verbundene KI. `ChatTools` öffnet den Kalender nur für einen gültigen Aufruf, höchstens 14 Tage auf einmal und 60 Termine, der Rest steht als Zahl in `omitted`.
 - **Zustimmung:** eine eigene, `ki.kalender.zustimmung.1`, weil die Titel von anderen stammen können. Dazu wählt der Nutzer jeden Kalender einzeln. Endet die Zustimmung zu Claude, endet diese mit.
@@ -120,9 +120,10 @@ Zwei getrennte Dinge auf einer Seite (`KalenderView`), beide am Anfang aus. `Kal
 
 **Geplante Trainings.** `PlanCalendar` (Rechenkern, mit nachgestelltem Kalender getestet) hält den Kalender „Lichtstand“ gleich mit dem laufenden Plan, ab heute und nur in diese Richtung. Er vergleicht jedes Mal den ganzen Stand statt einzelner Änderungen. Deshalb ist egal, wer den Plan geändert hat: `AppModel.save` meldet jede Änderung, auch von Assistent, eigener KI und „Rückgängig“. Einträge sind ganztägig, denn ein Plan kennt keine Uhrzeit.
 - **Welcher Kalender:** nur der, dessen Kennung beim Anlegen gespeichert wurde (`KalenderMerker`, Schlüsselbund). Fehlt sie oder passt sie nicht, ändert und löscht die App nichts.
-- **Keine doppelten Einträge:** Jeder Eintrag trägt die Kennung seiner Einheit im Link und in der Notiz. Gesichert wird alles auf einmal oder nichts, und die Kennung des Kalenders liegt schon da, bevor er entsteht. Neustart und Abbruch hinterlassen deshalb nichts Doppeltes. Eine Neuinstallation findet den Kalender wieder, trägt aber erst nach dem Einschalten ein, sonst räumte die leere App ihn aus.
+- **Keine doppelten Einträge:** Jeder Eintrag trägt die Kennung seiner Einheit im Link und in der Notiz. Gesichert wird alles auf einmal oder nichts, und die Kennung des Kalenders liegt schon da, bevor er entsteht. Neustart und Abbruch hinterlassen deshalb nichts Doppeltes. Eine Neuinstallation findet den Kalender wieder, trägt aber erst nach dem Einschalten ein, sonst räumte die leere App ihn aus. Rückt eine verpasste Einheit auf einen späteren Tag, wandert ihr Eintrag mit (bis 28 Tage zurück).
+- **Fehlende Pläne:** Eine leere Liste aus einer beschädigten Datei heißt nicht, dass es keinen Plan gibt. `FileStore` meldet das als `PlanReading`, und `PlanCalendarRecord.waits` hält es über den nächsten Start hinaus fest: Die Einträge bleiben, bis wieder ein Plan läuft. Dasselbe gilt beim Einschalten ohne Plan, zum Beispiel nach einer Neuinstallation.
 - **Grenzen:** Ein zweites iPhone kennt die Kennung nicht und legt nach einer Warnung einen eigenen Kalender an. Dasselbe gilt für ein neues iPhone aus einer Sicherung. Vergibt iCloud nach einem vollständigen Abgleich neue Kennungen, meldet die App den Kalender als verschwunden und fasst den alten nicht an. Verschiebt der Nutzer einen Eintrag in einen anderen Kalender, bleibt er dort, und Lichtstand trägt ihn neu ein.
-- **Alles löschen** beendet das Eintragen, der Kalender bleibt bis zum ausdrücklichen Löschen stehen.
+- **Alles löschen** beendet zuerst das Eintragen, der Kalender bleibt bis zum ausdrücklichen Löschen stehen.
 
 ## Wecker
 

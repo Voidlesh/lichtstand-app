@@ -9,6 +9,8 @@ public struct PlanEntry: Sendable, Equatable {
     public let unit: UUID, day: DayKey, title: String
     /// So weit voraus wird eingetragen. Weiter reicht kein Plan.
     static let daysAhead = 3 * 365
+    /// So weit zurück sucht die App den Eintrag einer verpassten Einheit, die auf einen späteren Tag gerückt ist.
+    static let daysBack = 28
 
     /// Der laufende Plan ab heute. Vergangenes bleibt stehen, wie es war.
     static func all(_ plans: [TrainingPlan], from today: DayKey) -> [PlanEntry] {
@@ -41,6 +43,11 @@ public struct PlanEntry: Sendable, Equatable {
         guard let note, let place = note.range(of: label, options: .backwards) else { return nil }
         return UUID(uuidString: String(note[place.upperBound...].prefix(36)))
     }
+}
+
+public extension DayKey {
+    /// Letzter Tag eines ganztägigen Eintrags. Der endet je nach Kalenderdienst um 23:59 Uhr, um Mitternacht danach oder an seinem Beginn.
+    init(lastOf start: Date, _ end: Date, calendar: Calendar = .current) { self.init(end > start ? end.addingTimeInterval(-1) : end, calendar: calendar) }
 }
 
 /// Was im eigenen Kalender steht.
@@ -122,8 +129,9 @@ public protocol PlanCalendarStore: AnyObject {
 
 /// Kennung des Kalenders, den diese App angelegt hat, und ob sie dort einträgt.
 public struct PlanCalendarRecord: Codable, Sendable, Equatable {
-    public var calendar: String?, isOn = false
-    public init(calendar: String? = nil, isOn: Bool = false) { self.calendar = calendar; self.isOn = isOn }
+    /// `waits`: Was im Kalender steht, stammt aus Plänen, die der App fehlen. Es bleibt, bis wieder ein Plan läuft.
+    public var calendar: String?, isOn = false, waits = false
+    public init(calendar: String? = nil, isOn: Bool = false, waits: Bool = false) { self.calendar = calendar; self.isOn = isOn; self.waits = waits }
 }
 
 @MainActor
@@ -145,6 +153,8 @@ public final class PlanCalendar {
         case on
         /// An, aber iOS erlaubt den Zugriff nicht mehr.
         case noPermission
+        /// An, aber iOS hat (wieder) noch nicht gefragt, zum Beispiel nach dem Zurücksetzen der Datenschutzeinstellungen.
+        case notAsked
         /// An, aber den Kalender gibt es auf dem iPhone nicht mehr.
         case missing
     }
@@ -160,6 +170,8 @@ public final class PlanCalendar {
     /// Dieselben Schritte wie eben: Der Kalenderdienst behält etwas nicht so, wie es eingetragen wurde.
     private var last: (steps: CalendarSteps, count: Int)?
     private static let mostRepeats = 3
+    /// Unvollständig Gelesenes zählt einmal je Start. Danach stammt jede Änderung am Plan vom Nutzer.
+    private var hasSeenLoss = false
 
     public init(store: any PlanCalendarStore, memory: any PlanCalendarMemory, clock: @escaping @MainActor () -> Date = { Date() }, calendar: @escaping @MainActor () -> Calendar = { .current }) {
         self.store = store; self.memory = memory; self.clock = clock; self.calendar = calendar
@@ -167,42 +179,64 @@ public final class PlanCalendar {
 
     /// Kennung des eigenen Kalenders, auch wenn gerade nichts eingetragen wird.
     public var ownCalendar: String? { record?.calendar }
+    /// Die Einträge stammen aus Plänen, die der App fehlen, und bleiben deshalb stehen.
+    public var isWaiting: Bool { state == .on && record?.waits == true }
 
     /// Liest den Stand neu, trägt aber nichts ein.
     public func check() {
         if record == nil { record = try? memory.load() ?? PlanCalendarRecord() }
         guard let record else { state = .unknown; onChange(); return }
         let exists = store.access == .granted && record.calendar.map(store.hasCalendar) == true
-        state = switch (record.isOn, store.access == .granted, exists) {
-        case (true, false, _): .noPermission
-        case (true, true, false): .missing
-        case (true, true, true): .on
-        case (false, true, true): .left
-        case (false, _, _): .off
+        state = switch (record.isOn, store.access, exists) {
+        case (true, .notAsked, _): .notAsked
+        case (true, .denied, _): .noPermission
+        case (true, .granted, false): .missing
+        case (true, .granted, true): .on
+        case (false, _, true): .left
+        case (false, _, false): .off
         }
         onChange()
     }
 
     /// Trägt ein, was fehlt oder anders ist. `plans` ist `nil`, solange die eigenen Pläne nicht zu sehen sind, zum Beispiel mit Beispieldaten.
-    public func sync(_ plans: [TrainingPlan]?) {
+    public func sync(_ plans: OwnPlans?) {
         check()
-        guard state == .on, let plans, let id = record?.calendar else { return }
+        guard let plans, mayWrite(plans), state == .on, let id = record?.calendar else { return }
         let calendar = calendar(), today = DayKey(clock(), calendar: calendar)
         do {
-            let stored = try store.entries(in: id, from: today.start(calendar)).filter { $0.day >= today }
-            let steps = CalendarSteps(PlanEntry.all(plans, from: today), stored: stored)
+            let wanted = PlanEntry.all(plans.all, from: today), units = Set(wanted.map(\.unit))
+            // Vergangenes bleibt, außer die Einheit steht jetzt an einem späteren Tag.
+            let stored = try store.entries(in: id, from: today.adding(-PlanEntry.daysBack).start(calendar)).filter { entry in entry.day >= today || entry.unit.map(units.contains) == true }
+            let steps = CalendarSteps(wanted, stored: stored)
             guard !steps.isEmpty else { last = nil; problem = nil; onChange(); return }
             let count = last?.steps == steps ? (last?.count ?? 0) + 1 : 1
             guard count <= Self.mostRepeats else { problem = "Dein Kalender behält die Trainings nicht so, wie Lichtstand sie einträgt."; onChange(); return }
-            last = (steps, count)
             try store.apply(steps, in: id)
+            // Erst danach: Ein Fehler ist kein Versuch, den der Kalender nicht behalten hat.
+            last = (steps, count)
             problem = nil
         } catch { problem = "Die Trainings ließen sich nicht eintragen. Lichtstand versucht es beim nächsten Öffnen noch einmal." }
         onChange()
     }
 
+    /// Fehlen Pläne, weil ihre Datei beschädigt war, bleibt alles stehen, bis wieder ein Plan läuft. Das merkt sich die App auch über den nächsten
+    /// Start hinaus: Dann liegt die leere Liste längst als heile Datei da.
+    private func mayWrite(_ plans: OwnPlans) -> Bool {
+        guard var next = record, next.isOn else { return false }
+        let hasPlan = plans.all.contains { $0.status == .active }
+        if plans.isPartial, !hasSeenLoss { next.waits = true }
+        if hasPlan { next.waits = false }
+        if next != record {
+            // Ohne gesicherten Vermerk geschieht nichts, der nächste Abgleich versucht es wieder.
+            do { try memory.save(next) } catch { return false }
+            record = next; onChange()
+        }
+        hasSeenLoss = true
+        return !next.waits
+    }
+
     /// Benutzt den Kalender von früher, wenn es ihn noch gibt, und legt sonst genau einen an.
-    public func turnOn(_ plans: [TrainingPlan]?) {
+    public func turnOn(_ plans: OwnPlans?) {
         problem = nil; last = nil
         check()
         guard var next = record else { problem = "Entsperre dein iPhone und versuche es noch einmal."; onChange(); return }
@@ -221,10 +255,18 @@ public final class PlanCalendar {
                 }
             }
             next.isOn = true
+            // Nach einer Neuinstallation stehen im Kalender noch Trainings, deren Plan die App nicht mehr hat. Einschalten allein löscht sie nicht.
+            let hasPlan = plans?.all.contains { $0.status == .active } == true
+            next.waits = try !hasPlan && next.calendar.map(hasTrainings) == true
             try memory.save(next)
             record = next
         } catch { problem = "Der Kalender „Lichtstand“ ließ sich nicht anlegen."; check(); return }
         sync(plans)
+    }
+
+    private func hasTrainings(_ id: String) throws -> Bool {
+        let calendar = calendar(), today = DayKey(clock(), calendar: calendar)
+        return try store.entries(in: id, from: today.start(calendar)).contains { $0.unit != nil && $0.day >= today }
     }
 
     /// `deletes`: auch den Kalender mit allem darin. Ohne gespeicherte Kennung oder ohne den Kalender dazu wird nichts gelöscht.
@@ -233,7 +275,7 @@ public final class PlanCalendar {
         check()
         guard var next = record else { problem = "Entsperre dein iPhone und versuche es noch einmal."; onChange(); return }
         do {
-            next.isOn = false
+            next.isOn = false; next.waits = false
             try memory.save(next)
             record = next
         } catch { problem = "Das ließ sich nicht sichern. Lichtstand trägt weiter ein."; check(); return }

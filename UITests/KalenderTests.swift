@@ -99,9 +99,15 @@ final class KalenderTests: XCTestCase {
 
     /// „Alle eigenen Daten löschen“ lässt den Kalender stehen und trägt nichts mehr ein.
     func testAllesLoeschenLaesstDenKalender() {
-        let user = Bediener("einstellungen", options: Self.own + ["-frisch", "-kalender", "eingetragen"])
+        var user = open("assistent", "eingetragen", server: "plan", more: ["-frisch"])
+        ask("Mach mir einen Laufplan", user); user.expect("steigert sich langsam", timeout: 20); user.settle(); user.tap("Übernehmen"); user.expect("Übernommen")
+        waitForListing(user, "Nach dem Übernehmen") { trainings($0) == 12 }
+        Thread.sleep(forTimeInterval: 2)
+        user = Bediener("einstellungen", options: Self.own + ["-kalender", "gespeichert"])
         user.tap("Alle eigenen Daten löschen"); user.expect("Alle eigenen Daten löschen?"); user.app.alerts.buttons["Löschen"].tap(); user.settle()
-        XCTAssertTrue(listing(user).contains("Laufschuhe abholen"), "Der Kalender wurde ungefragt geändert: \(listing(user))")
+        // Länger als die App braucht, um eine Änderung nachzuziehen.
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertTrue(listing(user).contains("Laufschuhe abholen") && trainings(listing(user)) == 12, "Der Kalender wurde ungefragt geändert: \(listing(user))")
     }
 
     // MARK: Lesen
@@ -152,7 +158,7 @@ final class KalenderTests: XCTestCase {
     // MARK: Zustände
 
     private static let states: [(sample: String, text: String)] = [
-        ("abgelehnt", "keinen vollen Zugriff"), ("entzogen", "Was schon im Kalender steht, bleibt"), ("leer", "gibt es keinen Kalender"), ("ohneWahl", "Wähle mindestens einen"),
+        ("abgelehnt", "keinen vollen Zugriff"), ("entzogen", "Was schon im Kalender steht, bleibt"), ("ungefragt", "iOS hat dich noch nicht gefragt"), ("leer", "gibt es keinen Kalender"), ("ohneWahl", "Wähle mindestens einen"),
         ("verschwunden", "Einen ausgewählten Kalender gibt es"), ("teils", "Einen ausgewählten Kalender gibt es"), ("liegengeblieben", "wird aber nicht mehr aktualisiert"), ("fort", "gibt es auf diesem iPhone nicht mehr"),
     ]
 
@@ -169,10 +175,43 @@ final class KalenderTests: XCTestCase {
         user.expect("Mit Beispieldaten"); XCTAssertEqual(trainings(listing(user)), 0, "Beispieldaten stehen im Kalender"); show("beispieldaten", user)
     }
 
-    /// Ohne Claude gibt es nichts zu lesen, Eintragen geht trotzdem.
+    /// Ohne Server kommt Claude nicht vor, und es gibt nichts zu lesen. Eintragen geht trotzdem.
     func testOhneClaude() {
         let user = Bediener("kalender", options: Self.own + ["-frisch", "-kalender", "bereit"])
-        user.expect("nur, wenn Claude antwortet"); XCTAssertFalse(user.element(Self.reading, in: .switch).exists); show("ohne-claude", user)
+        user.expect(Self.entering); user.settle()
+        XCTAssertFalse(user.element("Claude").exists, "Claude steht auf der Seite"); XCTAssertFalse(user.element("Assistent").exists, "Der Teil zum Lesen steht da")
+        show("ohne-claude", user)
+    }
+
+    /// „Noch nicht gefragt“ ist kein Nein: Ein Knopf fragt, danach geht beides weiter.
+    func testNochNichtGefragt() {
+        let user = open("kalender", "ungefragt", more: ["-frisch"])
+        user.expect("iOS hat dich noch nicht gefragt"); XCTAssertFalse(user.element("weil iOS es nicht erlaubt").exists, "Die App behauptet ein Nein")
+        user.tap("Zugriff erlauben")
+        XCTAssertTrue(user.element("iOS hat dich noch nicht gefragt").waitForNonExistence(timeout: 8)); user.expect("steht noch kein Training")
+    }
+
+    /// Ist der eigene Kalender weg, legt erst ein zweites Ja einen neuen an. Auch über Aus- und Einschalten.
+    func testFehlt() {
+        let user = open("kalender", "fort", more: ["-frisch"])
+        user.tap("Neu anlegen"); user.expect("Vielleicht sind nur die iCloud-Kalender"); user.settle(); user.photograph("kalender-neu-anlegen", in: self)
+        XCTAssertFalse(listing(user).contains("neu-"), "Ungefragt angelegt")
+        user.tap("Trotzdem anlegen"); waitForListing(user, "Nach dem Anlegen") { $0.contains("neu-1:") }
+    }
+
+    /// Eine beschädigte Plandatei leert den Kalender nicht, auch nicht beim übernächsten Start.
+    func testPlaeneUnlesbar() {
+        var user = open("assistent", "eingetragen", server: "plan", more: ["-frisch"])
+        ask("Mach mir einen Laufplan", user); user.expect("steigert sich langsam", timeout: 20); user.settle(); user.tap("Übernehmen"); user.expect("Übernommen")
+        waitForListing(user, "Nach dem Übernehmen") { trainings($0) == 12 }
+        Thread.sleep(forTimeInterval: 2)
+        for (name, more) in [("defekt", ["-plaene-defekt"]), ("danach", [])] {
+            user = open("kalender", "gespeichert", more: more)
+            let note = user.app.alerts.buttons.firstMatch
+            if !more.isEmpty { XCTAssertTrue(note.waitForExistence(timeout: 20), "Der Hinweis auf die beschädigte Datei fehlt"); note.tap() }
+            user.expect("Sie bleiben stehen, bis wieder ein Plan läuft"); user.settle()
+            XCTAssertEqual(trainings(listing(user)), 12, "\(name): Die Trainings sind weg"); show("plaene-\(name)", user, pages: 2)
+        }
     }
 
     /// Scheitert das Eintragen, steht es da, und beim nächsten Öffnen geht es weiter.
@@ -186,5 +225,24 @@ final class KalenderTests: XCTestCase {
     func testGrosseSchrift() {
         for sample in ["gewaehlt", "eingetragen", "entzogen"] { show("gross-\(sample)", open("kalender", sample, more: ["-frisch"] + Self.largest), pages: 7) }
         show("gross-zustimmung", open("kalenderZustimmung", "bereit", more: ["-frisch"] + Self.largest), pages: 8)
+    }
+}
+
+/// Einzige Tests am echten Kalender von iOS, nur im Simulator, den `Scripts/uitests.sh` davor zurücksetzt. Was geprüft wird, steht in `KalenderEchtprobe`.
+@MainActor
+final class KalenderEchtTests: XCTestCase {
+    func testAmEchtenKalender() {
+        let user = Bediener("kalenderEcht", options: ["-eigene", "-frisch", "-zugriffgefragt"])
+        // Reicht das Recht von simctl nicht, fragt iOS. Dann antwortet der Test wie ein Mensch.
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = system.alerts.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'full access' OR label CONTAINS[c] 'vollen zugriff' OR label CONTAINS[c] 'vollzugriff'")).firstMatch
+        let report = user.app.staticTexts["echtprobe"], end = Date().addingTimeInterval(120)
+        while Date() < end, !report.label.hasSuffix("fertig") { if allow.exists { allow.tap() }; Thread.sleep(forTimeInterval: 1) }
+        let lines = report.label.components(separatedBy: "\n")
+        print("Echter Kalender:\n" + report.label)
+        XCTAssertEqual(lines.last, "fertig", "Die Probe ist nicht fertig")
+        XCTAssertEqual(lines.filter { $0.hasPrefix("FALSCH") }, [])
+        XCTAssertGreaterThan(lines.filter { $0.hasPrefix("ok ") }.count, 20)
+        user.photograph("kalender-echt", in: self)
     }
 }
