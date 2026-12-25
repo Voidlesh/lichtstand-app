@@ -24,7 +24,7 @@ public extension ReadContext {
         meals = own.meals.filter { $0.grams.isFinite && $0.nutrients.kcal.isFinite }.map(\.shareable).sorted { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
         journal = ShareableJournal(tags: own.tags, entries: own.journal, insights: output.insights)
         plans = own.plans.map(\.shareable); routines = own.routines.map(\.shareable); self.completed = completed
-        checkIns = own.checkIns
+        checkIns = own.checkIns; foreign = ForeignTexts(own.foreignTexts)
         customExercises = own.customExercises.map(\.shareable); sessions = own.sessions.filter { $0.end != nil }; strength = output.strength
         for area in ShareArea.changeable { undone[area] = Set(Inbox.undone(in: area, own.changes, tags: own.tags).map(\.id)) }
         for metric in ChartMetric.allCases {
@@ -90,7 +90,7 @@ public extension ChatFacts {
         self.init(ageYears: own.profile.age().map { Int($0) }, sex: sex, page: page, valuesFrom: valuesFrom, gap: gap)
         let isOn = usesMemory && own.settings.usesMemory
         memories = isOn ? own.memories.shareable : []; remembers = isOn && !isConfidential
-        self.isConfidential = isConfidential
+        self.isConfidential = isConfidential; foreign = ForeignTexts(own.foreignTexts)
         let typed = Memory.tidied(String(own.settings.toneWish.prefix(Persona.longestWish)))
         wish = PrivateWords.hide(memory: typed) ? "" : typed
     }
@@ -107,7 +107,8 @@ public extension CoachValues {
                             restingHeartRate: vital(.restingHeartRate) ?? records[key]?.restingHeartRate)
         }
         training = output.training
-        plan = own.plans.first { $0.status == .active }?.shareable; self.completed = completed
+        // Dieser Text geht ungefragt an das Modell auf dem iPhone.
+        plan = own.plans.first { $0.status == .active }.map { ForeignTexts(own.foreignTexts).neutral($0.shareable) }; self.completed = completed
         insights = ShareableJournal(tags: own.tags, entries: [], insights: output.insights).readable(in: .assistant).insights
         biologicalAge = output.bioAge.map { ($0.biological, $0.chronological) }
     }

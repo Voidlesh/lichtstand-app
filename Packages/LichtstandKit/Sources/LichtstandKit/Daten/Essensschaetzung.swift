@@ -26,6 +26,7 @@ public struct EstimatedFood: Sendable, Identifiable, Equatable {
     /// Übernimmt geänderte Werte als eigene Kopie, damit Grundliste und eigene Lebensmittel unberührt bleiben.
     public mutating func replace(with changed: Food) {
         food = Food(id: EstimateCheck.foodID(changed.name), name: changed.name, brand: changed.brand, per100g: changed.per100g, servingGrams: changed.servingGrams)
+        food.textsFromAI = changed.textsFromAI
         source = .edited
     }
 }

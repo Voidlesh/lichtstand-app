@@ -141,11 +141,33 @@ struct KanarienView: View {
             guard Kanarienprobe.all.allSatisfy({ $0.arrived(model) }) else { result = "ohne Daten"; return }
             let marked = try await texts(settled, isMarked: true)
             let found = Kanarienprobe.all.flatMap { $0.words }.filter { word in marked.contains { $0.localizedCaseInsensitiveContains(word) } }
-            if clean == marked, found.isEmpty { result = "sauber"; return }
+            if clean == marked, found.isEmpty { result = try await foreignNames() ?? "sauber"; return }
             // Mit den Fundstellen: Sonst ließe sich ein Zufallstreffer nicht von einem Leck unterscheiden.
             let places = found.compactMap { word in marked.lazy.compactMap { text in text.range(of: word, options: .caseInsensitive).map { Self.excerpt(text, at: $0.lowerBound) } }.first }
             result = "Leck \(found.joined(separator: ", ")) \(places.joined(separator: " | ")) \(clean == marked ? "Texte gleich" : CanaryCompare.differences(clean, marked).joined(separator: " | "))"
         }
+    }
+
+    /// Namen, die eine verbundene KI geschrieben hat: Was ungefragt hinausgeht, nennt sie nicht, erst das Lesen der Pläne.
+    /// `nil`: alles in Ordnung.
+    private func foreignNames() async throws -> String? {
+        let word = "Zwirbelwort", plans = model.data.plans, changes = model.data.changes, today = DayKey.today
+        var plan = TrainingPlan(name: "\(word) Plan", goal: "\(word) Ziel", start: today.trainingMonday, weeks: [[PlannedWorkout(weekday: today.weekday, title: "\(word) Einheit", kind: .running, targetMinutes: 30)]], status: .active)
+        plan.mark(since: nil) { _ in true }
+        let own = [plan]
+        model.update(\.plans, recompute: false) { $0 = own }
+        defer { model.update(\.plans, recompute: false) { $0 = plans }; model.updateChanges { $0 = changes } }
+        let settled = try await model.recomputeForProbe(), foreign = ForeignTexts(model.data.foreignTexts)
+        let hints = [model.todayTrainingHint].compactMap { $0 }.map { CoachQuestion(about: $0, tags: model.data.tags, foreign: foreign) }
+        let server = MitschreibServer(), cardServer = MitschreibServer(), host = KanarienWirt(model, isMarked: false), engine = ChatEngine(server: server, host: host, runner: model.actions)
+        defer { withExtendedLifetime(host) {} }
+        guard let question = CoachQuestion(fixed: "Was steht heute an?").outgoing else { return "Frage fehlt" }
+        _ = await engine.ask(question, model: .standard) { _ in }
+        if let brief = CardBrief(try await model.readContext()) { _ = try? await CardServer.make(brief, on: cardServer) }
+        let unasked = [server.bodies.first ?? "", CoachKontext.text(model.coachValues(settled))] + cardServer.bodies + hints.map(\.text)
+        if let leak = unasked.first(where: { $0.contains(word) }) { return "Name einer KI \(leak.range(of: word).map { Self.excerpt(leak, at: $0.lowerBound) } ?? "")" }
+        guard unasked.allSatisfy({ !$0.isEmpty }), unasked[0].contains("von einer verbundenen KI"), unasked[1].contains("von einer verbundenen KI") else { return "Plan der KI fehlt" }
+        return server.bodies.dropFirst().contains { $0.contains(word) } && engine.record.asksFirst ? nil : "Pläne nicht gelesen"
     }
 
     private static func excerpt(_ text: String, at place: String.Index) -> String {
@@ -164,7 +186,7 @@ struct KanarienView: View {
         // Weggefallen sind die Werte nur wegen der Wortliste, nicht weil der Text zu lang war.
         guard let foreign = text.question, !text.isCut, (text.hidden > 0) == isMarked else { return ["Fremder Text fehlt \(UUID())"] }
         guard let photo = Fotoanhang.question(.meal, typed: "", over: nil, Fotoanhang(Probefoto.teller.photo)), photo.hasPhoto else { return ["Foto fehlt \(UUID())"] }
-        let asked: [CoachQuestion] = CoachFrage.allCases.map { CoachQuestion(fixed: $0.title(model)) } + hints.map { CoachQuestion(about: $0, tags: model.data.tags) }
+        let asked: [CoachQuestion] = CoachFrage.allCases.map { CoachQuestion(fixed: $0.title(model)) } + hints.map { CoachQuestion(about: $0, tags: model.data.tags, foreign: ForeignTexts(model.data.foreignTexts)) }
             + [photo, foreign] + model.data.checkIns.map { CoachQuestion(checkIn: $0.task, term: $0.term(on: .today)) }
         let talk = conversation(asked), loaded = try reloaded(talk)
         guard !isMarked || loaded.messages.compactMap(\.question).contains(where: { $0.outgoing == nil }) else { return ["Private Frage fehlt im geladenen Gespräch \(UUID())"] }

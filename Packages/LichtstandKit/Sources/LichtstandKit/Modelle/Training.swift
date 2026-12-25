@@ -40,11 +40,13 @@ public struct ExerciseBlock: Codable, Sendable, Identifiable, Hashable {
 
 public struct Routine: Codable, Sendable, Identifiable, Hashable {
     public var id: UUID, name: String, blocks: [ExerciseBlock], note: String
+    public var textsFromAI: [String]?
     public init(id: UUID = UUID(), name: String, blocks: [ExerciseBlock] = [], note: String = "") { self.id = id; self.name = name; self.blocks = blocks; self.note = note }
 }
 
 public struct StrengthSession: Codable, Sendable, Identifiable, Hashable {
     public var id: UUID, routineID: UUID?, title: String, start: Date, end: Date?, blocks: [ExerciseBlock], effort: Double?, note: String
+    public var textsFromAI: [String]?
     public init(id: UUID = UUID(), routineID: UUID? = nil, title: String, start: Date = Date(), end: Date? = nil, blocks: [ExerciseBlock] = [], effort: Double? = nil, note: String = "") {
         self.id = id; self.routineID = routineID; self.title = title; self.start = start; self.end = end; self.blocks = blocks; self.effort = effort; self.note = note
     }
@@ -56,6 +58,7 @@ public struct StrengthSession: Codable, Sendable, Identifiable, Hashable {
 
 public struct PlannedWorkout: Codable, Sendable, Identifiable, Hashable {
     public var id: UUID, weekday: Int /* 1 = Montag … 7 = Sonntag */, title: String, kind: WorkoutKind, routineID: UUID?, targetMinutes: Int, isDone: Bool
+    public var textsFromAI: [String]?
     public init(id: UUID = UUID(), weekday: Int, title: String, kind: WorkoutKind, routineID: UUID? = nil, targetMinutes: Int = 60, isDone: Bool = false) {
         self.id = id; self.weekday = weekday; self.title = title; self.kind = kind; self.routineID = routineID; self.targetMinutes = targetMinutes; self.isDone = isDone
     }
@@ -64,6 +67,7 @@ public struct PlannedWorkout: Codable, Sendable, Identifiable, Hashable {
 public struct TrainingPlan: Codable, Sendable, Identifiable, Hashable {
     public enum Status: String, Codable, Sendable, CaseIterable { case draft, active, paused, finished }
     public var id: UUID, name: String, goal: String, start: DayKey /* Montag */, weeks: [[PlannedWorkout]], status: Status
+    public var textsFromAI: [String]?
     public init(id: UUID = UUID(), name: String, goal: String = "", start: DayKey, weeks: [[PlannedWorkout]], status: Status = .draft) {
         self.id = id; self.name = name; self.goal = goal; self.start = start; self.weeks = weeks; self.status = status
     }

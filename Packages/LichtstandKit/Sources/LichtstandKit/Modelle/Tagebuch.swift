@@ -50,6 +50,7 @@ public struct Nutrients: Codable, Sendable, Hashable {
 
 public struct Food: Codable, Sendable, Identifiable, Hashable {
     public var id: String, name: String, brand: String?, per100g: Nutrients, servingGrams: Double?
+    public var textsFromAI: [String]?
     public init(id: String = UUID().uuidString, name: String, brand: String? = nil, per100g: Nutrients, servingGrams: Double? = nil) {
         self.id = id; self.name = name; self.brand = brand; self.per100g = per100g; self.servingGrams = servingGrams
     }

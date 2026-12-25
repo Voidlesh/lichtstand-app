@@ -7,7 +7,7 @@ public struct ActionOutcome: Sendable {
     public let summary: String
     /// Dasselbe, solange es noch nicht geschehen ist: „Plan „Laufen“ starten“
     public let proposal: String
-    public let edits: [Edit]
+    public internal(set) var edits: [Edit]
     /// Geht an die KI: ausgeführt mit `change_id`, oder `shown_to_user`, solange die Karte auf Zustimmung wartet.
     public let reply: JSONValue
     /// Mahlzeiten und Änderungen an Plänen und vorhandenen Routinen führt die App nie ohne Zustimmung aus.
@@ -31,7 +31,7 @@ public enum ActionEngine {
             // Vor der Form: Deren Grenze gilt für ml und mg zugleich und sagte bei zu viel Koffein das Falsche.
             if id == "log_drink" { try checkAmount(arguments) }
             let spec = try ActionCatalog.checked(id, arguments, kind: .write, channel: channel)
-            let outcome = try outcome(spec, arguments, skipping, context)
+            let outcome = try outcome(spec, arguments, skipping, context).markingOrigin(in: context)
             // Mit fremdem Text oder einem Foto im Gespräch wartet jede Änderung auf die Person.
             return .success(context.asksFirst && !outcome.needsConfirmation ? outcome.asProposal : outcome)
         } catch let failure as ActionFailure { return .failure(failure) } catch { return .failure(.unknown) }
@@ -145,8 +145,14 @@ public enum ActionEngine {
         return .object(fields)
     }
 
+    /// Die Mahlzeit aus `arguments`, wie die Person sie auf der Prüfseite berichtigt hat.
+    static func corrected(_ foods: [MealEntry], of arguments: JSONValue?, in context: EditContext) -> ActionOutcome {
+        let typed = (arguments?["items"]?.items ?? []).compactMap { $0["name"]?.text?.trimmingCharacters(in: .whitespacesAndNewlines) }
+        return meals(foods, in: context).markingOrigin(in: context, typed: Set(typed))
+    }
+
     /// Die Lebensmittel einer Mahlzeit, wie sie vorgeschlagen oder vom Nutzer berichtigt sind.
-    static func meals(_ foods: [MealEntry], in context: EditContext) -> ActionOutcome {
+    private static func meals(_ foods: [MealEntry], in context: EditContext) -> ActionOutcome {
         var meals = foods
         for i in meals.indices { meals[i].id = meals.count == 1 ? context.changeID : Stable.id(context.changeID, "meal-\(i)") }
         let kcal = meals.reduce(0.0) { $0 + $1.nutrients.kcal }.rounded(), names = meals.map(\.food.name)
@@ -222,7 +228,8 @@ public enum ActionEngine {
             }
             return block
         }
-        let routine = Routine(id: id, name: arguments["name"]?.text ?? "", blocks: blocks, note: old?.note ?? "")
+        var routine = Routine(id: id, name: arguments["name"]?.text ?? "", blocks: blocks, note: old?.note ?? "")
+        routine.textsFromAI = old?.textsFromAI
         guard routine != old else { throw ActionFailure.invalid(.both("Die Routine ist schon genau so gesichert.")) }
         let exercises = blocks.count == 1 ? "1 Übung" : "\(blocks.count) Übungen"
         return result(old == nil ? "Routine „\(routine.name)“ mit \(exercises) angelegt" : "Routine „\(routine.name)“ geändert, \(exercises)",

@@ -57,6 +57,7 @@ public enum WorkoutKind: String, Codable, Sendable, CaseIterable, Identifiable {
 public struct Workout: Codable, Sendable, Identifiable, Hashable {
     public var id: UUID, kind: WorkoutKind, start: Date, end: Date
     public var title: String?
+    public var textsFromAI: [String]?
     public var energyKcal: Double?, distanceMeters: Double?
     /// Pulsverlauf während des Trainings; leer, wenn keine Uhr getragen wurde.
     public var heartRate: [Sample]

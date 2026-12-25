@@ -134,7 +134,7 @@ import Testing
     @MainActor private func everything(_ world: World, on day: DayKey) async throws -> [String] {
         let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
         let app = FakeApp(world), questions = ["Wie geht es mir?"].compactMap { CoachQuestion(typed: $0).outgoing }
-            + (world.output.days[day]?.briefings ?? []).compactMap { CoachQuestion(about: $0, tags: world.own.tags).outgoing }
+            + (world.output.days[day]?.briefings ?? []).compactMap { CoachQuestion(about: $0, tags: world.own.tags, foreign: .none).outgoing }
         var calls: [(String, String, String)] = []
         for spec in ActionCatalog.all where spec.kind == .read && spec.channels.contains(.assistant) {
             for days in spec.schema.fields.contains(where: { $0.name == "from" }) ? [31, ActionLimits.longestPeriod] : [0] {
@@ -192,7 +192,7 @@ import Testing
         }
 
         func questions(_ world: World) -> [String] {
-            (world.output.days[lastDay]?.briefings ?? []).compactMap { CoachQuestion(about: $0, tags: world.own.tags).outgoing?.text }
+            (world.output.days[lastDay]?.briefings ?? []).compactMap { CoachQuestion(about: $0, tags: world.own.tags, foreign: .none).outgoing?.text }
         }
         #expect(!questions(early).isEmpty && questions(early) == questions(late))
     }
@@ -263,7 +263,7 @@ import Testing
             #expect(briefings.contains { $0.topic == .journal && $0.text.contains("„\(tag.name)“") }, "\(tag.name) kommt in keinem Hinweis vor")
             var found = 0
             for briefing in briefings {
-                let question = CoachQuestion(about: briefing, dated: "Mo., 15.06.", tags: world.own.tags), names = briefing.text.contains("„\(tag.name)“")
+                let question = CoachQuestion(about: briefing, dated: "Mo., 15.06.", tags: world.own.tags, foreign: .none), names = briefing.text.contains("„\(tag.name)“")
                 if names { found += 1 }
                 #expect((question.outgoing != nil) == (leaves || !names) && (CoachRound(question, answer: "Antwort") != nil) == (leaves || !names), "\(briefing.text)")
                 #expect(question.text.contains(briefing.text) && question.outgoing.map { $0.text == question.text } ?? true)
@@ -274,8 +274,8 @@ import Testing
             var renamed = world.own.tags, unknown = hint
             renamed[renamed.count - 1].name = "Etwas anderes"; renamed[renamed.count - 1].isShared = false
             unknown.insight = nil
-            #expect(CoachQuestion(about: hint, tags: renamed).outgoing == nil && CoachQuestion(about: hint, tags: []).outgoing == nil)
-            #expect(CoachQuestion(about: unknown, tags: world.own.tags).outgoing == nil)
+            #expect(CoachQuestion(about: hint, tags: renamed, foreign: .none).outgoing == nil && CoachQuestion(about: hint, tags: [], foreign: .none).outgoing == nil)
+            #expect(CoachQuestion(about: unknown, tags: world.own.tags, foreign: .none).outgoing == nil)
         }
     }
 

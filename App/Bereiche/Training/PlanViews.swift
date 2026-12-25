@@ -211,10 +211,10 @@ struct PlanVorlageView: View {
 extension TrainingPlan {
     /// Neuer Plan mit denselben Einheiten, alle offen.
     func trainingCopy(start: DayKey, status: Status) -> TrainingPlan {
-        let fresh = weeks.map { week in
-            week.map { PlannedWorkout(weekday: $0.weekday, title: $0.title, kind: $0.kind, routineID: $0.routineID, targetMinutes: $0.targetMinutes) }
-        }
-        return TrainingPlan(name: name, goal: goal, start: start, weeks: fresh, status: status)
+        var copy = self
+        copy.id = UUID(); copy.start = start; copy.status = status
+        copy.weeks = weeks.map { week in week.map(\.openCopy) }
+        return copy
     }
 }
 
@@ -471,7 +471,7 @@ struct PlanEditor: View {
     }
 
     private func duplicateWeek(_ index: Int) {
-        let copy = draft.weeks[index].map { PlannedWorkout(weekday: $0.weekday, title: $0.title, kind: $0.kind, routineID: $0.routineID, targetMinutes: $0.targetMinutes) }
+        let copy = draft.weeks[index].map(\.openCopy)
         draft.weeks.insert(copy, at: index + 1)
     }
 

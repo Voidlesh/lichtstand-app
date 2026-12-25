@@ -35,6 +35,14 @@ struct ChatTools {
         var part: ChatReply.Part? { switch shown { case .read(let activity): .read(activity); case .change(let id): .change(id); case .chart(let chart): .chart(chart); case .research(let question): .research(question); case nil: nil } }
         /// Was davon ab jetzt im Verlauf steht.
         var memories: [Memory] { (change?.newMemories ?? []) + known }
+
+        /// Nennt die Antwort etwas, das eine verbundene KI geschrieben hat, ist sie fremd wie ein Termintitel. Gilt für jede Aktion, auch für Ablehnungen.
+        func checked(for foreign: ForeignTexts) -> Result {
+            guard !isForeign, let text = reply["content"]?.text else { return self }
+            var copy = self
+            copy.isForeign = foreign.isIn((try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))) ?? .string(text))
+            return copy
+        }
     }
 
     /// Der Wirt besitzt das Gespräch. Eine feste Referenz zurück hielte es bis zum Ende der App im Speicher.
@@ -52,7 +60,9 @@ struct ChatTools {
             let reads = calls[index...].prefix { ActionCatalog.find($0.name)?.kind != .write }
             if reads.isEmpty {
                 let place = ChatPlace(id: host.chatID, isConfidential: host.isConfidential, answer: Self.changes(shown), round: Self.changes(results.compactMap(\.part)))
-                results.append(await change(calls[index], asksFirst, onlyReads, place)); index += 1
+                // Davor und danach: Was die Änderung löscht, nennt ihre Antwort trotzdem.
+                let before = host.chatFacts.foreign, result = await change(calls[index], asksFirst, onlyReads, place)
+                results.append(result.checked(for: before).checked(for: host.chatFacts.foreign)); index += 1
                 if index < calls.count, case .change = results.last?.shown { onChange(results + calls[index...].map(Self.aborted)) }
                 continue
             }
@@ -72,7 +82,7 @@ struct ChatTools {
                 }
                 var found: [(Int, Result)] = []
                 for await one in group { found.append(one) }
-                return found.sorted { $0.0 < $1.0 }.map(\.1)
+                return found.sorted { $0.0 < $1.0 }.map { $0.1.checked(for: context.foreign) }
             }
             index += reads.count
         }

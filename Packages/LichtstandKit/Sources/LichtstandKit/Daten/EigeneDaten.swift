@@ -41,6 +41,11 @@ public extension UserCollections {
 }
 
 public extension UserCollections {
+    /// Jeder Text einer verbundenen KI, der noch irgendwo steht.
+    var foreignTexts: Set<String> { editable.foreignTexts.union(sessions.flatMap(\.foreignTexts)).union(foods.flatMap(\.foreignTexts)) }
+}
+
+public extension UserCollections {
     /// Alle Gespräche zusammen.
     var talks: ConversationBook {
         get { ConversationBook(kept: conversations, confidential: confidential) }

@@ -361,7 +361,7 @@ public final class ActionRunner {
         let earlier = change(asked.id)
         // Während des Sicherns kann der Nutzer weiter ändern. Dann gilt der neue Stand, also noch einmal rechnen.
         for _ in 0..<3 {
-            let planned = meals.map { .success(ActionEngine.meals($0, in: host.editContext(for: record.id, from: record.source))) } ?? plan(record, skipping: skipping)
+            let planned = meals.map { .success(ActionEngine.corrected($0, of: asked.arguments, in: host.editContext(for: record.id, from: record.source))) } ?? plan(record, skipping: skipping)
             switch planned {
             case .failure(let failure): discard(record.id, restoring: earlier); return .failed(failure.userText, failure)
             case .success(let outcome):

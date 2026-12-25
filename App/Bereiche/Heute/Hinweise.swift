@@ -147,7 +147,7 @@ private struct HinweisBlatt: View {
     private var day: DayKey { model.output.days.first { $0.value.briefings.contains { $0.id == briefing.id } }?.key ?? DayKey(briefing.date) }
 
     private var question: CoachQuestion {
-        CoachQuestion(about: briefing, dated: day == .today ? nil : HeuteText.compactDay(day), tags: model.data.tags)
+        CoachQuestion(about: briefing, dated: day == .today ? nil : HeuteText.compactDay(day), tags: model.data.tags, foreign: ForeignTexts(model.data.foreignTexts))
     }
 }
 

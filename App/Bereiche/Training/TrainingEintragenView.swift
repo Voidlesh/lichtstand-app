@@ -113,7 +113,7 @@ struct TrainingEintragenView: View {
     private func save() {
         guard problem == nil, let effort else { return }
         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        model.addManualWorkout(Workout(kind: kind, start: start, end: end, title: clean.isEmpty ? nil : clean, effort: effort, isManual: true))
+        model.addManualWorkout(Workout(kind: kind, start: start, end: end, title: clean.isEmpty ? nil : clean, effort: effort, isManual: true).keepingOrigin(from: model.data.foreignTexts))
         if let plan = preset?.planID, let unit = preset?.unitID { model.setUnit(unit, in: plan, done: true) }
         dismiss()
     }

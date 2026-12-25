@@ -48,7 +48,9 @@ extension ShareableBodyAge {
 }
 
 struct ShareableWorkout: Sendable, Equatable {
-    let id: UUID, kind: WorkoutKind, title: String?, start: Date, minutes: Double
+    let id: UUID, kind: WorkoutKind
+    var title: String?
+    let start: Date, minutes: Double
     let energyKcal: Double?, distanceMeters: Double?, averageHeartRate: Double?, maxHeartRate: Double?, effort: Double?, isManual: Bool
 }
 
@@ -74,6 +76,8 @@ public struct ReadContext: Sendable {
     /// Termine für genau einen Aufruf von `get_calendar`. Ohne diesen Aufruf bleibt der Kalender ungelesen.
     var appointments = CalendarAnswer.off
     var checkIns: [CheckIn] = []
+    /// Was davon eine verbundene KI geschrieben hat. Geht nie als Liste hinaus.
+    var foreign = ForeignTexts.none
 
     init(now: Date, calendar: Calendar, isDemo: Bool) { self.now = now; self.calendar = calendar; self.isDemo = isDemo }
 

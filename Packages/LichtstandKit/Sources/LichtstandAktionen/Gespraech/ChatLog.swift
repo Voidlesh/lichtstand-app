@@ -24,6 +24,8 @@ public struct ChatFacts: Sendable, Equatable {
     var isConfidential = false
     /// „So sollst du mit mir reden“, gilt nur für den Ton.
     var wish = ""
+    /// Texte einer verbundenen KI in eigenen Einträgen. Sie gehen nie hinaus, `ChatTools` erkennt an ihnen fremden Text.
+    var foreign = ForeignTexts.none
 
     public enum HealthGap: Sendable {
         case notLoaded, noAccess

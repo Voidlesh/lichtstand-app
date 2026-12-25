@@ -78,7 +78,9 @@ extension RegelCoach {
     static func typed(_ text: String, model: AppModel) -> String? {
         if CoachFrage.allCases.contains(where: { $0.title(model) == text }) { return nil }
         // Längste Titel zuerst, sonst zerlegt „Gut erholt“ den Titel „Gut erholt, aber …“.
-        let hints = (model.output.days.values.flatMap(\.briefings) + [model.todayTrainingHint].compactMap { $0 }).sorted { $0.title.count > $1.title.count }
+        let foreign = ForeignTexts(model.data.foreignTexts), shown = model.output.days.values.flatMap(\.briefings) + [model.todayTrainingHint].compactMap { $0 }
+        // Die Rückfrage nennt Namen einer verbundenen KI nicht, siehe `CoachQuestion(about:)`.
+        let hints = (shown + shown.map { foreign.neutral($0) }).sorted { $0.title.count > $1.title.count }
         // Nur ein ganzer Hinweis zählt als nicht selbst geschrieben, der Titel allein kann getippt sein.
         var rest = hints.reduce(text) { rest, hint in
             guard rest.contains(hint.title), rest.contains(hint.text) else { return rest }
@@ -93,11 +95,13 @@ extension RegelCoach {
 
     /// Hinweis, dessen Text die Frage mitbringt, samt seinem Tag. Gleicht er dem eines anderen Tages, zählt das genannte Datum.
     private static func hint(in text: String, model: AppModel) -> (topic: QuestionTopic, day: DayKey)? {
+        let foreign = ForeignTexts(model.data.foreignTexts)
+        func names(_ hint: Briefing) -> Bool { [hint, foreign.neutral(hint)].contains { text.contains($0.title) && text.contains($0.text) } }
         // Der Tageshinweis der Fitness-Seite steht in keinem Tagesbericht.
-        if let today = model.todayTrainingHint, text.contains(today.title), text.contains(today.text) { return (.training, .today) }
+        if let today = model.todayTrainingHint, names(today) { return (.training, .today) }
         var found: [(topic: QuestionTopic, day: DayKey)] = []
         for (day, report) in model.output.days {
-            for briefing in report.briefings where text.contains(briefing.title) && text.contains(briefing.text) { found.append((briefing.topic.question, day)) }
+            for briefing in report.briefings where names(briefing) { found.append((briefing.topic.question, day)) }
         }
         return found.first { text.contains(HeuteText.compactDay($0.day)) } ?? found.max { $0.day < $1.day }
     }

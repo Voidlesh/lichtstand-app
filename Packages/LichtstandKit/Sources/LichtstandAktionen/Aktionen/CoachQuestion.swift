@@ -124,7 +124,9 @@ public struct CoachQuestion: Sendable, Equatable {
     public init(fixed text: String) { self.text = text; outgoing = OutgoingText(text) }
 
     /// Rückfrage zu einem Hinweis, mit seinem ganzen Text, damit die Antwort genau zu ihm passt. `tags`: der Stand der Freigaben von jetzt.
-    public init(about briefing: Briefing, dated day: String? = nil, tags: [JournalTag]) {
+    /// `foreign`: Namen einer verbundenen KI stehen auch hier nicht, sonst müsste danach jede Änderung warten.
+    public init(about original: Briefing, dated day: String? = nil, tags: [JournalTag], foreign: ForeignTexts) {
+        let briefing = foreign.neutral(original)
         text = "Was bedeutet der Hinweis „\(briefing.title)“\(day.map { " vom \($0)" } ?? "") für mich? \(briefing.text)"
         outgoing = Self.isShareable(briefing, tags) ? OutgoingText(text) : nil
     }

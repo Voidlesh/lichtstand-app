@@ -61,7 +61,7 @@ struct RoutinenView: View {
 
     private func duplicate(_ routine: Routine) {
         var copy = routine
-        copy.id = UUID(); copy.name = "\(routine.name) (Kopie)"
+        copy.id = UUID(); copy.rename(byApp: "\(routine.name) (Kopie)")
         for b in copy.blocks.indices {
             copy.blocks[b].id = UUID()
             for s in copy.blocks[b].sets.indices { copy.blocks[b].sets[s].id = UUID() }

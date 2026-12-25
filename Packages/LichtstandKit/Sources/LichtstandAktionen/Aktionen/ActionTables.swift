@@ -72,8 +72,8 @@ struct DayRow: Sendable {
     var totals: Nutrients? { meals.isEmpty ? nil : meals.reduce(Nutrients()) { $0 + $1.meal.nutrients } }
 }
 struct MealRow: Sendable { let meal: MealEntry, id: String, calendar: Calendar }
-struct WorkoutRow: Sendable { let workout: ShareableWorkout, id: String, calendar: Calendar }
-struct UnitRow: Sendable { let unit: PlannedWorkout, id: String, revision: String, routine: String?, isDone: Bool }
+struct WorkoutRow: Sendable { var workout: ShareableWorkout; let id: String, calendar: Calendar }
+struct UnitRow: Sendable { var unit: PlannedWorkout; let id: String, revision: String, routine: String?, isDone: Bool }
 struct WeekRow: Sendable { let number: Int, start: DayKey, units: [UnitRow] }
 struct PlanRow: Sendable { let plan: TrainingPlan, id: String, currentWeek: Int?, weeks: [WeekRow] }
 struct BlockRow: Sendable { let block: ExerciseBlock, name: String? }
