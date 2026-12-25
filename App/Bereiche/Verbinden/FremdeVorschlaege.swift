@@ -5,7 +5,7 @@ import LichtstandUI
 import SwiftUI
 
 /// Was eine verbundene KI in einem Bereich ändern möchte. Eine Karte je KI und Bereich, egal wie viele Vorschläge warten.
-private struct Vorschlagsgruppe: Identifiable {
+struct Vorschlagsgruppe: Identifiable {
     let source: ChangeRecord.Source, area: ShareArea
     var records: [ChangeRecord]
     var id: String { "\(area.rawValue) \(sourceID)" }
@@ -57,25 +57,27 @@ struct FremdeKarten: View {
 
     var body: some View {
         let groups = Vorschlagsgruppe.waiting(model, in: areas)
-        // Auch leer da: Sonst ginge das Blatt mit der letzten Karte zu, bevor man das Ergebnis sieht.
-        VStack(spacing: Theme.Space.m) {
-            ForEach(groups) { group in
-                Button { opened = group } label: { Vorschlagszeile(group: group).glassCard(featured: true) }
-                    .buttonStyle(.card).accessibilityHint("Zeigt, was sich ändern würde")
+        // Bei offenem Blatt auch leer da: Sonst ginge es mit der letzten Karte zu, bevor man das Ergebnis sieht.
+        if !groups.isEmpty || opened != nil {
+            VStack(spacing: Theme.Space.m) {
+                ForEach(groups) { group in
+                    Button { opened = group } label: { Vorschlagszeile(group: group).glassCard(featured: true) }
+                        .buttonStyle(.card).accessibilityHint("Zeigt, was sich ändern würde")
+                }
             }
+            .sheet(item: $opened) { VorschlaegeBlatt(group: $0) }
         }
-        .sheet(item: $opened) { VorschlaegeBlatt(group: $0) }
     }
 }
 
 /// Dieselben Karten als Zeilen einer Liste, für alle Bereiche.
 struct FremdeZeilen: View {
     @Environment(AppModel.self) private var model
-    @Binding var opened: UUID?
+    @Binding var opened: Vorschlagsgruppe?
 
     var body: some View {
         ForEach(Vorschlagsgruppe.waiting(model, in: nil)) { group in
-            Button { opened = group.records.first?.id } label: { Vorschlagszeile(group: group) }
+            Button { opened = group } label: { Vorschlagszeile(group: group) }
                 .buttonStyle(.plain).accessibilityHint("Zeigt, was sich ändern würde")
         }
     }
@@ -108,14 +110,9 @@ struct VorschlaegeBlatt: View {
     private let source: ChangeRecord.Source, area: ShareArea
     @State private var shown: [UUID]
 
-    fileprivate init(group: Vorschlagsgruppe) {
+    init(group: Vorschlagsgruppe) {
         source = group.source; area = group.area
         _shown = State(initialValue: group.records.map(\.id))
-    }
-    /// Über eine der wartenden Zeilen. `nil`, wenn sie nicht mehr wartet.
-    init?(record id: UUID, _ model: AppModel) {
-        guard let group = Vorschlagsgruppe.waiting(model, in: nil).first(where: { $0.records.contains { $0.id == id } }) else { return nil }
-        self.init(group: group)
     }
 
     var body: some View {
@@ -158,7 +155,11 @@ struct GeaendertVon: View {
     }
 
     var body: some View {
-        // Bleibt stehen, auch wenn die Zeile mit dem Zurücknehmen verschwindet: Daran hängt die Meldung.
+        // Kein leerer Platz ohne Änderung. Mit offener Meldung bleibt sie stehen, daran hängt die Meldung.
+        if record != nil || problem != nil { content }
+    }
+
+    private var content: some View {
         VStack(spacing: 0) {
             if let record {
                 ViewThatFits(in: .horizontal) {
@@ -179,9 +180,11 @@ struct GeaendertVon: View {
 
     private func origin(_ record: ChangeRecord) -> some View {
         TimelineView(.everyMinute) { time in
-            Text.ganz("Geändert von \(record.authorName), \(SyncText.moment(record.date, now: time.date))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft).multilineTextAlignment(.leading)
+            Text.ganz("\(isNew(record) ? "Angelegt" : "Geändert") von \(record.authorName), \(SyncText.moment(record.date, now: time.date))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft).multilineTextAlignment(.leading)
         }
     }
+
+    private func isNew(_ record: ChangeRecord) -> Bool { record.edits.contains { if case .plan(nil, let plan?) = $0 { plan.id == planID } else { false } } }
 
     private func undoButton(_ record: ChangeRecord) -> some View {
         Button { undo(record, force: false) } label: { Text.ganz("Rückgängig").font(.footnote.weight(.semibold)).underline().foregroundStyle(isBusy ? Theme.textSoft : Theme.text) }
@@ -226,5 +229,5 @@ struct AendernSchalter: View {
         default: "Fragen im Journal beantworten"
         }
     }
-    static let note = "Getränke, Journal und Trainings trägt sie direkt ein. Bei Plänen und Mahlzeiten fragt Lichtstand dich zuerst. Alles steht unter „Änderungen“, dort nimmst du es zurück."
+    static let note = "Getränke, Journal und Trainings trägt sie direkt ein. Bei Plänen und Mahlzeiten fragt Lichtstand dich zuerst. Alles steht unter „Änderungen“, dort nimmst du es zurück. Ob du etwas übernommen, verworfen oder zurückgenommen hast, erfährt sie."
 }

@@ -42,7 +42,7 @@ private struct EigeneKIInhalt: View {
     @State private var asksToStop = false
     @State private var message: String?
     @State private var service = Dienst.claude
-    @State private var opened: UUID?
+    @State private var opened: Vorschlagsgruppe?
     @State private var isDenied = false
     @Environment(AppModel.self) private var model
     @ScaledMetric(relativeTo: .body) private var symbolWidth = 26.0
@@ -123,7 +123,7 @@ private struct EigeneKIInhalt: View {
             }
         }
         .lichtForm(Theme.sleep).umbruchwache()
-        .sheet(isPresented: Binding(get: { opened != nil }, set: { if !$0 { opened = nil } })) { if let opened { VorschlaegeBlatt(record: opened, model) } }
+        .sheet(item: $opened) { VorschlaegeBlatt(group: $0) }
         .task { isDenied = await Reminders.isDenied() }
     }
 
