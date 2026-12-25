@@ -255,11 +255,11 @@ public enum ActionReader {
             let plan = context.plans.first { $0.status == .active }, week = plan?.weekIndex(for: context.today)
             var units = week.flatMap { index in plan.map { unitRows($0.weeks[index].filter { $0.weekday == context.today.weekday }, week: index + 1, context) } } ?? []
             var workouts = workoutRows(context, Period(from: context.today, to: context.today)), name = plan?.name
-            // Die Übersicht steht ungefragt am Anfang jedes Gesprächs und in der Anfrage für Karten. Namen von einer verbundenen KI nennt erst `get_plans`.
+            // Die Übersicht steht ungefragt am Anfang jedes Gesprächs und in der Anfrage für Karten. Namen von einer verbundenen KI nennt erst `get_plans`, Titel anderer Apps erst `get_workouts`.
             if channel == .assistant {
                 name = name.map { context.foreign.neutral($0, ForeignTexts.plan) }
                 for i in units.indices { units[i].unit.title = context.foreign.neutral(units[i].unit.title, ForeignTexts.unit) }
-                for i in workouts.indices { workouts[i].workout.title = workouts[i].workout.title.map { context.foreign.neutral($0, ForeignTexts.workout) } }
+                for i in workouts.indices { workouts[i].workout.title = workouts[i].workout.hasOwnTitle ? workouts[i].workout.title.map { context.foreign.neutral($0, ForeignTexts.workout) } : nil }
             }
             return Tables.trainingToday.object(.init(plan: name, units: units, workouts: workouts, phase: context.phase))
         }

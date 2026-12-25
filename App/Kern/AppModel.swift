@@ -352,10 +352,10 @@ final class AppModel {
     /// Jedes Ende des Ladens geht hier durch, sonst wartete `settled()` für immer.
     private func finishLoading(_ result: Phase) { phase = result; recalculation.finishLoading() }
 
-    /// Einziger Weg, eigene Daten zu ändern: ändern, sichern, neu rechnen.
-    func update<Value>(_ path: WritableKeyPath<UserCollections, Value>, recompute: Bool = true, _ change: (inout Value) -> Void) {
+    /// Einziger Weg, eigene Daten zu ändern: ändern, sichern, neu rechnen. `isMarked` setzt nur `apply`: Eine Aktion hat die Herkunft ihrer Texte schon vermerkt.
+    func update<Value>(_ path: WritableKeyPath<UserCollections, Value>, recompute: Bool = true, isMarked: Bool = false, _ change: (inout Value) -> Void) {
         let old = data.memories.lines
-        userData.change(path, change)
+        userData.change(path, isMarked: isMarked, change)
         save()
         let new = data.memories.lines.filter { !old.contains($0) }
         if !new.isEmpty { Gespraeche.shared.know(new, self) }

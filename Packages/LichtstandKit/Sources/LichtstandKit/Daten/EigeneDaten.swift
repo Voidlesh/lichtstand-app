@@ -64,7 +64,10 @@ public extension UserCollections {
     }
 
     /// Ändert etwas und nimmt die Körbe der Gespräche mit, die dabei wegfallen, egal auf welchem Weg.
-    internal mutating func change<Value>(_ path: WritableKeyPath<UserCollections, Value>, _ change: (inout Value) -> Void) {
+    /// `isMarked`: Die Änderung kommt von einer Aktion, `ActionEngine` hat die Herkunft schon vermerkt.
+    internal mutating func change<Value>(_ path: WritableKeyPath<UserCollections, Value>, isMarked: Bool = false, _ change: (inout Value) -> Void) {
+        let foreign = isMarked ? [] : foreignTexts, before = foreign.isEmpty ? nil : self
+        defer { if let before { keepOrigin(of: Set(foreign.compactMap(TextKey.init)), since: before) } }
         // Endet ein vertrauliches Gespräch, während sein Korb noch entsteht, bliebe der sonst bis zum nächsten Start liegen.
         defer { dropOrphans() }
         guard changes.contains(where: \.isBasket) else { change(&self[keyPath: path]); return }
@@ -73,6 +76,23 @@ public extension UserCollections {
         guard [conversations.stamp, confidential.stamp] != stamps else { return }
         let gone = before.subtracting(talkIDs)
         if !gone.isEmpty { changes.removeAll { $0.isBasket && $0.chat.map(gone.contains) == true } }
+    }
+    /// Übernimmt die App oder die Uhr einen Text einer verbundenen KI in einen anderen Eintrag, geht seine Herkunft mit. Jede Änderung kommt
+    /// hier vorbei, deshalb gibt es keine Kopie ohne sie.
+    private mutating func keepOrigin(of foreign: Set<TextKey>, since before: UserCollections) {
+        keepOrigin(\.meals, of: foreign, since: before); keepOrigin(\.foods, of: foreign, since: before)
+        keepOrigin(\.manualWorkouts, of: foreign, since: before); keepOrigin(\.sessions, of: foreign, since: before)
+        keepOrigin(\.routines, of: foreign, since: before); keepOrigin(\.plans, of: foreign, since: before)
+    }
+    private mutating func keepOrigin<Item: TextOrigin & Identifiable & Equatable>(_ path: WritableKeyPath<UserCollections, [Item]>, of foreign: Set<TextKey>, since before: UserCollections) {
+        guard self[keyPath: path] != before[keyPath: path] else { return }
+        let old = Dictionary(before[keyPath: path].map { ($0.id, $0) }) { first, _ in first }
+        self[keyPath: path] = self[keyPath: path].map { item in
+            guard item != old[item.id] else { return item }
+            var copy = item
+            copy.mark(since: old[item.id]) { TextKey($0).map(foreign.contains) == true }
+            return copy
+        }
     }
     /// Körbe vertraulicher Gespräche, die es nicht mehr gibt.
     private mutating func dropOrphans() {
@@ -213,12 +233,13 @@ public struct UserData: Sendable {
     /// Was die Oberfläche zeigt.
     public var shown: UserCollections { sample ?? own }
 
-    public mutating func change<Value>(_ path: WritableKeyPath<UserCollections, Value>, _ change: (inout Value) -> Void) {
+    /// `isMarked`: siehe `UserCollections.change`.
+    public mutating func change<Value>(_ path: WritableKeyPath<UserCollections, Value>, isMarked: Bool = false, _ change: (inout Value) -> Void) {
         if sample != nil {
-            sample!.change(path, change)
+            sample!.change(path, isMarked: isMarked, change)
             own.settings = sample!.settings
         } else {
-            own.change(path, change)
+            own.change(path, isMarked: isMarked, change)
         }
         align()
     }

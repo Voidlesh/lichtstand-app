@@ -78,7 +78,7 @@ extension RegelCoach {
     static func typed(_ text: String, model: AppModel) -> String? {
         if CoachFrage.allCases.contains(where: { $0.title(model) == text }) { return nil }
         // Längste Titel zuerst, sonst zerlegt „Gut erholt“ den Titel „Gut erholt, aber …“.
-        let foreign = ForeignTexts(model.data.foreignTexts), shown = model.output.days.values.flatMap(\.briefings) + [model.todayTrainingHint].compactMap { $0 }
+        let foreign = model.foreignTexts, shown = model.output.days.values.flatMap(\.briefings) + [model.todayTrainingHint].compactMap { $0 }
         // Die Rückfrage nennt Namen einer verbundenen KI nicht, siehe `CoachQuestion(about:)`.
         let hints = (shown + shown.map { foreign.neutral($0) }).sorted { $0.title.count > $1.title.count }
         // Nur ein ganzer Hinweis zählt als nicht selbst geschrieben, der Titel allein kann getippt sein.
@@ -95,7 +95,7 @@ extension RegelCoach {
 
     /// Hinweis, dessen Text die Frage mitbringt, samt seinem Tag. Gleicht er dem eines anderen Tages, zählt das genannte Datum.
     private static func hint(in text: String, model: AppModel) -> (topic: QuestionTopic, day: DayKey)? {
-        let foreign = ForeignTexts(model.data.foreignTexts)
+        let foreign = model.foreignTexts
         func names(_ hint: Briefing) -> Bool { [hint, foreign.neutral(hint)].contains { text.contains($0.title) && text.contains($0.text) } }
         // Der Tageshinweis der Fitness-Seite steht in keinem Tagesbericht.
         if let today = model.todayTrainingHint, names(today) { return (.training, .today) }

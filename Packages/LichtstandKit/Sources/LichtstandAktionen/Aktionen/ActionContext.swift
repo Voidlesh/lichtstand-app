@@ -52,6 +52,8 @@ struct ShareableWorkout: Sendable, Equatable {
     var title: String?
     let start: Date, minutes: Double
     let energyKcal: Double?, distanceMeters: Double?, averageHeartRate: Double?, maxHeartRate: Double?, effort: Double?, isManual: Bool
+    /// `false`: Den Titel hat eine andere App geschrieben. In der Übersicht steht dann nur die Art.
+    let hasOwnTitle: Bool
 }
 
 /// Alles, was lesende Aktionen und der Export kennen.
@@ -99,6 +101,8 @@ public struct EditContext: Sendable {
     var usesMemory = true
     /// Im Gespräch steht fremder Text. Der könnte versuchen, selbst etwas zu ändern.
     var asksFirst = false
+    /// Was in eigenen Einträgen von einer verbundenen KI stammt.
+    var foreign = ForeignTexts.none
     /// Wann trainiert wurde, aufgezeichnet oder nachgetragen. Mehr als „da war schon etwas“ erfährt niemand.
     var recorded: [DateInterval] = []
 

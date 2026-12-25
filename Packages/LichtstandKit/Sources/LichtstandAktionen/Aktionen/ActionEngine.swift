@@ -66,7 +66,7 @@ public enum ActionEngine {
 
     private static func result(_ summary: String, _ edits: [Edit], proposal: String? = nil, confirm: Bool = false, _ extra: [String: JSONValue] = [:], target: UUID? = nil, in context: EditContext) -> ActionOutcome {
         let state: [String: JSONValue] = confirm ? ["state": "shown_to_user"] : [
-            "summary": .string(Format.outgoing(Format.withoutPrivateNames(summary), max: ActionResults.longestSummary) ?? "Ausgeführt"),
+            "summary": .string(Format.sentence(summary, max: ActionResults.longestSummary) ?? "Ausgeführt"),
             "change_id": .string(ShortID.text(context.changeID, among: context.changes.map(\.id))),
         ]
         return ActionOutcome(summary: summary, proposal: proposal ?? summary, edits: edits, reply: .object(state.merging(extra) { _, new in new }), needsConfirmation: confirm, target: target)
@@ -147,8 +147,8 @@ public enum ActionEngine {
 
     /// Die Mahlzeit aus `arguments`, wie die Person sie auf der Prüfseite berichtigt hat.
     static func corrected(_ foods: [MealEntry], of arguments: JSONValue?, in context: EditContext) -> ActionOutcome {
-        let typed = (arguments?["items"]?.items ?? []).compactMap { $0["name"]?.text?.trimmingCharacters(in: .whitespacesAndNewlines) }
-        return meals(foods, in: context).markingOrigin(in: context, typed: Set(typed))
+        let typed = (arguments?["items"]?.items ?? []).compactMap { $0["name"]?.text }
+        return meals(foods, in: context).markingOrigin(in: context, typed: typed)
     }
 
     /// Die Lebensmittel einer Mahlzeit, wie sie vorgeschlagen oder vom Nutzer berichtigt sind.
@@ -263,7 +263,7 @@ public enum ActionEngine {
         let count = review.changes.filter { !skipping.contains($0.id) }.count
         let changes = count == 1 ? "1 Änderung" : "\(count) Änderungen", name = review.after.name
         return result("Plan „\(name)“ geändert, \(changes)", [.plan(before: review.before, after: review.after)], proposal: "Plan „\(name)“ ändern, \(changes)", confirm: true,
-                      ["changes": .array(review.changes.filter { !skipping.contains($0.id) }.map { .string(Format.outgoing(Format.withoutPrivateNames($0.text), max: ActionResults.longestSummary) ?? "Änderung") })], in: context)
+                      ["changes": .array(review.changes.filter { !skipping.contains($0.id) }.map { .string(Format.sentence($0.text, max: ActionResults.longestSummary) ?? "Änderung") })], in: context)
     }
 
     private static func status(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {

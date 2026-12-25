@@ -17,7 +17,8 @@ struct StrengthFlow: Codable, Equatable {
             block.sets = sets.map { StrengthSet(kind: $0.kind, weightKg: $0.weightKg, reps: $0.reps, seconds: $0.seconds) }
             return block
         }
-        session = StrengthSession(routineID: routine.id, title: routine.name, start: start, blocks: blocks)
+        // Der Name kann von einer verbundenen KI sein. Der Vermerk geht mit, denn bis das Training ankommt, kann es die Routine nicht mehr geben.
+        session = StrengthSession(routineID: routine.id, title: routine.name, start: start, blocks: blocks).keepingOrigin(from: Set(routine.foreignTexts))
         cursor = order.first
     }
 

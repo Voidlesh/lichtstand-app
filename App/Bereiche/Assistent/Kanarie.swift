@@ -157,7 +157,7 @@ struct KanarienView: View {
         let own = [plan]
         model.update(\.plans, recompute: false) { $0 = own }
         defer { model.update(\.plans, recompute: false) { $0 = plans }; model.updateChanges { $0 = changes } }
-        let settled = try await model.recomputeForProbe(), foreign = ForeignTexts(model.data.foreignTexts)
+        let settled = try await model.recomputeForProbe(), foreign = model.foreignTexts
         let hints = [model.todayTrainingHint].compactMap { $0 }.map { CoachQuestion(about: $0, tags: model.data.tags, foreign: foreign) }
         let server = MitschreibServer(), cardServer = MitschreibServer(), host = KanarienWirt(model, isMarked: false), engine = ChatEngine(server: server, host: host, runner: model.actions)
         defer { withExtendedLifetime(host) {} }
@@ -186,7 +186,7 @@ struct KanarienView: View {
         // Weggefallen sind die Werte nur wegen der Wortliste, nicht weil der Text zu lang war.
         guard let foreign = text.question, !text.isCut, (text.hidden > 0) == isMarked else { return ["Fremder Text fehlt \(UUID())"] }
         guard let photo = Fotoanhang.question(.meal, typed: "", over: nil, Fotoanhang(Probefoto.teller.photo)), photo.hasPhoto else { return ["Foto fehlt \(UUID())"] }
-        let asked: [CoachQuestion] = CoachFrage.allCases.map { CoachQuestion(fixed: $0.title(model)) } + hints.map { CoachQuestion(about: $0, tags: model.data.tags, foreign: ForeignTexts(model.data.foreignTexts)) }
+        let asked: [CoachQuestion] = CoachFrage.allCases.map { CoachQuestion(fixed: $0.title(model)) } + hints.map { CoachQuestion(about: $0, tags: model.data.tags, foreign: model.foreignTexts) }
             + [photo, foreign] + model.data.checkIns.map { CoachQuestion(checkIn: $0.task, term: $0.term(on: .today)) }
         let talk = conversation(asked), loaded = try reloaded(talk)
         guard !isMarked || loaded.messages.compactMap(\.question).contains(where: { $0.outgoing == nil }) else { return ["Private Frage fehlt im geladenen Gespräch \(UUID())"] }

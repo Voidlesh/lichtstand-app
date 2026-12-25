@@ -27,8 +27,11 @@ extension AppModel: ActionHost {
         return ReadContext(data, settled, records: records, output: output, workouts: allWorkouts, completed: allCompletedUnits, now: clock, isDemo: isServerBlocked)
     }
 
+    /// Was in Hinweisen nicht mit Namen hinausgeht: Texte einer verbundenen KI und Titel anderer Apps.
+    var foreignTexts: ForeignTexts { ForeignTexts(data, workouts: allWorkouts) }
+
     func updateChanges(_ change: (inout [ChangeRecord]) -> Void) { update(\.changes, recompute: false, change) }
-    func apply(_ edits: [Edit]) { update(\.editable, recompute: false) { data in for edit in edits { data.apply(edit) } } }
+    func apply(_ edits: [Edit]) { update(\.editable, recompute: false, isMarked: true) { data in for edit in edits { data.apply(edit) } } }
     func report(_ problem: String) { notice = problem }
 
     func writeMealToHealth(_ meal: MealEntry) async -> Bool {

@@ -20,7 +20,7 @@ public extension ReadContext {
                              markers: age.markers, asOf: age.asOf, nextUpdate: age.nextUpdate)
         }
         // Selbst vergebene Namen, die etwas Geschütztes nennen, fallen schon hier heraus. Danach kennt sie kein Weg nach außen mehr.
-        self.workouts = (workouts ?? records.values.flatMap(\.workouts)).map(Self.workout).sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }
+        self.workouts = (workouts ?? records.values.flatMap(\.workouts)).map { Self.workout($0, own) }.sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }
         meals = own.meals.filter { $0.grams.isFinite && $0.nutrients.kcal.isFinite }.map(\.shareable).sorted { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
         journal = ShareableJournal(tags: own.tags, entries: own.journal, insights: output.insights)
         plans = own.plans.map(\.shareable); routines = own.routines.map(\.shareable); self.completed = completed
@@ -75,10 +75,22 @@ public extension ReadContext {
         return day
     }
 
-    private static func workout(_ workout: Workout) -> ShareableWorkout {
+    private static func workout(_ workout: Workout, _ own: UserCollections) -> ShareableWorkout {
         ShareableWorkout(id: workout.id, kind: workout.kind, title: workout.title?.shareable, start: workout.start, minutes: workout.minutes,
                          energyKcal: workout.energyKcal, distanceMeters: workout.distanceMeters, averageHeartRate: workout.averageHeartRate,
-                         maxHeartRate: workout.maxHeartRate, effort: workout.effort, isManual: workout.isManual)
+                         maxHeartRate: workout.maxHeartRate, effort: workout.effort, isManual: workout.isManual, hasOwnTitle: own.hasOwnTitle(workout))
+    }
+}
+
+public extension ForeignTexts {
+    /// Für Hinweise. `workouts`: alle Trainings, auch die anderer Apps.
+    init(_ own: UserCollections, workouts: [Workout]) { self.init(own.foreignTexts, outside: workouts.filter { !own.hasOwnTitle($0) }) }
+}
+private extension UserCollections {
+    /// Ob der Titel aus Lichtstand stammt: selbst eingetragen, ein Krafttraining der App oder ein Wort der App wie „Laufen“.
+    func hasOwnTitle(_ workout: Workout) -> Bool {
+        guard let title = workout.title, !workout.isManual, !AppWords.contains(title) else { return true }
+        return sessions.contains { $0.id == workout.strengthSessionID && TextKey($0.title) == TextKey(title) }
     }
 }
 
@@ -125,7 +137,7 @@ public extension EditContext {
         self.completed = completed
         customExercises = own.customExercises
         ownFoods = own.foods.filter { $0.origin == .own } + own.recipes.compactMap(\.food)
-        changes = own.changes; usesMemory = own.settings.usesMemory
+        changes = own.changes; usesMemory = own.settings.usesMemory; foreign = ForeignTexts(own.foreignTexts)
         // Eine fremde KI kennt weder das Gedächtnis noch die Check-ins.
         if case .connection = source { data.memories = MemoryBook(); data.checkIns = [] }
         recorded = (workouts + own.manualWorkouts).filter { $0.start <= $0.end }.map { DateInterval(start: $0.start, end: $0.end) }

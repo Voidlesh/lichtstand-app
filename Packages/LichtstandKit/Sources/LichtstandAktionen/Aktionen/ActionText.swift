@@ -22,6 +22,16 @@ enum Format {
     }
     static let weekdays = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
     static func weekday(_ number: Int) -> String { weekdays.indices.contains(number - 1) ? weekdays[number - 1] : "Tag \(number)" }
+    /// Längen, auf die ein Feld mit einem Namen oder Ziel gekürzt hinausgeht. `ForeignTexts` erkennt einen Text auch so.
+    static let lengths = [80, 200]
+    /// Steht hinter einem gekürzten Satz.
+    static let cut = "…", nameless = "Ohne Namen"
+    /// Ein Satz für ein Modell, ohne geschützte Namen und höchstens `max` Codepunkte lang.
+    static func sentence(_ text: String, max: Int) -> String? {
+        let clean = withoutPrivateNames(text)
+        guard let whole = outgoing(clean, max: .max), whole.unicodeScalars.count > max else { return outgoing(clean, max: max) }
+        return outgoing(clean, max: max - cut.unicodeScalars.count).map { $0 + cut }
+    }
     /// Text aus Einträgen für die Ausgabe: höchstens `max` Codepunkte, ohne Steuerzeichen, Verstecktes und halbe Bildzeichen.
     static func outgoing(_ text: String, max: Int = 80) -> String? {
         let clean = HiddenText.blanked(text).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -40,7 +50,7 @@ enum Format {
         while let open = rest.firstIndex(of: "„") {
             let after = rest.index(after: open), next = rest[after...].firstIndex { $0 == "„" || $0 == "“" }
             guard let next, rest[next] == "“", PrivateWords.hide(text: String(rest[after..<next])) else { result += rest[...open]; rest = rest[after...]; continue }
-            result += rest[..<after] + "Ohne Namen"; rest = rest[next...]
+            result += rest[..<after] + nameless; rest = rest[next...]
         }
         return result + rest
     }
