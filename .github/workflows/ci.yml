@@ -47,7 +47,9 @@ jobs:
       # Die GitHub-Rechner stehen auf UTC. Ganztägige Einträge und die Zeitumstellung lassen sich nur mit Sommerzeit prüfen.
       - name: Uhr auf deutsche Zeit
         if: matrix.teil == 'Kalender'
-        run: sudo systemsetup -settimezone Europe/Berlin >/dev/null 2>&1; date +%Z; readlink /etc/localtime
+        run: |
+          sudo systemsetup -settimezone Europe/Berlin || sudo ln -sf /var/db/timezone/zoneinfo/Europe/Berlin /etc/localtime
+          date +%Z; date +%Z | grep -qE '^CES?T$'
       - name: Oberfläche bedienen
         if: "!cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
         run: Scripts/uitests.sh build bilder "LichtstandUITests/${{ matrix.teil }}Tests"
