@@ -592,6 +592,51 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         }
     }
 
+    /// Nimmt der Nutzer einen neuen Plan oder eine neue Routine zurück, legt diese KI bis zum nächsten Lesen nichts Neues ohne Frage an.
+    @Test func zurueckgenommenesNeuesKommtNichtVonSelbstWieder() async throws {
+        func plan(_ name: String) -> JSONValue { ["name": .string(name), "start": .string(lastDay.monday.description), "weeks": [["units": [["weekday": 1, "title": "Lauf", "kind": "running", "minutes": 30]]]]] }
+        let routine: JSONValue = ["name": "Rücken", "blocks": [["exercise_id": "barbell-back-squat", "sets": 3, "reps": 5, "weight_kg": 60, "rest_seconds": 120]]]
+        let new: [(String, JSONValue)] = [("create_plan", plan("Neu")), ("create_plan", plan("Ganz anders")), ("save_routine", routine)]
+        for (action, arguments) in [new[0], new[2]] {
+            let phone = try await reading()
+            phone.engine.setSkipsAsking(try #require(phone.engine.connection(other)), true)
+            let old = try read(phone, .training), first = give(phone, action, arguments, read: old)
+            await phone.inbox.run()
+            #expect(phone.app.state(first) == .applied, "\(action)")
+            // Ohne „Rückgängig“ darf mehr dazukommen.
+            let more = give(phone, "create_plan", plan("Noch einer"), read: old)
+            await phone.inbox.run()
+            #expect(phone.app.state(more) == .applied, "\(action)")
+            phone.app.world.now += 60
+            guard case .done = await phone.app.actions.undo(first) else { Issue.record("\(action): Rückgängig scheitert"); continue }
+            let mine = phone.app.editable
+            for base in [old, nil] {
+                for (action, arguments) in new {
+                    let id = give(phone, action, arguments, read: base)
+                    await phone.inbox.run()
+                    let record = try #require(phone.app.changes.first { $0.id == id })
+                    #expect(record.state == .waiting && record.outside?.reason == "conflict" && phone.app.editable == mine, "\(action), gelesen: \(base ?? "nie")")
+                    #expect(record.note?.contains("neu dazu") == true && record.note?.contains("Fassung") == false)
+                }
+            }
+            // Eine andere KI hat damit nichts zu tun.
+            phone.app.world.now += 60
+            var foreign = raw("create_plan", plan("Von der anderen"), from: other)
+            foreign["base"] = .string(old)
+            let theirs = give(phone, foreign)
+            await phone.inbox.run()
+            #expect(phone.app.state(theirs) == .applied, "\(action)")
+            // Nach neuem Lesen geht es wieder ohne Frage.
+            await phone.engine.run()
+            let now = try read(phone, .training)
+            for (action, arguments) in new {
+                let id = give(phone, action, arguments, read: now)
+                await phone.inbox.run()
+                #expect(now != old && phone.app.state(id) == .applied, "\(action) nach neuem Lesen")
+            }
+        }
+    }
+
     /// Auch „Trotzdem zurücksetzen“ ist eine Entscheidung des Nutzers. Nimmt die KI selbst zurück, bleibt es ihr eigener Stand.
     @Test func werZuruecknimmtEntscheidet() async throws {
         let phone = try await reading(), old = try read(phone, .journal), first = give(phone, "set_journal_entry", mood(4), read: old)
