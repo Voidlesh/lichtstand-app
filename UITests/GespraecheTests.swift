@@ -265,14 +265,17 @@ final class GespraecheBilderTests: XCTestCase {
         }
     }
 
-    /// Ein angetippter Tag zeigt seinen Wert statt des Zeitraums.
+    /// Ein gewählter Tag zeigt seinen Wert statt des Zeitraums. Das erste Diagramm beginnt mit einer Auswahl, denn ein Bild während des
+    /// Drückens geht nicht. Nach dem echten Drücken ist sie wieder weg: So ist belegt, dass das Diagramm den Finger bemerkt.
     func testDiagrammTag() {
         let user = Bediener("diagramme", options: server("text")); user.settle()
         let chart = user.app.descendants(matching: .any)["diagramm"].firstMatch
         XCTAssertTrue(chart.waitForExistence(timeout: 8), "Das Diagramm fehlt")
+        XCTAssertFalse(user.element("Werte von 7 der 14 Tage").exists, "Trotz Auswahl steht der Zeitraum da")
+        user.photograph("diagramm-tag", in: self)
         let place = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6))
         place.press(forDuration: 0.4, thenDragTo: chart.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)), withVelocity: .slow, thenHoldForDuration: 0.2)
-        user.photograph("diagramm-tag", in: self)
+        user.expect("Werte von 7 der 14 Tage")
     }
 
     /// Die gewählte Art ist gleich zu sehen, auch wenn sie nicht vorn steht.
@@ -282,8 +285,11 @@ final class GespraecheBilderTests: XCTestCase {
         XCTAssertTrue(chosen.exists && chosen.isHittable && chosen.frame.midX < user.app.frame.maxX, "Die gewählte Karte ist nicht zu sehen")
         for (index, name) in ["Zahlenmensch", "Direkt", "Freundlich"].enumerated() {
             let card = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-            for _ in 0..<3 where !(card.exists && card.isHittable) { if index == 0 { chosen.swipeLeft() } else { user.app.scrollViews.firstMatch.swipeRight() } }
-            card.tap(); user.settle(); user.photograph("persoenlichkeit-\(name.lowercased())", in: self)
+            // Nach der Lage entschieden: `isHittable` bricht bei einer Karte neben dem Bildschirm den Test ab.
+            for _ in 0..<3 where !(card.exists && user.app.frame.contains(CGPoint(x: card.frame.midX, y: card.frame.midY))) { if index == 0 { chosen.swipeLeft() } else { user.app.scrollViews.firstMatch.swipeRight() } }
+            card.tap(); user.settle()
+            XCTAssertTrue(user.app.frame.minX <= card.frame.minX && card.frame.maxX <= user.app.frame.maxX, "\(name) liegt nach dem Wählen halb neben dem Bildschirm")
+            user.photograph("persoenlichkeit-\(name.lowercased())", in: self)
             XCTAssertTrue(card.isSelected, "\(name) lässt sich nicht wählen")
         }
         let wish = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'So sollst du mit mir reden' AND elementType IN {49, 52}")).firstMatch

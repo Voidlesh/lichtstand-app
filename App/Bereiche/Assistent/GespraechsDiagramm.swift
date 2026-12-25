@@ -9,6 +9,9 @@ struct GespraechsDiagramm: View {
     @Environment(AppModel.self) private var model
     @State private var touched: Date?
 
+    /// `touched`: Beispiel mit schon gewähltem Tag. Beim echten Antippen steht er nur da, solange der Finger liegt.
+    init(request: ChartRequest, touched: Date? = nil) { self.request = request; _touched = State(initialValue: touched) }
+
     private var metric: TrendMetric { TrendMetric(request.metric) }
     /// Der laufende Tag stünde bei Tagessummen als Einbruch am Ende.
     private var last: DayKey { metric.needsFullDay ? min(request.to, model.day.adding(-1)) : request.to }
@@ -75,7 +78,7 @@ struct GespraechsDiagramm: View {
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
                 AxisGridLine().foregroundStyle(Theme.line)
-                AxisValueLabel { if let number = value.as(Double.self) { Text(metric.axisText(number)).foregroundStyle(Theme.textFaint) } }
+                AxisValueLabel { if let number = value.as(Double.self) { Text(metric.axisText(number, span: bounds.upperBound - bounds.lowerBound)).foregroundStyle(Theme.textFaint) } }
             }
         }
         .chartLegend(.hidden).sensoryFeedback(.selection, trigger: touchedPoint?.day)

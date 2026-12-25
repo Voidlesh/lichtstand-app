@@ -6,6 +6,7 @@ import SwiftUI
 struct PersoenlichkeitView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var wish = ""
     @State private var isLoaded = false
     @State private var shown: Persona?
@@ -51,7 +52,11 @@ struct PersoenlichkeitView: View {
         ScrollView(.horizontal) {
             HStack(spacing: Theme.Space.m) {
                 ForEach(Persona.allCases, id: \.self) { persona in
-                    Button { model.update(\.settings, recompute: false) { $0.persona = persona } } label: { PersonaKarte(persona: persona, isSelected: persona == chosen) }
+                    Button {
+                        model.update(\.settings, recompute: false) { $0.persona = persona }
+                        // Eine angeschnittene Karte rückt in die Mitte, sonst läge die gewählte halb neben dem Bildschirm.
+                        withAnimation(reduceMotion ? nil : .smooth) { shown = persona }
+                    } label: { PersonaKarte(persona: persona, isSelected: persona == chosen) }
                         .buttonStyle(.card).frame(width: typeSize.isAccessibilitySize ? 320 : 272).accessibilityAddTraits(persona == chosen ? .isSelected : [])
                 }
             }
