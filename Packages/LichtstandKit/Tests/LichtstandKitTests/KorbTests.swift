@@ -12,9 +12,9 @@ import Testing
         let items = names.map { "{\"name\":\"\($0)\",\"grams\":\(grams),\"kcal\":120,\"protein\":5,\"carbs\":18,\"fat\":3}" }.joined(separator: ",")
         return "{\"items\":[\(items)],\"slot\":\"\(slot)\"\(date.map { ",\"date\":\"\($0)\"" } ?? "")}"
     }
-    private func engine(_ steps: [ScriptedServer.Step], _ app: FakeApp, record: ChatRecord = ChatRecord()) -> (ChatEngine, ScriptedServer) {
+    private func engine(_ steps: [ScriptedServer.Step], _ app: FakeApp, record: ChatRecord = ChatRecord(), patience: Duration = .seconds(10)) -> (ChatEngine, ScriptedServer) {
         let server = ScriptedServer(steps)
-        return (ChatEngine(server: server, host: app, runner: app.actions, record: record), server)
+        return (ChatEngine(server: server, host: app, runner: app.actions, record: record, patience: patience), server)
     }
     private func typed(_ text: String) throws -> OutgoingText { try #require(CoachQuestion(typed: text).outgoing) }
     private func talk(_ app: FakeApp, _ lifetime: Conversation.Lifetime? = nil) -> Conversation {
@@ -314,6 +314,36 @@ import Testing
         let (later, again) = engine([Script.says("Gern.")], app, record: saved)
         #expect(await later.ask(question, model: .standard) { _ in }.state == .failed(ServerProblem(.photosFull), isTorn: false) && again.bodies.isEmpty)
         #expect(await later.ask(try typed("Danke"), model: .standard) { _ in }.state == .done)
+    }
+
+    /// Eine Frage mit Foto ging zurück ins Feld, dort kam das Foto weg. Für die nächste fehlen gerade die Werte: Auch „Nochmal versuchen“ sendet das alte Foto nicht.
+    @Test func entferntesFotoGehtAuchSpaeterNichtHinaus() async throws {
+        let app = FakeApp(), withPhoto = try #require(CoachQuestion(typed: "Frage Apfel", over: nil, photo: try photo()).outgoing)
+        for isWithdrawn in [true, false] {
+            let (engine, server) = engine([.problem(ServerProblem(.offline)), Script.says("Gern.")], app, patience: .milliseconds(200))
+            _ = await engine.ask(withPhoto, id: UUID(), model: .standard) { _ in }
+            #expect(server.bodies.last?.string.contains("image/jpeg") == true)
+            if isWithdrawn { engine.withdraw() }
+            app.duringRead = { try? await Task.sleep(for: .seconds(5)) }
+            #expect(await engine.ask(try typed("Frage Birne"), id: UUID(), model: .standard) { _ in }.state == .failed(ServerProblem(.notLoaded), isTorn: false))
+            app.duringRead = nil
+            #expect(await engine.retry(model: .standard) { _ in }.state == .done)
+            let sent = server.bodies.last?.string ?? ""
+            #expect(sent.contains("Frage Birne") && !sent.contains("Frage Apfel") && !sent.contains("image/jpeg") && !engine.record.asksFirst)
+        }
+    }
+
+    /// Ein zurückgelegtes Foto zählt nicht zu den dreien, und das vierte bleibt auch bei einem neuen Versuch hier.
+    @Test func zurueckgelegtesFotoZaehltNicht() async throws {
+        let app = FakeApp(), question = try #require(CoachQuestion(typed: "Was ist das?", over: nil, photo: try photo()).outgoing), says = Script.says("Ein Teller.")
+        let (engine, server) = engine([says, says, .problem(ServerProblem(.offline)), .problem(ServerProblem(.offline)), says, says], app)
+        for _ in 1...2 { #expect(await engine.ask(question, model: .standard) { _ in }.state == .done) }
+        for _ in 1...2 { _ = await engine.ask(question, model: .standard) { _ in }; engine.withdraw() }
+        #expect(await engine.ask(question, model: .standard) { _ in }.state == .done && server.bodies.count == 5)
+        #expect(await engine.ask(question, model: .standard) { _ in }.state == .failed(ServerProblem(.photosFull), isTorn: false))
+        #expect(await engine.retry(model: .standard) { _ in }.state == .failed(ServerProblem(.photosFull), isTorn: false) && server.bodies.count == 5)
+        engine.withdraw()
+        #expect(await engine.ask(try typed("Danke"), model: .standard) { _ in }.state == .done)
     }
 
     /// Kam die Frage mit Foto nie an, gilt für die nächste ohne Foto auch dessen Schutz nicht, und das Bild geht nicht mit.

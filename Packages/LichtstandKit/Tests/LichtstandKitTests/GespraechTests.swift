@@ -686,6 +686,49 @@ enum Script {
         check(server)
     }
 
+    /// Frage A ging ohne Netz zurück ins Feld, für Frage B fehlen gerade die Werte: „Nochmal versuchen“ sendet B, nie A.
+    @Test(arguments: [false, true]) func neuerVersuchSendetDieLetzteFrage(_ hasHistory: Bool) async throws {
+        let app = FakeApp(planWorld())
+        let (engine, server, _) = engine((hasHistory ? [Script.says("Hallo.")] : []) + [.problem(ServerProblem(.offline)), Script.says("Antwort auf B.")], app, patience: .milliseconds(200))
+        if hasHistory { _ = await engine.ask(try question("Guten Morgen"), model: .standard) { _ in } }
+        let a = await engine.ask(try question("Frage Apfel"), id: UUID(), model: .standard) { _ in }
+        #expect(a.state == .failed(ServerProblem(.offline), isTorn: false))
+        app.duringRead = { try? await Task.sleep(for: .seconds(5)) }
+        let b = await engine.ask(try question("Frage Birne"), id: UUID(), model: .standard) { _ in }
+        #expect(b.state == .failed(ServerProblem(.notLoaded), isTorn: false))
+        app.duringRead = nil
+        let again = await engine.retry(model: .standard) { _ in }
+        let sent = server.bodies.last?.string ?? ""
+        #expect(again.state == .done && sent.contains("Frage Birne") && !sent.contains("Frage Apfel"))
+        #expect(!hasHistory || sent.contains("Guten Morgen"))
+    }
+
+    /// Eine zurückgelegte Frage hinterlässt nichts, und was davor war, bleibt.
+    @Test func zurueckgelegteFrageIstWeg() async throws {
+        let app = FakeApp(planWorld()), first = UUID(), a = UUID(), b = UUID()
+        let (engine, server, _) = engine([Script.says("Hallo."), .problem(ServerProblem(.offline)), .problem(ServerProblem(.overloaded)), Script.says("Antwort auf A.")], app, patience: .milliseconds(200))
+        engine.withdraw()      // vor der ersten Frage folgenlos
+        _ = await engine.ask(try question("Guten Morgen"), id: first, model: .standard) { _ in }
+        let before = engine.record
+        engine.withdraw()      // nach einer fertigen Antwort auch
+        #expect(engine.record == before && before.wire.count == 2)
+        _ = await engine.ask(try question("Frage Apfel"), id: a, model: .standard) { _ in }
+        #expect(engine.openQuestion == a)
+        engine.withdraw()
+        #expect(engine.record == before && engine.openQuestion == nil)
+        // A steht gescheitert im Gespräch, B geht zurück ins Feld: Offen ist wieder A.
+        _ = await engine.ask(try question("Frage Apfel"), id: a, model: .standard) { _ in }
+        app.duringRead = { try? await Task.sleep(for: .seconds(5)) }
+        _ = await engine.ask(try question("Frage Birne"), id: b, model: .standard) { _ in }
+        app.duringRead = nil
+        #expect(engine.openQuestion == b)
+        engine.withdraw()
+        #expect(engine.openQuestion == a)
+        let again = await engine.retry(model: .standard) { _ in }
+        let sent = server.bodies.last?.string ?? ""
+        #expect(again.state == .done && sent.contains("Frage Apfel") && !sent.contains("Frage Birne"))
+    }
+
     @Test func abbrechen() async throws {
         let (engine, server, app) = engine([.hang, Script.calls([("t1", "log_drink", #"{"kind":"water","amount":300}"#)]), Script.says("Gut.")])
         let asked = try question("300 ml Wasser")

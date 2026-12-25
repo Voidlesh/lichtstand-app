@@ -99,6 +99,12 @@ public final class ChatEngine {
     private var interim: ChatLog?
     /// Teile der letzten Antwort, die schon im Verlauf stehen. Ein neuer Versuch setzt dahinter an.
     private var settled: [ChatReply.Part] = [], rounds = 0
+    /// Gestellt, aber noch nicht im Entwurf, weil die Werte fehlten. Ein neuer Versuch stellt immer diese Frage, nie eine frühere.
+    private var unsent: (question: OutgoingText, id: UUID?)?
+    /// Im Entwurf oder Verlauf steht eine Frage, deren Antwort nicht fertig ist.
+    private var isOpen = false
+    /// Kennung der Frage, die `retry` fortsetzt.
+    public var openQuestion: UUID? { unsent.map(\.id) ?? log.question }
     public private(set) var quota: Quota?
 
     /// `persona` gilt für das ganze Gespräch, `record` führt ein gespeichertes weiter.
@@ -119,28 +125,39 @@ public final class ChatEngine {
 
     /// `id`: Kennung der Frage im Gespräch. Damit weiß ein Neustart, zu welcher Frage offene Ergebnisse gehören.
     public func ask(_ question: OutgoingText, id: UUID? = nil, model: AssistantModel, onChange: (ChatReply) -> Void) async -> ChatReply {
-        settled = []; rounds = 0
-        // Die Oberfläche bietet ein viertes gar nicht erst an. Hier gilt es auf jedem Weg.
-        guard question.photo == nil || log.photos < CoachQuestion.mostPhotos else {
-            let reply = ChatReply(parts: [], state: .failed(ServerProblem(.photosFull), isTorn: false))
-            onChange(reply)
-            return reply
-        }
-        return await answer(model, onChange) { log.ask(question, id: id, facts: host.chatFacts, in: $0) }
+        settled = []; rounds = 0; unsent = (question, id)
+        return await answer(model, onChange)
+    }
+
+    /// Die letzte Frage steht wieder im Eingabefeld. Hier bleibt nichts von ihr, sonst ginge sie mit einem späteren Versuch doch hinaus.
+    public func withdraw() {
+        if unsent == nil, isOpen { log.refuse(); isOpen = false }
+        unsent = nil; settled = []
     }
 
     /// Setzt die offene Frage dort fort, wo es nicht weiterging. Schon Eingetragenes läuft kein zweites Mal.
     /// `shown`: nach einem Neustart, was davon schon im Gespräch steht.
     public func retry(model: AssistantModel, after shown: [ChatReply.Part]? = nil, onChange: (ChatReply) -> Void) async -> ChatReply {
         if let shown { settled = shown }
-        return await answer(model, onChange) { log.renew(facts: host.chatFacts, in: $0) }
+        return await answer(model, onChange)
     }
 
     /// Erst die Werte von jetzt, dann die Anfrage. Ohne Werte geht nichts hinaus: Claude hielte alles für nicht eingetragen.
-    private func answer(_ model: AssistantModel, _ onChange: (ChatReply) -> Void, prepare: (ReadContext) -> Void) async -> ChatReply {
+    private func answer(_ model: AssistantModel, _ onChange: (ChatReply) -> Void) async -> ChatReply {
         let state: ChatReply.State
+        // Die Oberfläche bietet ein viertes Foto gar nicht erst an. Hier gilt es auf jedem Weg, auch bei einem neuen Versuch.
+        if let next = unsent, next.question.photo != nil, log.photos >= CoachQuestion.mostPhotos {
+            let reply = ChatReply(parts: [], state: .failed(ServerProblem(.photosFull), isTorn: false))
+            onChange(reply)
+            return reply
+        }
         switch await host.freshValues(within: patience) {
-        case .ready(let context): prepare(context); return await run(model, onChange)
+        case .ready(let context):
+            if let next = unsent { log.ask(next.question, id: next.id, facts: host.chatFacts, in: context) } else { log.renew(facts: host.chatFacts, in: context) }
+            unsent = nil; isOpen = true
+            let reply = await run(model, onChange)
+            if reply.state == .done || reply.state == .failed(ServerProblem(.refused), isTorn: false) { isOpen = false }
+            return reply
         case .notLoaded: state = .failed(ServerProblem(.notLoaded), isTorn: false)
         case .stopped: state = .stopped
         }

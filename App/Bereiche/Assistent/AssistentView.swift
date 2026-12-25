@@ -190,9 +190,10 @@ struct AssistentView: View {
         announce(isConfidential ? "Vertrauliches Gespräch" : "Normales Gespräch")
     }
 
-    /// Steht im Gespräch die ganze Zeit über dem Eingabefeld, damit niemand ein vertrauliches für ein normales hält.
+    /// Steht im Gespräch die ganze Zeit über dem Eingabefeld, damit niemand ein vertrauliches für ein normales hält. Auch neben der
+    /// Fehlerkarte, wenn die erste Frage zurückkam.
     @ViewBuilder private var confidentialLine: some View {
-        if let lifetime = talk.lifetime, !talk.messages.isEmpty {
+        if let lifetime = talk.lifetime, !talk.messages.isEmpty || talk.failure != nil || talk.failureNote != nil {
             Label { Text.tidy(hidesExtras ? "Vertraulich" : "Vertraulich, noch \(lifetime.title) ohne Nutzung") } icon: { Image(systemName: "eye.slash.fill") }
                 .font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
         }

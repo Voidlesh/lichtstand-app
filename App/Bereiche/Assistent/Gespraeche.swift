@@ -36,11 +36,15 @@ final class Gespraeche {
         let base = "\(model.coach == .claude ? "" : "\(model.day)")|\(model.coach.rawValue)|\(settings.demoMode)|\(Self.sharing(model))|", new = base + "\(settings.thoroughModel)"
         guard new != identity else { return }
         // Ein anderes Modell gilt ab dem nächsten Gespräch, laufende Antworten bleiben dabei.
-        if identity.hasPrefix(base) { startNew() } else if !identity.isEmpty { forgetAll() }
+        // Was erst geplant ist, behält seine Einstellungen: Ein vertrauliches wird dabei nicht still zu einem normalen.
+        // Auch das Feld bleibt dann stehen. Ein Foto versteht nur Claude.
+        let old = current, isPlanned = old.stage.begun == nil, plan = isPlanned ? old.stage.plan : .init()
+        if identity.hasPrefix(base) { startNew(plan) } else if !identity.isEmpty { forgetAll(); let text = current.entry; current = CoachGespraech(plan); current.entry = text }
+        if isPlanned { current.entry = model.coach == .claude ? old.entry : old.entry.withoutPhoto }
         identity = new
     }
 
-    func startNew() { let text = kept; leave(); current = CoachGespraech(); current.entry = text }
+    func startNew(_ plan: ConversationStage.Plan = .init()) { let text = kept; leave(); current = CoachGespraech(plan); current.entry = text }
 
     /// Was beim Wechsel im Eingabefeld bleibt: Getipptes, aber nie ein Foto und nichts aus einem vertraulichen Gespräch.
     private var kept: CoachGespraech.Eingabe { current.lifetime == nil ? current.entry.withoutPhoto : CoachGespraech.Eingabe() }
@@ -71,8 +75,7 @@ final class Gespraeche {
     /// Ein vertrauliches Gespräch bleibt vertraulich.
     func restart(_ model: AppModel) {
         let old = current, next = old.rest(model), question = old.messages.last { $0.role == .user }?.question
-        startNew()
-        current.lifetime = old.lifetime; current.usesMemory = old.usesMemory
+        startNew(old.stage.plan)
         current.entry = old.entry
         guard old.failure != nil else { return }
         current.begin(after: next)
@@ -83,7 +86,7 @@ final class Gespraeche {
 
     /// Ob das offene Gespräch weitergehen kann. Ein neues immer.
     func continuation(_ model: AppModel) -> Conversation.Continuation {
-        guard current.head != nil, let stored = model.data.talks[current.id] else { return .possible }
+        guard current.stage.begun != nil, let stored = model.data.talks[current.id] else { return .possible }
         return stored.continuation(provider: model.coach, sharing: Self.sharing(model), memories: model.data.sharedMemories, now: Self.now)
     }
 
@@ -95,8 +98,7 @@ final class Gespraeche {
     private func room(_ model: AppModel) {
         guard continuation(model) != .possible else { return }
         let old = current
-        startNew()
-        current.lifetime = old.lifetime; current.usesMemory = old.usesMemory
+        startNew(old.stage.plan)
         current.entry = model.coach == .claude ? old.entry : old.entry.withoutPhoto
     }
 
@@ -138,7 +140,7 @@ final class Gespraeche {
     /// Eine laufende Antwort zählt als Nutzung.
     func prune(_ model: AppModel, at now: Date? = nil) {
         model.pruneTalks(at: now ?? Self.now, answering: Set((Array(running.values) + [current]).filter(\.isAnswering).map(\.id)))
-        if current.head?.isConfidential == true, model.data.talks[current.id] == nil {
+        if current.stage.hasExpired(in: model.data.talks) {
             current.forget(); current = CoachGespraech()
             current.begin(note: "Dein vertrauliches Gespräch ist abgelaufen und gelöscht.")
         }

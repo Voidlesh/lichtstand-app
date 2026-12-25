@@ -169,6 +169,27 @@ final class KIEssenTests: XCTestCase {
         XCTAssertTrue(next.waitForExistence(timeout: 20), "Es ging nichts hinaus"); XCTAssertEqual(pictures(user), [], "Ein Foto ging mit hinaus")
     }
 
+    /// Kommt die erste Frage ohne Netz zurück, liegt ihr Foto mit im Feld, auch im vertraulichen Gespräch und nach einem Ausflug in die Einstellungen.
+    /// Erst das Umschalten nimmt es weg.
+    func testFotoOhneNetzVertraulich() {
+        var user = open("offline", more: ["-frisch", "-foto-probe", "teller"] + Self.own)
+        user.tap("Vertrauliches Gespräch"); user.settle(); attach(user)
+        user.type("Mit viel Butter", into: field(user)); user.tap("Essen schätzen"); user.expect("Keine Internetverbindung", timeout: 20); user.settle()
+        XCUIDevice.shared.press(.home); Thread.sleep(forTimeInterval: 2); user.app.activate(); user.settle()
+        XCTAssertFalse(user.element("abgelaufen und gelöscht").exists, "Ein geplantes Gespräch gilt als abgelaufen")
+        XCTAssertTrue(user.element("Foto angehängt").exists, "Das Foto ist weg"); XCTAssertTrue(typed(user).contains("Mit viel Butter"), "Der Text ist weg")
+        user.expect("ohne Nutzung"); user.photograph("foto-ohne-netz-vertraulich", in: self)
+        user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20)
+        XCTAssertEqual(pictures(user).count, 1, "Das Foto ging nicht mit"); user.expect("ohne Nutzung")
+
+        user = open("offline", more: ["-foto-probe", "teller"])
+        attach(user); user.type("Mit viel Butter", into: field(user)); user.tap("Essen schätzen"); user.expect("Keine Internetverbindung", timeout: 20); user.settle()
+        user.tap("Vertrauliches Gespräch"); user.settle()
+        XCTAssertFalse(user.element("Foto angehängt").exists, "Das Foto ist ins vertrauliche Gespräch gewandert")
+        XCTAssertTrue(typed(user).contains("Mit viel Butter"), "Eigene Worte sind beim Umschalten verloren")
+        user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20); XCTAssertEqual(pictures(user), [], "Das Foto ging trotzdem hinaus")
+    }
+
     /// Zu „Essen schätzen“ gilt dieselbe strenge Notfallprüfung wie auf der Schätzseite: feste Antwort, keine Anfrage, kein Korb.
     func testNotfallBeimSchaetzen() {
         let user = open("mahlzeit", more: ["-foto-probe", "teller"])

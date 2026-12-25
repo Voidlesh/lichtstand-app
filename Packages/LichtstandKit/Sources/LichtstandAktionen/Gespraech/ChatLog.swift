@@ -163,7 +163,7 @@ struct ChatLog: Sendable {
     /// Beides vor der laufenden Frage. Wird sie abgelehnt, steht auch ihr Text nicht mehr im Verlauf.
     private var before = (asksFirst: false, memories: [Memory]())
     /// Kennung der Frage, zu der die offenen Ergebnisse gehören.
-    private var question: UUID?
+    private(set) var question: UUID?
 
     static let longestPause: TimeInterval = 3600
     static let lostPhoto = "[Foto nicht mehr vorhanden]"
@@ -275,12 +275,14 @@ struct ChatLog: Sendable {
         revision = answer.revision ?? revision
     }
 
-    /// Eine abgelehnte Frage fällt ganz weg, sonst lehnt das Modell auch jede weitere ab. Davor bleibt alles gleich.
+    /// Eine abgelehnte Frage fällt ganz weg, sonst lehnt das Modell auch jede weitere ab. Ebenso eine, die ins Eingabefeld zurückging.
+    /// Davor bleibt alles gleich.
     mutating func refuse() {
         // Der Stand oder ein Hinweis kann mit wegfallen. Ein neuer Stand vor der nächsten Frage schadet nie.
         if wire.count > start { stand = nil }
         wire.removeSubrange(start...)
-        draft = Draft(results: openBefore)
+        // Offene Ergebnisse gehören zu einer früheren Frage, nicht zu dieser.
+        draft = Draft(results: openBefore); question = nil
         (asksFirst, memories) = before
         // War es die erste Frage, steht auch der Vorschlag nicht mehr da, auf den sich ein Hinweis bezog.
         if wire.isEmpty { hints = []; memories = [] }
