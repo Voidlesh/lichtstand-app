@@ -58,6 +58,8 @@ public enum CheckInTemplate: String, CaseIterable, Sendable, Identifiable {
         case .trainingDay: "Heute ist Trainingstag. Was steht an, und passt es zu meiner Erholung?"
         }
     }
+    /// Wort für Wort die Aufgabe einer Vorlage.
+    static func isUnchanged(_ task: String) -> Bool { allCases.contains { $0.task == task } }
     public func draft(at now: Date) -> CheckIn {
         let (rhythm, hour): (CheckIn.Rhythm, Int) = switch self {
         case .morning: (.daily, 8)

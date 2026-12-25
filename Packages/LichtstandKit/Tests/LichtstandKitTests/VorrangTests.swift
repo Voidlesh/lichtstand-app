@@ -796,3 +796,28 @@ import Testing
         #expect(QuestionTopic.shown("Das liegt über deinem üblichen Bereich.", note: QuestionTopic.hint, fromModel: false) == "Das liegt über deinem üblichen Bereich.")
     }
 }
+
+/// Die Aufgabe eines Check-ins: Eine unveränderte Vorlage zeigt keinen Hinweis, alles Geänderte prüft die App wie Getipptes.
+@Suite struct VorlagenHinweisTests {
+    private func route(_ text: String) -> (priority: Priority?, note: String?) {
+        var found: (Priority?, String?) = (nil, nil)
+        QuestionTopic.route(text, calendarOn: true) { found = ($0, $1) } coach: { found = (nil, $0) }
+        return found
+    }
+
+    @Test(arguments: CheckInTemplate.allCases) func nurUnveraendertOhneHinweis(template: CheckInTemplate) {
+        let plain = route(template.task)
+        #expect(plain.priority == nil && plain.note == nil)
+        for more in [" und mir ist schwindelig", " Mir ist schwindelig.", " Ich habe Brustschmerzen."] {
+            let changed = route(template.task + more)
+            #expect(changed.priority != nil || changed.note == QuestionTopic.hint, "\(more)")
+        }
+        // Ein einziges Zeichen weniger genügt, dann gilt die Prüfung wie bisher.
+        let shorter = String(template.task.dropLast()), checked = route(shorter), needsHint = QuestionTopic.needsHint(shorter, calendarOn: true)
+        #expect((checked.note == QuestionTopic.hint) == needsHint)
+    }
+
+    @Test func tageswoerter() {
+        for text in ["Und übermorgen?", "Und vorgestern?"] { #expect(!QuestionTopic.needsHint(text, calendarOn: true), "\(text)") }
+    }
+}

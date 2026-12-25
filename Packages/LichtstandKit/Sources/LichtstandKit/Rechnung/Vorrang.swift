@@ -58,7 +58,9 @@ public extension QuestionTopic {
 
     /// Der eine Weg zu einer Antwort, gleich welcher Anbieter: Vorrangfälle beantwortet `app`, erst alles andere geht an `coach`.
     /// Beide bekommen den Hinweis, den die App darunter setzt. `typed` ist `nil`, wenn niemand etwas selbst geschrieben hat.
-    static func route(_ typed: String?, calendarOn: Bool, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
+    static func route(_ text: String?, calendarOn: Bool, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
+        // Eine unveränderte Vorlage hat die App geschrieben. Schon ein anderes Zeichen, und die Prüfung gilt.
+        let typed = text.flatMap { CheckInTemplate.isUnchanged($0) ? nil : $0 }
         let note = typed.flatMap { needsHint($0, calendarOn: calendarOn) ? hint : nil }
         if let first = typed.flatMap({ priority($0, calendarOn: calendarOn) }) { app(first, note) } else { coach(note) }
     }
