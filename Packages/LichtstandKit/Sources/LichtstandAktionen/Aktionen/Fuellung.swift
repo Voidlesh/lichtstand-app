@@ -24,6 +24,7 @@ public extension ReadContext {
         meals = own.meals.filter { $0.grams.isFinite && $0.nutrients.kcal.isFinite }.map(\.shareable).sorted { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
         journal = ShareableJournal(tags: own.tags, entries: own.journal, insights: output.insights)
         plans = own.plans.map(\.shareable); routines = own.routines.map(\.shareable); self.completed = completed
+        checkIns = own.checkIns
         customExercises = own.customExercises.map(\.shareable); sessions = own.sessions.filter { $0.end != nil }; strength = output.strength
         for area in ShareArea.changeable { undone[area] = Set(Inbox.undone(in: area, own.changes).map(\.id)) }
         for metric in ChartMetric.allCases {
@@ -124,8 +125,8 @@ public extension EditContext {
         customExercises = own.customExercises
         ownFoods = own.foods.filter { $0.origin == .own } + own.recipes.compactMap(\.food)
         changes = own.changes; usesMemory = own.settings.usesMemory
-        // Eine fremde KI kennt das Gedächtnis nicht.
-        if case .connection = source { data.memories = MemoryBook() }
+        // Eine fremde KI kennt weder das Gedächtnis noch die Check-ins.
+        if case .connection = source { data.memories = MemoryBook(); data.checkIns = [] }
         recorded = (workouts + own.manualWorkouts).filter { $0.start <= $0.end }.map { DateInterval(start: $0.start, end: $0.end) }
     }
 }

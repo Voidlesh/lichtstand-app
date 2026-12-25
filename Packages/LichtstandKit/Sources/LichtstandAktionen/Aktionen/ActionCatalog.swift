@@ -32,7 +32,7 @@ public struct ActionSpec: Sendable, Identifiable {
 
 public enum ActionCatalog {
     /// Fassung des Vertrags mit dem Server. Jede Änderung am Katalog braucht die nächste Nummer.
-    public static let contract = 4
+    public static let contract = 5
     public static func find(_ id: String) -> ActionSpec? { all.first { $0.id == id } }
 
     /// Die Stelle, an der später entschieden wird, was ein Gerät benutzen darf. Heute ist alles frei.
@@ -103,11 +103,15 @@ public enum ActionCatalog {
         read("show_chart", "Diagramm", .phoneOnly,
              .object([Field("metric", .choice(ChartMetric.allCases.map(\.rawValue)))] + period.fields), channels: [.assistant],
              "Zeigt der Person im Gespräch ein Diagramm mit einem Wert je Tag. Benutzen, wenn ein Verlauf mehr sagt als einzelne Zahlen oder wenn sie ein Diagramm möchte. Zurück kommt nur, an wie vielen Tagen es Werte gibt (days). Brauchst du die Zahlen selbst, lies sie mit der passenden Aktion."),
+        read("get_check_ins", "Check-ins", .phoneOnly, nothing, channels: [.assistant],
+             "Check-ins der Person: Aufgaben, die sie sich zu festen Zeiten stellen lässt, mit Kennung, Rhythmus und Uhrzeit. Lies sie, bevor du einen änderst oder löschst."),
     ]
 
     // MARK: Ändern
 
     private static let mayWait = "Kommt state: shown_to_user zurück, ist es nur vorgeschlagen und noch nicht geschehen: Die Person entscheidet."
+
+    private static let onlyProposed = "Das ist erst ein Vorschlag: Die Person bestätigt ihn im Gespräch, vorher ist nichts geändert."
 
     static let food: ActionSchema = .object([
         Field("name", .text(max: 60), note: "kurzer deutscher Name ohne Menge"), Field("grams", .number(min: 1, max: 3000), note: "verzehrte Menge in Gramm"),
@@ -165,7 +169,8 @@ public enum ActionCatalog {
                 Field("id", id, isRequired: false, note: "nur zum Ändern einer vorhandenen Routine"), Field("name", name),
                 Field("blocks", .list(block, min: 1, max: 20)),
               ]),
-              "Legt eine Routine fürs Krafttraining an. Mit id ändert sie eine vorhandene, das bestätigt die Person."),
+              "Legt eine Routine fürs Krafttraining an. Mit id ändert sie eine vorhandene.",
+              assistantNote: "Eine Änderung an einer vorhandenen legt die App der Person erst als Vorschlag vor. \(mayWait)"),
         write("create_plan", "Trainingsplan anlegen", .area(.training), .always,
               .object([
                 Field("name", name), Field("goal", .text(max: 200), isRequired: false), Field("start", .date, note: "ein Montag, höchstens \(PlanLimits.daysAhead) Tage voraus"),
@@ -175,22 +180,36 @@ public enum ActionCatalog {
                     Field("units", .list(.object(planUnit), min: 0, max: PlanLimits.unitsPerWeek)),
                 ]), min: 1, max: PlanLimits.weeks), note: "Jeder Eintrag belegt die nächste freie Woche und dazu alle Wochen in repeat. Gleiche Wochen immer mit repeat zusammenfassen"),
               ]),
-              "Schlägt einen neuen Trainingsplan über 1 bis \(PlanLimits.weeks) Wochen vor. Die Person bestätigt ihn, vorher ist nichts angelegt."),
+              "Legt einen neuen Trainingsplan über 1 bis \(PlanLimits.weeks) Wochen an.", assistantNote: onlyProposed),
         write("change_plan", "Trainingsplan ändern", .area(.training), .always,
               .object([Field("plan_id", id), Field("edits", .list(planEdits, min: 1, max: PlanLimits.unitsPerCall), note: "wird der Reihe nach angewendet, ganz oder gar nicht")]),
-              "Schlägt Änderungen an einem Plan vor: Einheiten verschieben, ändern, ergänzen, entfernen, Wochen anhängen oder entfernen. Erledigte Einheiten und vergangene Wochen bleiben, wie sie sind. Vorher get_plans lesen."),
+              "Ändert einen Plan: Einheiten verschieben, ändern, ergänzen, entfernen, Wochen anhängen oder entfernen. Erledigte Einheiten und vergangene Wochen bleiben, wie sie sind. Vorher get_plans lesen.", assistantNote: onlyProposed),
         write("set_plan_status", "Trainingsplan starten oder anhalten", .area(.training), .always,
               .object([Field("plan_id", id), Field("status", .choice(["active", "paused", "finished"]))]),
-              "Schlägt vor, einen Plan zu starten, zu pausieren oder zu beenden. Startet einer, pausiert der laufende."),
+              "Startet, pausiert oder beendet einen Plan. Startet einer, pausiert der laufende.", assistantNote: onlyProposed),
         write("undo_change", "Änderung zurücknehmen", .originalChange, .byChange,
               .object([Field("change_id", id)]),
-              "Nimmt eine eigene Änderung der letzten \(ChangeRecord.undoDays) Tage zurück. Getränk, Journal, Training und eine neu angelegte Routine brauchen keine Bestätigung. Bei Mahlzeiten, Plänen und geänderten Routinen bestätigt die Person, ebenso, wenn sie danach selbst etwas daran geändert hat."),
+              "Nimmt eine eigene Änderung der letzten \(ChangeRecord.undoDays) Tage zurück. Ob die Person vorher gefragt wird, entscheidet Lichtstand.",
+              assistantNote: "Bei Mahlzeiten, Plänen und geänderten Routinen bestätigt die Person, ebenso, wenn sie danach selbst etwas daran geändert hat. Alles andere nimmt die App gleich zurück. \(mayWait)"),
         write("remember", "Etwas merken", .phoneOnly, .bySize, channels: [.assistant],
               .object([Field("entries", .list(.text(max: Memory.longest), min: 1, max: Memory.mostAtOnce), note: "je Eintrag ein kurzer Satz in der Ich-Form, z. B. „Ich trainiere am liebsten morgens.“")]),
               "Merkt sich etwas für spätere Gespräche, insgesamt höchstens \(Memory.most) Einträge. Nur Vorlieben, Ziele und Umstände, die die Person selbst genannt hat und die länger gelten. Einen einzelnen Eintrag merkt sich die App gleich. Mehrere auf einmal legt sie der Person erst als Vorschlag vor, ebenso jeden, wenn Text aus einer anderen KI im Gespräch steht. state und status sagen, was davon geschehen ist, auch welcher Eintrag abgelehnt wurde und warum."),
         write("forget", "Etwas vergessen", .phoneOnly, .none, channels: [.assistant],
               .object([Field("id", .id(.memory), note: "Kennung aus dem Gedächtnis am Anfang des Gesprächs oder aus remember, z. B. m7")]),
               "Löscht einen gemerkten Eintrag. Nur, wenn die Person es will oder er durch ihre neue Aussage nicht mehr stimmt. Hat sich etwas geändert, erst löschen, dann das Neue merken. \(mayWait)"),
+        write("save_check_in", "Check-in sichern", .phoneOnly, .none, channels: [.assistant],
+              .object([
+                Field("check_in_id", id, isRequired: false, note: "nur zum Ändern, Kennung aus get_check_ins"),
+                Field("title", .text(max: CheckIn.longestTitle), note: "kurzer Name, z. B. „Wochenrückblick“"),
+                Field("task", .text(max: CheckIn.longestTask), note: "was du dann tun sollst, als Auftrag in ein bis drei Sätzen und ohne heutige Werte, z. B. „Fass meinen Schlaf dieser Woche zusammen.“"),
+                Field("rhythm", CheckInForm.rhythm), Field("time", .time, note: "HH:MM in Ortszeit"),
+                Field("end", .nullable(.date), isRequired: false, note: "letzter Tag, JJJJ-MM-TT. Ohne Angabe oder mit null läuft er ohne Ende"),
+                Field("paused", .boolean, isRequired: false, note: "true hält ihn an, ohne Angabe läuft er"),
+              ]),
+              "Legt einen Check-in an: eine Aufgabe, die du zu einer festen Zeit für die Person bearbeitest, z. B. ein Rückblick am Sonntagabend. Nur, wenn sie es möchte. Mit check_in_id ersetzt du einen vorhandenen ganz, lies ihn deshalb vorher mit get_check_ins. Hat sie Mitteilungen erlaubt, erinnert das iPhone sie zur Uhrzeit, und erst wenn sie den Check-in öffnet, entsteht deine Antwort mit den Werten von dann. Versprich nicht, dass etwas von allein läuft oder fertig bereitliegt. Höchstens \(CheckIn.most) laufen gleichzeitig. \(mayWait)"),
+        write("delete_check_in", "Check-in löschen", .phoneOnly, .none, channels: [.assistant],
+              .object([Field("check_in_id", id, note: "Kennung aus get_check_ins")]),
+              "Löscht einen Check-in. Nur, wenn die Person es möchte. Soll er nur ruhen, sichere ihn mit save_check_in und paused: true. \(mayWait)"),
     ]
 }
 

@@ -67,7 +67,8 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
     @Test func nurWasDerKanalKennt() {
         var world = planWorld()
         _ = try? world.own.memories.add("Ich trainiere gern morgens.", at: world.now, isOwn: false)
-        let writes: [String: JSONValue] = ["remember": ["entries": ["Ich laufe gern."]], "forget": ["id": "m1"]], everywhere = ConnectionRights(areas: Set(ShareArea.allCases), skipsAsking: true)
+        let writes: [String: JSONValue] = ["remember": ["entries": ["Ich laufe gern."]], "forget": ["id": "m1"], "delete_check_in": ["check_in_id": "3c4d5e6f"],
+                                           "save_check_in": ["title": "Abend", "task": "Wie war mein Tag?", "rhythm": ["type": "daily"], "time": "21:00"]], everywhere = ConnectionRights(areas: Set(ShareArea.allCases), skipsAsking: true)
         for spec in ActionCatalog.all where spec.kind != .write || !spec.channels.contains(.mcp) {
             // Gültige Angaben: Abgelehnt wird die Aktion selbst, nicht ein falsches Feld.
             let arguments = writes[spec.id] ?? question(spec, days: 7)

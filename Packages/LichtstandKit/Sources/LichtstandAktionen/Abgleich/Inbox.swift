@@ -211,7 +211,7 @@ public enum Inbox {
                 case .journal: area == .journal
                 case .drink, .meal: area == .nutrition
                 case .plan, .routine, .workout: area == .training
-                case .memory: false
+                case .memory, .checkIn: false
                 }
             }
         }

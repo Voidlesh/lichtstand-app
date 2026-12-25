@@ -24,6 +24,8 @@ import Testing
             "set_plan_status": ["plan_id": .string(running.id.uuidString), "status": "paused"],
             "remember": ["entries": ["Ich laufe gern."]],
             "forget": ["id": "m1"],
+            "save_check_in": ["title": "Abend", "task": "Wie war mein Tag?", "rhythm": ["type": "daily"], "time": "21:00"],
+            "delete_check_in": ["check_in_id": "3c4d5e6f"],
         ]
     }
 
@@ -31,7 +33,7 @@ import Testing
 
     @Test func katalogIstVollstaendigUndEindeutig() {
         let ids = ActionCatalog.all.map(\.id)
-        #expect(Set(ids).count == ids.count && ids.count == 26)
+        #expect(Set(ids).count == ids.count && ids.count == 29)
         #expect(ActionCatalog.all.allSatisfy { !$0.title.isEmpty && !$0.summary.isEmpty && !$0.channels.isEmpty })
         #expect(ActionCatalog.find("get_changes")?.channels == [.mcp])
         #expect(ActionCatalog.all.filter { $0.confirmation == .always }.map(\.id) == ["log_meal", "create_plan", "change_plan", "set_plan_status"])

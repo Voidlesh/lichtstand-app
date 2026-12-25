@@ -66,8 +66,10 @@ func planWorld() -> World {
     let weeks = (1...4).map { week in [unit(1, "Lauf \(week)a", done: week == 1), unit(4, "Lauf \(week)b", done: week == 1)] }
     own.plans = [TrainingPlan(name: "Laufplan", goal: "Locker", start: monday.adding(-7), weeks: weeks, status: .active),
                  TrainingPlan(name: "Kraftplan", start: monday, weeks: [[PlannedWorkout(weekday: 2, title: "Ganzkörper", kind: .strength, routineID: StarterRoutines.fullBodyA)]])]
+    own.checkIns = [CheckIn(id: weeklyCheckIn, title: "Wochenrückblick", task: "Fass meine Woche zusammen.", rhythm: .weekly(weekdays: [7]), hour: 19, minute: 0, since: at(monday, 0))]
     return World(own: own, records: [:])
 }
+let weeklyCheckIn = UUID(uuidString: "3C4D5E6F-0000-4000-8000-000000000001")!
 
 extension Result where Failure == ActionFailure {
     var failure: ActionFailure? { if case .failure(let failure) = self { return failure } else { return nil } }

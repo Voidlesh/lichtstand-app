@@ -29,6 +29,7 @@ public enum ActionReader {
         case "search_exercises": return search(arguments, context)
         case "get_journal": return try journal(arguments, channel, context)
         case "show_chart": return try chart(arguments, context).reply
+        case "get_check_ins": return checkIns(context)
         default: throw ActionFailure.unknown      // `get_changes` beantwortet der Server selbst
         }
     }
@@ -218,6 +219,14 @@ public enum ActionReader {
             let mean: Double = values.reduce(0, +) / count
             return ["tag_id": .string(id), "days": .number(count), "mean": .number(Format.rounded(mean, 2))]
         }
+    }
+
+    // MARK: Check-ins
+
+    /// Einen, dessen Aufgabe etwas Geschütztes nennt, gibt es für das Modell nicht.
+    private static func checkIns(_ context: ReadContext) -> JSONValue {
+        let ids = context.checkIns.map(\.id)
+        return ["check_ins": .array(context.checkIns.filter { $0.shareableTask != nil }.map { CheckInForm.table.object(CheckInRow($0, id: ShortID.text($0.id, among: ids), now: context.now, calendar: context.calendar)) })]
     }
 
     // MARK: Übersicht

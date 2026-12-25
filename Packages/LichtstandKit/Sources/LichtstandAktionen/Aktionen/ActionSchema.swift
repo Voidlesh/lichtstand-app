@@ -119,7 +119,7 @@ public indirect enum ActionSchema: Sendable, Equatable {
         case .object(let fields): try Self.check(value, fields: fields, at: path, fail: fail)
         case .oneOf(let key, let variants):
             guard let kind = value[key]?.text, let variant = variants.first(where: { $0.name == kind }) else {
-                throw ActionFailure.invalid(.init("Feld \(Self.join(path, key)): erwartet eines von \(variants.map(\.name).joined(separator: ", ")).", user: "Diese Art der Änderung gibt es nicht."))
+                throw ActionFailure.invalid(.init("Feld \(Self.join(path, key)): erwartet eines von \(variants.map(\.name).joined(separator: ", ")).", user: "Diese Auswahl gibt es nicht."))
             }
             try Self.check(value, fields: [Field(key, .choice([kind]))] + variant.fields, at: path, fail: fail)
         case .nullable(let schema): if value != .null { try schema.check(value, at: path) }

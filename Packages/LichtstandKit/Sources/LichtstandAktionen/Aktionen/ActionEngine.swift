@@ -58,6 +58,8 @@ public enum ActionEngine {
         case "undo_change": return try undo(arguments, context)
         case "remember": return try remember(arguments, skipping, context)
         case "forget": return try forget(arguments, context)
+        case "save_check_in": return try saveCheckIn(arguments, context)
+        case "delete_check_in": return try deleteCheckIn(arguments, context)
         default: throw ActionFailure.unknown
         }
     }
@@ -325,6 +327,37 @@ public enum ActionEngine {
             : .conflict(.init("Dieses Gespräch ist vertraulich, hier merkt sich die App nichts. Sag das kurz und behaupte nicht, es sei gemerkt.", user: "In vertraulichen Gesprächen merke ich mir nichts."))
     }
 
+    // MARK: Check-ins
+
+    private static func checkIn(_ arguments: JSONValue, _ context: EditContext) throws -> CheckIn {
+        // Einen verborgenen gibt es für das Modell nicht.
+        let id = try ShortID.find(arguments["check_in_id"]?.text ?? "", among: context.data.checkIns.filter { $0.shareableTask != nil }.map(\.id), what: .checkIn)
+        guard let found = context.data.checkIns[id: id] else { throw ActionFailure.notFound(.both("Diesen Check-in gibt es nicht.")) }
+        return found
+    }
+
+    private static func saveCheckIn(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {
+        let old = try arguments["check_in_id"] == nil ? nil : checkIn(arguments, context)
+        guard let rhythm = CheckInForm.read(rhythm: arguments["rhythm"]), let time = arguments["time"]?.text.flatMap(ClockTime.init) else {
+            throw ActionFailure.invalid(.init("Feld rhythm oder time lässt sich nicht lesen.", user: "Der Zeitpunkt lässt sich nicht lesen."))
+        }
+        let draft = CheckIn(id: old?.id ?? Stable.id(context.changeID, "check-in"), title: arguments["title"]?.text ?? "", task: arguments["task"]?.text ?? "", rhythm: rhythm,
+                            hour: time.hour, minute: time.minute, end: arguments["end"]?.text.flatMap(DayKey.init(isoText:)), isPaused: arguments["paused"]?.flag ?? false)
+        let new: CheckIn
+        do { new = try context.data.checkIns.checked(draft, at: context.now, calendar: context.calendar) } catch {
+            throw ActionFailure.invalid(.init(error == .hiddenTask ? "Die Aufgabe nennt etwas, das Lichtstand nie an dich gibt. Versuch es nicht mit anderen Worten." : error.text, user: error.text))
+        }
+        guard new.settings != old?.settings else { throw ActionFailure.invalid(.both("Der Check-in ist schon genau so gesichert.")) }
+        var extra: [String: JSONValue] = ["check_in_id": .string(ShortID.text(new.id, among: context.data.checkIns.map(\.id)))]
+        if let next = new.next(after: context.now, calendar: context.calendar) { extra["next_date"] = .string(next.day.description) }
+        return result("Check-in „\(new.title)“ \(old == nil ? "angelegt" : "geändert")", [.checkIn(before: old, after: new)], proposal: "Check-in „\(new.title)“ \(old == nil ? "anlegen" : "ändern")", extra, in: context)
+    }
+
+    private static func deleteCheckIn(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {
+        let old = try checkIn(arguments, context)
+        return result("Check-in „\(old.title)“ gelöscht", [.checkIn(before: old, after: nil)], proposal: "Check-in „\(old.title)“ löschen", in: context)
+    }
+
     // MARK: Rückgängig
 
     private static func undo(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {
@@ -336,7 +369,7 @@ public enum ActionEngine {
         try undo.check(record)
         // Mahlzeiten, Pläne und vorhandene Routinen ändert eine KI nie ohne Zustimmung, auch nicht zurück.
         let needsConsent = record.edits.contains { edit in
-            switch edit { case .meal, .plan, .routine(before: .some, _): true; case .journal, .drink, .workout, .routine, .memory: false }
+            switch edit { case .meal, .plan, .routine(before: .some, _): true; case .journal, .drink, .workout, .routine, .memory, .checkIn: false }
         }
         // Ohne Freigabe sieht `context` den Eintrag als leer. Ob die Person ihn seitdem geändert hat, darf die Antwort auch nicht verraten.
         let isHidden = record.edits.contains { edit in if case .journal(_, let tagID, _, _) = edit { !context.tags.contains { $0.id == tagID } } else { false } }
@@ -392,7 +425,7 @@ public struct UndoContext: Sendable {
         guard record.target == nil, !record.edits.isEmpty else { throw ActionFailure.invalid(.both("„\(record.summary)“ lässt sich nicht zurücknehmen.")) }
         guard !record.isOlder(than: ChangeRecord.undoDays, at: now) else { throw ActionFailure.tooOld }
     }
-    fileprivate func edits(_ record: ChangeRecord) -> [Edit] { data.undoing(record, completed: completed) }
+    fileprivate func edits(_ record: ChangeRecord) -> [Edit] { data.undoing(record, completed: completed, at: now) }
     fileprivate func summary(_ record: ChangeRecord) -> String { "Zurückgenommen: \(content(record))" }
     fileprivate func proposal(_ record: ChangeRecord) -> String { "Zurücknehmen: \(content(record))" }
     /// „300 ml Wasser“ statt „300 ml Wasser eingetragen“, sonst widersprechen sich die beiden Wörter.

@@ -43,6 +43,9 @@ enum ActionResults {
         case "set_plan_status": return waiting([])
         case "save_routine": return either([Field("routine_id", .id(.object))])
         case "remember": return memory
+        case "get_check_ins": return .object([list("check_ins", CheckInForm.table)])
+        case "save_check_in": return either([Field("check_in_id", .id(.object)), Field("next_date", .date, isRequired: false, note: "nächster Termin, fehlt bei Pause")])
+        case "delete_check_in": return either([])
         case "show_chart":
             return .object([Field("metric", .choice(ChartMetric.allCases.map(\.rawValue))), Field("from", .date), Field("to", .date),
                             Field("days", .integer(min: ChartMetric.fewestDays, max: nil), note: "Tage mit Wert. Die Person sieht das Diagramm schon")])

@@ -1,0 +1,288 @@
+import Foundation
+import LichtstandKit
+
+/// Eine Karte vom Assistenten für Übersicht oder Fitness. Der Text stammt von einem Sprachmodell, gezeigt wird sie nur nach `CardCheck`.
+public struct AssistantCard: Codable, Sendable, Equatable {
+    public enum Page: String, Codable, Sendable, CaseIterable { case overview, fitness }
+    public let page: Page, topic: Briefing.Topic, title: String, text: String, question: String
+
+    public static let mostPerPage = 3, longestTitle = 60, longestText = 320, longestQuestion = 120
+    static let topics: [Briefing.Topic] = [.sleep, .recovery, .load, .stress, .vitals, .training]
+}
+
+/// Was für die Karten hinausgeht: der heutige Tag und Wochenmittel, beides aus denselben Spalten wie im Gespräch. Journal, biologisches Alter,
+/// Gedächtnis und Check-ins sind nicht dabei.
+public struct CardBrief: Sendable, Equatable {
+    static let areas: [ShareArea] = [.sleep, .recovery, .load, .stress, .vitals, .nutrition, .training]
+    /// Bereich und die Aktion, die seine Wochenmittel liefert.
+    static let history: [(area: ShareArea, action: String)] = [
+        (.sleep, "get_sleep"), (.recovery, "get_recovery"), (.load, "get_load"), (.stress, "get_stress"), (.vitals, "get_vitals"), (.nutrition, "get_nutrition"),
+    ]
+    static let weeksBack = 5
+
+    let json: JSONValue
+    /// Die Nacht ist ausgewertet. Vorher gäbe es von selbst nur Karten ohne Schlaf.
+    public let hasSleep: Bool
+
+    /// `nil` mit Beispieldaten und solange es für heute und die letzten Wochen nichts zu sagen gibt.
+    public init?(_ context: ReadContext) {
+        guard !context.isDemo else { return nil }
+        let today = context.today
+        var areas: [String: JSONValue] = [:], history: [String: JSONValue] = [:]
+        for area in Self.areas where context.shared.contains(area) { areas[area.rawValue] = ActionReader.overview(area, .assistant, context) }
+        let period: JSONValue = ["from": .string(today.monday.adding(-7 * Self.weeksBack).description), "to": .string(today.adding(-1).description)]
+        for (area, action) in Self.history where context.shared.contains(area) {
+            guard case .success(let value) = ActionReader.run(action, period, channel: .assistant, in: context), let weeks = value["weeks"], weeks.items?.isEmpty == false else { continue }
+            history[area.rawValue] = weeks
+        }
+        guard !history.isEmpty || areas["sleep"]?["score"] != nil else { return nil }
+        self.init(checked: ["as_of": .string(context.now.stamp(context.calendar)), "today": .string(today.description), "weekday": .number(Double(today.weekday)), "areas": .object(areas), "history": .object(history)])
+    }
+    /// Nur, was genau zum Vertrag passt.
+    init?(checked json: JSONValue) {
+        do { try Self.form.check(json) } catch { return nil }
+        self.json = json; hasSleep = json["areas"]?["sleep"]?["score"] != nil
+    }
+
+    /// Die Karten, die gezeigt werden dürfen. `nil`: Die Antwort ist unvollständig oder hat eine andere Form, dann gilt keine davon.
+    public func cards(in answer: Data) -> [AssistantCard]? {
+        struct CardSet: Decodable { let cards: [AssistantCard] }
+        return (try? JSONDecoder().decode(CardSet.self, from: answer)).map { CardCheck(self).review($0.cards) }
+    }
+
+    static var form: ActionSchema {
+        typealias Field = ActionSchema.Field
+        let weeks = history.compactMap { area, action in ActionResults.form(action)?.fields.first { $0.name == "weeks" }.map { Field(area.rawValue, $0.schema, isRequired: false) } }
+        return .object([
+            Field("as_of", .text(max: 40)), Field("today", .date), Field("weekday", .integer(min: 1, max: 7), note: "1 = Montag bis 7 = Sonntag"),
+            Field("areas", .object(areas.map { Field($0.rawValue, ActionResults.overview($0), isRequired: false) }), note: "heute, dieselbe Form wie in get_overview"),
+            Field("history", .object(weeks), note: "Mittel je Woche der letzten \(weeksBack) Wochen und der laufenden bis gestern"),
+        ])
+    }
+}
+
+/// Der Teil des Vertrags zu den Karten: die Anfrage, die Antwort und die Grenzen, die das Schema der Schnittstelle nicht ausdrücken kann.
+enum CardContract {
+    static var json: JSONValue {
+        ["brief": CardBrief.form.json, "answer": answer, "limits": ["per_page": .number(Double(AssistantCard.mostPerPage)), "title_characters": .number(Double(AssistantCard.longestTitle)),
+                                                                    "text_characters": .number(Double(AssistantCard.longestText)), "question_characters": .number(Double(AssistantCard.longestQuestion))]]
+    }
+
+    private static var answer: JSONValue {
+        func text(_ note: String) -> JSONValue { ["type": "string", "description": .string(note)] }
+        func choice(_ allowed: [String], _ note: String) -> JSONValue { ["type": "string", "enum": .array(allowed.map(JSONValue.string)), "description": .string(note)] }
+        let card: JSONValue = [
+            "type": "object", "additionalProperties": false, "required": ["page", "topic", "title", "text", "question"],
+            "properties": [
+                "page": choice(AssistantCard.Page.allCases.map(\.rawValue), "overview für die Übersicht, fitness für Training und Belastung. Je Seite höchstens \(AssistantCard.mostPerPage) Karten"),
+                "topic": choice(AssistantCard.topics.map(\.rawValue), "worum es geht"),
+                "title": text("höchstens \(AssistantCard.longestTitle) Zeichen, ohne Satzzeichen am Ende"),
+                "text": text("höchstens \(AssistantCard.longestText) Zeichen, schlichter Text ohne Markdown und Links. Jede Zahl steht genau so in der Anfrage, nichts selbst ausrechnen, auch keine Unterschiede"),
+                "question": text("Frage der Person dazu, in der Ich-Form und mit Fragezeichen, höchstens \(AssistantCard.longestQuestion) Zeichen"),
+            ],
+        ]
+        return ["type": "object", "additionalProperties": false, "required": ["cards"], "properties": ["cards": ["type": "array", "items": card]]]
+    }
+}
+
+/// Lässt nur Karten durch, deren Zahlen in der Anfrage stehen. Ob der Satz um die Zahl herum stimmt, kann die Prüfung nicht wissen.
+struct CardCheck {
+    enum Unit { case percent, milliseconds, kcal, grams, milliliters, liters, milligrams, kilograms, beats, steps, kilometers, celsius, breaths, minutes, hours, days, weeks, clock }
+    private struct Fact { let value: Double, unit: Unit? }
+    private struct Token { var value: Double, digits: Int, unit: Unit?, isRangeStart = false }
+
+    private var facts: [Fact] = [], times: Set<String> = [], days: Set<DayKey> = [], weekCount = 0
+
+    init(_ brief: CardBrief) {
+        collect(brief.json["areas"] ?? .null, "", ""); collect(brief.json["history"] ?? .null, "", "")
+        if let today = brief.json["today"]?.text.flatMap(DayKey.init(isoText:)) { days.insert(today) }
+        weekCount = (brief.json["history"]?.fields ?? [:]).values.compactMap { $0.items?.count }.max() ?? 0
+    }
+
+    /// Alles, was die Prüfung besteht, höchstens drei je Seite.
+    func review(_ cards: [AssistantCard]) -> [AssistantCard] {
+        var kept: [AssistantCard] = []
+        for card in cards where fits(card) && !kept.contains(where: { $0.page == card.page && $0.title == card.title }) && kept.filter({ $0.page == card.page }).count < AssistantCard.mostPerPage {
+            kept.append(card)
+        }
+        return kept
+    }
+
+    func fits(_ card: AssistantCard) -> Bool {
+        AssistantCard.topics.contains(card.topic) && card.question.hasSuffix("?")
+            && isPlain(card.title, max: AssistantCard.longestTitle) && isPlain(card.text, max: AssistantCard.longestText) && isPlain(card.question, max: AssistantCard.longestQuestion)
+            && [card.title, card.text, card.question].allSatisfy(hasOnlyKnownNumbers)
+    }
+
+    /// Sichtbarer Text ohne Link, Markdown und Geschütztes.
+    private func isPlain(_ text: String, max: Int) -> Bool {
+        HiddenText.hasVisible(text) && !HiddenText.isIn(text) && text.unicodeScalars.count <= max && !text.contains(where: { "*_`#<>[]|\\".contains($0) })
+            && !text.contains("://") && text.range(of: #"\p{L}{2,}\.\p{L}{2,}"#, options: .regularExpression) == nil
+            && !PrivateWords.hide(text: text) && !PrivateWords.hide(memory: text)
+    }
+
+    // MARK: Werte aus der Anfrage
+
+    private static let uncounted: Set<String> = ["weekday", "week", "days", "current_week"]
+    /// Unter `usual` stehen nur `low` und `high`, ihre Einheit steht am Feld darüber.
+    private mutating func collect(_ value: JSONValue, _ key: String, _ parent: String) {
+        switch value {
+        case .number(let number): if !Self.uncounted.contains(key) { facts.append(Fact(value: abs(number), unit: Self.unit(of: key == "low" || key == "high" ? parent : key))) }
+        case .string(let text):
+            if let day = DayKey(isoText: text) { days.insert(day) } else if ClockTime(text) != nil { times.insert(text) }
+        case .array(let items): for item in items { collect(item, key, parent) }
+        case .object(let fields): for (name, field) in fields { collect(field, name, key) }
+        case .bool, .null: break
+        }
+    }
+    private static func unit(of key: String) -> Unit? {
+        switch key {
+        case "score", "points", "target_low", "target_high", "stress_avg", "stress_high", "energy_wake", "energy_now": return .percent
+        case "minutes", "zone_min": return .minutes
+        case "kcal": return .kcal
+        case "steps": return .steps
+        case "wrist_temp_c": return .celsius
+        case "respiratory_rate": return .breaths
+        default: break
+        }
+        let endings: [(String, Unit)] = [("_pct", .percent), ("_min", .minutes), ("_ms", .milliseconds), ("_kcal", .kcal), ("_g", .grams), ("_ml", .milliliters), ("_mg", .milligrams), ("_kg", .kilograms), ("_bpm", .beats), ("_km", .kilometers)]
+        return endings.first { key.hasSuffix($0.0) }?.1
+    }
+
+    // MARK: Zahlen im Text
+
+    private static let units: [String: Unit] = [
+        "%": .percent, "prozent": .percent, "punkt": .percent, "punkte": .percent, "punkten": .percent, "ms": .milliseconds, "millisekunden": .milliseconds,
+        "kcal": .kcal, "kilokalorien": .kcal, "kalorien": .kcal, "g": .grams, "gramm": .grams, "ml": .milliliters, "milliliter": .milliliters, "l": .liters, "liter": .liters, "litern": .liters,
+        "mg": .milligrams, "milligramm": .milligrams, "kg": .kilograms, "kilo": .kilograms, "kilogramm": .kilograms, "bpm": .beats, "schläge": .beats, "schlägen": .beats, "s/min": .beats,
+        "schritte": .steps, "schritten": .steps, "km": .kilometers, "kilometer": .kilometers, "kilometern": .kilometers, "°c": .celsius, "°": .celsius, "grad": .celsius,
+        "atemzüge": .breaths, "atemzügen": .breaths, "min": .minutes, "minute": .minutes, "minuten": .minutes, "std": .hours, "h": .hours, "stunde": .hours, "stunden": .hours,
+        "tag": .days, "tage": .days, "tagen": .days, "nacht": .days, "nächte": .days, "nächten": .days, "woche": .weeks, "wochen": .weeks, "uhr": .clock,
+    ]
+    private static let words: [String: Double] = [
+        "ein": 1, "eine": 1, "einer": 1, "einem": 1, "einen": 1, "halbe": 0.5, "halben": 0.5, "anderthalb": 1.5, "eineinhalb": 1.5, "zwei": 2, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6, "sieben": 7, "acht": 8,
+        "neun": 9, "zehn": 10, "elf": 11, "zwölf": 12, "fünfzehn": 15, "zwanzig": 20, "dreißig": 30, "vierzig": 40, "fünfzig": 50, "sechzig": 60, "siebzig": 70, "achtzig": 80, "neunzig": 90, "hundert": 100,
+    ]
+    /// Vergleiche, hinter denen eine Zahl steht, die niemand nachrechnen kann.
+    private static let shares: Set<String> = ["doppelt", "doppelte", "doppelten", "hälfte", "drittel", "viertel", "dreifach", "dreifache", "dreimal", "viermal", "verdoppelt", "halbiert"]
+    private static let months = ["januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember"]
+    /// Namen mit Ziffern.
+    private static let names: Set<String> = ["vo2max", "vo2", "spo2", "o2"]
+
+    func hasOnlyKnownNumbers(_ text: String) -> Bool {
+        guard let tokens = tokens(in: text.map { $0.isWhitespace ? " " : $0 }) else { return false }
+        return tokens.allSatisfy(isKnown)
+    }
+
+    /// `nil`: Da steht eine Zahl, die sich nicht lesen lässt oder als Uhrzeit oder Tag nicht vorkommt.
+    private func tokens(in text: [Character]) -> [Token]? {
+        var found: [Token] = [], at = 0
+        while at < text.count {
+            let character = text[at]
+            if character == "₂" { at += 1; continue }
+            if character.isLetter {
+                let word = Self.word(text, at), end = at + word.count
+                at = end
+                if Self.names.contains(word) { continue }
+                // Ziffern mitten im Wort sind kein bekannter Name.
+                if word.contains(where: \.isNumber) || Self.shares.contains(word) { return nil }
+                if word == "zone" || word == "zonen", end + 1 < text.count, text[end] == " ", "12345".contains(text[end + 1]), end + 2 == text.count || !text[end + 2].isNumber && text[end + 2] != "," { at = end + 2; continue }
+                if let value = Self.words[word], let (unit, next) = Self.unit(text, end), ![.days, .weeks, .clock].contains(unit) { found.append(Token(value: value, digits: value.rounded() == value ? 0 : 1, unit: unit)); at = next }
+                continue
+            }
+            guard character.isNumber else { at += 1; continue }
+            var end = at
+            while end < text.count, text[end].isNumber || (".,:".contains(text[end]) && end + 1 < text.count && text[end + 1].isNumber) { end += 1 }
+            let raw = String(text[at..<end])
+            guard raw.allSatisfy({ ".,:0123456789".contains($0) }) else { return nil }
+            if raw.contains(":") {
+                guard times.contains(raw.count == 4 ? "0" + raw : raw) else { return nil }
+                at = end; continue
+            }
+            if let (day, month, next) = Self.date(text, raw, end) {
+                guard days.contains(where: { $0.day == day && $0.month == month }) else { return nil }
+                at = next; continue
+            }
+            guard let (value, digits) = Self.number(raw) else { return nil }
+            var token = Token(value: value, digits: digits, unit: nil), next = end
+            if let (unit, after) = Self.unit(text, end) { token.unit = unit; next = after }
+            else { token.isRangeStart = Self.continues(text, end) }
+            // „8 Std. 5 Min.“ ist eine Angabe.
+            if token.unit == .minutes, let last = found.last, last.unit == .hours, last.digits == 0, Self.isJoined(text, before: at), value < 60 {
+                found[found.count - 1] = Token(value: last.value * 60 + value, digits: digits, unit: .minutes)
+            } else { found.append(token) }
+            at = next
+        }
+        // „57 bis 77 %“: Die erste Zahl hat die Einheit der zweiten.
+        for index in found.indices.dropLast().reversed() where found[index].isRangeStart && found[index].unit == nil { found[index].unit = found[index + 1].unit }
+        return found
+    }
+
+    /// Buchstaben und direkt anschließende Ziffern, klein geschrieben.
+    private static func word(_ text: [Character], _ start: Int) -> String { String(text[start...].prefix { $0.isLetter || $0.isNumber && $0 != "₂" }).lowercased() }
+
+    private static func unit(_ text: [Character], _ start: Int) -> (Unit, Int)? {
+        var at = start
+        if at < text.count, text[at] == " " || text[at] == "-" { at += 1 }
+        let word = String(text[min(at, text.count)...].prefix { $0.isLetter || "%°/".contains($0) }), end = at + word.count
+        guard let unit = units[word.lowercased()] else { return nil }
+        return (unit, end < text.count && text[end] == "." && ["std", "min"].contains(word.lowercased()) ? end + 1 : end)
+    }
+    private static func continues(_ text: [Character], _ end: Int) -> Bool {
+        let rest = String(text[end...].prefix(6))
+        return [" bis ", " – ", "–", "-"].contains { mark in rest.hasPrefix(mark) && rest.dropFirst(mark.count).first?.isNumber == true }
+    }
+    /// Steht vor dieser Stelle nur ein Leerzeichen oder „und“, gehört die Zahl zur Angabe davor.
+    private static func isJoined(_ text: [Character], before at: Int) -> Bool {
+        let before = String(text[..<at]).lowercased()
+        return ["std. ", "std ", "h ", "stunden ", "stunde ", "stunden und ", "stunde und "].contains(where: before.hasSuffix)
+    }
+
+    /// „17.06.“, „17.06.2026“ und „17. Juni“.
+    private static func date(_ text: [Character], _ raw: String, _ end: Int) -> (day: Int, month: Int, next: Int)? {
+        let parts = raw.split(separator: ".").compactMap { Int($0) }, hasDot = end < text.count && text[end] == "."
+        guard !raw.contains(",") else { return nil }
+        if parts.count == 3, parts[2] > 999, (1...12).contains(parts[1]) { return (parts[0], parts[1], end) }
+        if parts.count == 2, hasDot, (1...31).contains(parts[0]), (1...12).contains(parts[1]) { return (parts[0], parts[1], end + 1) }
+        guard parts.count == 1, !raw.contains("."), hasDot, end + 2 < text.count, text[end + 1] == " " else { return nil }
+        let name = word(text, end + 2)
+        return months.firstIndex(of: name).map { (parts[0], $0 + 1, end + 2 + name.count) }
+    }
+
+    /// Deutsche Schreibweise. Ein einzelner Punkt vor drei Ziffern trennt Tausender, sonst ist er ein Komma.
+    private static func number(_ raw: String) -> (Double, Int)? {
+        let halves = raw.split(separator: ",", omittingEmptySubsequences: false)
+        guard halves.count <= 2 else { return nil }
+        let groups = halves[0].split(separator: ".", omittingEmptySubsequences: false)
+        let isGrouped = groups.count > 1 && groups.dropFirst().allSatisfy { $0.count == 3 } && (1...3).contains(groups[0].count)
+        if halves.count == 2 {
+            guard groups.count == 1 || isGrouped else { return nil }
+            return Double(groups.joined() + "." + halves[1]).map { ($0, halves[1].count) }
+        }
+        if groups.count == 1 || isGrouped { return Double(groups.joined()).map { ($0, 0) } }
+        guard groups.count == 2 else { return nil }
+        return Double(raw).map { ($0, groups[1].count) }
+    }
+
+    // MARK: Vergleichen
+
+    private func isKnown(_ token: Token) -> Bool {
+        func matches(_ unit: Unit?, _ scale: Double = 1, tolerance: Double = .infinity) -> Bool {
+            facts.contains { fact in
+                guard unit == nil || fact.unit == unit else { return false }
+                let value = fact.value / scale
+                return abs(Format.rounded(value, token.digits) - token.value) < 1e-6 && abs(value - token.value) <= tolerance
+            }
+        }
+        switch token.unit {
+        case .days: return token.value == 7 || token.value == 14
+        case .weeks: return token.digits == 0 && token.value >= 1 && Int(token.value) <= weekCount
+        case .clock: return token.digits == 0 && times.contains(String(format: "%02d:00", Int(token.value)))
+        // Ganze Stunden und Liter sind grob, deshalb nur nah am Wert.
+        case .hours: return matches(.minutes, 60, tolerance: 0.17)
+        case .liters: return matches(.milliliters, 1000, tolerance: 0.06)
+        case .steps: return matches(.steps) || token.value >= 1000 && token.value.truncatingRemainder(dividingBy: 100) == 0 && facts.contains { $0.unit == .steps && abs($0.value - token.value) <= 50 }
+        default: return matches(token.unit)
+        }
+    }
+}

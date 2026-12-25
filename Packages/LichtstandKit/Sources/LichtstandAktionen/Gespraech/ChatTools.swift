@@ -153,6 +153,8 @@ extension ReadActivity {
         case "undo_change": "Änderung nicht zurückgenommen"
         case "remember": "Nicht gemerkt"
         case "forget": "Gemerktes nicht gelöscht"
+        case "save_check_in": "Check-in nicht gesichert"
+        case "delete_check_in": "Check-in nicht gelöscht"
         default: nil
         }
     }
@@ -173,6 +175,7 @@ extension ReadActivity {
         case "search_exercises": "Übungen"
         case "get_journal": "Journal"
         case "show_chart": "Diagramm"
+        case "get_check_ins": "Check-ins"
         default: ActionCatalog.find(call.name)?.title ?? "Werte"
         }
     }
@@ -190,7 +193,7 @@ extension ReadActivity {
 /// Macht aus einer Antwort lesbare Zeilen. Jedes Feld im Katalog hat hier einen Namen oder steht bewusst in `technical`.
 enum ReadLabels {
     /// Kennungen und Angaben, die nur das Modell braucht.
-    static let technical: Set<String> = ["id", "revision", "routine_id", "exercise_id", "tag_id", "from", "to", "today", "is_demo", "is_timed", "is_manual", "total", "days", "kinds", "as_of", "metric", "state", "change_id", "message", "reason"]
+    static let technical: Set<String> = ["id", "revision", "routine_id", "exercise_id", "tag_id", "from", "to", "today", "is_demo", "is_timed", "is_manual", "total", "days", "kinds", "as_of", "metric", "state", "change_id", "message", "reason", "check_in_id", "check_ins", "type"]
     private static let titles = ["date", "name", "title", "time", "week", "tag_id"]
 
     static let names: [String: String] = [
@@ -210,6 +213,7 @@ enum ReadLabels {
         "sugar_g": "Zucker", "tags": "Einträge", "target": "Ziel", "target_high": "Ziel bis", "target_low": "Ziel ab", "time": "Uhrzeit", "title": "Titel", "training": "Training", "unit": "Einheit", "units": "Einheiten",
         "usual": "üblich", "value": "Wert", "vitals": "Vitalwerte", "vo2max": "VO₂max", "wake_time": "aufgewacht", "walking": "Gehen", "warmup_sets": "Aufwärmsätze", "water_ml": "Wasser", "week": "Woche",
         "week_change_years": "Veränderung zur Vorwoche", "weekday": "Wochentag", "weeks": "Wochen", "weight_kg": "Gewicht", "workouts": "Trainings", "wrist_temp_c": "Handgelenktemperatur", "years": "Jahre", "zone_min": "Pulszonen 1 bis 5",
+        "day": "Tag im Monat", "end": "bis", "next_date": "nächster Termin", "paused": "pausiert", "rhythm": "Rhythmus", "task": "Aufgabe", "weekdays": "Wochentage",
     ]
 
     /// „score“ heißt je Bereich anders.
@@ -287,7 +291,7 @@ enum ReadLabels {
             if let day = DayKey(isoText: raw) { return "\(Format.weekday(day.weekday).prefix(2)), \(day.day).\(day.month)." }
             return named(raw, key)
         case .number(let number):
-            if key == "weekday" { return Format.weekday(Int(number)) }
+            if key.hasPrefix("weekday") { return Format.weekday(Int(number)) }
             if key.hasSuffix("_min") || key == "minutes" { return Format.duration(number) }
             return Format.number(number) + unit(key)
         }

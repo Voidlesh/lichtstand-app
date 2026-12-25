@@ -25,16 +25,17 @@ public struct UserCollections: Sendable {
     public var conversations = ConversationList() // Gespräche mit dem Assistenten
     public var confidential = ConversationList()  // vertrauliche, sie laufen ab und werden nie exportiert
     public var changes: [ChangeRecord] = []       // was der Assistent oder eine KI geändert hat
+    public var checkIns: [CheckIn] = []           // Aufgaben zu festen Zeiten
     public init() {}
 }
 
 public extension UserCollections {
     /// Der Teil, den Aktionen ändern dürfen.
     var editable: EditableData {
-        get { EditableData(journal: journal, meals: meals, workouts: manualWorkouts, routines: routines, plans: plans, values: localValues, memories: memories) }
+        get { EditableData(journal: journal, meals: meals, workouts: manualWorkouts, routines: routines, plans: plans, values: localValues, memories: memories, checkIns: checkIns) }
         set {
             journal = newValue.journal; meals = newValue.meals; manualWorkouts = newValue.workouts
-            routines = newValue.routines; plans = newValue.plans; localValues = newValue.values; memories = newValue.memories
+            routines = newValue.routines; plans = newValue.plans; localValues = newValue.values; memories = newValue.memories; checkIns = newValue.checkIns
         }
     }
 }
