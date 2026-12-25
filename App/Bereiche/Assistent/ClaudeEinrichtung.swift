@@ -70,7 +70,7 @@ struct ClaudeEinrichtung: View {
             list("Das geht hinaus", SharedWithClaude.allCases.map(\.text), "arrow.up.right", Theme.accent)
             Divider().overlay(Theme.line)
             list("Das geht nie hinaus", Self.kept, "lock.fill", Theme.textSoft)
-            Text("Außer du schreibst es selbst in eine Frage oder es ist auf einem Foto.").font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            Text("Das gilt für die Daten in der App. Was du selbst in eine Frage schreibst oder fotografierst, geht mit hinaus.").font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
         .glassCard(padding: Theme.Space.xl)
         VStack(alignment: .leading, spacing: Theme.Space.m) {

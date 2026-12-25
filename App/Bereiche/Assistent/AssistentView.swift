@@ -129,7 +129,10 @@ struct AssistentView: View {
         switch remedy {
         case .retry: again(withoutClaude: false)
         case .withoutClaude: again(withoutClaude: true)
-        case .newChat: fill(talks.restart(model))
+        // Getipptes bleibt stehen. Die alte Frage ist dann im alten Gespräch zu lesen, und das steht auch da.
+        case .newChat:
+            let question = talks.restart(model)
+            if trimmed.isEmpty { fill(question) } else if question != nil { talk.begin(note: "Deine letzte Frage steht noch im alten Gespräch unter „Gespräche“.") }
         case .signIn: showsSetup = true
         case .settings: showsSettings = true
         }
@@ -579,6 +582,7 @@ private struct AssistentVorschlaege: View {
 
 private struct NachrichtZeile: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     let message: CoachGespraech.Message
     /// Höhe der Frage oder des Notrufblocks.
     let measured: (CGFloat) -> Void
@@ -597,7 +601,8 @@ private struct NachrichtZeile: View {
             ClaudeAntwort(message: message, measured: measured)
         } else {
             HStack(alignment: .top, spacing: Theme.Space.m) {
-                LightOrb(isMoving: message.state == .running).frame(width: 28, height: 28)
+                // Wie bei Claude: In sehr großer Schrift gehört die Breite dem Text.
+                if !typeSize.isAccessibilitySize { LightOrb(isMoving: message.state == .running).frame(width: 28, height: 28) }
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     if !message.calls.isEmpty { Notrufblock(note: message.note, calls: message.calls, measured: measured) }
                     if message.text.isEmpty, message.state == .running {

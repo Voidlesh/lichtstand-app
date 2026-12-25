@@ -225,6 +225,7 @@ final class CoachGespraech {
 
     /// Vorrangfall: Die feste Antwort der App, nie die eines Sprachmodells.
     private func answerFirst(_ priority: Priority, note: String?) {
+        carry = nil      // die Zeile dazu ist im Notfall ausgeblendet, ungesehen geht nichts mit
         let text = RegelCoach.answer(priority).text
         messages.append(Message(role: .coach, text: text, note: note, calls: HelpLine.offered(note: note, ownAnswer: text), isOwn: true, isEmergency: priority.isEmergency))
     }

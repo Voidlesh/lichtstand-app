@@ -184,6 +184,18 @@ final class GespraecheTests: XCTestCase {
         user.photograph("ohne-claude-wieder-im-feld", in: self)
     }
 
+    /// Das Gespräch ist zu lang, und die nächste Frage steht schon im Feld: „Neues Gespräch“ lässt sie stehen und sagt, wo die alte ist.
+    func testNeuesGespraechLaesstGetipptes() {
+        let user = open("zulang")
+        ask("Wie war mein Training?", user); user.expect("geh früher ins Bett", timeout: 20); user.settle()
+        ask("Und morgen?", user); user.expect("lang geworden", timeout: 20); user.settle()
+        if let field = input(user) { user.type("Etwas ganz anderes", into: field) }
+        user.settle(); user.app.buttons.matching(identifier: "Neues Gespräch").allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }?.tap(); user.settle()
+        XCTAssertEqual(input(user)?.value as? String, "Etwas ganz anderes", "Das Getippte ist weg")
+        user.expect("steht noch im alten Gespräch"); user.photograph("neu-mit-getipptem", in: self)
+        user.tap("Gespräche"); user.tap("Wie war mein Training?"); user.expect("Du: Und morgen?")
+    }
+
     /// Diagramm im Gespräch und passende Anschlussfragen.
     func testDiagramm() {
         let user = open("diagramm")
@@ -407,7 +419,7 @@ final class GespraecheBilderTests: XCTestCase {
         user.settle(); user.photograph("eng-startseite", in: self)
 
         user = Bediener("coach", options: server("text") + ["-umbruch", "-server-neu"])
-        user.tap("Lichtstand mit Claude"); user.expect("Darf Claude mitlesen?"); user.settle(); user.photograph("eng-zustimmung", in: self)
+        user.tap("Lichtstand mit Claude"); user.expect("Darf Claude mitlesen?"); user.settle(); user.expect("Das gilt für die Daten in der App"); user.photograph("eng-zustimmung", pages: 3, in: self)
         user = Bediener("coach", options: server("abgelaufen") + ["-umbruch"])
         user.expect("Deine Anmeldung ist abgelaufen", timeout: 20)
         user.tap("Verbindung zum Server löschen"); user.expect("besteht dein Zugang auf dem Server noch"); user.settle(); user.photograph("eng-loeschen", in: self)
