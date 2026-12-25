@@ -34,5 +34,4 @@ enum Dienst: CaseIterable {
                       "Füge einen Server hinzu. Wähle als Anmeldung „OAuth“, falls deine KI danach fragt. Als Adresse gibst du ein:"]
         }
     }
-
 }

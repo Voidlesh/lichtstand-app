@@ -11,7 +11,6 @@ struct VerbindenView: View {
     let engine: SyncEngine, flow: PairingFlow
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var service: Dienst
 
     var body: some View {
@@ -200,7 +199,7 @@ private struct CodeKopieren: View {
             UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: code]], options: [.localOnly: true, .expirationDate: expires]); isCopied = true
         } label: { Label(isCopied ? "Kopiert" : "Code kopieren", systemImage: isCopied ? "checkmark" : "doc.on.doc") }
             .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
-            .task(id: isCopied) { if isCopied { try? await Task.sleep(for: .seconds(2)); isCopied = false } }
+            .task(id: isCopied) { if isCopied { try? await Task.sleep(for: .seconds(3)); isCopied = false } }
     }
 }
 
@@ -217,7 +216,7 @@ private struct Adresse: View {
                 .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
         }
         .padding(Theme.Space.m).background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.small, style: .continuous))
-        .task(id: isCopied) { if isCopied { try? await Task.sleep(for: .seconds(2)); isCopied = false } }
+        .task(id: isCopied) { if isCopied { try? await Task.sleep(for: .seconds(3)); isCopied = false } }
     }
 }
 

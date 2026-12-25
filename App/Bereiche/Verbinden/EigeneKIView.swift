@@ -187,12 +187,12 @@ private struct EigeneKIInhalt: View {
     }
 
     @ViewBuilder private var connections: some View {
-        let twice = twice
+        let repeated = twice
         Section {
             if let list = state.connections {
                 ForEach(list) { connection in
                     let isLeaving = engine.leaving.contains(connection.id)
-                    let row = VerbindungZeile(connection: connection, isLeaving: isLeaving, isWaiting: engine.problem?.code == .offline, showsStart: connection.who.title == twice)
+                    let row = VerbindungZeile(connection: connection, isLeaving: isLeaving, isWaiting: engine.problem?.code == .offline, showsStart: connection.who.title == repeated)
                     // Ohne Ziel, solange getrennt wird. Ein gesperrter Link wäre zu blass.
                     if isLeaving { row } else { NavigationLink { VerbindungView(engine: engine, id: connection.id, isDemo: isDemo) } label: { row } }
                 }
@@ -210,7 +210,7 @@ private struct EigeneKIInhalt: View {
                 if flow.canConnect, state.hasConsent { Button { showsConnect = true } label: { Text("KI verbinden") }.disabled(state.shared.isEmpty).formularZeile() }
             }
         } header: { Text("Verbunden") } footer: {
-            if let twice { Text("\(twice) ist mehrfach verbunden. Jede Verbindung gilt weiter, bis du sie trennst.") }
+            if let repeated { Text("\(repeated) ist mehrfach verbunden. Jede Verbindung gilt weiter, bis du sie trennst.") }
         }
         .listRowBackground(Theme.card)
     }
