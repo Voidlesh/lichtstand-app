@@ -198,6 +198,16 @@ struct Bediener {
         return target.exists && target.isHittable
     }
 
+    /// In kleinen Schritten ohne Schwung. Über der Tastatur ist in sehr großer Schrift so wenig zu sehen, dass `scroll` einen Knopf überspringt.
+    func creep(to target: XCUIElement) -> Bool {
+        for _ in 0..<20 {
+            if isFree(target) { return true }
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.4)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.22))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        return isFree(target)
+    }
+
     /// Ganz unten fängt iOS das Tippen für die Home-Geste ab. Das kleine iPhone hat sie nicht, dort darf `margin` null sein.
     private func isFree(_ target: XCUIElement, margin: CGFloat = 40) -> Bool { target.exists && target.isHittable && target.frame.maxY < app.frame.maxY - margin }
 

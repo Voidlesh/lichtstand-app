@@ -80,7 +80,7 @@ case "${3:-}" in
   LichtstandUITests/KIServerKleinTests) pages=(-only-testing:LichtstandUITests/KIServerTests/testLangerVerlauf -only-testing:LichtstandUITests/KIServerTests/testGroessteSchrift -only-testing:LichtstandUITests/KIServerTests/testGrosseSchriftMitTastatur -only-testing:LichtstandUITests/KIServerTests/testOhneServerGespraech -only-testing:LichtstandUITests/KIServerTests/testEinrichtung -only-testing:LichtstandUITests/KIServerTests/testKarten -only-testing:LichtstandUITests/KIServerTests/testHinweisMitClaude -only-testing:LichtstandUITests/KIServerTests/testKleineSeiten -only-testing:LichtstandUITests/KIServerTests/testEssenNotfall -only-testing:LichtstandUITests/KIServerTests/testNotrufSteht -only-testing:LichtstandUITests/KIServerTests/testModellNichtVerfuegbar -only-testing:LichtstandUITests/KIServerTests/testZugangFehlt) ;;
   LichtstandUITests/EigeneKIKleinTests) for t in testEinrichtenUndVerbinden testUebersicht testGrosseSchrift testGroessteSchrift testAnleitungen testAblehnungenDesServers; do pages+=("-only-testing:LichtstandUITests/EigeneKITests/$t"); done ;;
   LichtstandUITests/FremdeAenderungTests) for t in testPlanUebernehmenUndZurueck testKonflikt testHinweisZurueckgenommen testRechte testRechtNichtBestaetigt testGroessteSchrift; do pages+=("-only-testing:LichtstandUITests/FremdeAenderungTests/$t"); done ;;
-  LichtstandUITests/KIEssenTests) for t in testBlattGross testFotoFehler testSchaetzseite testTrotzdemSchaetzen testLaborwortGeaendert; do pages+=("-only-testing:LichtstandUITests/KIEssenTests/$t"); done ;;
+  LichtstandUITests/KIEssenSeitenTests) for t in KIEssenSeitenTests/testBlattGross KIEssenTests/testFotoFehler KIEssenSeitenTests/testSchaetzseite KIEssenSeitenTests/testTrotzdemSchaetzen KIEssenSeitenTests/testLaborwortGeaendert; do pages+=("-only-testing:LichtstandUITests/$t"); done ;;
   LichtstandUITests/GespraecheTests) for t in testVertraulich testVertraulichOhneNetz testVertraulichBleibt testZurueckgelegtBleibtLesbar testDiagramm testMerken testUngelesen testFremderTextAendertNichts testGedaechtnis; do pages+=("-only-testing:LichtstandUITests/GespraecheTests/$t"); done ;;
   LichtstandUITests/GespraecheBilderTests) for t in testSeiten testGrosseSchrift testEngeStellen testGespeichert testUnlesbar; do pages+=("-only-testing:LichtstandUITests/GespraecheBilderTests/$t"); done ;;
   LichtstandUITests/RechercheTests) for t in testSuchen testZustaende testGrosseSchrift testTastatur; do pages+=("-only-testing:LichtstandUITests/RechercheTests/$t"); done ;;
@@ -104,7 +104,7 @@ print(next((d[n] for n in ('iPhone SE (3rd generation)','iPhone 16e','iPhone 17e
     xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
     run_tests klein- "${pages[@]}"
     # Hier kam die App einmal nicht zur Ruhe, die Ursache ist offen. Deshalb dreimal, beim ersten Fehler ist Schluss.
-    [ "${3:-}" = LichtstandUITests/KIEssenTests ] && run_tests klein- -only-testing:LichtstandUITests/KIEssenTests/testPlatz -test-iterations 3 -run-tests-until-failure
+    [ "${3:-}" = LichtstandUITests/KIEssenSeitenTests ] && run_tests klein- -only-testing:LichtstandUITests/KIEssenSeitenTests/testPlatz -test-iterations 3 -run-tests-until-failure
   else echo "::error::Kein kleines iPhone im Simulator, die Tests dafür liefen nicht"; result=1; fi
 fi
 grep -E "Test Case .*failed|: error:" uitests.log | sed -E 's/^.*(UITests\/)/\1/' | sort -u
