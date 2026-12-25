@@ -152,7 +152,7 @@ struct Gespraechsprobe: View {
 
     /// Stellt in einem neuen Gespräch eine Frage und wartet, bis der erste Text da ist.
     private static func begin(_ model: AppModel) async -> UUID? {
-        Gespraeche.shared.startNew()
+        Gespraeche.shared.startNew(.normal)
         Gespraeche.shared.ask(CoachFrage.allCases[0], model)
         return await hasText() ? Gespraeche.shared.current.id : nil
     }
@@ -198,11 +198,11 @@ struct Gespraechsprobe: View {
         await model.setDemoMode(true)
         let coach = model.data.settings.coach
         model.update(\.settings, recompute: false) { $0.coach = .rules }
-        talks.prepare(for: model); talks.startNew(); talks.current.lifetime = .hour
+        talks.prepare(for: model); talks.startNew(.init(lifetime: .hour))
         let secret = talks.current.id
         talks.ask(following: "300 ml Wasser", model)
         guard talks.current.isAnswering else { return "das Eintragen war sofort fertig" }
-        talks.startNew()
+        talks.startNew(.normal)
         try? await Task.sleep(for: .seconds(5))
         guard model.data.talks[secret]?.items.last?.isCut == false else { return "das Eintragen wurde nicht fertig" }
         talks.prune(model, at: Gespraeche.now.addingTimeInterval(7200))
@@ -211,8 +211,18 @@ struct Gespraechsprobe: View {
         await model.setDemoMode(false)
         talks.prepare(for: model)
 
+        // Vertraulich bleibt innerhalb derselben Daten erhalten, geht aber nie zwischen Beispieldaten und eigenen mit.
+        for isDemo in [true, false] {
+            talks.startNew(.init(lifetime: .day))
+            model.update(\.settings, recompute: false) { $0.thoroughModel.toggle() }
+            talks.prepare(for: model)
+            guard talks.current.lifetime == .day else { return "ein anderes Modell macht aus vertraulich normal" }
+            await model.setDemoMode(isDemo); talks.prepare(for: model)
+            guard talks.current.lifetime == nil else { return "vertraulich ging beim Wechsel der Daten mit" }
+        }
+
         guard await begin(model) != nil else { return silent }
-        talks.forgetAll()
+        talks.forgetAll(keepsPlan: false)
         await model.eraseAll(); await untilOver()
         return model.data.talks.isEmpty ? nil : "nach „Alles löschen“ ist noch ein Gespräch da"
     }

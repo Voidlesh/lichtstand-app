@@ -52,6 +52,53 @@ import Testing
         #expect(!exists(secret) && !exists(folder))
     }
 
+    /// Die erste Frage kommt ohne Netz zurück, dann schaltet die Person um und sendet noch einmal. Es gilt, was zuletzt zu sehen war:
+    /// in der Datei, im Export und beim Ablaufen.
+    @Test(arguments: [(nil, .hour), (.hour, nil), (.hour, .hour), (.day, .halfHour), (nil, nil)] as [(Conversation.Lifetime?, Conversation.Lifetime?)])
+    func umschaltenNachErsterFrageOhneNetz(_ first: Conversation.Lifetime?, _ second: Conversation.Lifetime?) throws {
+        defer { clean() }
+        var files = store(), data = UserData(own: UserCollections()), stage = ConversationStage.planned(.init(lifetime: first, usesMemory: first == nil))
+        let id = UUID(), items = [Conversation.Item(isQuestion: true, text: "Ganz eigene Frage")]
+        func ask(_ persona: Persona) { stage.begin(id: id, at: start, provider: .claude, isThorough: false, persona: persona, sharing: "a") }
+        func keep() { data.change(\.talks) { $0.keep(stage, items, ChatRecord(), isLoaded: false, at: start) } }
+        ask(.calm); keep(); try files.save(data)
+        // Nach dem Beginn lässt sich nichts mehr umstellen.
+        stage.plan.lifetime = .sixHours
+        #expect(stage.plan.lifetime == first && data.own.talks[id]?.lifetime == first)
+
+        // Die Frage steht wieder im Feld, die Einstellungen sind dieselben.
+        data.change(\.talks) { $0.remove(id) }
+        stage.reopen()
+        #expect(stage == .planned(.init(lifetime: first, usesMemory: first == nil)))
+        // Aufräumen hält das leere Gespräch nicht für abgelaufen, und leer kommt es nie in die Liste.
+        #expect(!stage.hasExpired(in: data.own.talks))
+        keep()
+        #expect(data.own.talks.isEmpty)
+
+        stage.plan = .init(lifetime: second, usesMemory: second == nil)
+        #expect(stage.plan.lifetime == second)
+        ask(.direct); keep(); try files.save(data)
+        var again = store()
+        let read = try again.load().talks, stored = try #require(read[id])
+        #expect(stored.lifetime == second && stored.usesMemory == (second == nil) && stored.persona == .direct)
+        #expect(read.kept.all.count == (second == nil ? 1 : 0) && read.confidential.all.count == (second == nil ? 0 : 1))
+        #expect(exists(secret) == (second != nil))
+        if second != nil { #expect(try !String(contentsOf: file("gespraeche.json"), encoding: .utf8).contains("Ganz eigene Frage")) }
+        #expect(try String(decoding: UserExport(data).json(), as: UTF8.self).contains("Ganz eigene Frage") == (second == nil))
+        _ = data.prune(at: start.addingTimeInterval(second?.seconds ?? 1_000_000))
+        #expect((data.own.talks[id] == nil) == (second != nil) && stage.hasExpired(in: data.own.talks) == (second != nil))
+    }
+
+    /// Ein Gespräch steht nie in beiden Listen, auch wenn es die Seite wechselt.
+    @Test func nieInBeidenListen() {
+        var book = UserCollections().talks
+        let id = UUID()
+        for lifetime in [nil, .hour, nil] as [Conversation.Lifetime?] {
+            book.put(Conversation(id: id, at: start, lifetime: lifetime, usesMemory: true, provider: .claude, isThorough: false, persona: .calm, sharing: "a"))
+            #expect(book.kept.all.count + book.confidential.all.count == 1 && book[id]?.lifetime == lifetime)
+        }
+    }
+
     /// Auch während die Beispieldaten zu sehen sind, laufen die eigenen ab. Eine laufende Antwort zählt als Nutzung.
     @Test func aufraeumenTrifftDieEigenenDaten() throws {
         var data = UserData(own: try own())

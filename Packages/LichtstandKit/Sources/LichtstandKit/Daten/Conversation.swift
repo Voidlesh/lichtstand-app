@@ -322,8 +322,11 @@ public struct ConversationBook: Sendable, Equatable {
     /// Angeheftete oben, danach die neuesten.
     public var sorted: [Conversation] { (kept.all + confidential.all).sorted { ($0.isPinned ? 1 : 0, $0.updated) > ($1.isPinned ? 1 : 0, $1.updated) } }
 
-    /// Der einzige Weg hinein. Wohin es kommt, entscheidet das Gespräch selbst.
-    public mutating func put(_ conversation: Conversation) { if conversation.isConfidential { confidential.put(conversation) } else { kept.put(conversation) } }
+    /// Der einzige Weg hinein. Wohin es kommt, entscheidet das Gespräch selbst, und es steht nie in beiden Listen.
+    public mutating func put(_ conversation: Conversation) {
+        if conversation.isConfidential { kept.remove { $0.id == conversation.id }; confidential.put(conversation) }
+        else { confidential.remove { $0.id == conversation.id }; kept.put(conversation) }
+    }
     public mutating func change(_ id: UUID, _ change: (inout Conversation) -> Void) { kept.change(id, change); confidential.change(id, change) }
     public mutating func remove(_ id: UUID) { kept.remove { $0.id == id }; confidential.remove { $0.id == id } }
     public mutating func removeAll() { kept = ConversationList(); confidential = ConversationList() }

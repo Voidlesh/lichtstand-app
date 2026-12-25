@@ -949,6 +949,38 @@ private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
         for text in marked.server.calls.compactMap({ $0.content?.string }) { for word in CanaryValue.allCases.flatMap(\.words) { #expect(!text.contains(word), "\(word) geht hinaus") } }
     }
 
+    /// Ein vertrauliches Gespräch mit Text, Übertrag und Frist ändert nichts an dem, was Abgleich, Verbinden und die Leseaktionen der eigenen KI
+    /// hinausgeben, und löst auch keine Übertragung aus.
+    @Test func vertraulichesBleibtAusAbgleichUndVerbindung() async throws {
+        let word = "Zwirbelkur", clean = Phone(), marked = Phone(), lastMoment = at(lastDay, 19)
+        func add(_ lifetime: Conversation.Lifetime, _ text: String) {
+            var talk = Conversation(at: marked.world.now, lifetime: lifetime, usesMemory: true, provider: .claude, isThorough: false, persona: .calm, sharing: "a")
+            talk.items = [Conversation.Item(isQuestion: true, text: text), Conversation.Item(isQuestion: false, text: text)]
+            // So steht der Übertrag aus dem Gespräch davor im Verlauf.
+            talk.chat = ChatRecord(wire: [["role": "user", "content": [["type": "text", "text": .string("Zuletzt hast du geschrieben: „\(text)“")]]]], hints: [text], asked: 1)
+            marked.world.own.talks.put(talk)
+        }
+        add(.hour, word); add(.day, word)
+        clean.world.compute(); marked.world.compute()
+        #expect(marked.world.own.talks.sorted.filter(\.isConfidential).count == 2)
+        for phone in [clean, marked] {
+            await phone.share(ShareArea.allCases)
+            let flow = PairingFlow(engine: phone.engine, page: "seite.invalid", now: { lastMoment })
+            await flow.requestCode(); phone.server.pairing = claimed; await flow.poll()
+            await flow.approve(number: 42, areas: ShareArea.allCases)
+            #expect(flow.phase == .connected(AIService(claimed)) && phone.server.areas.count == ShareArea.allCases.count)
+        }
+        #expect(clean.server.calls == marked.server.calls && clean.savedState == marked.savedState && clean.savedOrder == marked.savedOrder)
+        #expect(!marked.server.calls.contains { $0.path.contains(word) || $0.content?.string.contains(word) == true })
+        for spec in ActionCatalog.all where spec.kind == .read && spec.channels.contains(.mcp) {
+            let old = clean.world.get(spec.id, question(spec, days: 31), .mcp), new = marked.world.get(spec.id, question(spec, days: 31), .mcp)
+            #expect(old == new && !new.string.contains(word), "\(spec.id)")
+        }
+        let before = marked.server.calls.count
+        add(.day, word + " neu"); marked.world.compute(); await marked.engine.run()
+        #expect(marked.server.calls.count == before, "Ein neues vertrauliches Gespräch löst eine Übertragung aus")
+    }
+
     /// Käme ein Markierwert im Export anders heraus oder fiele er unterwegs weg, wäre die Probe dort blind. In erlaubten Feldern muss er deshalb
     /// ankommen, als Zahl gerundet und als Text am Stück, neben einem geschützten Wort nie.
     @Test(arguments: ["Rekord", "Blutzucker"]) func markierwerteUeberstehenDenExport(word: String) async throws {

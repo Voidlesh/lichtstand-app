@@ -338,7 +338,7 @@ private struct DatenAbschnitt: View {
             do { if try await !server.deleteAccount() { rest = ServerZugang.accountRemains } } catch { asksForPhoneOnly = true; return }
             if let left = Abgleich.shared.engine?.leftover { rest = SyncText.leftover(left) }
         }
-        Gespraeche.shared.forgetAll(); Abgleich.shared.pairing?.reset()
+        Gespraeche.shared.forgetAll(keepsPlan: false); Abgleich.shared.pairing?.reset()
         router.sheet = nil; router.section = .heute
         Reminders.cancelAll()
         KraftMitteilung.cancel(); KraftAnzeige.end(except: nil)
