@@ -67,7 +67,7 @@ struct AssistentView: View {
         }
         .sheet(isPresented: $addsByHand) { EssenEintragenView(slot: TagebuchDatum.currentSlot(), day: model.day) }
         .sheet(item: $checking) { EssenSchaetzungView(checking: $0.record, meals: $0.foods) }
-        .confirmationDialog("Korb leeren?", isPresented: Binding(get: { emptying != nil }, set: { if !$0 { emptying = nil } }), titleVisibility: .visible, presenting: emptying) { basket in
+        .alert("Korb leeren?", isPresented: Binding(get: { emptying != nil }, set: { if !$0 { emptying = nil } }), presenting: emptying) { basket in
             Button("Korb leeren", role: .destructive) { empty(basket) }
             Button("Abbrechen", role: .cancel) { emptying = nil }
         } message: { _ in Text("Die Schätzung wird verworfen. Eingetragen wird nichts.") }
@@ -154,9 +154,9 @@ struct AssistentView: View {
 
     // MARK: Korb und Foto
 
-    /// Im Notfall weicht auch der Korb. In sehr großer Schrift braucht das Tippen den Platz, die 112 bleibt immer stehen.
+    /// Im Notfall weicht auch der Korb, ebenso beim Tippen mit Foto oder in sehr großer Schrift: Sonst bliebe auf kleinen iPhones nichts vom Gespräch. Seine Zeile dort führt weiter zur Prüfseite.
     private var basket: Basket? {
-        guard let basket = model.actions.basket(in: talk.id), !hidesExtras, !(typeSize.isAccessibilitySize && (isTyping || attached != nil)) else { return nil }
+        guard let basket = model.actions.basket(in: talk.id), !hidesExtras, !(isTyping && attached != nil), !(typeSize.isAccessibilitySize && (isTyping || attached != nil)) else { return nil }
         return basket
     }
 
@@ -438,7 +438,9 @@ private extension CoachGespraech.Message {
 extension Fotoanhang {
     /// Was mit „Senden“ oder einem Vorschlag hinausgeht: nur Getipptes, der Vorschlag und das Foto. `nil`, wenn nichts davon da ist.
     static func question(_ suggestion: PhotoQuestion?, typed: String, over old: CoachQuestion?, _ attached: Fotoanhang?) -> CoachQuestion? {
-        let text = [suggestion?.text ?? "", typed].filter { !$0.isEmpty }.joined(separator: " ")
+        // Ohne Netz liegt die Frage zum Foto wieder im Feld. Ein anderer Vorschlag ersetzt sie dann.
+        let own = suggestion != nil && PhotoQuestion.allCases.contains { $0.text == typed } ? "" : typed
+        let text = [suggestion?.text ?? "", own].filter { !$0.isEmpty }.joined(separator: " ")
         guard !text.isEmpty || attached != nil else { return nil }
         return CoachQuestion(typed: text.isEmpty ? CoachQuestion.onlyPhoto : text, over: old, photo: attached?.photo)
     }
@@ -804,6 +806,8 @@ private struct AssistentEingabe: View {
 
     private var placeholder: String {
         let isLarge = typeSize.isAccessibilitySize
+        // Neben Plus und Pfeil passt in den größten Stufen nur ein kurzes Wort.
+        if typeSize >= .accessibility4 { return isDescribing ? "Essen" : "Frage" }
         if isDescribing { return isLarge ? "Dein Essen" : "Beschreib dein Essen" }
         return isLarge ? "Frag etwas" : "Frag Lichtstand etwas"
     }

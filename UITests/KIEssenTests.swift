@@ -45,8 +45,8 @@ final class KIEssenTests: XCTestCase {
         let user = open("neueMengen")
         ask(Self.breakfast, user); user.expect("3\u{A0}Lebensmittel", timeout: 20); user.settle()
         user.app.buttons["Korb leeren"].firstMatch.tap(); user.expect("Eingetragen wird nichts"); user.settle(); user.photograph("korb-leeren", in: self)
-        // Der Knopf am Korb heißt genauso, ist aber nur 44 Punkt breit.
-        user.app.buttons.matching(identifier: "Korb leeren").allElementsBoundByIndex.max { $0.frame.width < $1.frame.width }?.tap()
+        user.app.alerts.buttons["Abbrechen"].tap(); user.settle(); XCTAssertTrue(basket(user).exists, "Trotz „Abbrechen“ geleert")
+        user.app.buttons["Korb leeren"].firstMatch.tap(); user.app.alerts.buttons["Korb leeren"].tap()
         XCTAssertTrue(basket(user).waitForNonExistence(timeout: 8), "Der Korb ist noch da")
         user.expect(exactly: "Verworfen"); user.settle(); user.photograph("korb-geleert", in: self)
     }
@@ -125,9 +125,12 @@ final class KIEssenTests: XCTestCase {
     func testPlanVomPapier() {
         let user = open("fotoPlan", more: ["-foto-probe", "plan"])
         attach(user)
-        let strip = user.app.buttons["Essen schätzen"]
-        for _ in 0..<3 where !user.app.buttons["Trainingsplan übernehmen"].isHittable { strip.exists && strip.isHittable ? strip.swipeLeft() : user.app.buttons["Daraus kochen"].swipeLeft() }
-        user.app.buttons["Trainingsplan übernehmen"].tap(); user.expect("Schlangenstütz", timeout: 20); user.expect("Plan vom Papier"); user.settle()
+        let button = user.app.buttons["Trainingsplan übernehmen"], height = user.app.buttons["Essen schätzen"].frame.midY
+        for _ in 0..<5 where button.frame.isEmpty || button.frame.maxX > user.app.frame.maxX - 8 {
+            let from = user.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: user.app.frame.width * 0.8, dy: height))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: -220, dy: 0)), withVelocity: .default, thenHoldForDuration: 0.2)
+        }
+        button.tap(); user.expect("Schlangenstütz", timeout: 20); user.expect("Plan vom Papier"); user.settle()
         user.photograph("foto-plan", pages: 2, from: 0.6, in: self)
         XCTAssertTrue(user.element("Übernehmen", in: .button).exists, "Der Plan wartet nicht auf Zustimmung")
         XCTAssertFalse(user.element("Plan vom Papier angelegt").exists, "Der Plan ist ohne Zustimmung angelegt")
@@ -152,20 +155,22 @@ final class KIEssenTests: XCTestCase {
         user.tap("Von Hand eintragen"); user.expect("Essen eintragen", timeout: 15); user.settle(); user.photograph("foto-von-hand", in: self)
     }
 
-    /// Nach dem Senden: jeder Fehler bietet „Beschreiben“ und „Von Hand eintragen“ an.
+    /// Nach dem Senden: jeder Fehler hat einen Ausweg. „Beschreiben“ nur dort, wo Claude gleich noch antworten kann.
     func testFotoFehler() {
         for (fall, sentence) in [("fotoGrenze", "alle Fotos verbraucht"), ("offline", "Keine Internetverbindung"), ("ueberlastet", "überlastet"), ("fotoUnklar", "erkenne ich kein Essen")] {
             let user = open(fall, more: ["-foto-probe", "teller"])
             attach(user); user.tap("Essen schätzen"); user.expect(sentence, timeout: 20); user.settle(); user.photograph("foto-fehler-\(fall)", in: self)
             seeCall(user, fall)
-            for way in ["Beschreiben", "Von Hand eintragen"] { XCTAssertTrue(user.element(way, in: .button).exists, "\(fall): „\(way)“ fehlt") }
+            for way in [["offline", "ueberlastet"].contains(fall) ? "Nochmal versuchen" : "Beschreiben", "Von Hand eintragen"] { XCTAssertTrue(user.element(way, in: .button).exists, "\(fall): „\(way)“ fehlt") }
             XCTAssertFalse(user.app.buttons["Antwort ohne Claude"].exists, "\(fall): Das iPhone kann kein Foto lesen")
             switch fall {
             case "fotoGrenze":
                 user.tap("Beschreiben"); user.settle(); ask("Haferbrei und Joghurt", user, isOpen: true); user.expect("2\u{A0}Lebensmittel", timeout: 20)
             case "offline":
                 XCTAssertTrue(user.element("Foto angehängt").exists, "Ohne Netz ist das Foto weg")
-                user.tap("Nochmal versuchen"); user.expect("Du, mit Foto", timeout: 20); user.expect("geh früher ins Bett", timeout: 20)
+                user.tap("Essen schätzen"); user.expect("Du, mit Foto", timeout: 20)
+                XCTAssertEqual(sent(user).components(separatedBy: "Schätz dieses Essen").count, 2, "Der Vorschlag steht doppelt in der Frage")
+                XCTAssertTrue(sent(user).contains("Bild /9j/"), "Das Foto kam beim zweiten Versuch nicht mit"); user.expect("geh früher ins Bett", timeout: 20)
             default: break
             }
         }
@@ -186,7 +191,8 @@ final class KIEssenTests: XCTestCase {
     func testPlatz() {
         for (name, options) in [("", [String]()), ("gross-", Self.large), ("riesig-", Self.largest)] {
             let user = open("neueMengen", more: ["-foto-probe", "teller"] + options)
-            ask(Self.breakfast, user); user.expect("3\u{A0}Lebensmittel", timeout: 20); user.settle(); user.photograph(name + "platz-korb", in: self); seeInput(user, name + "Korb")
+            // Ohne Notrufhinweis. Der ginge in großer Schrift dem Korb vor.
+            ask("Ich hatte heute eine Banane und Eier", user); user.expect("3\u{A0}Lebensmittel", timeout: 20); user.settle(); user.photograph(name + "platz-korb", in: self); seeInput(user, name + "Korb")
             let check = user.app.buttons["Prüfen"].firstMatch
             XCTAssertTrue(check.isHittable && check.frame.height >= 43.5, name + "„Prüfen“ ist nicht zu erreichen")
             field(user).tap(); user.settle(); user.photograph(name + "platz-korb-tastatur", in: self); seeInput(user, name + "Korb mit Tastatur")
@@ -194,6 +200,12 @@ final class KIEssenTests: XCTestCase {
             XCTAssertTrue(user.app.buttons["Foto entfernen"].isHittable, name + "Das Foto lässt sich nicht entfernen")
             field(user).tap(); user.settle(); user.photograph(name + "platz-korb-foto-tastatur", in: self); seeInput(user, name + "Korb, Foto und Tastatur")
             XCTAssertEqual(user.smallTargets(), [], name + "Zu kleine Knöpfe")
+            guard name == "riesig-" else { continue }
+            // Mit Notrufhinweis weicht der Korb. Seine Zeile im Gespräch führt trotzdem zur Prüfseite.
+            user.app.buttons["Foto entfernen"].tap(); ask(Self.breakfast, user); user.settle()
+            let line = user.app.descendants(matching: .any).matching(identifier: "korbzeile").firstMatch
+            XCTAssertTrue(line.waitForExistence(timeout: 20) && user.scroll(to: line), "Die Zeile zum Korb ist nicht zu erreichen")
+            user.photograph(name + "platz-korbzeile", in: self); line.tap(); XCTAssertTrue(user.app.buttons["Eintragen"].waitForExistence(timeout: 8), "Die Zeile öffnet die Prüfseite nicht")
         }
     }
 
@@ -201,7 +213,7 @@ final class KIEssenTests: XCTestCase {
     func testBlattGross() {
         for (name, options) in [("", [String]()), ("riesig-", Self.largest)] {
             let user = open("fotoLeer", more: ["-foto-probe", "teller"] + options)
-            user.tap("Foto anhängen"); user.expect("alle Fotos verbraucht"); user.settle(); user.photograph(name + "platz-blatt", pages: 3, in: self)
+            user.tap("Foto anhängen"); user.expect("alle Fotos verbraucht"); user.settle(); user.photograph(name + "platz-blatt", in: self)
             seeCall(user, name + "Fotoblatt"); user.tap("Von Hand eintragen"); user.expect("Essen eintragen", timeout: 15)
         }
     }
@@ -240,7 +252,7 @@ final class KIEssenTests: XCTestCase {
 
     private func seeCall(_ user: Bediener, _ place: String, file: StaticString = #filePath, line: UInt = #line) {
         let calls = user.app.descendants(matching: .any).matching(identifier: "notruf-fest").allElementsBoundByIndex
-        XCTAssertTrue(calls.contains { $0.isHittable && min($0.frame.width, $0.frame.height) >= 43.5 }, "\(place): Die feste 112 fehlt oder ist verdeckt", file: file, line: line)
+        XCTAssertTrue(calls.contains { $0.isHittable && min($0.frame.width, $0.frame.height) >= 43.5 }, "\(place): Die feste 112 fehlt oder ist verdeckt: \(calls.map { "\($0.frame) \($0.isHittable)" })", file: file, line: line)
     }
 
     private func seeInput(_ user: Bediener, _ place: String, file: StaticString = #filePath, line: UInt = #line) {

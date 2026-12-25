@@ -10,9 +10,9 @@ struct Esskorb: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: Theme.Space.m) { summary.fixedSize(horizontal: true, vertical: false); Spacer(minLength: 0); actions }
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                summary
+            HStack(spacing: 0) { summary.fixedSize(horizontal: true, vertical: false); Spacer(minLength: Theme.Space.s); actions }
+            VStack(alignment: .leading, spacing: 0) {
+                summary.padding(.top, Theme.Space.s)
                 HStack(spacing: 0) { Spacer(minLength: 0); actions }
             }
         }
@@ -38,7 +38,7 @@ struct Esskorb: View {
     private var actions: some View {
         HStack(spacing: 0) {
             Button(action: check) {
-                Text("Prüfen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.onAccent).padding(.horizontal, Theme.Space.l).frame(minHeight: 36).background(Theme.selected, in: .capsule)
+                Text("Prüfen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.onAccent).padding(.horizontal, Theme.Space.m).frame(minHeight: 36).background(Theme.selected, in: .capsule)
                     .frame(minHeight: 44).contentShape(.rect)
             }
             .buttonStyle(.plain)

@@ -26,6 +26,7 @@ struct Fotoanhang: Identifiable, Equatable {
 struct FotoBlatt: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Fotos, die schon im Gespräch stecken.
     let used: Int
     let attach: (Fotoanhang) -> Void, leave: (ServerProblem.Remedy) -> Void
@@ -68,7 +69,7 @@ struct FotoBlatt: View {
             .navigationTitle("Foto anhängen").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .task { await server.loadAccount() }
         .task(id: picked) { await readPicked() }
         .fullScreenCover(isPresented: $showsCamera) {
