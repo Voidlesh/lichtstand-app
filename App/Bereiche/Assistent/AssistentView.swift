@@ -396,8 +396,8 @@ struct AssistentView: View {
     }
 
     /// Unter einer Antwort mit eigenen Fragekarten wäre die Leiste doppelt.
-    /// Mit Foto stehen dessen Vorschläge da, und beim Tippen braucht der Korb den Platz.
-    private var showsStrip: Bool { talk.failure == nil && !hidesExtras && attached == nil && !(isTyping && basket != nil) && talk.messages.last.map { $0.suggestions.isEmpty } ?? false }
+    /// Mit Foto stehen dessen Vorschläge da, und beim Tippen oder in sehr großer Schrift braucht der Korb den Platz.
+    private var showsStrip: Bool { talk.failure == nil && !hidesExtras && attached == nil && !((isTyping || typeSize.isAccessibilitySize) && basket != nil) && talk.messages.last.map { $0.suggestions.isEmpty } ?? false }
 
     /// Was aus dem beendeten Gespräch bleibt: Erledigtes und das Ende der letzten Antwort, das sich weglassen lässt.
     private var restartLine: some View {
