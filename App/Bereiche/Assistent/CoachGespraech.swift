@@ -63,7 +63,7 @@ final class CoachGespraech {
     /// Verlauf für Claude aus einem gespeicherten Gespräch, bis die erste neue Frage ihn übernimmt.
     @ObservationIgnored private var chat: ChatRecord?
     @ObservationIgnored private var isSaved: Bool
-    /// Aus der Ablage geholt. Fehlt dort der Verlauf für Claude, bleibt das so: Mit einem leeren ginge es weiter, ohne dass Claude das Sichtbare kennt.
+    /// Aus der Ablage geholt.
     @ObservationIgnored private let isLoaded: Bool
     /// Beispieldaten und eigene Daten haben getrennte Gespräche.
     @ObservationIgnored private var isDemo: Bool?
@@ -95,7 +95,7 @@ final class CoachGespraech {
         guard !messages.isEmpty else { model.update(\.talks, recompute: false) { [id] in $0.remove(id) }; return }
         var stored = model.data.talks[id] ?? head
         stored.items = messages.map(\.item)
-        stored.chat = record ?? (head.provider == .claude && !isLoaded ? ChatRecord() : nil)
+        stored.keep(record, isLoaded: isLoaded)
         stored.updated = Gespraeche.now; stored.touch(Gespraeche.now)
         let new = stored
         model.update(\.talks, recompute: false) { $0.put(new) }

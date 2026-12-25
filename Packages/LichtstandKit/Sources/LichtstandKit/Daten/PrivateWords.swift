@@ -83,7 +83,7 @@ public enum PrivateWords {
     private static let pairs: [(Set<String>, Set<String>)] = [
         (["vitamin"], ["d", "d2", "d3", "b", "b6", "b9", "b12"]), (["iron"], ["deficiency", "level", "levels", "stores"]), (["birth"], ["control"]),
         (["menstrual"], ["cycle", "cycles"]), (["cycle"], ["day", "days", "length", "tracking", "starts", "started", "lasts"]),
-        (["sugar"], ["level", "levels", "reading", "readings"]), (["wake"], ["me"]), (["up"], ["time"]), (["hb"], ["wert", "werte"]), (["test"], ["results"])]
+        (["sugar"], ["level", "levels", "reading", "readings"]), (["wake"], ["me"]), (["hb"], ["wert", "werte"]), (["test"], ["results"])]
 
     /// Ob das Gedächtnis des Assistenten diese Zeile nie aufnimmt und nie weitergibt.
     public static func hide(memory text: String) -> Bool {
@@ -91,6 +91,8 @@ public enum PrivateWords {
         if mentionPeriod(words) || mentionReport(words) || words.contains(where: isPrivate) || hasPressure(text) || mentionUnit(text) { return true }
         // Als Überschrift allein meint es den Zyklus, im Satz auch das Radfahren.
         if words == ["cycle"] || words == ["cycles"] { return true }
+        let line = " " + words.joined(separator: " ") + " "
+        if [" wake up time ", " get up time "].contains(where: line.contains) { return true }
         return zip(words, words.dropFirst()).contains { first, second in
             owned.contains(second) && owners.contains { first.hasPrefix($0) && first.count <= $0.count + 2 }
                 || pairs.contains { $0.0.contains(first) && $0.1.contains(second) }

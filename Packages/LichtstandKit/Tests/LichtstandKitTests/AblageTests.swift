@@ -77,11 +77,24 @@ import Testing
         do { _ = try files.load(); Issue.record("kein Fehler") } catch let problem as FileStore.LoadProblem {
             // Der Rest bleibt, Offenes liegt als Kopie bereit, Vertrauliches ist weg.
             #expect(problem.collections.memories.lines.count == 1 && problem.damaged == ["Gespräche mit dem Assistenten"] && problem.deleted == ["Vertrauliche Gespräche"] && problem.locked.isEmpty)
-            #expect(problem.localizedDescription.contains("bleibt aufgehoben, bis du dort etwas löschst."))
+            #expect(problem.localizedDescription.contains("bleibt aufgehoben. Löschst du später ein Gespräch, verschwindet auch die alte Kopie davon."))
         }
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
         #expect(names.contains { $0.hasPrefix("gespraeche.json.defekt-") } && names.contains { $0.hasPrefix("sicherung-") } && !exists(secret))
         #expect(try contents().contains("Ich trainiere morgens."))
+    }
+
+    /// Der Hinweis verspricht nur, was stimmt: Wessen Kopie beim Löschen verschwindet, steht dabei.
+    @Test(arguments: [("aenderungen.json", "Löschst du später Gemerktes,"), ("gedaechtnis.json", "Löschst du später Gemerktes,"), ("profil.json", nil)] as [(String, String?)])
+    func hinweisZurAltenDatei(_ name: String, _ sentence: String?) throws {
+        defer { clean() }
+        var files = store()
+        try files.save(UserData(own: try own()))
+        try Data("{kaputt".utf8).write(to: file(name))
+        do { _ = try files.load(); Issue.record("kein Fehler") } catch let problem as FileStore.LoadProblem {
+            let text = problem.localizedDescription
+            #expect(text.contains("bleibt aufgehoben.") && text.contains("Löschst du später") == (sentence != nil) && text.contains(sentence ?? ""), "\(text)")
+        }
     }
 
     /// Löscht die Person etwas, verschwinden auch die alten Kopien dieser Sammlung, aber keine andere.
@@ -281,7 +294,7 @@ import Testing
         "Vitamin D ist niedrig", "B12 ist niedrig", "Vitamin-B12-Mangel", "Du hast Eisenmangel", "Schilddrüsenwerte sind gut", "Die Blutuntersuchung war gut", "Der Laborbericht liegt vor", "Cholesterol 240", "Lab results are fine",
         "Iron deficiency", "Der Arztbefund liegt vor",
         "Deine Tage beginnen am 3. März", "Deine Regel ist stark", "Ihre Tage sind kurz", "Your cycle is 28 days", "Period on March 3", "Birth control pill", "Cycle length 28", "She takes the pill",
-        "Nüchternglucose 110", "Hb-Wert 11", "140 zu 90", "Wake-up time 6:10",
+        "Nüchternglucose 110", "Hb-Wert 11", "140 zu 90", "Wake-up time 6:10", "Get up time is 6:10",
         "Mein Handywecker steht auf 6:10", "Alarm um 6:10", "Wake me at six", "Weckzeit 6:10",
         "Mein Blutdruck ist hoch", "HbA1c 5,4", "Ferritin 20", "Meine Periode", "Der Wecker klingelt",
         "Zuletzt waren es 95 mg/dl.", "Nüchtern 5,2mmol/l",
@@ -291,7 +304,7 @@ import Testing
     @Test(arguments: [
         "Ich esse zuckerfrei", "Ich mag keine Zuckerrüben", "Ich esse wenig Zucker", "Rohrzucker im Kaffee", "Traubenzucker beim Laufen", "Blutorangen mag ich", "Ich arbeite als Laborantin",
         "Ich trainiere alle zwei Tage", "In der Regel laufe ich morgens", "Ich trainiere 5/3/1", "Ich schlafe 7/7 Nächte gut", "I cycle to work", "Drei Sätze mit 100 kg", "Vitamin C im Winter",
-        "Ich stehe gern früh auf", "Mir geht es am 24/12 gut", "Your days are long", "Ich laufe 10 zu 5 Minuten im Wechsel",
+        "Ich stehe gern früh auf", "Mir geht es am 24/12 gut", "Your days are long", "Likes to free up time for family", "Ich laufe 10 zu 5 Minuten im Wechsel",
         "Training/Laufen am Abend", "Ich trinke 500 ml/Tag", "Kreatin 5 g am Tag",
     ]) func harmlos(_ text: String) { #expect(!PrivateWords.hide(memory: text)) }
 
