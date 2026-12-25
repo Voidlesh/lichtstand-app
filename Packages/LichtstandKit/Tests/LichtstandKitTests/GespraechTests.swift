@@ -89,7 +89,7 @@ enum Script {
             "strom-ablehnung.sse": .success(.refused), "strom-zu-lang.sse": .success(.cut), "strom-schema-verletzt.sse": .success(.schemaFailed),
             "strom-abgerissen.sse": .failure(ServerProblem(.interrupted)), "strom-ueberlastet.sse": .failure(ServerProblem(.overloaded)), "strom-zeitlimit.sse": .failure(ServerProblem(.timeout)),
         ]
-        let names = try FileManager.default.contentsOfDirectory(atPath: Self.folder.path).filter { $0.hasSuffix(".sse") }
+        let names = try FileManager.default.contentsOfDirectory(atPath: Self.folder.path).filter { $0.hasPrefix("strom-") }
         #expect(Set(names) == Set(expected.keys))
         for name in names {
             let data = try file(name), whole = read([data])

@@ -1,0 +1,7 @@
+: start
+
+: ping
+
+event: lichtstand
+data: {"type":"error","code":"unavailable"}
+

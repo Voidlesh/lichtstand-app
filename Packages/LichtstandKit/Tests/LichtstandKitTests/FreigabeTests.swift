@@ -351,6 +351,9 @@ import Testing
                 }
             case .meal: // Kennt keine eigenen Daten, nur Beschreibung und Foto.
                 #expect(ServerCall.meal("Brot", photo: nil)?.content == ["kind": "meal", "contract": .number(Double(ActionCatalog.contract)), "messages": [["role": "user", "content": [["type": "text", "text": "Schätze diese Mahlzeit: Brot"]]]]])
+            case .research: // Nur die Frage, neben Art und Fassung.
+                let question = try #require(ResearchQuestion("Hilft Magnesium?"))
+                #expect(ServerCall.research(question).content == ["kind": "research", "contract": .number(Double(ActionCatalog.contract)), "question": "Hilft Magnesium?"])
             case .account: #expect(ServerCall.account.content == nil && ServerCall.account.path == "/functions/v1/account")
             case .deleteAccount: #expect(ServerCall.deleteAccount.content == nil && ServerCall.deleteAccount.method == "DELETE")
             case .signUp: #expect(ServerCall.signUp(try #require(InviteCode("ABCDEFGH23"))).content == ["data": ["invite": "ABCDEFGH23"]])
@@ -673,7 +676,7 @@ import Testing
 
     /// Je Fassung der Fingerabdruck von Katalog und Bereichen. Liegt eine Fassung auf `main`, bleibt ihre Zeile für immer:
     /// Dann braucht jede Änderung die nächste Nummer und eine neue Zeile. `Scripts/pruefe.sh` vergleicht zusätzlich mit `main`.
-    private static let fingerprints = [1: "2e6d883b", 2: "65bef429", 3: "6a21fcff", 4: "297a993c"]
+    private static let fingerprints = [1: "2e6d883b", 2: "65bef429", 3: "6a21fcff", 4: "297a993c", 7: "064bdbd5"]
     @Test func geaenderterVertragBrauchtEineNeueNummer() {
         let print = Stable.short(Contract.actions.string + Contract.areas.string)
         #expect(Self.fingerprints[ActionCatalog.contract] == print,
@@ -699,6 +702,7 @@ import Testing
         #expect(names.count >= 12)
         for name in names {
             let data = try Data(contentsOf: Self.folder.appendingPathComponent("beispiele/\(name)"))
+            if name.contains("recherche") { try checkResearch(data, name); continue }
             if name.hasSuffix(".sse") { try checkStream(String(decoding: data, as: UTF8.self), name); continue }
             let json = try JSONValue(data: data)
             if name.hasPrefix("aufrufe") {
@@ -723,6 +727,27 @@ import Testing
         let spec = try #require(name?.text.flatMap(ActionCatalog.find), "\(file): unbekannte Aktion"), input = try #require(input)
         if isValid { do { try spec.schema.check(input) } catch { Issue.record("\(file), \(spec.id): \(error)") } }
         else { #expect(throws: ActionFailure.self, "\(file), \(spec.id)") { try spec.schema.check(input) } }
+    }
+
+    /// Recherche im Netz: eine Anfrage mit nur der Frage, eine Absage vor dem Strom und Ströme mit einem einzigen Ereignis.
+    private func checkResearch(_ data: Data, _ file: String) throws {
+        if file == "anfrage-recherche.json" {
+            let question = try #require(ResearchQuestion("Hilft Magnesium beim Einschlafen?")), json = try JSONValue(data: data)
+            try ResearchForm.request.check(json)
+            #expect(ServerCall.research(question).content == json)
+        } else if file.hasSuffix(".json") {
+            #expect(ServerProblem(try JSONValue(data: data), status: 503) == ServerProblem(.researchOff))
+        } else {
+            var reader = EventReader()
+            let events = reader.take(data)
+            guard file != "recherche-abgerissen.sse" else { #expect(events.isEmpty); return }
+            #expect(events.map(\.name) == ["lichtstand"], "\(file)")
+            let last = try JSONValue(data: Data((events.first?.data ?? "").utf8))
+            guard file != "recherche-gestoert.sse" else { #expect(ServerProblem(last) == ServerProblem(.unavailable)); return }
+            #expect(last["type"] == "done" && Quota(last["quota"]) != nil, "\(file)")
+            try ResearchForm.answer.check(try #require(last["answer"]))
+            #expect(last["answer"]?["sources"]?.items?.isEmpty == (file == "recherche-ohne-quellen.sse"))
+        }
     }
 
     /// Übersicht als JSON in einem eigenen Block, die Frage zuletzt.

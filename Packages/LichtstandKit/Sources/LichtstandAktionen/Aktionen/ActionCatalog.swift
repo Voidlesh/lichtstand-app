@@ -32,7 +32,7 @@ public struct ActionSpec: Sendable, Identifiable {
 
 public enum ActionCatalog {
     /// Fassung des Vertrags mit dem Server. Jede Änderung am Katalog braucht die nächste Nummer.
-    public static let contract = 4
+    public static let contract = 7
     public static func find(_ id: String) -> ActionSpec? { all.first { $0.id == id } }
 
     /// Die Stelle, an der später entschieden wird, was ein Gerät benutzen darf. Heute ist alles frei.
@@ -103,6 +103,9 @@ public enum ActionCatalog {
         read("show_chart", "Diagramm", .phoneOnly,
              .object([Field("metric", .choice(ChartMetric.allCases.map(\.rawValue)))] + period.fields), channels: [.assistant],
              "Zeigt der Person im Gespräch ein Diagramm mit einem Wert je Tag. Benutzen, wenn ein Verlauf mehr sagt als einzelne Zahlen oder wenn sie ein Diagramm möchte. Zurück kommt nur, an wie vielen Tagen es Werte gibt (days). Brauchst du die Zahlen selbst, lies sie mit der passenden Aktion."),
+        read("suggest_research", "Im Netz suchen", .phoneOnly,
+             .object([Field("question", ResearchForm.question, note: "allgemeine Frage auf Deutsch, für sich allein verständlich. Nie Werte, Alter, Namen, Orte, Beschwerden oder anderes über die Person")]), channels: [.assistant],
+             "Schlägt der Person vor, eine allgemeine Frage im Netz nachzuschlagen. Benutzen, wenn sie Quellen oder etwas Aktuelles möchte oder du etwas Allgemeines nicht sicher weißt, höchstens einmal je Antwort. Du suchst damit nicht: Sie sieht die Frage, kann sie ändern und entscheidet. Das Ergebnis liest nur sie, du bekommst es nie. Sag also nicht, dass gesucht wurde oder was herauskam, und antworte trotzdem, so weit du es weißt."),
     ]
 
     // MARK: Ändern

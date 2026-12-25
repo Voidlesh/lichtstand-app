@@ -1,0 +1,38 @@
+import Foundation
+import LichtstandKit
+
+/// Vertrag der Recherche im Netz. Eine eigene Anfrage, getrennt vom Gespräch: Hinaus geht nur die Frage, zurück kommen Absätze und Quellen
+/// in einem einzigen Ereignis am Ende. Was davor abreißt, ist kein Ergebnis.
+enum ResearchForm {
+    private typealias Field = ActionSchema.Field
+    static let longestQuestion = 200, mostSources = 5, longestTitle = 200, longestAddress = 2048
+    static let mostParagraphs = 20, longestParagraph = 1500
+
+    static let question = ActionSchema.text(max: longestQuestion)
+    static let request: ActionSchema = .object([Field("kind", .choice(["research"])), Field("contract", .integer(min: 1, max: nil)), Field("question", question)])
+
+    /// Steht im Schlussereignis unter `answer`, wenn dessen `type` `done` ist.
+    static let answer: ActionSchema = .object([
+        Field("paragraphs", .list(.text(max: longestParagraph), min: 0, max: mostParagraphs),
+              note: "Textblöcke von Claude hinter dem letzten web_search_tool_result, aneinandergehängt und an Zeilenumbrüchen geteilt, ohne leere. Leer, wenn sources leer ist"),
+        Field("sources", .list(.object([
+            Field("title", .text(max: longestTitle), isRequired: false, note: "fehlt, wenn die Seite keinen hat"),
+            Field("url", .text(max: longestAddress), note: "nur https"),
+        ]), min: 0, max: mostSources),
+              note: "citations dieser Textblöcke vom Typ web_search_result_location, je Adresse einmal, in der Reihenfolge im Text. Treffer, die der Text nicht zitiert, gehören nicht dazu"),
+        Field("is_cut", .boolean, note: "true bei stop_reason max_tokens oder wenn etwas über den Grenzen hier wegfiel"),
+    ])
+    static var json: JSONValue { ["request": request.json, "answer": answer.json] }
+}
+
+/// Die Frage, wie sie im Feld steht. Ein Zeilenumbruch oder unsichtbares Zeichen wird zum Leerzeichen, alles Sichtbare bleibt.
+public struct ResearchQuestion: Sendable, Equatable {
+    public static let longest = ResearchForm.longestQuestion
+    public let text: String
+
+    /// `nil`, wenn nichts dasteht oder es zu lang ist. Gekürzt wird nie: Es ginge sonst etwas anderes hinaus, als dasteht.
+    public init?(_ typed: String) {
+        text = HiddenText.blanked(typed).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (try? ResearchForm.question.check(.string(text))) != nil else { return nil }
+    }
+}

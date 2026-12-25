@@ -11,6 +11,8 @@ public struct ServerCall: Sendable, Equatable {
         case connections, changeConnection, deleteConnection, revokeClient
         // Was eine verbundene KI ändern möchte, und was daraus wurde.
         case changes, reportChange
+        // Recherche im Netz.
+        case research
     }
     /// Welche Zustimmung eine Anfrage braucht.
     enum Consent { case none, claude, copy, any }
@@ -30,7 +32,7 @@ public struct ServerCall: Sendable, Equatable {
     /// Löschen, Trennen und Ablehnen gehen immer, auch das Erneuern und die Liste, die man dafür braucht.
     var consent: Consent {
         switch kind {
-        case .chat, .meal: .claude
+        case .chat, .meal, .research: .claude
         case .signUp, .account: .any
         case .putArea, .newPairing, .pairing, .confirmPairing, .authorization, .consentToClient, .approvePairing, .changeConnection, .changes: .copy
         case .refresh, .deleteAccount, .deleteArea, .deleteCopy, .denyPairing, .connections, .deleteConnection, .revokeClient, .reportChange: .none
@@ -106,6 +108,11 @@ public struct ServerCall: Sendable, Equatable {
         return ServerCall(.meal, "POST", "/functions/v1/ai", ["kind": "meal", "contract": .number(Double(ActionCatalog.contract)), "messages": [["role": "user", "content": .array(content)]]])
     }
     public static let longestDescription = 1000
+
+    /// Nur die Frage. Verlauf, Werte, Gedächtnis und Persönlichkeit haben hier keinen Platz.
+    static func research(_ question: ResearchQuestion) -> ServerCall {
+        ServerCall(.research, "POST", "/functions/v1/ai", ["kind": "research", "contract": .number(Double(ActionCatalog.contract)), "question": .string(question.text)])
+    }
 }
 
 /// Einladungscode mit 10 Zeichen, ohne die verwechselbaren I, L, O, 0 und 1.

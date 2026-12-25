@@ -12,6 +12,8 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case syncOff = "sync_off", mcpOff = "mcp_off", sharingStopped = "sharing_stopped", areaTooLarge = "area_too_large", notFound = "not_found"
         case wrongNumber = "wrong_number", usedTwice = "used_twice", codeExpired = "code_expired", requestExpired = "request_expired", denied
         case notReady = "not_ready", addressNotAllowed = "address_not_allowed", startedBefore = "started_before", changeClosed = "change_closed"
+        // Recherche im Netz.
+        case researchOff = "research_off"
         // Auf dem iPhone festgestellt.
         case offline, notLoaded, interrupted, noConsent, inviteInvalid, tooManyTries, notSaved, refused, schemaFailed, cut, empty, tooManySteps, unusable, memoryChanged
     }
@@ -44,7 +46,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .appOutdated, .quotaUsed, .budgetUsed, .aiOff, .blocked, .refused, .schemaFailed, .cut: [.withoutClaude]
         case .overloaded, .unavailable, .internal, .timeout, .empty, .offline, .interrupted: [.retry, .withoutClaude]
         case .busy, .notLoaded, .notSaved, .unusable, .revisionChanged: [.retry]
-        case .syncOff, .mcpOff: [.retry]
+        case .syncOff, .mcpOff, .researchOff: [.retry]
         case .photoLimit, .tooManySteps, .tooManyTries, .sharingStopped, .areaTooLarge, .notFound, .wrongNumber, .usedTwice, .codeExpired, .requestExpired, .denied, .notReady,
              .addressNotAllowed, .startedBefore, .changeClosed: []
         }
@@ -91,6 +93,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .startedBefore: "Die Verbindung war schon vor dem Code gestartet. Hol dir einen neuen Code und starte sie danach neu."
         case .changeClosed: "Dieser Vorschlag ist nicht mehr offen."
         case .memoryChanged: "Dieses Gespräch kennt Gemerktes, das du gelöscht, geändert oder ausgeschaltet hast. Davon geht nichts mehr an Claude. Beginne ein neues."
+        case .researchOff: "Die Suche im Netz macht gerade Pause. Versuche es später noch einmal."
         case .unusable: "Es kam keine brauchbare Schätzung zurück. Versuche es noch einmal."
         }
     }
