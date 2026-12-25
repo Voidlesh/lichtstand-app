@@ -604,7 +604,7 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
             let again = give(phone, attempt.action, attempt.same, read: old), another = give(phone, attempt.action, attempt.different, read: old), blind = give(phone, attempt.action, attempt.same, read: nil)
             await phone.inbox.run()
             #expect(phone.app.editable == mine && phone.app.drinks.count == drinks, "\(attempt.name): überschrieben")
-            #expect(phone.app.changes.filter { $0.state == .waiting }.allSatisfy { $0.note?.hasPrefix("Du hast etwas von dieser KI zurückgenommen") == true }, "\(attempt.name)")
+            #expect(phone.app.changes.filter { $0.state == .waiting }.allSatisfy { $0.note?.hasPrefix("Du hast hier etwas zurückgenommen.") == true }, "\(attempt.name)")
             #expect(phone.app.state(another) == .waiting && phone.app.state(blind) == .waiting && phone.app.state(again) == .withdrawn, "\(attempt.name)")
             #expect(phone.server.reports.filter { $0.state == "needs_confirmation" }.map(\.reason) == ["conflict", "conflict", "conflict"] && state(phone, first) == "undone", "\(attempt.name)")
             // Die KI liest neu. Der Inhalt ist derselbe wie beim ersten Mal, der Zeitpunkt nicht.
@@ -644,8 +644,8 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         #expect(other.app.state(back) == .waiting && other.app.editable.journal.isEmpty)
     }
 
-    /// Es gilt nur für die KI und den Bereich, um die es ging.
-    @Test func rueckgaengigTrifftNurDieseKIUndDiesenBereich() async throws {
+    /// Es gilt für jede verbundene KI, aber nur in dem Bereich, um den es ging.
+    @Test func rueckgaengigGiltFuerJedeKIImBereich() async throws {
         for attempt in attempts() where ["Neuer Plan", "Training", "Getränk"].contains(attempt.name) {
             let phone = try await reading(), old = try read(phone, attempt.area), journal = try read(phone, .journal), first = give(phone, attempt.action, attempt.same, read: old)
             await phone.inbox.run()
@@ -653,8 +653,63 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
             guard case .done = await phone.app.actions.undo(first) else { Issue.record("\(attempt.name): Rückgängig scheitert"); continue }
             let entry = give(phone, "set_journal_entry", mood(4), read: journal), theirs = give(phone, attempt.action, attempt.same, read: old, from: other)
             await phone.inbox.run()
-            #expect(phone.app.state(entry) == .applied && phone.app.state(theirs) == .applied, "\(attempt.name)")
+            #expect(phone.app.state(entry) == .applied && phone.app.state(theirs) == .waiting, "\(attempt.name)")
+            await phone.engine.run()
+            let again = give(phone, attempt.action, attempt.same, read: try read(phone, attempt.area), from: other)
+            await phone.inbox.run()
+            #expect(phone.app.state(again) == .applied, "\(attempt.name) nach neuem Lesen")
         }
+    }
+
+    /// Der Nutzer nimmt etwas vom Assistenten oder von einer anderen KI zurück. Der alte Eintrag trägt wieder sein altes Datum, daran ist es nicht zu sehen.
+    @Test func rueckgaengigSchuetztVorJederKI() async throws {
+        for isAssistant in [true, false] {
+            for earlier in [2.0, nil] {
+                let phone = try await reading(), name = "\(isAssistant ? "Assistent" : "andere KI"), vorher \(earlier.map { "\($0)" } ?? "leer")"
+                if let earlier { setMood(phone, earlier); await phone.engine.run() }
+                var set = UUID()
+                if isAssistant { _ = await phone.app.actions.run("set_journal_entry", mood(4), from: .assistant, callID: set) } else {
+                    set = give(phone, "set_journal_entry", mood(4), read: try read(phone, .journal), from: other); await phone.inbox.run()
+                }
+                #expect(phone.app.state(set) == .applied, "\(name)")
+                phone.app.world.now += 60
+                await phone.engine.run()
+                let old = try read(phone, .journal)
+                phone.app.world.now += 60
+                guard case .done = await phone.app.actions.undo(set) else { Issue.record("\(name): Rückgängig scheitert"); continue }
+                let change = give(phone, "set_journal_entry", mood(5), read: old)
+                await phone.inbox.run()
+                #expect(phone.app.state(change) == .waiting && phone.app.editable.journal.first?.value == earlier, "\(name)")
+            }
+        }
+    }
+
+    /// Die Karte sagt nur, was sicher ist. Zeigt eine Zeile den Konflikt schon selbst, steht es dort.
+    @Test func karteSagtNurSicheres() async throws {
+        func note(_ phone: Phone, _ id: UUID) -> String? { phone.app.changes.first { $0.id == id && $0.state == .waiting }.map { $0.note ?? "" } }
+        // Umbenennen und Streichen tragen keine Fassung, dort zeigt keine Zeile etwas.
+        for edit in [["type": "rename", "name": "Anders"], ["type": "remove_week", "week": 4]] as [JSONValue] {
+            let phone = try await reading(), old = try read(phone, .training), id = phone.app.world.own.plans[0].id.uuidString
+            phone.app.world.own.plans[0].goal = "Mein Ziel"
+            let change = give(phone, "change_plan", ["plan_id": .string(id), "edits": [edit]], read: old)
+            await phone.inbox.run()
+            #expect(note(phone, change) == "Das hat sich geändert, seit diese KI deine Werte gelesen hat.", "\(edit)")
+        }
+        // Die KI hat ihre eigene Änderung gelesen, danach nimmt der Nutzer sie zurück: Die Einheit selbst zeigt es.
+        let phone = try await reading(), first = give(phone, "change_plan", planChange(phone.app.world), read: try read(phone, .training))
+        await phone.inbox.run(); await phone.engine.run()
+        let more = planChange(phone.app.world, minutes: 60), old = try read(phone, .training)
+        phone.app.world.now += 60
+        guard case .done = await phone.app.actions.undo(first) else { Issue.record("Rückgängig scheitert"); return }
+        let change = give(phone, "change_plan", more, read: old)
+        await phone.inbox.run()
+        #expect(note(phone, change) == "" && phone.app.changes.first { $0.id == change }?.outside?.reason == "conflict")
+        // Ein Stand, den es hier nie gab.
+        let journal = try await reading()
+        setMood(journal, 2)
+        let unknown = give(journal, "set_journal_entry", mood(5), read: "2026-06-17T09:00:00+02:00")
+        await journal.inbox.run()
+        #expect(note(journal, unknown) == "Es ist nicht sicher, ob diese KI den jetzigen Stand kennt.")
     }
 
     /// Auch „Trotzdem zurücksetzen“ ist eine Entscheidung des Nutzers. Nimmt die KI selbst zurück, bleibt es ihr eigener Stand.
