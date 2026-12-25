@@ -3,11 +3,6 @@ import XCTest
 /// Korb und Fotos im Gespräch: Eingetragen wird nur auf der Prüfseite, kein Foto bleibt liegen, und jeder Fehler hat einen Ausweg.
 @MainActor
 final class KIEssenTests: XCTestCase {
-    private static let own = ["-eigene", "-zugriffgefragt"]
-    private static let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
-    private static let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-    private static let breakfast = "Ich hatte Quarkbrot, Apfel und Nussmus"
-
     override func setUp() { continueAfterFailure = true }
 
     // MARK: Korb
@@ -193,10 +188,11 @@ final class KIEssenTests: XCTestCase {
     /// „Antwort ohne Claude“ nimmt nur, was im Feld steht. Mit Foto gibt es den Weg nicht, das iPhone kann es nicht lesen.
     func testOhneClaudeMitFoto() {
         let user = open("offline", more: ["-foto-probe", "teller"])
-        ask("300 ml Wasser", user); user.expect("Keine Internetverbindung", timeout: 20); user.settle(); let before = requests(user)
+        ask("300 ml Wasser", user); user.expect("Keine Internetverbindung", timeout: 20); user.settle()
         XCTAssertTrue(user.element("Antwort ohne Claude", in: .button).exists, "„Antwort ohne Claude“ fehlt")
         attach(user); XCTAssertFalse(user.element("Antwort ohne Claude", in: .button).exists, "Mit Foto gibt es „Antwort ohne Claude“"); user.photograph("foto-ohne-claude", in: self)
-        user.tap("Foto entfernen"); user.settle(); user.tap("Antwort ohne Claude"); user.expect("300 ml Wasser eingetragen", timeout: 15); user.settle()
+        // Das Fotoblatt hat das Kontingent abgefragt, erst ab hier darf nichts mehr hinaus.
+        user.tap("Foto entfernen"); user.settle(); let before = requests(user); user.tap("Antwort ohne Claude"); user.expect("300 ml Wasser eingetragen", timeout: 15); user.settle()
         XCTAssertFalse(user.element("Foto angehängt").exists || user.element("Du, mit Foto").exists, "Das entfernte Foto ist wieder da"); XCTAssertEqual(requests(user), before, "Ohne Claude ging etwas hinaus")
     }
 
@@ -229,50 +225,6 @@ final class KIEssenTests: XCTestCase {
         user.tap("Foto anhängen"); user.tap("Foto auswählen"); user.expect("ließ sich nicht lesen"); user.tap("Beschreiben"); user.settle()
         XCTAssertFalse(user.element("Nochmal versuchen", in: .button).exists, "Die alte Karte steht noch da")
         XCTAssertTrue(user.element("Geht es dir nicht gut?").exists, "Mit „Beschreiben“ verschwindet der Notrufhinweis"); user.photograph("foto-hinweis-bleibt", in: self)
-    }
-
-    /// Klingt die Beschreibung nach einem Laborwert, sagt die App es. „Trotzdem schätzen“ schickt Text und Foto.
-    func testTrotzdemSchaetzen() {
-        for (name, options) in [("", [String]()), ("riesig-", Self.largest)] {
-            let user = holdLabWord(options), before = requests(user)
-            user.photograph(name + "laborwort-gespraech", in: self); seeCall(user, name + "Laborwort"); XCTAssertFalse(sent(user).contains("Cholesterin"), "Ein Laborwert ging hinaus")
-            let anyway = user.app.buttons["Trotzdem schätzen"].firstMatch
-            XCTAssertTrue(user.scroll(to: anyway), "„Trotzdem schätzen“ ist nicht zu erreichen"); anyway.tap()
-            XCTAssertTrue(anyway.waitForNonExistence(timeout: 15), "„Trotzdem schätzen“ wirkt nicht"); user.settle(); XCTAssertNotEqual(requests(user), before)
-            XCTAssertTrue(sent(user).contains("Cholesterin 240"), "Der Text fehlt in der Anfrage"); XCTAssertEqual(pictures(user).count, 1, "Das Foto fehlt in der Anfrage")
-        }
-    }
-
-    /// Nach „Beschreibung ändern“ zählt nur das Feld: Ein gelöschter Wert und ein entferntes Foto gehen nicht mehr hinaus.
-    func testLaborwortGeaendert() {
-        // Der Wert ist gelöscht, das Foto bleibt.
-        var user = holdLabWord()
-        change(user); field(user).typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: ", Cholesterin 240".count)); user.settle()
-        XCTAssertTrue(typed(user).hasSuffix("Quark"), "Im Feld steht: \(typed(user))"); user.photograph("laborwort-geaendert", in: self)
-        user.tap("Senden"); XCTAssertTrue(comes { self.sent(user).contains("Quark") }, "Der geänderte Text ging nicht hinaus")
-        XCTAssertFalse(sent(user).contains("Cholesterin"), "Der gelöschte Wert ging hinaus"); XCTAssertEqual(pictures(user).count, 1, "Das Foto fehlt in der Anfrage")
-
-        // Das Foto ist entfernt, der Wert bleibt: Beides bleibt hier, und „Trotzdem schätzen“ schickt nur den Text.
-        user = holdLabWord()
-        change(user); user.tap("Foto entfernen"); user.settle(); let before = requests(user)
-        user.tap("Senden"); user.expect("Trotzdem schätzen", timeout: 15); user.settle(); XCTAssertEqual(requests(user), before, "Der Wert ging ungefragt hinaus")
-        user.tap("Trotzdem schätzen"); XCTAssertTrue(comes { self.sent(user).contains("Cholesterin 240") }, "Der Text fehlt in der Anfrage")
-        XCTAssertTrue(pictures(user).isEmpty, "Das entfernte Foto ging hinaus")
-    }
-
-    private func holdLabWord(_ options: [String] = []) -> Bediener {
-        let user = open("fotoUnklar", more: ["-foto-probe", "teller"] + options)
-        attach(user); user.type("Quark, Cholesterin 240", into: field(user)); user.tap("Essen schätzen"); user.expect("klingt nach einem Laborwert", timeout: 15); user.settle()
-        return user
-    }
-    private func change(_ user: Bediener) {
-        user.tap("Beschreibung ändern"); user.settle(); XCTAssertTrue(typed(user).contains("Cholesterin 240"), "Der Text ist weg"); user.expect("Foto angehängt")
-        for title in ["Trotzdem schätzen", "Beschreibung ändern"] { XCTAssertFalse(user.app.buttons[title].exists, "„\(title)“ steht noch da, obwohl im Feld etwas wartet") }
-    }
-    private func comes(within timeout: TimeInterval = 20, _ condition: () -> Bool) -> Bool {
-        let end = Date().addingTimeInterval(timeout)
-        while Date() < end { if condition() { return true }; Thread.sleep(forTimeInterval: 0.5) }
-        return condition()
     }
 
     /// Ein eigener Wert zu Blutdruck bleibt auf dem iPhone, der feste Assistent antwortet zum Thema.
@@ -385,6 +337,59 @@ final class KIEssenTests: XCTestCase {
 
     /// Dieselbe Probe wie in „KIServer“. Sie schickt auch eine Frage mit Foto und eine Mahlzeit für den Korb.
     func testKanarie() { Bediener("kanarie").expectCleanCanary() }
+}
+
+/// Laborwörter, die Schätzseite und der Platz in jeder Schriftgröße, auch auf dem kleinen iPhone. Eigener Teil, zusammen mit `KIEssenTests` dauert es länger als eine Stunde.
+@MainActor
+final class KIEssenSeitenTests: XCTestCase {
+    override func setUp() { continueAfterFailure = true }
+
+    // MARK: Laborwort
+
+    /// Klingt die Beschreibung nach einem Laborwert, sagt die App es. „Trotzdem schätzen“ schickt Text und Foto.
+    func testTrotzdemSchaetzen() {
+        for (name, options) in [("", [String]()), ("riesig-", Self.largest)] {
+            let user = holdLabWord(options), before = requests(user)
+            user.photograph(name + "laborwort-gespraech", in: self); seeCall(user, name + "Laborwort"); XCTAssertFalse(sent(user).contains("Cholesterin"), "Ein Laborwert ging hinaus")
+            let anyway = user.app.buttons["Trotzdem schätzen"].firstMatch
+            XCTAssertTrue(user.scroll(to: anyway), "„Trotzdem schätzen“ ist nicht zu erreichen"); anyway.tap()
+            XCTAssertTrue(anyway.waitForNonExistence(timeout: 15), "„Trotzdem schätzen“ wirkt nicht"); user.settle(); XCTAssertNotEqual(requests(user), before)
+            XCTAssertTrue(sent(user).contains("Cholesterin 240"), "Der Text fehlt in der Anfrage"); XCTAssertEqual(pictures(user).count, 1, "Das Foto fehlt in der Anfrage")
+        }
+    }
+
+    /// Nach „Beschreibung ändern“ zählt nur das Feld: Ein gelöschter Wert und ein entferntes Foto gehen nicht mehr hinaus.
+    func testLaborwortGeaendert() {
+        // Der Wert ist gelöscht, das Foto bleibt.
+        var user = holdLabWord()
+        change(user); field(user).typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: ", Cholesterin 240".count)); user.settle()
+        XCTAssertTrue(typed(user).hasSuffix("Quark"), "Im Feld steht: \(typed(user))"); user.photograph("laborwort-geaendert", in: self)
+        user.tap("Senden"); XCTAssertTrue(comes { self.sent(user).contains("Quark") }, "Der geänderte Text ging nicht hinaus")
+        XCTAssertFalse(sent(user).contains("Cholesterin"), "Der gelöschte Wert ging hinaus"); XCTAssertEqual(pictures(user).count, 1, "Das Foto fehlt in der Anfrage")
+
+        // Das Foto ist entfernt, der Wert bleibt: Beides bleibt hier, und „Trotzdem schätzen“ schickt nur den Text.
+        user = holdLabWord()
+        change(user); user.tap("Foto entfernen"); user.settle(); let before = requests(user)
+        user.tap("Senden"); user.expect("Trotzdem schätzen", timeout: 15); user.settle(); XCTAssertEqual(requests(user), before, "Der Wert ging ungefragt hinaus")
+        user.tap("Trotzdem schätzen"); XCTAssertTrue(comes { self.sent(user).contains("Cholesterin 240") }, "Der Text fehlt in der Anfrage")
+        XCTAssertTrue(pictures(user).isEmpty, "Das entfernte Foto ging hinaus")
+    }
+
+    private func holdLabWord(_ options: [String] = []) -> Bediener {
+        let user = open("fotoUnklar", more: ["-foto-probe", "teller"] + options)
+        // Erst der Text: „Foto anhängen“ schließt die Tastatur. In sehr großer Schrift stehen die Vorschläge zum Foto nur ohne sie da.
+        user.type("Quark, Cholesterin 240", into: field(user)); attach(user); user.tap("Essen schätzen"); user.expect("klingt nach einem Laborwert", timeout: 15); user.settle()
+        return user
+    }
+    private func change(_ user: Bediener) {
+        user.tap("Beschreibung ändern"); user.settle(); XCTAssertTrue(typed(user).contains("Cholesterin 240"), "Der Text ist weg"); user.expect("Foto angehängt")
+        for title in ["Trotzdem schätzen", "Beschreibung ändern"] { XCTAssertFalse(user.app.buttons[title].exists, "„\(title)“ steht noch da, obwohl im Feld etwas wartet") }
+    }
+    private func comes(within timeout: TimeInterval = 20, _ condition: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end { if condition() { return true }; Thread.sleep(forTimeInterval: 0.5) }
+        return condition()
+    }
 
     // MARK: Platz
 
@@ -430,7 +435,7 @@ final class KIEssenTests: XCTestCase {
         user.tap("Trotzdem schätzen"); user.expect("Bergkäse", timeout: 20); XCTAssertNotEqual(requests(user), before, "„Trotzdem schätzen“ fragt nicht")
         user = open(Self.largest)
         user.expect("Was hast du gegessen?")
-        user.type("Quark, Cholesterin 240", into: meal(user)); user.scroll(to: user.app.buttons["Schätzen"].firstMatch); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("klingt nach einem Laborwert").waitForExistence(timeout: 5) }
+        user.type("Quark, Cholesterin 240", into: meal(user)); XCTAssertTrue(user.creep(to: user.app.buttons["Schätzen"].firstMatch), "„Schätzen“ ist mit Tastatur nicht zu erreichen"); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("klingt nach einem Laborwert").waitForExistence(timeout: 5) }
         user.expect("klingt nach einem Laborwert"); user.settle(); user.photograph("riesig-schaetzseite-laborwert", pages: 2, in: self); seeCall(user, "riesig-Laborwert")
         user = open([])
         user.expect("Was hast du gegessen?"); let unsent = requests(user)
@@ -450,37 +455,43 @@ final class KIEssenTests: XCTestCase {
             seeCall(user, name + "Fotoblatt", isHalf: name.isEmpty); user.tap("Von Hand eintragen"); user.expect("Essen eintragen", timeout: 15)
         }
     }
+}
 
-    // MARK: Helfer
+@MainActor
+private extension XCTestCase {
+    static var own: [String] { ["-eigene", "-zugriffgefragt"] }
+    static var large: [String] { ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"] }
+    static var largest: [String] { ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
+    static var breakfast: String { "Ich hatte Quarkbrot, Apfel und Nussmus" }
 
-    private static func server(_ fall: String) -> [String] { ["-server-nachgestellt", fall] }
-    private func open(_ fall: String, more: [String] = []) -> Bediener { Bediener("assistent", options: Self.server(fall) + ["-umbruch"] + more) }
-    private func field(_ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch }
-    private func basket(_ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any).matching(identifier: "korb").firstMatch }
-    private func check(_ user: Bediener) { user.app.buttons["Prüfen"].firstMatch.tap() }
+    static func server(_ fall: String) -> [String] { ["-server-nachgestellt", fall] }
+    func open(_ fall: String, more: [String] = []) -> Bediener { Bediener("assistent", options: Self.server(fall) + ["-umbruch"] + more) }
+    func field(_ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch }
+    func basket(_ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any).matching(identifier: "korb").firstMatch }
+    func check(_ user: Bediener) { user.app.buttons["Prüfen"].firstMatch.tap() }
     /// Was zuletzt an den nachgestellten Server ging. Von Bildern stehen nur Anfang und Länge darin.
-    private func sent(_ user: Bediener) -> String { user.element("Anfragen an den Server:").value as? String ?? "" }
+    func sent(_ user: Bediener) -> String { user.element("Anfragen an den Server:").value as? String ?? "" }
 
     /// Länge jedes Bildes darin, an ihr sind zwei verschiedene zu unterscheiden.
-    private func pictures(_ user: Bediener) -> [String] { sent(user).components(separatedBy: "Bild /9j/ ").dropFirst().map { String($0.prefix { $0.isNumber }) } }
-    private func requests(_ user: Bediener) -> String { user.element("Anfragen an den Server:").label }
-    private func typed(_ user: Bediener) -> String { field(user).value as? String ?? "" }
+    func pictures(_ user: Bediener) -> [String] { sent(user).components(separatedBy: "Bild /9j/ ").dropFirst().map { String($0.prefix { $0.isNumber }) } }
+    func requests(_ user: Bediener) -> String { user.element("Anfragen an den Server:").label }
+    func typed(_ user: Bediener) -> String { field(user).value as? String ?? "" }
 
     /// `isOpen`: Die Tastatur ist schon da.
-    private func ask(_ text: String, _ user: Bediener, isOpen: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
+    func ask(_ text: String, _ user: Bediener, isOpen: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         let target = field(user)
         guard target.waitForExistence(timeout: 20) else { XCTFail("Das Eingabefeld fehlt", file: file, line: line); return }
         if isOpen { target.typeText(text) } else { user.type(text, into: target) }
         user.tap("Senden", file: file, line: line)
     }
 
-    private func attach(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+    func attach(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         user.tap("Foto anhängen", file: file, line: line); user.tap("Foto auswählen", file: file, line: line)
         user.expect("Foto angehängt", file: file, line: line); user.settle()
     }
 
     /// Steht das Essen auf der Seite Ernährung?
-    private func diary(shows food: String, _ name: String, environment: [String: String] = [:]) -> Bool {
+    func diary(shows food: String, _ name: String, environment: [String: String] = [:]) -> Bool {
         let page = Bediener("ernaehrung", options: Self.own, environment: environment)
         page.settle()
         let line = page.element(food), isThere = line.waitForExistence(timeout: 5) || page.scroll(to: line)
@@ -489,12 +500,12 @@ final class KIEssenTests: XCTestCase {
     }
 
     /// `isHalf`: Ein halbhohes Blatt verkleinert iOS selbst um gut vier Prozent, aus 44 Punkt werden 42.
-    private func seeCall(_ user: Bediener, _ place: String, isHalf: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
+    func seeCall(_ user: Bediener, _ place: String, isHalf: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         let calls = user.app.descendants(matching: .any).matching(identifier: "notruf-fest").allElementsBoundByIndex
         XCTAssertTrue(calls.contains { $0.isHittable && min($0.frame.width, $0.frame.height) >= (isHalf ? 41.5 : 43.5) }, "\(place): Die feste 112 fehlt oder ist verdeckt: \(calls.map { "\($0.frame) \($0.isHittable)" })", file: file, line: line)
     }
 
-    private func seeInput(_ user: Bediener, _ place: String, file: StaticString = #filePath, line: UInt = #line) {
+    func seeInput(_ user: Bediener, _ place: String, file: StaticString = #filePath, line: UInt = #line) {
         seeCall(user, place, file: file, line: line)
         XCTAssertTrue(field(user).isHittable, "\(place): Das Feld ist verdeckt", file: file, line: line)
         // Mindestens ein Stück Gespräch bleibt zu sehen.
