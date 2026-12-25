@@ -1,35 +1,55 @@
 name: CI
 on:
   push: { branches: [main] }
-  pull_request:
+  # Mac-Teile laufen an einem PR nur, wenn das Label „alle-teile“ gesetzt wird. Welche Teile laufen, entscheidet Scripts/teile.sh.
+  pull_request: { types: [opened, synchronize, reopened, labeled] }
   workflow_dispatch:
     inputs:
       mac: { description: "Mac-Art. macos-15 ist der Ersatz, wenn für macos-26 keiner frei ist", type: choice, options: [macos-26, macos-15], default: macos-26 }
-      teile: { description: "Welche Teile, als JSON-Liste", default: '["Ablauf", "Bilder", "Schrift", "Unterseiten", "Uebungen", "Zyklus", "Labor", "Aktionen", "KIServer", "KIServerKlein", "Wecker"]' }
-concurrency: { group: "ci-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}", cancel-in-progress: true }
+      teile: { description: "[] = nur Linux, alle = alle Mac-Teile, sonst JSON-Liste wie [\"Ablauf\", \"KIServer/testAbbrechen\"]", default: "[]" }
+# Ein neuer Lauf bricht den überholten ab: am PR je Stand, von Hand je Branch, Mac-Art und Teile. Andere Labels und Wieder-Öffnen bekommen eine eigene
+# Gruppe und brechen nichts ab.
+concurrency:
+  group: >-
+    ci-${{ github.event_name == 'workflow_dispatch' && format('hand-{0}-{1}-{2}', github.ref, inputs.mac, inputs.teile)
+    || github.event.action == 'reopened' && github.run_id
+    || github.event.action == 'labeled' && github.event.label.name != 'alle-teile' && github.run_id || github.ref }}
+  cancel-in-progress: true
 permissions: { contents: read }
 jobs:
   kern:
-    name: Rechenkern (Linux)
+    # Bei einem anderen Label wird der Job übersprungen, und GitHub zeigt dann den Rohtext des Namens. So verdeckt er am PR nicht das echte Ergebnis.
+    name: "Rechenkern (Linux)${{ github.event.action == 'labeled' && github.event.label.name != 'alle-teile' && ', anderes Label' || '' }}"
+    if: github.event.action != 'labeled' || github.event.label.name == 'alle-teile'
+    outputs: { liste: "${{ steps.teile.outputs.liste }}", alle: "${{ steps.teile.outputs.alle }}" }
     runs-on: ubuntu-latest
     container: swift:6.2
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+      - name: Mac-Teile bestimmen
+        id: teile
+        env: { EREIGNIS: "${{ github.event_name }}", AKTION: "${{ github.event.action }}", LABEL: "${{ github.event.label.name }}", TEILE: "${{ inputs.teile }}" }
+        run: |
+          out=$(Scripts/teile.sh)
+          echo "$out" | tee -a "$GITHUB_OUTPUT"
       # Für den Vergleich des Vertrags mit main.
       - run: git -c safe.directory='*' fetch --depth 1 origin main:refs/remotes/origin/main
       - run: Scripts/pruefe.sh
       - run: Scripts/kern.sh
   app:
     name: App, Watch und Widgets (macOS, ${{ matrix.teil }})
+    # Ein Mac startet erst, wenn Linux grün ist und Teile gewählt sind.
+    needs: kern
+    if: needs.kern.outputs.liste != '[]'
     # Teile aus der Repo-Variable BLACKSMITH_TEILE laufen bei Blacksmith, alles andere bei GitHub. Ein Start von Hand nimmt immer die Eingabe „mac“.
-    runs-on: ${{ inputs.mac || (contains(fromJSON(vars.BLACKSMITH_TEILE || '[]'), matrix.teil) && 'blacksmith-6vcpu-macos-26') || 'macos-26' }}
+    runs-on: ${{ inputs.mac || (contains(fromJSON(vars.BLACKSMITH_TEILE || '[]'), matrix.klasse) && 'blacksmith-6vcpu-macos-26') || 'macos-26' }}
     # Der KI-Teil bedient jeden Fehlerfall einzeln und braucht allein gut 70 Minuten. Das kleine iPhone hat deshalb einen eigenen Teil.
-    timeout-minutes: ${{ matrix.teil == 'KIServer' && 90 || 60 }}
+    timeout-minutes: ${{ matrix.klasse == 'KIServer' && 90 || 60 }}
     strategy:
       fail-fast: false
       # Nebeneinander, sonst dauert die Bedienung im Simulator eine halbe Stunde.
-      matrix: { teil: "${{ fromJSON(inputs.teile || '[\"Ablauf\", \"Bilder\", \"Schrift\", \"Unterseiten\", \"Uebungen\", \"Zyklus\", \"Labor\", \"Aktionen\", \"KIServer\", \"KIServerKlein\", \"Wecker\"]') }}" }
+      matrix: { include: "${{ fromJSON(needs.kern.outputs.liste) }}" }
     env: { DEVELOPER_DIR: "${{ inputs.mac == 'macos-15' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode.app/Contents/Developer' }}" }
     steps:
       - uses: actions/checkout@v5
@@ -46,10 +66,44 @@ jobs:
         run: Scripts/bilder.sh build/Build/Products bilder ${{ matrix.teil == 'Wecker' && 'wecker' || '' }}
       - name: Oberfläche bedienen
         if: "!cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
-        run: Scripts/uitests.sh build bilder "LichtstandUITests/${{ matrix.teil }}Tests"
+        run: Scripts/uitests.sh build bilder "${{ matrix.auswahl }}"
       - if: always()
         uses: actions/upload-artifact@v5
-        with: { name: "bilder-${{ matrix.teil }}", path: bilder, retention-days: 7, if-no-files-found: ignore }
+        with: { name: "bilder-${{ matrix.name }}", path: bilder, retention-days: 7, if-no-files-found: ignore }
       - if: always()
         uses: actions/upload-artifact@v5
-        with: { name: "projekt-${{ matrix.teil }}", path: "xcodebuild.log\nuitests.log", retention-days: 3 }
+        with: { name: "projekt-${{ matrix.name }}", path: "xcodebuild.log\nuitests.log", retention-days: 3 }
+  # Am PR zählt der Commit-Status „Alle Teile“, ein übersprungener Job gälte dort als bestanden. Er steht auf „pending“, bis alle Teile für genau
+  # diesen Stand liefen. Ein abgebrochener Lauf setzt nichts. Scripts/teile-test.sh führt das Skript zwischen den Marken mit Beispielen aus.
+  stand:
+    name: Mac-Stand melden
+    needs: [kern, app]
+    if: ${{ !cancelled() && (needs.kern.outputs.alle == 'true' || github.event_name == 'pull_request' && github.event.action != 'labeled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { statuses: write }
+    steps:
+      - name: Commit-Status „Alle Teile“
+        # Bei einem PR aus einem Fork darf das Token nur lesen.
+        continue-on-error: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALLE: ${{ needs.kern.outputs.alle }}
+          ERGEBNIS: ${{ needs.app.result }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # >>> stand
+          set -eu
+          if [ "$ALLE" = true ]; then
+            if [ "$ERGEBNIS" = success ]; then stand=success text="Alle Mac-Teile sind gelaufen und grün"
+            else stand=failure text="Mac-Teile nicht grün: $ERGEBNIS"; fi
+          else
+            # Wieder-Öffnen darf ein echtes Ergebnis desselben Stands nicht überschreiben.
+            zahl=$(gh api "repos/$REPO/commits/$SHA/statuses?per_page=100" --jq '[.[] | select(.context == "Alle Teile")] | length')
+            [ "$zahl" = 0 ] || exit 0
+            stand=pending text="Mac-Teile liefen für diesen Stand noch nicht"
+          fi
+          gh api "repos/$REPO/statuses/$SHA" -f state="$stand" -f context="Alle Teile" -f description="$text" -f target_url="$LAUF" --silent
+          # <<< stand
