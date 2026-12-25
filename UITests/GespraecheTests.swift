@@ -102,6 +102,28 @@ final class GespraecheTests: XCTestCase {
         focus(user); user.settle(); user.photograph("tastatur", in: self)
     }
 
+    /// Kommt die erste Frage ohne Netz zurück, gilt beim nächsten Senden, was dann zu sehen ist: vertraulich eingeschaltet heißt vertraulich
+    /// gespeichert, und ein geplantes vertrauliches gilt nie als abgelaufen.
+    func testVertraulichOhneNetz() {
+        var user = open("offline", more: ["-frisch"] + Self.own)
+        ask("Eine geheime Frage", user); user.expect("Keine Internetverbindung", timeout: 20); user.settle()
+        user.tap("Vertrauliches Gespräch"); user.expect("noch 1 Stunde ohne Nutzung"); user.settle()
+        user.photograph("ohne-netz-vertraulich", in: self)
+        XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt")
+        // „Gespräche“ räumt Abgelaufenes auf.
+        user.tap("Gespräche"); user.expect("Gespräche"); user.settle(); user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
+        XCTAssertFalse(user.element("abgelaufen und gelöscht").exists, "Ein geplantes Gespräch gilt als abgelaufen")
+        XCTAssertEqual(input(user)?.value as? String, "Eine geheime Frage", "Die Frage steht nicht mehr im Feld")
+        user.tap("Senden"); user.expect("geh früher ins Bett", timeout: 20); user.expect("noch 1 Stunde ohne Nutzung"); user.settle()
+        Thread.sleep(forTimeInterval: 2)      // bis gesichert ist
+
+        user = open("text", more: Self.own + ["-uhr", "30"])
+        user.tap("Gespräche"); user.expect("Eine geheime Frage"); user.expect("verschwindet in"); user.settle()
+        user = open("text", more: Self.own + ["-uhr", "120"])
+        user.tap("Gespräche"); user.settle()
+        XCTAssertFalse(user.element("Eine geheime Frage").exists, "Vertraulich gesendet, aber als normales Gespräch gespeichert")
+    }
+
     /// Diagramm im Gespräch und passende Anschlussfragen.
     func testDiagramm() {
         let user = open("diagramm")
