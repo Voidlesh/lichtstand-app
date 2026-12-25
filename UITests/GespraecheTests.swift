@@ -392,6 +392,27 @@ final class GespraecheBilderTests: XCTestCase {
         user.photograph("persoenlichkeit-wunsch", in: self)
     }
 
+    /// Wo es eng wird: Über der Tastatur bleibt in großer Schrift etwas von der Antwort zu lesen, und nichts bricht mitten in einer Angabe um.
+    func testEngeStellen() {
+        var user = open("werkzeug", more: Self.large)
+        ask("Wie war mein Training?", user); user.expect("recht gleichmäßig", timeout: 20); user.settle()
+        let strip = user.app.descendants(matching: .any)["vorschlaege"]
+        XCTAssertTrue(strip.exists, "Ohne Tastatur fehlt die Leiste"); user.photograph("eng-werkzeug", in: self)
+        focus(user); user.settle(); user.photograph("eng-tastatur", in: self)
+        XCTAssertFalse(strip.exists, "Über der Tastatur nimmt die Leiste der Antwort den Platz")
+        XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt über der Tastatur")
+        user = open("routine", more: Self.large)
+        ask("Bau mir eine Routine", user); user.expect("Kniebeuge", timeout: 20); user.settle(); user.photograph("eng-routine", in: self)
+        user = open("text", more: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        user.settle(); user.photograph("eng-startseite", in: self)
+
+        user = Bediener("coach", options: server("text") + ["-umbruch", "-server-neu"])
+        user.tap("Lichtstand mit Claude"); user.expect("Darf Claude mitlesen?"); user.settle(); user.photograph("eng-zustimmung", in: self)
+        user = Bediener("coach", options: server("abgelaufen") + ["-umbruch"])
+        user.expect("Deine Anmeldung ist abgelaufen", timeout: 20)
+        user.tap("Verbindung zum Server löschen"); user.expect("besteht dein Zugang auf dem Server noch"); user.settle(); user.photograph("eng-loeschen", in: self)
+    }
+
     func testGrosseSchrift() {
         showScreens(Self.pages, pages: 3, prefix: "gross-", options: ["-umbruch"] + server("text") + Self.large)
         var user = open("vorschlagen", more: Self.large)

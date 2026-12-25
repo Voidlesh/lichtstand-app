@@ -395,8 +395,8 @@ struct AssistentView: View {
         return last.isEmergency || typeSize.isAccessibilitySize && !last.calls.isEmpty
     }
 
-    /// Unter einer Antwort mit eigenen Fragekarten wäre die Leiste doppelt.
-    private var showsStrip: Bool { talk.failure == nil && !hidesExtras && talk.messages.last.map { $0.suggestions.isEmpty } ?? false }
+    /// Unter einer Antwort mit eigenen Fragekarten wäre die Leiste doppelt. In sehr großer Schrift bliebe über der Tastatur sonst nichts von der Antwort.
+    private var showsStrip: Bool { talk.failure == nil && !hidesExtras && !(isTyping && typeSize.isAccessibilitySize) && talk.messages.last.map { $0.suggestions.isEmpty } ?? false }
 
     /// Was aus dem beendeten Gespräch bleibt: Erledigtes und das Ende der letzten Antwort, das sich weglassen lässt.
     private var restartLine: some View {
@@ -468,7 +468,7 @@ private struct AssistentKopf: View {
             if let size {
                 LightOrb(isMoving: true).frame(width: size, height: size).shadow(color: Theme.load.opacity(0.28), radius: size * 0.22, y: size * 0.1).padding(.bottom, Theme.Space.l)
             }
-            if showsDate { Text(KoerperText.weekdayDate(model.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft) }
+            if showsDate { Text.tidy(KoerperText.weekdayDate(model.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft) }
             Text(greeting).font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             if let note { Text(note).font(.footnote).foregroundStyle(Theme.textFaint).padding(.top, Theme.Space.xs) }
         }
@@ -654,11 +654,13 @@ private struct ClaudeAntwort: View {
     private var isTorn: Bool { if case .failed(_, true) = message.reply?.state { true } else { false } }
     private var isThinking: Bool { message.reply?.state == .thinking }
 
-    /// Die Kugel steht nur vor der ersten Zeile, alles darunter ist eingerückt. In sehr großer Schrift zählt jeder Punkt Breite.
+    /// Die Kugel steht nur vor der ersten Zeile, alles darunter ist eingerückt. In sehr großer Schrift zählt jeder Punkt Breite: Dann fällt
+    /// sie weg, und alles beginnt am selben Rand.
     private func beside(_ showsOrb: Bool, @ViewBuilder _ content: () -> some View) -> some View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
-            if showsOrb { LightOrb(isMoving: message.state == .running).frame(width: 28, height: 28) }
-            else if !typeSize.isAccessibilitySize { Color.clear.frame(width: 28, height: 1).accessibilityHidden(true) }
+            if !typeSize.isAccessibilitySize {
+                if showsOrb { LightOrb(isMoving: message.state == .running).frame(width: 28, height: 28) } else { Color.clear.frame(width: 28, height: 1).accessibilityHidden(true) }
+            }
             content().frame(maxWidth: .infinity, alignment: .leading)
         }
     }
