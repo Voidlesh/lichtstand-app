@@ -64,7 +64,7 @@ final class Gespraeche {
         seen(model)
     }
 
-    private func leave() { if current.isAnswering { running[current.id] = current } }
+    private func leave() { if current.isBusy { running[current.id] = current } }
 
     /// Bricht alles ab. Gespeicherte Gespräche bleiben. `keepsPlan` ist nur falsch, wenn danach andere Daten da sind.
     func forgetAll(keepsPlan: Bool) {
@@ -98,12 +98,12 @@ final class Gespraeche {
         startNew(current.stage.plan)
     }
 
-    /// Eine Antwort ist fertig oder abgebrochen.
-    func ended(_ talk: CoachGespraech, _ model: AppModel) {
-        running[talk.id] = nil
+    /// Eine Antwort ist fertig oder abgebrochen. `search`: Es war eine Suche im Netz, und so ging sie aus.
+    func ended(_ talk: CoachGespraech, _ model: AppModel, search: ResearchCard.State? = nil) {
+        if !talk.isBusy { running[talk.id] = nil }
         guard !(isVisible && talk === current), model.data.talks[talk.id] != nil else { return }
         model.update(\.talks, recompute: false) { $0.change(talk.id) { $0.isUnread = true } }
-        if !isVisible { model.finishedAnswer = FinishedAnswer(id: talk.id, hasFailed: talk.failure != nil) }
+        if !isVisible { model.finishedAnswer = FinishedAnswer(id: talk.id, hasFailed: search.map { if case .found = $0 { false } else { true } } ?? (talk.failure != nil), isSearch: search != nil) }
     }
 
     /// Das offene Gespräch ist zu sehen.
@@ -135,7 +135,7 @@ final class Gespraeche {
     /// Löscht abgelaufene vertrauliche Gespräche, auch das offene und auch in den eigenen Daten, während die Beispiele zu sehen sind.
     /// Eine laufende Antwort zählt als Nutzung.
     func prune(_ model: AppModel, at now: Date? = nil) {
-        model.pruneTalks(at: now ?? Self.now, answering: Set((Array(running.values) + [current]).filter(\.isAnswering).map(\.id)))
+        model.pruneTalks(at: now ?? Self.now, answering: Set((Array(running.values) + [current]).filter(\.isBusy).map(\.id)))
         if current.stage.hasExpired(in: model.data.talks) {
             current.forget(); current = CoachGespraech(current.stage.plan)
             current.begin(note: "Dein vertrauliches Gespräch ist abgelaufen und gelöscht.")
@@ -162,7 +162,9 @@ final class Gespraeche {
 /// Eine Antwort wurde fertig, während das Blatt zu war.
 struct FinishedAnswer: Equatable {
     let id: UUID, hasFailed: Bool
-    var text: String { hasFailed ? "Auf deine letzte Frage kam keine Antwort. Woran es liegt, steht im Gespräch mit dem Assistenten." : "Deine Antwort ist da. Du findest sie im Gespräch mit dem Assistenten." }
+    /// Eine Suche im Netz statt einer Antwort.
+    var isSearch = false
+    var text: String { isSearch ? hasFailed ? "Deine Suche im Netz hat nichts ergeben. Woran es liegt, steht im Gespräch mit dem Assistenten." : "Das Ergebnis deiner Suche im Netz ist da. Du findest es im Gespräch mit dem Assistenten." : hasFailed ? "Auf deine letzte Frage kam keine Antwort. Woran es liegt, steht im Gespräch mit dem Assistenten." : "Deine Antwort ist da. Du findest sie im Gespräch mit dem Assistenten." }
 }
 
 extension CoachGespraech.Message {
@@ -173,6 +175,7 @@ extension CoachGespraech.Message {
         note = item.note; calls = item.calls.compactMap(HelpLine.init); reason = item.reason; change = item.change
         reply = item.parts.map { ChatReply(parts: $0, state: item.isCut ? .stopped : .done) }
         isOwn = item.isOwn; isEmergency = item.isEmergency
+        research = item.research?.loaded
     }
 
     /// Was davon bleibt. Fragekarten und Fehlerkarten gehören nur zum Augenblick.
@@ -180,7 +183,7 @@ extension CoachGespraech.Message {
         var item = Conversation.Item(id: id, isQuestion: role == .user, text: text)
         item.staysHere = role == .user && question?.outgoing == nil; item.isForeign = question?.isForeign ?? false
         item.parts = reply?.parts; item.note = note; item.calls = calls.map(\.rawValue); item.reason = reason; item.change = change
-        item.isOwn = isOwn; item.isEmergency = isEmergency
+        item.isOwn = isOwn; item.isEmergency = isEmergency; item.research = research
         let hasFailed = if case .failed = reply?.state { true } else { false }
         item.isCut = role == .coach && (state != .done || hasFailed)
         return item

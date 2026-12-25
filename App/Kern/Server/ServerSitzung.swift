@@ -67,8 +67,8 @@ struct ZugangsTresor: TokenStore {
 final class ServerZugang {
     static let shared = ServerZugang()
     /// Ändert sich, was übertragen wird, bekommt der Schlüssel eine neue Nummer, und die App fragt erneut.
-    private static let consentKey = "ki.server.zustimmung.2"
-    private static let olderKeys = ["ki.server.zustimmung.1"]
+    private static let consentKey = "ki.server.zustimmung.3"
+    private static let olderKeys = ["ki.server.zustimmung.1", "ki.server.zustimmung.2"]
 
     /// `nil`, wenn die App ohne Server gebaut ist.
     @ObservationIgnored let session: ServerSession?

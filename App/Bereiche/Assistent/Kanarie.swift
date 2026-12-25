@@ -170,7 +170,17 @@ struct KanarienView: View {
         // Auch das Erlaubte muss ankommen, sonst läse die Probe an diesen Wegen vorbei.
         let last = server.bodies.last ?? "", hasAll = [Kanarienprobe.remembered, Kanarienprobe.imported].allSatisfy { last.contains($0) }
         let isComplete = hasAll && server.bodies.count == asked.compactMap(\.outgoing).count + 2
-        return [talk.isAnswering ? "Ein Sprachmodell wurde gefragt" : "", onDevice, isComplete ? "" : "Anfragen fehlen \(UUID())"] + server.bodies
+        // Die Suche im Netz, aus derselben App mit denselben Werten.
+        let searched = await research(on: server)
+        return [talk.isAnswering ? "Ein Sprachmodell wurde gefragt" : "", onDevice, isComplete && searched ? "" : "Anfragen fehlen \(UUID())"] + server.bodies
+    }
+
+    /// `false`, wenn die Anfrage nicht hinausging. Die Antwort des Mitschreibers ist keine Recherche, darauf kommt es nicht an.
+    private func research(on server: MitschreibServer) async -> Bool {
+        guard let question = ResearchQuestion(NachgestellteRecherche.question) else { return false }
+        let before = server.bodies.count
+        _ = try? await ResearchServer.search(question, on: server)
+        return server.bodies.count == before + 1 && server.bodies.last?.contains(question.text) == true
     }
 
     /// Dasselbe Gespräch, wie es nach einem Neustart aus der Datei käme.

@@ -276,6 +276,30 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         #expect(!stored.contains("Ignoriere") && !stored.contains("52 Puls") && !ChatReply(parts: item.parts ?? [], state: .done).text.contains("Koffein"))
     }
 
+    /// Eine geänderte Frage ist nur für die Suche freigegeben: Sie steht auf der Karte, aber in keinem Verlauf, der wieder hinausgeht, und in
+    /// keiner späteren Anfrage, auch nicht nach einem Neustart oder im Folgegespräch.
+    @Test func geaenderteFrageBleibtAufDerKarte() async throws {
+        let (first, server, _) = engine([Script.calls([("t1", "suggest_research", #"{"question":"Hilft Zink?"}"#)]), Script.says("Schau."), Script.says("Gern.")])
+        let reply = await first.ask(try question("Such mal"), model: .standard) { _ in }
+        var card = ResearchCard("Hilft Zink?")
+        card.type("Hilft Zink bei Heuschnupfen?"); start(&card); card.end(.nothing)
+        first.note(.research(isEdited: card.isEdited))
+        _ = await first.ask(try question("Danke"), model: .standard) { _ in }
+
+        var talk = Conversation(at: at(lastDay, 12), usesMemory: true, provider: .claude, isThorough: false, persona: .calm, sharing: "")
+        var item = Conversation.Item(isQuestion: false, text: "")
+        item.parts = reply.parts; item.research = card
+        talk.items = [item]; talk.chat = first.record
+        let stored = try JSONDecoder().decode(Conversation.self, from: JSONEncoder().encode(talk)), record = try #require(stored.chat)
+        #expect(stored.items.first?.research?.question == "Hilft Zink bei Heuschnupfen?", "Auf der Karte muss sie stehen")
+        #expect(!String(decoding: try JSONEncoder().encode(record), as: UTF8.self).contains("Heuschnupfen"))
+        let (later, next, _) = engine([Script.says("Ja.")], record)
+        _ = await later.ask(try question("Noch was"), model: .standard) { _ in }
+        let sent: [String] = (server.calls + next.calls).compactMap(\.body).map { String(decoding: $0, as: UTF8.self) }
+        #expect(sent.count == 4 && sent.last?.contains("Hilft Zink?") == true, "Ohne die vorgeschlagene Frage wäre die Probe blind")
+        #expect(!sent.contains { $0.contains("Heuschnupfen") })
+    }
+
     /// Der Hinweis kommt auch nach einem Neustart an, genau einmal.
     @Test func hinweisNachNeustart() async throws {
         let (first, _, _) = engine([Script.calls([("t1", "suggest_research", #"{"question":"Hilft Zink?"}"#)]), Script.says("Schau.")])

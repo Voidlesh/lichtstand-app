@@ -271,7 +271,7 @@ struct AssistentView: View {
                         let isLast = message.id == talk.messages.last?.id
                         VStack(alignment: .leading, spacing: Theme.Space.xl) {
                             // Von einer gescheiterten Antwort ohne Inhalt bliebe nur eine Lücke vor der Fehlerkarte.
-                            if !message.isBlank, !(isLast && message.isUnfinished && talk.failure != nil) { NachrichtZeile(message: message) { if let new = changed($0, heights[message.id]) { heights[message.id] = new } } }
+                            if !message.isBlank, !(isLast && message.isUnfinished && talk.failure != nil) { NachrichtZeile(talk: talk, message: message) { if let new = changed($0, heights[message.id]) { heights[message.id] = new } } }
                             if isLast, talk.failure == nil, !message.isEmergency, !message.suggestions.isEmpty {
                                 AssistentFragen(questions: message.suggestions) { talks.ask($0, model) }.padding(.horizontal, -Theme.Space.l)
                             }
@@ -573,6 +573,7 @@ private struct AssistentVorschlaege: View {
 
 private struct NachrichtZeile: View {
     @Environment(AppModel.self) private var model
+    let talk: CoachGespraech
     let message: CoachGespraech.Message
     /// Höhe der Frage oder des Notrufblocks.
     let measured: (CGFloat) -> Void
@@ -588,7 +589,7 @@ private struct NachrichtZeile: View {
             .accessibilityElement(children: .combine).accessibilityLabel("Du: \(message.text)")
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measured($0) }
         } else if message.reply != nil {
-            ClaudeAntwort(message: message, measured: measured)
+            ClaudeAntwort(talk: talk, message: message, measured: measured)
         } else {
             HStack(alignment: .top, spacing: Theme.Space.m) {
                 LightOrb(isMoving: message.state == .running).frame(width: 28, height: 28)
@@ -615,6 +616,7 @@ private struct NachrichtZeile: View {
 private struct ClaudeAntwort: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    let talk: CoachGespraech
     let message: CoachGespraech.Message
     let measured: (CGFloat) -> Void
 
@@ -638,6 +640,7 @@ private struct ClaudeAntwort: View {
                 }
                 case .change(let id): if let record = model.data.changes.first(where: { $0.id == id }) { change(record) }
                 case .chart(let request): GespraechsDiagramm(request: request)
+                case .research: if let card = message.research { RechercheKarte(talk: talk, id: message.id, card: card) }
                 }
             }
             if hasFooter(parts) { beside(first == nil && !hasHelp) { footer(parts) } }

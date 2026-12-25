@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       mac: { description: "Mac-Art. macos-15 ist der Ersatz, wenn für macos-26 keiner frei ist", type: choice, options: [macos-26, macos-15], default: macos-26 }
-      teile: { description: "Welche Teile, als JSON-Liste", default: '["Ablauf", "Bilder", "Schrift", "Unterseiten", "Uebungen", "Zyklus", "Labor", "Aktionen", "KIServer", "KIServerKlein", "EigeneKI", "EigeneKIKlein", "FremdeAenderung", "Gespraeche", "GespraecheBilder", "Wecker"]' }
+      teile: { description: "Welche Teile, als JSON-Liste", default: '["Ablauf", "Bilder", "Schrift", "Unterseiten", "Uebungen", "Zyklus", "Labor", "Aktionen", "KIServer", "KIServerKlein", "EigeneKI", "EigeneKIKlein", "FremdeAenderung", "Gespraeche", "GespraecheBilder", "Wecker", "Recherche"]' }
 concurrency: { group: "ci-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       # Nebeneinander, sonst dauert die Bedienung im Simulator eine halbe Stunde.
-      matrix: { teil: "${{ fromJSON(inputs.teile || '[\"Ablauf\", \"Bilder\", \"Schrift\", \"Unterseiten\", \"Uebungen\", \"Zyklus\", \"Labor\", \"Aktionen\", \"KIServer\", \"KIServerKlein\", \"EigeneKI\", \"EigeneKIKlein\", \"FremdeAenderung\", \"Gespraeche\", \"GespraecheBilder\", \"Wecker\"]') }}" }
+      matrix: { teil: "${{ fromJSON(inputs.teile || '[\"Ablauf\", \"Bilder\", \"Schrift\", \"Unterseiten\", \"Uebungen\", \"Zyklus\", \"Labor\", \"Aktionen\", \"KIServer\", \"KIServerKlein\", \"EigeneKI\", \"EigeneKIKlein\", \"FremdeAenderung\", \"Gespraeche\", \"GespraecheBilder\", \"Wecker\", \"Recherche\"]') }}" }
     env: { DEVELOPER_DIR: "${{ inputs.mac == 'macos-15' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode.app/Contents/Developer' }}" }
     steps:
       - uses: actions/checkout@v5
