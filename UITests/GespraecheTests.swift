@@ -131,7 +131,9 @@ final class GespraecheTests: XCTestCase {
         guard let field = input(user) else { return }
         user.type("Noch eine geheime Frage", into: field)
         user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt"); user.settle()
-        user.tap("Antworten, Standard"); user.app.buttons["Gründlich"].firstMatch.tap(); user.settle()
+        let choice = user.app.buttons["Antworten"].firstMatch      // genau, „antwortet“ steht auch in anderen Zeilen
+        if !choice.isHittable { _ = user.scroll(to: choice) }
+        choice.tap(); user.app.buttons["Gründlich"].firstMatch.tap(); user.settle()
         func check(_ reason: String) {
             user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
             XCTAssertTrue(user.element("Vertraulich ausschalten", in: .button).exists, "\(reason) macht aus dem vertraulichen Gespräch ein normales")

@@ -44,7 +44,12 @@ final class CoachGespraech {
     /// Eine Frage, die ohne Netz nicht hinausging und wieder im Eingabefeld steht.
     var returned: CoachQuestion?
     /// Ende der letzten Antwort aus einem zu langen Gespräch. Geht mit der nächsten Frage an Claude, steht aber nie in ihrem Text.
-    var carry: ChatCarry?
+    /// Aus einem vertraulichen Gespräch gibt es das nur, solange auch dieses vertraulich ist.
+    var carry: ChatCarry? {
+        get { carried.flatMap { $0.isAllowed(in: stage.plan) ? $0 : nil } }
+        set { carried = newValue }
+    }
+    private var carried: ChatCarry?
     /// Nach „Neues Gespräch“: was von der offenen Frage schon erledigt ist.
     private(set) var restartNote: String?
     var isAnswering: Bool { messages.last?.state == .running }
@@ -263,7 +268,7 @@ final class CoachGespraech {
         let line = connect(session, model), asked = messages.last?.id
         let reply = Message(role: .coach, text: "", state: .running, note: note, calls: HelpLine.offered(note: note, ownAnswer: nil))
         messages.append(reply)
-        listen(reply.id, question.following(carry), asked: asked, on: line, model)
+        listen(reply.id, question.following(carry, in: stage.plan), asked: asked, on: line, model)
     }
 
     private func connect(_ session: ServerSession, _ model: AppModel) -> ClaudeLeitung {
@@ -341,7 +346,7 @@ final class CoachGespraech {
     func rest(_ model: AppModel) -> ChatRestart {
         let isLast = messages.last?.role == .coach, isOutdated = record?.memories.isOutdated(by: usesMemory ? model.data.sharedMemories : []) ?? false
         return ChatRestart(question: messages.last { $0.role == .user }?.question?.text ?? "", reply: isLast ? messages.last?.reply : nil,
-                               earlier: (isLast ? messages.dropLast() : messages[...]).compactMap(\.reply), changes: model.data.changes, isTooLong: failure?.code == .conversationTooLong && !isOutdated, chat: record)
+                               earlier: (isLast ? messages.dropLast() : messages[...]).compactMap(\.reply), changes: model.data.changes, isTooLong: failure?.code == .conversationTooLong && !isOutdated, chat: record, plan: stage.plan)
     }
 
     /// Nach einer neuen Anmeldung geht es mit derselben Frage weiter.

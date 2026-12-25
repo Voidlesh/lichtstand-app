@@ -245,13 +245,13 @@ enum Script {
             let text = "Wie war mein Schlaf? Und trag 300 ml Wasser ein."
             let failed = await engine.ask(try question(text), model: .standard) { _ in }
             #expect(failed.state == .failed(ServerProblem(code), isTorn: false) && app.drinks.count == 1)
-            let restart = ChatRestart(question: text, reply: failed, earlier: [first], changes: app.changes, isTooLong: code == .conversationTooLong)
+            let restart = ChatRestart(question: text, reply: failed, earlier: [first], changes: app.changes, isTooLong: code == .conversationTooLong, plan: .normal)
             #expect(restart.draft.isEmpty && restart.note == "Schon erledigt: „300 ml Wasser eingetragen“. Frag nur noch nach dem, was fehlt.", "\(restart)")
             #expect((restart.carry?.text == "Gern.") == (code == .conversationTooLong))
             // Zurückgenommen ist die Frage wieder offen.
             guard case .done = await app.actions.undo(try #require(app.changes.first).id) else { Issue.record("nicht zurückgenommen"); return }
-            let undone = ChatRestart(question: text, reply: failed, earlier: [], changes: app.changes, isTooLong: false)
-            #expect(undone == ChatRestart(question: text, reply: nil, earlier: [], changes: [], isTooLong: false) && undone.draft == text && undone.note == nil)
+            let undone = ChatRestart(question: text, reply: failed, earlier: [], changes: app.changes, isTooLong: false, plan: .normal)
+            #expect(undone == ChatRestart(question: text, reply: nil, earlier: [], changes: [], isTooLong: false, plan: .normal) && undone.draft == text && undone.note == nil)
         }
     }
 
@@ -259,7 +259,7 @@ enum Script {
         let meal = #"{"items":[{"name":"Porridge","grams":250,"kcal":120,"protein":5,"carbs":18,"fat":3}],"slot":"breakfast"}"#
         let (engine, _, app) = engine([Script.calls([("t1", "log_meal", meal)]), .problem(ServerProblem(.conversationTooLong))])
         let failed = await engine.ask(try question("Ich hatte Porridge"), model: .standard) { _ in }
-        let restart = ChatRestart(question: "Ich hatte Porridge", reply: failed, earlier: [], changes: app.changes, isTooLong: true)
+        let restart = ChatRestart(question: "Ich hatte Porridge", reply: failed, earlier: [], changes: app.changes, isTooLong: true, plan: .normal)
         #expect(restart.draft.isEmpty && restart.carry == nil && restart.note?.hasPrefix("Wartet in den Einstellungen") == true, "\(restart)")
     }
 
@@ -267,13 +267,13 @@ enum Script {
     @Test func kurzfassungBleibtGetrennt() async throws {
         let (engine, server, _) = engine([Script.says("Bei **Schmerzen** hör auf. " + String(repeating: "Lauf locker. ", count: 40)), Script.says("Ja.")])
         let reply = await engine.ask(try question("Hallo"), model: .standard) { _ in }
-        let carry = try #require(ChatRestart(question: "Und morgen?", reply: nil, earlier: [reply], changes: [], isTooLong: true).carry)
+        let carry = try #require(ChatRestart(question: "Und morgen?", reply: nil, earlier: [reply], changes: [], isTooLong: true, plan: .normal).carry)
         #expect(carry.text.hasPrefix("Bei Schmerzen hör auf.") && carry.text.count <= 302 && carry.text.hasSuffix(" …"))
         let asked = CoachQuestion(typed: "Und morgen?")
         #expect(QuestionTopic.priority(asked.text, calendarOn: false) == nil)
-        _ = await engine.ask(try #require(asked.outgoing).following(carry), model: .standard) { _ in }
+        _ = await engine.ask(try #require(asked.outgoing).following(carry, in: .normal), model: .standard) { _ in }
         #expect(server.bodies.last?["messages"]?.items?.last?["content"]?.items?.last?["text"]?.text == "Zuletzt hast du geschrieben: „\(carry.text)“\nUnd morgen?")
-        #expect(asked.outgoing?.following(nil) == asked.outgoing)
+        #expect(asked.outgoing?.following(nil, in: .normal) == asked.outgoing)
     }
 
     /// Nach dem Ende hält nichts mehr den Wirt fest, sonst bliebe der ganze Verlauf bis zum Ende der App im Speicher.

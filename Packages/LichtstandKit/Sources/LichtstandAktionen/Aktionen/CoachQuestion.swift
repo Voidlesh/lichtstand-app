@@ -17,15 +17,24 @@ public struct ChatCarry: Sendable, Equatable {
     public let text: String
     /// Stammt aus einem Gespräch mit fremdem Text. Der Schutz geht dann mit.
     let isForeign: Bool, memories: [Memory]
-    init?(_ reply: ChatReply?, from chat: ChatRecord? = nil) {
+    /// Stammt aus einem vertraulichen Gespräch und darf nur in ein vertrauliches.
+    let isConfidential: Bool
+    init?(_ reply: ChatReply?, from chat: ChatRecord? = nil, plan: ConversationStage.Plan) {
+        isConfidential = plan.lifetime != nil
         isForeign = chat?.asksFirst ?? false; memories = chat?.memories ?? []
         guard let reply, reply.state == .done, !reply.text.isEmpty else { return nil }
         let plain = reply.text.replacingOccurrences(of: "**", with: "")
         text = plain.count > 300 ? plain.prefix(300).trimmingCharacters(in: .whitespacesAndNewlines) + " …" : plain
     }
+    /// Ob ein Gespräch mit diesen Einstellungen es mitnehmen darf. Ein normales bliebe dauerhaft und stünde im Export.
+    public func isAllowed(in plan: ConversationStage.Plan) -> Bool { !isConfidential || plan.lifetime != nil }
 }
 extension OutgoingText {
-    public func following(_ carry: ChatCarry?) -> OutgoingText { carry.map { OutgoingText("Zuletzt hast du geschrieben: „\($0.text)“\n\(text)", isForeign: isForeign || $0.isForeign, memories: $0.memories) } ?? self }
+    /// `plan`: die Einstellungen des Gesprächs, in dem die Frage gestellt wird.
+    public func following(_ carry: ChatCarry?, in plan: ConversationStage.Plan) -> OutgoingText {
+        guard let carry, carry.isAllowed(in: plan) else { return self }
+        return OutgoingText("Zuletzt hast du geschrieben: „\(carry.text)“\n\(text)", isForeign: isForeign || carry.isForeign, memories: carry.memories)
+    }
 }
 
 /// Eine Frage an den Assistenten. Sie weiß, ob sie das iPhone verlassen darf.
