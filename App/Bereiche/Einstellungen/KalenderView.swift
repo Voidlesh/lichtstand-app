@@ -152,7 +152,7 @@ struct KalenderView: View {
                 Hinweiszeile(text: "Die Trainings im Kalender stammen aus einem Plan, der in Lichtstand nicht läuft. Sie bleiben stehen, bis wieder ein Plan läuft. Dann ersetzt Lichtstand sie.")
             } else if model.activePlan == nil { Text.ganz("Du hast gerade keinen laufenden Plan. Sobald einer läuft, stehen seine Einheiten im Kalender.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
         case .left:
-            Text.ganz("Der Kalender „Lichtstand“ steht noch da, wird aber nicht mehr aktualisiert.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+            Text.ganz("Lichtstand aktualisiert den Kalender nicht mehr. Er steht aber noch da.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             Button("Kalender „Lichtstand“ löschen") { asksToDelete = true }.formularZeile()
                 .confirmationDialog("Kalender „Lichtstand“ löschen?", isPresented: $asksToDelete, titleVisibility: .visible) {
                     Button("Löschen", role: .destructive) { zugang.turnOff(deletes: true) }
@@ -167,7 +167,7 @@ struct KalenderView: View {
     }
 
     private static func count(_ contents: CalendarContents) -> String {
-        contents.planned == 0 ? "Im Kalender „Lichtstand“ steht noch kein Training." : contents.planned == 1 ? "1\u{A0}Training steht im Kalender." : "\(contents.planned)\u{A0}Trainings stehen im Kalender."
+        contents.planned == 0 ? "Noch steht kein Training im Kalender." : contents.planned == 1 ? "1\u{A0}Training steht im Kalender." : "\(contents.planned)\u{A0}Trainings stehen im Kalender."
     }
 
     private func begin() {
@@ -211,8 +211,8 @@ struct KalenderZustimmung: View {
     @Environment(\.dismiss) private var dismiss
 
     private static let stays = [
-        "Orte, Notizen, Links und Teilnehmer, die im Termin in eigenen Feldern stehen", "Kalender, die du nicht auswählst",
-        "Titel, in denen Lichtstand Wörter zu Zyklus, Blutwerten, Blutdruck, Blutzucker oder Wecker erkennt",
+        "Orte, Notizen, Links und Gäste, die im Termin in eigenen Feldern stehen", "Kalender, die du nicht auswählst",
+        "Titel, in denen Lichtstand Wörter zu Zyklus, Wecker, Blutdruck, Blutzucker oder Blutwerten erkennt",
     ]
 
     var body: some View {

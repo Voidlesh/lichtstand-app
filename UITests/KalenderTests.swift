@@ -10,7 +10,10 @@ final class KalenderTests: XCTestCase {
     override func setUp() { continueAfterFailure = true }
 
     private func open(_ screen: String, _ sample: String, server: String = "text", more: [String] = []) -> Bediener {
-        Bediener(screen, options: Self.own + ["-server-nachgestellt", server, "-kalender", sample] + more)
+        let user = Bediener(screen, options: Self.own + ["-server-nachgestellt", server, "-kalender", sample] + more)
+        // Der erste Start auf einem frisch angelegten iPhone lud schon über eine Minute. Das zählt nicht zur Wartezeit der Prüfungen.
+        XCTAssertTrue(user.app.otherElements["Lichtstand lädt"].waitForNonExistence(timeout: 120), "Die App lädt noch")
+        return user
     }
     private func show(_ name: String, _ user: Bediener, pages: Int = 1, file: StaticString = #filePath, line: UInt = #line) {
         user.settle()
@@ -76,12 +79,12 @@ final class KalenderTests: XCTestCase {
         user.expect(Self.entering); XCTAssertFalse(listing(user).contains("neu-")); show("aus", user, pages: 2); up(user)
         user.toggle(Self.entering, turnsOn: true)
         waitForListing(user, "Nach dem Einschalten") { $0.contains("neu-1:") && !$0.contains("neu-2:") }
-        user.expect("steht noch kein Training"); show("an-ohne-plan", user)
+        user.expect("Noch steht kein Training"); show("an-ohne-plan", user)
         user.toggle(Self.entering); user.expect("steht gerade nichts"); user.tap("Kalender behalten")
-        user.expect("wird aber nicht mehr aktualisiert"); XCTAssertTrue(listing(user).contains("neu-1:")); show("behalten", user)
+        user.expect("aktualisiert den Kalender nicht mehr"); XCTAssertTrue(listing(user).contains("neu-1:")); show("behalten", user)
         user.toggle(Self.entering, turnsOn: true)
         waitForListing(user, "Wieder eingeschaltet") { $0.contains("neu-1:") && !$0.contains("neu-2:") }
-        user.toggle(Self.entering); user.tap("Kalender behalten"); user.expect("wird aber nicht mehr aktualisiert"); user.settle()
+        user.toggle(Self.entering); user.tap("Kalender behalten"); user.expect("aktualisiert den Kalender nicht mehr"); user.settle()
         user.app.buttons["Kalender „Lichtstand“ löschen"].firstMatch.tap(); user.expect("steht gerade nichts"); user.settle()
         user.app.buttons["Löschen"].firstMatch.tap()
         waitForListing(user, "Nach dem Löschen") { !$0.contains("neu-") && $0.contains("arbeit:") }
@@ -136,7 +139,9 @@ final class KalenderTests: XCTestCase {
         // Der Verlauf wird kurz nach der Antwort gesichert.
         Thread.sleep(forTimeInterval: 2)
 
+        // Nach einem Neustart steht ein neues Gespräch da, das alte liegt unter „Gespräche“.
         user = open("assistent", "gespeichert", server: "termine")
+        user.tap("Gespräche"); user.expect("Wann passt morgen ein Lauf?"); user.settle(); user.tap("Wann passt morgen ein Lauf?")
         user.expect("wenig Platz", timeout: 20); user.settle(); user.photograph("kalender-nach-neustart", in: self)
         ask("Und übermorgen?", user); user.expect("Gern geschehen", timeout: 20)
         XCTAssertFalse(sent(user).contains("Teamrunde"), "Der Termin stand noch im gespeicherten Verlauf")
@@ -159,7 +164,7 @@ final class KalenderTests: XCTestCase {
 
     private static let states: [(sample: String, text: String)] = [
         ("abgelehnt", "keinen vollen Zugriff"), ("entzogen", "Was schon im Kalender steht, bleibt"), ("ungefragt", "iOS hat dich noch nicht gefragt"), ("leer", "gibt es keinen Kalender"), ("ohneWahl", "Wähle mindestens einen"),
-        ("verschwunden", "Einen ausgewählten Kalender gibt es"), ("teils", "Einen ausgewählten Kalender gibt es"), ("liegengeblieben", "wird aber nicht mehr aktualisiert"), ("fort", "gibt es auf diesem iPhone nicht mehr"),
+        ("verschwunden", "Einen ausgewählten Kalender gibt es"), ("teils", "Einen ausgewählten Kalender gibt es"), ("liegengeblieben", "aktualisiert den Kalender nicht mehr"), ("fort", "gibt es auf diesem iPhone nicht mehr"),
     ]
 
     func testZustaende() {
@@ -188,7 +193,7 @@ final class KalenderTests: XCTestCase {
         let user = open("kalender", "ungefragt", more: ["-frisch"])
         user.expect("iOS hat dich noch nicht gefragt"); XCTAssertFalse(user.element("weil iOS es nicht erlaubt").exists, "Die App behauptet ein Nein")
         user.tap("Zugriff erlauben")
-        XCTAssertTrue(user.element("iOS hat dich noch nicht gefragt").waitForNonExistence(timeout: 8)); user.expect("steht noch kein Training")
+        XCTAssertTrue(user.element("iOS hat dich noch nicht gefragt").waitForNonExistence(timeout: 8)); user.expect("Noch steht kein Training")
     }
 
     /// Ist der eigene Kalender weg, legt erst ein zweites Ja einen neuen an. Auch über Aus- und Einschalten.
@@ -231,7 +236,7 @@ final class KalenderTests: XCTestCase {
 
     func testGrosseSchrift() {
         for sample in ["gewaehlt", "eingetragen", "entzogen"] { show("gross-\(sample)", open("kalender", sample, more: ["-frisch"] + Self.largest), pages: 7) }
-        show("gross-zustimmung", open("kalenderZustimmung", "bereit", more: ["-frisch"] + Self.largest), pages: 8)
+        show("gross-zustimmung", open("kalenderZustimmung", "bereit", more: ["-frisch"] + Self.largest), pages: 20)
     }
 }
 
