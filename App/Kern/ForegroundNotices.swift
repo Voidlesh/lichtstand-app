@@ -18,9 +18,9 @@ final class ForegroundNotices: NSObject, UNUserNotificationCenterDelegate, Senda
         return isRest && isVisible ? [] : [.banner, .sound]
     }
 
-    /// Ein Tipp auf „Eine Änderung wartet auf dich“ führt gleich dorthin.
-    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        guard response.notification.request.identifier == Reminders.ownAI else { return }
-        await MainActor.run { Mitteilungsziel.shared.opensChanges = true }
+    /// Ein Tipp auf „Eine Änderung wartet auf dich“ führt gleich dorthin. Nicht als `async`: Dann käme die Rückmeldung an iOS neben dem Hauptthread an, und die App stürzt ab.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
+        if response.notification.request.identifier == Reminders.ownAI { Task { @MainActor in Mitteilungsziel.shared.opensChanges = true } }
+        done()
     }
 }
