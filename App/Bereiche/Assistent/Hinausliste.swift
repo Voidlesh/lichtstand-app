@@ -8,8 +8,8 @@ struct Hinausliste: View {
     @ScaledMetric(relativeTo: .footnote) private var symbolWidth = 18.0
 
     /// Gilt auf jedem Weg.
-    static let never = ["Name und Geburtsdatum", "Laborwerte und Zyklus", "Blutzucker und Blutdruck", "deine gestellten Weckzeiten"]
-    static let ownEntries = "eigene Journal-Einträge, die du nicht einzeln freigibst"
+    static let never = ["Name und Geburtsdatum", "Laborwerte und Zyklus", "Blutzucker und Blutdruck", "Deine gestellten Weckzeiten"]
+    static let ownEntries = "Eigene Journal-Einträge, die du nicht einzeln freigibst"
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {

@@ -23,7 +23,8 @@ final class Abgleich {
         #endif
         let engine = SyncEngine(session: session, state: state, host: SyncHost(
             isBlocked: { Abgleich.shared.isBlocked }, values: { try await Abgleich.shared.values() }, save: { Abgleich.save($0) },
-            readRemovals: { try Abgleich.readRemovals() }, saveRemovals: { try Abgleich.saveRemovals($0) }, accountDeleted: { Task { await ServerZugang.shared.accountIsGone() } }))
+            readRemovals: { try Abgleich.readRemovals() }, saveRemovals: { try Abgleich.saveRemovals($0) }, accountDeleted: { Task { await ServerZugang.shared.accountIsGone() } },
+            signInLost: { Task { await ServerZugang.shared.refreshAccess() } }))
         self.engine = engine
         pairing = PairingFlow(engine: engine, page: Self.page)
     }
@@ -101,8 +102,9 @@ final class Abgleich {
         if engine.isStopping { return "Kopie wird gelöscht" }
         if engine.leftover != nil { return "Hinweis zu deiner früheren Kopie" }
         if isBlocked { return "Pausiert, Demo-Modus ist an" }
-        if engine.state.hasConsent, ServerZugang.shared.access == .expired { return "Anmeldung abgelaufen" }
+        if ServerZugang.shared.access == .expired { return "Anmeldung abgelaufen" }
         if engine.isUnchecked { return engine.connectionProblem == nil ? "Wird geprüft" : "Noch nicht geprüft" }
+        if engine.isWithdrawing { return "Verbindung wird geprüft" }
         // Noch nie geladen: Dann steht hier nur, was das iPhone selbst weiß.
         guard let known = engine.state.connections else {
             guard engine.state.hasConsent else { return "Nicht verbunden" }

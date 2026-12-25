@@ -220,9 +220,9 @@ import Testing
     /// Namen, die keine Wortliste kennt: Ein eigener Eintrag geht nur freigegeben an ein Sprachmodell.
     @Test func nichtFreigegebeneEinblickeBleibenHier() {
         var world = world
-        let names = ["Regelbeschwerden", "Insulin", "Lesen"]
+        let names = ["Zwirbelkur", "Kurbad", "Lesen"]
         for name in names { world.own.tags.append(JournalTag(id: "custom-" + UUID().uuidString, name: name, symbol: "book", isCustom: true, isShared: name == "Lesen")) }
-        #expect(!PrivateWords.hide(entryNamed: "Regelbeschwerden") && !PrivateWords.hide(entryNamed: "Insulin"))
+        #expect(!PrivateWords.hide(entryNamed: "Zwirbelkur") && !PrivateWords.hide(entryNamed: "Kurbad"))
         world.output.insights += world.own.tags.suffix(names.count).map(insight)
         let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
         #expect(coach.insights.map(\.tagName).filter(names.contains) == ["Lesen"])
@@ -445,6 +445,13 @@ import Testing
         for name in ["Sauna", "Regelmäßig gegessen", "Tagebuch", "Arbeit", "Schlafzyklus App", "Vitamin D", "Eisen", "Menschen getroffen"] { #expect(!PrivateWords.hide(entryNamed: name), "\(name)") }
         for name in ["Mens", "Pille", "Blutung", "Blutungen", "Tage", "Regel", "Meine Tage", "Meine Regel stark", "Lauf mit Mens-Schmerzen"] { #expect(PrivateWords.hide(text: name), "\(name)") }
         for name in ["5 Tage Split", "Regel Nummer 1", "Drei-Tage-Plan", "Menschenkette", "Pillen sortieren"] { #expect(!PrivateWords.hide(text: name), "\(name)") }
+        // Eine Liste für Namen und Gedächtnis: Was dort hierbleibt, bleibt es auch als Name von Eintrag, Mahlzeit, Training oder Plan.
+        for name in ["Antibabypille", "Minipille", "Regelbeschwerden", "Regelkrämpfe", "Nüchternzucker 95", "Langzeitzucker", "RR 140/90", "140 zu 90", "Insulin", "Mein Zucker", "Wecker 6:10", "Arztbefund", "Glucose 95 mg/dl"] {
+            #expect(PrivateWords.hide(entryNamed: name) && PrivateWords.hide(text: name) && PrivateWords.hide(memory: name), "\(name)")
+        }
+        for name in ["Periodisierung", "Regeneration", "Regelmäßig laufen", "Zuckerfreier Joghurt", "Apfel mit Zimtzucker", "Blutorangensaft", "Blutsauerstoff", "Laugenweckle", "Pupillen", "5/3/1 Kniebeuge", "Kamillentee", "Schlafpille"] {
+            #expect(!PrivateWords.hide(entryNamed: name) && !PrivateWords.hide(text: name) && !PrivateWords.hide(memory: name), "\(name)")
+        }
         // Die Einheit verrät es auch hinter einem harmlosen Namen.
         func tag(_ unit: String) -> JournalTag { JournalTag(id: "custom-x", name: "Oberer Wert", symbol: "book", input: .amount(unit: unit, step: 1), isCustom: true, isShared: true) }
         for unit in ["mmHg", "mg/dl", "mg / dL", "mmol/l"] { #expect(PrivateWords.hide(tag(unit)), "\(unit)") }

@@ -69,7 +69,7 @@ private struct EigeneKIInhalt: View {
         ScrollView {
             VStack(spacing: Theme.Space.xl) {
                 LightOrb(isMoving: true).frame(width: 84, height: 84).padding(.top, Theme.Space.s).accessibilityHidden(true)
-                PageTitle("Verbinde Claude oder ChatGPT mit deinen Werten", alignment: .center)
+                PageTitle("Verbinde deine KI mit deinen Werten", alignment: .center)
                 if let left = engine.leftover {
                     VStack(alignment: .leading, spacing: Theme.Space.m) { rest(left) }.glassCard()
                 } else if engine.hasConfirmedStop {
@@ -77,6 +77,7 @@ private struct EigeneKIInhalt: View {
                 }
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
                     point("bubble.left.and.text.bubble.right.fill", "Frag deine eigene KI nach Schlaf, Erholung, Training und mehr.")
+                    point("person.crop.circle.badge.checkmark", "Geht mit Claude, auch kostenlos. Bei ChatGPT nur mit Business, Enterprise oder Edu.")
                     point("eye.fill", "Sie sieht nur die Bereiche, die du einschaltest. Am Anfang ist alles aus.")
                     point("xmark.circle.fill", "Du trennst sie hier jederzeit. Die Kopie deiner Werte löschst du mit einem eigenen Knopf.")
                 }
@@ -108,7 +109,7 @@ private struct EigeneKIInhalt: View {
         Form {
             if let left = engine.leftover { Section { rest(left) }.listRowBackground(Theme.card) }
             if engine.isStopping { stopping } else {
-                if isDemo { demo } else if state.hasConsent { if isExpired { expired } else { transfer } } else { found }
+                if isDemo { demo } else if isExpired { expired } else if state.hasConsent { transfer } else { found }
                 // Ohne Anmeldung lässt sich nichts laden, umschalten oder auf dem Server löschen.
                 if !engine.isUnchecked, !isExpired || state.connections?.isEmpty == false { connections }
                 if state.hasConsent, !isDemo, !isExpired { sharing }
@@ -189,12 +190,15 @@ private struct EigeneKIInhalt: View {
     @ViewBuilder private var connections: some View {
         let repeated = twice
         Section {
+            if engine.isWithdrawing, !isExpired {
+                Hinweiszeile(text: "Du hast eine KI abgelehnt, bevor klar war, ob sie schon verbunden ist. Lichtstand trennt sie, sobald der Server antwortet.")
+            }
             if let list = state.connections {
                 ForEach(list) { connection in
                     let isLeaving = engine.leaving.contains(connection.id)
-                    let row = VerbindungZeile(connection: connection, isLeaving: isLeaving, isWaiting: engine.problem?.code == .offline, showsStart: connection.who.title == repeated)
-                    // Ohne Ziel, solange getrennt wird. Ein gesperrter Link wäre zu blass.
-                    if isLeaving { row } else { NavigationLink { VerbindungView(engine: engine, id: connection.id, isDemo: isDemo) } label: { row } }
+                    let row = VerbindungZeile(connection: connection, isLeaving: isLeaving, isWaiting: engine.problem?.code == .offline, isExpired: isExpired, showsStart: connection.who.title == repeated)
+                    // Ohne Ziel, solange getrennt wird oder ohne Anmeldung nichts mehr geht. Ein gesperrter Link wäre zu blass.
+                    if isLeaving || isExpired { row } else { NavigationLink { VerbindungView(engine: engine, id: connection.id, isDemo: isDemo) } label: { row } }
                 }
                 if list.isEmpty { Text.ganz("Noch keine KI verbunden").foregroundStyle(Theme.textSoft) }
             } else if isDemo {
@@ -208,6 +212,9 @@ private struct EigeneKIInhalt: View {
                     Button("Erneut laden") { Task { await engine.loadConnections() } }.formularZeile()
                 }
                 if flow.canConnect, state.hasConsent { Button { showsConnect = true } label: { Text.ganz("KI verbinden") }.disabled(state.shared.isEmpty).formularZeile() }
+                if flow.canConnect, state.hasConsent, state.shared.isEmpty {
+                    Text.ganz("Schalte zuerst unter „Freigaben“ einen Bereich ein.").font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                }
             }
         } header: { Text.ganz("Verbunden") } footer: {
             if let repeated { Text.ganz("\(repeated) ist mehrfach verbunden. Jede Verbindung gilt weiter, bis du sie trennst.") }
@@ -226,8 +233,9 @@ private struct EigeneKIInhalt: View {
             NavigationLink { FreigabenView(engine: engine) } label: {
                 FarbLabel("Freigaben", "eye.fill", Theme.accent, detail: "\(state.shared.count) von \(ShareArea.allCases.count) Bereichen")
             }
-        } footer: {
-            if let area = ShareArea.allCases.first(where: { state[$0]?.phase == .ended }) { Text.ganz("Die Freigabe für „\(area.title)“ ist beendet. Schalte sie bitte neu ein, wenn deine KI sie weiter sehen soll.") }
+            ForEach(ShareArea.allCases.filter { state[$0]?.phase == .ended }, id: \.self) { area in
+                Hinweiszeile(text: "Der Server hat die Freigabe für „\(area.title)“ beendet. Deine KI sieht den Bereich nicht mehr. Schalte ihn neu ein, wenn sie ihn weiter lesen soll.")
+            }
         }
         .listRowBackground(Theme.card)
     }
@@ -254,6 +262,8 @@ struct VerbindungZeile: View {
     let connection: AIConnection, isLeaving: Bool
     /// Ohne Netz: Das Trennen ist verlangt, aber noch nicht angekommen.
     var isWaiting = false
+    /// Ohne Anmeldung kommt kein Trennen mehr an.
+    var isExpired = false
     /// Unterscheidet mehrere Verbindungen desselben Dienstes.
     var showsStart = false
 
@@ -261,6 +271,7 @@ struct VerbindungZeile: View {
         FarbLabel(connection.who.title, connection.who.symbol, isLeaving ? Theme.attention : Theme.sleep, detail: detail, detailColor: isLeaving ? Theme.attention : Theme.textSoft)
     }
     private var detail: String {
+        if isExpired { return "\(isLeaving ? "Nicht getrennt" : "Von hier nicht mehr zu trennen"). Entferne Lichtstand in dieser KI." }
         if isLeaving { return isWaiting ? "Wird getrennt, sobald Internet da ist. Bis dahin kann sie noch lesen." : "Wird getrennt" }
         let start = showsStart ? "Verbunden seit \(day(connection.created))\n" : ""
         if connection.areas.isEmpty { return start + "Darf nichts mehr lesen" }

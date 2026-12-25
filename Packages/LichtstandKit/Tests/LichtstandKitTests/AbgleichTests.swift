@@ -13,6 +13,8 @@ private final class CopyServer: ServerTransport, TokenStore, @unchecked Sendable
     var connections: [[String: JSONValue]] = [], revoked: [String] = []
     /// Nächste Antworten dieser Art statt der normalen: Status und Code, 0 heißt ohne Netz.
     var refusals: [Kind: [(Int, String)]] = [:]
+    /// So oft wirkt eine Anfrage dieser Art, und nur ihre Antwort geht verloren.
+    var lostReplies: [Kind: Int] = [:]
     var pairing: JSONValue = ["state": "open"], number = 42
     /// Was in einem früheren Konto liegt. Mit einem neuen Code kommt niemand mehr heran.
     var left: [(areas: [String: JSONValue], connections: [[String: JSONValue]])] = [], isRefreshRefused = false, isLocked = false
@@ -41,7 +43,12 @@ private final class CopyServer: ServerTransport, TokenStore, @unchecked Sendable
             if refusal.0 == 0 { throw ServerProblem(.offline) }
             return Self.reply(refusal.0, ["type": "error", "code": .string(refusal.1)])
         }
-        let (status, body) = lock.withLock { answer(call) }
+        let (status, body, isLost) = lock.withLock { () -> (Int, JSONValue?, Bool) in
+            let (status, body) = answer(call), left = lostReplies[call.kind] ?? 0
+            if left > 0 { lostReplies[call.kind] = left - 1 }
+            return (status, body, left > 0)
+        }
+        if isLost { throw ServerProblem(.interrupted) }
         return Self.reply(status, body)
     }
     private static func reply(_ status: Int, _ body: JSONValue?) -> ServerResponse { ServerResponse(status: status, body: pieces(body?.encoded() ?? Data())) }
@@ -77,10 +84,14 @@ private final class CopyServer: ServerTransport, TokenStore, @unchecked Sendable
             pairing = pairing.with("state", "confirmed"); return (200, ["authorization_id": "auth-1"])
         case .authorization: return (200, ["client": ["name": "x"]])
         case .consentToClient: return (200, ["redirect_url": "https://claude.ai/api/mcp/auth_callback?code=c"])
+        // Wie der echte Server: Erlauben geht nur einmal. Dieselbe KI behält ihre Kennung und bekommt einen neuen Beginn.
         case .approvePairing:
+            guard pairing["state"]?.text == "confirmed" else { return refuse(409, "not_ready") }
             pairing = pairing.with("state", "approved")
-            connections.append(connection(1, call.content?["areas"])); return (204, nil)
-        case .denyPairing: pairing = ["state": "denied", "reason": "denied"]; return (204, nil)
+            var new = connection(1, call.content?["areas"]); new["created_at"] = "2026-06-17T17:05:00.123456+00:00"
+            connections.removeAll { $0["id"] == new["id"] }; connections.append(new); return (204, nil)
+        // Steht die Verbindung schon, ändert Ablehnen nichts mehr.
+        case .denyPairing: if pairing["state"]?.text != "approved" { pairing = ["state": "denied", "reason": "denied"] }; return (204, nil)
         case .signUp:
             left.append((areas, connections)); areas = [:]; connections = []; numbers = [:]
             return (200, ["access_token": "neu", "refresh_token": "neu", "expires_in": 3600])
@@ -191,6 +202,11 @@ private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
         phone.canRead = false; phone.world = World(own: UserCollections(), records: [:]); phone.clock.now += 9 * 3600
         await phone.engine.run()
         #expect(phone.server.areas["sleep"] == good && phone.server.count(.putArea) == 1)
+        await phone.engine.uploadNow()
+        #expect(phone.engine.problem?.code == .notLoaded, "„Jetzt übertragen“ darf nicht wie ein Erfolg aussehen")
+        phone.canRead = true; phone.world = .shared
+        await phone.engine.run()
+        #expect(phone.engine.problem == nil && phone.server.count(.putArea) == 2)
     }
 
     @Test func dreiVersucheMitWachsendemAbstand() async throws {
@@ -362,6 +378,10 @@ private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
         await phone.share([.sleep])
         phone.failsToSaveOrder = true
         await #expect(throws: ServerProblem(.notSaved)) { try await phone.engine.stopEverything(deletesAccount: true) }
+        // Die Seite sagt „Es ist nichts gelöscht“. Dabei bleibt es, auch wenn der Speicher wieder geht.
+        phone.failsToSaveOrder = false; await phone.engine.run()
+        #expect(!phone.engine.isStopping && phone.server.areas.count == 1 && phone.accountDeletions == 0 && phone.server.count(.deleteCopy) == 0 && phone.engine.state.shared == [.sleep])
+        phone.failsToSaveOrder = true
         phone.offline(.deleteArea)
         phone.engine.stopSharing(.sleep); await phone.engine.run()
         #expect(phone.savedState?.shared == [.sleep])
@@ -412,6 +432,46 @@ private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
         await phone.engine.run()
         #expect(phone.engine.state.shared == [.sleep] && phone.engine.leftover == nil && phone.engine.problem?.code == .notSaved)
         #expect(await phone.session.access() == .unreadable)
+    }
+
+    /// Dasselbe ohne Verbindung: Die alte Kopie liest niemand mehr. Sie geht von selbst weg, auch wenn es erst später klappt.
+    @Test func kopieOhneVerbindungGehtVonSelbstWeg() async throws {
+        let phone = Phone(SyncState())
+        phone.server.areas = ["sleep": [:]]; phone.offline(.deleteCopy)
+        await phone.engine.run()
+        #expect(!phone.engine.hasSomething && phone.server.areas.count == 1 && phone.engine.problem?.code == .offline)
+        try phone.restart(); await phone.engine.run()
+        #expect(phone.server.areas.isEmpty && phone.engine.problem == nil && !phone.engine.hasConfirmedStop)
+        let before = phone.server.calls.count
+        await phone.engine.run(); try phone.restart(); await phone.engine.run()
+        #expect(phone.server.calls.count == before, "Einmal reicht")
+        // Besteht noch eine Verbindung, entscheidet der Nutzer. Trennt er die letzte, geht die Kopie mit.
+        let other = Phone(SyncState())
+        other.server.areas = ["sleep": [:]]; other.server.connections = [connection(1)]
+        await other.engine.run()
+        #expect(other.server.areas.count == 1 && other.server.count(.deleteCopy) == 0)
+        other.engine.disconnect(try #require(other.engine.state.connections?.first)); await other.engine.run()
+        #expect(other.server.areas.isEmpty && other.server.connections.isEmpty)
+    }
+
+    /// Neu geladen, und die Anmeldung ist schon abgelaufen: Prüfen geht nicht mehr. Das sagt die App einmal, statt „nicht verbunden“.
+    @Test func abgelaufeneAnmeldungOhneStand() async throws {
+        let phone = Phone(SyncState())
+        phone.server.expire(); try phone.restart()
+        await phone.engine.run()
+        let left = try #require(phone.engine.leftover)
+        #expect(left.isUnsure && !left.wasPromised && phone.server.calls.isEmpty)
+        let text = SyncText.leftover(left, calendar: berlin)
+        #expect(text.contains("kann Lichtstand nicht mehr prüfen") && text.contains("18.07.2026") && text.contains("Entferne Lichtstand"))
+        try phone.restart(); #expect(phone.engine.leftover == left)
+        phone.engine.dismissLeftover(); try phone.restart(); await phone.engine.run()
+        #expect(phone.engine.leftover == nil, "Gelesen ist gelesen")
+        // Geprüft war noch nichts, und dann ist die Anmeldung ganz weg.
+        let other = Phone(SyncState())
+        other.offline(.connections); await other.engine.run()
+        #expect(other.engine.isUnchecked)
+        try other.server.delete(); await other.engine.run()
+        #expect(other.engine.leftover?.isUnsure == true)
     }
 
     // MARK: Hintergrund
@@ -536,6 +596,110 @@ private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
         }
     }
 
+    // MARK: Erlauben ohne Antwort
+
+    /// Der Server führt das Erlauben aus, nur seine Antwort geht verloren. Bis zur nächsten sagt die App nicht „nichts freigegeben“.
+    private func unclear(_ phone: Phone) async -> PairingFlow {
+        let flow = await asking(phone)
+        phone.server.lostReplies[.approvePairing] = 1
+        await flow.approve(number: 42, areas: [.sleep])
+        #expect(flow.phase == .asking(AIService(claimed)) && flow.isUnclear && flow.problem?.code == .interrupted && phone.server.connections.count == 1)
+        return flow
+    }
+
+    @Test func erlaubenOhneAntwortKlaertSich() async throws {
+        // Beim nächsten Nachsehen.
+        var phone = Phone(), flow = await unclear(phone)
+        await flow.poll()
+        #expect(flow.phase == .connected(AIService(claimed)) && phone.engine.state.connections?.count == 1)
+        // Oder ein zweites Erlauben, das der Server ablehnt, weil es schon geklappt hat. Es schickt dieselbe Auswahl.
+        phone = Phone(); flow = await unclear(phone)
+        await flow.approve(number: 42, areas: [.sleep, .load])
+        #expect(flow.phase == .connected(AIService(claimed)) && phone.server.count(.approvePairing) == 2)
+        #expect(phone.server.calls.last { $0.kind == .approvePairing }?.content?["areas"] == ["sleep"])
+        // Auch dann fehlt vielleicht das Netz: Es bleibt offen.
+        phone = Phone(); flow = await unclear(phone)
+        phone.offline(.pairing, 1)
+        await flow.approve(number: 42, areas: [.sleep])
+        #expect(flow.phase == .asking(AIService(claimed)) && flow.isUnclear)
+        await flow.poll()
+        #expect(flow.phase == .connected(AIService(claimed)))
+        // Kam das Erlauben gar nicht an, ist nach dem Ablaufen wirklich nichts verbunden.
+        phone = Phone(); flow = await asking(phone)
+        phone.offline(.approvePairing, 1)
+        await flow.approve(number: 42, areas: [.sleep])
+        phone.server.refusals[.approvePairing] = [(410, "request_expired")]
+        await flow.approve(number: 42, areas: [.sleep])
+        #expect(flow.phase == .ended(.server(.requestExpired)) && phone.server.connections.isEmpty)
+        // Sagt der Server gleich nein, ist nichts unklar.
+        phone = Phone(); flow = await asking(phone)
+        phone.server.refusals[.approvePairing] = [(503, "mcp_off")]
+        await flow.approve(number: 42, areas: [.sleep])
+        #expect(!flow.isUnclear && flow.problem?.code == .mcpOff)
+    }
+
+    /// Ablehnen ändert am Server nichts mehr, wenn die Verbindung steht. Also trennt die App sie, auch eine neu verbundene mit alter Kennung.
+    @Test func ablehnenNachErlaubenOhneAntwortTrennt() async throws {
+        for (stranger, before) in [(false, [connection(2)]), (true, [connection(1, ["load"]), connection(2)])] {
+            let phone = Phone()
+            phone.server.connections = before
+            let flow = await asking(phone)
+            phone.server.lostReplies[.approvePairing] = 1
+            await flow.approve(number: 42, areas: [.sleep])
+            await flow.refuse(isStranger: stranger)
+            #expect(flow.phase == .ended(.withdrawn) && flow.isCertain(.withdrawn) && flow.text(of: .withdrawn) == "Abgelehnt. Es besteht keine neue Verbindung.")
+            #expect(phone.server.connections.map { $0["id"]?.text } == [id(2)] && phone.engine.state.connections?.map(\.id) == [id(2)] && phone.savedOrder?.isEmpty == true)
+        }
+    }
+
+    /// Ohne Netz bleibt der Auftrag, auch über einen Neustart. Bis dahin heißt es „weiß noch nicht“, und einen neuen Code gibt es erst danach.
+    @Test func ablehnenOhneNetzTrenntSpaeter() async throws {
+        let phone = Phone()
+        phone.server.connections = [connection(2)]
+        let flow = await unclearWithOther(phone)
+        phone.offline(.denyPairing)
+        await flow.refuse()
+        #expect(flow.phase == .ended(.withdrawn) && !flow.isCertain(.withdrawn) && flow.text(of: .withdrawn).contains("weiß noch nicht") && !flow.text(of: .withdrawn).contains("nichts freigegeben"))
+        #expect(phone.engine.isWithdrawing && phone.server.connections.count == 2)
+        phone.offline(.denyPairing)
+        await flow.requestCode()
+        #expect(flow.phase == .failed(ServerProblem(.offline)) && phone.server.count(.newPairing) == 1)
+        phone.offline(.connections); try phone.restart()
+        await phone.engine.run()
+        #expect(phone.engine.isWithdrawing && phone.server.connections.count == 2)
+        // Die Liste zeigt die neue Verbindung sofort als eine, die getrennt wird.
+        await phone.engine.loadConnections()
+        #expect(phone.engine.leaving == [id(1)])
+        await phone.engine.run()
+        #expect(!phone.engine.isWithdrawing && phone.engine.hasWithdrawn && phone.server.connections.map { $0["id"]?.text } == [id(2)])
+        // Danach trifft der alte Auftrag keine neue Verbindung.
+        let next = PairingFlow(engine: phone.engine, page: "seite.invalid")
+        await next.requestCode(); phone.server.pairing = claimed; await next.poll()
+        await next.approve(number: 42, areas: [.sleep]); await phone.engine.run()
+        #expect(next.phase == .connected(AIService(claimed)) && phone.server.connections.count == 2)
+    }
+    private func unclearWithOther(_ phone: Phone) async -> PairingFlow {
+        let flow = await asking(phone)
+        phone.server.lostReplies[.approvePairing] = 1
+        await flow.approve(number: 42, areas: [.sleep])
+        #expect(flow.isUnclear && phone.server.connections.count == 2)
+        return flow
+    }
+
+    /// „Übertragung beenden“ und eine verlorene Anmeldung schließen den offenen Auftrag mit ab.
+    @Test func offenesAblehnenGehtNieVerloren() async throws {
+        let phone = Phone(), flow = await unclear(phone)
+        phone.offline(.denyPairing)
+        await flow.refuse()
+        try await phone.engine.stopEverything(); await phone.engine.run()
+        #expect(phone.server.connections.isEmpty && !phone.engine.isWithdrawing && phone.engine.hasConfirmedStop)
+        let other = Phone(), second = await unclear(other)
+        other.offline(.denyPairing)
+        await second.refuse()
+        try other.server.delete(); await other.engine.run()
+        #expect(other.engine.leftover?.wasPromised == true && !second.isCertain(.withdrawn))
+    }
+
     @Test func ablehnungenGebenNichtsFrei() async throws {
         var phone = Phone(), flow = await asking(phone)
         await flow.approve(number: 43, areas: [.sleep])
@@ -588,7 +752,7 @@ private final class Clock: @unchecked Sendable { var now = at(lastDay, 19) }
         #expect(text(0).text == "heute, 19:00" && text(20).text == "gestern, 23:00" && !text(23.9).isOld)
         #expect(text(24).text == "vor 1\u{A0}Tag" && text(50) == .init(text: "vor 2\u{A0}Tagen", hint: "Öffne Lichtstand öfter, damit deine KI neue Werte bekommt.", isOld: true))
         #expect(SyncText.freshness(nil, now: now).text == "Noch nichts übertragen")
-        let texts = ShareArea.allCases.flatMap { [$0.title, $0.content, $0.caution ?? ""] } + [SyncText.schedule, SyncText.neverShared, SyncText.expiry] + ServerProblem.Code.allCases.map { ServerProblem($0).copyText() }
+        let texts = ShareArea.allCases.flatMap { [$0.title, $0.content, $0.caution ?? ""] } + [SyncText.schedule, SyncText.neverShared, SyncText.expiry, PairingFlow.Ending.withdrawn.text] + ServerProblem.Code.allCases.map { ServerProblem($0).copyText() }
         for word in ["live", "Echtzeit", "Ende zu Ende", "Abo", "Pro "] { for text in texts { #expect(!text.contains(word), "\(text)") } }
         for code in ServerProblem.Code.allCases { #expect(ServerProblem(code).copyText(calendar: berlin).hasSuffix("."), "\(code)") }
     }

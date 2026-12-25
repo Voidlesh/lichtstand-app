@@ -328,12 +328,12 @@ private struct DatenAbschnitt: View {
     private func erase(onlyHere: Bool = false) async {
         guard !isErasing else { return }
         isErasing = true; defer { isErasing = false }
-        let app = model, server = ServerZugang.shared, hadCopy = hasCopy
+        let app = model, server = ServerZugang.shared, hadCopy = hasCopy, hadAccess = server.access == .ready || server.access == .expired
         var rest: String?
         if onlyHere {
             // Vor allem anderen: Bricht iOS die App hier ab, ist der Auftrag schon gesichert.
             do { try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) } catch { message = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; return }
-            rest = hadCopy ? "Die Kopie und deinen Zugang auf dem Server löscht Lichtstand, sobald er erreichbar ist. \(SyncText.expiry)" : "Deinen Zugang auf dem Server löscht Lichtstand, sobald er erreichbar ist."
+            rest = hadCopy ? "Die Kopie und dein Zugang auf dem Server werden gelöscht, sobald er erreichbar ist. \(SyncText.expiry)" : "Dein Zugang auf dem Server wird gelöscht, sobald er erreichbar ist."
         } else {
             do { if try await !server.deleteAccount() { rest = ServerZugang.accountRemains } } catch { asksForPhoneOnly = true; return }
             if let left = Abgleich.shared.engine?.leftover { rest = SyncText.leftover(left) }
@@ -344,6 +344,12 @@ private struct DatenAbschnitt: View {
         KraftMitteilung.cancel(); KraftAnzeige.end(except: nil)
         server.setConsent(false)
         await app.eraseAll()
-        if let rest { app.notice = "Deine Daten auf diesem iPhone sind gelöscht. \(rest)" }
+        // Ging es hier schief, steht das schon da.
+        guard app.notice == nil else { return }
+        if let rest {
+            app.noticeTitle = "Nur hier gelöscht"; app.notice = "Deine Daten auf diesem iPhone sind gelöscht. \(rest)"
+        } else if hadCopy || hadAccess {
+            app.noticeTitle = "Alles gelöscht"; app.notice = "Deine Daten auf diesem iPhone und \(hadCopy ? "die Kopie" : "dein Zugang") auf dem Server sind gelöscht."
+        }
     }
 }

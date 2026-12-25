@@ -14,14 +14,16 @@ public struct SyncHost: Sendable {
     var saveRemovals: @MainActor @Sendable (Removals) throws -> Void
     /// Das Konto ist nach „Nur hier löschen“ jetzt auch auf dem Server weg.
     var accountDeleted: @MainActor @Sendable () -> Void
+    /// Der Server nimmt die Anmeldung nicht mehr an. Das zeigt sich oft im Hintergrund, während eine ganz andere Seite offen ist.
+    var signInLost: @MainActor @Sendable () -> Void
     var now: @Sendable () -> Date, sleep: @Sendable (Duration) async throws -> Void
 
     public init(isBlocked: @escaping @MainActor @Sendable () -> Bool, values: @escaping @MainActor @Sendable () async throws -> ReadContext?, save: @escaping @MainActor @Sendable (SyncState) -> Void,
                 readRemovals: @escaping @MainActor @Sendable () throws -> Removals?, saveRemovals: @escaping @MainActor @Sendable (Removals) throws -> Void,
-                accountDeleted: @escaping @MainActor @Sendable () -> Void = {},
+                accountDeleted: @escaping @MainActor @Sendable () -> Void = {}, signInLost: @escaping @MainActor @Sendable () -> Void = {},
                 now: @escaping @Sendable () -> Date = { Date() }, sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.isBlocked = isBlocked; self.values = values; self.save = save; self.readRemovals = readRemovals; self.saveRemovals = saveRemovals
-        self.accountDeleted = accountDeleted; self.now = now; self.sleep = sleep
+        self.accountDeleted = accountDeleted; self.signInLost = signInLost; self.now = now; self.sleep = sleep
     }
 }
 
@@ -40,6 +42,8 @@ public final class SyncEngine {
     public private(set) var connectionProblem: ServerProblem?
     /// Der Server hat bestätigt, dass Kopie und Verbindungen weg sind. Gilt, bis neu eingerichtet wird.
     public private(set) var hasConfirmedStop = false
+    /// Der Server hat nach dem letzten Ablehnen mit offenem Ausgang bestätigt, dass daraus keine Verbindung besteht.
+    public private(set) var hasWithdrawn = false
 
     @ObservationIgnored let session: ServerSession
     @ObservationIgnored private let host: SyncHost
@@ -75,7 +79,10 @@ public final class SyncEngine {
     public var isStopping: Bool { removals.order.map { $0.hasEverything || $0.hasAccount } ?? false }
     public var deleting: [ShareArea] { ShareArea.allCases.filter { removals.order?.areas.contains($0) == true } }
     /// Verbindungen, die gerade getrennt werden.
-    public var leaving: Set<String> { removals.order?.connections ?? [] }
+    public var leaving: Set<String> { (removals.order?.connections ?? []).union(unwanted.map(\.id)) }
+    /// Abgelehnt, aber noch offen, ob daraus schon eine Verbindung wurde.
+    public var isWithdrawing: Bool { removals.order?.known != nil }
+    private var unwanted: [AIConnection] { removals.order?.known.map { known in (state.connections ?? []).filter { known[$0.id] != $0.created } } ?? [] }
     /// Was dort liegt und sich von hier nicht mehr löschen lässt.
     public var leftover: Removals.Leftover? { removals.leftover }
     public func dismissLeftover() { note { $0.dismissLeftover() } }
@@ -85,6 +92,8 @@ public final class SyncEngine {
     /// Dort besteht etwas, oder es könnte dort etwas bestehen.
     public var hasSomething: Bool { state.hasConsent || state.hasCopy || isStopping || isUnchecked }
     private var hasDeletions: Bool { removals.order != nil }
+    /// Von früher liegt dort vielleicht eine Kopie, die niemand liest und zu der es hier keine Freigabe gibt. Sie geht von selbst weg.
+    private var mayHoldOrphan: Bool { state.mayHoldOldCopy && !state.hasConsent && state.connections?.isEmpty == true && !isStopping }
 
     private func readRemovals() throws {
         guard !hasReadRemovals else { return }
@@ -128,18 +137,24 @@ public final class SyncEngine {
         // Mit abgelaufener Anmeldung lässt sich der Rest nicht mehr löschen.
         let isLost = found?.isExpired == true && isStopping
         let losesOrder = removals.order.map { $0.signIn != found?.id || isLost } ?? false, losesState = state.signIn.map { $0 != found?.id || isLost } ?? false
-        if losesOrder || losesState { leaveBehind() }
+        if losesOrder || losesState { leaveBehind(found) }
         // Die Anmeldung gab es schon, der Stand fehlt: Was dort besteht, sagt nur der Server.
         if state.signIn == nil, let found, !found.isExpired { change { $0 = SyncState(signIn: found.id, mayHoldOldCopy: true) } }
+        // Ist sie dazu abgelaufen, sagt es niemand mehr.
+        if state.signIn == nil, let found, found.isExpired {
+            note { $0.giveUp(until: host.now().addingTimeInterval(SyncText.keepingTime), isUnsure: $0.order == nil) }
+            change { $0 = SyncState(signIn: found.id, connections: []) }
+        }
     }
 
     /// Kopie und Verbindungen bestehen weiter, sind von hier aber nicht mehr zu erreichen. Das sagt die App, bis der Nutzer es gelesen hat.
-    private func leaveBehind() {
-        let isThere = state.hasCopy || removals.order?.hasCopy == true
+    /// `found`: was jetzt im Schlüsselbund liegt. Ist es abgelaufen, gilt der Hinweis dafür schon als gegeben.
+    private func leaveBehind(_ found: ServerSession.SignIn?) {
+        let isKnown = state.hasCopy || removals.order?.hasCopy == true, isThere = isKnown || (state.mayHoldOldCopy && !state.hasConsent)
         let until = ([state.lastSent, removals.order?.lastSent].compactMap { $0 }.max() ?? host.now()).addingTimeInterval(SyncText.keepingTime)
-        note { $0.giveUp(until: isThere && until > host.now() ? until : nil) }
+        note { $0.giveUp(until: isThere && until > host.now() ? until : nil, isUnsure: !isKnown) }
         restart()
-        change { $0 = SyncState() }
+        change { $0 = found.map { $0.isExpired ? SyncState(signIn: $0.id, connections: []) : SyncState() } ?? SyncState() }
     }
 
     private func restart() {
@@ -221,11 +236,13 @@ public final class SyncEngine {
         try await attach()
         guard let id = state.signIn else { return }
         let mayHoldCopy = state.hasCopy || state.hasConsent || (state.mayHoldOldCopy && state.connections == nil)
+        let before = removals, wasUnsaved = isUnsaved
         ask {
             if deletesAccount { $0.hasAccount = true }
             if !deletesAccount || mayHoldCopy { $0.hasEverything = true }
         }
-        guard !isUnsaved else { throw ServerProblem(.notSaved) }
+        // Die Seite sagt dann, es sei nichts gelöscht. Also darf es auch nicht später geschehen.
+        guard !isUnsaved else { removals = before; isUnsaved = wasUnsaved; throw ServerProblem(.notSaved) }
         hasAgreed = false
         change { $0 = SyncState(signIn: id, connections: $0.connections, mayHoldOldCopy: true) }
         upload?.cancel(); pause?.cancel()
@@ -246,7 +263,7 @@ public final class SyncEngine {
                 var seen: Int
                 repeat {
                     seen = listsWanted
-                    do { try await attach(); try await fetchConnections(); connectionProblem = nil } catch { if let problem = error as? ServerProblem { connectionProblem = problem } }
+                    do { try await attach(); try await fetchConnections(); connectionProblem = nil } catch { if let problem = error as? ServerProblem { connectionProblem = problem; if problem.code == .unauthorized { host.signInLost() } } }
                 } while seen != listsWanted
                 listing = nil
             }
@@ -283,6 +300,20 @@ public final class SyncEngine {
     public func disconnect(_ connection: AIConnection) {
         ask { $0.connections.insert(connection.id) }
         start()
+    }
+
+    /// Frisch vom Server, direkt vor dem Erlauben: Kennung und Beginn jeder Verbindung.
+    func knownConnections() async throws -> [String: Date] {
+        try await fetchConnections()
+        guard let list = state.connections else { throw ServerProblem(.unavailable) }
+        return Dictionary(list.map { ($0.id, $0.created) }, uniquingKeysWith: { $1 })
+    }
+
+    /// Abgelehnt, nachdem ein Erlauben ohne Antwort geblieben war: trennt, was seit `known` dazugekommen ist, notfalls nach einem Neustart.
+    func withdraw(known: [String: Date]) async {
+        hasWithdrawn = false
+        ask { $0.known = $0.known ?? known }
+        await run()
     }
 
     // MARK: Ablauf
@@ -332,7 +363,7 @@ public final class SyncEngine {
             try await attach()
         } catch { problem = error as? ServerProblem ?? ServerProblem(.notSaved); return }
         let mayCopy = !host.isBlocked()
-        guard state.signIn != nil, hasDeletions || (mayCopy && (isUnchecked || !state.shared.isEmpty)) else { problem = nil; return }
+        guard state.signIn != nil, hasDeletions || (mayCopy && (isUnchecked || mayHoldOrphan || !state.shared.isEmpty)) else { problem = nil; return }
         var started = round
         isWorking = true; defer { isWorking = false }
         do {
@@ -342,6 +373,11 @@ public final class SyncEngine {
             var left: ServerProblem?
             if !host.isBlocked() {
                 if isUnchecked { await loadConnections(); left = connectionProblem }
+                if mayHoldOrphan, started == round {
+                    try await trying { try await session.perform(.deleteCopy) }
+                    guard started == round else { return }
+                    change { $0.mayHoldOldCopy = false }
+                }
                 if !state.shared.isEmpty { left = try await transfer() }
             }
             guard started == round else { return }
@@ -351,7 +387,7 @@ public final class SyncEngine {
             guard started == round, found.code != .noConsent else { return }
             settle(found)
             // Ist die Anmeldung weg, wird aus dem Auftrag ein Hinweis.
-            if found.code == .unauthorized { try? await attach() }
+            if found.code == .unauthorized { try? await attach(); host.signInLost() }
         } catch {}      // abgebrochen
     }
 
@@ -393,8 +429,10 @@ public final class SyncEngine {
             cuts += 1
             note { $0.confirmEverything(clients: clients) }
             change { $0 = SyncState(signIn: id, connections: []) }
-            hasConfirmedStop = true
+            hasConfirmedStop = true; hasWithdrawn = true
         }
+        try await findUnwanted()
+        guard started == round else { return }
         while let area = deleting.first {
             try await trying { do { try await session.perform(.deleteArea(area)) } catch let problem as ServerProblem where problem.code == .notFound {} }
             guard started == round else { return }
@@ -407,7 +445,7 @@ public final class SyncEngine {
                 for i in (state.connections ?? []).indices { state.connections?[i].areas.removeAll { $0 == area } }
             }
         }
-        while let id = leaving.min() {
+        while let id = removals.order?.connections.min() {
             if let call = ServerCall.deleteConnection(id) {
                 try await trying { do { try await session.perform(call) } catch let problem as ServerProblem where problem.code == .notFound {} }
             }
@@ -418,6 +456,7 @@ public final class SyncEngine {
             note { $0.confirm(connection: id, client: isUsed ? nil : client) }
             change { $0.connections?.removeAll { $0.id == id } }
         }
+        if isWithdrawing { note { $0.confirmWithdrawal() }; hasWithdrawn = true }
         // Getrennt ist die KI schon. Der Widerruf räumt nur auf und hält deshalb nichts auf.
         for client in (removals.order?.clients ?? []).sorted() {
             guard let call = ServerCall.revokeClient(client) else { note { $0.confirm(clients: [client]) }; continue }
@@ -425,6 +464,17 @@ public final class SyncEngine {
             guard started == round else { return }
             if status < 500, status != 401, status != 429 { note { $0.confirm(clients: [client]) } }
         }
+    }
+
+    /// Erst ablehnen, dann nachsehen: Danach kann aus dem Vorgang keine Verbindung mehr werden.
+    private func findUnwanted() async throws {
+        guard isWithdrawing else { return }
+        let started = round
+        try await trying { try await session.perform(.denyPairing) }
+        try await trying { try await fetchConnections() }
+        guard started == round else { return }
+        let found = Set(unwanted.map(\.id))
+        if !found.isEmpty { ask { $0.connections.formUnion(found) } }
     }
 
     // MARK: Übertragen
@@ -447,7 +497,9 @@ public final class SyncEngine {
             // Nur wer noch keine Nummer hat, bekommt eine. Eine neue Nummer für eine alte Freigabe hieße, ein Ende zu übergehen.
             change { state in for area in areas where state[area]?.phase == .on && state[area]?.sharing == nil { state[area]?.sharing = account.sharing[area.rawValue] } }
         }
-        guard var values = try await host.values(), started == round, state.shared == areas else { return nil }
+        // Beispieldaten inzwischen: Dann ist nichts zu übertragen. Sonst ließen sich die Werte nicht lesen, und das darf nicht wie ein Erfolg aussehen.
+        guard var values = try await host.values() else { return host.isBlocked() ? nil : ServerProblem(.notLoaded) }
+        guard started == round, state.shared == areas else { return nil }
         values.shared = Set(areas)
         basis = areas
         let context = values

@@ -12,6 +12,8 @@ struct VerbindungView: View {
     @State private var isSaving = false
     @State private var message: String?
 
+    /// Ohne Anmeldung kommt hier nichts mehr an, auch wenn sie erst abläuft, während die Seite offen ist.
+    private var isExpired: Bool { ServerZugang.shared.access == .expired }
     private var connection: AIConnection? { engine.state.connections?.first { $0.id == id } }
 
     var body: some View {
@@ -50,11 +52,11 @@ struct VerbindungView: View {
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 }
-                .disabled(isSaving || isDemo || (!shared.contains(area) && !connection.areas.contains(area)))
+                .disabled(isSaving || isDemo || isExpired || (!shared.contains(area) && !connection.areas.contains(area)))
             }
             if areas.isEmpty { Text.ganz("Es ist kein Bereich freigegeben.").foregroundStyle(Theme.textSoft) }
             if isSaving { Wartezeile(text: "Wird geändert") } else if let message { Hinweiszeile(text: message) }
-        } header: { Text.ganz("Darf lesen") } footer: { Text.ganz(isDemo ? "Ändern kannst du das erst ohne Demo-Modus. Trennen geht auch jetzt." : "Gilt ab der nächsten Frage. Weitere Bereiche schaltest du zuerst unter „Freigaben“ ein.") }
+        } header: { Text.ganz("Darf lesen") } footer: { Text.ganz(isDemo ? "Ändern kannst du das erst ohne Demo-Modus. Trennen geht auch jetzt." : engine.state.hasConsent ? "Gilt ab der nächsten Frage. Weitere Bereiche schaltest du zuerst unter „Freigaben“ ein." : "Gilt ab der nächsten Frage. Weitere Bereiche wählst du, wenn du neu einrichtest.") }
         .listRowBackground(Theme.card)
     }
 
@@ -72,10 +74,11 @@ struct VerbindungView: View {
     private func leave(_ connection: AIConnection) -> some View {
         Section {
             Button(role: .destructive) { asksToLeave = true } label: { FarbLabel("Trennen", "xmark", Theme.alert) }
+                .disabled(isExpired)
                 .confirmationDialog("\(connection.who.title) trennen?", isPresented: $asksToLeave, titleVisibility: .visible) { Button("Verbindung trennen", role: .destructive) { engine.disconnect(connection) } } message: {
                     Text.ganz("Diese KI bekommt dann keine Werte mehr. Was sie schon gelesen hat, kann Lichtstand nicht zurückholen.")
                 }
-        } footer: { Text.ganz("Danach kannst du sie auch in deiner KI entfernen.") }
+        } footer: { Text.ganz(isExpired ? "Deine Anmeldung ist abgelaufen, trennen geht von hier nicht mehr. Entferne Lichtstand in dieser KI." : "Danach kannst du sie auch in deiner KI entfernen.") }
         .listRowBackground(Theme.card)
     }
 }

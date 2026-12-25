@@ -56,9 +56,10 @@ final class EigeneKITests: XCTestCase {
 
     func testEinrichtenUndVerbinden() {
         let user = open("ki")
-        user.expect("Verbinde Claude oder ChatGPT mit deinen Werten"); show("eigene-ki-anfang", user)
+        user.expect("Verbinde deine KI mit deinen Werten"); show("eigene-ki-anfang", user)
         user.tap("Einrichten"); user.expect("Welche KI möchtest du verbinden?"); user.expect("Was darf deine KI sehen?"); user.settle()
-        user.tap("ChatGPT"); user.expect("hängt von deinem Tarif ab"); user.settle(); user.photograph("eigene-ki-auswahl-chatgpt", in: self); user.tap("Claude")
+        user.tap("ChatGPT"); user.expect("nur mit ChatGPT Business, Enterprise oder Edu"); user.settle(); user.photograph("eigene-ki-auswahl-chatgpt", in: self)
+        user.tap("Andere"); user.expect("Deine KI muss MCP können"); user.settle(); user.photograph("eigene-ki-auswahl-andere", in: self); user.tap("Claude")
         XCTAssertFalse(isOn("Schlafwert, Dauer", user), "Ein Bereich ist vorausgewählt")
         show("eigene-ki-freigaben", user, pages: 5)
         user.app.buttons["Schließen"].firstMatch.tap(); user.settle()
@@ -84,7 +85,7 @@ final class EigeneKITests: XCTestCase {
 
     func testNichtJetzt() {
         let user = open("ki")
-        choose(user); user.tap("Nicht jetzt"); user.expect("Verbinde Claude oder ChatGPT")
+        choose(user); user.tap("Nicht jetzt"); user.expect("Verbinde deine KI")
         XCTAssertEqual(requests(user), 0, "Ohne Zustimmung ging etwas hinaus")
     }
 
@@ -135,9 +136,9 @@ final class EigeneKITests: XCTestCase {
         var user = verbinden("kiWartet", bis: "Starte die Verbindung erst jetzt")
         user.expect("Gib den Code nur auf seite.invalid ein und nenne ihn niemandem")
         user.tap("Code kopieren"); user.expect("Kopiert")
-        for service in ["Claude", "ChatGPT", "Andere"] {
+        for (service, note) in [("Claude", "nur einen eigenen Connector"), ("ChatGPT", "nur mit ChatGPT Business"), ("Andere", "Deine KI muss MCP können")] {
             user.app.swipeDown(velocity: .fast); user.settle()
-            user.tap(service); user.settle(); show("eigene-ki-anleitung-\(service.lowercased())", user, pages: 2)
+            user.tap(service); user.expect(note); user.settle(); show("eigene-ki-anleitung-\(service.lowercased())", user, pages: 2)
         }
         user = open("kiLeer", more: Self.largest)
         user.expect("Jetzt übertragen", timeout: 30); show("riesig-eigene-ki-uebersicht", user, pages: 5)
@@ -164,6 +165,34 @@ final class EigeneKITests: XCTestCase {
         let user = verbinden("kiErlaubenOffline", bis: "Claude möchte zugreifen")
         type("42", user); user.tap("Erlauben"); user.expect("Es wurde noch nichts freigegeben", timeout: 20); show("eigene-ki-erlauben-offline", user, pages: 3)
         user.tap("Erlauben"); user.expect("Claude ist verbunden", timeout: 20)
+        // Hier hat es geklappt, nur die Antwort fehlte: Beim nächsten Nachsehen steht es fest.
+        let second = verbinden("kiErlaubenVerlorenKurz", bis: "Claude möchte zugreifen")
+        type("42", second); second.tap("Erlauben"); second.expect("Claude ist verbunden", timeout: 20)
+    }
+
+    /// Das Erlauben kam an, dann ist das Netz weg. Die App sagt nicht „nichts freigegeben“ und trennt nach dem Ablehnen, sobald es geht.
+    func testErlaubenVerloren() {
+        let user = verbinden("kiErlaubenVerloren", bis: "Claude möchte zugreifen")
+        type("42", user); user.tap("Erlauben"); let lost = Date()
+        user.expect("weiß noch nicht, ob dein Erlauben angekommen ist", timeout: 20); user.settle(); user.photograph("eigene-ki-erlauben-unklar", in: self)
+        XCTAssertFalse(user.element("nichts freigegeben").exists, "Die App behauptet etwas, das sie nicht weiß")
+        user.tap("Ablehnen"); user.expect("Noch nicht sicher"); user.settle(); user.photograph("eigene-ki-ablehnen-unklar", in: self)
+        XCTAssertFalse(user.element("nichts freigegeben").exists, "Die App behauptet etwas, das sie nicht weiß")
+        user.tap("Fertig"); user.expect("bevor klar war, ob sie schon verbunden ist"); user.settle(); user.photograph("eigene-ki-uebersicht-unklar", in: self)
+        Thread.sleep(forTimeInterval: max(0, 46 - Date().timeIntervalSince(lost)))
+        // Einen neuen Code gibt es erst, wenn das Ablehnen erledigt ist.
+        user.tap("KI verbinden"); user.expect("Wartet auf deine KI", timeout: 30)
+        user.app.buttons["Schließen"].firstMatch.tap(); user.settle()
+        user.expect("Noch keine KI verbunden", timeout: 20); XCTAssertFalse(user.element("bevor klar war").exists)
+    }
+
+    /// ChatGPT und ein Programm auf dem Computer nach dem Verbinden.
+    func testAndereDienste() {
+        var user = verbinden("kiChatGPT", bis: "ChatGPT möchte zugreifen")
+        type("42", user); user.tap("Erlauben"); user.expect("ChatGPT ist verbunden", timeout: 20); user.expect("tippe „@“ ein"); show("eigene-ki-verbunden-chatgpt", user, pages: 2)
+        user = verbinden("kiComputer", bis: "Ein Programm auf einem Computer möchte zugreifen")
+        type("42", user); user.tap("Erlauben"); user.expect("Programm auf einem Computer ist verbunden", timeout: 20); show("eigene-ki-verbunden-programm", user)
+        user.tap("Fertig"); user.tap("Programm auf einem Computer"); user.expect("Verbunden seit"); show("eigene-ki-verbindung-programm", user, pages: 2)
     }
 
     // MARK: Früheres
@@ -172,7 +201,7 @@ final class EigeneKITests: XCTestCase {
     func testFrueheresFinden() {
         var user = open("kiFund")
         user.expect("Von früher ist noch eine KI verbunden", timeout: 30); show("eigene-ki-gefunden", user, pages: 2)
-        user.tap("ChatGPT"); user.expect("Hier nicht freigegeben"); show("eigene-ki-gefunden-rechte", user, pages: 2)
+        user.tap("ChatGPT"); user.expect("Hier nicht freigegeben"); user.expect("wenn du neu einrichtest"); show("eigene-ki-gefunden-rechte", user, pages: 2)
         XCTAssertTrue(isOn("Training und Pläne", user), "Ein altes Recht fehlt")
         user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
         user.tap("Übertragung beenden und Kopie löschen"); user.app.buttons["Beenden und löschen"].firstMatch.tap()
@@ -199,7 +228,7 @@ final class EigeneKITests: XCTestCase {
         user.expect("Zuletzt übertragen"); gone("ChatGPT", user)
         // Claude war schon verbunden: Danach bietet die Seite an, die älteren zu trennen.
         user.tap("KI verbinden"); user.expect("Claude möchte zugreifen", timeout: 40); type("42", user); user.tap("Erlauben")
-        user.expect("Claude ist verbunden", timeout: 20); user.expect("trennen"); show("eigene-ki-aeltere", user, pages: 2)
+        user.expect("Claude ist verbunden", timeout: 20); user.expect("Es gibt noch 2 ältere Verbindungen mit Claude"); show("eigene-ki-aeltere", user, pages: 2)
         user.tap("Ältere Verbindungen trennen"); gone("Ältere Verbindungen trennen", user)
     }
 
@@ -230,7 +259,7 @@ final class EigeneKITests: XCTestCase {
         user = open("kiAblehnung")
         user.expect("Nicht übertragen: Training und Pläne", timeout: 30); show("eigene-ki-abgelehnter-bereich", user)
         user = open("kiOhneBereich")
-        user.expect("Es ist kein Bereich freigegeben", timeout: 20); show("eigene-ki-kein-bereich", user, pages: 2)
+        user.expect("Es ist kein Bereich freigegeben", timeout: 20); user.expect("Schalte zuerst unter „Freigaben“ einen Bereich ein"); show("eigene-ki-kein-bereich", user, pages: 2)
         user = open("kiLaedt")
         user.expect("Verbindungen werden geladen", timeout: 20); user.photograph("eigene-ki-laedt", in: self)
 
@@ -245,10 +274,13 @@ final class EigeneKITests: XCTestCase {
         user = open("kiAbgelaufen")
         user.expect("Deine Anmeldung ist abgelaufen", timeout: 30); user.expect("Neu einrichten"); user.expect("Eine verbundene KI kann die Werte dort weiter lesen"); XCTAssertFalse(user.element("Übertragung beenden").exists || user.app.staticTexts["Verbunden"].exists || user.app.buttons["Freigaben"].exists || user.element("von 9 Bereichen").exists, "Ohne Anmeldung steht ein Knopf oder Abschnitt ohne Wirkung da"); show("eigene-ki-abgelaufen", user)
         user.tap("Neu einrichten"); user.expect("Was darf deine KI sehen?")
-        user.toggle("Schlafwert, Dauer"); user.settle(); user.tap("Weiter"); user.tap("Zustimmen"); user.expect("Anmeldung abgelaufen"); user.expect("Trennen und Löschen gehen von hier nicht mehr"); user.settle(); user.photograph("eigene-ki-neuer-code", in: self)
-        user = open("kiAbgelaufen", screen: "einstellungen"); user.expect("Deine eigene KI"); show("eigene-ki-einstellungen-abgelaufen", user)
+        user.toggle("Schlafwert, Dauer"); user.settle(); user.tap("Weiter"); user.tap("Zustimmen"); user.expect("Anmeldung abgelaufen"); user.expect("Dein alter Code gilt nicht mehr"); user.expect("Trennen und Löschen gehen von hier nicht mehr"); user.settle(); user.photograph("eigene-ki-neuer-code", in: self)
+        user = open("kiAbgelaufen", screen: "einstellungen"); user.expect("Deine eigene KI"); user.expect("Anmeldung abgelaufen", timeout: 30); show("eigene-ki-einstellungen-abgelaufen", user)
+        // Eine bekannte Verbindung steht noch da, aber ohne Weg zu einem Trennen, das nicht mehr ankommt.
+        user = open("kiAbgelaufenVerbunden")
+        user.expect("Von hier nicht mehr zu trennen", timeout: 30); XCTAssertFalse(user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Claude'")).firstMatch.exists, "Die Verbindung lässt sich noch öffnen"); show("eigene-ki-abgelaufen-verbunden", user, pages: 2)
         user = open("kiBeendet")
-        user.expect("Schalte sie bitte neu ein", timeout: 20); show("eigene-ki-beendet-uebersicht", user, pages: 2); user.tap("Freigaben"); user.expect("Freigabe beendet, bitte neu einschalten")
+        user.expect("Der Server hat die Freigabe für „Training und Pläne“ beendet", timeout: 20); show("eigene-ki-beendet-uebersicht", user, pages: 2); user.tap("Freigaben"); user.expect("Vom Server beendet")
         show("eigene-ki-freigabe-beendet", user, pages: 3)
     }
 
@@ -269,7 +301,17 @@ final class EigeneKITests: XCTestCase {
         user = open("ki", screen: "einstellungen")
         user.expect("Deine eigene KI"); user.expect("Nicht verbunden", timeout: 20); user.settle(); user.photograph("eigene-ki-einstellungen-nicht-verbunden", in: self)
         user = open("kiLeer")
-        user.tap("Freigaben"); user.tap("Eigene Journal-Einträge auswählen"); user.settle(); user.photograph("eigene-ki-eigene-eintraege", in: self)
+        user.tap("Freigaben"); user.tap("Eigene Journal-Einträge auswählen"); user.expect("Du hast noch keine eigenen Einträge"); user.expect("auch, wenn du sie im Journal ausgeblendet hast"); show("eigene-ki-eigene-eintraege-leer", user)
+        XCTAssertFalse(user.app.switches.matching(NSPredicate(format: "label CONTAINS 'anzeigen'")).firstMatch.exists, "Hier stehen Schalter zum Ausblenden")
+        for name in ["Gitarre gespielt", "Antibabypille"] {
+            user.tap("Eigenen Eintrag anlegen"); user.expect("Neuer Eintrag")
+            let field = user.app.textFields.firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 8)); user.type(name, into: field); user.app.buttons["Anlegen"].firstMatch.tap(); user.settle()
+        }
+        user.expect("Solche Einträge gibt Lichtstand nie weiter"); XCTAssertFalse(isOn("Gitarre gespielt für KI freigeben", user), "Ein neuer Eintrag ist von selbst freigegeben")
+        user.toggle("Gitarre gespielt für KI freigeben", turnsOn: true); show("eigene-ki-eigene-eintraege", user, pages: 2)
+        user = open("kiEine", screen: "einstellungen")
+        user.tap("Deine eigene KI"); user.expect("Zuletzt benutzt", timeout: 20); user.app.navigationBars.buttons.firstMatch.tap(); user.expect("Claude verbunden"); show("eigene-ki-einstellungen-verbunden", user)
     }
 
     /// Zuerst der Server. Ist er nicht erreichbar, bleibt alles, bis der Nutzer „Nur hier löschen“ wählt.
@@ -280,16 +322,18 @@ final class EigeneKITests: XCTestCase {
         user.app.alerts.buttons["Später nochmal"].firstMatch.tap(); user.settle()
         user.tap("Alle eigenen Daten löschen"); user.app.alerts.buttons["Löschen"].firstMatch.tap()
         user.expect("lässt sich gerade nicht löschen", timeout: 20); user.app.alerts.buttons["Nur hier löschen"].firstMatch.tap()
-        user.expect("Die Kopie und deinen Zugang auf dem Server löscht Lichtstand, sobald er erreichbar ist", timeout: 20); user.settle(); user.photograph("eigene-ki-nur-hier-geloescht", in: self)
+        user.expect("Nur hier gelöscht", timeout: 20); user.expect("Die Kopie und dein Zugang auf dem Server werden gelöscht, sobald er erreichbar ist"); user.settle(); user.photograph("eigene-ki-nur-hier-geloescht", in: self)
         user = open("kiVerbunden", screen: "einstellungen")
         user.expect("Deine eigene KI"); user.tap("Alle eigenen Daten löschen"); user.app.alerts.buttons["Löschen"].firstMatch.tap()
+        user.expect("Deine Daten auf diesem iPhone und die Kopie auf dem Server sind gelöscht", timeout: 20); user.settle(); user.photograph("eigene-ki-alles-geloescht-hinweis", in: self)
+        user.app.alerts.buttons["Verstanden"].firstMatch.tap()
         // Hier liegt die Seite nicht in einem Blatt und bleibt stehen. Mit dem Zugang verschwindet der Satz über den Server.
         gone("auch deinen Zugang", user); XCTAssertFalse(user.element("Kopie auf dem Server lässt sich").exists, "Das Löschen ging nicht"); user.settle(); user.photograph("eigene-ki-alles-geloescht", in: self)
     }
 
     func testGrosseSchrift() {
         var user = open("ki", more: Self.large)
-        user.expect("Verbinde Claude"); show("gross-eigene-ki-anfang", user, pages: 2)
+        user.expect("Verbinde deine KI"); show("gross-eigene-ki-anfang", user, pages: 2)
         choose(user, isLarge: true); user.photograph("gross-eigene-ki-zustimmung", pages: 3, in: self); user.tap("Zustimmen")
         user.expect("Claude möchte zugreifen", timeout: 40); show("gross-eigene-ki-erlauben", user, pages: 4)
         type("42", user); user.tap("Erlauben"); user.expect("Claude ist verbunden", timeout: 20); show("gross-eigene-ki-verbunden", user, pages: 2)

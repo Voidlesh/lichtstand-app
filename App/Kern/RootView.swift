@@ -51,7 +51,7 @@ struct RootView: View {
     private func showNotice() {
         guard !isShowingNotice else { return }
         if let text = model.notice {
-            isShowingNotice = HinweisFenster.show(text) {
+            isShowingNotice = HinweisFenster.show(text, title: model.noticeTitle) {
                 isShowingNotice = false
                 if model.notice == text { model.notice = nil }
                 showNotice()

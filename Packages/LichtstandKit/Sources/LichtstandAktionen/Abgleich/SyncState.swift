@@ -166,6 +166,9 @@ public enum SyncText {
         guard let until = leftover.until else {
             return "Dein Zugang auf dem Server ließ sich nicht mehr löschen: Dieses iPhone ist dort nicht mehr angemeldet. Er verschwindet, wenn er 180\u{A0}Tage nicht benutzt wurde."
         }
+        if leftover.isUnsure {
+            return "Ob von früher noch eine Kopie deiner Werte auf dem Server liegt, kann Lichtstand nicht mehr prüfen: Dieses iPhone ist dort nicht mehr angemeldet. Falls ja, kann eine verbundene KI sie weiter lesen, bis sie verschwindet, spätestens am \(date(until, calendar)). Entferne Lichtstand deshalb auch in deiner KI."
+        }
         return "\(leftover.wasPromised ? "Das Löschen auf dem Server ging nicht mehr" : "Deine frühere Kopie auf dem Server lässt sich von hier nicht mehr löschen"): Dieses iPhone ist dort nicht mehr angemeldet. \(reading(until: until, calendar: calendar))"
     }
     /// Vorher, solange die Anmeldung nur abgelaufen ist.

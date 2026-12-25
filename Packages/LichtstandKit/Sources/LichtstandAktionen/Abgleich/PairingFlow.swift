@@ -13,19 +13,22 @@ public final class PairingFlow {
         case asking(AIService)
         case approving(AIService)
         case connected(AIService)
-        /// Vorbei. Es wurde nichts freigegeben.
+        /// Vorbei. Außer bei `withdrawn` steht fest, dass nichts freigegeben wurde.
         case ended(Ending)
         /// Es gab gar keinen Code.
         case failed(ServerProblem)
     }
     public enum Ending: Equatable, Sendable {
         case declined, noNumber, server(ServerProblem.Code)
+        /// Abgelehnt, nachdem ein Erlauben ohne Antwort geblieben war. Was daraus wurde, sagt `PairingFlow.text(of:)`.
+        case withdrawn
 
         public var text: String {
             switch self {
             case .declined: ServerProblem(.denied).copyText()
             case .noNumber: "Ohne Zahl hat vielleicht jemand anderes deinen Code benutzt. Es wurde nichts freigegeben, und der Code gilt nicht mehr. Hol dir nur einen neuen, wenn du selbst gerade verbindest."
             case .server(let code): ServerProblem(code).copyText()
+            case .withdrawn: "Abgelehnt. Lichtstand weiß noch nicht, ob dein Erlauben vorher schon angekommen war. Falls ja, trennt Lichtstand die Verbindung, sobald der Server antwortet. Bis dahin kann die KI vielleicht lesen."
             }
         }
     }
@@ -33,6 +36,8 @@ public final class PairingFlow {
     public private(set) var phase = Phase.idle
     /// Die letzte Frage nach dem Stand oder das Erlauben ging nicht. Es lohnt sich, es weiter zu versuchen.
     public private(set) var problem: ServerProblem?
+    /// Ein Erlauben ging hinaus, die Antwort fehlt. Bis der Server es sagt, darf niemand „nichts freigegeben“ behaupten.
+    public private(set) var isUnclear = false
 
     /// Dort gibt man den Code ein und liest die Zahl ab. Ohne diese Adresse könnte niemand eine nachgebaute Seite erkennen,
     /// deshalb gibt es ohne sie kein Verbinden.
@@ -51,6 +56,9 @@ public final class PairingFlow {
     @ObservationIgnored private var hasSentNumber = false
     @ObservationIgnored private var authorization: String?
     @ObservationIgnored private var redirect: String?
+    /// Verbindungen direkt vor dem Erlauben und die Auswahl, die dabei hinausging.
+    @ObservationIgnored private var known: [String: Date] = [:]
+    @ObservationIgnored private var sentAreas: [ShareArea] = []
 
     public init(engine: SyncEngine, page: String?, now: @escaping @Sendable () -> Date = { Date() }) { self.engine = engine; self.page = page; self.now = now }
 
@@ -60,13 +68,26 @@ public final class PairingFlow {
     private func begin(_ next: Phase) {
         round += 1; phase = next; problem = nil
         hasSentNumber = false; authorization = nil; redirect = nil
+        isUnclear = false; known = [:]; sentAreas = []
     }
+
+    public func text(of ending: Ending) -> String {
+        ending == .withdrawn && engine.hasWithdrawn ? "Abgelehnt. Es besteht keine neue Verbindung." : ending.text
+    }
+    /// Der Server hat bestätigt, dass nichts verbunden ist.
+    public func isCertain(_ ending: Ending) -> Bool { ending != .withdrawn || engine.hasWithdrawn }
 
     /// Ein neuer Code macht den alten ungültig.
     public func requestCode() async {
         guard canConnect else { begin(.failed(ServerProblem(.mcpOff))); return }
         begin(.loading)
         let started = round
+        // Zuerst muss das letzte Ablehnen erledigt sein: Es träfe sonst den neuen Vorgang.
+        if engine.isWithdrawing {
+            await engine.run()
+            guard started == round else { return }
+            guard !engine.isWithdrawing else { phase = .failed(engine.problem ?? ServerProblem(.unavailable)); return }
+        }
         do {
             let answer = try await session.perform(.newPairing)
             guard started == round else { return }
@@ -140,15 +161,39 @@ public final class PairingFlow {
                 redirect = target
             }
             guard let redirect else { throw ServerProblem(.unavailable) }
-            // Während der Schritte kann eine Freigabe geendet haben.
-            let allowed = areas.filter { engine.state.shared.contains($0) }
+            if !isUnclear {
+                let before = try await engine.knownConnections()
+                guard started == round else { return }
+                known = before; sentAreas = areas
+            }
+            // Während der Schritte kann eine Freigabe geendet haben. Ein zweiter Versuch schickt dieselbe Auswahl: Vielleicht gilt sie schon.
+            let allowed = sentAreas.filter { engine.state.shared.contains($0) }
             guard !allowed.isEmpty else { throw ServerProblem(.sharingStopped) }
-            try await session.perform(.approvePairing(allowed, redirect: redirect))
+            let wasUnclear = isUnclear
+            isUnclear = true
+            do { try await session.perform(.approvePairing(allowed, redirect: redirect)) } catch let found as ServerProblem where !found.isPassing {
+                // Der Server hat geantwortet, dieses Erlauben gilt nicht. Ein früheres vielleicht doch.
+                if started == round, !wasUnclear { isUnclear = false }
+                throw found
+            }
             guard started == round else { return }
             await succeed(who)
         } catch {
             guard started == round else { return }
-            let found = error as? ServerProblem ?? ServerProblem(.interrupted)
+            var found = error as? ServerProblem ?? ServerProblem(.interrupted)
+            // Nach einem Erlauben ohne Antwort heißt „geht nicht mehr“ oft: Es hatte schon geklappt.
+            if isUnclear, !found.isPassing {
+                do {
+                    let answer = try await session.perform(.pairing)
+                    guard started == round else { return }
+                    if answer?["state"]?.text == "approved" { await succeed(who); return }
+                } catch {
+                    guard started == round else { return }
+                    found = error as? ServerProblem ?? ServerProblem(.interrupted)
+                    phase = .asking(who); problem = found
+                    return
+                }
+            }
             switch found.code {
             case .wrongNumber, .usedTwice, .codeExpired, .requestExpired, .denied, .addressNotAllowed, .startedBefore, .notReady: begin(.ended(.server(found.code)))
             default: phase = .asking(who); problem = found
@@ -163,8 +208,15 @@ public final class PairingFlow {
     }
 
     /// `isStranger`: Auf der Seite steht keine Zahl. Ohne Erlauben bekommt niemand etwas, auch wenn das Ablehnen nicht ankommt.
+    /// Ging schon ein Erlauben hinaus, reicht Ablehnen nicht: Steht die Verbindung, ändert es am Server nichts. Dann trennt sie der Löschauftrag.
     public func refuse(isStranger: Bool = false) async {
         guard isOpen else { return }
+        if isUnclear {
+            let before = known
+            begin(.ended(.withdrawn))
+            await engine.withdraw(known: before)
+            return
+        }
         begin(.ended(isStranger ? .noNumber : .declined))
         let started = round
         for wait in [0, 2, 8] {

@@ -11,6 +11,7 @@ struct VerbindenView: View {
     let engine: SyncEngine, flow: PairingFlow
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var service: Dienst
 
     var body: some View {
@@ -24,7 +25,7 @@ struct VerbindenView: View {
                     // Ein Fall für beides: Sonst vergäße die Ansicht nach einer Störung die Auswahl.
                     case .asking(let who), .approving(let who): ErlaubenView(engine: engine, flow: flow, who: who, isSending: flow.phase == .approving(who), reader: reader)
                     case .connected(let who): connected(who)
-                    case .ended(let ending): stopped("Nicht verbunden", ending.text, "Neuer Code", isOver: ending == .noNumber || ending == .server(.addressNotAllowed))
+                    case .ended(let ending): stopped(flow.isCertain(ending) ? "Nicht verbunden" : "Noch nicht sicher", flow.text(of: ending), "Neuer Code", isOver: [.noNumber, .withdrawn, .server(.addressNotAllowed)].contains(ending))
                     case .failed(let problem): stopped("Gerade kein Code", problem.copyText(), "Nochmal versuchen")
                     }
                 }
@@ -62,7 +63,7 @@ struct VerbindenView: View {
         case .waiting: "Wartet auf deine KI"
         case .asking(let who), .approving(let who): who.request
         case .connected(let who): "\(who.title) ist verbunden"
-        case .ended(let ending): ending.text
+        case .ended(let ending): flow.text(of: ending)
         case .failed: "Gerade kein Code"
         }
     }
@@ -84,7 +85,7 @@ struct VerbindenView: View {
             CodeKopieren(code: code, expires: expires)
             Text.ganz(flow.codeNote).font(.footnote).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity).glassCard(padding: Theme.Space.l)
+        .multilineTextAlignment(.center).frame(maxWidth: .infinity).glassCard(padding: Theme.Space.l)
         if let problem = flow.problem { Hinweiszeile(text: problem.copyText()) }
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             Text.ganz("Starte die Verbindung erst jetzt in deiner KI.").font(.headline).foregroundStyle(Theme.text)
@@ -93,14 +94,21 @@ struct VerbindenView: View {
         .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         PillPicker(Dienst.allCases, selection: $service, wraps: true) { $0.name }
         VStack(alignment: .leading, spacing: Theme.Space.l) {
+            Text.ganz(service.note).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
             ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                 VStack(alignment: .leading, spacing: Theme.Space.m) {
-                    HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
+                    // In sehr großer Schrift über dem Text: Neben der Zahl bleibt für lange Wörter zu wenig Platz.
+                    let line = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Theme.Space.m))
+                    line {
                         Text.ganz("\(index + 1).").monospacedDigit().foregroundStyle(Theme.accent).accessibilityLabel("Schritt \(index + 1)")
-                        Text.ganz(step).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                        Text.ganz(step.text).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityElement(children: .combine)
-                    if index == 1, let address = Abgleich.address { Adresse(text: address) }
+                    switch step.address {
+                    case .page(let page): Adresse(text: page, action: "Seite kopieren")
+                    case .lichtstand: if let address = Abgleich.address { Adresse(text: address, action: "Adresse kopieren") }
+                    case nil: EmptyView()
+                    }
                 }
             }
             if let help = service.help { DienstHilfe(help: help) }
@@ -109,8 +117,8 @@ struct VerbindenView: View {
         Button("Neuer Code") { Task { await flow.requestCode() } }.buttonStyle(TextButtonStyle()).foregroundStyle(Theme.accent)
     }
 
-    private var steps: [String] {
-        service.steps + ["Bestätige das Verbinden. Es öffnet sich eine Seite auf \(flow.page ?? ""). Gib dort deinen Code ein.", "Die Seite zeigt eine Zahl. Tippe sie hier in Lichtstand ein."]
+    private var steps: [Dienst.Step] {
+        service.steps + ["Sobald sich eine Seite auf \(flow.page ?? "") öffnet, gib dort deinen Code ein.", "Die Seite zeigt eine Zahl. Tippe sie hier in Lichtstand ein."].map { Dienst.Step(text: $0) }
     }
 
     /// Zeichen für Zeichen, sonst liest VoiceOver ein Wort vor.
@@ -163,7 +171,7 @@ struct VerbindenView: View {
         let old = older(who)
         if !old.isEmpty {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                Hinweiszeile(text: old.count == 1 ? "\(who.title) war schon verbunden. Die ältere Verbindung gilt weiter, bis du sie trennst." : "\(who.title) war schon \(old.count)-mal verbunden. Die älteren Verbindungen gelten weiter, bis du sie trennst.")
+                Hinweiszeile(text: old.count == 1 ? "Es gibt noch eine ältere Verbindung mit \(who.title). Sie gilt weiter, bis du sie trennst." : "Es gibt noch \(old.count) ältere Verbindungen mit \(who.title). Sie gelten weiter, bis du sie trennst.")
                 Button(old.count == 1 ? "Ältere Verbindung trennen" : "Ältere Verbindungen trennen") { for connection in old { engine.disconnect(connection) } }.buttonStyle(GleicherKnopf())
             }
             .glassCard()
@@ -175,7 +183,7 @@ struct VerbindenView: View {
     private func use(_ who: AIService) -> String? {
         switch who.kind {
         case .claude: "Schalte Lichtstand in jeder Unterhaltung ein: Tippe auf „+“, dann auf „Connectoren“ (Connectors)."
-        case .chatgpt: "Nutzt ChatGPT Lichtstand in einer Unterhaltung nicht von selbst, wähle es dort aus."
+        case .chatgpt: "Installiere das Plugin, falls es noch fehlt. Beginne dann ein neues Gespräch, tippe „@“ ein und wähle das Plugin."
         case .computer: nil
         }
     }
@@ -205,14 +213,14 @@ private struct CodeKopieren: View {
 
 /// Adresse zum Kopieren. Sie darf umbrechen, abgeschnitten wäre sie nutzlos.
 private struct Adresse: View {
-    let text: String
+    let text: String, action: String
     @State private var isCopied = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             Text.ganz(text).font(.system(.footnote, design: .monospaced)).foregroundStyle(Theme.text).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            Button { UIPasteboard.general.string = text; isCopied = true } label: { Label(isCopied ? "Kopiert" : "Adresse kopieren", systemImage: isCopied ? "checkmark" : "doc.on.doc") }
+            Button { UIPasteboard.general.string = text; isCopied = true } label: { Label(isCopied ? "Kopiert" : action, systemImage: isCopied ? "checkmark" : "doc.on.doc") }
                 .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
         }
         .padding(Theme.Space.m).background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.small, style: .continuous))
@@ -235,6 +243,8 @@ private struct ErlaubenView: View {
 
     var body: some View {
         PageTitle(who.request, alignment: .center)
+        // Bei vielen Bereichen liegt die Karte mit der Zahl und der ganzen Warnung unter dem Rand.
+        Hinweiszeile(text: "Hast du das gerade selbst gestartet? Wenn nicht, lehne es ab.").glassCard()
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             Text.ganz("Darf lesen").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             ForEach(engine.state.shared, id: \.self) { area in
@@ -245,9 +255,10 @@ private struct ErlaubenView: View {
             }
             if areas.isEmpty { Text.ganz("Schalte mindestens einen Bereich ein.").font(.footnote).foregroundStyle(Theme.attention) }
         }
-        .disabled(isSending).glassCard()
+        // Ging schon ein Erlauben hinaus, gilt vielleicht diese Auswahl. Eine andere würde etwas Falsches zeigen.
+        .disabled(isSending || flow.isUnclear).glassCard()
         number
-        if let problem = flow.problem { Hinweiszeile(text: "\(problem.copyText()) Es wurde noch nichts freigegeben.") }
+        if let problem = flow.problem { Hinweiszeile(text: "\(problem.copyText()) \(flow.isUnclear ? "Lichtstand weiß noch nicht, ob dein Erlauben angekommen ist. Tippe noch einmal auf „Erlauben“. Lehnst du ab, trennt Lichtstand die Verbindung, falls sie schon besteht." : "Es wurde noch nichts freigegeben.")") }
         VStack(spacing: Theme.Space.m) {
             Button { if let value { isTyping = false; Task { await flow.approve(number: value, areas: areas) } } } label: {
                 if isSending { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird erlaubt") } else { Text.ganz("Erlauben") }

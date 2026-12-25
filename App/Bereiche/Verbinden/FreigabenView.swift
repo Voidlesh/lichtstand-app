@@ -29,7 +29,7 @@ struct FreigabeZeile: View {
 struct EigeneEintraege: View {
     @State private var isShown = false
     var body: some View {
-        Button("Eigene Journal-Einträge auswählen") { isShown = true }.formularZeile().sheet(isPresented: $isShown) { TagebuchVerwaltenView() }
+        Button("Eigene Journal-Einträge auswählen") { isShown = true }.formularZeile().sheet(isPresented: $isShown) { TagebuchFreigabeView() }
     }
 }
 
@@ -63,7 +63,7 @@ struct FreigabenView: View {
     private func status(_ area: ShareArea) -> String? {
         if engine.deleting.contains(area) { return engine.problem?.code == .offline ? "Wird gelöscht, sobald Internet da ist. Bis dahin kann deine KI ihn noch lesen." : "Wird gelöscht" }
         return switch state[area]?.phase {
-        case .ended: "Freigabe beendet, bitte neu einschalten"
+        case .ended: "Vom Server beendet. Deine KI sieht den Bereich nicht mehr."
         case .on: state[area]?.problem.map { "Nicht übertragen. \($0.copyText())" }
         case nil: nil
         }
@@ -106,6 +106,8 @@ struct EigeneKIEinrichtung: View {
         Form {
             Section {
                 PillPicker(Dienst.allCases, selection: $service, wraps: true) { $0.name }.listRowInsets(EdgeInsets(top: Theme.Space.m, leading: Theme.Space.l, bottom: Theme.Space.s, trailing: Theme.Space.l))
+                    // Sonst beginnt die Linie darunter erst beim Text der ersten Auswahl.
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 Text.ganz(service.note).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 if let help = service.help { DienstHilfe(help: help) }
             } header: { Text.ganz("Welche KI möchtest du verbinden?") }
@@ -145,7 +147,7 @@ struct EigeneKIEinrichtung: View {
                     text("Verbinde nur eine KI, der du deine Werte anvertraust.").fontWeight(.semibold)
                 }
                 .glassCard(padding: Theme.Space.xl)
-                Hinausliste(leaves: leaves, stays: Hinausliste.never + [Hinausliste.ownEntries], note: chosen.contains(.journal) ? "Anders als beim Assistenten gehören „Schmerzen“ und „Krank gefühlt“ hier zum Journal und gehen mit hinaus." : nil)
+                Hinausliste(leaves: leaves, stays: Hinausliste.never + ["Notizen und Gespräche mit dem Assistenten", Hinausliste.ownEntries], note: chosen.contains(.journal) ? "Anders als beim Assistenten gehören „Schmerzen“ und „Krank gefühlt“ hier zum Journal und gehen mit hinaus." : nil)
                 text("Das änderst du jederzeit unter „Deine eigene KI“.", Theme.textSoft).font(.footnote)
                 if let problem { Hinweiszeile(text: "Nicht eingerichtet. \(problem.copyText())") }
                 VStack(spacing: Theme.Space.m) {
@@ -174,7 +176,7 @@ struct EigeneKIEinrichtung: View {
             ScrollView {
                 VStack(spacing: Theme.Space.xl) {
                     LightOrb(isMoving: true).frame(width: 84, height: 84).padding(.top, Theme.Space.s).accessibilityHidden(true)
-                    PageTitle(server.access == .expired ? "Anmeldung abgelaufen" : "Einladungscode", subtitle: EinladungsCode.note, alignment: .center)
+                    PageTitle(server.access == .expired ? "Anmeldung abgelaufen" : "Einladungscode", subtitle: EinladungsCode.note(isExpired: server.access == .expired), alignment: .center)
                     EinladungsCode(reader: reader, isSending: $isSending, done: finish)
                 }
                 .padding(Theme.Space.l)

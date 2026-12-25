@@ -20,7 +20,7 @@ struct ClaudeEinrichtung: View {
                     VStack(spacing: Theme.Space.xl) {
                         LightOrb(isMoving: true).frame(width: 84, height: 84).padding(.top, Theme.Space.s).accessibilityHidden(true)
                         if isFinished { finished } else if !server.hasConsent { consent } else {
-                            heading(server.access == .expired ? "Anmeldung abgelaufen" : "Einladungscode", EinladungsCode.note)
+                            heading(server.access == .expired ? "Anmeldung abgelaufen" : "Einladungscode", EinladungsCode.note(isExpired: server.access == .expired))
                             EinladungsCode(reader: reader, isSending: $isSending, done: finish)
                         }
                     }
@@ -87,7 +87,9 @@ struct ClaudeEinrichtung: View {
 
 /// Feld für den Einladungscode mit „Verbinden“. Meldet das iPhone beim Server an, für den Assistenten und für die eigene KI.
 struct EinladungsCode: View {
-    static let note = "Gib den Code mit 10 Zeichen ein, den du bekommen hast. Er gilt für dieses iPhone."
+    static func note(isExpired: Bool) -> String {
+        isExpired ? "Dein alter Code gilt nicht mehr. Bitte die Person, die dich eingeladen hat, um einen neuen." : "Gib den Code mit 10 Zeichen ein, den du bekommen hast. Er gilt für dieses iPhone."
+    }
     /// Der Verlauf, in dem das Feld liegt.
     let reader: ScrollViewProxy
     @Binding var isSending: Bool
