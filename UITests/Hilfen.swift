@@ -257,7 +257,16 @@ struct Bediener {
     func expectBelow(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
         let target = element(text)
         guard !target.waitForExistence(timeout: 4) else { return }
-        for _ in 0..<12 where !target.exists { app.swipeUp(velocity: .slow) }
+        // Eine feste Zahl Wische reicht irgendwann nicht mehr: In größter Schrift ist die Seite des Assistenten auf dem kleinen iPhone 15 Bildschirme lang.
+        // Deshalb bis zum Ende der Seite, dort bewegt ein Wisch nichts mehr. Die 60 begrenzt nur eine Seite, die nie stillsteht.
+        var last: [String]?
+        for _ in 0..<60 {
+            if target.exists { break }
+            let now = visibleTexts()
+            if let now, now == last { break }
+            last = now
+            app.swipeUp(velocity: .slow)
+        }
         expect(target, text, 2, file, line)
     }
 
