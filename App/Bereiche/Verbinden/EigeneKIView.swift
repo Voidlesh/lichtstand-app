@@ -45,6 +45,7 @@ private struct EigeneKIInhalt: View {
     @State private var service = Dienst.claude
     @State private var opened: Vorschlagsgruppe?
     @State private var isDenied = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var symbolWidth = 26.0
 
     private var state: SyncState { engine.state }
@@ -95,7 +96,7 @@ private struct EigeneKIInhalt: View {
 
     private func point(_ symbol: String, _ text: String) -> some View {
         ZeichenReihe(alignment: .firstTextBaseline) {
-            Image(systemName: symbol).foregroundStyle(Theme.accent).frame(width: symbolWidth).accessibilityHidden(true)
+            Image(systemName: symbol).foregroundStyle(Theme.accent).frame(width: typeSize.isAccessibilitySize ? nil : symbolWidth).accessibilityHidden(true)
         } content: {
             Text.ganz(text).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }

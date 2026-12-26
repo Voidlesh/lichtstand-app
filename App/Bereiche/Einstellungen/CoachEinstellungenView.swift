@@ -11,6 +11,7 @@ struct CoachEinstellungenView: View {
     @State private var asksToWithdraw = false
     @State private var asksToDelete = false
     @State private var isDeleting = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric private var symbolWidth = 24.0
 
     var body: some View {
@@ -179,7 +180,7 @@ struct CoachEinstellungenView: View {
         // Kein `Label`: Das rückt in großer Schrift die zweite Zeile unter das Zeichen.
         ZeichenReihe(alignment: .firstTextBaseline) {
             // Gleiche Breite für jedes Zeichen, sonst beginnen die Texte versetzt.
-            Image(systemName: symbol).foregroundStyle(Theme.alert).frame(width: symbolWidth).accessibilityHidden(true)
+            Image(systemName: symbol).foregroundStyle(Theme.alert).frame(width: typeSize.isAccessibilitySize ? nil : symbolWidth).accessibilityHidden(true)
         } content: {
             Text.ganz(title).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
         }
