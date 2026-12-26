@@ -71,25 +71,29 @@ struct GespraechsrollenTests {
     @Test func hinweisMitTastatur() {
         #expect(target(403, 40, 87) == .question && target(143, 40, 87) == .help)
         var round = ChatScroll.Round()
-        #expect(round.roll("a")); round.settle("a")
+        // `#expect` übersetzt keinen Aufruf, der sein Ziel ändert.
+        func rolls(_ answer: String) -> Bool { round.roll(answer) }
+        #expect(rolls("a")); round.settle("a")
         round.reopen("a")
-        #expect(round.isAgain && round.roll("a"))
+        #expect(round.isAgain && rolls("a"))
         round.settle("a")
         // Wird die Tastatur höher, wieder. Geht sie zu, nicht.
         round.reopen("a"); #expect(round.isOpen("a"))
         round.close("a"); #expect(!round.isOpen("a"))
         // Oft auf und zu zählt nicht gegen die Grenze, eine neue Antwort beginnt von vorn.
-        for _ in 0..<20 { round.reopen("a"); #expect(round.roll("a")); round.settle("a") }
-        #expect(round.roll("b") && !round.isAgain)
+        for _ in 0..<20 { round.reopen("a"); #expect(rolls("a")); round.settle("a") }
+        #expect(rolls("b") && !round.isAgain)
         round.close("b"); #expect(round.isOpen("b"))
     }
 
     @Test func selbstGerolltBleibtStehen() {
         var round = ChatScroll.Round()
-        #expect(round.roll("a"))
+        // `#expect` übersetzt keinen Aufruf, der sein Ziel ändert.
+        func rolls(_ answer: String) -> Bool { round.roll(answer) }
+        #expect(rolls("a"))
         round.leave("a"); round.reopen("a")
         #expect(!round.isOpen("a") && !round.isAgain)
         round.reopen("b")
-        #expect(round.isAgain && round.roll("b"))
+        #expect(round.isAgain && rolls("b"))
     }
 }

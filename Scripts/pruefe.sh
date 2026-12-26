@@ -353,6 +353,16 @@ hits=$(find . -name '*.swift' -not -path '*/.*' -not -path './build/*' -print0 |
 hits=$(grep -rnE '\bCGRect\b|\.(min|mid|max)[XY]\b|\bCG(Point|Size|Vector)(\.zero\b|\(\))' Packages/LichtstandKit/Sources/{LichtstandKit,LichtstandAktionen} --include='*.swift' || true)
 [ -n "$hits" ] && report "Aus CoreGraphics im Rechenkern, das baut nur unter Linux. Lösung: Kanten und Punkte als Double rechnen, Nullwerte als CGPoint(x: 0, y: 0) oder CGSize(width: 0, height: 0) schreiben." "$hits"
 
+# `#expect(round.roll("a"))` übersetzt nicht, wenn `roll` sein Ziel ändert und der Aufruf allein dasteht. Mit `&&` oder `==` dahinter geht es.
+# Die Namen kommen aus dem Code, gemeldet wird nur ein `var` aus derselben Datei.
+aendernd=$(grep -rhoE 'mutating func [A-Za-z]+' Packages App --include='*.swift' | awk '{ print $3 }' | sort -u | paste -sd'|' -)
+hits=$(find Packages/*/Tests -name '*.swift' -print0 | AENDERND="$aendernd" xargs -0 perl -ne '
+  push @{ $f{$ARGV} }, [$., $_, $1] while /#(?:expect|require)\((?:try )?([a-z]\w*)(?:\.\w+)*\.(?:$ENV{AENDERND})(\((?:[^()]++|(?2))*\))\s*[,)]/g;
+  $var{$ARGV}{$1} = 1 while /\bvar ([a-z]\w*)\b/g;
+  close ARGV if eof;
+  END { for my $d (sort keys %f) { for (@{ $f{$d} }) { my ($n, $z, $name) = @$_; print "$d:$n: $z" if $var{$d}{$name} } } }')
+[ -n "$hits" ] && report "Der Aufruf in #expect ändert sein Ziel, das übersetzt nicht. Lösung: vorher in eine Konstante legen oder eine Funktion im Test darum bauen." "$hits"
+
 # Dasselbe für die Typen aus LichtstandAktionen.
 typen=$(grep -rhoE '^public .*(struct|enum|class|actor|protocol|typealias) [A-Z][A-Za-z]+' "$actions" | grep -oE '[A-Za-z]+$' | sort -u | paste -sd'|' -)
 hits=$(grep -rLE '^(@[a-z]+ )?import LichtstandAktionen' App --include='*.swift' | tr '\n' '\0' | xargs -0 grep -HnwE "$typen" | grep -vE '^[^:]*:[0-9]+: *//')
