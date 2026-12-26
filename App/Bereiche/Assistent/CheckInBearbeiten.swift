@@ -137,9 +137,10 @@ struct CheckInBearbeiten: View {
         Section {
             Toggle("Pausiert", isOn: $draft.isPaused).toggleStyle(SchalterStil(isShort: true)).foregroundStyle(Theme.text)
             Button { asksToDelete = true } label: { FarbLabel("Check-in löschen", "trash.fill", Theme.alert) }.formularZeile()
-                .confirmationDialog("Check-in löschen?", isPresented: $asksToDelete, titleVisibility: .visible) {
+                .rueckfrage("Check-in löschen?", isPresented: $asksToDelete) {
                     Button("Löschen", role: .destructive) { model.deleteCheckIn(draft.id); dismiss() }
-                } message: { Text("Gespräche daraus bleiben gespeichert.") }
+                    Button("Abbrechen", role: .cancel) { asksToDelete = false }
+                } message: { Text("„\(draft.title)“ kommt dann nicht mehr. Gespräche daraus bleiben gespeichert.") }
         }
         .listRowBackground(Theme.card)
     }

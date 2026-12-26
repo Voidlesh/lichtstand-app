@@ -16,7 +16,9 @@ extension VitalReport {
         switch kind {
         case .sleepDuration: Format.duration(raw)
         case .oxygenSaturation: "\(Format.number(plotted(raw), digits: 0)) %"
-        case .respiratoryRate, .wristTemperature: "\(Format.number(raw, digits: 1)) \(unit)"
+        // „14,6/min“ wie in den Verläufen, ohne Leerzeichen.
+        case .respiratoryRate: "\(Format.number(raw, digits: 1))\(unit)"
+        case .wristTemperature: "\(Format.number(raw, digits: 1)) \(unit)"
         case .restingHeartRate, .hrv: "\(Format.number(raw)) \(unit)"
         }
     }

@@ -126,7 +126,7 @@ struct TrainingZeile<Trailing: View>: View {
                 Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 if !detail.isEmpty { Text.ganz(detail).font(.footnote).foregroundStyle(Theme.textSoft) }
             }
-            .multilineTextAlignment(.leading)
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             // Ein Spacer daneben nähme dem Text die halbe Breite weg.
             .frame(maxWidth: .infinity, alignment: .leading)
             trailing
@@ -320,7 +320,7 @@ struct TrainingReihenfolge: View {
                         Text.ganz(model.exerciseName(block.exerciseID)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                         Text.ganz(detail(block)).font(.footnote).foregroundStyle(Theme.textSoft)
                     }
-                    .listRowBackground(Theme.card)
+                    .fixedSize(horizontal: false, vertical: true).listRowBackground(Theme.card)
                 }
                 .onMove { from, to in blocks.move(fromOffsets: from, toOffset: to); blocks.normalizeSupersets() }
                 .onDelete { offsets in blocks.remove(atOffsets: offsets); blocks.normalizeSupersets() }

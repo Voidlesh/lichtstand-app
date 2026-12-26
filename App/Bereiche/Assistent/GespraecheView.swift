@@ -11,6 +11,7 @@ struct GespraecheView: View {
     @State private var typed = ""
     @State private var filter = ConversationSearch.Filter.all
     @State private var renamed: Conversation?
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var name = ""
     @State private var doomed: Conversation?
     @State private var asksToDeleteUnreadable = false
@@ -115,7 +116,8 @@ struct GespraecheView: View {
                 FarbSymbol(symbol: "bell.fill", color: Theme.load)
                 VStack(alignment: .leading, spacing: 2) {
                     Text.ganz(title).font(.body.weight(isUnread ? .semibold : .regular)).foregroundStyle(Theme.text)
-                    Text.ganz("Check-in, \(runs.count) Gespräche").font(.footnote).foregroundStyle(Theme.textSoft)
+                    // In den beiden größten Schriften ist „10 Gespräche“ breiter als die Zeile und bräche mitten im Wort.
+                    Text.ganz("Check-in, \(runs.count)\(typeSize > .accessibility3 ? " " : "\u{A0}")Gespräche", spoken: "Check-in, \(runs.count) Gespräche").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 if isUnread { Circle().fill(Theme.accent).frame(width: 10, height: 10).accessibilityHidden(true) }
@@ -182,7 +184,7 @@ private struct GespraechZeile: View {
     var body: some View {
         HStack(alignment: .center, spacing: Theme.Space.m) {
             // Eingerückt bis zum Namen der Gruppe, in sehr großer Schrift zählt jeder Punkt Breite.
-            if group == nil { FarbSymbol(symbol: symbol, color: talk.isConfidential ? Theme.textFaint : Theme.sleep) } else { Color.clear.frame(width: typeSize.isAccessibilitySize ? Theme.Space.xs : 30, height: 1).accessibilityHidden(true) }
+            if group == nil { FarbSymbol(symbol: symbol, color: color) } else { Color.clear.frame(width: typeSize.isAccessibilitySize ? Theme.Space.xs : 30, height: 1).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 2) {
                 Text.ganz(group == nil ? talk.shownTitle : moment).font(.body.weight(talk.isUnread ? .semibold : .regular)).foregroundStyle(Theme.text)
                 if let hit { Text.ganz(hit).font(.footnote).foregroundStyle(Theme.text) }
@@ -199,6 +201,13 @@ private struct GespraechZeile: View {
         if talk.isConfidential { return "eye.slash.fill" }
         if case .checkIn = talk.origin { return "bell.fill" }
         return "bubble.left.fill"
+    }
+
+    /// Die Glocke ist überall orange, wie bei der Gruppe und in der Liste der Check-ins.
+    private var color: Color {
+        if talk.isConfidential { return Theme.textFaint }
+        if case .checkIn = talk.origin { return Theme.load }
+        return Theme.sleep
     }
 
     private var moment: String {

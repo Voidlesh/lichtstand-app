@@ -111,8 +111,9 @@ struct CheckInsView: View {
     }
 
     private func row(_ checkIn: CheckIn, _ now: Date) -> some View {
-        HStack(spacing: Theme.Space.m) {
+        ZeichenReihe(alignment: .center) {
             FarbSymbol(symbol: checkIn.isActive(at: now) ? "bell.fill" : "pause.fill", color: checkIn.isActive(at: now) ? Theme.load : Theme.textFaint)
+        } content: {
             VStack(alignment: .leading, spacing: 2) {
                 Text.ganz(checkIn.title).foregroundStyle(Theme.text)
                 Text.ganz(checkIn.rhythmText).font(.footnote).foregroundStyle(Theme.textSoft)

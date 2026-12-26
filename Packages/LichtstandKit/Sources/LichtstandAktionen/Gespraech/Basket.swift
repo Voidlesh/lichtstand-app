@@ -15,8 +15,8 @@ public struct Basket: Sendable, Equatable, Identifiable {
     public var slot: MealSlot { foods[0].slot }
     /// Tag der Mahlzeit. Er bleibt auch dann, wenn der Korb über Mitternacht liegen bleibt.
     public func day(_ calendar: Calendar = .current) -> DayKey { DayKey(foods[0].date, calendar: calendar) }
-    /// „3 Lebensmittel · 640 kcal“
-    public var text: String { "\(foods.count)\u{A0}Lebensmittel · \(Format.number(foods.reduce(0) { $0 + $1.nutrients.kcal }.rounded()))\u{A0}kcal" }
+    /// „3 Lebensmittel, 640 kcal“. Komma statt Punkt, der stünde sonst allein am Zeilenende.
+    public var text: String { "\(foods.count)\u{A0}Lebensmittel, \(Format.number(foods.reduce(0) { $0 + $1.nutrients.kcal }.rounded()))\u{A0}kcal" }
 }
 
 /// Was „Eintragen“ auf einer offenen Prüfseite tut.

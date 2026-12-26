@@ -254,7 +254,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         case .vo2Max: " ml/kg/min"
         case .weight, .leanMass: " kg"
         case .bodyFat, .oxygenSaturation: " %"
-        case .respiratoryRate: " /min"
+        case .respiratoryRate: "/min"
         case .wristTemperature: " °C"
         case .bloodPressure: " mmHg"
         case .distance: " km"

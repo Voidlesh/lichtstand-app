@@ -329,7 +329,7 @@ struct Bediener {
             attachment.name = pages == 1 ? name : "\(name)-\(page)"
             attachment.lifetime = .keepAlways
             test.add(attachment)
-            for mark in ["umbruch", "umbruch-zeichen"] {
+            for mark in ["umbruch", "umbruch-zeichen", "umbruch-gekuerzt"] {
                 let cut = app.descendants(matching: .any).matching(identifier: mark).firstMatch
                 if cut.exists { XCTFail("\(attachment.name ?? name): \(cut.label)") }
             }

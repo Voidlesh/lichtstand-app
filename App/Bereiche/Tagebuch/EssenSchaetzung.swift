@@ -475,7 +475,7 @@ struct EssenSchaetzungView: View {
                     .id("\(item.id)-\(item.food.id)")
                 }
                 if items.isEmpty { Text.ganz("Noch keine Zutaten.").foregroundStyle(Theme.textSoft) }
-                Button(ganz: "Zutat hinzufügen", systemImage: "plus") { sheet = .search }.formularZeile()
+                Button(ganz: "Zutat hinzufügen", systemImage: "plus") { sheet = .search }.labelStyle(ZeichenUeberText()).formularZeile()
             } footer: {
                 if isEstimated || dropped > 0 { Text.ganz(reviewNote) }
             }

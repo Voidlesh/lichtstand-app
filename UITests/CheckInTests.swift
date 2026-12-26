@@ -53,6 +53,10 @@ final class CheckInTests: XCTestCase {
         // „Täglich um 08:00“ steht auch an der Vorlage darunter, deshalb zählt die erste Zeile.
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'Woche'"), object: first)
         XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 8), .completed, "Der Check-in ist noch da")
+        // Beim Ändern dieselbe Rückfrage wie in der Liste, mit „Abbrechen“.
+        first.tap(); user.tap("Check-in löschen"); user.expect("Check-in löschen?"); user.settle(); user.photograph("checkin-loeschen-beim-aendern", in: self)
+        XCTAssertTrue(user.app.alerts.buttons["Abbrechen"].exists, "Hier fehlt „Abbrechen“")
+        user.app.alerts.buttons["Löschen"].tap(); XCTAssertTrue(user.element("Check-in löschen", in: .button).waitForNonExistence(timeout: 8), "Das Blatt ist noch offen")
     }
 
     /// Ohne Claude und mit Beispieldaten kommt nichts, und die Seite sagt es.

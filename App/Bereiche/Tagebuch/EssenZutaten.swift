@@ -27,7 +27,8 @@ struct EssenZutatZeile<Actions: View>: View {
                     Text.ganz(food.name).foregroundStyle(Theme.text)
                     if let note { Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft) }
                 }
-                .accessibilityElement(children: .combine)
+                // Der Stapel teilte die Höhe der Zeile sonst zwischen Name und Werten auf, und der Name endete mit „…“, obwohl darunter Platz war.
+                .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
                 Menu(content: actions) {
                     Image(systemName: "ellipsis").foregroundStyle(Theme.textSoft).tapSquare()
@@ -35,8 +36,9 @@ struct EssenZutatZeile<Actions: View>: View {
                 .accessibilityLabel("\(food.name): Aktionen")
             }
             TagebuchZahlFeld(title: "Menge", unit: "g", text: $text)
-            Text.ganz(values).font(.footnote.monospacedDigit()).foregroundStyle(grams > 0 ? Theme.textSoft : Theme.attention)
+            Text.ganz(values).font(.footnote.monospacedDigit()).foregroundStyle(grams > 0 ? Theme.textSoft : Theme.attention).fixedSize(horizontal: false, vertical: true)
         }
+        .kuerzungswache()
         .onChange(of: text) { grams = TagebuchZahl.grams(text) ?? 0 }
     }
 

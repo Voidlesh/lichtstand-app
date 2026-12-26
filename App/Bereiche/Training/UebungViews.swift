@@ -139,7 +139,7 @@ private struct UebungsName: View {
             // „Eigene“ unterscheidet sie von einer gleichnamigen aus dem Katalog.
             Text.ganz(((exercise.id.hasPrefix("eigen-") ? ["Eigene"] : []) + exercise.primary.map(\.name) + [exercise.equipment.name]).joined(separator: "\u{00A0}· ")).font(.footnote).foregroundStyle(Theme.textSoft)
         }
-        .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -362,7 +362,7 @@ struct UebungDetailView: View {
                     Text.ganz(exercise.primary.map(\.name).joined(separator: ", ")).font(.headline).foregroundStyle(Theme.text)
                     Text.ganz(exercise.equipment.name).font(.footnote).foregroundStyle(Theme.textSoft)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
             .accessibilityElement(children: .combine)
             if !exercise.hint.isEmpty { Text.ganz(exercise.hint).font(.subheadline).foregroundStyle(Theme.text).lineSpacing(3).fixedSize(horizontal: false, vertical: true) }
@@ -408,7 +408,7 @@ struct UebungDetailView: View {
             Text.ganz(TrainingText.fullDate(entry.date)).font(.footnote).foregroundStyle(Theme.textSoft)
             Text.ganz(entry.sets.map { TrainingText.result($0) }.joined(separator: ", ")).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text)
         }
-        .padding(.vertical, Theme.Space.xs).rowCard().accessibilityElement(children: .combine)
+        .fixedSize(horizontal: false, vertical: true).padding(.vertical, Theme.Space.xs).rowCard().accessibilityElement(children: .combine)
     }
 
     /// Für Halteübungen und Übungen ohne Zusatzgewicht zählt der beste Satz statt des Maximums.

@@ -81,7 +81,7 @@ struct PlanKarte: View {
                     Text.ganz(plan.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                     Text.ganz(detail(done: done, total: week.count)).font(.footnote).foregroundStyle(Theme.textSoft)
                 }
-                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 TrainingPfeil()
             }
             if showsWeeks { PlanWochenbalken(plan: plan, completed: completed) }
@@ -445,7 +445,7 @@ struct PlanEditor: View {
                                 Text.ganz(item.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                                 Text.ganz(Format.duration(Double(item.targetMinutes))).font(.footnote).foregroundStyle(Theme.textSoft)
                             }
-                            .multilineTextAlignment(.leading)
+                            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         }
                         .tapArea(maxWidth: .infinity, alignment: .leading)
                     }

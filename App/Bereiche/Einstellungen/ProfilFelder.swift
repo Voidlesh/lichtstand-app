@@ -114,7 +114,7 @@ struct MenueFeld<Value: Hashable>: View {
                     // Passt der Wert nicht daneben, steht er darunter, statt mitten im Wort zu brechen.
                     ViewThatFits(in: .horizontal) {
                         row
-                        VStack(alignment: .leading, spacing: Theme.Space.xs) { name; MenueWert(text: current) }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, Theme.Space.s)
+                        VStack(alignment: .leading, spacing: Theme.Space.xs) { name; MenueWert(text: current, alignment: .leading) }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, Theme.Space.s)
                     }
                 } else { row }
             }
@@ -133,10 +133,12 @@ struct MenueFeld<Value: Hashable>: View {
 /// Gewählter Wert mit dem Zeichen für ein Auswahlmenü.
 struct MenueWert: View {
     let text: String
+    /// Unter dem Namen linksbündig, daneben rechtsbündig.
+    var alignment: TextAlignment = .trailing
 
     var body: some View {
         HStack(spacing: 6) {
-            Text.ganz(text).multilineTextAlignment(.trailing)
+            Text.ganz(text).multilineTextAlignment(alignment)
             Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.medium)).accessibilityHidden(true)
         }
         .foregroundStyle(Theme.accent)

@@ -250,12 +250,12 @@ struct EssenEintragenView: View {
                         Text.ganz(food.name).foregroundStyle(Theme.text)
                         Text.ganz(subtitle(food)).font(.footnote).foregroundStyle(Theme.textSoft)
                     }
-                    .tapArea(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true).tapArea(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(.plain)
                 if food.origin == .own || food.origin == .recipe { menu(food) }
             }
-            .formularZeile()
+            .kuerzungswache().formularZeile()
         }
     }
 

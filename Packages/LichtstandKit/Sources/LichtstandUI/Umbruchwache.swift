@@ -25,6 +25,24 @@ public extension View {
     }
 }
 
+public extension View {
+    /// Um eine Zeile mit mehreren langen Texten: Meldet im Bedientest (`-umbruch`), wenn einer davon gekürzt gezeichnet ist. Die Umbruchwache der Seite misst nur Beispieltext und sieht das nicht.
+    /// Kürzt ein Stapel, obwohl Platz ist, hilft `fixedSize(horizontal: false, vertical: true)` am Text.
+    @ViewBuilder func kuerzungswache() -> some View {
+        #if DEBUG
+        if Umbruchwache.watchesText {
+            overlayPreferenceValue(Text.LayoutKey.self, alignment: .topLeading) { texts in
+                if texts.contains(where: { $0.layout.isTruncated }) {
+                    Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityIdentifier("umbruch-gekuerzt").accessibilityLabel("Ein Text dieser Zeile endet mit „…“")
+                }
+            }
+        } else { self }
+        #else
+        self
+        #endif
+    }
+}
+
 public extension Text {
     /// Der Weg zu jedem Text, der nicht sicher einzeilig ist, `Scripts/pruefe.sh` verlangt ihn. Gilt auch auf der Uhr und in Widgets. Ohne Silbentrennung, gemessen und gezeichnet.
     /// Die Einstellung der umgebenden Ansicht gilt nur fürs Messen: Mit ihr allein stand „Herz-/frequenz“ da, oder ein Satz endete mit „Kalor…“, obwohl er passt. Wo Englisch falsch umbricht, helfen unsichtbare Zeichen

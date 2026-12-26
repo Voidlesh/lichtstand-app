@@ -90,7 +90,7 @@ struct RechnungView: View {
                 Text.ganz(topic.id).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 Text.ganz(topic.short).font(.footnote).foregroundStyle(Theme.textSoft)
             }
-            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "arrow.right").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
         }
         .glassCard(padding: 14, radius: 22).accessibilityElement(children: .combine)

@@ -132,7 +132,7 @@ struct CoachEinstellungenView: View {
                     LevelBar(value: Double(quota.percent) / 100, color: quota.percent >= 90 ? Theme.attention : Theme.accent, height: 8)
                     Text.ganz("Neu ab \(quota.resetText())").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
-                .padding(.vertical, Theme.Space.xs).accessibilityElement(children: .combine)
+                .fixedSize(horizontal: false, vertical: true).padding(.vertical, Theme.Space.xs).accessibilityElement(children: .combine)
                 if let account = server.account { Text.ganz(photos(account.photosLeft)).font(.subheadline).foregroundStyle(Theme.textSoft) }
             } else if let problem = server.problem {
                 Text.ganz(problem.text()).foregroundStyle(Theme.textSoft)
@@ -239,6 +239,7 @@ private struct ProviderZeile: View {
                 Text.ganz(provider.coachName).foregroundStyle(Theme.text)
                 Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft)
             }
+            .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: Theme.Space.s)
             if isSelected { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Theme.accent).accessibilityHidden(true) }
         }

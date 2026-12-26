@@ -41,6 +41,7 @@ struct EinstellungenView: View {
                         Text.ganz(model.data.profile.name.isEmpty ? "Dein Profil" : model.data.profile.name).font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
                         Text.ganz(profileText).font(.subheadline).foregroundStyle(Theme.textSoft)
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.vertical, Theme.Space.s)
                 .accessibilityElement(children: .ignore).accessibilityLabel("Profil, \(model.data.profile.name.isEmpty ? "" : model.data.profile.name + ", ")\(profileText)")

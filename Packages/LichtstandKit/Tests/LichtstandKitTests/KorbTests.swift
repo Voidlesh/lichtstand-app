@@ -33,10 +33,10 @@ import Testing
         #expect(app.actions.basket(in: app.chatID) == nil)
         _ = await engine.ask(try typed("Mein Frühstück"), model: .standard) { _ in }
         let first = try #require(app.actions.basket(in: app.chatID))
-        #expect(first.text == "3\u{A0}Lebensmittel · 360\u{A0}kcal" && first.slot == .breakfast && app.actions.basket(in: UUID()) == nil)
+        #expect(first.text == "3\u{A0}Lebensmittel, 360\u{A0}kcal" && first.slot == .breakfast && app.actions.basket(in: UUID()) == nil)
         _ = await engine.ask(try typed("Doch zwei Brötchen"), model: .standard) { _ in }
         let second = try #require(app.actions.basket(in: app.chatID)), old = try #require(app.changes.first { $0.id == first.record.id })
-        #expect(second.text == "2\u{A0}Lebensmittel · 480\u{A0}kcal" && second.record.id != first.record.id)
+        #expect(second.text == "2\u{A0}Lebensmittel, 480\u{A0}kcal" && second.record.id != first.record.id)
         #expect(old.state == .declined && old.note == "Durch neue Mengen ersetzt." && old.arguments == nil && app.changes.count(where: \.isOpen) == 1)
         #expect(old.isReplaced && ChatReply.outdated([.change(old.id), .text("Prüf es.")], at: 1, changes: app.changes) == .replaced)
         guard case .failed = await app.actions.accept(first.record.id) else { Issue.record("Ersetztes lässt sich eintragen"); return }
