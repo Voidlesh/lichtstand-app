@@ -25,16 +25,18 @@ public struct CardButtonStyle: ButtonStyle {
 }
 public extension ButtonStyle where Self == CardButtonStyle { static var card: CardButtonStyle { CardButtonStyle() } }
 
-/// Kräftige Kapsel für die eine Haupthandlung einer Seite.
+/// Kräftige Kapsel für die eine Haupthandlung einer Seite. Ab zwei Zeilen begrenzt die Rundung sich selbst, sonst ragte die Schrift in großer Schrift über die Ecken.
 public struct MainButtonStyle: ButtonStyle {
     let color: Color
+    /// Einzeilig ist das noch genau die Kapsel: Mehr als die halbe Höhe rundet SwiftUI nicht.
+    public static let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
     @Environment(\.isEnabled) private var isEnabled
     public init(_ color: Color = Theme.selected) { self.color = color }
     public func makeBody(configuration: Configuration) -> some View {
         // Gesperrt wechselt die Farbe, statt durchsichtig zu werden: So bleibt die Schrift lesbar.
         configuration.label.font(.headline).foregroundStyle(isEnabled ? Theme.onAccent : Theme.textSoft).multilineTextAlignment(.center)
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
-            .frame(maxWidth: .infinity, minHeight: 50).background(isEnabled ? color : Theme.cardStrong, in: .capsule).contentShape(.capsule)
+            .frame(maxWidth: .infinity, minHeight: 50).background(isEnabled ? color : Theme.cardStrong, in: Self.shape).contentShape(Self.shape)
             .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }
@@ -59,8 +61,10 @@ public struct PageTitle: View {
     }
 }
 private struct ScaledTitle: ViewModifier {
+    /// Mehr passt nicht: „einverstanden?“ steht damit auch auf dem kleinen iPhone in einer Zeile.
+    private static let largest = 48.0
     @ScaledMetric(relativeTo: .title2) private var size = 24.0
-    func body(content: Content) -> some View { content.font(.system(size: size, weight: .semibold)) }
+    func body(content: Content) -> some View { content.font(.system(size: min(size, Self.largest), weight: .semibold)) }
 }
 private extension View { func scaledTitle() -> some View { modifier(ScaledTitle()) } }
 

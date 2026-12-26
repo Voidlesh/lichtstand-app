@@ -225,8 +225,10 @@ struct Bediener {
             attachment.name = pages == 1 ? name : "\(name)-\(page)"
             attachment.lifetime = .keepAlways
             test.add(attachment)
-            let cut = app.descendants(matching: .any).matching(identifier: "umbruch").firstMatch
-            if cut.exists { XCTFail("\(attachment.name ?? name): \(cut.label)") }
+            for mark in ["umbruch", "umbruch-zeichen"] {
+                let cut = app.descendants(matching: .any).matching(identifier: mark).firstMatch
+                if cut.exists { XCTFail("\(attachment.name ?? name): \(cut.label)") }
+            }
             if page < pages {
                 let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: start)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.18))
                 from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3)

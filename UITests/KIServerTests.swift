@@ -97,9 +97,10 @@ final class KIServerTests: XCTestCase {
     func testUmbruchwache() {
         for screen in ["assistent", "einrichtung", "schaetzung"] {
             for isOff in [true, false] {
-                let user = open(screen, "text", more: isOff ? ["-silbentrennung"] : []), mark = user.app.descendants(matching: .any)["umbruch"]
+                let user = open(screen, "text", more: isOff ? ["-silbentrennung"] : []), mark = user.app.descendants(matching: .any)["umbruch"], quote = user.app.descendants(matching: .any)["umbruch-zeichen"]
                 user.settle()
                 XCTAssertEqual(mark.waitForExistence(timeout: isOff ? 5 : 1), isOff, "\(screen), Schutz \(isOff ? "aus" : "an")")
+                XCTAssertEqual(quote.waitForExistence(timeout: isOff ? 5 : 1), isOff, "\(screen), Schlusszeichen, Schutz \(isOff ? "aus" : "an")")
             }
         }
     }

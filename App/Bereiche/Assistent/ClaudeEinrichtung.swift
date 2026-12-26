@@ -153,6 +153,6 @@ struct GleicherKnopf: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.headline).foregroundStyle(isEnabled ? Theme.text : Theme.textSoft).multilineTextAlignment(.center)
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
-            .frame(maxWidth: .infinity, minHeight: 50).background(Theme.cardStrong, in: .capsule).contentShape(.capsule).opacity(configuration.isPressed ? 0.75 : 1)
+            .frame(maxWidth: .infinity, minHeight: 50).background(Theme.cardStrong, in: MainButtonStyle.shape).contentShape(MainButtonStyle.shape).opacity(configuration.isPressed ? 0.75 : 1)
     }
 }

@@ -27,7 +27,7 @@ struct EigeneKIView: View {
             EmptyNote(symbol: "pause.fill", title: "Im Demo-Modus ruht die Übertragung", text: "Beispieldaten gehen nie an den Server. Schalte den Demo-Modus in den Einstellungen aus, dann richtest du hier deine KI ein.")
                 .padding(Theme.Space.l)
         }
-        .umbruchwache().pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.2)
+        .unterLeisteAusblenden().umbruchwache().pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.2)
     }
 }
 
@@ -82,7 +82,7 @@ private struct EigeneKIInhalt: View {
                     point("bubble.left.and.text.bubble.right.fill", "Frag deine eigene KI nach Schlaf, Erholung, Training und mehr.")
                     point("person.crop.circle.badge.checkmark", "Geht mit Claude, auch kostenlos. Bei ChatGPT nur mit Business, Enterprise oder Edu.")
                     point("eye.fill", "Sie sieht nur die Bereiche, die du einschaltest. Am Anfang ist alles aus.")
-                    point("pencil", "Ändern darf sie nur, was du ihr extra erlaubst, zum Beispiel deinen Trainingsplan.")
+                    point("pencil.circle.fill", "Ändern darf sie nur, was du ihr extra erlaubst, zum Beispiel deinen Trainingsplan.")
                     point("xmark.circle.fill", "Du trennst sie hier jederzeit. Die Kopie deiner Werte löschst du mit einem eigenen Knopf.")
                 }
                 .glassCard(padding: Theme.Space.xl)
@@ -90,7 +90,7 @@ private struct EigeneKIInhalt: View {
             }
             .padding(Theme.Space.l)
         }
-        .scrollBounceBehavior(.basedOnSize).umbruchwache().pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
+        .scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden().umbruchwache().pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
     }
 
     private func point(_ symbol: String, _ text: String) -> some View {
@@ -122,7 +122,7 @@ private struct EigeneKIInhalt: View {
                 if !isExpired, !engine.isUnchecked { stop }
             }
         }
-        .lichtForm(Theme.sleep).umbruchwache()
+        .unterLeisteAusblenden().lichtForm(Theme.sleep).umbruchwache()
         .sheet(item: $opened) { VorschlaegeBlatt(group: $0) }
         .task { isDenied = await Reminders.isDenied() }
     }

@@ -216,6 +216,7 @@ private struct CodeKopieren: View {
 /// Adresse zum Kopieren. Sie darf umbrechen, abgeschnitten wäre sie nutzlos.
 private struct Adresse: View {
     let text: String, action: String
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isCopied = false
 
     var body: some View {
@@ -226,8 +227,8 @@ private struct Adresse: View {
             Button { UIPasteboard.general.string = text; isCopied = true } label: { Label(isCopied ? "Kopiert" : action, systemImage: isCopied ? "checkmark" : "doc.on.doc") }
                 .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
         }
-        // Der Knopf bringt unten schon Luft mit.
-        .padding([.top, .horizontal], Theme.Space.m).background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.small, style: .continuous))
+        // Der Knopf bringt unten schon Luft mit, in sehr großer Schrift füllt er seine Fläche ganz.
+        .padding([.top, .horizontal], Theme.Space.m).padding(.bottom, typeSize.isAccessibilitySize ? Theme.Space.m : 0).background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.small, style: .continuous))
         .task(id: isCopied) { if isCopied { try? await Task.sleep(for: .seconds(3)); isCopied = false } }
     }
 }

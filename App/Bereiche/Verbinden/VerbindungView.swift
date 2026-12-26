@@ -29,7 +29,7 @@ struct VerbindungView: View {
                 leave(connection)
             }
         }
-        .lichtForm(Theme.sleep).umbruchwache()
+        .unterLeisteAusblenden().lichtForm(Theme.sleep).umbruchwache()
         .navigationTitle(connection?.who.title ?? "Verbindung").navigationBarTitleDisplayMode(.inline)
         // Getrennt, hier oder über „Übertragung beenden“.
         .onChange(of: connection == nil || engine.leaving.contains(id), initial: true) { _, isGone in if isGone { dismiss() } }

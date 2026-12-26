@@ -13,15 +13,26 @@ struct FreigabeZeile: View {
 
     var body: some View {
         Toggle(isOn: $isOn) {
-            VStack(alignment: .leading, spacing: 2) {
+            GanzePunkte { VStack(alignment: .leading, spacing: 2) {
                 Text.ganz(area.title).foregroundStyle(Theme.text)
                 Text.ganz(area.content).font(.footnote).foregroundStyle(Theme.textSoft)
                 if let caution = area.caution { Text.ganz(caution).font(.footnote).foregroundStyle(Theme.text) }
                 if let status { Text.ganz(status).font(.footnote.weight(.semibold)).foregroundStyle(Theme.attention) }
             }
-            .fixedSize(horizontal: false, vertical: true)
+            .fixedSize(horizontal: false, vertical: true) }
         }
         .disabled(isLocked)
+    }
+}
+
+/// Rundet die Höhe auf ganze Punkte auf. Ist eine Zeile der Liste ein Drittel Punkt zu hoch, schaut zwischen ihr und der nächsten der dunkle Seitengrund durch.
+private struct GanzePunkte: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(proposal) ?? .zero
+        return CGSize(width: size.width, height: size.height.rounded(.up))
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: proposal.height))
     }
 }
 
@@ -56,7 +67,7 @@ struct FreigabenView: View {
                 .listRowBackground(Theme.card)
             }
         }
-        .lichtForm(Theme.sleep).umbruchwache()
+        .unterLeisteAusblenden().lichtForm(Theme.sleep).umbruchwache()
         .navigationTitle("Freigaben").navigationBarTitleDisplayMode(.inline)
     }
 
@@ -131,7 +142,7 @@ struct EigeneKIEinrichtung: View {
             } footer: { if chosen.isEmpty { Text.ganz("Schalte mindestens einen Bereich ein.").padding(.horizontal, Theme.Space.l) } }
             .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
         }
-        .lichtForm(Theme.sleep).umbruchwache()
+        .unterLeisteAusblenden().lichtForm(Theme.sleep).umbruchwache()
         .navigationTitle("Freigaben")
     }
 

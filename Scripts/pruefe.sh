@@ -24,6 +24,13 @@ hits=$(grep -rnE '(^|[^A-Za-z])TextField\(' App --include='*.swift' | grep -vE '
 # Die Umbruchwache misst nur. Ob gezeichneter Text trennt oder mit „…“ endet, entscheidet allein die Einstellung direkt am Text.
 hits=$(grep -rnE '(^|[^.A-Za-z])Text\(' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung,RechercheKarte}.swift --include='*.swift')
 [ -n "$hits" ] && report "Text mit Silbentrennung auf einer Seite zur Zustimmung, zur eigenen KI oder zur Suche im Netz. Lösung: Text.ganz(…) benutzen." "$hits"
+# `Text.ganz` trennt nicht. Ein Wort, das in größter Schrift breiter als die Zeile ist, bricht dort ohne Trennstrich mitten durch.
+hits=$(perl -CSD -Mutf8 -ne '
+  BEGIN { open(my $f, "<:utf8", "Packages/LichtstandKit/Sources/LichtstandKit/Daten/Zeilenumbruch.swift") or die; while (<$f>) { while (/"([^"]*\|[^"]*)"/g) { my $w = $1; $w =~ s/\|//g; $known{$w} = 1 } } }
+  next if m{^\s*//}; s/\\(\((?:[^()]++|(?1))*\))/ /g;
+  while (/"((?:[^"\\]|\\.)*)"/g) { my $s = $1; next unless $s =~ / / or $s =~ /^\p{Lu}/; while ($s =~ /(\p{L}{13,})/g) { print "$ARGV: $1\n" unless $known{$1} } }' \
+  App/Bereiche/Verbinden/*.swift App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung,RechercheKarte,PlanVorschlag,Aktionszeile}.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Abgleich/*.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Gespraech/ServerProblem.swift | sort -u)
+[ -n "$hits" ] && report "Langes Wort ohne Trennstelle, in größter Schrift bricht es mitten durch. Lösung: in LineBreaks.longWords mit „|“ an der Trennstelle eintragen." "$hits"
 
 # Nach einem schließenden Anführungszeichen bricht iOS vor einer Klammer nicht um. Beides zusammen gilt als ein Wort und wird mitten darin getrennt.
 hits=$(grep -rnF '“ (' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung}.swift --include='*.swift')
@@ -36,6 +43,23 @@ hits=$(grep -rnE 'safeAreaInset\(edge: *\.bottom' App --include='*.swift' | grep
 # Die Maske schnitte sonst auch den Seitengrund ab, und hinter der Kopfleiste würde es schwarz.
 hits=$(grep -rnE '(lichtForm|pageBackground)\(.*unterLeisteAusblenden\(' App --include='*.swift')
 [ -n "$hits" ] && report "Maske nach dem Seitengrund. Lösung: unterLeisteAusblenden() vor lichtForm(…) und pageBackground(…) schreiben." "$hits"
+# Jede rollende Seite braucht die Maske, in den Ordnern Assistent und Verbinden und in jeder Datei, die sie schon benutzt. Gesucht wird sie hinter der
+# schließenden Klammer. AssistentView blendet an einer Stelle für alle drei Seiten aus, GespraecheBeispiel gibt es nur beim Entwickeln.
+[ "$(grep -c 'content\.unterLeisteAusblenden()' App/Bereiche/Assistent/AssistentView.swift)" = 1 ] || report "Dem Gespräch fehlt die Maske unter der Kopfleiste. Lösung: content.unterLeisteAusblenden()." App/Bereiche/Assistent/AssistentView.swift
+hits=$({ find App/Bereiche/Assistent App/Bereiche/Verbinden -name '*.swift'; grep -rl 'unterLeisteAusblenden' App --include='*.swift'; } | sort -u | grep -vE '/(AssistentView|GespraecheBeispiel)\.swift$' | while read -r file; do
+  awk '
+    function indent(line) { match(line, /^ */); return RLENGTH }
+    function done() { if (start && !masked) print FILENAME ":" start ": " head; start = 0 }
+    start && ended && indent($0) >= 8 && indent($0) < depth && /^ *}/ { depth = indent($0) }  # die Maske darf auch an der Ansicht darum hängen
+    start && ended && !(indent($0) > depth || (indent($0) == depth && substr($0, depth + 1) ~ /^(\.|}|\/\/|#)/)) && !/^#/ { done() }
+    start && !ended && indent($0) == depth && substr($0, depth + 1, 1) == "}" { ended = 1 }
+    start && ended && /unterLeisteAusblenden\(/ { masked = 1 }
+    !start && /^ *(ScrollView|Form|List)( *\{|\()/ && !/\(\.horizontal/ {
+      start = FNR; head = $0; sub(/^ */, "", head); depth = indent($0); masked = /unterLeisteAusblenden\(/; ended = /} *$|}\./
+    }
+    END { done() }' "$file"
+done)
+[ -n "$hits" ] && report "Rollende Seite ohne Maske: Ihr Text scheint unter Uhrzeit und Kopfleiste durch. Lösung: .unterLeisteAusblenden() hinter die schließende Klammer, vor lichtForm(…) oder pageBackground(…)." "$hits"
 
 # iOS zeigt `confirmationDialog` als schmale Sprechblase ohne „Abbrechen“. Das passt nur zu einem kurzen, festen Satz.
 hits=$(find App -name '*.swift' -print0 | xargs -0 perl -CSD -Mutf8 -0777 -ne '
