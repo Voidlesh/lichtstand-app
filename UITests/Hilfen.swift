@@ -83,18 +83,36 @@ struct Bediener {
         XCTFail(shown.exists ? shown.label : "Die Probe erscheint nicht", file: file, line: line)
     }
 
+    /// Ruft die laufende App, siehe `Zuruf`: `lichtstand.uhr.vor` stellt die Uhr der Gespräche eine Viertelstunde vor.
+    static func call(_ name: String) { CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(name as CFString), nil, nil, true) }
+
+    /// Schreibt ins Protokoll, was sich in der App gerade bewegt. `Scripts/ruhe.sh` und die Bilder nennen sonst nur, dass etwas hing, nicht was.
+    private func noteMovement(_ occasion: String) {
+        Self.call("lichtstand.bewegungen")
+        let field = app.descendants(matching: .any)["bewegungen"].firstMatch
+        let text = field.waitForExistence(timeout: 5) ? field.label : "Die App antwortet nicht"
+        XCTContext.runActivity(named: "UNRUHE \(occasion): \(text)") { _ in }
+    }
+
+    /// Kommt die App nicht zur Ruhe, wartet XCTest in einem einzigen Schritt 60 Sekunden. So lange braucht sonst keiner.
+    private func timed(_ occasion: String, _ step: () -> Void) {
+        let start = Date()
+        step()
+        if Date().timeIntervalSince(start) > 50 { noteMovement("bei \(occasion)") }
+    }
+
     /// Schreibt in ein Feld, sobald es die Eingabe hat.
     /// `place`: dorthin getippt landet die Schreibmarke, sonst in der Mitte des Feldes.
     func type(_ text: String, into target: XCUIElement, at place: XCUICoordinate? = nil) {
         tap(target, at: place) { app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == 1")).firstMatch.waitForExistence(timeout: 3) }
-        target.typeText(text)
+        timed("Tippen") { target.typeText(text) }
     }
 
     /// Vereinzelt kommt ein Tipp nicht an, die Ursache ist offen. Genau ein zweiter ist erlaubt. `Scripts/tipps.sh` macht daraus eine Warnung am Lauf, ab dem dritten je Teil wird er rot.
     /// `place`: getippt wird dort statt in der Mitte.
     func tap(_ target: XCUIElement, at place: XCUICoordinate? = nil, until hasArrived: () -> Bool) {
         waitForPlace(of: target)
-        if let place { place.tap() } else { target.tap() }
+        timed("Tipp") { if let place { place.tap() } else { target.tap() } }
         guard !hasArrived() else { return }
         Self.repeated += 1
         let name = target.identifier.isEmpty ? target.label : target.identifier
@@ -103,6 +121,7 @@ struct Bediener {
             picture.name = "nachgetippt-\(Self.repeated)"; picture.lifetime = .keepAlways
             step.add(picture)
         }
+        noteMovement("nach verlorenem Tipp")
         if let place { place.tap() } else { target.tap() }
     }
 
@@ -160,18 +179,20 @@ struct Bediener {
         // Den untersten Rand fängt iOS für die Home-Geste ab, dort kommt kein Tipp an. Das kleine iPhone hat sie nicht.
         if !isReachable(target) || (app.frame.height > 800 && target.frame.midY > app.frame.maxY - 40) { _ = scroll(to: target) }
         guard isReachable(target) else { XCTFail("„\(text)“ ist verdeckt", file: file, line: line); return }
-        target.tap()
+        timed("„\(text)“") { target.tap() }
     }
 
     /// Legt einen Schalter in einer Liste um. Getippt wird rechts auf den Schalter, die Beschriftung daneben reagiert nicht.
     /// `isLarge`: In sehr großer Schrift steht der Schalter unten rechts unter dem Text.
-    /// `turnsOn`: Der Schalter muss danach an sein, sonst gilt der Tipp als verloren. Nicht setzen, wo die App ihn von selbst zurückstellen darf.
-    func toggle(_ text: String, isLarge: Bool = false, turnsOn: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
+    /// `turnsOn`: Der Schalter muss danach an sein, sonst gilt der Tipp als verloren. Wo die App ihn von selbst zurückstellen darf, stattdessen `until`:
+    /// der Satz, an dem man erkennt, dass der Tipp ankam. Nach dem Rollen ans Seitenende ging der erste Tipp auf dem kleinen iPhone schon zweimal verloren.
+    func toggle(_ text: String, isLarge: Bool = false, turnsOn: Bool = false, until sentence: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
         let target = element(text, in: .switch)
         let place = isLarge ? target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 1)).withOffset(CGVector(dx: 0, dy: -22)) : target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))
         _ = target.waitForExistence(timeout: 8)
         guard reach(target, at: place) else { XCTFail("Schalter „\(text)“ fehlt", file: file, line: line); return }
         if isLarge { settle() }
+        if let sentence { tap(target, at: place) { element(sentence).waitForExistence(timeout: 20) }; return }
         guard turnsOn else { place.tap(); return }
         tap(target, at: place) { XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: target)], timeout: 4) == .completed }
     }

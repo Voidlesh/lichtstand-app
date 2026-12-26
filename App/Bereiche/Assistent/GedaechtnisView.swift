@@ -118,6 +118,7 @@ private struct ZeileBearbeiten: View {
                 Section {
                     TextField(leise: "Zum Beispiel: Ich trainiere am liebsten morgens.", text: $text, axis: .vertical).lineLimit(3...8).focused($isTyping).accessibilityLabel("Zeile")
                         .onChange(of: text) { problem = nil }
+                        .tippZeile($isTyping)
                 } footer: {
                     if let problem {
                         Label { Text(problem.text).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
@@ -139,7 +140,7 @@ private struct ZeileBearbeiten: View {
             }
             .onAppear { isTyping = memory == nil }
         }
-        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+        .blattHoehe([.medium, .large]).presentationDragIndicator(.visible)
     }
 
     private func save() {
@@ -178,7 +179,7 @@ struct GedaechtnisImport: View {
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             } else {
                 Section {
-                    TextField(leise: "Text hier einfügen", text: $text, axis: .vertical).lineLimit(6...12).focused($isTyping).accessibilityLabel("Text aus einer anderen KI")
+                    TextField(leise: "Text hier einfügen", text: $text, axis: .vertical).lineLimit(6...12).focused($isTyping).accessibilityLabel("Text aus einer anderen KI").tippZeile($isTyping)
                 } header: { Text("Was weiß die andere KI über dich?") } footer: { Text.tidy(note(found)) }
                 .listRowBackground(Theme.card)
                 if !found.kept.isEmpty { sent(found) }

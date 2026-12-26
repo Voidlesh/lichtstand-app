@@ -9,8 +9,7 @@ public struct TextButtonStyle: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .multilineTextAlignment(alignment == .leading ? .leading : alignment == .trailing ? .trailing : .center)
-            .frame(minWidth: 44, minHeight: 44, alignment: alignment)
-            .contentShape(.rect)
+            .tapArea(isWide: true, alignment: alignment)
             .opacity(configuration.isPressed ? 0.55 : 1)
     }
 }
@@ -184,7 +183,7 @@ public struct PillPicker<Item: Hashable>: View {
                 Button { withAnimation(.smooth(duration: 0.25)) { selection = item } } label: {
                     Text(name(item)).font(.footnote.weight(.semibold)).foregroundStyle(isSelected ? Theme.onAccent : Theme.textSoft)
                         .padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 33).background(isSelected ? Theme.selected : Theme.card, in: .capsule)
-                        .frame(minHeight: 44).contentShape(.rect)
+                        .tapArea()
                 }
                 .buttonStyle(.plain).accessibilityAddTraits(isSelected ? [.isSelected] : [])
             }
@@ -346,6 +345,8 @@ public enum Format {
         let parts = Calendar.current.dateComponents([.hour, .minute], from: d)
         return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
     }
+    /// „07:00 Uhr“ mit festem Leerzeichen, sonst steht „Uhr“ in großer Schrift allein in der nächsten Zeile.
+    public static func clock(_ d: Date) -> String { "\(time(d))\u{A0}Uhr" }
 }
 
 // MARK: Wecker

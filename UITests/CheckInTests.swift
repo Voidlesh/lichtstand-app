@@ -190,6 +190,7 @@ final class CheckInTests: XCTestCase {
                 let text = user.app.descendants(matching: .any).matching(identifier: "blatttext").firstMatch, button = user.element("Dazu nachfragen", in: .button)
                 guard text.waitForExistence(timeout: 10), button.waitForExistence(timeout: 10) else { XCTFail("\(place): Das Blatt ist nicht offen"); continue }
                 user.settle(); user.photograph("blatt-\(place)", in: self)
+                if size == nil { XCTAssertEqual(user.smallTargets(), [], "\(place): Zu kleine Knöpfe im Blatt") }
                 if size != nil {
                     // Bis der Text stehen bleibt. Unterwegs scheint er weder oben noch unten durch.
                     var last = CGFloat.infinity

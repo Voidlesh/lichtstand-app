@@ -160,7 +160,7 @@ private struct WochenKapsel: View {
         }
         .font(.footnote.weight(.semibold)).padding(.horizontal, 11).padding(.vertical, Theme.Space.xs)
         .background(Theme.cardStrong.opacity(0.72), in: .capsule)
-        .frame(minHeight: 44).contentShape(.rect).accessibilityElement(children: .combine).accessibilityHint("Öffnet den Verlauf")
+        .tapArea().accessibilityElement(children: .combine).accessibilityHint("Öffnet den Verlauf")
     }
 
     private var text: String {

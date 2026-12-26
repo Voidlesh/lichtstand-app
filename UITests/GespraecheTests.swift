@@ -141,7 +141,7 @@ final class GespraecheTests: XCTestCase {
         }
         check("„Gründlich“"); user.photograph("vertraulich-bleibt", in: self)
         user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt"); user.settle()
-        user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap(); user.confirmNotice("Zustimmung zurückgezogen")
+        user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap(); user.confirmNotice("Claude ist aus")
         check("„Zustimmung zurückziehen“")
         user.tap("Senden"); user.expect("ohne Nutzung", timeout: 20)
     }

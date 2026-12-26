@@ -7,20 +7,27 @@ import Foundation
 public enum LineBreaks {
     private static let softHyphen = "\u{AD}", breakHere = "\u{200B}", keepTogether = "\u{2060}"
 
-    /// Wörter ab 13 Buchstaben passen in größter Schrift nicht in eine Zeile. `|`: Hier darf ein Trennstrich stehen.
-    /// `Scripts/pruefe.sh` verlangt jedes solche Wort der Seiten mit `Text.ganz`.
+    /// Wörter ab 11 Buchstaben passen in größter Schrift auf dem kleinen iPhone nicht sicher in eine Zeile, mit einem Komma dahinter schon solche ab 10.
+    /// `|`: Hier darf ein Trennstrich stehen.
+    /// `Scripts/pruefe.sh` verlangt jedes ab 11 der Seiten mit `Text.ganz`.
     public static let longWords = [
-        "Anmelde|verfahren", "Aus|geschaltet", "Benutzer|definierten", "Beispiel|daten", "Einladungs|code", "Ein|stellungen", "Erholungs|wert",
-        "Herzfrequenz|variabilität", "Internet|verbindung", "Kohlen|hydrate", "Nutzungs|regeln", "Plan|änderungen", "Schlüssel|bund", "Tages|belastung",
-        "Trainings|plan", "Zurück|genommen", "Zusammen|gefasst", "aus|geschaltet", "ein|verstanden", "foto|grafierst", "ver|schlüsselt",
-        "zurück|genommen", "zurück|gezogen",
+        "Aktuali|siere", "Anmelde|verfahren", "Assis|tenten", "Atem|frequenz", "Aufwärm|satz", "Aufwärm|sätze", "Aus|geschaltet", "Aus|schalten",
+        "Beispiel|daten", "Benutzer|definierten", "Bestä|tigung", "Bio|logisches", "Connec|toren", "Daten|schutz", "Doppel|tippen", "Einladungs|code",
+        "Einzel|heiten", "Ein|getragen", "Ein|stellungen", "Erholungs|wert", "Geburts|datum", "Herz|frequenz|varia|bilität", "Hinter|grund", "Instal|liere",
+        "Internet|verbindung", "Kohlen|hydrate", "Labor|werte", "Mittei|lungen", "Nicker|chen", "Nutzungs|regeln", "Plan|änderungen", "Schlaf|wert",
+        "Schlüssel|bund", "Spazier|gang", "Tages|belastung", "Tages|verlauf", "Trainings|plan", "Unter|haltung", "Verbin|dungen", "Weck|zeiten",
+        "Zurück|genommen", "Zurück|setzen", "Zusammen|gefasst", "ab|gebrochen", "aktuali|siere", "anver|traust", "auf|gebraucht", "aus|geschaltet",
+        "beant|worten", "beant|wortet", "bio|logisches", "ein|gerichtet", "ein|getragen", "ein|richtest", "ein|schaltest", "ein|verstanden", "ent|scheidest",
+        "ent|scheidet", "foto|grafierst", "frei|gegeben", "hier|bleiben", "kosten|losen", "persön|lichen", "unter|stützt", "ver|schlüsselt", "ver|schwinden",
+        "ver|schwindet", "vor|schlagen", "weiter|fragen", "zurück|genommen", "zurück|gezogen", "zurück|holen", "zurück|nehmen", "zurück|setzen",
+        "zurück|ziehen", "Über|tragung",
     ]
     private static let breaks = Dictionary(uniqueKeysWithValues: longWords.map { ($0.replacingOccurrences(of: "|", with: ""), $0.replacingOccurrences(of: "|", with: softHyphen)) })
 
     public static func marked(_ text: String) -> String {
         var shown = "", word = "", before: Character?
         let all = Array(text)
-        func close() { shown += word.count > 12 ? breaks[word] ?? word : word; word = "" }
+        func close() { shown += word.count > 9 ? breaks[word] ?? word : word; word = "" }
         for (index, character) in all.enumerated() {
             defer { before = character }
             if character.isLetter { word.append(character); continue }

@@ -114,7 +114,7 @@ private struct UebungsListe<Row: View>: View {
         HStack(spacing: 6) { Text(text).lineLimit(1); Image(systemName: "chevron.down").imageScale(.small).accessibilityHidden(true) }
             .font(.footnote.weight(.semibold)).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
             .padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 35).background(isOn ? Theme.selected : Theme.card, in: .capsule)
-            .frame(minHeight: 44).contentShape(.rect)
+            .tapArea()
     }
 }
 
@@ -214,10 +214,10 @@ struct UebungsAuswahl: View {
                     if allowsMany { mark(isOn) }
                     UebungsName(exercise: exercise)
                 }
-                .frame(minHeight: 44).contentShape(.rect)
+                .tapArea()
             }
             .buttonStyle(.card).accessibilityAddTraits(isOn ? .isSelected : [])
-            NavigationLink { UebungDetailView(exerciseID: exercise.id) } label: { ArrowBox().frame(width: 44, height: 44).contentShape(.rect) }
+            NavigationLink { UebungDetailView(exerciseID: exercise.id) } label: { ArrowBox().tapSquare() }
                 .buttonStyle(.plain).accessibilityLabel("Ausführung und Verlauf von \(exercise.name)")
         }
         .rowCard()

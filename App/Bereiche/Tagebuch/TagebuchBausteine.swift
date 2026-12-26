@@ -97,7 +97,7 @@ struct TagebuchDreierschalter: View {
                 .foregroundStyle(isOn ? (answer == .open ? Theme.textSoft : Theme.text) : Theme.textFaint.opacity(0.75))
                 .frame(width: 44, height: 37)
                 .background { if isOn { shape.fill(Self.fill(answer)).overlay { shape.strokeBorder(Self.edge(answer), lineWidth: 1) } } }
-                .frame(height: 44).contentShape(.rect)
+                .tapArea()
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(name): \(Self.word(answer))")
@@ -239,6 +239,6 @@ struct TagebuchBlatt<Content: View, Actions: View>: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { dismiss() } } }
         }
-        .presentationDetents(activeDetents)
+        .blattHoehe(activeDetents)
     }
 }

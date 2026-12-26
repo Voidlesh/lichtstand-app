@@ -173,7 +173,7 @@ private struct ErnaehrungMahlzeit: View {
             Button(action: add) {
                 Image(systemName: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
                     .frame(width: 33, height: 33).background(Theme.cardStrong, in: .circle)
-                    .frame(width: 44, height: 44).contentShape(.rect)
+                    .tapSquare()
             }
             .buttonStyle(.card)
             .accessibilityLabel("\(slot.name): Essen hinzufügen")
@@ -192,8 +192,7 @@ private struct ErnaehrungMahlzeit: View {
                         .foregroundStyle(Theme.textSoft)
                 }
                 .padding(.leading, Theme.Space.xs)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(.rect)
+                .tapArea(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.plain)
             .accessibilityHint("Menge ändern")
@@ -201,7 +200,7 @@ private struct ErnaehrungMahlzeit: View {
                 Button("Menge ändern", systemImage: "pencil") { edit(meal) }
                 Button("Löschen", systemImage: "trash", role: .destructive) { model.deleteMeal(meal) }
             } label: {
-                Image(systemName: "ellipsis").foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).contentShape(.rect)
+                Image(systemName: "ellipsis").foregroundStyle(Theme.textSoft).tapSquare()
             }
             .accessibilityLabel("\(meal.food.name): Aktionen")
         }

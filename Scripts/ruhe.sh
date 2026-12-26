@@ -4,4 +4,5 @@
 # Aufruf: Scripts/ruhe.sh <uitests.log>
 awk '/Test Case .* started/ { test = $0; sub(/^.*Tests\./, "", test); sub(/\].*/, "", test) }
   /App animations complete notification not received/ { if (!count[test]++) order[++n] = test }
-  END { for (i = 1; i <= n; i++) printf "::warning title=App kam nicht zur Ruhe::%s: %d-mal 60 Sekunden ohne Ruhe. Im Protokoll (uitests.log) den Schritt davor ansehen: Welche Animation läuft dort ohne Ende, und wirken Tipps noch?\n", order[i], count[order[i]] }' "${1:?Protokoll fehlt}"
+  /t = .*UNRUHE bei / { what = $0; sub(/^.*UNRUHE bei /, "", what); moving[test] = moving[test] " Dabei lief bei " what "." }
+  END { for (i = 1; i <= n; i++) printf "::warning title=App kam nicht zur Ruhe::%s: %d-mal 60 Sekunden ohne Ruhe. Im Protokoll (uitests.log) den Schritt davor ansehen: Welche Animation läuft dort ohne Ende, und wirken Tipps noch?%s\n", order[i], count[order[i]], moving[order[i]] }' "${1:?Protokoll fehlt}"

@@ -92,4 +92,21 @@ public extension QuestionTopic {
     static func needsHelpFirst(_ question: String) -> Bool {
         Intake.concern(question) != nil || symptomConcern(question) != nil || crisisConcern(question) != nil || priority(question, calendarOn: false)?.isEmergency == true
     }
+
+    /// Eine allgemeine Frage nach gewöhnlichen Schmerzen, etwa bei der Periode. Jedes Wort muss bekannt sein: „in der Brust“, „starke“ oder „ich habe“
+    /// machen daraus sofort wieder einen klaren Notfall. Gilt nur für die Größe der Knöpfe auf der Karte, im Gespräch bleibt die Antwort dieselbe.
+    static func asksAboutOrdinaryPain(_ question: String) -> Bool {
+        let found = words(question)
+        return found.contains(where: ordinaryPains.contains) && found.contains(where: askingWords.contains)
+            && found.allSatisfy { ordinaryPains.contains($0) || askingWords.contains($0) || plainWords.contains($0) }
+    }
+
+    private static let ordinaryPains: Set<String> = {
+        let places = ["", "kopf", "rücken", "hals", "zahn", "ohren", "gelenk", "knie", "schulter", "nacken", "bauch", "magen", "unterleibs", "regel", "perioden", "menstruations", "muskel", "waden"]
+        let kinds = ["schmerz", "schmerzen", "krampf", "krämpfe", "krämpfen"]
+        return Set(places.flatMap { place in kinds.map { folded(place + $0) } })
+    }()
+    private static let askingWords = Set(["was", "wie", "welche", "welches", "warum", "woher", "hilft", "helfen"].map(folded))
+    private static let plainWords = Set(["gegen", "bei", "beim", "nach", "von", "vom", "der", "die", "das", "den", "dem", "und", "oder", "man", "kann", "tun", "am", "besten", "gut", "kommen", "entstehen",
+                                         "periode", "regel", "regelblutung", "menstruation", "mittel", "hausmittel", "übungen", "wärme", "sport", "sitzen", "training"].map(folded))
 }

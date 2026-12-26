@@ -177,9 +177,10 @@ struct CoachEinstellungenView: View {
     /// Rote Schrift hätte auf der Karte zu wenig Kontrast.
     private func warned(_ title: String, _ symbol: String) -> some View {
         // Kein `Label`: Das rückt in großer Schrift die zweite Zeile unter das Zeichen.
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
+        ZeichenReihe(alignment: .firstTextBaseline) {
             // Gleiche Breite für jedes Zeichen, sonst beginnen die Texte versetzt.
             Image(systemName: symbol).foregroundStyle(Theme.alert).frame(width: symbolWidth).accessibilityHidden(true)
+        } content: {
             Text(title).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
         }
     }
@@ -193,7 +194,7 @@ struct CoachEinstellungenView: View {
     private func withdraw() {
         server.setConsent(false)
         useRules()
-        model.tell("Es geht nichts mehr an Claude.\(server.access == .none ? "" : " Dein Zugang auf dem Server besteht noch. Löschen kannst du ihn hier unter „Verbindung zu Claude“.")", title: "Zustimmung zurückgezogen")
+        model.tell("Es geht nichts mehr an Claude.\(server.access == .none ? "" : " Dein Zugang auf dem Server besteht noch. Löschen kannst du ihn hier unter „Verbindung zu Claude“.")", title: "Claude ist aus")
     }
 
     private func disconnect() {
@@ -241,7 +242,7 @@ private struct ProviderZeile: View {
             Spacer(minLength: Theme.Space.s)
             if isSelected { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Theme.accent).accessibilityHidden(true) }
         }
-        .frame(minHeight: 44).contentShape(.rect).accessibilityElement(children: .combine)
+        .tapArea().accessibilityElement(children: .combine)
     }
 
     private var symbol: String { switch provider { case .rules: "list.bullet"; case .onDevice: "iphone"; case .claude: "sparkles" } }

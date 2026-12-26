@@ -78,7 +78,7 @@ struct ZyklusKalender: View {
         let target = Self.next(visibleMonth ?? current, by: count), exists = months.contains(target)
         return Button { show(target) } label: {
             Image(systemName: symbol).font(.subheadline.weight(.semibold)).foregroundStyle(exists ? Theme.text : Theme.textFaint.opacity(0.5))
-                .frame(width: 44, height: 44).contentShape(.rect)
+                .tapSquare()
         }
         .buttonStyle(.plain).disabled(!exists).accessibilityLabel(label)
     }

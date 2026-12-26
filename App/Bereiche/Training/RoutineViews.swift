@@ -42,7 +42,7 @@ struct RoutinenView: View {
                     Button("Bearbeiten", systemImage: "pencil") { editing = routine }
                     Button("Duplizieren", systemImage: "plus.square.on.square") { duplicate(routine) }
                     Button("Löschen", systemImage: "trash", role: .destructive) { toDelete = routine }
-                } label: { Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).contentShape(.rect) }
+                } label: { Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Theme.textSoft).tapSquare() }
                 .accessibilityLabel("Optionen für \(routine.name)")
             }
             Button("Starten", systemImage: "play.fill") { flow.start(TrainingStart(title: routine.name, routineID: routine.id), model: model) }
@@ -109,9 +109,9 @@ struct RoutineEditor: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                TextField(leise: "Name der Routine", text: $draft.name).font(.title3.weight(.semibold)).frame(minHeight: 44)
+                TextField(leise: "Name der Routine", text: $draft.name).font(.title3.weight(.semibold)).frame(minHeight: 44).tippKasten()
                 Divider().overlay(Theme.line)
-                TextField(leise: "Notiz", text: $draft.note, axis: .vertical).font(.subheadline).frame(minHeight: 44)
+                TextField(leise: "Notiz", text: $draft.note, axis: .vertical).font(.subheadline).frame(minHeight: 44).tippKasten()
             }
             .foregroundStyle(Theme.text).glassCard()
             ForEach(Array(draft.blocks.enumerated()), id: \.element.id) { index, block in card(block, at: index) }

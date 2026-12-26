@@ -78,7 +78,7 @@ struct SchlafView: View {
     private func napSection(_ naps: [SleepSession]) -> some View {
         CardSection(title: "Nickerchen") {
             ForEach(naps) { (nap: SleepSession) in
-                ValueLine("\(Format.time(nap.start)) bis \(Format.time(nap.end)) Uhr", Format.duration(nap.asleepMinutes)).font(.subheadline)
+                ValueLine("\(Format.time(nap.start)) bis \(Format.clock(nap.end))", Format.duration(nap.asleepMinutes)).font(.subheadline)
             }
         }
     }
@@ -110,7 +110,7 @@ private struct SleepNeedSheet: View {
             .navigationTitle("Schlafbedarf").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .blattHoehe([.medium, .large])
     }
 }
 
@@ -172,7 +172,7 @@ private struct Hypnogram: View {
     private func edge(_ symbol: String, _ date: Date, _ spoken: String) -> some View {
         HStack(spacing: 4) { Image(systemName: symbol).imageScale(.small); Text(Format.time(date)).monospacedDigit() }
             .font(.caption).foregroundStyle(Theme.textSoft)
-            .accessibilityElement(children: .ignore).accessibilityLabel("\(spoken) \(Format.time(date)) Uhr")
+            .accessibilityElement(children: .ignore).accessibilityLabel("\(spoken) \(Format.clock(date))")
     }
 
     private func chart(_ pick: SleepSegment?) -> some View {
@@ -198,7 +198,7 @@ private struct Hypnogram: View {
         .chartXAxis(.hidden).chartYAxis(.hidden)
         .frame(height: hasStages ? 170 : 90)
         .sensoryFeedback(.selection, trigger: pick)
-        .chartSummary("Schlafverlauf von \(Format.time(session.start)) bis \(Format.time(session.end)) Uhr, \(Format.duration(session.asleepMinutes)) geschlafen")
+        .chartSummary("Schlafverlauf von \(Format.time(session.start)) bis \(Format.clock(session.end)), \(Format.duration(session.asleepMinutes)) geschlafen")
     }
 }
 

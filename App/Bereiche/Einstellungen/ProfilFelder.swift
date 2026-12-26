@@ -18,7 +18,7 @@ struct GeburtsdatumFeld: View {
                 .environment(\.locale, Locale(identifier: "de_DE"))
                 .formularZeile()
             Button(role: .destructive) { date = nil } label: {
-                Text("Geburtsdatum entfernen").font(.footnote).foregroundStyle(Theme.attention).frame(minHeight: 44).contentShape(.rect)
+                Text("Geburtsdatum entfernen").font(.footnote).foregroundStyle(Theme.attention).tapArea()
             }
             .formularZeile()
         } else {
@@ -28,7 +28,7 @@ struct GeburtsdatumFeld: View {
                     Spacer()
                     Text("Eintragen").foregroundStyle(Theme.accent)
                 }
-                .frame(minHeight: 44).contentShape(.rect)
+                .tapArea()
             }
             .formularZeile()
         }
@@ -118,8 +118,7 @@ struct MenueFeld<Value: Hashable>: View {
                     }
                 } else { row }
             }
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .contentShape(.rect)
+            .tapArea(maxWidth: .infinity)
         }
         .opacity(isEnabled ? 1 : 0.6)
         .accessibilityLabel(title)
@@ -144,26 +143,21 @@ struct MenueWert: View {
     }
 }
 
-/// Zeichen und Text einer Formularzeile. In den größten Schriften setzt iOS die zweite Zeile sonst unter das Zeichen.
-struct HaengenderEinzug: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View { Zeile(configuration: configuration) }
+private struct Formularzeile: ViewModifier {
+    @Environment(\.tapSize) private var tapSize
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private struct Zeile: View {
-        let configuration: Configuration
-        @Environment(\.dynamicTypeSize) private var typeSize
-        var body: some View {
-            if typeSize.isAccessibilitySize {
-                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) { configuration.icon; configuration.title.multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
-            } else { Label { configuration.title } icon: { configuration.icon } }
-        }
+    func body(content: Content) -> some View {
+        // In sehr großer Schrift füllt der Text die 44 Punkt ganz und klebte sonst am Rand der Karte.
+        let inset = typeSize.isAccessibilitySize ? Theme.Space.m : Theme.Space.xs
+        content.frame(minHeight: tapSize).listRowInsets(EdgeInsets(top: inset, leading: Theme.Space.l, bottom: inset, trailing: Theme.Space.l))
     }
 }
 
 extension View {
     /// Zeile mit 44 Punkt Trefferfläche, ohne dass sie höher wird als eine normale Formularzeile.
     func formularZeile() -> some View {
-        self.frame(minHeight: 44)
-            .listRowInsets(EdgeInsets(top: Theme.Space.xs, leading: Theme.Space.l, bottom: Theme.Space.xs, trailing: Theme.Space.l))
+        modifier(Formularzeile())
     }
 
     /// Einheitliches Aussehen aller Formularseiten: Karten auf Graphit, auf Wunsch mit Schein. Schalter, Auswahl und Links sind mint, die Knöpfe der Kopfleiste bleiben weiß.

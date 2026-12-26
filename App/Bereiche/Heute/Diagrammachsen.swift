@@ -21,7 +21,7 @@ enum Achsenmarken {
         for step in steps {
             let marks = all.filter { calendar.component(.hour, from: $0) % step == 0 }
             if marks.count >= (isLarge ? 1 : 2) || step == steps.last {
-                return marks.prefix(isLarge ? 2 : 8).map { Achsenmarke(date: $0, text: "\(calendar.component(.hour, from: $0)) Uhr") }
+                return marks.prefix(isLarge ? 2 : 8).map { Achsenmarke(date: $0, text: "\(calendar.component(.hour, from: $0))\u{A0}Uhr") }
             }
         }
         return []

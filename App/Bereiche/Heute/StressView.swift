@@ -41,7 +41,7 @@ struct StressView: View {
     }
     private func stamp(_ stress: StressReport) -> String {
         guard let updated = stress.updated else { return "Mittel des Tages" }
-        return stress.showsAverage ? "Mittel des Tages, letzte Messung um \(Format.time(updated)) Uhr" : "Zuletzt aktualisiert um \(Format.time(updated)) Uhr"
+        return stress.showsAverage ? "Mittel des Tages, letzte Messung um \(Format.clock(updated))" : "Zuletzt aktualisiert um \(Format.clock(updated))"
     }
 
     /// Heute fehlt nur die Messung, zum Vergleich ist schon genug da.
@@ -87,7 +87,7 @@ private struct StressCurve: View {
                 Text("An diesem Tag gibt es noch keine Messpunkte.").font(.subheadline).foregroundStyle(Theme.textSoft)
             } else {
                 let pick = stress.curve.nearest(to: selection)
-                ChartReadout(caption: pick.map { "Um \(Format.time($0.date)) Uhr" } ?? "Tagesmittel",
+                ChartReadout(caption: pick.map { "Um \(Format.clock($0.date))" } ?? "Tagesmittel",
                              value: pick.map { "\(Format.number($0.value)), \(StressLevel($0.value).name)" } ?? Format.number(stress.average))
                 chart(pick)
                 TileGrid {

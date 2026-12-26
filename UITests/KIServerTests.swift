@@ -62,7 +62,7 @@ final class KIServerTests: XCTestCase {
         ask(question, user); user.expect("geh früher ins Bett", timeout: 15)
         user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt"); user.settle()
         user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap()
-        user.confirmNotice("Zustimmung zurückgezogen", picture: ("coach-zurueckgezogen-hinweis", self))
+        user.confirmNotice("Claude ist aus", picture: ("coach-zurueckgezogen-hinweis", self))
         user.photograph("coach-zurueckgezogen", pages: 2, in: self)
         user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
         let before = requests(user)
@@ -74,10 +74,19 @@ final class KIServerTests: XCTestCase {
     /// Auf der kürzer gewordenen Seite steht die Bestätigung auch in größter Schrift vor Augen.
     func testZurueckgezogenGross() {
         let user = open("coach", "text", more: Self.largest)
-        user.expect("dieser Woche genutzt", timeout: 20); user.settle()
+        // In größter Schrift liegt der Satz unter dem Rand.
+        user.expectBelow("dieser Woche genutzt"); user.settle()
         XCTAssertTrue(user.scroll(to: user.element("Zustimmung zurückziehen", in: .button)), "Der Knopf fehlt")
         user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap()
-        user.confirmNotice("Zustimmung zurückgezogen", picture: ("riesig-zurueckgezogen", self))
+        user.confirmNotice("Claude ist aus", picture: ("riesig-zurueckgezogen", self))
+        // Die übrigen Hinweise dieser Seite. Ihr Titel ist fett und trennt nicht.
+        for (fall, title) in [("text", "Verbindung gelöscht"), ("loeschenOffline", "Nicht gelöscht"), ("abgelaufen", "Nur hier gelöscht")] {
+            let user = open("coach", fall, more: Self.largest)
+            user.expectBelow("Verbindung zum Server löschen"); user.settle()
+            XCTAssertTrue(user.scroll(to: user.element("Verbindung zum Server löschen", in: .button)), "\(fall): Der Knopf fehlt")
+            user.tap("Verbindung zum Server löschen"); user.app.buttons["Löschen"].firstMatch.tap()
+            user.confirmNotice(title, picture: ("riesig-hinweis-\(fall)", self))
+        }
     }
 
     func testVerbindungLoeschen() {
@@ -391,9 +400,10 @@ final class KIServerTests: XCTestCase {
         let user = open("assistent", "kontingentKurz")
         ask(question, user); user.expect("aufgebraucht", timeout: 20); let before = requests(user)
         XCTAssertFalse(user.app.buttons["Nochmal versuchen"].exists, "Während der Sperre bringt ein neuer Versuch nichts")
-        user.expect("Dein Kontingent ist wieder da", timeout: 45); user.settle(); user.photograph("ki-kontingent-wieder-da", in: self)
+        Bediener.call("lichtstand.uhr.vor"); user.expect("Dein Kontingent ist wieder da", timeout: 20); user.settle(); user.photograph("ki-kontingent-wieder-da", in: self)
         XCTAssertFalse(user.element("aufgebraucht").exists, "Der alte Satz steht noch da"); XCTAssertEqual(requests(user), before, "Die Frage ging von selbst hinaus")
-        user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20)
+        user.tap(user.app.buttons["Nochmal versuchen"].firstMatch) { user.element("Dein Kontingent ist wieder da").waitForNonExistence(timeout: 10) }
+        user.expect("geh früher ins Bett", timeout: 20)
         XCTAssertFalse(user.element("Dein Kontingent ist wieder da").exists, "Die Karte steht nach der Antwort noch da")
     }
 

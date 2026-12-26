@@ -56,7 +56,7 @@ struct CheckInBearbeiten: View {
                     .listRowBackground(Theme.card)
                 }
                 Section {
-                    TextField(leise: "Name", text: $draft.title).focused($isTyping).accessibilityLabel("Name")
+                    TextField(leise: "Name", text: $draft.title).focused($isTyping).accessibilityLabel("Name").tippZeile($isTyping)
                 } footer: { Text("Der Name steht in der Mitteilung, auch auf dem Sperrbildschirm. Nennt er etwas Geschütztes, bleibt er weg.") }
                 .listRowBackground(Theme.card)
                 task
@@ -86,7 +86,7 @@ struct CheckInBearbeiten: View {
 
     private var task: some View {
         Section {
-            TextField(leise: "Zum Beispiel: Sag mir, wie erholt ich bin.", text: $draft.task, axis: .vertical).lineLimit(3...8).focused($isTyping).accessibilityLabel("Aufgabe")
+            TextField(leise: "Zum Beispiel: Sag mir, wie erholt ich bin.", text: $draft.task, axis: .vertical).lineLimit(3...8).focused($isTyping).accessibilityLabel("Aufgabe").tippZeile($isTyping)
         } header: { Text("Aufgabe für den Assistenten") } footer: {
             Text("Dieser Text geht Wort für Wort an Claude, jedes Mal, wenn du den Check-in öffnest. Lies ihn vor dem Sichern durch. \(draft.task.contains(where: \.isNewline) ? "Zeilenumbrüche werden dabei zu Leerzeichen. " : "")\(draft.task.unicodeScalars.count) von \(CheckIn.longestTask) Zeichen.")
         }

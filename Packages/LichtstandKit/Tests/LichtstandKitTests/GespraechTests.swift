@@ -712,6 +712,17 @@ enum Script {
         #expect(!hasHistory || sent.contains("Guten Morgen"))
     }
 
+    /// Nach leerem Kontingent sendet „Nochmal versuchen“ genau die Frage, die im Gespräch steht.
+    @Test func nachDemKontingentGehtDieFrageHinaus() async throws {
+        let app = FakeApp(planWorld()), id = UUID()
+        let (engine, server, _) = engine([.problem(ServerProblem(.quotaUsed, resetsAt: Date().addingTimeInterval(600))), Script.says("Antwort auf A.")], app)
+        let first = await engine.ask(try question("Frage Apfel"), id: id, model: .standard) { _ in }
+        guard case .failed(let problem, _) = first.state else { Issue.record("\(first.state)"); return }
+        #expect(problem.code == .quotaUsed && engine.openQuestion == id)
+        let sent = server.bodies.count, again = await engine.retry(model: .standard) { _ in }
+        #expect(again.state == .done && server.bodies.count == sent + 1 && server.bodies.last?.string.contains("Frage Apfel") == true)
+    }
+
     /// Eine zurückgelegte Frage hinterlässt nichts, und was davor war, bleibt.
     @Test func zurueckgelegteFrageIstWeg() async throws {
         let app = FakeApp(planWorld()), first = UUID(), a = UUID(), b = UUID()

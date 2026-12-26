@@ -58,7 +58,7 @@ struct OffeneCheckIns: View {
     }
 
     /// Der Termin kann höchstens einen Tag her sein.
-    private func when(_ one: CheckIn.Occurrence) -> String { "Check-in von \(one.day == DayKey(Gespraeche.now) ? "" : "gestern, ")\(Format.time(one.date)) Uhr" }
+    private func when(_ one: CheckIn.Occurrence) -> String { "Check-in von \(one.day == DayKey(Gespraeche.now) ? "" : "gestern, ")\(Format.clock(one.date))" }
 
     /// Eine Zeile, wie die Vorschläge darüber. Weitere kommen danach dran. In sehr großer Schrift nur der Name in höchstens zwei Zeilen,
     /// sonst bliebe vom Gespräch nichts übrig. VoiceOver liest immer alles.

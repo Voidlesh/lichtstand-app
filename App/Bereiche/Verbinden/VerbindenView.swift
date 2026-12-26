@@ -301,7 +301,7 @@ private struct ErlaubenView: View {
             TextField(leise: "00", text: $typed)
                 .font(.system(.largeTitle, design: .monospaced).weight(.semibold)).foregroundStyle(Theme.text)
                 .keyboardType(.numberPad).focused($isTyping).accessibilityLabel("Zahl von der Seite, zwei Ziffern")
-                .frame(minHeight: 56).background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.small, style: .continuous))
+                .frame(minHeight: 56).background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.small, style: .continuous)).tippKasten($isTyping)
                 // Mit der zweiten Ziffer geht die Tastatur weg, sonst verdeckt sie „Erlauben“.
                 .onChange(of: typed) { if value != nil { isTyping = false } }
             if typed.count > 1, value == nil { Text.ganz("Die Zahl hat genau zwei Ziffern.").font(.footnote).foregroundStyle(Theme.attention) }

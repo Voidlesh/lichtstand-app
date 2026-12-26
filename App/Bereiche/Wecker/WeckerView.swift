@@ -77,7 +77,7 @@ struct WeckerView: View {
             if let fix = display.fix(now: now) { WeckerLoesung(fix: fix) }
             Rectangle().fill(Theme.textFaint.opacity(0.25)).frame(height: 1)
             Button { failure = nil; isEditing = true } label: {
-                HStack { Text("Ändern").font(.headline).foregroundStyle(Theme.text); Spacer(); ArrowBox() }.frame(minHeight: 44).contentShape(.rect)
+                HStack { Text("Ändern").font(.headline).foregroundStyle(Theme.text); Spacer(); ArrowBox() }.tapArea()
             }
             .buttonStyle(.card).disabled(isBusy).padding(.bottom, -Theme.Space.xs)
         }

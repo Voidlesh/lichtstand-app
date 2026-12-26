@@ -41,7 +41,7 @@ struct PulsView: View {
     private func day(_ samples: [Sample]) -> some View {
         let pick = samples.nearest(to: selection), awake = model.pulseSamples(model.selectedDay).map(\.value)
         return CardSection(title: "Verlauf des Tages") {
-            ChartReadout(caption: pick.map { "Um \(Format.time($0.date)) Uhr" } ?? "Durchschnitt ohne Schlaf",
+            ChartReadout(caption: pick.map { "Um \(Format.clock($0.date))" } ?? "Durchschnitt ohne Schlaf",
                          value: (pick?.value ?? model.dayPulse(model.selectedDay)).map { "\(Format.number($0)) S/min" } ?? "–")
             chart(samples, pick)
             if let high = awake.max(), let low = awake.min() {

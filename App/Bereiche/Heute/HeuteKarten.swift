@@ -151,8 +151,8 @@ struct TodayNutrition: View {
                 layout {
                     calories(report)
                     VStack(spacing: Theme.Space.m) {
-                        row("Kohlenhydrate", report.totals.carbs, report.goal.carbs, unit: "g", color: Theme.carbs)
                         row("Protein", report.totals.protein, report.goal.protein, unit: "g", color: Theme.protein)
+                        row("Kohlenhydrate", report.totals.carbs, report.goal.carbs, unit: "g", color: Theme.carbs)
                         row("Fett", report.totals.fat, report.goal.fat, unit: "g", color: Theme.fat)
                     }
                 }

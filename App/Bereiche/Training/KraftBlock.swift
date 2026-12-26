@@ -72,14 +72,14 @@ struct KraftBlockKarte: View {
                 Button("Übung entfernen", systemImage: "trash", role: .destructive) { perform(.remove) }
             }
         } label: {
-            Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).contentShape(.rect)
+            Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Theme.textSoft).tapSquare()
         }
         .accessibilityLabel("Optionen für \(exercise?.name ?? TrainingText.unknownExercise)")
     }
 
     private var note: some View {
         TextField(leise: "Notiz zur Übung", text: $block.note, axis: .vertical).font(.subheadline).foregroundStyle(Theme.text)
-            .padding(Theme.Space.m).background(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).fill(Theme.track))
+            .padding(Theme.Space.m).background(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).fill(Theme.track)).tippKasten()
     }
 
     private var columns: some View {
@@ -135,7 +135,7 @@ struct KraftBlockKarte: View {
                 ForEach(choices, id: \.self) { seconds in Text(TrainingText.rest(seconds)).tag(seconds) }
             }
         } label: {
-            Label(block.restSeconds == 0 ? "Aus" : TrainingText.clock(block.restSeconds), systemImage: "timer").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.textSoft).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+            Label(block.restSeconds == 0 ? "Aus" : TrainingText.clock(block.restSeconds), systemImage: "timer").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.textSoft).tapArea(isWide: true)
         }
         .buttonStyle(.plain).accessibilityLabel("Pause nach dem Satz").accessibilityValue(TrainingText.rest(block.restSeconds))
     }
@@ -177,7 +177,7 @@ struct KraftSatzZeile: View {
             Button("Satz löschen", systemImage: "trash", role: .destructive, action: remove)
         } label: {
             Text(set.kind.trainingMark ?? "\(number)").font(.figure(18)).foregroundStyle(set.kind == .work ? Theme.text : Theme.strength)
-                .frame(width: 44, height: 44).contentShape(.rect)
+                .tapSquare()
         }
         .accessibilityLabel("Satz \(number), \(set.kind.trainingName)").accessibilityHint("Satzart ändern oder Satz löschen")
     }
@@ -187,7 +187,7 @@ struct KraftSatzZeile: View {
             Image(systemName: "checkmark").font(.system(size: 16, weight: .bold)).foregroundStyle(set.done ? Theme.onAccent : Theme.textSoft)
                 .frame(width: 34, height: 34).background(set.done ? Theme.good : Color.clear, in: .circle)
                 .overlay { Circle().strokeBorder(set.done ? Color.clear : Theme.textFaint, lineWidth: 1.5) }
-                .frame(width: 44, height: 44).contentShape(.rect)
+                .tapSquare()
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Satz \(number) erledigt").accessibilityAddTraits(set.done ? .isSelected : [])

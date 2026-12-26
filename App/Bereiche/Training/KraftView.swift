@@ -77,7 +77,7 @@ struct KraftView: View {
 
     private var noteField: some View {
         TextField(leise: "Notiz zum Training", text: Binding(get: { control.session.note }, set: { new in control.edit { $0.note = new } }), axis: .vertical)
-            .foregroundStyle(Theme.text).glassCard()
+            .foregroundStyle(Theme.text).glassCard().tippKasten()
     }
 
     // MARK: Leisten
@@ -320,7 +320,7 @@ struct KraftAbschluss: View {
                 }
             }
             .glassCard()
-            TextField(leise: "Notiz zum Training", text: $note, axis: .vertical).foregroundStyle(Theme.text).glassCard()
+            TextField(leise: "Notiz zum Training", text: $note, axis: .vertical).foregroundStyle(Theme.text).glassCard().tippKasten()
         }
         VStack(spacing: Theme.Space.m) {
             if control.openSets > 0 {
@@ -378,7 +378,7 @@ struct ScheibenRechner: View {
                                  plates: { focus = nil }, next: { focus = nil }, done: { focus = nil })
             }
         }
-        .presentationDetents([.medium, .large])
+        .blattHoehe([.medium, .large])
     }
 
     private var target: some View {

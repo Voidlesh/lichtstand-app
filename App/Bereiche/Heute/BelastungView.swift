@@ -158,7 +158,7 @@ private struct LoadOverview: View {
     private var stamp: String {
         if let picked { return HeuteText.shortDay(picked.date) }
         guard metric == .load, day == .today, let last = load?.curve.last else { return metric.name }
-        return "Stand \(Format.time(last.date)) Uhr"
+        return "Stand \(Format.clock(last.date))"
     }
 
     /// Rechts das Ziel der Belastung oder der übliche Bereich der Kennzahl.
@@ -205,7 +205,7 @@ private struct WorkoutLine: View {
     let workout: Workout
 
     private var detail: String {
-        var parts = ["\(Format.time(workout.start)) Uhr", Format.duration(workout.minutes)]
+        var parts = ["\(Format.clock(workout.start))", Format.duration(workout.minutes)]
         if let kcal = workout.energyKcal { parts.append("\(Format.number(kcal)) kcal") }
         return parts.joined(separator: ", ")
     }
@@ -237,7 +237,7 @@ private struct LoadCurve: View {
                 Text("Die Kurve erscheint, sobald der Tag ein paar Stunden Daten hat.").font(.subheadline).foregroundStyle(Theme.textSoft)
             } else {
                 let pick = load.curve.nearest(to: selection)
-                ChartReadout(caption: pick.map { "Um \(Format.time($0.date)) Uhr" } ?? (day == .today ? "Stand \(Format.time(load.curve.last?.date ?? day.start())) Uhr" : "Am Tagesende"),
+                ChartReadout(caption: pick.map { "Um \(Format.clock($0.date))" } ?? (day == .today ? "Stand \(Format.clock(load.curve.last?.date ?? day.start()))" : "Am Tagesende"),
                              value: "\(Format.number(pick?.value ?? load.score)) %")
                 chart(pick)
                 Text(load.isLimitOnly ? "Das helle Band endet an deiner Obergrenze." : "Das helle Band ist dein Zielbereich.").font(.footnote).foregroundStyle(Theme.textFaint)

@@ -301,6 +301,8 @@ final class KIEssenTests: XCTestCase {
 
         user = open("mahlzeit", more: ["-kamera-verboten"])
         user.tap("Foto anhängen"); user.tap("Foto aufnehmen"); user.expect("darf die Kamera nicht benutzen"); user.expect("Einstellungen öffnen"); user.settle()
+        // iOS zeichnet das niedrige Blatt etwas verkleinert, auch dort bleiben 44 Punkt.
+        XCTAssertEqual(user.smallTargets(), [], "Zu kleine Knöpfe im Blatt „Foto anhängen“")
         XCTAssertTrue(user.element("Foto auswählen", in: .button).exists, "Ohne Kamera fehlt die Auswahl"); user.photograph("foto-ohne-kamera", in: self)
 
         user = open("fotoLeer", more: ["-foto-probe", "teller"])

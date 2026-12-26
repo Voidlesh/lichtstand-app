@@ -27,10 +27,39 @@ hits=$(grep -rnE '(^|[^.A-Za-z])Text\(' App/Bereiche/Verbinden App/Bereiche/Assi
 # `Text.ganz` trennt nicht. Ein Wort, das in größter Schrift breiter als die Zeile ist, bricht dort ohne Trennstrich mitten durch.
 hits=$(perl -CSD -Mutf8 -ne '
   BEGIN { open(my $f, "<:utf8", "Packages/LichtstandKit/Sources/LichtstandKit/Daten/Zeilenumbruch.swift") or die; while (<$f>) { while (/"([^"]*\|[^"]*)"/g) { my $w = $1; $w =~ s/\|//g; $known{$w} = 1 } } }
-  next if m{^\s*//}; s/\\(\((?:[^()]++|(?1))*\))/ /g;
-  while (/"((?:[^"\\]|\\.)*)"/g) { my $s = $1; next unless $s =~ / / or $s =~ /^\p{Lu}/; while ($s =~ /(\p{L}{13,})/g) { print "$ARGV: $1\n" unless $known{$1} } }' \
+  next if m{^\s*//}; s/\\(\((?:[^()]++|(?1))*\))/ /g; s/\\n/ /g;
+  while (/"((?:[^"\\]|\\.)*)"/g) { my $s = $1; next unless $s =~ / / or $s =~ /^\p{Lu}/; while ($s =~ /(\p{L}{11,})/g) { print "$ARGV: $1\n" unless $known{$1} } }' \
   App/Bereiche/Verbinden/*.swift App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung,RechercheKarte,PlanVorschlag,Aktionszeile}.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Abgleich/*.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Gespraech/ServerProblem.swift | sort -u)
 [ -n "$hits" ] && report "Langes Wort ohne Trennstelle, in größter Schrift bricht es mitten durch. Lösung: in LineBreaks.longWords mit „|“ an der Trennstelle eintragen." "$hits"
+
+# Neben einem Zeichen passen in größter Schrift auf dem kleinen iPhone nur acht Buchstaben in eine Zeile.
+hits=$(perl -0777 -ne '
+  while (/HStack(?:\([^\n{]*\))? \{\s*Image\(systemName/g) { my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); print "$ARGV:$n: Zeichen vor dem Text\n" }
+  while (/\bLabel \{[^\n]*Text\.ganz\((?:[^\n]*\n){1,3}/g) { my $s = $&; my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); print "$ARGV:$n: Label\n" unless $s =~ /ZeichenUeberText/ }' \
+  App/Bereiche/Verbinden/*.swift App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung,RechercheKarte,PlanVorschlag,Aktionszeile}.swift)
+[ -n "$hits" ] && report "Zeichen neben dem Text, in größter Schrift bleibt dort zu wenig Platz. Lösung: ZeichenReihe { Image(…) } content: { … }, beim Label .labelStyle(ZeichenUeberText())." "$hits"
+# Der Titel eines Hinweises ist fett und trennt nicht, in größter Schrift passen elf Buchstaben in eine Zeile.
+hits=$(perl -CSD -Mutf8 -ne 'while (/(?:\.tell|HinweisFenster\.show)\(.*title: "([^"]*)"/g) { my $s = $1; print "$ARGV:$.: $s\n" if $s =~ /\p{L}{12,}/ } close ARGV if eof' $(find App -name '*.swift'))
+[ -n "$hits" ] && report "Wort im Titel eines Hinweises zu lang, es bricht in größter Schrift mitten durch. Lösung: kürzer, etwa „Claude ist aus“." "$hits"
+
+# iOS zeichnet ein niedriges Blatt auf rund 0,957 verkleinert, 44 Punkt sind dort nur noch 42.
+hits=$(grep -rn 'presentationDetents(' App --include='*.swift')
+[ -n "$hits" ] && report "Blatt mit eigener Höhe ohne größere Tippflächen. Lösung: .blattHoehe([…]) benutzen." "$hits"
+hits=$(grep -rnE '[hH]eight: 44(, alignment: [^)]*)?\)\.contentShape\(\.rect\)' App Packages/LichtstandKit/Sources/LichtstandUI --include='*.swift')
+[ -n "$hits" ] && report "Feste Tippfläche, in einem niedrigen Blatt ist sie zu klein. Lösung: .tapArea() oder .tapSquare() im Knopf." "$hits"
+
+# In einem gezeichneten Kasten reagiert von allein nur die Textzeile. Zwei Punkt daneben öffnet sich keine Tastatur.
+hits=$(perl -0777 -ne '
+  while (/TextField\(leise:[^\n]*(?:\n\s+(?:\.|\/\/)[^\n]*)*/g) { my $s = $&; my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//);
+    print "$ARGV:$n: ", substr($s, 0, 90) =~ s/\n.*//sr, "\n" if $s =~ /\.(?:background|glassCard|frame\([^)]*minHeight)/ and $s !~ /tipp(?:Kasten|Zeile)|onTapGesture/ }' $(find App -name '*.swift'))
+[ -n "$hits" ] && report "Eingabefeld in einem Kasten, dessen Rand nicht reagiert. Lösung: nach Rahmen und Hintergrund .tippKasten(\$fokus) oder .tippKasten() anhängen, in einer Formularzeile .tippZeile()." "$hits"
+
+# „11:35“ und „Uhr“ standen in großer Schrift in zwei Zeilen. Antworttexte klebt `AntwortText` selbst zusammen.
+hits=$(grep -rnE 'Format\.time\([^"]*\)( |\\u\{A0\})Uhr' App --include='*.swift' | grep -vE '^App/Bereiche/Assistent/(RegelCoach|FreieAntwort|CoachKontext)\.swift:')
+[ -n "$hits" ] && report "Uhrzeit ohne festes Leerzeichen. Lösung: Format.clock(…) benutzen." "$hits"
+# Eine Animation ohne Ende hält jeden Bedientest 60 Sekunden je Schritt auf und kostet Akku.
+hits=$(grep -rn 'repeatForever' App Packages/LichtstandKit/Sources Widgets WidgetsAnsichten Watch WatchWidgets --include='*.swift')
+[ -n "$hits" ] && report "Animation ohne Ende. Lösung: ProgressView oder eine Animation, die endet." "$hits"
 
 # Nach einem schließenden Anführungszeichen bricht iOS vor einer Klammer nicht um. Beides zusammen gilt als ein Wort und wird mitten darin getrennt.
 hits=$(grep -rnF '“ (' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung}.swift --include='*.swift')
@@ -230,7 +259,7 @@ guarded "Karte zur Suche im Netz" '(^|[^A-Za-z])ResearchCard([^A-Za-z]|$)' "Aus 
   "$kit"/Daten/{ResearchCard,Conversation}.swift "$actions"/Gespraech/ResearchServer.swift App/Bereiche/Assistent/{Recherche,RechercheKarte,RechercheBeispiel,CoachGespraech,Gespraeche}.swift
 guarded "Anfrage an die Suche im Netz" 'ResearchServer\.search|ServerCall\.research|open\(\.research' "CoachGespraech.search benutzen, dort steht auf der Karte, was hinausgeht." \
   "$actions"/Gespraech/ResearchServer.swift App/Bereiche/Assistent/{Recherche,Kanarie}.swift
-guarded "Zeilen einer ausgeführten Planänderung" 'shownLines' "Sie nennen auch geschützte Namen und stehen nur im Verlauf auf diesem iPhone: ActionRunner schreibt sie, Aktionszeile zeigt sie." \
+guarded "Zeilen einer ausgeführten Planänderung" 'shownLines|ranUnasked' "Sie nennen auch geschützte Namen und stehen nur im Verlauf auf diesem iPhone: ActionRunner schreibt sie, Aktionszeile zeigt sie." \
   "$kit"/Daten/ChangeLog.swift "$actions"/Aktionen/ActionRunner.swift App/Bereiche/Assistent/Aktionszeile.swift
 hits=$(grep -rnE '\.search\((id|message)' App --include='*.swift' | grep -v '^App/Bereiche/Assistent/RechercheKarte\.swift:[0-9]*: *Button {')
 [ -n "$hits" ] && report "Suche im Netz ohne Antippen. Lösung: Nur der Knopf „Suchen“ in RechercheKarte startet sie." "$hits"

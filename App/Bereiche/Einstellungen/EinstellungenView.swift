@@ -87,7 +87,7 @@ struct EinstellungenView: View {
         if model.data.settings.demoMode { return "Pausiert, Demo-Modus ist an" }
         if model.needsHealthAccess { return "Noch nicht verbunden" }
         if case .failed = model.phase { return "Letztes Laden fehlgeschlagen" }
-        return model.lastRefresh.map { "Aktualisiert um \(Format.time($0)) Uhr" } ?? "Noch nicht geladen"
+        return model.lastRefresh.map { "Aktualisiert um \(Format.clock($0))" } ?? "Noch nicht geladen"
     }
 }
 
@@ -108,8 +108,9 @@ struct FarbLabel: View {
         self.title = title; self.symbol = symbol; self.color = color; self.detail = detail; self.titleColor = titleColor; self.detailColor = detailColor
     }
     var body: some View {
-        HStack(spacing: 14) {
+        ZeichenReihe(alignment: .center, spacing: 14) {
             FarbSymbol(symbol: symbol, color: color)
+        } content: {
             VStack(alignment: .leading, spacing: 2) {
                 // Bei großer Schrift wachsen beide in die Höhe statt mit „…“ zu enden.
                 Text.ganz(title).foregroundStyle(titleColor).fixedSize(horizontal: false, vertical: true)

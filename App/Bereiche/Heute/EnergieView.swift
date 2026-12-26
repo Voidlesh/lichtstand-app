@@ -80,8 +80,8 @@ private struct EnergyCurve: View {
     }
 
     private func caption(_ pick: Sample?) -> String {
-        if let pick { return "\(isForecast ? "Schätzung für" : "Um") \(Format.time(pick.date)) Uhr" }
-        return day == .today ? "Stand \(Format.time(energy.curve.last?.date ?? day.start())) Uhr" : "Am Tagesende"
+        if let pick { return "\(isForecast ? "Schätzung für" : "Um") \(Format.clock(pick.date))" }
+        return day == .today ? "Stand \(Format.clock(energy.curve.last?.date ?? day.start()))" : "Am Tagesende"
     }
 
     private func chart(_ pick: Sample?) -> some View {

@@ -854,8 +854,9 @@ private struct Ablehnung: View {
     let activity: ReadActivity
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+        ZeichenReihe(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention).accessibilityHidden(true)
+        } content: {
             VStack(alignment: .leading, spacing: 2) {
                 Text.tidy(activity.title).font(.subheadline.weight(.semibold))
                 ForEach(activity.lines.indices, id: \.self) { Text.tidy(activity.lines[$0].text).font(.subheadline) }
@@ -922,7 +923,7 @@ private struct FehlerKarte: View {
         .task(id: original.resetsAt) {
             now = Gespraeche.now
             guard let end = original.pause(at: now) else { return }
-            try? await Task.sleep(for: .seconds(end.timeIntervalSince(now) + 1))
+            await Gespraeche.wait(until: end)
             if !Task.isCancelled { now = Gespraeche.now }
         }
         // Einen neuen Fehler sagt schon die Seite an, hier nur das Ende der Sperre.
@@ -960,7 +961,7 @@ private struct AssistentEingabe: View {
         HStack(alignment: .bottom, spacing: 0) {
             if let plus { circle("plus", label: "Foto anhängen", isOn: false, color: Theme.text, action: plus).disabled(isAnswering) }
             TextField(leise: placeholder, text: $draft, axis: .vertical).lineLimit(1...5).foregroundStyle(Theme.text).focused(isTyping).accessibilityIdentifier("frage")
-                .padding(.leading, plus == nil ? 20 : 0).padding(.vertical, 15).frame(minHeight: 52)
+                .padding(.leading, plus == nil ? 20 : 0).padding(.vertical, 15).frame(minHeight: 52).tippKasten(isTyping)
             if isAnswering {
                 circle("stop.fill", label: "Antwort abbrechen", isOn: true, action: stop)
             } else {

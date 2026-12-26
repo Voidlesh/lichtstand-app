@@ -41,14 +41,14 @@ final class RechercheTests: XCTestCase {
     private func answer() { CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName("lichtstand.suche.antworten" as CFString), nil, nil, true) }
     private func sources(_ user: Bediener) -> XCUIElementQuery { user.app.buttons.matching(identifier: "quelle") }
 
-    /// Tippt hinter das Ende der Frage. Ein Tipp in die Mitte des Feldes setzte die Schreibmarke mitten in den Satz oder davor.
+    /// Öffnet das Feld mit einem Tipp auf den Rand des Kastens, dort steht die Schreibmarke danach am Ende der Frage. Zugleich die Probe, dass der ganze Kasten reagiert.
     private func append(_ text: String, _ user: Bediener) {
         let target = field(user), bar = user.app.descendants(matching: .any).matching(identifier: "eingabe").firstMatch
         for _ in 0..<8 where target.frame.maxY > bar.frame.minY - 30 {
             let from = user.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 8, dy: bar.frame.minY - 30))
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -110)), withVelocity: .slow, thenHoldForDuration: 0.2)
         }
-        user.type(text, into: target, at: target.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1)).withOffset(CGVector(dx: -16, dy: -24)))
+        user.type(text, into: target, at: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: 6)))
         let value = (target.value as? String ?? "").trimmingCharacters(in: .whitespaces)
         XCTAssertTrue(value.hasSuffix(text.trimmingCharacters(in: .whitespaces)), "Getipptes steht nicht am Ende: „\(value)“")
     }
@@ -114,7 +114,8 @@ final class RechercheTests: XCTestCase {
         var user = Bediener("recherche", options: ["-recherche", "kontingentKurz"] + server("recherche"))
         user.expect("aufgebraucht", timeout: 20)
         XCTAssertFalse(user.app.buttons["Suchen"].firstMatch.isEnabled, "Trotz verbrauchtem Kontingent lässt sich suchen")
-        XCTAssertTrue(user.element("aufgebraucht").waitForNonExistence(timeout: 45), "Der Satz bleibt nach dem Ende stehen")
+        Bediener.call("lichtstand.uhr.vor")
+        XCTAssertTrue(user.element("aufgebraucht").waitForNonExistence(timeout: 20), "Der Satz bleibt nach dem Ende stehen")
         XCTAssertTrue(button("Suchen", user).isEnabled); user.photograph("recherche-kontingent-vorbei", in: self)
         // Acht Tage später.
         user = Bediener("recherche", options: ["-recherche", "kontingent", "-uhr", "11520"] + server("recherche"))
@@ -198,14 +199,14 @@ final class RechercheTests: XCTestCase {
         let user = proposal("rechercheLangsam")
         search(user); user.expect("Sucht im Netz")
         user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt")
-        user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap(); user.confirmNotice("Zustimmung zurückgezogen")
+        user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap(); user.confirmNotice("Claude ist aus")
         // Erst jetzt antwortet der Server. Ankommen darf davon nichts.
         answer(); Thread.sleep(forTimeInterval: 3); user.settle()
         user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
         let before = requests(user)
         user.tap("Gespräche"); user.tap("Hilft mir etwas beim Einschlafen?"); user.expect("Die Suche wurde nicht fertig."); user.settle()
         XCTAssertFalse(user.element("beendet").exists, "Die Karte nennt einen Grund, der nicht stimmt")
-        user.expect("lässt sich hier nicht mehr suchen")
+        user.expect("lässt sich hier nicht mehr suchen"); XCTAssertFalse(user.element("Lies sie vorher durch").exists, "Zwei Sätze widersprechen sich")
         XCTAssertFalse(button("Suchen", user).isEnabled, "Aus dem alten Gespräch lässt sich noch suchen")
         user.photograph("recherche-zustimmung-weg", pages: 2, in: self)
         XCTAssertFalse(user.element("Aus dem Netz").exists, "Das Ergebnis kam trotzdem noch an")
@@ -281,6 +282,7 @@ final class RechercheTests: XCTestCase {
     func testBeispieldaten() {
         let user = Bediener("recherche", options: server("recherche") + ["-server-beispiel"])
         user.expect("Mit Beispieldaten geht nichts ins Netz", timeout: 20); user.settle()
+        XCTAssertFalse(user.element("Lies sie vorher durch").exists, "Zwei Sätze widersprechen sich")
         XCTAssertFalse(button("Suchen", user).isEnabled, "Mit Beispieldaten lässt sich suchen")
         user.photograph("recherche-beispieldaten", in: self)
     }
@@ -291,8 +293,13 @@ final class RechercheTests: XCTestCase {
         show("gekuerzt", "hier gekürzt"); show("zyklus", "Fragen zum Zyklus gehen an keine KI", more: ["-zyklus"]); show("blutdruck", "Werte zu Blutzucker und Blutdruck gehen an keine KI")
         show("krise", "TelefonSeelsorge"); show("persoenlich", "Trotzdem suchen")
         for (fall, text) in [("offen", "Lies sie vorher durch"), ("wert", "klingt nach einer persönlichen Angabe"), ("notfall", "112"), ("zuLang", "Zeichen zu viel"), ("beendet", "Die Suche wurde nicht fertig."), ("abgelehnt", "Doch suchen"),
-                             ("ohneNetz", "Keine Internetverbindung"), ("aus", "macht gerade Pause"), ("kontingent", "aufgebraucht"), ("nichts", "Dazu gibt es keine Quelle"), ("gefunden", "Quellen"), ("hilfe", "Dazu gibt es keine Quelle"), ("hilfeGefunden", "Quellen")] { show(fall, text) }
+                             ("ohneNetz", "Keine Internetverbindung"), ("aus", "macht gerade Pause"), ("kontingent", "aufgebraucht"), ("nichts", "Dazu gibt es keine Quelle"), ("gefunden", "Quellen"), ("hilfe", "Dazu gibt es keine Quelle"), ("hilfeGefunden", "Quellen"), ("ohneTitel", "Quellen")] { show(fall, text) }
         show("abgelaufen", "Neuen Code eingeben", server: "abgelaufen")
+        // Ohne Zustimmung führt der große Knopf dorthin.
+        let user = Bediener("recherche", options: ["-recherche", "ohneZustimmung", "-server-umzug"] + server("recherche"))
+        let notice = user.app.alerts.buttons["Verstanden"].firstMatch
+        if notice.waitForExistence(timeout: 10) { notice.tap() }
+        user.expect("Zustimmung ansehen", timeout: 20); user.settle(); user.photograph("recherche-ohneZustimmung", in: self)
     }
     func testGrosseSchrift() {
         for (fall, text) in [("wert", "persönlichen"), ("notfall", "112"), ("krise", "TelefonSeelsorge"), ("ohneNetz", "Internetverbindung"), ("gekuerzt", "Quellen")] { show(fall, text, prefix: "gross-", pages: 10, more: Self.large) }
@@ -304,7 +311,9 @@ final class RechercheTests: XCTestCase {
         let small = user.smallTargets()
         XCTAssertTrue(small.isEmpty, "\(fall): zu klein \(small)")
         XCTAssertTrue(user.element("112").exists, "\(fall): Die 112 fehlt")
-        XCTAssertEqual(help(user).exists, ["notfall", "krise", "hilfe", "hilfeGefunden"].contains(fall), "\(fall): Hilfe auf der Karte")
+        XCTAssertEqual(help(user).exists, ["notfall", "krise", "hilfe", "hilfeGefunden", "zyklus"].contains(fall), "\(fall): Hilfe auf der Karte")
+        // Groß ist der Notruf nur im klaren Notfall. Gewöhnliche Schmerzen bekommen die kleinen Knöpfe wie im Gespräch.
+        if more.allSatisfy({ !$0.contains("Accessibility") }), ["notfall", "zyklus"].contains(fall) { XCTAssertEqual(help(user).frame.width >= button("Nicht suchen", user).frame.width - 1, fall == "notfall", "\(fall): Größe des Notrufs") }
         if ["zyklus", "blutdruck", "kontingent"].contains(fall) { XCTAssertFalse(button("Suchen", user).isEnabled, "\(fall): lässt sich suchen") }
         if fall == "zuLang" { XCTAssertFalse(button("Suchen", user).isEnabled, "Eine zu lange Frage ließe sich senden") }
         // Weiter oben ansetzen, unten läge der Finger auf der festen Leiste und nichts rollte.

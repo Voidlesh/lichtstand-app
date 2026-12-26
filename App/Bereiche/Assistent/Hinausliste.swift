@@ -25,8 +25,9 @@ struct Hinausliste: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             Text.ganz(title).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             ForEach(items, id: \.self) { item in
-                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
+                ZeichenReihe(alignment: .firstTextBaseline) {
                     Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(color).frame(width: symbolWidth).accessibilityHidden(true)
+                } content: {
                     // Breite direkt am Text: Sonst misst er in voller Breite, wird in einer knapperen gezeichnet und verliert die letzte Zeile.
                     Text.ganz(item).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 }

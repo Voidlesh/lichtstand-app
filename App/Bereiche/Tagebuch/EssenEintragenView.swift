@@ -250,8 +250,7 @@ struct EssenEintragenView: View {
                         Text(food.name).foregroundStyle(Theme.text)
                         Text(subtitle(food)).font(.footnote).foregroundStyle(Theme.textSoft)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(.rect)
+                    .tapArea(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(.plain)
                 if food.origin == .own || food.origin == .recipe { menu(food) }
@@ -265,7 +264,7 @@ struct EssenEintragenView: View {
             Button("Bearbeiten", systemImage: "pencil") { edit(food) }
             Button("Löschen", systemImage: "trash", role: .destructive) { pendingDelete = food }
         } label: {
-            Image(systemName: "ellipsis").foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).contentShape(.rect)
+            Image(systemName: "ellipsis").foregroundStyle(Theme.textSoft).tapSquare()
         }
         .accessibilityLabel("\(food.name): Aktionen")
     }

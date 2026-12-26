@@ -78,11 +78,12 @@ public struct WebAddress: Codable, Sendable, Hashable {
 }
 
 public extension String {
-    /// Eine Adresse nur für die Anzeige, mit unsichtbaren Umbruchstellen: nach jedem Satzzeichen und mitten in langen Teilen. Ohne sie setzt
-    /// iOS beim Umbruch einen Bindestrich, der nicht zur Adresse gehört. Nie kopieren, öffnen oder vorlesen.
+    /// Eine Adresse nur für die Anzeige, mit unsichtbaren Umbruchstellen: nach „/“, „.“, „-“ und jedem anderen
+    /// Satzzeichen, mitten im Wort nur, wenn es allein länger als eine Zeile ist. Sonst stünde da „connect / ors“. Dazu gehört `Text.ganz`, das keinen Bindestrich setzt.
+    /// Nie kopieren, öffnen oder vorlesen.
     var breakableAddress: String {
         var shown = "", part = ""
-        func close() { shown += part.count > 8 ? part.map(String.init).joined(separator: "\u{200B}") : part; part = "" }
+        func close() { shown += part.count > 12 ? part.map(String.init).joined(separator: "\u{200B}") : part; part = "" }
         for character in self {
             if character.isLetter || character.isNumber { part.append(character); continue }
             close(); shown.append(character); shown += "\u{200B}"

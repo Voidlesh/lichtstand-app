@@ -77,6 +77,7 @@ struct EssenBarcodeView: View {
                 .frame(minHeight: 44)
                 .background(Theme.card, in: .capsule)
                 .overlay { Capsule().strokeBorder(Theme.line, lineWidth: 1) }
+                .tippKasten()
             Button { start(manual.trimmingCharacters(in: .whitespaces)) } label: {
                 Text("Suchen").font(.headline).foregroundStyle(canSearch ? Theme.onAccent : Theme.textFaint)
                     .padding(.horizontal, 18).frame(minHeight: 44)

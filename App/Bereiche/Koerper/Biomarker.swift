@@ -154,6 +154,6 @@ struct KoerperBlatt<Content: View>: View {
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+        .blattHoehe([.medium, .large]).presentationDragIndicator(.visible)
     }
 }

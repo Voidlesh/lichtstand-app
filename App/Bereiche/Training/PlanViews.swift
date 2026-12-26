@@ -262,7 +262,7 @@ struct PlanHaken: View {
 
     private func mark(_ isOn: Bool) -> some View {
         Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(isOn ? Theme.good : Theme.textFaint)
-            .frame(width: 44, height: 44).contentShape(.rect)
+            .tapSquare()
     }
 
     private var button: some View {
@@ -402,9 +402,9 @@ struct PlanEditor: View {
 
     @ViewBuilder private var content: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            TextField(leise: "Name des Plans", text: $draft.name).font(.title3.weight(.semibold)).frame(minHeight: 44)
+            TextField(leise: "Name des Plans", text: $draft.name).font(.title3.weight(.semibold)).frame(minHeight: 44).tippKasten()
             Divider().overlay(Theme.line)
-            TextField(leise: "Ziel, z. B. drei Mal Kraft pro Woche", text: $draft.goal, axis: .vertical).font(.subheadline).frame(minHeight: 44)
+            TextField(leise: "Ziel, z. B. drei Mal Kraft pro Woche", text: $draft.goal, axis: .vertical).font(.subheadline).frame(minHeight: 44).tippKasten()
             Divider().overlay(Theme.line)
             PlanStartwahl(start: $draft.start)
         }
@@ -421,7 +421,7 @@ struct PlanEditor: View {
             Menu {
                 Button("Woche duplizieren", systemImage: "plus.square.on.square") { duplicateWeek(index) }
                 if draft.weeks.count > 1 { Button("Woche löschen", systemImage: "trash", role: .destructive) { draft.weeks.remove(at: index) } }
-            } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(.rect) }
+            } label: { Image(systemName: "ellipsis").tapSquare() }
             .accessibilityLabel("Optionen für Woche \(index + 1)")
         } content: {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
@@ -448,7 +448,7 @@ struct PlanEditor: View {
                             }
                             .multilineTextAlignment(.leading)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
+                        .tapArea(maxWidth: .infinity, alignment: .leading)
                     }
                     .buttonStyle(.plain).accessibilityHint("Einheit bearbeiten")
                 }
@@ -456,7 +456,7 @@ struct PlanEditor: View {
             Spacer(minLength: 0)
             Button { unit = PlanEinheitEntwurf(week: week, unit: PlannedWorkout(weekday: weekday, title: "", kind: .strength), isNew: true) } label: {
                 Image(systemName: "plus").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(width: 33, height: 33).background(Theme.cardStrong, in: .circle)
-                    .frame(width: 44, height: 44).contentShape(.rect)
+                    .tapSquare()
             }
             .buttonStyle(.plain).accessibilityLabel("Einheit am \(TrainingText.weekday(weekday)) hinzufügen")
         }

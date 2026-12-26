@@ -17,7 +17,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         /// `lang`: jede Antwort ist lang, für einen Verlauf zum Rollen.
         case lang
         case text, werkzeug, eintragen, mahlzeit, plan, aenderung, routine
-        /// `kontingentKurz`: Die Sperre endet nach 25 Sekunden.
+        /// `kontingentKurz`: Die Sperre endet nach zehn Minuten, so lange wartet kein Test. Er stellt die Uhr vor (`Zuruf`).
         case ablehnung, abgeschnitten, schema, kontingent, kontingentKurz, pause, veraltet, zulang, eintragZulang, verlauf, abgelaufen, gesperrt, haengt
         case loeschenOffline, falscherCode, eintragSchema, eintragAbgerissen, keinEssen
         /// Deine eigene KI. `ki`: noch nichts eingerichtet, die KI meldet sich kurz nach dem Code. Ab `kiVerbunden` ist alles eingerichtet.
@@ -359,7 +359,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .offlineSpaet: await Self.untilBusyElsewhere(); fail(.notConnectedToInternet)
         case .ueberlastet: await refuse(503, "overloaded")
         case .kontingent: await refuse(429, "quota_used", ["resets_at": Self.quota(1)["resets_at"] ?? .null])
-        case .kontingentKurz: await refuse(429, "quota_used", ["resets_at": .string(Date().addingTimeInterval(25).formatted(.iso8601))])
+        case .kontingentKurz: await refuse(429, "quota_used", ["resets_at": .string(Date().addingTimeInterval(600).formatted(.iso8601))])
         case .pause: await refuse(503, "ai_off")
         case .veraltet: await refuse(409, "app_outdated")
         case .gesperrt: await refuse(403, "blocked")

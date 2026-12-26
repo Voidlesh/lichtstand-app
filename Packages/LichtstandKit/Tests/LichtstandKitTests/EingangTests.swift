@@ -447,6 +447,24 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         #expect(phone.app.state(drink) == .applied && phone.app.state(meal) == .waiting && state(phone, meal) == "needs_confirmation")
     }
 
+    /// Was ohne Nachfrage lief, hat niemand übernommen. Das steht nur im Verlauf: Die KI und der Server erfahren es nicht, und Einträge ohne das Merkmal bleiben lesbar.
+    @Test func ohneNachfrageStehtImVerlauf() async throws {
+        for isSilent in [true, false] {
+            let phone = try await phone(silent: isSilent), change = give(phone, raw("change_plan", planChange(phone.app.world))), drink = give(phone, raw("log_drink", water))
+            await phone.inbox.run()
+            if !isSilent { _ = await phone.app.actions.accept(change); await phone.inbox.run() }
+            let done = try #require(phone.app.changes.first { $0.id == change }), entry = try #require(phone.app.changes.first { $0.id == drink })
+            #expect(done.state == .applied && done.ranUnasked == (isSilent ? true : nil) && state(phone, change) == "applied", "\(isSilent)")
+            #expect(entry.state == .applied && entry.ranUnasked == nil, "Ein Getränk fragt nie")
+            #expect(done.reply?.string.contains("nasked") == false)
+            let saved = try JSONEncoder().encode(done)
+            #expect(try JSONDecoder().decode(ChangeRecord.self, from: saved) == done)
+            var fields = try #require(try JSONDecoder().decode(JSONValue.self, from: saved).fields)
+            fields["ranUnasked"] = nil
+            #expect(try JSONDecoder().decode(ChangeRecord.self, from: JSONEncoder().encode(JSONValue.object(fields))).ranUnasked == nil)
+        }
+    }
+
     // MARK: Warten
 
     /// Weder Start, Abholen noch ein umgelegter Schalter führen aus, was wartet. Nur „Übernehmen“.

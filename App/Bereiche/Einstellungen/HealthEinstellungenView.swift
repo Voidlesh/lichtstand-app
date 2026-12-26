@@ -127,7 +127,7 @@ struct HealthEinstellungenView: View {
 
     private var lastRefresh: String {
         guard let date = model.lastRefresh else { return "Noch nie" }
-        return Calendar.current.isDateInToday(date) ? "Heute, \(Format.time(date)) Uhr" : "\(KoerperText.date(DayKey(date))), \(Format.time(date)) Uhr"
+        return Calendar.current.isDateInToday(date) ? "Heute, \(Format.clock(date))" : "\(KoerperText.date(DayKey(date))), \(Format.clock(date))"
     }
 
     private var span: Binding<Int> {

@@ -82,6 +82,16 @@ import Testing
         #expect(drink.shownLines == nil)
     }
 
+    /// Ein neuer Name allein heißt „umbenannt“, und keine Zeile sagt dasselbe zweimal.
+    @Test func planzeileSagtNichtsDoppelt() throws {
+        let world = planWorld(), id = JSONValue.string(world.own.plans[0].id.uuidString), old = world.own.plans[0].name
+        func plan(_ edits: [JSONValue]) throws -> ActionOutcome { try ActionEngine.plan("change_plan", ["plan_id": id, "edits": .array(edits)], channel: .assistant, in: world.edit()).get() }
+        let rename: JSONValue = ["type": "rename", "name": "Anders"], goal: JSONValue = ["type": "rename", "goal": "Beweglicher werden"], both: JSONValue = ["type": "rename", "name": "Anders", "goal": "Beweglicher werden"]
+        #expect(try plan([rename]).summary == "Plan in „Anders“ umbenannt" && plan([rename]).proposal == "Plan in „Anders“ umbenennen")
+        #expect(try plan([goal]).summary == "Plan „\(old)“ geändert" && plan([both]).summary == "Plan „Anders“ geändert" && plan([goal]).proposal == "Plan „\(old)“ ändern")
+        #expect(try plan([rename, ["type": "add_week"]]).summary == "Plan „Anders“ an 2 Stellen geändert")
+    }
+
     // MARK: Rückgängig
 
     /// Wer zurücknimmt, steht dabei: der Nutzer am Knopf, sonst die KI, die darum bat. Auch wenn er deren Bitte nur zustimmt.

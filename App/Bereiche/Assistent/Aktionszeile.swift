@@ -23,8 +23,9 @@ struct Aktionszeile: View {
         #if DEBUG
         let _ = RollZaehler.shared.drewLine()
         #endif
-        HStack(alignment: .top, spacing: Theme.Space.m) {
+        ZeichenReihe {
             Aktionssymbol(record: record)
+        } content: {
             VStack(alignment: .leading, spacing: 2) {
                 Text.tidy(memory?.title ?? record.summary).font(.subheadline.weight(.semibold)).foregroundStyle(isPast ? Theme.textSoft : Theme.text)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
@@ -53,14 +54,14 @@ struct Aktionszeile: View {
                 }
                 if let done = record.doneText {
                     // Ein einzelnes Wort wird in den größten Schriften eher kleiner als getrennt.
-                    Label { Text(done).foregroundStyle(Theme.text).lineLimit(done.contains(" ") ? nil : 1).minimumScaleFactor(0.6) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.font(.footnote.weight(.medium))
+                    Label { Text(done).foregroundStyle(Theme.text).lineLimit(done.contains(" ") ? nil : 1).minimumScaleFactor(0.6) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.labelStyle(ZeichenUeberText()).font(.footnote.weight(.medium))
                 }
                 if let state = record.stateText { Text(state).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
                 if let note = record.note {
                     Label { Text(note).foregroundStyle(Theme.textSoft) } icon: {
                         Image(systemName: record.isReplaced ? "arrow.triangle.2.circlepath" : "exclamationmark.triangle.fill").foregroundStyle(record.isReplaced ? Theme.textFaint : Theme.attention)
                     }
-                    .font(.footnote).padding(.top, 2)
+                    .labelStyle(ZeichenUeberText()).font(.footnote).padding(.top, 2)
                 }
             }
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
@@ -99,7 +100,7 @@ struct Aktionszeile: View {
                 .buttonStyle(TextButtonStyle(alignment: .leading)).accessibilityLabel("Einzelheiten: \(record.summary)").accessibilityValue(shows ? "Offen" : "Zu")
             }
             if shows {
-                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
                     if isRoutine { Vorschlagsinhalt(edits: record.edits) }
                     ForEach(lines.indices, id: \.self) { Text.ganz(lines[$0].planLine).accessibilityLabel(lines[$0]).font(.footnote).foregroundStyle(Theme.textSoft) }
                 }
@@ -109,7 +110,7 @@ struct Aktionszeile: View {
     }
 
     private var origin: some View {
-        Text("\(record.authorName) · \(Format.time(record.date))\u{A0}Uhr").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint)
+        Text("\(record.authorName) · \(Format.clock(record.date))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint)
     }
 
     /// Führt zum Plan oder zur Routine, solange es sie gibt.
@@ -212,6 +213,7 @@ extension ChangeRecord {
     /// Was aus einem Vorschlag geworden ist. Alles andere sagt es schon in seiner Zeile, etwa „300 ml Wasser eingetragen“.
     var doneText: String? {
         guard state == .applied, isProposal else { return nil }
+        if ranUnasked == true { return actionID == "create_plan" ? "Ohne Nachfrage angelegt" : "Ohne Nachfrage geändert" }
         // „Gemerkt“, „Vergessen“ und „300 ml Wasser eingetragen“ sagen es schon.
         if ["remember", "forget", "log_drink", "set_journal_entry", "log_workout"].contains(actionID) { return nil }
         if actionID == "log_meal" { return edits.contains { if case .meal(_, let meal?) = $0 { meal.isEstimated } else { false } } ? "Eingetragen, geschätzt" : "Eingetragen" }

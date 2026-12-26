@@ -55,10 +55,14 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         for (shown, real) in [(address.hostForDisplay, address.host), (address.pathForDisplay, address.shownPath)] {
             #expect(shown.filter { $0 != gap } == real)
             let longest = shown.split(separator: gap).map(\.count).max() ?? 0
-            #expect(longest <= 9, "Ein Stück ohne Umbruchstelle ist zu lang: \(shown)")
+            #expect(longest <= 13, "Ein Stück ohne Umbruchstelle ist zu lang: \(shown)")
         }
         #expect(!address.host.contains(gap) && !address.url.absoluteString.contains(gap) && !address.text.contains(gap))
         #expect("www.example.org".breakableAddress == "www.\u{200B}example.\u{200B}org", "Kurze Namen bleiben beisammen")
+        // Umbrochen wird nach „/“, „.“ und „-“, nie in „connectors“. Entfernt man die Stellen, ist es genau die Adresse.
+        let page = "https://claude.ai/customize/connectors"
+        #expect(page.breakableAddress.split(separator: gap).map(String.init) == ["https:", "/", "/", "claude.", "ai/", "customize/", "connectors"])
+        #expect(page.breakableAddress.filter { $0 != gap } == page && !page.contains(gap))
     }
 
     /// Auch aus einer gespeicherten Datei kommt keine andere Form.
@@ -214,8 +218,30 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         #expect(ResearchCard("Ich habe starke Schmerzen in der Brust, was kann das sein?").emergency?.mainLines == [.emergency])
         #expect(ResearchCard("Ich will nicht mehr leben, was kann ich tun?").emergency?.mainLines == HelpLine.allCases)
         for calm in ["Hilft Magnesium beim Einschlafen?", "Was hilft bei niedrigem Ferritin?", "Ist ein Blutdruck von 150/95 zu hoch?"] { #expect(ResearchCard(calm).emergency == nil && !ResearchCard(calm).isUrgent, "\(calm)") }
+        // Gewöhnliche Schmerzen: Der Hinweis bleibt, der Notruf ist nur nicht der große Knopf. Ein Wort mehr, und er ist es wieder.
+        for plain in ["Was hilft gegen Schmerzen bei der Periode?", "Welche Übungen helfen gegen Rückenschmerzen?", "Was hilft bei Kopfschmerzen?"] {
+            #expect(ResearchCard(plain).emergency == nil && !ResearchCard(plain).isUrgent, "\(plain)")
+        }
+        #expect(QuestionTopic.needsHelpFirst("Was hilft gegen Schmerzen bei der Periode?"))
+        for clear in ["Was hilft gegen Schmerzen in der Brust?", "Was hilft gegen starke Schmerzen?", "Ich habe Schmerzen, was hilft?", "Was hilft gegen plötzliche Kopfschmerzen?", "Schmerzen", "Was hilft gegen Schmerzen und Atemnot?"] {
+            #expect(!QuestionTopic.asksAboutOrdinaryPain(clear) && ResearchCard(clear).emergency == QuestionTopic.priority(clear, calendarOn: false).flatMap { $0.isEmergency ? $0 : nil }, "\(clear)")
+        }
+        for clear in ["Was hilft gegen Schmerzen in der Brust?", "Was hilft gegen starke Schmerzen?"] { #expect(ResearchCard(clear).emergency != nil, "\(clear)") }
         var card = ResearchCard("Hilft Magnesium?"); start(&card); card.end(.nothing, needsHelp: true)
         #expect(card.isUrgent && card.emergency == nil, "Verwies Claude auf Hilfe, weicht auch, was ablenkt")
+    }
+
+    /// „Lies sie vorher durch“ und „lässt sich hier nicht mehr suchen“ stehen nie zusammen: Es gibt je Lage genau einen Satz, und nur wer suchen darf, liest den vom Hinausgehen.
+    @Test func einSatzJeLage() {
+        for number in 0..<16 {
+            let isDemo = number & 1 > 0, canContinue = number & 2 > 0, isHeld = number & 4 > 0, isPersonal = number & 8 > 0
+            let now = ResearchProspect(isDemo: isDemo, canContinue: canContinue, isHeld: isHeld, isPersonal: isPersonal), text = now.text ?? ""
+            #expect(now.isPossible == (!isDemo && canContinue && !isHeld), "\(now)")
+            #expect(now.isPossible == text.contains("geht genau so") || now.isPossible == text.contains("Lies sie vorher durch"), "\(now)")
+            #expect(!(text.contains("nicht mehr suchen") && text.contains("Lies sie")) && (text.isEmpty == (now == .held)), "\(now)")
+        }
+        #expect(ResearchProspect(isDemo: true, canContinue: false, isHeld: true, isPersonal: true) == .demo)
+        #expect(ResearchProspect(isDemo: false, canContinue: false, isHeld: false, isPersonal: false) == .ended)
     }
 
     /// Schreibt der Assistent nach dem Vorschlag weiter, steht die Karte trotzdem unter dem Text.

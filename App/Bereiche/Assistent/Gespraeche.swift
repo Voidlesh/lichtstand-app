@@ -24,9 +24,18 @@ final class Gespraeche {
     /// Die echte Zeit, auch mit Beispieldaten. Tests stellen sie vor.
     static var now: Date {
         #if DEBUG
-        Date().addingTimeInterval(Pruefansicht.clockShift)
+        Date().addingTimeInterval(Pruefansicht.clockShift + Zuruf.clockShift)
         #else
         Date()
+        #endif
+    }
+
+    /// Wartet, bis `end` vorbei ist. Tests stellen die Uhr mittendrin vor, deshalb schaut der Debug-Build immer wieder nach.
+    static func wait(until end: Date) async {
+        #if DEBUG
+        while !Task.isCancelled, now <= end { try? await Task.sleep(for: .milliseconds(500)) }
+        #else
+        try? await Task.sleep(for: .seconds(end.timeIntervalSince(now) + 1))
         #endif
     }
 

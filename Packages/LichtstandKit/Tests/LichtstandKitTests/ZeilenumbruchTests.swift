@@ -26,7 +26,7 @@ import Testing
     @Test func langeWoerter() {
         for word in LineBreaks.longWords {
             let parts = word.split(separator: "|")
-            #expect(parts.count > 1 && parts.allSatisfy { (2...13).contains($0.count) }, "\(word)")
+            #expect(parts.count > 1 && parts.allSatisfy { (2...11).contains($0.count) }, "\(word)")
         }
         #expect(Set(LineBreaks.longWords).count == LineBreaks.longWords.count)
     }

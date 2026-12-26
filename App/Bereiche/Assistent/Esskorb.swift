@@ -46,11 +46,11 @@ struct Esskorb: View {
         HStack(spacing: 0) {
             Button(action: check) {
                 Text("Prüfen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.onAccent).padding(.horizontal, Theme.Space.m).frame(minHeight: 36).background(Theme.selected, in: .capsule)
-                    .frame(minHeight: 44).contentShape(.rect)
+                    .tapArea()
             }
             .buttonStyle(.plain)
             Button(action: empty) {
-                Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).contentShape(.rect)
+                Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.textSoft).tapSquare()
             }
             .buttonStyle(.plain).accessibilityLabel("Korb leeren")
         }
@@ -67,12 +67,13 @@ struct Korbzeile: View {
     var body: some View {
         Button(action: check) {
             HStack(alignment: .top, spacing: Theme.Space.m) {
-                Aktionssymbol(record: basket.record)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text.tidy(basket.record.summary).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                    Text(basket.day() == model.day ? "Geschätzt. Liegt im Korb und ist noch nicht eingetragen." : "Geschätzt für \(TagebuchDatum.inSentence(basket.day(), today: model.day)). Liegt im Korb und ist noch nicht eingetragen.").font(.footnote).foregroundStyle(Theme.textSoft)
+                ZeichenReihe { Aktionssymbol(record: basket.record) } content: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text.tidy(basket.record.summary).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                        Text(basket.day() == model.day ? "Geschätzt. Liegt im Korb und ist noch nicht eingetragen." : "Geschätzt für \(TagebuchDatum.inSentence(basket.day(), today: model.day)). Liegt im Korb und ist noch nicht eingetragen.").font(.footnote).foregroundStyle(Theme.textSoft)
+                    }
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textFaint).padding(.top, 13).accessibilityHidden(true)
             }
             .padding(Theme.Space.m).glassCard(padding: 0, radius: 22)

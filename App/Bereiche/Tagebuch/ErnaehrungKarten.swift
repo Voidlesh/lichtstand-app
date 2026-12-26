@@ -4,20 +4,20 @@ import SwiftUI
 
 // Karten der Ernährungsseite: Kalorien, Makros, Energiebilanz, Qualität.
 
-/// Fett, Kohlenhydrate oder Protein mit Menge, Ziel und Anteil an den Kalorien.
+/// Protein, Kohlenhydrate oder Fett mit Menge, Ziel und Anteil an den Kalorien.
 struct ErnaehrungMakro: Identifiable {
     let name: String, grams: Double, goal: Double, share: Double?, color: Color
     var id: String { name }
 
-    /// Anteile gerechnet mit 9 kcal je Gramm Fett und 4 kcal je Gramm Kohlenhydrate und Protein.
+    /// Dieselbe Reihenfolge wie auf der Prüfseite. Anteile gerechnet mit 9 kcal je Gramm Fett und 4 kcal je Gramm Kohlenhydrate und Protein.
     static func all(_ report: NutritionReport) -> [ErnaehrungMakro] {
         let eaten = report.totals, goal = report.goal
         let energy = eaten.fat * 9 + eaten.carbs * 4 + eaten.protein * 4
         func share(_ kcal: Double) -> Double? { energy > 0 ? kcal / energy : nil }
         return [
-            ErnaehrungMakro(name: "Fett", grams: eaten.fat, goal: goal.fat, share: share(eaten.fat * 9), color: Theme.fat),
+            ErnaehrungMakro(name: "Protein", grams: eaten.protein, goal: goal.protein, share: share(eaten.protein * 4), color: Theme.protein),
             ErnaehrungMakro(name: "Kohlenhydrate", grams: eaten.carbs, goal: goal.carbs, share: share(eaten.carbs * 4), color: Theme.carbs),
-            ErnaehrungMakro(name: "Protein", grams: eaten.protein, goal: goal.protein, share: share(eaten.protein * 4), color: Theme.protein)
+            ErnaehrungMakro(name: "Fett", grams: eaten.fat, goal: goal.fat, share: share(eaten.fat * 9), color: Theme.fat)
         ]
     }
     var progress: Double { goal > 0 ? grams / goal : 0 }
@@ -109,7 +109,7 @@ struct ErnaehrungNaehrwerte: View {
             // Der Umschalter von iOS wächst nicht mit der Schrift, das Menü schon.
             if typeSize.isAccessibilitySize { unitPicker.pickerStyle(.menu).tint(Theme.text) } else { unitPicker.pickerStyle(.segmented).frame(width: 92) }
             Button(action: open) {
-                Image(systemName: "arrow.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).contentShape(.rect)
+                Image(systemName: "arrow.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.textSoft).tapSquare()
             }
             .buttonStyle(.card).padding(.trailing, -Theme.Space.m).accessibilityLabel("Alle Nährwerte")
         }

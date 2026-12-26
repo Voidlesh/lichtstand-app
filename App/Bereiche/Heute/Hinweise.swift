@@ -67,7 +67,7 @@ struct HinweisStapel: View {
             if reduceMotion { isExpanded.toggle() } else { withAnimation(.smooth(duration: 0.35)) { isExpanded.toggle() } }
         } label: {
             Image(systemName: isExpanded ? "chevron.compact.up" : "chevron.compact.down").font(.title2.weight(.medium)).foregroundStyle(Theme.textFaint)
-                .frame(width: 88, height: 44).contentShape(.rect)
+                .frame(width: 88).tapArea()
         }
         .buttonStyle(.plain).padding(.bottom, -Theme.Space.m)
         .accessibilityLabel(isExpanded ? "Hinweise stapeln" : "Alle \(items.count) Hinweise zeigen")
@@ -90,7 +90,7 @@ private struct KartenBlatt: View {
     var body: some View {
         Textblatt(glow: card.topic.color) {
             Text(card.topic.emoji).font(.largeTitle).accessibilityHidden(true)
-            PageTitle(card.title, subtitle: "Vom Assistenten, heute um \(Format.time(made)) Uhr")
+            PageTitle(card.title, subtitle: "Vom Assistenten, heute um \(Format.clock(made))")
             Text.ganz(card.text).font(.body).lineSpacing(5).foregroundStyle(Theme.text).padding(.top, Theme.Space.xs)
             Text.ganz("Claude hat das aus deinen Werten geschrieben und kann sich irren.").font(.footnote).foregroundStyle(Theme.textSoft)
             VStack(alignment: .leading, spacing: 2) {
@@ -112,7 +112,7 @@ private struct HinweisBlatt: View {
     var body: some View {
         Textblatt(glow: briefing.topic.color) {
             Text(briefing.topic.emoji).font(.largeTitle).accessibilityHidden(true)
-            PageTitle(briefing.title, subtitle: HeuteText.titledDay(day) + (briefing.stamp.map { ", \($0) Uhr" } ?? ""))
+            PageTitle(briefing.title, subtitle: HeuteText.titledDay(day) + (briefing.stamp.map { ", \($0)\u{A0}Uhr" } ?? ""))
             Text.tidy(briefing.text).font(.body).lineSpacing(5).foregroundStyle(Theme.text).padding(.top, Theme.Space.xs)
         } actions: {
             Button("Dazu nachfragen", systemImage: "bubble.left.fill") { ask(question) }.buttonStyle(.main)

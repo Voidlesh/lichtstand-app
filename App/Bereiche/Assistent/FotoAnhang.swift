@@ -81,7 +81,7 @@ struct FotoBlatt: View {
             .navigationTitle("Foto anhängen").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
-        .presentationDetents(detents)
+        .blattHoehe(detents)
         .task { await server.loadAccount() }
         .task(id: picked) { await readPicked() }
         .fullScreenCover(isPresented: $showsCamera) {
@@ -209,7 +209,7 @@ struct AnhangLeiste: View {
                 Text("Foto angehängt").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Button(action: remove) {
-                    Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).contentShape(.rect)
+                    Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.textSoft).tapSquare()
                 }
                 .buttonStyle(.plain).accessibilityLabel("Foto entfernen")
             }

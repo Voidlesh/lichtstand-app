@@ -122,8 +122,7 @@ private struct TagebuchTagKnopf: View {
             .padding(.top, 6).padding(.bottom, 7)
             .frame(width: 38)
             .background { if isSelected { Capsule().fill(Theme.cardStrong) } }
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .contentShape(.rect)
+            .tapArea(maxWidth: .infinity)
         }
         .buttonStyle(.plain)
         .disabled(isFuture)

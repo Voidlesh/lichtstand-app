@@ -1,5 +1,33 @@
 import Foundation
 
+/// Ob sich gerade suchen lässt, und der eine Satz dazu über dem Knopf. Nur einer davon gilt, deshalb widersprechen sich nie zwei.
+public enum ResearchProspect: Sendable, Equatable {
+    case demo
+    /// Das Gespräch geht nicht weiter, etwa nach dem Zurückziehen der Zustimmung.
+    case ended
+    /// Den Grund nennt schon die Karte über dem Feld.
+    case held
+    case personal, open
+
+    public init(isDemo: Bool, canContinue: Bool, isHeld: Bool, isPersonal: Bool) {
+        self = isDemo ? .demo : !canContinue ? .ended : isHeld ? .held : isPersonal ? .personal : .open
+    }
+
+    /// Die Frage darf hinaus.
+    public var isPossible: Bool { self == .open || self == .personal }
+    /// Es liegt höchstens an der Frage, nicht am Gespräch.
+    public var canContinue: Bool { isPossible || self == .held }
+    public var text: String? {
+        switch self {
+        case .demo: "Mit Beispieldaten geht nichts ins Netz."
+        case .ended: "Dieses Gespräch geht nicht weiter, deshalb lässt sich hier nicht mehr suchen."
+        case .held: nil
+        case .personal: "Die Frage geht genau so an die Suche, wie sie hier steht."
+        case .open: "Nur diese Frage geht an die Suche, ohne deine Werte. Lies sie vorher durch."
+        }
+    }
+}
+
 /// Karte „Im Netz suchen“ in einer Antwort. Was in `question` steht, steht im Feld, und nur das geht beim Antippen von „Suchen“ hinaus.
 public struct ResearchCard: Codable, Sendable, Equatable {
     public enum State: Codable, Sendable, Equatable {
@@ -24,7 +52,11 @@ public struct ResearchCard: Codable, Sendable, Equatable {
     public init(_ proposed: String) { self.proposed = proposed; question = proposed }
 
     /// Die Frage klingt klar nach einem Notfall. Dann ist der Notruf der auffällige Knopf, nicht „Suchen“.
-    public var emergency: Priority? { QuestionTopic.priority(question, calendarOn: false).flatMap { $0.isEmergency ? $0 : nil } }
+    /// „Was hilft gegen Schmerzen bei der Periode?“ ist keiner: Dort stehen dieselben Nummern als kleine Knöpfe.
+    public var emergency: Priority? {
+        guard !QuestionTopic.asksAboutOrdinaryPain(question) else { return nil }
+        return QuestionTopic.priority(question, calendarOn: false).flatMap { $0.isEmergency ? $0 : nil }
+    }
     /// Darunter steht nichts, was ablenkt.
     public var isUrgent: Bool { needsHelp || emergency != nil }
 

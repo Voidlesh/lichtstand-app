@@ -261,9 +261,18 @@ public enum ActionEngine {
         if let issue = review.changes.first(where: { !skipping.contains($0.id) && $0.issue != nil })?.issue { throw issue }
         guard review.after != review.before else { throw ActionFailure.invalid(.both("Am Plan ändert sich dadurch nichts.")) }
         let taken = review.changes.filter { !skipping.contains($0.id) }
-        let changes = taken.counted, name = review.after.name
-        return result("Plan „\(name)“ geändert, \(changes)", [.plan(before: review.before, after: review.after)], proposal: "Plan „\(name)“ ändern, \(changes)", confirm: true,
+        let name = review.after.name, words = Self.words(taken.map(\.id), of: arguments["edits"]?.items ?? [], taken.counted, name)
+        return result(words.done, [.plan(before: review.before, after: review.after)], proposal: words.wish, confirm: true,
                       ["changes": .array(review.changes.filter { !skipping.contains($0.id) }.map { .string(Format.sentence($0.text, max: ActionResults.longestSummary) ?? "Änderung") })], in: context)
+    }
+
+    /// „geändert, 1 Änderung“ sagte dasselbe zweimal. Der alte Name steht nie da: Er kann etwas Geschütztes nennen.
+    private static func words(_ taken: [Int], of edits: [JSONValue], _ counted: String, _ name: String) -> (done: String, wish: String) {
+        let kinds = taken.map { edits[$0]["type"]?.text }
+        if kinds == ["rename"], edits[taken[0]]["name"] != nil, edits[taken[0]]["goal"] == nil { return ("Plan in „\(name)“ umbenannt", "Plan in „\(name)“ umbenennen") }
+        if counted.hasSuffix("Änderung") { return ("Plan „\(name)“ geändert", "Plan „\(name)“ ändern") }
+        if counted.hasSuffix("Änderungen") { return ("Plan „\(name)“ an \(taken.count) Stellen geändert", "Plan „\(name)“ an \(taken.count) Stellen ändern") }
+        return ("Plan „\(name)“ geändert, \(counted)", "Plan „\(name)“ ändern, \(counted)")
     }
 
     private static func status(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {

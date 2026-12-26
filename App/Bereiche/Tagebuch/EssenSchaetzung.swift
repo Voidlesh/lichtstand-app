@@ -218,7 +218,7 @@ struct EssenSchaetzungView: View {
             hintSection
             if let failure { failureSection(failure) }
             if !items.isEmpty {
-                Section { Button("Zurück zur letzten Schätzung", systemImage: "arrow.uturn.forward") { isReviewing = true }.labelStyle(HaengenderEinzug()).formularZeile() }
+                Section { Button("Zurück zur letzten Schätzung", systemImage: "arrow.uturn.forward") { isReviewing = true }.labelStyle(ZeichenUeberText()).formularZeile() }
                     .listRowBackground(Theme.card)
             }
             Section {
@@ -226,6 +226,7 @@ struct EssenSchaetzungView: View {
                     .lineLimit(typeSize.isAccessibilitySize ? 4...8 : 3...8)      // sonst endet das Beispiel auf kleinen iPhones mit „…“
                     .onChange(of: text) { if text.count > ServerCall.longestDescription { text = String(text.prefix(ServerCall.longestDescription)) } }
                     .accessibilityLabel("Beschreibung")
+                    .tippZeile()
             } header: {
                 Text("Was hast du gegessen?")
             } footer: {
@@ -304,7 +305,7 @@ struct EssenSchaetzungView: View {
             Section {
                 if let photo { preview(photo) }
                 if EssenFotoKamera.isAvailable {
-                    Button("Foto aufnehmen", systemImage: "camera") { openCamera() }.labelStyle(HaengenderEinzug()).formularZeile()
+                    Button("Foto aufnehmen", systemImage: "camera") { openCamera() }.labelStyle(ZeichenUeberText()).formularZeile()
                 }
                 if cameraDenied {
                     Text("Lichtstand darf die Kamera nicht benutzen. Erlaube sie in den iPhone-Einstellungen oder wähle ein Foto aus.").foregroundStyle(Theme.textSoft)
@@ -313,7 +314,7 @@ struct EssenSchaetzungView: View {
                     }
                     .formularZeile()
                 }
-                PhotosPicker(selection: $picked, matching: .images) { Label("Foto auswählen", systemImage: "photo") }.labelStyle(HaengenderEinzug()).formularZeile()
+                PhotosPicker(selection: $picked, matching: .images) { Label("Foto auswählen", systemImage: "photo") }.labelStyle(ZeichenUeberText()).formularZeile()
             } header: {
                 Text("Foto")
             } footer: {
@@ -330,7 +331,7 @@ struct EssenSchaetzungView: View {
             .frame(maxWidth: .infinity, maxHeight: 220)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small))
             .accessibilityLabel("Dein Foto")
-        Button("Foto entfernen", systemImage: "trash", role: .destructive) { self.photo = nil }.labelStyle(HaengenderEinzug()).foregroundStyle(Theme.alert).tint(Theme.alert).formularZeile()
+        Button("Foto entfernen", systemImage: "trash", role: .destructive) { self.photo = nil }.labelStyle(ZeichenUeberText()).foregroundStyle(Theme.alert).tint(Theme.alert).formularZeile()
     }
 
     private func openCamera() {
@@ -476,8 +477,8 @@ struct EssenSchaetzungView: View {
                 MenueFeld(title: "Mahlzeit", selection: $slot, options: MealSlot.allCases.map { ($0, $0.name) })
                 DatePicker("Uhrzeit", selection: Binding(get: { date }, set: { time = $0 }), in: day.start()...latest, displayedComponents: .hourAndMinute).foregroundStyle(Theme.text).tint(Theme.accent).formularZeile()
             } footer: {
-                // Am Rollende steht die Zeile über dem Übergang zur 112, nicht darin.
-                Text("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day)), \(Format.time(date))\u{A0}Uhr").padding(.bottom, Theme.Space.xl)
+                // Ohne Uhrzeit, die steht direkt darüber. Am Rollende steht die Zeile über dem Übergang zur 112, nicht darin.
+                Text("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))").padding(.bottom, Theme.Space.xl)
             }
             .listRowBackground(Theme.card)
         }

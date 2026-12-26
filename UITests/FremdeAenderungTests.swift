@@ -44,7 +44,7 @@ final class FremdeAenderungTests: XCTestCase {
         let user = open("kiDirekt")
         user.expect("Geändert von Claude", timeout: Self.arrival); XCTAssertFalse(user.element(Self.card).exists, "Trotz Schalter wartet ein Vorschlag")
         user.tap("Geändert von Claude"); user.expect("Einzelheiten"); user.expect("Lockerer Spaziergang")
-        user.expect("geändert, 1 Änderung", timeout: Self.arrival); show("fremd-direkt", user, pages: 2)
+        user.expect("umbenannt", timeout: Self.arrival); user.expect("Ohne Nachfrage geändert"); XCTAssertFalse(user.element("Übernommen").exists, "Übernommen hat das niemand"); show("fremd-direkt", user, pages: 2)
         let older = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rückgängig' AND label CONTAINS '3 Einheiten'")).firstMatch
         XCTAssertTrue(user.scroll(to: older), "„Rückgängig“ bei der älteren Änderung fehlt"); older.tap(); user.expect("Das hat sich danach geändert"); XCTAssertFalse(user.element("selbst geändert").exists); user.settle()
         user.photograph("fremd-direkt-rueckfrage", in: self); user.app.alerts.buttons["Abbrechen"].firstMatch.tap()
@@ -156,7 +156,7 @@ final class FremdeAenderungTests: XCTestCase {
     func testRechtNichtBestaetigt() {
         let user = open("kiRechtOffen", screen: "eigeneKI")
         user.expect("Zuletzt benutzt", timeout: 20); user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Claude'")).firstMatch.tap(); user.expect("Verbunden seit")
-        user.toggle("Training und Pläne ändern"); user.expect("Noch nicht bestätigt.", timeout: 20)
+        user.toggle("Training und Pläne ändern", until: "Noch nicht bestätigt."); user.expect("Noch nicht bestätigt.", timeout: 20)
         XCTAssertFalse(isOn("Training und Pläne ändern", user)); XCTAssertFalse(user.element("Nicht geändert").exists); show("fremd-recht-offen", user)
     }
 

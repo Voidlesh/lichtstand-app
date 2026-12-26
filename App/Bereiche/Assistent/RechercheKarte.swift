@@ -22,6 +22,7 @@ struct RechercheKarte: View {
     @State private var now = Gespraeche.now
     @FocusState private var isTyping: Bool
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
@@ -55,7 +56,7 @@ struct RechercheKarte: View {
         .task(id: card.problem?.resetsAt) {
             now = Gespraeche.now
             guard let end = card.problem?.pause(at: now) else { return }
-            try? await Task.sleep(for: .seconds(end.timeIntervalSince(now) + 1))
+            await Gespraeche.wait(until: end)
             if !Task.isCancelled { now = Gespraeche.now }
         }
         .onDisappear { endTyping(); keep() }
@@ -127,24 +128,30 @@ struct RechercheKarte: View {
             .accessibilityIdentifier("recherche-frage")
             .padding(Theme.Space.m).frame(minHeight: 50).background(Theme.track, in: .rect(cornerRadius: Theme.Radius.row, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous).strokeBorder(isTyping ? Theme.textSoft : Theme.line, lineWidth: 1) }
+            .tippKasten($isTyping)
             .id(RechercheFeld(id: id))
         if tooMany > 0 { hint(tooMany == 1 ? "Ein Zeichen zu viel. Kürze die Frage." : "\(tooMany) Zeichen zu viel. Kürze die Frage.") }
-        // Eine gesperrte Frage geht nirgends hin.
-        if holdText == nil { Text.ganz(isPersonal ? "Die Frage geht genau so an die Suche, wie sie hier steht." : "Nur diese Frage geht an die Suche, ohne deine Werte. Lies sie vorher durch.").font(.subheadline).foregroundStyle(Theme.textSoft) }
-        if model.isServerBlocked { hint("Mit Beispieldaten geht nichts ins Netz.") } else if !talk.maySearch(model) { hint("Dieses Gespräch geht nicht weiter, deshalb lässt sich hier nicht mehr suchen.") }
+        if let text = prospect.text {
+            if prospect.isPossible { Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft) } else { hint(text) }
+        }
         if needsSetup {
             Button { showsSetup = true } label: { Text.ganz(card.problem?.code == .noConsent ? "Zustimmung ansehen" : ServerZugang.shared.codeTitle) }.buttonStyle(.main)
         } else if card.emergency == nil { go.buttonStyle(.main) } else { go.buttonStyle(GleicherKnopf()) }
         Button { isTyping = false; talk.decline(research: id, model) } label: { Text.ganz("Nicht suchen") }.buttonStyle(GleicherKnopf())
     }
 
+    /// Eine Quelle für den Satz über dem Knopf und dafür, ob er geht.
+    private var prospect: ResearchProspect {
+        ResearchProspect(isDemo: model.isServerBlocked, canContinue: talk.maySearch(model), isHeld: holdText != nil, isPersonal: isPersonal)
+    }
+
     private var go: some View {
         Button { isTyping = false; talk.search(id, isCleared: hold == .report, model) } label: { Text.ganz(hold == .report ? "Trotzdem suchen" : "Suchen") }
-            .disabled(RegelCoach.research(card.question, isCleared: hold == .report, model: model) == nil || model.isServerBlocked || !talk.maySearch(model) || card.problem?.pause(at: now) != nil)
+            .disabled(RegelCoach.research(card.question, isCleared: hold == .report, model: model) == nil || !prospect.isPossible || card.problem?.pause(at: now) != nil)
     }
 
     /// Erst die Zustimmung oder der Code, vorher ginge jede Suche ins Leere. Ist beides da, steht wieder „Suchen“ da.
-    private var needsSetup: Bool { [.unauthorized, .noConsent].contains(card.problem?.code) && !ServerZugang.shared.isReady && !model.isServerBlocked && talk.maySearch(model) }
+    private var needsSetup: Bool { [.unauthorized, .noConsent].contains(card.problem?.code) && !ServerZugang.shared.isReady && prospect.canContinue }
 
     /// Wie der letzte Versuch endete.
     private var status: String? {
@@ -181,14 +188,15 @@ struct RechercheKarte: View {
         head("Nicht im Netz gesucht", nil)
         help
         Button { talk.reopen(research: id, model) } label: { Text.ganz("Doch suchen").font(.subheadline.weight(.semibold)).underline().foregroundStyle(Theme.text) }
-            .buttonStyle(TextButtonStyle(alignment: .leading)).padding(.vertical, -Theme.Space.s).padding(.leading, RechercheKopf.textEdge)
+            .buttonStyle(TextButtonStyle(alignment: .leading)).padding(.vertical, -Theme.Space.s).padding(.leading, typeSize.isAccessibilitySize ? 0 : RechercheKopf.textEdge)
     }
 
     private func head(_ title: String, _ note: String?) -> some View { RechercheKopf(title: title, note: note) }
 
     private func hint(_ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+        ZeichenReihe(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention).accessibilityHidden(true)
+        } content: {
             Text.ganz(text).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.subheadline).accessibilityElement(children: .combine)
@@ -203,9 +211,10 @@ private struct RechercheKopf: View {
     static let textEdge = globe + Theme.Space.m
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.Space.m) {
+        ZeichenReihe {
             Image(systemName: "globe").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.water)
                 .frame(width: Self.globe, height: Self.globe).background(Theme.water.opacity(0.16), in: .circle).accessibilityHidden(true)
+        } content: {
             VStack(alignment: .leading, spacing: 2) {
                 Text.ganz(title).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                 if let note { Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft) }
@@ -219,6 +228,7 @@ private struct RechercheKopf: View {
 private struct RechercheErgebnis<Help: View>: View {
     let question: String, findings: WebFindings, help: Help
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         RechercheKopf(title: "Aus dem Netz", note: "„\(question)“")
@@ -238,10 +248,12 @@ private struct RechercheErgebnis<Help: View>: View {
 
     /// Aufzählungen rücken ein wie im Gespräch, der Text bleibt reiner Text.
     private func paragraph(_ text: String) -> some View {
-        let line = AnswerLine.split(text).first
+        let line = AnswerLine.split(text).first, isLarge = typeSize.isAccessibilitySize
+        // In sehr großer Schrift nähme der Einzug zu viel Breite.
+        let words = isLarge ? line?.marker.map { "\($0) \(line?.text ?? "")" } ?? text : line?.text ?? text
         return HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-            if let marker = line?.marker { Text.ganz(marker).foregroundStyle(Theme.textSoft).accessibilityHidden(marker == "•") }
-            Text.ganz(line?.text ?? text).lineSpacing(4).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
+            if let marker = line?.marker, !isLarge { Text.ganz(marker).foregroundStyle(Theme.textSoft).accessibilityHidden(marker == "•") }
+            Text.ganz(words).lineSpacing(4).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.subheadline).accessibilityElement(children: .combine)
     }
@@ -259,7 +271,7 @@ private struct RechercheErgebnis<Help: View>: View {
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
             }
-            .padding(.vertical, Theme.Space.s).frame(minHeight: 44).contentShape(.rect)
+            .padding(.vertical, Theme.Space.s).tapArea()
         }
         .buttonStyle(.plain).accessibilityLabel(isUnnamed ? source.address.host : "\(source.title), \(source.address.host)")
         .accessibilityHint("Öffnet die Seite").accessibilityIdentifier("quelle")

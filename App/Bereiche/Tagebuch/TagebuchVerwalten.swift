@@ -73,8 +73,7 @@ struct TagebuchVerwaltenView: View {
             } label: {
                 Image(systemName: tag.isPinned ? "pin.fill" : "pin")
                     .foregroundStyle(tag.isPinned ? Theme.accent : Theme.textFaint)
-                    .frame(width: 44, height: 44)
-                    .contentShape(.rect)
+                    .tapSquare()
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(tag.isPinned ? "\(tag.name) lösen" : "\(tag.name) anheften")

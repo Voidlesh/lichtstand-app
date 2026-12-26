@@ -20,11 +20,12 @@ struct PlanVorschlag: View {
         let review = model.actions.review(record, skipping: skipped), left = ignored(review).union(memory?.rows.filter { $0.problem != nil }.map(\.id) ?? [])
         let preview = model.actions.preview(record, skipping: left)
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            HStack(alignment: .top, spacing: Theme.Space.m) {
+            ZeichenReihe {
                 Aktionssymbol(record: record)
+            } content: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text.tidy(title(review, preview)).font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                    Text("Vorschlag: \(record.authorName), \(TagebuchDatum.inSentence(DayKey(record.date), today: model.day)), \(Format.time(record.date)) Uhr").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text("Vorschlag: \(record.authorName), \(TagebuchDatum.inSentence(DayKey(record.date), today: model.day)), \(Format.clock(record.date))").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -95,8 +96,9 @@ struct PlanVorschlag: View {
     private func row(_ change: PlanChange, isOn: Bool) -> some View {
         let isBlocked = change.issue?.isUserConflict == true
         return Button { if skipped.remove(change.id) == nil { skipped.insert(change.id) } } label: {
-            HStack(alignment: .top, spacing: Theme.Space.m) {
+            ZeichenReihe {
                 choice(isOn: isOn, isBlocked: isBlocked)
+            } content: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text.ganz(change.shown.planLine).accessibilityLabel(change.shown).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     if isBlocked { Text.ganz("Inzwischen geändert. Die jetzige Fassung bleibt.").font(.footnote.weight(.medium)).foregroundStyle(Theme.attention) }
@@ -104,7 +106,7 @@ struct PlanVorschlag: View {
                 }
                 .multilineTextAlignment(.leading).padding(.top, 2)
             }
-            .padding(.vertical, Theme.Space.s).frame(minHeight: 44).contentShape(.rect)
+            .padding(.vertical, Theme.Space.s).tapArea()
         }
         .buttonStyle(.plain).allowsHitTesting(!isBlocked && !isBusy)
         .accessibilityAddTraits(isOn ? .isSelected : []).accessibilityHint(isBlocked ? "" : "Doppeltippen zum An- oder Abwählen")
@@ -124,22 +126,24 @@ struct PlanVorschlag: View {
     private func memoryRow(_ row: MemoryReview.Row, isOn: Bool) -> some View {
         let problem = row.problem
         return Button { if skipped.remove(row.id) == nil { skipped.insert(row.id) } } label: {
-            HStack(alignment: .top, spacing: Theme.Space.m) {
+            ZeichenReihe {
                 choice(isOn: isOn, isBlocked: problem != nil)
+            } content: {
                 VStack(alignment: .leading, spacing: 2) {
                     if !row.text.isEmpty { Text(row.text).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
                     if let problem { Text(problem.text).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
                 }
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
             }
-            .padding(.vertical, Theme.Space.s).frame(minHeight: 44).contentShape(.rect)
+            .padding(.vertical, Theme.Space.s).tapArea()
         }
         .buttonStyle(.plain).allowsHitTesting(problem == nil && !isBusy).accessibilityElement(children: .combine)
         .accessibilityAddTraits(isOn ? .isSelected : []).accessibilityHint(problem == nil ? "Doppeltippen zum An- oder Abwählen" : "")
     }
 
     private func hint(_ text: String) -> some View {
-        Label { Text.ganz(text).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }.font(.subheadline)
+        Label { Text.ganz(text).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
+            .labelStyle(ZeichenUeberText()).font(.subheadline)
     }
 
     private func accept(_ left: Set<Int>, asDraft: Bool = false) {
@@ -210,7 +214,7 @@ struct Vorschlagsinhalt: View {
 
     private func note(_ text: String) -> some View { Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
     private func when(_ day: DayKey, _ time: Date?) -> some View {
-        Label("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))\(time.map { ", \(Format.time($0))\u{A0}Uhr" } ?? "")", systemImage: "calendar").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
+        Label("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))\(time.map { ", \(Format.clock($0))" } ?? "")", systemImage: "calendar").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
     }
 }
 
@@ -245,13 +249,13 @@ private struct Planinhalt: View {
                     let isOn = index == shown
                     Button { shown = index } label: {
                         Text("\(index + 1)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
-                            .frame(width: 44, height: 44).background(isOn ? Theme.selected : Theme.cardStrong, in: .circle)
+                            .tapSquare().background(isOn ? Theme.selected : Theme.cardStrong, in: .circle)
                     }
                     .buttonStyle(.plain).accessibilityLabel("Woche \(index + 1)").accessibilityAddTraits(isOn ? .isSelected : [])
                 }
             }
         }
-        .scrollIndicators(.hidden).frame(height: 44).dynamicTypeSize(...DynamicTypeSize.xxLarge).sensoryFeedback(.selection, trigger: shown)
+        .scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.xxLarge).sensoryFeedback(.selection, trigger: shown)
     }
 
     private func detail(_ unit: PlannedWorkout) -> String {

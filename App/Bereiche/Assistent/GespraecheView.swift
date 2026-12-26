@@ -82,8 +82,9 @@ struct GespraecheView: View {
         let count = model.data.talks.unreadable
         if count > 0, typed.isEmpty {
             Section {
-                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
+                ZeichenReihe(alignment: .firstTextBaseline) {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention).accessibilityHidden(true)
+                } content: {
                     Text.tidy(count == 1 ? "1 Gespräch kann diese Fassung der App nicht lesen. Es bleibt gespeichert." : "\(count) Gespräche kann diese Fassung der App nicht lesen. Sie bleiben gespeichert.")
                         .foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 }
@@ -201,11 +202,11 @@ private struct GespraechZeile: View {
 
     private var moment: String {
         let day = DayKey(talk.updated)
-        return "\(day == today ? "Heute" : day == today.adding(-1) ? "Gestern" : KoerperText.weekdayDate(day)), \(Format.time(talk.updated)) Uhr"
+        return "\(day == today ? "Heute" : day == today.adding(-1) ? "Gestern" : KoerperText.weekdayDate(day)), \(Format.clock(talk.updated))"
     }
 
     private var detail: String {
-        let day = DayKey(talk.updated), time = "\(Format.time(talk.updated)) Uhr"
+        let day = DayKey(talk.updated), time = Format.clock(talk.updated)
         let when = day == today ? time : KoerperText.date(day)
         guard let end = talk.expires else { return when }
         let left = max(1, Int((end.timeIntervalSince(Gespraeche.now) / 60).rounded(.up)))

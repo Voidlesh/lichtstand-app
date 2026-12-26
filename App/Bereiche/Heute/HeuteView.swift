@@ -75,7 +75,7 @@ struct HeuteView: View {
                 Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
             }
         }
-        .lineLimit(1).fixedSize().frame(minHeight: 44).contentShape(.rect).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .lineLimit(1).fixedSize().tapArea().dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     private func move(_ days: Int) {
@@ -124,7 +124,7 @@ struct HeuteView: View {
         if weather != nil, let page = URL(string: "https://open-meteo.com/") {
             Link(destination: page) {
                 Text("Wetterdaten von Open-Meteo.com").font(.caption).foregroundStyle(Theme.textFaint)
-                    .frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+                    .tapArea(maxWidth: .infinity)
             }
         }
     }

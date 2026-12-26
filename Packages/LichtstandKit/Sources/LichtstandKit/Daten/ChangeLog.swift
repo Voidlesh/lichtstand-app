@@ -76,6 +76,8 @@ public struct ChangeRecord: Codable, Sendable, Identifiable, Equatable {
     /// Die Zeilen einer ausgeführten Planänderung, wie sie auf der Karte standen („60 → 30 Min.“). Nur für den Verlauf auf diesem iPhone:
     /// Dort dürfen auch geschützte Namen stehen, an eine KI gehen sie nie. `nil` bei allem anderen und bei älteren Einträgen.
     public var shownLines: [String]?
+    /// Lief, ohne dass jemand gefragt wurde, obwohl die App sonst fragt. Nur für den Verlauf auf diesem iPhone. `nil` auch bei älteren Einträgen.
+    public var ranUnasked: Bool?
 
     public init(id: UUID, date: Date, source: Source, actionID: String, summary: String, edits: [Edit] = [], state: State, note: String? = nil,
                 arguments: JSONValue? = nil, target: UUID? = nil) {

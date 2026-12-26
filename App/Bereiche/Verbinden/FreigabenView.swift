@@ -215,7 +215,7 @@ struct DienstHilfe: View {
     var body: some View {
         Link(destination: help.url) {
             Label { Text.ganz(help.title).underline() } icon: { Image(systemName: "arrow.up.right.square").accessibilityHidden(true) }
-                .foregroundStyle(Theme.text).frame(minHeight: 44).contentShape(.rect)
+                .labelStyle(ZeichenUeberText()).foregroundStyle(Theme.text).tapArea()
         }
     }
 }

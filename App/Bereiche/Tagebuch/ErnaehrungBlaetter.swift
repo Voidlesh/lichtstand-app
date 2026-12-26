@@ -68,7 +68,7 @@ struct ErnaehrungMengeAendern: View {
                 }
             }
         }
-        .presentationDetents([.medium])
+        .blattHoehe([.medium])
         .onAppear { text = TagebuchZahl.input(meal.grams) }
     }
 }
@@ -206,7 +206,7 @@ struct ErnaehrungKoffein: View {
     private var caption: String {
         var parts = ["Schätzung mit 5 Stunden Halbwertszeit."]
         if let bedtime {
-            parts.append("Zubettgehen um \(Format.time(bedtime)) Uhr" + (atBedtime.map { ", dann noch etwa \(Format.number($0)) mg." } ?? "."))
+            parts.append("Zubettgehen um \(Format.clock(bedtime))" + (atBedtime.map { ", dann noch etwa \(Format.number($0)) mg." } ?? "."))
         }
         return parts.joined(separator: " ")
     }
@@ -226,7 +226,7 @@ struct ErnaehrungKoffein: View {
                     .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
                         HStack(spacing: Theme.Space.xs) {
                             Image(systemName: "bed.double.fill")
-                            Text("Bett \(Format.time(bedtime)) Uhr")
+                            Text("Bett \(Format.clock(bedtime))")
                         }
                         .font(.caption)
                         .foregroundStyle(Theme.sleep)

@@ -92,8 +92,9 @@ private struct Vorschlagszeile: View {
     let group: Vorschlagsgruppe
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.Space.m) {
+        ZeichenReihe {
             if let first = group.records.first { Aktionssymbol(record: first) }
+        } content: {
             VStack(alignment: .leading, spacing: 2) {
                 Text.ganz(group.title).font(.headline).foregroundStyle(Theme.text)
                 Text.ganz(group.detail(model)).font(.subheadline).foregroundStyle(Theme.textSoft)
@@ -101,7 +102,7 @@ private struct Vorschlagszeile: View {
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(minHeight: 44).contentShape(.rect).accessibilityElement(children: .combine)
+        .tapArea().accessibilityElement(children: .combine)
     }
 }
 
@@ -143,7 +144,7 @@ struct VorschlaegeBlatt: View {
             .navigationTitle(records.count == 1 ? "Vorschlag" : "Vorschläge").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
-        .presentationDetents(detents)
+        .blattHoehe(detents)
         // Kommt etwas dazu, während das Blatt offen ist, steht es darunter.
         .onChange(of: waiting) { _, new in shown += new.filter { !shown.contains($0) } }
     }
@@ -178,7 +179,7 @@ struct GeaendertVon: View {
         VStack(spacing: 0) {
             if isUndone {
                 Label { Text.ganz("Zurückgenommen").foregroundStyle(Theme.text) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }
-                    .font(.footnote.weight(.medium)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.horizontal, Theme.Space.xs)
+                    .labelStyle(ZeichenUeberText()).font(.footnote.weight(.medium)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.horizontal, Theme.Space.xs)
                     .task { try? await Task.sleep(for: .seconds(4)); isUndone = false }
             } else if let record {
                 ViewThatFits(in: .horizontal) {

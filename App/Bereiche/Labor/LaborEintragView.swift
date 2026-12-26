@@ -47,7 +47,7 @@ struct LaborFeld: View {
         return layout {
             Text("\(draft.marker.name)\(Text(draft.marker.printedCode.map { " \($0)" } ?? "").font(.footnote).foregroundStyle(Theme.textSoft))")
                 .foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
+                .tapArea(maxWidth: .infinity, alignment: .leading)
                 .onTapGesture { focus.wrappedValue = LaborFocus(id: draft.id, part: .value) }
                 .accessibilityHidden(true)
             HStack(spacing: Theme.Space.s) {
@@ -72,7 +72,7 @@ struct LaborFeld: View {
                 }
             } label: {
                 MenueWert(text: draft.unit).font(.subheadline).lineLimit(1).minimumScaleFactor(0.6)
-                    .frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(.rect)
+                    .tapArea(isWide: true, alignment: .trailing)
             }
             .buttonStyle(.borderless).accessibilityLabel("Einheit \(draft.marker.name)").accessibilityValue(draft.unit)
         } else {
@@ -102,7 +102,7 @@ struct LaborFeld: View {
                 .keyboardType(.decimalPad).font(.body.monospacedDigit())
                 .focused(focus, equals: LaborFocus(id: draft.id, part: part))
                 .padding(.horizontal, 10).frame(minHeight: 36).background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.small))
-                .frame(minHeight: 44).contentShape(.rect).onTapGesture { focus.wrappedValue = LaborFocus(id: draft.id, part: part) }
+                .tapArea().onTapGesture { focus.wrappedValue = LaborFocus(id: draft.id, part: part) }
                 .accessibilityLabel("Bereich \(title), \(draft.marker.name)")
                 .accessibilityIdentifier("labor-\(draft.id)-\(title)")
         }
@@ -117,7 +117,7 @@ struct LaborFeld: View {
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: Theme.Space.l))
                 layout {
                     ForEach(choices, id: \.title) { choice in
-                        Button(action: choice.action) { Text(choice.title).frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
+                        Button(action: choice.action) { Text(choice.title).tapArea(isWide: true) }
                     }
                 }
                 .font(.footnote.weight(.semibold)).buttonStyle(.borderless)
@@ -547,7 +547,7 @@ private struct LaborNeuerWert: View {
                     // „µ“ ist auf der Tastatur schwer zu finden.
                     HStack(spacing: Theme.Space.l) {
                         ForEach(["µg/dl", "µg/l"], id: \.self) { choice in
-                            Button { unit = choice } label: { Text(choice).frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
+                            Button { unit = choice } label: { Text(choice).tapArea(isWide: true) }
                                 .accessibilityLabel("Einheit \(choice)")
                         }
                     }
@@ -574,7 +574,7 @@ private struct LaborNeuerWert: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .blattHoehe([.medium, .large])
     }
 }
 
@@ -645,7 +645,7 @@ struct LaborAendern: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Sichern") { save() }.disabled(isBlocked) }
             }
         }
-        .presentationDetents([.large])
+        .blattHoehe([.large])
         .interactiveDismissDisabled(isChanged)
     }
 

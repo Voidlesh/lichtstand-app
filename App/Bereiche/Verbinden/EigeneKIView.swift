@@ -94,8 +94,9 @@ private struct EigeneKIInhalt: View {
     }
 
     private func point(_ symbol: String, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
+        ZeichenReihe(alignment: .firstTextBaseline) {
             Image(systemName: symbol).foregroundStyle(Theme.accent).frame(width: symbolWidth).accessibilityHidden(true)
+        } content: {
             Text.ganz(text).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
@@ -326,8 +327,9 @@ struct Hinweiszeile: View {
     var symbol = "exclamationmark.triangle.fill", color = Theme.attention
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
+        ZeichenReihe(alignment: .firstTextBaseline) {
             Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true)
+        } content: {
             Text.ganz(text).foregroundStyle(Theme.text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.subheadline).accessibilityElement(children: .combine)
@@ -339,8 +341,9 @@ struct Wartezeile: View {
     /// In einer Liste bleibt das Zeichen beim Wiederkommen sonst leer.
     @State private var turn = 0
     var body: some View {
-        HStack(spacing: Theme.Space.m) {
+        ZeichenReihe(alignment: .center) {
             ProgressView().id(turn).accessibilityHidden(true)
+        } content: {
             Text.ganz(text).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
         .onAppear { turn += 1 }

@@ -370,6 +370,7 @@ public final class ActionRunner {
                 // Vor dem Ändern: Danach hätte jede Einheit schon ihren neuen Stand.
                 let lines = review(record, skipping: skipping)?.changes.filter { !skipping.contains($0.id) }.map(\.shown)
                 record.summary = outcome.summary; record.edits = outcome.edits; record.shownLines = lines
+                record.ranUnasked = outcome.needsConfirmation && !isConfirmed ? true : nil
                 record.outside?.reason = outcome.reply["hint"] == nil ? nil : ChangeReport.Reason.overlap.rawValue
             }
             record.state = .running; record.note = nil

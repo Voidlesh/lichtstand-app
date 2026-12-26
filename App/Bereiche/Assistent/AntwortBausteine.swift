@@ -28,10 +28,13 @@ struct Notrufblock: View {
         }
     }
 
+    /// Hörer und Name sind ein Text: Muss er schrumpfen, werden beide zusammen kleiner.
+    private static func title(_ line: HelpLine) -> Text { Text("\(Image(systemName: "phone.fill"))\u{A0}\u{A0}\(line.title)") }
+
     private var loud: some View {
         ForEach(main, id: \.self) { line in
             Link(destination: line.url) {
-                HStack(spacing: Theme.Space.s) { Image(systemName: "phone.fill").accessibilityHidden(true); Text(line.title).lineLimit(1) }
+                Self.title(line).lineLimit(1)
             }
             .buttonStyle(.main).accessibilityLabel(line.spoken)
         }
@@ -40,9 +43,8 @@ struct Notrufblock: View {
     private var quiet: some View {
         ForEach(calls.filter { !main.contains($0) }, id: \.self) { line in
             Link(destination: line.url) {
-                // Kein `Label`: In einer Formularzeile rückt es Zeichen und Text weit auseinander.
-                HStack(spacing: Theme.Space.s) { Image(systemName: "phone.fill").accessibilityHidden(true); Text(line.title) }.font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
-                    .lineLimit(1).padding(.horizontal, Theme.Space.m).frame(minHeight: 44).background(Theme.cardStrong, in: .capsule)
+                Self.title(line).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
+                    .lineLimit(1).padding(.horizontal, Theme.Space.m).tapArea().background(Theme.cardStrong, in: .capsule)
             }
             // In einer Formularzeile löste sonst ein Tipp irgendwo alle Knöpfe aus.
             .buttonStyle(.borderless).accessibilityLabel(line.spoken)
@@ -76,7 +78,7 @@ struct Notrufzeile: View {
                 if !lead.isEmpty { Text(lead).foregroundStyle(Theme.textSoft) }
                 Text(action).fontWeight(.semibold).underline().foregroundStyle(Theme.text)
             }
-            .fixedSize().frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+            .fixedSize().tapArea(isWide: true)
         }
         .buttonStyle(.borderless).accessibilityLabel(lead.isEmpty ? "112 anrufen" : "Im Notfall 112 anrufen").accessibilityInputLabels(["112", "Ruf die 112", "112 anrufen"]).accessibilityIdentifier("notruf-fest")
         .accessibilityShowsLargeContentViewer { Label("Notruf 112", systemImage: "phone.fill") }
@@ -150,7 +152,7 @@ struct Textblatt<Content: View, Actions: View>: View {
             .pageBackground(glow, strength: 0.16)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
-        .presentationDetents(detents)
+        .blattHoehe(detents)
     }
 }
 
@@ -158,6 +160,7 @@ struct Textblatt<Content: View, Actions: View>: View {
 struct AntwortText: View {
     let text: String, isTorn: Bool
     init(_ text: String, isTorn: Bool = false) { self.text = text; self.isTorn = isTorn }
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let lines = AnswerLine.split(text)
@@ -165,7 +168,10 @@ struct AntwortText: View {
             if lines.contains(where: { $0.marker != nil }) {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     ForEach(lines.indices, id: \.self) { index in
-                        if let marker = lines[index].marker {
+                        if let marker = lines[index].marker, typeSize.isAccessibilitySize {
+                            // Der Einzug nähme hier zu viel Breite.
+                            styled("\(marker) \(lines[index].text)")
+                        } else if let marker = lines[index].marker {
                             HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) { Text(marker).foregroundStyle(Theme.textSoft); styled(lines[index].text) }
                         } else { styled(lines[index].text) }
                     }

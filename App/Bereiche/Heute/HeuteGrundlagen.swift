@@ -111,7 +111,7 @@ struct DaySwitcher: View {
                     Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true)
                 }
                 .font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
-                .padding(.horizontal, Theme.Space.xs).frame(minHeight: 44).contentShape(.rect)
+                .padding(.horizontal, Theme.Space.xs).tapArea()
             }
             .buttonStyle(.plain).accessibilityHint("Öffnet den Kalender")
             arrow("chevron.right", label: "Nächster Tag", days: 1, enabled: model.selectedDay < .today)
@@ -126,7 +126,7 @@ struct DaySwitcher: View {
             if reduceMotion { model.selectedDay = next } else { withAnimation(.smooth(duration: 0.35)) { model.selectedDay = next } }
         } label: {
             Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).opacity(enabled ? 1 : 0.3)
-                .frame(width: 44, height: 44).contentShape(.rect)
+                .tapSquare()
         }
         .buttonStyle(.plain).disabled(!enabled).accessibilityLabel(label)
     }
@@ -152,7 +152,7 @@ struct CalendarSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .blattHoehe([.medium, .large])
     }
 
     private var selection: Binding<Date> {
@@ -278,7 +278,7 @@ private struct AboutSheet: View {
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .blattHoehe([.medium, .large])
     }
 }
 

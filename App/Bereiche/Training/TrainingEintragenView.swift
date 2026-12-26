@@ -57,7 +57,7 @@ struct TrainingEintragenView: View {
                     .pickerStyle(.navigationLink).frame(minHeight: 44)
             }
             Divider().overlay(Theme.line)
-            TextField(leise: "Titel oder Notiz, z. B. Abendrunde", text: $title, axis: .vertical).foregroundStyle(Theme.text).frame(minHeight: 44)
+            TextField(leise: "Titel oder Notiz, z. B. Abendrunde", text: $title, axis: .vertical).foregroundStyle(Theme.text).frame(minHeight: 44).tippKasten()
         }
         .glassCard()
     }

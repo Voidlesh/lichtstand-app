@@ -260,7 +260,7 @@ private struct TrainingTagesauswahl: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Heute") { day = .today; dismiss() } }
             }
         }
-        .presentationDetents([.medium, .large])
+        .blattHoehe([.medium, .large])
     }
 }
 
@@ -389,7 +389,7 @@ private struct TrainingAktivitaet: View {
                 TrainingSymbol(workout.kind.trainingSymbol, color: workout.kind.trainingColor, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(workout.title ?? workout.kind.name).font(.headline).foregroundStyle(Theme.text)
-                    Text("\(Format.time(workout.start)) bis \(Format.time(workout.end)) Uhr").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
+                    Text("\(Format.time(workout.start)) bis \(Format.clock(workout.end))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
                 }
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 TrainingPfeil()

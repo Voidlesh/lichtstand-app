@@ -30,7 +30,7 @@ struct EssenZutatZeile<Actions: View>: View {
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
                 Menu(content: actions) {
-                    Image(systemName: "ellipsis").foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).contentShape(.rect)
+                    Image(systemName: "ellipsis").foregroundStyle(Theme.textSoft).tapSquare()
                 }
                 .accessibilityLabel("\(food.name): Aktionen")
             }

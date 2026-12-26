@@ -29,7 +29,7 @@ struct TrainingNebenStil: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
             .padding(.horizontal, Theme.Space.l).padding(.vertical, 6)
-            .frame(maxWidth: isWide ? .infinity : nil, minHeight: 44)
+            .tapArea(maxWidth: isWide ? .infinity : nil)
             .background(Theme.cardStrong, in: .capsule).contentShape(.capsule)
             .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
     }
@@ -44,7 +44,7 @@ extension ButtonStyle where Self == TrainingNebenStil {
 struct TrainingPlus: View {
     var body: some View {
         Image(systemName: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
-            .frame(width: 33, height: 33).background(Theme.card, in: .circle).frame(width: 44, height: 44).contentShape(.rect)
+            .frame(width: 33, height: 33).background(Theme.card, in: .circle).tapSquare()
     }
 }
 
@@ -71,7 +71,7 @@ private struct TrainingErklaerung: View {
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .blattHoehe([.medium, .large])
     }
 }
 
@@ -131,7 +131,7 @@ struct TrainingZeile<Trailing: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             trailing
         }
-        .frame(minHeight: 44).contentShape(.rect)
+        .tapArea()
     }
 }
 
@@ -231,7 +231,7 @@ struct TrainingWahl: View {
     var body: some View {
         Button(action: action) {
             Text(title).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
-                .padding(.horizontal, Theme.Space.s).frame(maxWidth: .infinity, minHeight: 44)
+                .padding(.horizontal, Theme.Space.s).tapArea(maxWidth: .infinity)
                 .background(isOn ? Theme.selected : Theme.cardStrong, in: .capsule).contentShape(.capsule)
         }
         .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
@@ -255,6 +255,7 @@ struct TrainingZahlenfeld: View {
             .background(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).fill(Theme.track))
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).strokeBorder(isFocused ? Theme.strength : Color.clear, lineWidth: 1.5))
             .focused(focus, equals: field)
+            .contentShape(.rect).onTapGesture { focus.wrappedValue = field }
             .accessibilityLabel(label)
             .onAppear { text = shown(value) }
             .onChange(of: text) { _, new in read(new) }
