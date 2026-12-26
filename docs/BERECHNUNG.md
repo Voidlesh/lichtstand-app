@@ -157,6 +157,17 @@ Verläufe anderer Werte, etwa Schritte oder Gewicht, zeigen als üblichen Bereic
 
 Eine Sauerstoffsättigung unter 92 % gilt immer als auffällig. Das ist eine eigene, vorsichtige Schwelle. Die Uhr misst Sauerstoff nur ungefähr; bei Beschwerden zählt die ärztliche Messung.
 
+**Auffällige Werte auf einer Karte des Assistenten:** Nennt eine Karte einen dieser Werte, zeigt „Dazu nachfragen“ den Hinweis auf die 112. Das ist keine Diagnose, sondern eine eigene, vorsichtige Auswahl.
+
+| Wert | Auffällig |
+|---|---|
+| Puls | unter 40 oder ab 120 pro Minute |
+| Sauerstoff | unter 92 % |
+| Atemfrequenz | bis 8 oder ab 25 Atemzüge pro Minute |
+| Temperatur | ab 38 °C |
+
+Die Grenzen für Atem und Sauerstoff entsprechen den Stufen mit der höchsten Punktzahl im Frühwarnsystem [NEWS2](https://www.rcp.ac.uk/improving-care/resources/national-early-warning-score-news-2/) für Kliniken [Q]. HRV, Belastung, Stress und Schlaf haben keine Grenze, dort gibt es keinen Wert, der allein für einen Notfall spricht.
+
 ## Trainingsstand
 
 **Eingaben:** Rohpunkte aus Trainings (Ausdauer und Kraft), ohne Alltag, ältere aus dem Durchschnittspuls geschätzt (siehe Belastung). Ab 14 Tagen und 3 Trainings.

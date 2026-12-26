@@ -94,26 +94,70 @@ public extension QuestionTopic {
         func names(_ starts: [String]) -> Bool { found.contains { word in starts.contains { word.hasPrefix($0) } } }
         if found.contains(where: { word in !measures.contains { word.hasPrefix($0) } && alarming.contains { word.hasPrefix($0) } || ["tod", "tot", "leben"].contains(word) }) { return false }
         if found.contains("mir"), names(["schlecht", "komisch", "elend"]) { return false }
-        // Ein auffälliger Puls zählt überall im Text, außer die Zahl hat eine andere Einheit. Sauerstoff und Temperatur zählen nur neben ihrem Namen:
-        // Ihr Bereich ist für andere Werte normal.
+        return !hasAlarmingValue(measured(text))
+    }
+
+    /// Ein auffälliger Puls zählt überall im Text, außer die Zahl hat eine andere Einheit. Sauerstoff, Atem und Temperatur zählen nur bei ihrem Namen
+    /// oder ihrer Einheit: Ihr Bereich ist für andere Werte normal. Die Grenzen stehen in `docs/BERECHNUNG.md`.
+    private static func hasAlarmingValue(_ found: [String]) -> Bool {
+        func value(_ word: String) -> Int? { Int(word) ?? tens[word] }
+        func isName(_ word: String) -> Bool { readings.contains { word.contains($0) } }
+        func isBreak(_ word: String) -> Bool { word == gap || word == "und" }
         let namesPulse = found.contains { word in word.contains("puls") || (word.hasPrefix("herz") && !word.contains("variabilitat")) }
-        var last = ""
+        // Alle Namen vor der Zahl: „Sauerstoff und Atemfrequenz lagen bei 84 % und 14“.
+        var names: [String] = [], hadNumber = false, isNamed = false
         for (index, word) in found.enumerated() {
-            guard let number = Int(word) else { if readings.contains(where: { word.contains($0) }) { last = word }; continue }
-            let next = found[(index + 1)...].first { Int($0) == nil } ?? ""
-            if namesPulse, (20...39).contains(number) || (120...250).contains(number), !otherUnits.contains(next) { return false }
-            for name in [last, next] {
-                if oxygen.contains(where: { name.contains($0) }), (50...91).contains(number) { return false }
-                if name.contains("temperatur"), (38...43).contains(number) { return false }
+            if isBreak(word) { isNamed = false; continue }
+            guard let number = value(word) else {
+                // „14 Atemzüge“ ist eine Einheit, kein neuer Name.
+                if isName(word), !(index > 0 && word.hasPrefix("atemzug") && value(found[index - 1]) != nil) {
+                    if hadNumber { names = []; hadNumber = false }
+                    names.append(word); isNamed = true
+                }
+                continue
+            }
+            hadNumber = true
+            let rest = found[(index + 1)...], next = rest.first { value($0) == nil } ?? ""
+            // „Mit 84 % war dein Sauerstoff niedrig“: Der Name kommt erst danach.
+            let later = isNamed ? nil : rest.prefix { !isBreak($0) && value($0) == nil }.first(where: isName)
+            let near = names + [later].compactMap { $0 }, isOther = otherUnits.contains(next)
+            if namesPulse || next == "bpm" || next.hasPrefix("schlag"), (20...39).contains(number) || (120...250).contains(number), !isOther, !next.hasPrefix("atemzug") { return true }
+            if near.contains(where: { name in oxygen.contains { name.contains($0) } }), (50...91).contains(number) { return true }
+            if next == "grad" || near.contains(where: { $0.contains("temperatur") }), (38...43).contains(number) { return true }
+            if next.hasPrefix("atemzug") || near.contains(where: { $0.contains("atem") || $0.contains("atmung") }) {
+                if (25...60).contains(number), !isOther { return true }
+                // Kleine Zahlen sind sonst oft Nächte oder Unterschiede.
+                if (4...8).contains(number), next.hasPrefix("atemzug") || next == perMinute || next == "pro" { return true }
             }
         }
-        return true
+        return false
     }
+
+    /// Zerlegt wie `words`, aber jede Schreibweise eines Messwerts wird gleich: „135bpm“, „135/min“, „84%“, „38,9°C“ und „SpO₂“.
+    /// Nachkommastellen fallen weg, Uhrzeiten auch, und jedes Satzzeichen wird eine Lücke.
+    private static func measured(_ text: String) -> [String] {
+        var plain = folded(text)
+        let rules: [(String, String)] = [
+            // Namen mit Ziffern zuerst, sonst zerfielen sie beim Trennen.
+            ("(?<!\\p{L})vo ?2( ?max)?", " ausdauer "), ("(?<!\\p{L})(sp ?)?o ?2(?![0-9])", " \(oxygen[0]) "),
+            ("(?<![0-9])[0-2]?[0-9]:[0-5][0-9](?![0-9])", " "), ("(?<=[0-9])\\.(?=[0-9]{3}(?![0-9]))", ""), ("(?<=[0-9])[.,][0-9]+", ""),
+            ("(?<!\\p{L})s ?/ ?min\\p{L}*", " bpm "), ("((?<![0-9])1 ?)?/ ?min\\p{L}*", " \(perMinute) "), ("(?<!\\p{L})min ?(⁻¹|\\^?-1)", " \(perMinute) "),
+            ("%", " prozent "), ("° ?c?(?!\\p{L})", " grad "), ("[.,;:!?()\n]", " \(gap) "), ("(?<=[0-9])(?=\\p{L})|(?<=\\p{L})(?=[0-9])", " "),
+        ]
+        for (pattern, new) in rules { plain = plain.replacingOccurrences(of: pattern, with: new, options: .regularExpression) }
+        return plain.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    }
+    private static let gap = "trenner", perMinute = "jeminute"
     /// Immer durch `words`: Dort wird aus „Sauerstoff“ „saurstoff“ und aus „Frequenz“ „frequnz“, wörtlich verglichen träfe keines.
     private static let measures = words("Herzfrequenz Herzrate Atemfrequenz Atemzug Blutsauerstoff")
     private static let oxygen = words("Sauerstoff Sättigung")
-    private static let readings = oxygen + words("Puls Herz HRV Temperatur Atem")
-    private static let otherUnits: Set<String> = ["ms", "millisekunden", "grad", "minute", "minuten", "min", "stunde", "stunden", "tage", "tagen", "wochen", "uhr", "km", "kilometer", "schritte", "kcal", "atemzuge", "atemzugen"]
+    private static let readings = oxygen + words("Puls Herz HRV Temperatur Atem Atmung")
+    /// Auch als Wort darf eine Karte Zahlen nennen (`CardCheck`), hier zählen die Zehner.
+    private static let tens: [String: Int] = Dictionary(uniqueKeysWithValues: zip(words("zwanzig dreißig vierzig fünfzig sechzig siebzig achtzig neunzig"), stride(from: 20, through: 90, by: 10)))
+    private static let otherUnits = Set(words("""
+        ms Millisekunden Sekunden Grad Prozent Punkte Punkten Minute Minuten min Stunde Stunden Std h Tage Tagen Nächte Nächten Wochen Monate Monaten Uhr
+        km Kilometer Kilometern Schritte Schritten kcal Kalorien g Gramm mg Milligramm kg Kilo Kilogramm ml Milliliter
+        """))
     /// Körperstellen, Hilfe und Zustände, in der Schreibweise von `words`.
     private static let alarming = words("""
         herz brust kopf atem atmen luft arzt ärzt notfall notauf notruf klinik krankenhaus medikament tablett schwach zitter kribbel übel erbrech blut

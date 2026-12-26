@@ -19,7 +19,9 @@ import Testing
     /// Eben in einer anderen App gelöscht: Bis zum frischen Blick steht der Kalender noch da, aber leer.
     var ghosts: Set<String> = []
     func hasCalendar(_ id: String) -> Bool { calendars[id] != nil || ghosts.contains(id) }
-    func reload() { ghosts = [] }
+    /// iOS meldet auch, was die App selbst auslöst.
+    var hasReport = false
+    func reload() { ghosts = []; hasReport = true }
     func deleteElsewhere(_ id: String) { calendars[id] = nil; ghosts.insert(id) }
     func createCalendar(_ remember: (String) throws -> Void) throws -> String {
         let id = "neu\(created + 1)"
@@ -34,6 +36,7 @@ import Testing
         return (calendars[id] ?? [:]).filter { $0.value.day.start(berlin) >= from }.map { StoredEntry(id: $0.key, unit: $0.value.unit, day: $0.value.day, title: $0.value.title, isPlain: $0.value.isPlain) }
     }
     func apply(_ steps: CalendarSteps, in id: String) throws {
+        hasReport = true
         if failsToApply { throw Broken() }
         commits += 1
         for entry in steps.new { number += 1; calendars[id]?["e\(number)"] = Entry(unit: losesUnits ? nil : entry.unit, day: entry.day, title: entry.title) }
@@ -55,6 +58,7 @@ import Testing
 
 private extension PlanCalendar {
     func sync(_ plans: [TrainingPlan]) { sync(OwnPlans(plans)) }
+    func retry(_ plans: [TrainingPlan]) { retry(OwnPlans(plans)) }
     func turnOn(_ plans: [TrainingPlan]) { turnOn(OwnPlans(plans)) }
 }
 
@@ -261,6 +265,44 @@ private extension PlanCalendar {
         let before = store.commits
         for _ in 0..<9 { own.sync(renamed) }
         #expect(store.commits == before + 3 && own.problem != nil)
+    }
+
+    /// Meldet iOS auch, was die App selbst ausgelöst hat, endet der Abgleich trotzdem, egal warum etwas fehlt. „Erneut versuchen“ schreibt wieder.
+    @Test func eigeneMeldungenLaufenNichtImKreis() {
+        let own = start()
+        var changed = plans
+        /// Wie die App: Jede Meldung führt zu einem weiteren Abgleich.
+        func rounds() -> Int {
+            var count = 0
+            while store.hasReport, count < 50 { store.hasReport = false; own.sync(OwnPlans(changed), isReport: true); count += 1 }
+            return count
+        }
+        own.turnOn(plans)
+        #expect(rounds() <= 2 && own.problem == nil)
+
+        // Der Kalender behält etwas nicht.
+        store.changesTitles = true; changed[0].weeks[2][0].title = "Intervalle"
+        var before = store.commits
+        own.sync(changed)
+        #expect(rounds() <= 4 && store.commits == before + 3 && own.problem?.contains("behält die Trainings nicht") == true)
+        own.sync(changed)
+        #expect(rounds() == 0 && store.commits == before + 3, "Aufgegeben ist aufgegeben")
+        own.retry(changed)
+        #expect(store.commits == before + 4, "Der Knopf tut nichts")
+        #expect(rounds() <= 4 && own.problem?.contains("behält die Trainings nicht") == true)
+        store.changesTitles = false
+        own.retry(changed)
+        #expect(rounds() <= 2 && own.problem == nil && titles().contains { $0.contains("Intervalle") })
+
+        // Das Sichern scheitert. Die eigene Meldung versucht es nicht neu, das nächste Öffnen schon, und eine echte Änderung auch.
+        store.failsToApply = true; changed[0].weeks[2][0].title = "Bergauf"
+        own.sync(changed)
+        #expect(rounds() <= 2 && own.problem?.contains("ließen sich nicht eintragen") == true)
+        store.failsToApply = false; before = store.commits
+        own.sync(OwnPlans(changed), isReport: true)
+        #expect(store.commits == before && own.problem != nil)
+        own.sync(changed)
+        #expect(store.commits == before + 1 && rounds() <= 2 && own.problem == nil && titles().contains { $0.contains("Bergauf") })
     }
 
     /// Der Kalender kann in iCloud liegen und auf anderen Geräten erscheinen.

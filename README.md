@@ -2,7 +2,7 @@
 
 Eine iPhone- und Apple-Watch-App, die aus deinen Apple-Health-Daten jeden Tag Schlaf, Erholung, Belastung, Stress und Energie berechnet. Lichtstand rechnet auf deinem iPhone, ohne Konto und ohne Werbung. Nur wenn du es einschaltest, gehen deine Fragen, eine Übersicht deines Tages, die zuletzt geöffnete Seite und weitere Werte, die der Assistent dafür braucht, über unseren Server an Claude.
 
-**Stand:** Version 1.0, iOS 26 und watchOS 26, Oberfläche auf Deutsch. Lichtstand ist kein Medizinprodukt.
+**Stand:** Version 1.1, iOS 26 und watchOS 26, Oberfläche auf Deutsch. Lichtstand ist kein Medizinprodukt.
 
 ## Was die App kann
 

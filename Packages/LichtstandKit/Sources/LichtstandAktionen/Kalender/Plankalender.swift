@@ -169,6 +169,8 @@ public final class PlanCalendar {
     /// Dieselben Schritte wie eben: Der Kalenderdienst behält etwas nicht so, wie es eingetragen wurde.
     private var last: (steps: CalendarSteps, count: Int)?
     private static let mostRepeats = 3
+    /// Was zuletzt nicht zu sichern war. Meldet iOS danach nur die eigene Arbeit, bleibt es dabei.
+    private var refused: CalendarSteps?
     /// Unvollständig Gelesenes zählt einmal je Start. Danach stammt jede Änderung am Plan vom Nutzer.
     private var hasSeenLoss = false
     /// Alles gelöscht: Eingetragen wird erst wieder nach dem Einschalten, auch wenn sich das nicht sichern ließ.
@@ -201,7 +203,9 @@ public final class PlanCalendar {
     }
 
     /// Trägt ein, was fehlt oder anders ist. `plans` ist `nil`, solange die eigenen Pläne nicht zu sehen sind, zum Beispiel mit Beispieldaten.
-    public func sync(_ plans: OwnPlans?) {
+    /// `isReport`: Der Anlass ist nur eine Meldung des Kalenders. Die kann auch von `reload()` oder dem eigenen Schreiben kommen, sonst liefe der
+    /// Abgleich im Kreis. Fehlt noch genau dasselbe wie beim letzten Fehler, geschieht deshalb nichts.
+    public func sync(_ plans: OwnPlans?, isReport: Bool = false) {
         check()
         guard let plans, mayWrite(plans), state == .on, let id = record?.calendar else { return }
         let calendar = calendar(), today = DayKey(clock(), calendar: calendar)
@@ -211,24 +215,37 @@ public final class PlanCalendar {
             let stored = try store.entries(in: id, from: today.adding(-PlanEntry.daysBack).start(calendar)).filter { entry in entry.day >= today || entry.unit.map(missed.contains) == true }
             return CalendarSteps(wanted, stored: stored)
         }
+        /// Der Kalender hat genau das schon mehrmals nicht behalten.
+        func isHopeless(_ steps: CalendarSteps) -> Bool {
+            guard let last, last.steps == steps, last.count >= Self.mostRepeats else { return false }
+            problem = "Dein Kalender behält die Trainings nicht so, wie Lichtstand sie einträgt."; onChange()
+            return true
+        }
         do {
             var steps = try missing()
             if !steps.isEmpty {
+                // Vor dem frischen Blick, denn schon der kann die nächste Meldung auslösen.
+                if isHopeless(steps) || isReport && refused == steps { return }
                 // Hat jemand den Kalender eben in einer anderen App gelöscht, zeigt iOS ihn hier noch kurz, aber schon leer. Ohne den frischen
                 // Blick trüge die App alles noch einmal ein, in einen Kalender, den es nicht mehr geben soll.
                 store.reload(); check()
                 guard state == .on else { last = nil; return }
                 steps = try missing()
             }
-            guard !steps.isEmpty else { last = nil; problem = nil; onChange(); return }
-            let count = last?.steps == steps ? (last?.count ?? 0) + 1 : 1
-            guard count <= Self.mostRepeats else { problem = "Dein Kalender behält die Trainings nicht so, wie Lichtstand sie einträgt."; onChange(); return }
-            try store.apply(steps, in: id)
+            guard !steps.isEmpty else { last = nil; refused = nil; problem = nil; onChange(); return }
+            if isHopeless(steps) { return }
+            do { try store.apply(steps, in: id) } catch { refused = steps; throw error }
             // Erst danach: Ein Fehler ist kein Versuch, den der Kalender nicht behalten hat.
-            last = (steps, count)
+            last = (steps, last?.steps == steps ? (last?.count ?? 0) + 1 : 1); refused = nil
             problem = nil
         } catch { problem = "Die Trainings ließen sich nicht eintragen. Lichtstand versucht es beim nächsten Öffnen noch einmal." }
         onChange()
+    }
+
+    /// „Erneut versuchen“: Frühere Versuche zählen nicht mehr, sonst täte der Knopf nach dem letzten nichts.
+    public func retry(_ plans: OwnPlans?) {
+        last = nil; refused = nil
+        sync(plans)
     }
 
     /// Fehlen Pläne, weil ihre Datei beschädigt war, bleibt alles stehen, bis wieder ein Plan läuft. Das merkt sich die App auch über den nächsten

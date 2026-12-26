@@ -44,6 +44,16 @@ hits=$(find App -name '*.swift' -print0 | xargs -0 perl -CSD -Mutf8 -0777 -ne '
     print "$ARGV:$line\n" if !@words || $text =~ /\\\(/ || grep { length > 80 } @words }')
 [ -n "$hits" ] && report "Lange oder zusammengesetzte Rückfrage als schmale Sprechblase. Lösung: .alert mit einem Knopf „Abbrechen“ (role: .cancel) und höchstens drei kurzen Sätzen benutzen." "$hits"
 
+# Eine Rückfrage braucht einen Weg zurück, meist „Abbrechen“, einmal „Später nochmal“. Ein reiner Hinweis hat genau einen Knopf „OK“.
+hits=$(find App -name '*.swift' -print0 | xargs -0 perl -CSD -Mutf8 -0777 -ne '
+  while (/\.alert(?=\((?!now:))/g) {
+    my ($at, $line) = (pos, 1 + (substr($_, 0, $-[0]) =~ tr/\n//));
+    pos = $at;
+    my $actions = /\G(\((?:[^()]++|(?1))*\))\s*(\{(?:[^{}]++|(?2))*\})/gc ? $2 : ""; pos = $at;
+    my $buttons = () = $actions =~ /\bButton\b/g;
+    print "$ARGV:$line\n" unless $actions =~ /Button\("(?!OK")[^"]+", role: \.cancel\)/ || $buttons == 1 && $actions =~ /Button\("OK"/ }')
+[ -n "$hits" ] && report "Rückfrage ohne Weg zurück. Lösung: Button(\"Abbrechen\", role: .cancel) { … } ergänzen, ein reiner Hinweis bekommt genau einen Knopf „OK“." "$hits"
+
 # Das fällt sonst erst beim Bau auf dem Mac auf: `swiftc -parse` lässt es durch. Klammerinhalt zählt nicht, darin stehen auch sonst Kommas.
 hits=$(grep -rnE '@(ObservationIgnored|State|Binding|Bindable|FocusState|GestureState|ScaledMetric|Environment|AppStorage|SceneStorage|AccessibilityFocusState)\b.*\bvar ' "${src[@]}" --include='*.swift' \
   | sed -E -e 's#//.*##' -e ':a' -e 's/\([^()]*\)|\[[^][]*\]|<[^<>]*>|"[^"]*"//g' -e 'ta' | grep -E '\bvar [^{;]*,')

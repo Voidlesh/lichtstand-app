@@ -124,7 +124,7 @@ struct KalenderView: View {
             }
             if let problem = zugang.problem {
                 Hinweiszeile(text: problem)
-                if zugang.state == .on { Button("Erneut versuchen") { zugang.syncNow() }.formularZeile() }
+                if zugang.state == .on { Button("Erneut versuchen") { zugang.retry() }.formularZeile() }
             }
         } header: { Text.ganz("Training") } footer: {
             Text.ganz("Lichtstand legt dafür einen eigenen Kalender „Lichtstand“ an. Jede Einheit deines laufenden Plans steht dort ganztägig, mit Titel und Dauer, zum Beispiel „Lockerer Lauf, 30 Minuten“. Eine Uhrzeit hat sie nicht, andere Werte stehen dort nicht. Mit iCloud erscheint er auch auf deinen anderen Geräten und bei allen, mit denen du ihn teilst.\(zugang.state == .left ? "" : "\n\nÄnderst du den Plan, ändert sich der Kalender mit. Umgekehrt nicht: Was du im Kalender an einem Training änderst, überschreibt Lichtstand.")")

@@ -17,6 +17,8 @@ final class KalenderZugang {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private weak var model: AppModel?
     @ObservationIgnored private var waiting: Task<Void, Never>?
+    /// Seit dem letzten Abgleich gab es einen eigenen Anlass, nicht nur eine Meldung von iOS.
+    @ObservationIgnored private var hasOwnReason = false
 
     private(set) var access = CalendarAccess.notAsked
     /// Alle Kalender, die sich wählen lassen. Der eigene fehlt: Den Plan kennt der Assistent schon.
@@ -56,7 +58,7 @@ final class KalenderZugang {
         self.model = model
         if isFirst {
             plan.onChange = { [weak self] in self?.show() }
-            dienst.observe { [weak self] in self?.changed() }
+            dienst.observe { [weak self] in self?.changed(isReport: true) }
         }
         changed()
     }
@@ -65,21 +67,29 @@ final class KalenderZugang {
     func dataChanged() { if let model, model.calendarPlans != synced { changed() } }
 
     /// Beim Öffnen der App oder der Kalenderseite und wenn sich im Kalender etwas getan hat. Fasst schnelle Änderungen zusammen.
-    func changed() {
+    /// `isReport`: iOS meldet eine Änderung, vielleicht nur die eigene (`PlanCalendar.sync`).
+    func changed(isReport: Bool = false) {
         guard model != nil else { return }
+        if !isReport { hasOwnReason = true }
         waiting?.cancel()
         waiting = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(300))
-            if !Task.isCancelled { self?.syncNow() }
+            guard let self, !Task.isCancelled else { return }
+            sync { self.plan.sync($0, isReport: !self.hasOwnReason) }
         }
     }
 
     /// Vor dem Weglegen der App, damit nichts bis zum nächsten Öffnen liegen bleibt.
-    func syncNow() {
+    func syncNow() { sync { plan.sync($0) } }
+    /// „Erneut versuchen“ auf der Kalenderseite.
+    func retry() { sync { plan.retry($0) } }
+
+    private func sync(_ step: (OwnPlans?) -> Void) {
         guard let model else { return }
         waiting?.cancel(); waiting = nil
         let plans = model.calendarPlans
-        plan.sync(plans)
+        step(plans)
+        hasOwnReason = false
         synced = plan.problem == nil ? plans : nil
     }
 
