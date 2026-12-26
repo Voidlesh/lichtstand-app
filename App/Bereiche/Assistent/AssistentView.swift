@@ -537,7 +537,11 @@ struct AssistentView: View {
     /// Unter einer Antwort mit eigenen Fragekarten wäre die Leiste doppelt.
     /// In sehr großer Schrift bliebe mit ihr über der Tastatur nichts von der Antwort. Mit Foto stehen dessen Vorschläge da, und beim Tippen oder in sehr großer Schrift braucht der Korb den Platz.
     /// Dort weicht sie auch einem offenen Check-in, sonst bliebe vom Gespräch eine Zeile.
-    private func showsStrip(hasBasket: Bool) -> Bool { talk.failure == nil && talk.failureNote == nil && !hidesExtras && !isEditingResearch && attached == nil && !(isTyping && typeSize.isAccessibilitySize) && !((isTyping || typeSize.isAccessibilitySize) && hasBasket) && !(typeSize.isAccessibilitySize && !talks.shownCheckIns(model, isLarge: true).isEmpty) && talk.messages.last.map { $0.suggestions.isEmpty && !$0.isHeld } ?? false }
+    /// Solange eine Karte auf eine Entscheidung wartet, gehört ihr der Platz: Auf dem kleinen iPhone lägen ihre Knöpfe sonst unter der Leiste.
+    private func showsStrip(hasBasket: Bool) -> Bool {
+        guard !talk.waitsForDecision(model.data.changes) else { return false }
+        return talk.failure == nil && talk.failureNote == nil && !hidesExtras && !isEditingResearch && attached == nil && !(isTyping && typeSize.isAccessibilitySize) && !((isTyping || typeSize.isAccessibilitySize) && hasBasket) && !(typeSize.isAccessibilitySize && !talks.shownCheckIns(model, isLarge: true).isEmpty) && talk.messages.last.map { $0.suggestions.isEmpty && !$0.isHeld } ?? false
+    }
 
     /// Was aus dem beendeten Gespräch bleibt: Erledigtes und das Ende der letzten Antwort, das sich weglassen lässt.
     private var restartLine: some View {

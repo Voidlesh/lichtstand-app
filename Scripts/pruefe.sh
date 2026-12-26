@@ -118,7 +118,10 @@ hits=$(find App -name '*.swift' -print0 | xargs -0 perl -CSD -Mutf8 -0777 -ne '
     print "$ARGV:$line\n" unless $actions =~ /Button\("(?!OK")[^"]+", role: \.cancel\)/ || $buttons == 1 && $actions =~ /Button\("OK"/ }')
 [ -n "$hits" ] && report "Rückfrage ohne Weg zurück. Lösung: Button(\"Abbrechen\", role: .cancel) { … } ergänzen, ein reiner Hinweis bekommt genau einen Knopf „OK“." "$hits"
 
-hits=$(grep -rnE '\.alert\((_ |"|[a-z]+ ==|[A-Za-z.]+ \?|Text\(|.*isPresented:)' App --include='*.swift' | grep -v '^App/Kern/Rueckfrage\.swift:')
+hits=$(find App -name '*.swift' ! -path App/Kern/Rueckfrage.swift -print0 | xargs -0 perl -CSD -Mutf8 -0777 -ne '
+  while (/\.alert(?=\()/g) { my ($at, $line) = (pos, 1 + (substr($_, 0, $-[0]) =~ tr/\n//));
+    my $inner = /\G(\((?:[^()]++|(?1))*\))/gc ? $1 : ""; pos = $at;
+    print "$ARGV:$line\n" if $inner !~ /^\(now:/ }')
 [ -n "$hits" ] && report "Rückfrage mit der Farbe ihrer Umgebung, „Abbrechen“ wäre mal grün, mal weiß. Lösung: .rueckfrage(…) mit denselben Angaben benutzen." "$hits"
 
 # Das fällt sonst erst beim Bau auf dem Mac auf: `swiftc -parse` lässt es durch. Klammerinhalt zählt nicht, darin stehen auch sonst Kommas.

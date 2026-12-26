@@ -791,6 +791,9 @@ import Testing
         "Mein Sohn atmet nicht", "Meine Frau ist nicht ansprechbar", "Mein Mann wacht nicht auf", "Ich kann meinen Arm nicht bewegen", "Mein Vater redet komisch", "Mein Vater redet plötzlich wirr und sein Arm hängt",
         "Meine Tochter kriegt keine Luft", "Verdacht auf Schlaganfall", "Ich kann nicht mehr sprechen", "Kein Schwindel, aber Atemnot", "Mein Ruhepuls ist 150",
         "Kopfschmerzen wie noch nie", "Mein Kopf tut so weh wie nie", "Kopfschmerzen, so stark wie nie",
+        "Ich hatte noch nie so starke Brustschmerzen", "So starke Schmerzen in der Brust hatte ich noch nie", "Noch nie solche Kopfschmerzen gehabt", "Ich hatte noch nie Atemnot, aber jetzt bekomme ich keine Luft",
+        "Mein Arm funktioniert nicht mehr und mein Gesicht hängt", "Wenn ich mich vorbeuge, bekomme ich keine Luft", "Beim Vorbeugen bekomme ich keine Luft", "Ich beuge mich vor und bekomme keine Luft",
+        "Ich habe das Risiko unterschätzt und jetzt Atemnot", "Meine Frau ist nicht mehr ansprechbar", "Mein Vater ist kaum noch ansprechbar",
     ]
     /// Beschwerden ohne klaren Notfall und Fragen, die nur so klingen: Der Knopf bleibt normal groß.
     static let normalCall = [
@@ -798,6 +801,7 @@ import Testing
         "Ich spüre das Bankdrücken nicht in der Brust", "Ich habe keine Schmerzen in der Brust", "Ich möchte nicht darüber sprechen", "Kannst du nicht deutlicher sprechen?",
         "Wie senke ich mein Risiko für einen Schlaganfall?", "Mein Vater hatte einen Herzinfarkt, wie beuge ich vor?", "Ich hatte noch nie Atemnot", "Wie funktioniert der Notruf am iPhone?",
         "Ich hatte noch nie Brustschmerzen", "Ich bin so müde wie nie und mir ist schwindlig",
+        "Wie kann ich einem Schlaganfall vorbeugen?", "Wie hoch ist mein Risiko, einen Herzinfarkt zu bekommen?", "Wie schütze ich mich vorbeugend vor einem Schlaganfall?",
     ]
 
     /// Der Text ist immer derselbe, nur die Größe des Knopfs hängt an der Frage.
@@ -818,6 +822,21 @@ import Testing
     /// Training und Alltag, die den neuen Wendungen nahekommen, bleiben normale Fragen.
     @Test(arguments: ["Wie trainiere ich die Brust mit engem Griff?", "Bankdrücken eng für die Brust", "Welche Übungen für die Brust verbrennen viel?", "Atme ich nachts schlecht?"])
     func keineBeschwerde(text: String) { #expect(QuestionTopic.priority(text, calendarOn: false) == nil, "\(text)") }
+
+    /// „Eng“, „Druck“ und „brennt“ gehören beim Krafttraining dazu. Die Frage bekommt ihre Antwort, höchstens mit dem Hinweis darunter.
+    @Test(arguments: ["Enge Liegestütze für Brust und Trizeps", "Liegestütze eng oder breit für die Brust?", "Brust und Rücken Supersatz, enge Pausen", "Wie viel Druck auf die Brust beim Bankdrücken?",
+                      "Brust Workout das richtig brennt", "Warum brennt meine Brust beim Butterfly?", "Meine Brust brennt nach dem letzten Satz", "Brust und Bizeps: enge Hantelführung?", "Dips eng für die Brust",
+                      "Brennt die Brust bei 15 Wiederholungen mehr als bei 8?", "Fliegende am Kabelzug, die Brust brennt kaum", "Brust-Tag: Druck am Kabelzug halten?", "Zeig mir enge Liegestütze für die Brust"])
+    func brusttrainingIstKeinNotfall(text: String) {
+        #expect(QuestionTopic.priority(text, calendarOn: false) == nil && QuestionTopic.symptomConcern(text) == .unclear, "\(text)")
+    }
+
+    /// Beim Training bleibt ein Notfall einer: wenn etwas dazukommt, das nicht vom Muskel stammt, jemand seinen Zustand beschreibt oder es beim Laufen auftritt.
+    @Test(arguments: ["Meine Brust brennt beim Laufen", "Druck auf der Brust beim Bankdrücken und keine Luft", "Beim Bankdrücken plötzlich Engegefühl und Schmerz im linken Arm",
+                      "Nach dem Satz drückt es mir auf die Brust und mir ist schwindelig", "Beim Bankdrücken Stechen in der linken Brust", "Es sticht in meiner Brust nach jeder Übung", "Nach den Liegestützen wird meine Brust eng",
+                      "Meine Brust fühlt sich nach dem Workout eng an", "Seit dem Bankdrücken habe ich Druck auf die Brust", "Beim Workout plötzlich Druck auf die Brust", "Nach der Übung brennt die Brust bis in den Kiefer",
+                      "Meine Brust brennt nach dem Workout und mir ist übel", "Meine Brust brennt beim Training", "Nach dem Bankdrücken brennt meine Brust seit zwei Stunden", "Nach Liegestützen und Laufen brennt meine Brust"])
+    func notfallBeimTraining(text: String) { #expect(QuestionTopic.priority(text, calendarOn: false) == .symptoms, "\(text)") }
 
     @Test func modellantwortBleibtUnveraendert() {
         for answer in ["Dein Ruhepuls von 71 liegt nicht im üblichen Bereich, lass das abklären.",

@@ -194,6 +194,13 @@ final class CoachGespraech {
         return ![PhotoQuestion.menu, .fridge, .plan].contains { asked.text.hasPrefix($0.text) } && reply.effects(in: changes).isEmpty
     }
 
+    /// Unter der letzten Antwort liegt eine Karte, die noch auf die Person wartet: eine Suche, ein Vorschlag oder eine Mahlzeit.
+    func waitsForDecision(_ changes: [ChangeRecord]) -> Bool {
+        guard let last = messages.last else { return false }
+        if last.research?.isEditable == true { return true }
+        return last.reply?.effects(in: changes).contains { $0.state == .waiting } ?? false
+    }
+
     /// Anschlussfragen zur letzten Antwort von Claude.
     func followUps(_ changes: [ChangeRecord]) -> [String] {
         guard let last = messages.last, !last.isEmergency, let reply = last.reply else { return [] }

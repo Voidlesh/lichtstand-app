@@ -283,6 +283,7 @@ final class KIEssenTests: XCTestCase {
         button.tap(); user.expect("Schlangenstütz", timeout: 20); user.expect("Plan vom Papier"); user.settle()
         user.photograph("foto-plan", pages: 2, from: 0.6, in: self)
         XCTAssertTrue(user.element("Übernehmen", in: .button).exists, "Der Plan wartet nicht auf Zustimmung")
+        XCTAssertFalse(user.app.descendants(matching: .any)["vorschlaege"].exists, "Unter dem offenen Vorschlag steht die Leiste mit den Vorschlägen")
         XCTAssertFalse(user.element("Plan vom Papier angelegt").exists, "Der Plan ist ohne Zustimmung angelegt")
     }
 

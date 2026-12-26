@@ -58,12 +58,19 @@ final class RechercheTests: XCTestCase {
         user.photograph("recherche-offen", in: self)
         XCTAssertTrue(user.element("Nur diese Frage geht an die Suche, ohne deine Werte.").exists, "Der Satz, was hinausgeht, fehlt")
         XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt")
+        // Ohne Rollen, auch auf dem kleinen iPhone: „Suchen“ steht ganz über der Eingabeleiste.
+        let go = user.app.buttons["Suchen"].firstMatch, bar = user.app.descendants(matching: .any).matching(identifier: "eingabe").firstMatch
+        let strip = user.app.descendants(matching: .any).matching(identifier: "vorschlaege").firstMatch
+        XCTAssertFalse(strip.exists, "Unter der offenen Karte nimmt die Leiste mit den Vorschlägen den Platz")
+        XCTAssertTrue(go.exists && go.isHittable, "„Suchen“ ist nicht zu sehen")
+        XCTAssertLessThanOrEqual(go.frame.maxY, bar.frame.minY, "„Suchen“ liegt zum Teil unter der Eingabeleiste")
         append(" Heuschnupfen", user); user.settle(); user.photograph("recherche-tastatur", in: self)
         let shown = field(user).value as? String ?? ""
         XCTAssertTrue(shown.contains("Heuschnupfen"), "Das Feld lässt sich nicht ändern")
         XCTAssertEqual(requests(user), before, "Schon vor „Suchen“ ging etwas hinaus")
 
         search(user); user.expect("Aus dem Netz", timeout: 20); user.settle()
+        XCTAssertTrue(strip.exists, "Nach der Suche fehlt die Leiste mit den Vorschlägen")
         XCTAssertEqual(requests(user), before + 1)
         let body = (try? JSONSerialization.jsonObject(with: Data(sent(user).utf8))) as? [String: Any] ?? [:]
         XCTAssertEqual(Set(body.keys), ["kind", "contract", "question"], "Mit der Frage geht noch etwas anderes hinaus")

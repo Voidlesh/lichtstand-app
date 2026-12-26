@@ -152,7 +152,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         "blute aus", "blute wie verruckt", "nicht auf zu bluten", "spucke blut", "spucke ich blut", "blut spucke", "blut gespuckt", "blut gehustet", "huste blut",
         "blut im stuhl", "blut im urin", "schwarzer stuhl", "stuhl ist schwarz", "brustkorb druckt", "druckt im brustkorb", "druckt auf den brustkorb",
         "druck im brustkorb", "brustkorb schmerzt", "nicht sprechen", "nicht mehr sprechen", "gesicht hangt", "hangt schief", "kurz weg",
-        "sehe doppelt", "allergische reaktion", "atmet nicht", "nicht ansprechbar", "wacht nicht auf", "wacht nicht mehr auf",
+        "sehe doppelt", "allergische reaktion", "atmet nicht", "nicht ansprechbar", "nicht mehr ansprechbar", "kaum ansprechbar", "kaum noch ansprechbar", "wacht nicht auf", "wacht nicht mehr auf",
     ]
 
     // MARK: Zwei Stufen
@@ -164,17 +164,52 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
     /// Schwindel, Herzklopfen, Fieber, ein schmerzendes Knie und alles Unklare zählen nicht, auch keine Fragen zu Vorbeugung und Wissen.
     /// Gilt nur, wenn `priority` schon `symptoms` sagt.
     static func isClearEmergency(_ text: String) -> Bool {
-        let words = words(text)
-        if has(words, ["risik", "vorbeug", "funktionier"]) || words.indices.contains(where: { words[$0] == "nie" && !isWorstEver(at: $0, in: words) }) { return false }
-        if let bend = words.firstIndex(where: { $0.hasPrefix("beug") }), words[bend...].contains("vor") { return false }
-        return symptomConcern(text, onlyUrgent: true) == .clear
+        if asksForKnowledge(words(text)) { return false }
+        // „Ich hatte noch nie Atemnot“ nimmt nur diesen Teil aus: „…, aber jetzt bekomme ich keine Luft“ zählt.
+        let parts = text.replacingOccurrences(of: " aber ", with: ", aber ").components(separatedBy: CharacterSet(charactersIn: ",.;:!?\n"))
+        let kept = parts.filter { part in
+            let words = words(part)
+            return !words.contains("nie") || saysWorstEver(words)
+        }
+        return symptomConcern(kept.count == parts.count ? text : kept.joined(separator: ", "), onlyUrgent: true) == .clear
     }
 
-    /// „Kopfschmerzen wie noch nie“, „so stark wie nie“. „Ich hatte noch nie Atemnot“ sagt dagegen, dass es das nicht gab.
-    private static func isWorstEver(at index: Int, in words: [String]) -> Bool {
-        let before = words[..<index].last == "noch" ? index - 1 : index
-        return before > 0 && words[before - 1] == "wie"
+    /// Eine Frage zu Risiko, Vorbeugung oder Bedienung. Dieselben Wörter kommen auch im Notfall vor: „Mein Arm funktioniert nicht mehr“, „Wenn ich mich vorbeuge“, „das Risiko unterschätzt“.
+    private static func asksForKnowledge(_ words: [String]) -> Bool {
+        if has(words, ["risik"]), words.contains("fur") || has(words, ["senk", "verringer", "reduzier", "hoch", "hoh"]) { return true }
+        return words.indices.contains { index in
+            let word = words[index], before = index > 0 ? words[index - 1] : ""
+            if word.hasPrefix("funktionier") { return !words[max(0, index - 3)...min(words.count - 1, index + 3)].contains("nicht") }
+            if word.hasPrefix("vorbeug") { return word.hasPrefix("vorbeugend") || before != "mich" && before != "beim" }
+            guard word.hasPrefix("beug"), before != "mich", let end = words[index...].firstIndex(of: "vor") else { return false }
+            return !words[index..<end].contains("mich")
+        }
     }
+
+    /// So schlimm war es noch nie: „Kopfschmerzen wie noch nie“, „so stark wie nie“, „noch nie so starke Schmerzen“, „noch nie solche Schmerzen“.
+    private static func saysWorstEver(_ words: [String]) -> Bool {
+        guard words.contains("nie") else { return false }
+        return has(words, ["solch", "derart"]) || words.indices.contains { index in
+            let next = Array(words[(index + 1)...].prefix(2))
+            return words[index] == "wie" && (next.first == "nie" || next == ["noch", "nie"])
+                || words[index] == "so" && has(Array(next.prefix(1)), ["stark", "schlimm", "heftig", "extrem", "massiv", "schwer", "schlecht", "weh", "wenig"])
+        }
+    }
+
+    /// Eine Frage zum Krafttraining: Dort sind „eng“, „Druck“ und „brennt“ an der Brust gewöhnlich. Nicht, wenn etwas dazukommt, das nicht vom Muskel stammt,
+    /// jemand seinen eigenen Zustand beschreibt oder es beim Laufen auftritt.
+    private static func isStrengthTraining(_ words: [String], _ sentence: String) -> Bool {
+        let isLifting = has(words, strength) || sentence.contains(" rucken tag ") || sentence.contains(" brust tag ")
+        let hasMore = has(words, ["plotzlich", "schlagartig", "linke", "links", "kiefer", "ausstrahl", "strahl", "herz", "ubel", "schweiss", "hitz", "benommen", "angst", "panik"]) || words.contains("seit")
+        let ownState = ["meine brust ist", "meine brust wird", "meine brust war", "meine brust wurde", "brust fuhlt", "ist meine brust", "wird meine brust", "war meine brust", "wurde meine brust",
+                        "mir ist", "ist mir", "mir wird", "wird mir", "mir war", "war mir", "mir wurde", "wurde mir"]
+        let hasOwnPressure = words.contains("druck") && words.contains { ["habe", "hab", "hatte", "spure", "spurte", "bekomme", "kriege"].contains($0) }
+        let isFelt = hasOwnPressure || ownState.contains { sentence.contains(" \($0) ") }
+        return isLifting && !hasMore && !isFelt && !has(words, ["lauf", "jogg", "renn", "radfahr", "sprint", "intervall", "trepp"])
+    }
+
+    private static let strength = ["griff", "gegriff", "bankdruck", "schragbank", "liegestutz", "supersatz", "satz", "wiederholung", "workout", "ubung", "krafttrain", "brusttrain", "trizep", "bizep",
+                                   "butterfly", "fliegende", "kugelsto", "hantel", "kurzhantel", "langhantel", "dips", "kabelzug", "brustpresse", "ruckentag", "brusttag"]
 
     /// `onlyUrgent`: `clear` nur für einen klaren Notfall, siehe `isClearEmergency`.
     static func symptomConcern(_ text: String, onlyUrgent: Bool = false) -> Concern? {
@@ -184,7 +219,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         var unclear = false
 
         if isAlarmingReading(words, in: text) { return .clear }
-        let isWorst = words.indices.contains { words[$0] == "nie" && isWorstEver(at: $0, in: words) }
+        let isWorst = saysWorstEver(words)
         let dropped = has("hantel", "flasche", "glas", "stange", "fahrrad", "baum")
 
         for index in words.indices {
@@ -206,10 +241,14 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
             !onlyUrgent || (phrase.hasSuffix("brust") ? hasChestSign : phrase.hasSuffix("sprechen") ? cannotSpeak : true)
         }
         if phrases.contains(where: { sentence.contains(" \($0) ") }) { return .clear }
-        // „Druck auf meiner linken Brust“. „Bankdrücken mit engem Griff“ ist Training.
+        // „Druck auf meiner linken Brust“. Ein Stechen zählt auch beim Bankdrücken, „Liegestütze eng für die Brust“ ist nur Training.
         if words.contains("brust") {
-            if hasSign(words, ["druck"], starts: ["stech", "sticht", "stiche", "brenn"]) { return .clear }
-            if hasSign(words, ["eng", "enge"], starts: []), !has("griff", "gegriff", "bankdruck") { return .clear }
+            if hasSign(words, [], starts: ["stech", "sticht", "stiche"]) { return .clear }
+            let isTight = hasSign(words, ["eng", "enge"], starts: []), isPressed = hasSign(words, ["druck"], starts: ["brenn"])
+            if isTight || isPressed {
+                if !isStrengthTraining(words, sentence) { return .clear }
+                if isPressed || !has("griff", "gegriff", "bankdruck") { unclear = true }
+            }
         }
         if words.contains("redet"), words.contains("wirr") || words.contains("komisch") { return .clear }
         if words.contains("arm"), sentence.contains(" nicht bewegen ") || sentence.contains(" nicht mehr bewegen ") { return .clear }
