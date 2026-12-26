@@ -16,6 +16,13 @@ enum Format {
     }
     /// „10 bis 3000“
     static func range(_ range: ClosedRange<Double>) -> String { "\(number(range.lowerBound)) bis \(number(range.upperBound))" }
+    /// Dasselbe für Sätze an den Nutzer, mit Tausenderpunkt wie überall in der App: „10 bis 3.000“.
+    static func shownRange(_ range: ClosedRange<Double>) -> String {
+        [range.lowerBound, range.upperBound].map { bound in
+            let digits = number(bound), isLong = digits.count > 3 && digits.allSatisfy(\.isNumber)
+            return isLong ? "\(digits.dropLast(3)).\(digits.suffix(3))" : digits
+        }.joined(separator: " bis ")
+    }
     static func duration(_ minutes: Double) -> String {
         let m = Int(max(0, minutes.isFinite ? minutes : 0).rounded())
         return m < 60 ? "\(m) Min." : m % 60 == 0 ? "\(m / 60) Std." : "\(m / 60) Std. \(m % 60) Min."

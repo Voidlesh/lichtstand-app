@@ -104,7 +104,7 @@ public enum ActionEngine {
         guard let kind = arguments["kind"]?.text, let amount = arguments["amount"]?.double,
               let (range, what) = ["water": (ActionLimits.water, "ml Wasser"), "caffeine": (ActionLimits.caffeine, "mg Koffein")][kind] else { return }
         guard range.contains(amount) else {
-            throw ActionFailure.invalid(.init("Auf einmal gehen \(Format.range(range)) \(what).", user: "Nicht eingetragen. Auf einmal gehen \(Format.range(range)) \(what)."))
+            throw ActionFailure.invalid(.init("Auf einmal gehen \(Format.range(range)) \(what).", user: "Nicht eingetragen. Auf einmal gehen \(Format.shownRange(range)) \(what)."))
         }
     }
 

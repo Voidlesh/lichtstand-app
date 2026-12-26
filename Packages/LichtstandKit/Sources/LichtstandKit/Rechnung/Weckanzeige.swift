@@ -310,14 +310,14 @@ public struct WatchWakeDisplay: Equatable, Sendable {
         // Ohne die Absicherung am iPhone verspricht auch die Uhr nichts.
         let isAlone = phone(now: now, calendar: calendar)?.tone == .warn
         switch machine.phase {
-        case .listening, .ringing: return WakeLine("Achtet auf Bewegung", isAlone ? .hint : .good)
+        case .listening, .ringing: return WakeLine("Achtet auf Bewegung.", isAlone ? .hint : .good)
         case .planned(let ticket):
             guard machine.isReady else { return nil }
             if isAlone { return WakeLine("Die Uhr ist gestellt. Verlass dich nicht auf sie allein.", .hint) }
             if ticket.windowMinutes == 0 { return WakeLine("Bereit. Weckt dich \(WakeText.inline(ticket.occurrence, now: now, calendar: calendar)).", .good) }
             return WakeLine(WakeText.ready(opens: ticket.opens, now: now, calendar: calendar), .good)
         case .idle:
-            guard let next = next(now, calendar) else { return WakeLine("Kein weiterer Termin", .soft) }
+            guard let next = next(now, calendar) else { return WakeLine("Kein weiterer Termin.", .soft) }
             switch machine.problem {
             case .tooFar: return WakeLine("\(WakeText.evening(before: next, now: now, calendar: calendar)) wieder öffnen. Die Uhr stellt sich höchstens 36 Stunden vorher.", .soft)
             case .backgroundOff: return WakeLine("Uhr nicht bereit. Schalte am iPhone in der Watch-App unter Allgemein die Hintergrundaktualisierung ein.", .warn)

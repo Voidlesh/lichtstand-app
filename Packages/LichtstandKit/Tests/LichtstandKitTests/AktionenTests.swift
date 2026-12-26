@@ -313,7 +313,7 @@ import Testing
 
     /// Bei zu viel oder zu wenig nennt der Satz die Grenze des Getränks, nicht die der Form.
     @Test func getraenkZuVielFuerMenschen() {
-        let water = "Nicht eingetragen. Auf einmal gehen 10 bis 3000 ml Wasser.", caffeine = "Nicht eingetragen. Auf einmal gehen 1 bis 600 mg Koffein."
+        let water = "Nicht eingetragen. Auf einmal gehen 10 bis 3.000 ml Wasser.", caffeine = "Nicht eingetragen. Auf einmal gehen 1 bis 600 mg Koffein."
         for (text, answer) in [("9000 ml Wasser", water), ("5 l Wasser", water), ("5 ml Wasser", water), ("0 ml Wasser", water), ("900 mg Koffein", caffeine), ("5000 mg Koffein", caffeine),
                                ("3000 ml Wasser", nil), ("10 ml Wasser", nil), ("600 mg Koffein", nil)] as [(String, String?)] {
             #expect(plan("log_drink", DrinkSentence.arguments(text) ?? [:]).failure?.userText == answer, "\(text)")
