@@ -137,7 +137,7 @@ final class EigeneKITests: XCTestCase {
     func testAnleitungen() {
         var user = verbinden("kiWartet", bis: "Starte die Verbindung erst jetzt")
         user.expect("Gib den Code nur auf seite.invalid ein und nenne ihn niemandem")
-        user.tap("Code kopieren"); user.expect("Kopiert")
+        user.tap("Code kopieren"); user.expect("Kopiert"); Bediener.release(.meldung); user.expect("Code kopieren")
         for (service, note) in [("Claude", "nur einen eigenen Connector"), ("ChatGPT", "nur mit ChatGPT Business"), ("Andere", "Deine KI muss MCP können")] {
             user.app.swipeDown(velocity: .fast); user.settle()
             user.tap(service); user.expect(note); user.settle(); show("eigene-ki-anleitung-\(service.lowercased())", user, pages: 2)

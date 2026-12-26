@@ -208,7 +208,7 @@ private struct CodeKopieren: View {
             UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: code]], options: [.localOnly: true, .expirationDate: expires]); isCopied = true
         } label: { Label(ganz: isCopied ? "Kopiert" : "Code kopieren", systemImage: isCopied ? "checkmark" : "doc.on.doc").labelStyle(ZeichenUeberText()) }
             .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
-            .task(id: isCopied) { if isCopied { try? await Task.sleep(for: .seconds(3)); isCopied = false } }
+            .task(id: isCopied) { if isCopied { await Kurzmeldung.wait(.seconds(3)); isCopied = false } }
     }
 }
 
@@ -228,7 +228,7 @@ private struct Adresse: View {
         }
         // Der Knopf bringt unten schon Luft mit, in sehr großer Schrift füllt er seine Fläche ganz.
         .padding([.top, .horizontal], Theme.Space.m).padding(.bottom, typeSize.isAccessibilitySize ? Theme.Space.m : 0).background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.small, style: .continuous))
-        .task(id: isCopied) { if isCopied { try? await Task.sleep(for: .seconds(3)); isCopied = false } }
+        .task(id: isCopied) { if isCopied { await Kurzmeldung.wait(.seconds(3)); isCopied = false } }
     }
 }
 

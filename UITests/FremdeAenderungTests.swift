@@ -36,6 +36,7 @@ final class FremdeAenderungTests: XCTestCase {
         user.tap("Geändert von Claude"); user.expect("Einzelheiten"); user.expect("Lockerer Spaziergang"); show("fremd-einzelheiten", user)
         user.app.navigationBars.buttons.firstMatch.tap(); user.expect("Geändert von Claude")
         user.tap("Rückgängig"); user.expect("Zurückgenommen"); user.photograph("fremd-geaendert-zurueck", in: self); gone("Geändert von Claude", user)
+        Bediener.release(.meldung); gone("Zurückgenommen", user)
     }
 
     /// „Planänderungen ohne Nachfrage“: Zwei Änderungen am selben Plan gelten sofort. Der Verlauf nennt jede einzeln, und die ältere fragt vor dem Zurücknehmen,

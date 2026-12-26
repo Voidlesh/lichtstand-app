@@ -40,6 +40,8 @@ enum Halt: String, CaseIterable, Sendable {
     case antwort, suche, rechnen, zuruecknehmen
     /// Die fremde KI meldet sich mit dem Code, das Netz kommt wieder, die KI zieht ihren Vorschlag zurück.
     case ki, netz, rueckzug
+    /// Eine Meldung, die sonst nach ein paar Sekunden von selbst verschwindet, siehe `Kurzmeldung`.
+    case meldung
 
     var name: String { "lichtstand.weiter.\(rawValue)" }
     private static let lock = NSLock()

@@ -394,6 +394,9 @@ hits=$({ grep -nE 'Task\.sleep|timeIntervalSince\(|asyncAfter|Thread\.sleep' App
   grep -nE '(isHeld|isSlow).*Task\.sleep' App/Kern/AppModel.swift | sed 's#^#App/Kern/AppModel.swift:#'
   grep -rnE 'sleep\(.*(Date\(\)|timeIntervalSince)' UITests --include='*.swift' | grep -v '^UITests/Hilfen\.swift:'; })
 [ -n "$hits" ] && report "Feste Dauer im Nachgestellten oder im Test. Lösung: in der App mit Halt.….wait() anhalten, im Test mit Bediener.release(.…) weiterlaufen lassen, Fristen mit „lichtstand.uhr.vor“." "$hits"
+# Eine Meldung, die nach Sekunden verschwindet, verpasst ein Test auf einem langsamen Mac.
+hits=$(grep -rnE 'Task\.sleep\(for: \.seconds\([0-9]+\)\); *is[A-Z][A-Za-z]* = false' App --include='*.swift')
+[ -n "$hits" ] && report "Kurze Meldung mit fester Dauer. Lösung: await Kurzmeldung.wait(.seconds(…)), im Test nach dem Hinsehen Bediener.release(.meldung)." "$hits"
 halts() { sed -n '/enum Halt: String/,/^ *}$/p' "$1" | grep -oE '^ *case [a-z, ]+' | sed 's/case//' | tr -d ' ' | tr ',' '\n' | sort; }
 [ -n "$(halts App/Kern/Zuruf.swift)" ] && [ "$(halts App/Kern/Zuruf.swift)" = "$(halts UITests/Hilfen.swift)" ] || report "Test und App kennen verschiedene Halte, ein Ruf ginge ins Leere. Lösung: beide Listen „enum Halt“ angleichen." "App/Kern/Zuruf.swift, UITests/Hilfen.swift"
 # Ein #require im anderen übersetzt Swift nicht, das zeigt sonst erst der Lauf auf GitHub.

@@ -180,7 +180,7 @@ struct GeaendertVon: View {
             if isUndone {
                 Label { Text.ganz("Zurückgenommen").foregroundStyle(Theme.text) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }
                     .labelStyle(ZeichenUeberText()).font(.footnote.weight(.medium)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.horizontal, Theme.Space.xs)
-                    .task { try? await Task.sleep(for: .seconds(4)); isUndone = false }
+                    .task { await Kurzmeldung.wait(.seconds(4)); isUndone = false }
             } else if let record {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Theme.Space.m) { origin(record).fixedSize(); Spacer(minLength: 0); undoButton(record).fixedSize() }
