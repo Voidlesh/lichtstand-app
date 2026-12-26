@@ -126,7 +126,7 @@ private struct LoadOverview: View {
                 PillPicker(shown, selection: $metric) { $0.name }
             }
             if series.count > 0 {
-                DayLine(name: metric.name, series: series, ramp: .load, bounds: bounds, marks: marks, surface: Theme.page, height: 236,
+                DayLine(name: metric.name, series: series, ramp: .load, bounds: bounds, marks: marks, surface: Theme.page, height: 236, namesMean: true,
                         text: { metric.text($0) }, selection: $selection)
             } else {
                 Text.ganz("In diesen 14 Tagen gibt es dazu keine Werte.").font(.subheadline).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 120)

@@ -84,8 +84,14 @@ struct DayLine: View {
     /// Fläche hinter dem Diagramm, füllt die hohlen Punkte.
     var surface = Theme.card
     var height: CGFloat = 170
+    /// Nennt den Durchschnitt über dem Diagramm, wenn darin kein Platz ist. Nur nötig, wo ihn die Seite nicht ohnehin nennt.
+    var namesMean = false
     let text: (Double) -> String
     @Binding var selection: Date?
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var measure = MeanMeasure()
+
+    private var mean: Double? { series.count > 2 ? series.average : nil }
 
     private var picked: DaySeries.Known? {
         let known = series.known
@@ -99,7 +105,15 @@ struct DayLine: View {
     }
 
     var body: some View {
-        let known = series.known, pick = picked
+        let known = series.known, pick = picked, samples = known.map { MeanMeasure.Sample(date: $0.date, value: $0.value) }
+        let place = mean.map { measure.place($0, in: domain, bounds, isLarge: typeSize.isAccessibilitySize, points: samples, curves: [samples]) } ?? .unknown
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            if namesMean, place == .caption, let mean { Text.ganz("Durchschnitt \(text(mean))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+            chart(known, pick, selection == nil ? place.spot : nil)
+        }
+    }
+
+    private func chart(_ known: [DaySeries.Known], _ pick: DaySeries.Known?, _ spot: LabelSpot?) -> some View {
         Chart {
             band
             if selection != nil, let pick {
@@ -109,11 +123,12 @@ struct DayLine: View {
             line(known)
             dots(known.filter { $0.day != pick?.day })
             if let pick { bigDot(pick) }
-            averageLabel
+            averageLabel(spot)
         }
         .chartYScale(domain: bounds)
         .chartXSelection(value: $selection)
         .dayAxis(domain, every: 4).valueAxis(marks)
+        .measuresMean(mean.map(text), $measure)
         .frame(height: height)
         .sensoryFeedback(.selection, trigger: series.point(at: selection)?.day)
         .chartSummary("\(name), \(known.count) von \(series.points.count) Tagen mit Werten\(series.average.map { ", Durchschnitt \(text($0))" } ?? "")")
@@ -150,20 +165,14 @@ struct DayLine: View {
     }
 
     @ChartContentBuilder private var averageLine: some ChartContent {
-        if let average = series.average, series.count > 2 {
+        if let average = mean {
             RuleMark(y: .value("Durchschnitt", average)).foregroundStyle(ramp.end).lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
         }
     }
 
     /// Eigene Marke ganz vorn, damit Linie und Punkte die Kapsel nicht schneiden.
-    @ChartContentBuilder private var averageLabel: some ChartContent {
-        if let average = series.average, series.count > 2 {
-            RuleMark(y: .value("Durchschnitt", average)).foregroundStyle(Color.clear)
-                .annotation(position: .overlay, alignment: .center) {
-                    Text("Ø \(text(average))").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.onAccent)
-                        .padding(.horizontal, 9).padding(.vertical, 2).background(ramp.middle, in: .capsule).fixedSize()
-                }
-        }
+    @ChartContentBuilder private func averageLabel(_ spot: LabelSpot?) -> some ChartContent {
+        if let average = mean { RuleMark(y: .value("Durchschnitt", average)).foregroundStyle(Color.clear).meanCapsule(spot, text(average), ramp.middle) }
     }
 }
 

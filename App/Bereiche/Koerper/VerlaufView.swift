@@ -90,6 +90,7 @@ private struct VerlaufDiagramm: View {
     @Binding var span: VerlaufView.Span
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var touched: Date?
+    @State private var measure = MeanMeasure()
 
     private var selected: TrendPoint? {
         guard let touched else { return nil }
@@ -189,6 +190,7 @@ private struct VerlaufDiagramm: View {
         .chartYScale(domain: bounds)
         .chartXSelection(value: $touched)
         .dateAxis(period)
+        .measuresMean(mean.map { metric.text($0) }, $measure)
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
                 AxisGridLine().foregroundStyle(Theme.line)
@@ -234,14 +236,19 @@ private struct VerlaufDiagramm: View {
         series.points.compactMap { point in point[keyPath: path].map { Mark(date: point.date, value: $0) } }
     }
 
+    private var mean: Double? { hasPair ? nil : series.mean }
+
+    /// Ist im Diagramm kein Platz, bleibt die Linie. Die Zahl steht immer unter dem Diagramm in den Kennzahlen.
+    private func meanPlace(_ mean: Double) -> MeanPlace {
+        func samples(_ marks: [Mark]) -> [MeanMeasure.Sample] { marks.map { .init(date: $0.date, value: $0.value) } }
+        return measure.place(mean, in: period, bounds, isLarge: typeSize.isAccessibilitySize, points: samples(marks(\.shownValue)), curves: [samples(marks(showsDays ? \.shownValue : \.shownAverage))])
+    }
+
     @ChartContentBuilder private var meanMark: some ChartContent {
-        if !hasPair, let mean = series.mean {
+        if let mean {
             RuleMark(y: .value("Durchschnitt", mean))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3])).foregroundStyle(tone(mean))
-                .annotation(position: .overlay, alignment: .center) {
-                    Text("Ø \(metric.text(mean))").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.onAccent)
-                        .padding(.horizontal, 9).padding(.vertical, 2).background(tone(mean), in: .capsule).fixedSize().opacity(selected == nil ? 1 : 0.35)
-                }
+                .meanCapsule(selected == nil ? meanPlace(mean).spot : nil, metric.text(mean), tone(mean))
         }
     }
 

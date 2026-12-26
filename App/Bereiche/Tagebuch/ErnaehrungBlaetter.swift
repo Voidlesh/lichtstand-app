@@ -223,7 +223,8 @@ struct ErnaehrungKoffein: View {
                 RuleMark(x: .value("Zubettgehen", bedtime))
                     .foregroundStyle(Theme.sleep)
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
-                    .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                    // Nur über der Zeichenfläche: Weiter rechts klebte sie an der Zahl der Achse.
+                    .annotation(position: .top, overflowResolution: .init(x: .fit(to: .plot), y: .disabled)) {
                         HStack(spacing: Theme.Space.xs) {
                             Image(systemName: "bed.double.fill")
                             Text.ganz("Bett \(Format.clock(bedtime))")

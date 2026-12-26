@@ -93,6 +93,10 @@ hits=$(grep -rnE '\bScrollView\b' Watch --include='*.swift' | grep -vE '^Watch/S
 hits=$(grep -rnE '(lichtForm|pageBackground)\(.*unterLeisteAusblenden\(' App --include='*.swift')
 [ -n "$hits" ] && report "Maske nach dem Seitengrund. Lösung: unterLeisteAusblenden() vor lichtForm(…) und pageBackground(…) schreiben." "$hits"
 # Jede rollende Seite braucht die Maske, in den Ordnern Assistent und Verbinden und in jeder Datei, die sie schon benutzt. Gesucht wird sie hinter der
+# Fest in der Mitte verdeckte der Durchschnitt die Kurve.
+hits=$(grep -rnE 'Text(\.ganz)?\("Ø' App --include='*.swift' | grep -v '^App/Bereiche/Heute/Durchschnittsmarke\.swift:')
+[ -n "$hits" ] && report "Durchschnitt als eigene Beschriftung im Diagramm, sie verdeckt die Kurve. Lösung: MeanMeasure.place und .meanCapsule(…) benutzen." "$hits"
+
 # schließenden Klammer. AssistentView blendet an einer Stelle für alle drei Seiten aus, GespraecheBeispiel gibt es nur beim Entwickeln.
 [ "$(grep -c 'content\.unterLeisteAusblenden()' App/Bereiche/Assistent/AssistentView.swift)" = 1 ] || report "Dem Gespräch fehlt die Maske unter der Kopfleiste. Lösung: content.unterLeisteAusblenden()." App/Bereiche/Assistent/AssistentView.swift
 hits=$({ find App/Bereiche/Assistent App/Bereiche/Verbinden -name '*.swift'; grep -rl 'unterLeisteAusblenden' App --include='*.swift'; } | sort -u | grep -vE '/(AssistentView|GespraecheBeispiel)\.swift$' | while read -r file; do
