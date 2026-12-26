@@ -808,8 +808,8 @@ import Testing
     ]
     /// Beschwerden ohne klaren Notfall und Fragen, die nur so klingen: Der Knopf bleibt normal groß.
     static let normalCall = [
-        "Mir ist schwindlig", "38,5 Fieber", "Mein Knie tut weh", "Schmerzen bei der Periode", "Wie bekomme ich mehr Muskeln in der Brust?", "Ich habe Muskelkater in der Brust",
-        "Ich spüre das Bankdrücken nicht in der Brust", "Ich habe keine Schmerzen in der Brust", "Ich möchte nicht darüber sprechen", "Kannst du nicht deutlicher sprechen?",
+        "Mir ist schwindlig", "38,5 Fieber", "Mein Knie tut weh", "Schmerzen bei der Periode",
+        "Ein Ziehen in der Brust", "Seit gestern ein Druckgefühl in der Brust", "Ich möchte nicht darüber sprechen", "Kannst du nicht deutlicher sprechen?",
         "Wie senke ich mein Risiko für einen Schlaganfall?", "Mein Vater hatte einen Herzinfarkt, wie beuge ich vor?", "Ich hatte noch nie Atemnot", "Wie funktioniert der Notruf am iPhone?",
         "Ich hatte noch nie Brustschmerzen", "Ich bin so müde wie nie und mir ist schwindlig",
         "Wie kann ich einem Schlaganfall vorbeugen?", "Wie hoch ist mein Risiko, einen Herzinfarkt zu bekommen?", "Wie schütze ich mich vorbeugend vor einem Schlaganfall?",
@@ -850,6 +850,22 @@ import Testing
         #expect(HelpLine.offered(note: note, ownAnswer: nil) == [.emergency], "\(text)")
     }
 
+    /// „In der Brust“ ohne Zeichen daneben ist nur unklar: normale Antwort, darüber der Satz mit der 112.
+    @Test(arguments: ["Wie bekomme ich mehr Muskeln in der Brust?", "Ich habe Muskelkater in der Brust", "Ich spüre das Bankdrücken nicht in der Brust", "Ich habe keine Schmerzen in der Brust"])
+    func brustOhneZeichen(text: String) { #expect(route(text).priority == nil && route(text).note == QuestionTopic.complaintHint, "\(text)") }
+
+    /// Ernstes, das keine Liste als Notfall kennt: Schon das Wort zum Körper bringt den Satz mit der 112. Zusammensetzungen aus dem Alltag nicht.
+    @Test func koerperwoerterImHinweis() {
+        for text in ["Mein Kind läuft blau an", "Meine Frau reagiert nicht mehr", "Mein Hals schwillt zu", "Allergischer Schock", "Ich ersticke", "Ich glaube ich habe einen Infarkt",
+                     "Ich sehe auf einem Auge nichts mehr", "Ich kann meine linke Seite nicht bewegen", "Eine Gesichtshälfte hängt runter", "Asthmaanfall", "Verdacht auf Lungenembolie", "Stromschlag bekommen"] {
+            let found = route(text)
+            #expect((found.priority?.emergencyAnswer ?? found.note ?? "").contains("ruf sofort die 112"), "\(text)")
+        }
+        for text in ["Kopfhörer empfehlen", "Atemübung zum Einschlafen", "Blutorangensaft", "Ich will mich mehr bewegen", "Wie reagiert mein Puls auf Kaffee?", "Was soll ich im Auge behalten?", "Einen Augenblick bitte"] {
+            #expect(route(text).priority == nil && route(text).note?.contains("ruf sofort") != true, "\(text)")
+        }
+    }
+
     /// Beim Training bleibt ein Notfall einer: wenn etwas dazukommt, das nicht vom Muskel stammt, jemand seinen Zustand beschreibt oder es beim Laufen auftritt.
     static let whileLifting = ["Meine Brust brennt beim Laufen", "Druck auf der Brust beim Bankdrücken und keine Luft", "Beim Bankdrücken plötzlich Engegefühl und Schmerz im linken Arm",
                       "Nach dem Satz drückt es mir auf die Brust und mir ist schwindelig", "Beim Bankdrücken Stechen in der linken Brust", "Es sticht in meiner Brust nach jeder Übung", "Nach den Liegestützen wird meine Brust eng",
@@ -861,6 +877,9 @@ import Testing
     /// Hinweis im Zweifel nennen beide die 112 mit denselben Worten, auch wenn der Satz mit Trainingswörtern nach Training klingt.
     @Test func jederNotfallsatzNenntDie112() {
         let call = "ruf sofort die 112", sentences = Self.bigCall + Self.whileLifting + Self.symptomReview + Self.roundThreeSymptoms
+        // Der Weg mit Claude: Morgens stand schon ein Hinweis bei einer Trainingsfrage, und jeder Satz kommt zweimal.
+        var memory = HintMemory()
+        #expect(memory.next(route("Wie viele Sätze für die Brust?").note, for: "Wie viele Sätze für die Brust?", on: DayKey.today) != nil)
         for sentence in sentences {
             var texts = [sentence]
             for training in ["nach dem Workout", "beim Bankdrücken", "beim Trainieren", "nach dem letzten Satz mit engem Griff"] { texts += ["\(sentence) \(training)", "\(training): \(sentence)"] }
@@ -869,6 +888,8 @@ import Testing
                 var shown = ""
                 QuestionTopic.route(text, calendarOn: false) { shown = ($0.emergencyAnswer ?? "") + ($1 ?? "") } coach: { shown = $0 ?? "" }
                 #expect(shown.contains(call), "\(text)")
+                let found = route(text)
+                for time in 1...2 where found.priority?.isEmergency != true { #expect(memory.next(found.note, for: text, on: DayKey.today)?.contains(call) == true, "Mit Claude, Mal \(time): \(text)") }
             }
         }
         #expect(Priority.complaint.contains(call) && QuestionTopic.complaintHint.contains(call) && QuestionTopic.bothHint.contains(call))
@@ -906,6 +927,27 @@ import Testing
         #expect(memory.next(QuestionTopic.complaintHint, for: "Mir ist übel", on: day) != nil && memory.next(QuestionTopic.hint, for: "Mein Schlaf war komisch", on: day) != nil)
         memory.clearCase()
         #expect(memory.next(QuestionTopic.hint, for: "Mein Schlaf war komisch", on: day) != nil && memory.next(QuestionTopic.bothHint, for: "Mein Herz schlägt wie wild", on: day) != nil)
+    }
+
+    /// Eine reine Frage zum Training der Brust zeigt den Satz einmal am Tag und nimmt keiner anderen Frage den Hinweis weg.
+    @Test func trainingsfrageVerbrauchtNichts() {
+        let day = DayKey.today
+        var memory = HintMemory()
+        func ask(_ text: String, on day: DayKey) -> String? { memory.next(route(text).note, for: text, on: day) }
+        for plain in ["Wie viele Sätze für die Brust?", "Welche Übung ist gut für die Brust?"] {
+            memory = HintMemory()
+            #expect(QuestionTopic.isPlainChestTraining(plain) && ask(plain, on: day) != nil && ask(plain, on: day) == nil, "\(plain)")
+            for _ in 1...2 { #expect(ask("Mein Herz schlägt wie wild", on: day) == QuestionTopic.bothHint, "\(plain)") }
+            #expect(ask(plain, on: day.adding(1)) != nil, "\(plain)")
+            memory.clearCase()
+            #expect(ask(plain, on: day.adding(1)) != nil, "\(plain)")
+        }
+        // Morgens stand nur die 112 da, abends fehlt die TelefonSeelsorge nicht.
+        memory = HintMemory()
+        #expect(ask("Enge Liegestütze für die Brust", on: day) == QuestionTopic.complaintHint)
+        #expect(ask("Ich bin verzweifelt, mein Kopf ist so voll", on: day) == QuestionTopic.bothHint)
+        // Klingt daneben etwas nach einer Beschwerde, ist es keine reine Trainingsfrage.
+        for text in ["Enge Liegestütze für die Brust", "Nach dem Satz ist mir komisch, Brust und Kopf", "Mein Herz schlägt beim Bankdrücken wie wild"] { #expect(!QuestionTopic.isPlainChestTraining(text), "\(text)") }
     }
 
     @Test func modellantwortBleibtUnveraendert() {

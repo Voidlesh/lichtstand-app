@@ -454,8 +454,14 @@ struct AssistentView: View {
         let last = talk.messages.last, failed = talk.failureNote != nil
         // Ohne Netz ist die Frage wieder im Feld, darüber steht höchstens eine ältere Antwort.
         if failed { return Rollziel(id: Self.failureID) }
-        // Auch unter einem Notrufhinweis: Die 112 steht unten immer da, der Weg aus dem Fehler nur auf der Karte.
-        if talk.failure != nil { return Rollziel(id: Self.failureID, anchor: failureHeight > visibleHeight ? .top : nil) }
+        // Auch unter einem Notrufhinweis: Die 112 steht unten immer da, der Weg aus dem Fehler nur auf der Karte. Nur bei einer Ablehnung geht der Hinweis vor.
+        if let failure = talk.failure {
+            if let last, !last.calls.isEmpty,
+               ChatScroll.putsHelpFirst(isRefused: failure.code == .refused, visible: Double(visibleHeight), help: Double(heights[last.id] ?? 0), card: Double(failureHeight), gap: Double(Theme.Space.xl)) {
+                return Rollziel(id: last.id)
+            }
+            return Rollziel(id: Self.failureID, anchor: failureHeight > visibleHeight ? .top : nil)
+        }
         if isSecondAnswer, let last { return Rollziel(id: last.id) }
         guard let question = lastQuestion else { return nil }
         if let held { return target(held, below: question) }

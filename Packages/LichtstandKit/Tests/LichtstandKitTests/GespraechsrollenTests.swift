@@ -25,6 +25,13 @@ struct GespraechsrollenTests {
         #expect(piece(80, 436) == .start && piece(900, 700) == .start)
     }
 
+    /// Lehnt Claude ab, weicht der Notrufhinweis nie der Fehlerkarte. Bei anderen Fehlern bleibt die Karte vorn.
+    @Test func hinweisBeiAblehnung() {
+        func first(_ help: Double, _ card: Double, isRefused: Bool = true) -> Bool { ChatScroll.putsHelpFirst(isRefused: isRefused, visible: 435, help: help, card: card, gap: 24) }
+        #expect(!first(90, 200) && !first(211, 200) && first(212, 200) && first(600, 200) && first(90, 700))
+        #expect(!first(600, 700, isRefused: false) && !first(0, 700))
+    }
+
     @Test func schwankungIstKeineNeueLage() {
         #expect(ChatScroll.height(411.6, after: 0) == 412)
         var height = 412.0

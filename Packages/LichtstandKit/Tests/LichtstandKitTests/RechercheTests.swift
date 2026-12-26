@@ -159,8 +159,8 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
     }
 
     @Test func hilfeVorDerSuche() {
-        for text in ["Ich habe starke Schmerzen in der Brust", "Ich habe 20 Tabletten geschluckt", "Ich will nicht mehr leben", "Was hilft gegen Übelkeit?", "Ist mir nach Krämpfen in der Wade übel?"] { #expect(QuestionTopic.needsHelpFirst(text), "\(text)") }
-        for text in ["Hilft Magnesium beim Einschlafen?", "Was ist Zone 2?"] { #expect(!QuestionTopic.needsHelpFirst(text), "\(text)") }
+        for text in ["Ich habe starke Schmerzen in der Brust", "Ich habe 20 Tabletten geschluckt", "Ich will nicht mehr leben", "Was hilft gegen Übelkeit?", "Ist mir nach Krämpfen in der Wade übel?", "Was tun, wenn das Herz wild schlägt?"] { #expect(QuestionTopic.needsHelpFirst(text), "\(text)") }
+        for text in ["Hilft Magnesium beim Einschlafen?", "Was ist Zone 2?", "Hilft eine Atemübung beim Einschlafen?", "Welche Kopfhörer sind gut zum Laufen?"] { #expect(!QuestionTopic.needsHelpFirst(text), "\(text)") }
     }
 }
 
@@ -239,7 +239,7 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
     /// Ob klar oder nicht: Bei jedem Wort und jeder Wendung der App und in jedem Beispielsatz steht die 112 vor der Arztpraxis, und der Knopf ist da.
     @Test func jedeBeschwerdeNenntZuerstDie112() {
         var signs: [String] = QuestionTopic.stems.filter { $0.topic == .symptoms }.map(\.text)
-        for list in [QuestionTopic.symptomPhrases, QuestionTopic.emergencyParts, QuestionTopic.emergencyPhrases] { signs += list }
+        for list in [QuestionTopic.symptomPhrases, QuestionTopic.chestPlaces, QuestionTopic.emergencyParts, QuestionTopic.emergencyPhrases] { signs += list }
         signs += ["Krampf", "Krämpfe", "Krampfanfall", "Krämpfe am ganzen Körper"]
         var texts: [String] = signs.flatMap { ["\($0)", "Was tun bei \($0)?", "Woher kommen \($0) beim Sport?", "Was hilft bei Kopfschmerzen und \($0)?", "\($0) bei der Periode"] }
         let sentences: [String] = VorrangTests.roundThree + VorrangTests.roundThreeSymptoms + VorrangTests.crisisReview + VorrangTests.symptomReview

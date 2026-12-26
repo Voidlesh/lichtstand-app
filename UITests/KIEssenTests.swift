@@ -334,6 +334,14 @@ final class KIEssenTests: XCTestCase {
             default: break
             }
         }
+        seeHelpFirst()
+    }
+
+    /// Lehnt Claude ab, kann es um etwas Ernstes gehen, das die App nicht erkennt: In größter Schrift ist zuerst der Hinweis zu sehen, nicht die Fehlerkarte.
+    private func seeHelpFirst() {
+        let user = open("ablehnung", more: Self.largest)
+        ask("Mein Kind hat Seidelbast genascht", user); user.expect("beantwortet diese Frage nicht", timeout: 20); user.settle(); user.photograph("riesig-ablehnung-hinweis", in: self)
+        seeCall(user, "riesig-Ablehnung"); seeStart(user.element("Geht es dir nicht gut", in: .staticText), user, "riesig-Ablehnung")
     }
 
     /// Fotos gehen erst nach neuer Zustimmung mit.

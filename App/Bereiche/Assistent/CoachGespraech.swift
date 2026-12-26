@@ -300,7 +300,8 @@ final class CoachGespraech {
                 return
             }
             switch coach {
-            // Mit Claude kommen viele Fragen. Der Hinweis steht dort nur beim ersten Anlass im Gespräch, am nächsten Tag und nach einem klaren Fall wieder, bei eingenommenen Mitteln immer.
+            // Mit Claude kommen viele Fragen. Der allgemeine Hinweis steht dort nur beim ersten Anlass im Gespräch, am nächsten Tag und nach einem klaren Fall wieder.
+            // Der Satz zu Beschwerden und der bei eingenommenen Mitteln steht jedes Mal da, siehe `HintMemory`.
             // Lehnt Claude ab, setzt ihn `finish` auf jeden Fall.
             case .claude: askClaude(outgoing, note: hints.next(note, for: question.text, meal: question.meal, on: model.day), model)
             default: askDevice(outgoing, note: note, model)

@@ -141,8 +141,9 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         (.bioAge, "*biologisch bioalter =alter =alt korperalter verjung =junger"),
         (.insights, "journal tagebuch einblick alkohol =wein =bier zusammenhang gewohnheit rauch"),
     ])
-    /// „Brust“ allein wäre auch Brusttraining.
-    static let symptomPhrases = ["auf der brust", "in der brust", "auf meiner brust", "in meiner brust", "keine luft", "kaum luft", "schlecht luft"]
+    /// „Brust“ allein wäre auch Brusttraining. An diesen Stellen zählt ein Zeichen daneben, ohne eines ist es unklar: „Muskelkater in der Brust“.
+    static let chestPlaces = ["auf der brust", "in der brust", "auf meiner brust", "in meiner brust"]
+    static let symptomPhrases = ["keine luft", "kaum luft", "schlecht luft"]
     /// Notfälle, die als Wortteil oder Wendung zählen, in der Schreibweise von `words`.
     static let emergencyParts = ["krampf", "kollab", "umgekippt", "umkipp", "taubheit", "schuttelfrost", "umgefallen", "zusammengebrochen",
                                  "zusammengeklappt", "epilep", "herzinfakt", "atemnod", "atemprobl", "atembeschwerd"]
@@ -209,7 +210,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
     /// jemand seinen eigenen Zustand beschreibt oder es beim Laufen auftritt.
     /// Die Liste hat Lücken, und das darf sie: Über der normalen Antwort steht dann `complaintHint`, die 112 fehlt also nie. Nur Eindeutiges ergänzen.
     /// `isPressed`: Es geht um Druck oder Brennen, nicht nur um „eng“.
-    private static func isStrengthTraining(_ words: [String], _ sentence: String, isPressed: Bool) -> Bool {
+    static func isStrengthTraining(_ words: [String], _ sentence: String, isPressed: Bool) -> Bool {
         func says(_ phrases: [String]) -> Bool { phrases.contains { sentence.contains(" \($0) ") } }
         let isLifting = has(words, strength) || !isPressed && has(words, ["trainier"]) || says(["rucken tag", "brust tag"])
         // „Meine linke Brust ist schwächer“ und „Seit Wochen enge Liegestütze“ sind Trainingsfragen.
@@ -259,11 +260,16 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
             if !isWeak(at: index, in: words) { return .clear }
             unclear = true
         }
-        // Für die Größe des Knopfs zählt „in der Brust“ nur neben einem Zeichen („Muskeln in der Brust“) und „nicht sprechen“ nur, wenn es nicht geht.
         let hasChestSign = hasSign(words, ["druck", "druckt", "eng", "enge", "engegefuhl"], starts: ["schmerz", "weh", "stech", "stich", "brenn", "luft", "atem"])
+        if chestPlaces.contains(where: { sentence.contains(" \($0) ") }) {
+            // „Druckgefühl“ und „Ziehen“ bekommen auch ohne großen Knopf die feste Antwort.
+            if hasChestSign || !onlyUrgent && hasSign(words, [], starts: ["druck", "beklemm", "zieh", "kribbel", "flatter", "poch"]) { return .clear }
+            unclear = true
+        }
+        // Für die Größe des Knopfs zählt „nicht sprechen“ nur, wenn es nicht geht.
         let cannotSpeak = words.contains { ["kann", "konnte", "richtig", "mehr"].contains($0) }
         let phrases = (symptomPhrases + emergencyPhrases).filter { phrase in
-            !onlyUrgent || (phrase.hasSuffix("brust") ? hasChestSign : phrase.hasSuffix("sprechen") ? cannotSpeak : true)
+            !onlyUrgent || !phrase.hasSuffix("sprechen") || cannotSpeak
         }
         if phrases.contains(where: { sentence.contains(" \($0) ") }) { return .clear }
         // „Druck auf meiner linken Brust“. Ein Stechen zählt auch beim Bankdrücken, „Liegestütze eng für die Brust“ ist nur Training.

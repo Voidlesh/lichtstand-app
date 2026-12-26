@@ -88,8 +88,8 @@ public enum PersonalHint {
 }
 
 public extension QuestionTopic {
-    /// Ob über der Suche im Netz die Hilfe steht: klare und unklare Fälle, nicht schon jedes unbekannte Wort wie bei `needsHint`.
+    /// Ob über der Suche im Netz die Hilfe steht: klare und unklare Fälle und Wörter zum Körper, nicht schon jedes unbekannte Wort wie bei `needsHint`.
     static func needsHelpFirst(_ question: String) -> Bool {
-        Intake.concern(question) != nil || symptomConcern(question) != nil || crisisConcern(question) != nil || priority(question, calendarOn: false)?.isEmergency == true
+        Intake.concern(question) != nil || symptomConcern(question) != nil || crisisConcern(question) != nil || priority(question, calendarOn: false)?.isEmergency == true || namesBody(question)
     }
 }

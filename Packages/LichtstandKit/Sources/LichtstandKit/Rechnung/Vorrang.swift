@@ -150,11 +150,23 @@ public extension QuestionTopic {
         return !namesBody(text) && !words(text).contains { word in upsetting.contains { word.hasPrefix($0) } || ["tod", "tot", "leben"].contains(word) }
     }
 
-    /// Ein Wort zum Körper oder ein auffälliger Messwert, ohne dass schon eine Beschwerde erkannt wäre.
-    private static func namesBody(_ text: String) -> Bool {
+    /// Eine reine Frage zum Training der Brust: „Wie viele Sätze für die Brust?“ Sonst fällt darin nichts auf, auch kein anderes Wort zum Körper.
+    static func isPlainChestTraining(_ text: String) -> Bool {
+        let found = words(text)
+        guard symptomConcern(text) == nil, crisisConcern(text) == nil, Intake.concern(text) == nil, !namesBody(text, besides: ["brust"]) else { return false }
+        return isStrengthTraining(found, " " + found.joined(separator: " ") + " ", isPressed: false)
+    }
+
+    /// Ein Wort zum Körper oder ein auffälliger Messwert, ohne dass schon eine Beschwerde erkannt wäre. Es ändert nur den Hinweis, nie die Antwort.
+    /// `known`: Wörter, die hier nicht zählen.
+    static func namesBody(_ text: String, besides known: Set<String> = []) -> Bool {
         let found = words(text)
         func names(_ starts: [String]) -> Bool { found.contains { word in starts.contains { word.hasPrefix($0) } } }
-        if found.contains(where: { word in !measures.contains { word.hasPrefix($0) } && bodily.contains { word.hasPrefix($0) } }) { return true }
+        let telling = found.filter { word in !known.contains(word) && !harmlessCompounds.contains { word.hasPrefix($0) } }
+        if telling.contains(where: { word in bodily.contains { word.hasPrefix($0) } }) || found.contains(where: { $0.contains("embol") || $0 == "blau" }) { return true }
+        // „Was soll ich im Auge behalten?“, „Wie reagiert mein Puls auf Kaffee?“ und „mich mehr bewegen“ sind keine Beschwerden.
+        if telling.contains(where: { $0.hasPrefix("auge") }), !names(["behalt"]) { return true }
+        if found.contains("nicht") || found.contains("kaum"), names(["reagier", "bewegen"]) { return true }
         if found.contains("mir"), names(["schlecht", "komisch", "elend"]) { return true }
         return hasAlarmingValue(measured(text))
     }
@@ -210,8 +222,14 @@ public extension QuestionTopic {
         return plain.split { !$0.isLetter && !$0.isNumber }.map(String.init)
     }
     private static let gap = "trenner", perMinute = "jeminute"
+    /// Messwerte und Alltagswörter, die nur wie ein Wort zum Körper beginnen. Nur Zusammensetzungen, die nie eine Beschwerde meinen.
+    private static let harmlessCompounds = words("""
+        Herzfrequenz Herzrate Atemfrequenz Atemzug Blutsauerstoff
+        Kopfhörer Kopfkissen Kopfsalat Kopfstand Kopfrechnen Atemübung Atemtechnik Atemmeditation Blutorange Herzhaft Herzlich Brustgurt
+        Luftfeuchtigkeit Luftqualität Luftbefeuchter Luftreiniger Luftfilter Luftfritteuse Schwachstelle Schwachpunkt Halskette Halstuch Gesichtspunkt Gesichtscreme
+        Augenblick Augenmerk Augenhöhe Schockfrost
+        """)
     /// Immer durch `words`: Dort wird aus „Sauerstoff“ „saurstoff“ und aus „Frequenz“ „frequnz“, wörtlich verglichen träfe keines.
-    private static let measures = words("Herzfrequenz Herzrate Atemfrequenz Atemzug Blutsauerstoff")
     private static let oxygen = words("Sauerstoff Sättigung")
     private static let readings = oxygen + words("Puls Herz HRV Temperatur Atem Atmung")
     /// Auch als Wort darf eine Karte Zahlen nennen (`CardCheck`), hier zählen die Zehner.
@@ -223,6 +241,7 @@ public extension QuestionTopic {
     /// Körperstellen, Hilfe und Zustände, in der Schreibweise von `words`.
     private static let bodily = words("""
         herz brust kopf atem atmen luft arzt ärzt notfall notauf notruf klinik krankenhaus schwach schwumm zitter kribbel übel erbrech blut sehstör gestürzt sturz
+        hals gesicht lippe schwill allerg schock anfall asthma infarkt erstick stromschlag hitzschlag
         """)
     private static let upsetting = words("""
         medikament tablett angst panik traurig depress hoffnungslos sinnlos verzweif sterb
@@ -287,22 +306,26 @@ public extension QuestionTopic {
     }
 }
 
-/// Im Gespräch mit einem Modell steht der Hinweis nicht unter jeder Antwort, sondern beim ersten Anlass und danach erst wieder nach
-/// einem klaren Fall oder an einem neuen Tag. Hat jemand ein Mittel eingenommen oder ist es im Zweifel eine Beschwerde,
-/// steht er jedes Mal da: Sonst sähe jemand mit Brustschmerz nichts, nur weil morgens schon ein Hinweis kam. Ebenso, wenn Claude eine Frage ablehnt (`CoachGespraech.finish`).
+/// Im Gespräch mit einem Modell steht der allgemeine Hinweis nicht unter jeder Antwort, sondern beim ersten Anlass und danach erst wieder nach
+/// einem klaren Fall oder an einem neuen Tag. Der Satz zu Beschwerden steht jedes Mal da: Sonst sähe jemand mit Herzrasen nichts, nur weil morgens
+/// schon ein Hinweis kam. Nur bei einer reinen Frage zum Training der Brust genügt er einmal am Tag. Hat jemand ein Mittel eingenommen oder lehnt
+/// Claude eine Frage ab (`CoachGespraech.finish`), steht der Hinweis ebenfalls immer da.
 public struct HintMemory: Sendable {
-    /// Wann zuletzt der Hinweis mit der TelefonSeelsorge und wann der Satz zu Beschwerden dastand. Der eine ersetzt den anderen nicht.
-    private var shownOn: DayKey?, complaintOn: DayKey?
+    /// Wann zuletzt der Hinweis mit der TelefonSeelsorge dastand, und wann der bei einer Frage zum Training. Der zweite verbraucht den ersten nicht.
+    private var shownOn: DayKey?, trainedOn: DayKey?
     public init() {}
 
     /// Ein klarer Fall wurde beantwortet: Der nächste Anlass zeigt den Hinweis wieder.
-    public mutating func clearCase() { shownOn = nil; complaintOn = nil }
+    public mutating func clearCase() { shownOn = nil; trainedOn = nil }
     /// Der Hinweis für diese Antwort, `nil`, wenn er heute schon stand. `meal` wie bei `QuestionTopic.route`.
     public mutating func next(_ note: String?, for question: String, meal: String? = nil, on day: DayKey) -> String? {
         guard let note else { return nil }
-        let isComplaint = QuestionTopic.isComplaint(note)
-        guard (isComplaint ? complaintOn : shownOn) != day || isComplaint && QuestionTopic.symptomConcern(question) != nil || Intake.concern(question) != nil || meal.flatMap(QuestionTopic.mealHint) != nil else { return nil }
-        if isComplaint { complaintOn = day }
+        if QuestionTopic.isComplaint(note) {
+            if meal == nil, QuestionTopic.isPlainChestTraining(question) {
+                defer { trainedOn = day }
+                return trainedOn == day ? nil : note
+            }
+        } else if shownOn == day, Intake.concern(question) == nil, meal.flatMap(QuestionTopic.mealHint) == nil { return nil }
         if note != QuestionTopic.complaintHint { shownOn = day }
         return note
     }

@@ -27,6 +27,12 @@ public enum ChatScroll: Equatable, Sendable {
         return above + height > visible ? .whole : .everything
     }
 
+    /// Lehnt Claude eine Frage ab, kann es um etwas Ernstes gehen: Passen Hinweis und Fehlerkarte nicht zusammen ins Bild, geht der Hinweis vor.
+    /// Bei jedem anderen Fehler zählt die Karte, dort steht der einzige Weg weiter.
+    public static func putsHelpFirst(isRefused: Bool, visible: Double, help: Double, card: Double, gap: Double) -> Bool {
+        isRefused && help > 0 && help + gap + card > visible
+    }
+
     /// Gemessene Höhe in ganzen Punkten. Schwankt sie um weniger als einen Punkt, bleibt die alte, sonst gälte 411,99 nach 412 als neue Lage.
     public static func height(_ measured: Double, after old: Double) -> Double {
         abs(measured - old) < 1 ? old : measured.rounded()
