@@ -6,7 +6,7 @@ import Observation
 import SwiftUI
 
 /// Nur für Tests im Simulator: antwortet an Stelle des Servers, ohne Netz. Start: `-server-nachgestellt <Fall>`, dazu
-/// `-server-neu` für einen iPhone-Stand ohne Zustimmung und Anmeldung, `-server-umzug`, wenn dabei Claude noch gewählt ist, und
+/// `-zustimmung-alt` für eine Zustimmung, die nicht mehr reicht, `-server-neu` für einen iPhone-Stand ohne Zustimmung und Anmeldung, `-server-umzug`, wenn dabei Claude noch gewählt ist, und
 /// `-alter-schluessel`, wenn außerdem ein eigener Schlüssel aus Fassung 1.0 da ist. Die Ströme sind gebaut wie die in `Vertrag/beispiele`.
 final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     /// Fälle bis `offlineSpaet` scheitern nur beim ersten Mal, damit „Nochmal versuchen“ etwas findet.

@@ -305,11 +305,12 @@ final class RechercheTests: XCTestCase {
         for (fall, text) in [("offen", "Lies sie vorher durch"), ("wert", "klingt nach einer persönlichen Angabe"), ("notfall", "112"), ("zuLang", "Zeichen zu viel"), ("beendet", "Die Suche wurde nicht fertig."), ("abgelehnt", "Doch suchen"),
                              ("ohneNetz", "Keine Internetverbindung"), ("aus", "macht gerade Pause"), ("kontingent", "aufgebraucht"), ("nichts", "Dazu gibt es keine Quelle"), ("gefunden", "Quellen"), ("hilfe", "Dazu gibt es keine Quelle"), ("hilfeGefunden", "Quellen"), ("ohneTitel", "Quellen")] { show(fall, text) }
         show("abgelaufen", "Neuen Code eingeben", server: "abgelaufen")
-        // Ohne Zustimmung führt der große Knopf dorthin.
-        let user = Bediener("recherche", options: ["-recherche", "ohneZustimmung", "-server-umzug"] + server("recherche"))
-        let notice = user.app.alerts.buttons["Verstanden"].firstMatch
-        if notice.waitForExistence(timeout: 10) { notice.tap() }
+        // Die Zustimmung ist älter als das, was jetzt hinausgeht: Der große Knopf führt zur neuen, und danach lässt sich wieder suchen.
+        // Fehlt dagegen der ganze Zugang (`-server-umzug`), antwortet Lichtstand selbst, und das Gespräch geht nicht weiter.
+        let user = Bediener("recherche", options: ["-recherche", "ohneZustimmung", "-zustimmung-alt"] + server("recherche"))
         user.expect("Zustimmung ansehen", timeout: 20); user.settle(); user.photograph("recherche-ohneZustimmung", in: self)
+        user.tap("Zustimmung ansehen"); user.expect("Du hast schon einmal zugestimmt"); user.tap("Zustimmen"); user.tap("Los geht’s"); user.settle()
+        XCTAssertTrue(button("Suchen", user).waitForExistence(timeout: 8) && button("Suchen", user).isEnabled, "Nach der Zustimmung lässt sich nicht suchen")
     }
     func testGrosseSchrift() {
         for (fall, text) in [("wert", "persönlichen"), ("notfall", "112"), ("krise", "TelefonSeelsorge"), ("ohneNetz", "Internetverbindung"), ("gekuerzt", "Quellen")] { show(fall, text, prefix: "gross-", pages: 10, more: Self.large) }

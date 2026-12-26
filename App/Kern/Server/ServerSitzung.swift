@@ -101,7 +101,11 @@ final class ServerZugang {
         hasConsent = UserDefaults.standard.bool(forKey: Self.consentKey)
         olderConsent = Self.olderKeys.filter { UserDefaults.standard.bool(forKey: $0.value) }.keys.max()
         #if DEBUG
-        if NachgestellterServer.isOn { hasConsent = NachgestellterServer.isSignedIn; olderConsent = Pruefansicht.arguments.contains("-zustimmung-alt") ? 1 : Pruefansicht.arguments.contains("-zustimmung-ohne-fotos") ? 2 : nil }
+        if NachgestellterServer.isOn {
+            olderConsent = Pruefansicht.arguments.contains("-zustimmung-alt") ? 1 : Pruefansicht.arguments.contains("-zustimmung-ohne-fotos") ? 2 : nil
+            // Eine ältere Zustimmung gilt nicht mehr, auch wenn die Anmeldung noch besteht.
+            hasConsent = NachgestellterServer.isSignedIn && olderConsent == nil
+        }
         #endif
     }
 
