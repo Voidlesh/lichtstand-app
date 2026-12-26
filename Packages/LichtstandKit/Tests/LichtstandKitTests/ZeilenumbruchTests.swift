@@ -62,4 +62,11 @@ import Testing
         }
         #expect(LineBreaks.marked("ungewöhnlich") == "un\(Self.hyphen)gewöhn\(Self.hyphen)lich" && LineBreaks.marked("anvertraust") == "an\(Self.hyphen)vertraust")
     }
+
+    /// „heute“ stand auf der Uhr allein in einer Zeile: Vom zusammengeklebten „klingelt“ zählte nur das „k“, das galt als Einheit.
+    @Test func uhrzeitVorKlingelt() {
+        let shown = LineBreaks.marked(LineBreaks.wake("Unklar, ob das iPhone heute um 07:00 klingelt. Sieh dort nach.")), word = "klingelt".map(String.init).joined(separator: Self.glue)
+        #expect(shown == "Unklar, ob das iPhone heute um\u{A0}07:00 \(word). Sieh dort nach.")
+        #expect(LineBreaks.marked(LineBreaks.wake("noch 30 Min. bis 07:00")) == "noch 30\u{A0}Min. bis 07:00")
+    }
 }
