@@ -90,7 +90,8 @@ extension View {
     func unterLeisteAusblenden(isBelowPills: Bool = false) -> some View {
         mask {
             VStack(spacing: 0) {
-                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Theme.Space.m)
+                // Ganz oben schon ganz weg, sonst bleiben unter den runden Knöpfen Reste von Buchstaben stehen.
+                LinearGradient(stops: [.init(color: .clear, location: 0.4), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom).frame(height: Theme.Space.m)
                 Color.black
             }
             // Unten reicht die Maske weit über den Rand: Hinter der Eingabe blendet deren eigener Grund aus.
@@ -99,7 +100,7 @@ extension View {
     }
 
     /// Eine Leiste, die unten fest steht, immer mit Grund. Einziger Weg dafür: Ohne Grund läge ein Knopf mitten auf dem Text, der dahinter rollt.
-    /// Der Grund beginnt schon `Theme.Space.xl` über der Leiste, so viel Abstand braucht der Inhalt an seinem Ende. `distance`: noch mehr davon.
+    /// Der Grund beginnt schon `Theme.Space.xl` über der Leiste und deckt an ihrem Rand ganz, so viel Abstand braucht der Inhalt an seinem Ende. `distance`: noch mehr davon.
     func untenFest(distance: CGFloat = 0, @ViewBuilder _ bar: () -> some View) -> some View {
         safeAreaInset(edge: .bottom, spacing: 0) { bar().leistenGrund().padding(.top, distance) }
     }
@@ -108,7 +109,7 @@ extension View {
         background {
             // Feste Höhe für den Übergang: Die Fläche reicht bis unter die Tastatur, ein Anteil davon läge dann erst hinter dem Eingabefeld.
             VStack(spacing: 0) {
-                LinearGradient(colors: [Theme.page.opacity(0), Theme.page], startPoint: .top, endPoint: .bottom).frame(height: Theme.Space.xl + Theme.Space.m)
+                LinearGradient(colors: [Theme.page.opacity(0), Theme.page], startPoint: .top, endPoint: .bottom).frame(height: Theme.Space.xl)
                 Theme.page
             }
             .padding(.top, -Theme.Space.xl).ignoresSafeArea().allowsHitTesting(false)

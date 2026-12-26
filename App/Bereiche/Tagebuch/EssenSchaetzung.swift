@@ -37,6 +37,8 @@ struct EssenSchaetzungView: View {
     /// Ihr Zeitpunkt. Er bleibt, solange die Mahlzeit dieselbe ist.
     private let planned: (slot: MealSlot, date: Date)?
     @State private var slot: MealSlot
+    /// Auf der Prüfseite selbst gewählt.
+    @State private var time: Date?
     @State private var text = ""
     @State private var photo: EssenFoto?
     @State private var picked: PhotosPickerItem?
@@ -379,7 +381,7 @@ struct EssenSchaetzungView: View {
         do {
             let raw: MealEstimate
             if provider == .claude { raw = try await askClaude(request) }
-            else if request.text.isEmpty { throw CoachFehler(message: "Beschreibe zuerst dein Essen.", remedy: nil) }
+            else if request.text.isEmpty { throw CoachFehler(message: "Beschreib zuerst dein Essen.", remedy: nil) }
             else { raw = try await GeraeteCoach.estimate(request.text) }
             guard !Task.isCancelled else { return }
             show(raw, hadPhoto: request.jpeg != nil)
@@ -406,12 +408,12 @@ struct EssenSchaetzungView: View {
         guard raw.isFood else {
             // Wer etwas beschreibt, das kein Essen ist, hat vielleicht genau das geschluckt.
             hint = QuestionTopic.hint
-            failure = CoachFehler(message: hadPhoto ? "Auf dem Foto ist kein Essen zu erkennen. Nimm ein anderes oder beschreibe die Mahlzeit."
+            failure = CoachFehler(message: hadPhoto ? "Auf dem Foto ist kein Essen zu erkennen. Nimm ein anderes oder beschreib dein Essen."
                 : "In der Beschreibung kommt kein Essen vor. Nenne, was du gegessen oder getrunken hast.", remedy: nil)
             return
         }
         guard !result.items.isEmpty else {
-            failure = CoachFehler(message: "Es ließ sich nichts Brauchbares schätzen. Beschreibe die Mahlzeit genauer.", remedy: nil)
+            failure = CoachFehler(message: "Es ließ sich nichts Brauchbares schätzen. Beschreib dein Essen genauer.", remedy: nil)
             return
         }
         items = result.items
@@ -428,14 +430,14 @@ struct EssenSchaetzungView: View {
         if let problem = error as? ServerProblem {
             if problem.code == .unauthorized { Task { await ServerZugang.shared.refreshAccess() } }
             switch problem.code {
-            case .refused: return CoachFehler(message: "Claude schätzt diese Mahlzeit nicht. Beschreibe sie anders.", remedy: nil)
+            case .refused: return CoachFehler(message: "Claude schätzt diese Mahlzeit nicht. Beschreib sie anders.", remedy: nil)
             case .invalidRequest, .conversationTooLong: return CoachFehler(message: "Diese Anfrage ging nicht durch. Kürze die Beschreibung oder nimm ein anderes Foto.", remedy: nil)
             case .blocked: return CoachFehler(message: "Dein Zugang ist gesperrt. Trag dein Essen von Hand ein.", remedy: nil)
             default: return CoachFehler(problem)
             }
         }
         guard let problem = error as? CoachFehler else { return CoachFehler(message: error.localizedDescription, remedy: .retry) }
-        return problem == .declined ? CoachFehler(message: "Das Sprachmodell hat diese Schätzung abgelehnt. Beschreibe die Mahlzeit anders.", remedy: nil) : problem
+        return problem == .declined ? CoachFehler(message: "Das Sprachmodell hat diese Schätzung abgelehnt. Beschreib dein Essen anders.", remedy: nil) : problem
     }
 
     // MARK: Prüfen
@@ -448,9 +450,9 @@ struct EssenSchaetzungView: View {
         Form {
             hintSection
             // Am alten Tag gleich oben: Der Satz unten steht oft außer Sicht.
-            if day != model.day { Section { TagebuchTagHinweis(day: day).frame(maxWidth: .infinity) }.listRowBackground(Color.clear) }
-            if !isSaving, let notice = changed ?? alreadyEaten {
-                Section { Label { Text(notice).foregroundStyle(Theme.text) } icon: { Image(systemName: "info.circle").foregroundStyle(Theme.attention) } }.listRowBackground(Theme.card)
+            if day != model.day { Section { notice("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))", "calendar") }.listRowBackground(Theme.card) }
+            if !isSaving, let text = changed ?? alreadyEaten {
+                Section { notice(text, "info.circle") }.listRowBackground(Theme.card)
             }
             if let failure {
                 Section { failureText(failure) }.listRowBackground(Theme.card)
@@ -472,6 +474,7 @@ struct EssenSchaetzungView: View {
             Section("Zusammen") { EssenWerteListe(values: total) }.listRowBackground(Theme.card)
             Section {
                 MenueFeld(title: "Mahlzeit", selection: $slot, options: MealSlot.allCases.map { ($0, $0.name) })
+                DatePicker("Uhrzeit", selection: Binding(get: { date }, set: { time = $0 }), in: day.start()...latest, displayedComponents: .hourAndMinute).foregroundStyle(Theme.text).tint(Theme.accent).formularZeile()
             } footer: {
                 // Am Rollende steht die Zeile über dem Übergang zur 112, nicht darin.
                 Text("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day)), \(Format.time(date))\u{A0}Uhr").padding(.bottom, Theme.Space.xl)
@@ -479,6 +482,10 @@ struct EssenSchaetzungView: View {
             .listRowBackground(Theme.card)
         }
         .unterLeisteAusblenden().lichtForm(Theme.food)
+    }
+
+    private func notice(_ text: String, _ symbol: String) -> some View {
+        Label { Text(text).foregroundStyle(Theme.text) } icon: { Image(systemName: symbol).foregroundStyle(Theme.attention) }
     }
 
     private var standing: BasketStanding {
@@ -522,8 +529,11 @@ struct EssenSchaetzungView: View {
         if let index = items.firstIndex(where: { $0.id == id }) { items[index].replace(with: food) }
     }
 
-    /// Wer eine andere Mahlzeit wählt, bekommt deren übliche Zeit. Die Seite nennt sie.
-    private var date: Date { planned.flatMap { $0.slot == slot ? $0.date : nil } ?? TagebuchDatum.moment(on: day, hour: TagebuchDatum.hour(for: slot)) }
+    /// Eine selbst gewählte Uhrzeit bleibt. Sonst bekommt, wer eine andere Mahlzeit wählt, deren übliche Zeit.
+    private var date: Date { time ?? planned.flatMap { $0.slot == slot ? $0.date : nil } ?? TagebuchDatum.moment(on: day, hour: TagebuchDatum.hour(for: slot)) }
+
+    /// Bis jetzt, an einem früheren Tag bis 23:59 Uhr. Nennt das Gespräch schon eine spätere Zeit, bleibt sie wählbar.
+    private var latest: Date { max(date, min(Date(), day.adding(1).start().addingTimeInterval(-60))) }
 
     private func add() {
         let date = self.date, meals = items.map { MealEntry(date: date, slot: slot, food: $0.food, grams: $0.grams) }

@@ -187,7 +187,7 @@ private struct ErnaehrungMahlzeit: View {
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(meal.food.name).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
-                    Text("\(TagebuchZahl.text(meal.grams)) g · \(Format.number(meal.nutrients.kcal)) kcal")
+                    Text("\(TagebuchZahl.text(meal.grams)) g · \(Format.number(meal.nutrients.kcal)) kcal\(meal.isEstimated ? ", geschätzt" : "")")
                         .font(.footnote.monospacedDigit())
                         .foregroundStyle(Theme.textSoft)
                 }

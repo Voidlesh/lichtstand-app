@@ -22,8 +22,10 @@ struct CoachFehler: LocalizedError, Equatable {
 
     func pause(at now: Date) -> Date? { code.flatMap { ServerProblem($0, resetsAt: resetsAt).pause(at: now) } }
 
-    func without(_ remedy: Remedy) -> CoachFehler {
-        var copy = CoachFehler(message: message, remedies: remedies.filter { $0 != remedy })
+    func without(_ remedy: Remedy) -> CoachFehler { offering(remedies.filter { $0 != remedy }) }
+    func with(_ remedy: Remedy) -> CoachFehler { remedies.contains(remedy) ? self : offering(remedies + [remedy]) }
+    private func offering(_ remedies: [Remedy]) -> CoachFehler {
+        var copy = CoachFehler(message: message, remedies: remedies)
         copy.code = code; copy.resetsAt = resetsAt
         return copy
     }

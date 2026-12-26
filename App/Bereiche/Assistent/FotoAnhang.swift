@@ -36,6 +36,14 @@ struct FotoBlatt: View {
     @State private var isUnreadable = false
     @State private var isDenied = false
     @State private var showsCamera = false
+    @State private var contentHeight: CGFloat = 0
+    @State private var headHeight: CGFloat = 0
+    @State private var barHeight: CGFloat = 0
+
+    /// So hoch wie der Inhalt, sonst endete der Text beim Öffnen mitten im Satz.
+    private var detents: Set<PresentationDetent> {
+        typeSize.isAccessibilitySize ? [.large] : contentHeight > 0 && barHeight > 0 ? [.height(contentHeight + headHeight + barHeight)] : [.medium]
+    }
 
     private var isFull: Bool { used >= CoachQuestion.mostPhotos }
     private var isUsedUp: Bool { server.account?.photosLeft == 0 }
@@ -48,7 +56,7 @@ struct FotoBlatt: View {
                         note(ServerProblem(.photosFull).text())
                         ways([.newChat, .describe, .byHand])
                     } else if isUsedUp {
-                        note("Für heute sind alle Fotos verbraucht, morgen geht es weiter. Beschreib dein Essen oder trag es selbst ein.")
+                        note(ServerProblem(.photoLimit).text())
                         ways([.describe, .byHand])
                     } else {
                         if isUnreadable {
@@ -57,19 +65,23 @@ struct FotoBlatt: View {
                         }
                         if isDenied { denied }
                         sources
+                        // Ohne ein weiteres Foto gäbe es hierzu nichts zu beachten.
+                        reports
+                        Text("Claude bekommt das Foto mit deiner Frage und mit jeder weiteren in diesem Gespräch. Lichtstand verkleinert es, entfernt Ort und Aufnahmedaten und speichert es nicht. Achte darauf, was sonst darauf zu sehen ist.")
+                            .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                     }
-                    reports
-                    Text("Claude bekommt das Foto mit deiner Frage und mit jeder weiteren in diesem Gespräch. Lichtstand verkleinert es, entfernt Ort und Aufnahmedaten und speichert es nicht. Achte darauf, was sonst darauf zu sehen ist.")
-                        .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.l)
+                .frame(maxWidth: .infinity, alignment: .leading).padding([.horizontal, .top], Theme.Space.l).padding(.bottom, Theme.Space.xl)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = $0 }
             }
-            .unterLeisteAusblenden().untenFest { Notrufzeile.talk }
+            .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { headHeight = $0 }
+            .scrollBounceBehavior(.basedOnSize)
+            .unterLeisteAusblenden().untenFest { Notrufzeile.talk.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { barHeight = $0 } }
             .umbruchwache().pageBackground(Theme.sleep)
             .navigationTitle("Foto anhängen").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .presentationDetents(detents)
         .task { await server.loadAccount() }
         .task(id: picked) { await readPicked() }
         .fullScreenCover(isPresented: $showsCamera) {
@@ -155,7 +167,7 @@ struct FotoBlatt: View {
 
     // MARK: Hinweise
 
-    /// Steht immer da: Was auf einem Befund steht, soll nie zu Claude.
+    /// Steht bei jeder Auswahl da: Was auf einem Befund steht, soll nie zu Claude.
     private var reports: some View {
         VStack(alignment: .leading, spacing: 2) {
             Label { Text("Bitte keine Befunde fotografieren.").fontWeight(.semibold).foregroundStyle(Theme.text) } icon: { Image(systemName: "hand.raised.fill").foregroundStyle(Theme.attention) }

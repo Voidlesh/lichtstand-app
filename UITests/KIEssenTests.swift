@@ -19,7 +19,7 @@ final class KIEssenTests: XCTestCase {
         user.expect("Durch neue Mengen ersetzt"); user.photograph("korb-neue-mengen", in: self)
         check(user); user.expect("Apfelschnitze"); user.settle()
         XCTAssertFalse(user.element("Haselnussmus", in: .button).isHittable, "Auf der Prüfseite steht noch die alte Menge")
-        user.photograph("korb-pruefen", in: self)
+        user.expect("Uhrzeit"); user.photograph("korb-pruefen", pages: 3, in: self)
         user.tap("Abbrechen"); user.settle()
         XCTAssertTrue(basket(user).exists, "Nach „Abbrechen“ ist der Korb leer")
         Thread.sleep(forTimeInterval: 2)      // bis gesichert ist
@@ -31,7 +31,7 @@ final class KIEssenTests: XCTestCase {
         user.photograph("korb-nach-neustart", in: self)
         check(user); user.expect("Apfelschnitze"); user.tap("Eintragen"); user.settle()
         XCTAssertTrue(basket(user).waitForNonExistence(timeout: 8), "Nach dem Eintragen ist der Korb noch da")
-        user.expect("Geschrieben, bevor du entschieden hast"); user.photograph("korb-eingetragen", in: self)
+        user.expect("Eingetragen, geschätzt"); user.expect("Geschrieben, bevor du entschieden hast"); user.photograph("korb-eingetragen", in: self)
         ask("Doch zwei Brote", user); XCTAssertTrue(basket(user).waitForExistence(timeout: 20), "Die Berichtigung liegt nicht im Korb"); user.settle()
         check(user); user.expect("schon etwas im Tagebuch"); user.settle(); user.photograph("korb-schon-eingetragen", in: self); user.tap("Abbrechen"); user.settle()
         Thread.sleep(forTimeInterval: 2)
@@ -115,11 +115,11 @@ final class KIEssenTests: XCTestCase {
             return (user, requests(user))
         }
         var (user, before) = fail("offline")
-        user.tap("Foto entfernen"); user.settle(); user.tap("Nochmal versuchen"); user.settle()
+        user.tap("Foto entfernen"); user.settle()
+        XCTAssertFalse(user.element("Nochmal versuchen", in: .button).exists, "Mit leerem Feld gibt es nichts zu versuchen"); user.expect("Von Hand eintragen")
         XCTAssertEqual(requests(user), before, "Mit leerem Feld ging etwas hinaus")
-        XCTAssertTrue(user.app.keyboards.firstMatch.waitForExistence(timeout: 8), "Mit leerem Feld führt „Nochmal versuchen“ nicht ins Feld")
         user.photograph("foto-entfernt", in: self)
-        field(user).typeText("Haferbrei und Joghurt"); user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20)
+        user.type("Haferbrei und Joghurt", into: field(user)); user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20)
         XCTAssertNotEqual(requests(user), before); XCTAssertEqual(pictures(user), [], "Das entfernte Foto ging hinaus")
         XCTAssertTrue(sent(user).contains("Haferbrei und Joghurt"), "Der Text aus dem Feld fehlt")
 
@@ -190,7 +190,7 @@ final class KIEssenTests: XCTestCase {
         let user = open("offline", more: ["-foto-probe", "teller"])
         ask("300 ml Wasser", user); user.expect("Keine Internetverbindung", timeout: 20); user.settle()
         XCTAssertTrue(user.element("Antwort ohne Claude", in: .button).exists, "„Antwort ohne Claude“ fehlt")
-        attach(user); XCTAssertFalse(user.element("Antwort ohne Claude", in: .button).exists, "Mit Foto gibt es „Antwort ohne Claude“"); user.photograph("foto-ohne-claude", in: self)
+        attach(user); XCTAssertFalse(user.element("Antwort ohne Claude", in: .button).exists, "Mit Foto gibt es „Antwort ohne Claude“"); user.expect("Von Hand eintragen"); user.photograph("foto-ohne-claude", in: self)
         // Das Fotoblatt hat das Kontingent abgefragt, erst ab hier darf nichts mehr hinaus.
         user.tap("Foto entfernen"); user.settle(); let before = requests(user); user.tap("Antwort ohne Claude"); user.expect("300 ml Wasser eingetragen", timeout: 15); user.settle()
         XCTAssertFalse(user.element("Foto angehängt").exists || user.element("Du, mit Foto").exists, "Das entfernte Foto ist wieder da"); XCTAssertEqual(requests(user), before, "Ohne Claude ging etwas hinaus")
@@ -309,7 +309,7 @@ final class KIEssenTests: XCTestCase {
 
     /// Nach dem Senden: jeder Fehler hat einen Ausweg. „Beschreiben“ nur dort, wo Claude gleich noch antworten kann.
     func testFotoFehler() {
-        for (fall, sentence) in [("fotoGrenze", "alle Fotos verbraucht"), ("offline", "Keine Internetverbindung"), ("ueberlastet", "überlastet"), ("ablehnung", "Beschreib es mit Worten oder trag dein Essen selbst ein"), ("kontingent", "Dein Kontingent ist"), ("fotoUnklar", "erkenne ich kein Essen")] {
+        for (fall, sentence) in [("fotoGrenze", "alle Fotos verbraucht"), ("offline", "Keine Internetverbindung"), ("ueberlastet", "überlastet"), ("ablehnung", "Beschreib dein Essen mit Worten oder trag es selbst ein"), ("kontingent", "Dein Kontingent ist"), ("fotoUnklar", "erkenne ich kein Essen")] {
             let user = open(fall, more: ["-foto-probe", "teller"])
             attach(user); user.tap("Essen schätzen"); user.expect(sentence, timeout: 20); user.settle(); user.photograph("foto-fehler-\(fall)", in: self)
             seeCall(user, fall)
@@ -414,7 +414,7 @@ final class KIEssenSeitenTests: XCTestCase {
             user.app.buttons["Foto entfernen"].tap(); ask(Self.breakfast, user); user.settle()
             let line = user.app.descendants(matching: .any).matching(identifier: "korbzeile").firstMatch
             XCTAssertTrue(line.waitForExistence(timeout: 20) && user.scroll(to: line), "Die Zeile zum Korb ist nicht zu erreichen")
-            user.photograph(name + "platz-korbzeile", in: self); line.tap(); XCTAssertTrue(user.app.buttons["Eintragen"].waitForExistence(timeout: 8), "Die Zeile öffnet die Prüfseite nicht")
+            user.photograph(name + "platz-korbzeile", in: self); line.tap(); XCTAssertTrue(user.app.buttons["Eintragen"].waitForExistence(timeout: 8), "Die Zeile öffnet die Prüfseite nicht"); user.settle(); user.photograph(name + "pruefseite", pages: 6, in: self)
         }
     }
 
@@ -429,7 +429,7 @@ final class KIEssenSeitenTests: XCTestCase {
         var user = open([])
         user.expect("Was hast du gegessen?"); let before = requests(user)
         user.type("Haferflocken, mein Cholesterin ist 240", into: meal(user)); user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("klingt nach einem Laborwert").waitForExistence(timeout: 5) }
-        user.expect("klingt nach einem Laborwert"); user.settle(); user.photograph("schaetzseite-laborwert", in: self); XCTAssertEqual(requests(user), before, "Ein Laborwert ging hinaus")
+        user.expect("klingt nach einem Laborwert"); user.expect("auch dieser Wert"); user.settle(); user.photograph("schaetzseite-laborwert", in: self); XCTAssertEqual(requests(user), before, "Ein Laborwert ging hinaus")
         user.tap("Beschreibung ändern"); user.expect("Was hast du gegessen?"); XCTAssertEqual(meal(user).value as? String, "Haferflocken, mein Cholesterin ist 240", "Der Text ist weg")
         user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("klingt nach einem Laborwert").waitForExistence(timeout: 5) }
         user.tap("Trotzdem schätzen"); user.expect("Bergkäse", timeout: 20); XCTAssertNotEqual(requests(user), before, "„Trotzdem schätzen“ fragt nicht")
@@ -445,6 +445,9 @@ final class KIEssenSeitenTests: XCTestCase {
         user.expect("Was hast du gegessen?")
         user.type("Zwei Brötchen mit Bergkäse", into: meal(user)); user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.app.keyboards.firstMatch.waitForNonExistence(timeout: 5) }
         user.expect("Bergkäse", timeout: 20); user.settle(); user.photograph("schaetzseite-werte", in: self)
+        user = Bediener("schaetzung", options: Self.server("haengt") + ["-umbruch"])
+        user.expect("Was hast du gegessen?"); user.type("Zwei Brötchen mit Bergkäse", into: meal(user)); user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("Schätzung läuft").waitForExistence(timeout: 5) }
+        user.expect("Schätzung läuft"); user.photograph("schaetzseite-laeuft", in: self)
     }
 
     /// Das Fotoblatt in großer Schrift: Weg und Hinweis sind zu erreichen.
@@ -495,6 +498,7 @@ private extension XCTestCase {
         let page = Bediener("ernaehrung", options: Self.own, environment: environment)
         page.settle()
         let line = page.element(food), isThere = line.waitForExistence(timeout: 5) || page.scroll(to: line)
+        if isThere { XCTAssertTrue(page.scroll(to: line), "Die Zeile im Tagebuch ist nicht zu erreichen"); XCTAssertTrue(page.element("kcal, geschätzt").exists, "Im Tagebuch steht nicht, dass die Werte geschätzt sind") }
         page.photograph("tagebuch-\(name)", in: self)
         return isThere
     }

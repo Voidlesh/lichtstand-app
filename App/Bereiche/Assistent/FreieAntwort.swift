@@ -32,7 +32,8 @@ extension RegelCoach {
 
     /// Eine Beschreibung mit Laborwort oder -wert. Im Gespräch und auf der Schätzseite gleich, darunter steht „Trotzdem schätzen“.
     static func held(_ coach: AppSettings.CoachProvider) -> String {
-        coach == .claude ? "Das klingt nach einem Laborwert und bleibt deshalb auf dem iPhone." : "Das klingt nach einem Laborwert und geht deshalb an kein Sprachmodell."
+        coach == .claude ? "Das klingt nach einem Laborwert und bleibt deshalb erst einmal auf dem iPhone. Mit „Trotzdem schätzen“ geht alles an Claude, auch dieser Wert."
+            : "Das klingt nach einem Laborwert und geht deshalb erst einmal an kein Sprachmodell. Mit „Trotzdem schätzen“ bekommt das Modell auf deinem iPhone alles, auch diesen Wert."
     }
 
     /// Thema und Tag einer Frage, ohne Werte zu nennen.

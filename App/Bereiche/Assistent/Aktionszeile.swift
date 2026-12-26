@@ -214,7 +214,7 @@ extension ChangeRecord {
         guard state == .applied, isProposal else { return nil }
         // „Gemerkt“, „Vergessen“ und „300 ml Wasser eingetragen“ sagen es schon.
         if ["remember", "forget", "log_drink", "set_journal_entry", "log_workout"].contains(actionID) { return nil }
-        if actionID == "log_meal" { return "Eingetragen" }
+        if actionID == "log_meal" { return edits.contains { if case .meal(_, let meal?) = $0 { meal.isEstimated } else { false } } ? "Eingetragen, geschätzt" : "Eingetragen" }
         let isDraft = edits.contains { if case .plan(nil, let plan?) = $0 { plan.status == .draft } else { false } }
         return isDraft ? "Als Entwurf gesichert" : "Übernommen"
     }

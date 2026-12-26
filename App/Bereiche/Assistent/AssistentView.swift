@@ -142,8 +142,11 @@ struct AssistentView: View {
     }
 
     /// „Nochmal versuchen“ und „Antwort ohne Claude“. Was sie fragen, steht für beide in `QuestionAgain`.
+    private var nextQuestion: QuestionAgain {
+        QuestionAgain(returned: talk.returned, field: talk.entry.trimmed, photo: attached?.photo, describesMeal: talk.entry.isDescribing, over: talk.entry.origin)
+    }
     private func again(withoutClaude: Bool) {
-        switch QuestionAgain(returned: talk.returned, field: talk.entry.trimmed, photo: attached?.photo, describesMeal: talk.entry.isDescribing, over: talk.entry.origin) {
+        switch nextQuestion {
         case .inConversation: if withoutClaude { talk.answerWithoutClaude(model) } else { talk.retry(model) }
         case .refill(let question): talk.entry.put(question)
         case .nothing: isTyping = true
@@ -278,7 +281,8 @@ struct AssistentView: View {
                         .padding(.horizontal, Theme.Space.xl)
                         Spacer(minLength: 0)
                         if !typeSize.isAccessibilitySize { OffeneCheckIns { talks.open($0, model) } }
-                        AssistentFragen { talks.ask($0, model) }
+                        // Mit Foto stehen seine eigenen Vorschläge darunter.
+                        if attached == nil { AssistentFragen { talks.ask($0, model) } }
                         if model.needsHealthAccess {
                             HealthZugriffHinweis(text: "Ohne Apple Health kennt Lichtstand deine Messwerte nicht und kann das meiste nur allgemein beantworten.").padding(.horizontal, Theme.Space.l)
                         }
@@ -311,7 +315,7 @@ struct AssistentView: View {
     private var normalTypingStart: some View {
         ViewThatFits(in: .vertical) {
             typingPage(AssistentKopf(size: 72, note: provider.answerNote), showsQuestions: true)
-            typingPage(AssistentKopf(note: provider.answerNote), showsQuestions: true)
+            typingPage(AssistentKopf(note: provider.answerNote), showsQuestions: attached == nil)
             typingPage(AssistentKopf(size: 72, note: provider.answerNote), showsQuestions: false)
             typingPage(AssistentKopf(note: provider.answerNote), showsQuestions: false)
             typingPage(AssistentKopf(), showsQuestions: false)
@@ -440,12 +444,20 @@ struct AssistentView: View {
         if talk.failure != nil || talk.failureNote != nil {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 if let note = talk.failureNote { Notrufblock(note: note, calls: HelpLine.allCases) }
-                // Ein Foto versteht nur Claude, auch wenn es erst nach dem Fehler dazukam.
-                if let failure = talk.failure { FehlerKarte(failure: talk.returned != nil && attached != nil ? failure.without(.withoutClaude) : failure, help: help) }
+                if let failure = talk.failure { FehlerKarte(failure: fitting(failure), help: help) }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, failureHeight) { failureHeight = new } }
             .id(Self.failureID)
         }
+    }
+
+    /// Nur Wege, die mit dem jetzigen Feld weiterführen.
+    private func fitting(_ failure: CoachFehler) -> CoachFehler {
+        guard talk.returned != nil else { return failure }
+        // Ein Foto versteht nur Claude, auch wenn es erst nach dem Fehler dazukam.
+        if attached != nil { return failure.without(.withoutClaude).with(.byHand) }
+        // Foto und Text sind weg: Es gibt nichts mehr zu senden.
+        return nextQuestion == .nothing ? failure.without(.retry).without(.withoutClaude) : failure
     }
 
     /// Sonst beginnt die nächste Frage ein neues Gespräch, und eine Anschlussfrage ginge dort ins Leere.

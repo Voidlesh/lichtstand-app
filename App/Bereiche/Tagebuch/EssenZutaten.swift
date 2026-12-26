@@ -49,9 +49,11 @@ struct EssenZutatZeile<Actions: View>: View {
 enum EssenWerte {
     /// Einzeiler für Listen. Kommas statt „·“: Am Zeilenende steht sonst ein Punkt allein.
     static func short(_ values: Nutrients) -> String {
-        let energy = "\(Format.number(values.kcal))\u{A0}kcal", protein = "Protein\u{A0}\(Format.number(values.protein))\u{A0}g"
-        return "\(energy), \(protein), Kohlenhydrate\u{A0}\(Format.number(values.carbs))\u{A0}g, Fett\u{A0}\(Format.number(values.fat))\u{A0}g"
+        let parts = [("Protein", values.protein), ("Kohlenhydrate", values.carbs), ("Fett", values.fat)].map { "\($0.0)\u{A0}\(gram($0.1))" }
+        return (["\(Format.number(values.kcal))\u{A0}kcal"] + parts).joined(separator: ", ")
     }
+    /// Je Zutat und in der Summe gleich gerundet, sonst ergeben 7 g und 0 g scheinbar 7,6 g.
+    static func gram(_ value: Double) -> String { "\(Format.number(value, digits: 1))\u{A0}g" }
 }
 
 /// Nährwerte: oben Kalorien und Makros, darunter der Rest. Was keine Zutat angibt, steht als „–“, und fehlt es bei einer, steht „mindestens“ davor.
@@ -76,9 +78,9 @@ struct EssenWerteListe: View {
             }
             .accessibilityElement(children: .combine)
             layout {
-                macro("Fett", values.fat, Theme.fat)
-                macro("Kohlenhydrate", values.carbs, Theme.carbs)
                 macro("Protein", values.protein, Theme.protein)
+                macro("Kohlenhydrate", values.carbs, Theme.carbs)
+                macro("Fett", values.fat, Theme.fat)
             }
         }
         .padding(.vertical, Theme.Space.xs)
@@ -86,13 +88,12 @@ struct EssenWerteListe: View {
 
     private func macro(_ name: String, _ value: Double, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(gram(value)).font(.headline.monospacedDigit()).foregroundStyle(Theme.text)
+            Text(EssenWerte.gram(value)).font(.headline.monospacedDigit()).foregroundStyle(Theme.text)
             Text(name).font(.footnote.weight(.semibold)).foregroundStyle(color)
         }
         .lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
 
-    private func gram(_ value: Double) -> String { "\(Format.number(value, digits: 1)) g" }
     private func extra(_ path: KeyPath<Nutrients, Double>) -> String { values.known(path) == nil ? "–" : "\(values.amount(path, digits: 1)) g" }
 }
 

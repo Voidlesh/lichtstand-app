@@ -62,4 +62,6 @@ public struct MealEntry: Codable, Sendable, Identifiable, Hashable {
     public var id: UUID, date: Date, slot: MealSlot, food: Food, grams: Double
     public init(id: UUID = UUID(), date: Date = Date(), slot: MealSlot, food: Food, grams: Double) { self.id = id; self.date = date; self.slot = slot; self.food = food; self.grams = grams }
     public var nutrients: Nutrients { food.per100g * (grams / 100) }
+    /// Die Nährwerte hat ein Sprachmodell geschätzt. Steht deshalb überall dabei, auch nach dem Eintragen.
+    public var isEstimated: Bool { food.brand == EstimateCheck.label }
 }

@@ -75,7 +75,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .appOutdated: "Diese Version kann nicht mehr mit Claude sprechen. Bitte aktualisiere Lichtstand."
         case .conversationTooLong: "Das Gespräch ist lang geworden. In einem neuen geht es weiter."
         case .busy: "Es läuft noch eine andere Anfrage. Warte einen Moment."
-        case .photoLimit: "Für heute sind alle Fotos verbraucht. Beschreibe dein Essen mit Worten."
+        case .photoLimit: "Für heute sind alle Fotos verbraucht, morgen geht es weiter. Beschreib dein Essen oder trag es selbst ein."
         case .quotaUsed: "Dein Kontingent ist \(resetsAt.map { "bis \(Self.moment($0, calendar)) " } ?? "")aufgebraucht."
         case .aiOff, .budgetUsed: "Claude macht gerade Pause. Versuche es später noch einmal."
         case .overloaded: "Claude ist gerade überlastet. Versuche es gleich noch einmal."
@@ -130,8 +130,8 @@ public struct ServerProblem: Error, Equatable, Sendable {
     /// Mit Foto fehlt „Antwort ohne Claude“, dafür gibt es andere Knöpfe. `nil`: Der übliche Text passt.
     private func photoText(hasEffect: Bool) -> String? {
         switch code {
-        case .refused: hasEffect ? "Claude beantwortet diese Frage nicht. Frag bitte anders." : "Claude beantwortet diese Frage nicht. Beschreib es mit Worten oder trag dein Essen selbst ein."
-        case .cut: hasEffect ? nil : "Die Antwort wurde zu lang und bricht hier ab. Beschreib es mit Worten oder trag dein Essen selbst ein."
+        case .refused: hasEffect ? "Claude beantwortet diese Frage nicht. Frag bitte anders." : "Claude beantwortet diese Frage nicht. Beschreib dein Essen mit Worten oder trag es selbst ein."
+        case .cut: hasEffect ? nil : "Die Antwort wurde zu lang und bricht hier ab. Beschreib dein Essen mit Worten oder trag es selbst ein."
         case .tooManySteps: hasEffect ? nil : "Dafür müsste Claude zu viel nachlesen. Beschreib genauer, was du brauchst."
         case .aiOff, .budgetUsed: hasEffect ? "Claude macht gerade Pause. Später geht es weiter." : "Claude macht gerade Pause. Trag dein Essen solange selbst ein."
         default: nil

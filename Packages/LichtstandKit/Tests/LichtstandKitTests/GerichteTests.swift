@@ -69,10 +69,14 @@ import Testing
         #expect(estimate.items.first?.grams == 58 && estimate.items.first?.fiber == nil && estimate.items.first?.saturatedFat == 3.2)
     }
 
-    @Test func bekannteWerteGehenVor() {
+    @Test func bekannteWerteGehenVor() throws {
         let result = review([item("Brötchen", 120, kcal: 280), item("gekochte Eier", 58, kcal: 150), item("Käse", 40, kcal: 350, protein: 25, carbs: 0, fat: 28)]).items
         #expect(result.map(\.source) == [.basic, .basic, .estimate]); #expect(result.map(\.food.id).prefix(2) == ["basic-broetchen", "basic-ei"])
         #expect(result[2].food.origin == .estimate && result[2].food.brand == EstimateCheck.label && result[0].grams == 120)
+        // Nach dem Eintragen bleibt „geschätzt“ am Eintrag, auch nach dem Speichern.
+        let meals = result.map { MealEntry(slot: .lunch, food: $0.food, grams: $0.grams) }
+        #expect(meals.map(\.isEstimated) == [false, false, true])
+        #expect(try JSONDecoder().decode([MealEntry].self, from: JSONEncoder().encode(meals)).map(\.isEstimated) == [false, false, true])
     }
 
     @Test func eigeneVorDerGrundliste() {
