@@ -270,7 +270,7 @@ private struct ErlaubenView: View {
                 Text.ganz("Darf ändern").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                 AendernSchalter(areas: changeable, writing: writing) { area, isOn in if isOn { writing.insert(area) } else { writing.remove(area) } }
                     .toggleStyle(SchalterStil()).tint(Theme.accent).frame(minHeight: 44)
-                Text.ganz("\(AendernSchalter.note) Du kannst das später jederzeit umstellen.").font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                Text.ganz("\(ChangeRights.note(changeable, skipsAsking: false)) Du kannst das später jederzeit umstellen.").font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             }
             .disabled(isSending || flow.isUnclear).glassCard()
         }

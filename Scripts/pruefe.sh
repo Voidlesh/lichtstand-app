@@ -230,6 +230,8 @@ guarded "Karte zur Suche im Netz" '(^|[^A-Za-z])ResearchCard([^A-Za-z]|$)' "Aus 
   "$kit"/Daten/{ResearchCard,Conversation}.swift "$actions"/Gespraech/ResearchServer.swift App/Bereiche/Assistent/{Recherche,RechercheKarte,RechercheBeispiel,CoachGespraech,Gespraeche}.swift
 guarded "Anfrage an die Suche im Netz" 'ResearchServer\.search|ServerCall\.research|open\(\.research' "CoachGespraech.search benutzen, dort steht auf der Karte, was hinausgeht." \
   "$actions"/Gespraech/ResearchServer.swift App/Bereiche/Assistent/{Recherche,Kanarie}.swift
+guarded "Zeilen einer ausgeführten Planänderung" 'shownLines' "Sie nennen auch geschützte Namen und stehen nur im Verlauf auf diesem iPhone: ActionRunner schreibt sie, Aktionszeile zeigt sie." \
+  "$kit"/Daten/ChangeLog.swift "$actions"/Aktionen/ActionRunner.swift App/Bereiche/Assistent/Aktionszeile.swift
 hits=$(grep -rnE '\.search\((id|message)' App --include='*.swift' | grep -v '^App/Bereiche/Assistent/RechercheKarte\.swift:[0-9]*: *Button {')
 [ -n "$hits" ] && report "Suche im Netz ohne Antippen. Lösung: Nur der Knopf „Suchen“ in RechercheKarte startet sie." "$hits"
 hits=$(grep -nE 'Link\(|markdown|AttributedString|LocalizedStringKey|AsyncImage|URL\(string' App/Bereiche/Assistent/RechercheKarte.swift)

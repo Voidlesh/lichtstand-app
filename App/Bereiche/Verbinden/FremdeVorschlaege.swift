@@ -44,8 +44,7 @@ struct Vorschlagsgruppe: Identifiable {
     @MainActor func detail(_ model: AppModel) -> String {
         guard records.count == 1, let record = records.first else { return "\(records.count)\u{A0}Vorschläge" }
         guard let rows = model.actions.review(record)?.changes, !rows.isEmpty else { return record.summary }
-        let isUnits = rows.allSatisfy(\.isUnit)
-        return "\(rows.count)\u{A0}" + (rows.count == 1 ? isUnits ? "Einheit" : "Änderung" : isUnits ? "Einheiten" : "Änderungen")
+        return rows.counted.replacingOccurrences(of: " ", with: "\u{A0}")
     }
 }
 
@@ -106,12 +105,17 @@ private struct Vorschlagszeile: View {
     }
 }
 
-/// Alle Vorschläge einer Karte. Was entschieden ist, bleibt bis zum Schließen als Zeile stehen, mit „Rückgängig“.
+/// Alle Vorschläge einer Karte. Was entschieden ist, bleibt bis zum Schließen als Zeile stehen, mit „Rückgängig“. Das Blatt ist so hoch wie sein Inhalt.
 struct VorschlaegeBlatt: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     private let source: ChangeRecord.Source, area: ShareArea
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var shown: [UUID]
+    @State private var contentHeight: CGFloat = 0
+    @State private var headHeight: CGFloat = 0
+
+    private var detents: Set<PresentationDetent> { typeSize.isAccessibilitySize ? [.large] : contentHeight > 0 ? [.height(contentHeight + headHeight)] : [.medium] }
 
     init(group: Vorschlagsgruppe) {
         source = group.source; area = group.area
@@ -131,11 +135,15 @@ struct VorschlaegeBlatt: View {
                     if waiting.isEmpty { Button("Fertig") { dismiss() }.buttonStyle(.main) }
                 }
                 .padding(Theme.Space.l)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = $0 }
             }
+            .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { headHeight = $0 }
+            .scrollBounceBehavior(.basedOnSize)
             .unterLeisteAusblenden().umbruchwache().pageBackground(Theme.load, trailing: Theme.sleep)
             .navigationTitle(records.count == 1 ? "Vorschlag" : "Vorschläge").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
+        .presentationDetents(detents)
         // Kommt etwas dazu, während das Blatt offen ist, steht es darunter.
         .onChange(of: waiting) { _, new in shown += new.filter { !shown.contains($0) } }
     }
@@ -148,6 +156,10 @@ struct GeaendertVon: View {
     @State private var isBusy = false
     @State private var asksToReset = false
     @State private var problem: String?
+    /// Kurz nach „Rückgängig“ steht hier „Zurückgenommen“. Sonst verschwände die Zeile ohne ein Wort.
+    @State private var isUndone = false
+    /// Die Seite „Änderungen“ dazu. Solange sie offen ist, bleibt diese Ansicht da, auch wenn dort jemand die Änderung zurücknimmt.
+    @State private var opened: UUID?
 
     /// Nur die jüngste Änderung am Plan. Hat danach der Assistent etwas geändert, stünde hier sonst der Falsche.
     private var record: ChangeRecord? {
@@ -159,30 +171,38 @@ struct GeaendertVon: View {
 
     var body: some View {
         // Kein leerer Platz ohne Änderung. Mit offener Meldung bleibt sie stehen, daran hängt die Meldung.
-        if record != nil || problem != nil { content }
+        if record != nil || problem != nil || isUndone || opened != nil { content }
     }
 
     private var content: some View {
         VStack(spacing: 0) {
-            if let record {
+            if isUndone {
+                Label { Text.ganz("Zurückgenommen").foregroundStyle(Theme.text) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }
+                    .font(.footnote.weight(.medium)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.horizontal, Theme.Space.xs)
+                    .task { try? await Task.sleep(for: .seconds(4)); isUndone = false }
+            } else if let record {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Theme.Space.m) { origin(record).fixedSize(); Spacer(minLength: 0); undoButton(record).fixedSize() }
                     VStack(alignment: .leading, spacing: 0) { origin(record); undoButton(record) }.frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.horizontal, Theme.Space.xs)
-                .alert("Du hast das danach selbst geändert. Trotzdem zurücksetzen?", isPresented: $asksToReset) {
+                .alert("Das hat sich danach geändert. Trotzdem zurücksetzen?", isPresented: $asksToReset) {
                     Button("Zurücksetzen", role: .destructive) { undo(record, force: true) }
                     Button("Abbrechen", role: .cancel) { asksToReset = false }
-                } message: { Text.ganz("Deine eigene Änderung geht dabei verloren.") }
+                } message: { Text.ganz("Alles, was danach geändert wurde, geht dabei verloren.") }
             }
         }
+        .navigationDestination(item: $opened) { AenderungenView(unfolded: $0) }
         .alert("Das ging nicht", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK", role: .cancel) { problem = nil }
         } message: { Text.ganz(problem ?? "") }
     }
 
     private func origin(_ record: ChangeRecord) -> some View {
-        Text.ganz("\(isNew(record) ? "Angelegt" : "Geändert") von \(record.authorName), \(SyncText.moment(record.date, today: model.day))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft).multilineTextAlignment(.leading)
+        Button { opened = record.id } label: {
+            Text.ganz("\(isNew(record) ? "Angelegt" : "Geändert") von \(record.authorName), \(SyncText.moment(record.date, today: model.day))").font(.footnote.monospacedDigit()).underline().foregroundStyle(Theme.textSoft).multilineTextAlignment(.leading)
+        }
+        .buttonStyle(TextButtonStyle(alignment: .leading)).accessibilityHint("Zeigt, was genau geändert wurde")
     }
 
     private func isNew(_ record: ChangeRecord) -> Bool { record.edits.contains { if case .plan(nil, let plan?) = $0 { plan.id == planID } else { false } } }
@@ -197,7 +217,7 @@ struct GeaendertVon: View {
         Task {
             defer { isBusy = false }
             switch await model.actions.undo(record.id, force: force) {
-            case .done: AccessibilityNotification.Announcement("Zurückgenommen").post()
+            case .done: isUndone = true; AccessibilityNotification.Announcement("Zurückgenommen").post()
             case .waiting: break
             case .changedSince: asksToReset = true
             case .failed(let text, _): problem = text
@@ -215,7 +235,7 @@ struct AendernSchalter: View {
         ForEach(areas, id: \.self) { area in
             Toggle(isOn: Binding(get: { writing.contains(area) }, set: { set(area, $0) })) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text.ganz("\(area.title) ändern").foregroundStyle(Theme.text)
+                    Text.ganz(area.title).foregroundStyle(Theme.text).accessibilityLabel("\(area.title) ändern")
                     Text.ganz(Self.explanation(area)).font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -230,5 +250,4 @@ struct AendernSchalter: View {
         default: "Fragen im Journal beantworten"
         }
     }
-    static let note = "Getränke, Journal und Trainings trägt sie direkt ein. Bei Plänen und Mahlzeiten fragt Lichtstand dich zuerst. Alles steht unter „Änderungen“, dort nimmst du es zurück. Ob du etwas übernommen, verworfen oder zurückgenommen hast, erfährt sie."
 }

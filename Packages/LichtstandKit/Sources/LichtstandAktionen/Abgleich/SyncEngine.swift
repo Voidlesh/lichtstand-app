@@ -352,7 +352,10 @@ public final class SyncEngine {
             guard found.isPassing else { return "Nicht geändert. \(found.copyText())" }
             await loadConnections()
             if connectionProblem == nil, let now = state.connections?.first(where: { $0.id == connection.id }), Set(now.areas) == Set(areas), Set(now.mayChange) == Set(writing).intersection(areas) { return nil }
-            return "Noch nicht bestätigt. \(found.copyText())"
+            let isTurningOn = !Set(areas).isSubset(of: connection.areas) || !Set(writing).isSubset(of: connection.mayChange)
+            // Die anderen Texte sagen schon, was hilft.
+            let step = [.timeout, .interrupted].contains(found.code) ? isTurningOn ? " Schalte es noch einmal ein." : " Versuche es noch einmal." : ""
+            return "Noch nicht bestätigt. \(found.copyText())\(step)"
         }
     }
 

@@ -68,7 +68,7 @@ public final class ChangeInbox {
                 guard !engine.isBlocked else { return "Gerade zeigt Lichtstand andere Daten." }
                 return nil
             } catch let found as ServerProblem {
-                return "Noch nicht übernommen. Vorher fragt Lichtstand den Server, ob der Vorschlag noch gilt. \(found.copyText())"
+                return "Noch nicht übernommen. \(found.copyText()) Vorher fragt Lichtstand den Server, ob der Vorschlag noch gilt."
             } catch { return "Noch nicht übernommen. Versuche es noch einmal." }
         }
         last = Task { _ = await task.value }

@@ -260,8 +260,8 @@ public enum ActionEngine {
         let review = PlanEditor.review(arguments["edits"]?.items ?? [], of: try trainingPlan(arguments, context), skipping: skipping, in: context)
         if let issue = review.changes.first(where: { !skipping.contains($0.id) && $0.issue != nil })?.issue { throw issue }
         guard review.after != review.before else { throw ActionFailure.invalid(.both("Am Plan ändert sich dadurch nichts.")) }
-        let count = review.changes.filter { !skipping.contains($0.id) }.count
-        let changes = count == 1 ? "1 Änderung" : "\(count) Änderungen", name = review.after.name
+        let taken = review.changes.filter { !skipping.contains($0.id) }
+        let changes = taken.counted, name = review.after.name
         return result("Plan „\(name)“ geändert, \(changes)", [.plan(before: review.before, after: review.after)], proposal: "Plan „\(name)“ ändern, \(changes)", confirm: true,
                       ["changes": .array(review.changes.filter { !skipping.contains($0.id) }.map { .string(Format.sentence($0.text, max: ActionResults.longestSummary) ?? "Änderung") })], in: context)
     }

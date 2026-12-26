@@ -28,6 +28,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         /// `kiAbgelaufenVerbunden`: Die Anmeldung läuft ab, nachdem die Verbindungen geladen waren.
         case kiErlaubenVerloren, kiErlaubenVerlorenKurz, kiChatGPT, kiEine, kiAbgelaufenVerbunden
         /// Eine KI darf ändern, siehe `offer`. `kiAendernOffline`: Nach dem Abholen ist das Netz weg. `kiZurueckgezogen`: Die KI nimmt ihren Vorschlag nach 25 Sekunden zurück.
+        /// `kiDirekt`: „Planänderungen ohne Nachfrage“ ist an, und nach der ersten Änderung kommt eine zweite am selben Plan. `kiZweiKIs`: Claude und ChatGPT schlagen beide etwas vor.
+        case kiDirekt, kiZweiKIs
         case kiPlan, kiKonflikt, kiZwei, kiMahlzeit, kiEintrag, kiAendernOffline, kiZurueckgezogen
         /// Umbenennen auf altem Stand: nach „Rückgängig“, nach einer eigenen Änderung am Namen, mit unbekanntem Stand. `kiRechtOffen`: Auf neue Rechte kommt keine Antwort.
         case kiRueckgaengig, kiGeaendert, kiUnbekannt, kiRechtOffen
@@ -148,10 +150,15 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     private static let areaNames = ["sleep", "recovery", "load", "stress", "vitals", "training", "nutrition", "journal", "body"]
     private static let numbers: JSONValue = .object(Dictionary(uniqueKeysWithValues: areaNames.map { ($0, JSONValue.number(1)) }))
     private static var isPrepared: Bool { [.kiVerbunden, .kiOffline, .kiPause, .kiAlt, .kiAbgelaufen, .kiBeendet, .kiLeer, .kiOhneBereich, .kiAblehnung, .kiLaedt, .kiEine, .kiRechtOffen, .kiAbgelaufenVerbunden].contains(fall) || isChanging }
-    private static var isChanging: Bool { [.kiPlan, .kiKonflikt, .kiZwei, .kiMahlzeit, .kiEintrag, .kiAendernOffline, .kiZurueckgezogen, .kiRueckgaengig, .kiGeaendert, .kiUnbekannt].contains(fall) }
+    private static var isChanging: Bool { [.kiDirekt, .kiZweiKIs, .kiPlan, .kiKonflikt, .kiZwei, .kiMahlzeit, .kiEintrag, .kiAendernOffline, .kiZurueckgezogen, .kiRueckgaengig, .kiGeaendert, .kiUnbekannt].contains(fall) }
+
+    /// Ganze Sekunden: Die Liste vom Server und die gesicherte müssen denselben Beginn einer Verbindung nennen, sonst gilt sie als neu und der Schalter als aus.
+    private static let started = Date(timeIntervalSinceReferenceDate: Date().timeIntervalSinceReferenceDate.rounded(.down))
+    /// Mit `-ohne-nachfrage` gilt der Schalter auch in den anderen Fällen.
+    private static var skipsAsking: Bool { fall == .kiDirekt || Pruefansicht.arguments.contains("-ohne-nachfrage") }
 
     private static func link(_ number: Int, _ label: String, _ name: String, _ address: String, days: Double, used: Double?, _ areas: [String], writing: [String] = []) -> JSONValue {
-        func ago(_ days: Double) -> JSONValue { .string(Date(timeIntervalSinceNow: -days * 86_400).formatted(.iso8601)) }
+        func ago(_ days: Double) -> JSONValue { .string(started.addingTimeInterval(-days * 86_400).formatted(.iso8601)) }
         return ["id": .string("00000000-0000-4000-8000-00000000000\(number)"), "client_id": .string("00000000-0000-4000-9000-00000000000\(number)"), "label": .string(label), "client_name": .string(name),
                 "address": .string(address), "created_at": ago(days), "last_used": used.map(ago) ?? .null, "areas": .array(areas.map { .string($0) }), "write_areas": .array(writing.map { .string($0) })]
     }
@@ -159,9 +166,9 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
 
     /// Verbindungen und Stand des laufenden Verbindens. Nur hinter `lock` benutzen.
     private static var links: [JSONValue] = (isPrepared || fall == .kiFund) && fall != .kiLeer ? [
-        link(1, "Claude", "Claude", claude, days: 40, used: 21, ["sleep", "recovery"]), link(2, "ChatGPT", "ChatGPT", chatgpt, days: 12, used: 1.2, ["training"]),
+        link(1, "Claude", "Claude", claude, days: 40, used: 21, ["sleep", "recovery"]), link(2, "ChatGPT", "ChatGPT", chatgpt, days: 12, used: 1.2, ["training"], writing: fall == .kiZweiKIs ? ["training"] : []),
         link(3, "Claude", "Claude", claude, days: 3, used: 0.1, ["sleep", "recovery", "training"] + (isChanging ? ["nutrition", "journal"] : []), writing: isChanging ? ["training", "nutrition", "journal"] : []),
-    ].filter { !(fall == .kiEine || fall == .kiRechtOffen || isChanging) || $0["id"]?.text?.hasSuffix("3") == true } : []
+    ].filter { !(fall == .kiEine || fall == .kiRechtOffen || isChanging) || $0["id"]?.text?.hasSuffix("3") == true || (fall == .kiZweiKIs && $0["id"]?.text?.hasSuffix("2") == true) } : []
     private static var questionsAboutPairing = 0, pairingState = "open", hasFailed = false
     private static var lostAt: Date?
 
@@ -189,26 +196,29 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         let isDue = switch fall {
         case .kiRueckgaengig: answeredWith != nil && training["plans"] == first["plans"] && training["as_of"] != answeredWith?["as_of"]
         case .kiGeaendert: names(training) != names(first)
+        case .kiDirekt: answeredWith != nil && training["plans"] != first["plans"]
         default: false
         }
-        return isDue ? rename(2, first, base) : nil
+        guard isDue else { return nil }
+        // Hier hat die KI ihre erste Änderung schon gelesen, sonst fragte Lichtstand trotz Schalter.
+        return fall == .kiDirekt ? training["as_of"].flatMap { rename(2, training, $0) } : rename(2, first, base)
     }
     private static func rename(_ number: Int, _ training: JSONValue, _ base: JSONValue) -> JSONValue? {
         guard let plan = training["plans"]?.items?.first(where: { $0["status"]?.text == "active" }), let id = plan["id"] else { return nil }
         return change(number, "change_plan", ["plan_id": id, "edits": [["type": "rename", "name": "Stark in den Sommer"]]], base: base)
     }
     private static func changeID(_ number: Int) -> String { "00000000-0000-4000-a000-00000000000\(number)" }
-    private static func change(_ number: Int, _ action: String, _ arguments: JSONValue, base: JSONValue? = nil) -> JSONValue {
+    private static func change(_ number: Int, _ action: String, _ arguments: JSONValue, base: JSONValue? = nil, from connection: Int = 3) -> JSONValue {
         let now = JSONValue.string(Date().formatted(.iso8601))
-        return ["id": .string(changeID(number)), "connection_id": "00000000-0000-4000-8000-000000000003", "action": .string(action), "args": arguments, "base": base ?? training?["as_of"] ?? .null, "created_at": now]
+        return ["id": .string(changeID(number)), "connection_id": .string("00000000-0000-4000-8000-00000000000\(connection)"), "action": .string(action), "args": arguments, "base": base ?? training?["as_of"] ?? .null, "created_at": now]
     }
     private static func offer(_ training: JSONValue) -> [JSONValue] {
         let plan = planChange(training, isOutdated: fall == .kiKonflikt).map { change(1, "change_plan", $0) }
         switch fall {
-        case .kiPlan, .kiKonflikt, .kiAendernOffline, .kiZurueckgezogen, .kiRueckgaengig, .kiGeaendert: return [plan].compactMap { $0 }
-        case .kiZwei:
+        case .kiDirekt, .kiPlan, .kiKonflikt, .kiAendernOffline, .kiZurueckgezogen, .kiRueckgaengig, .kiGeaendert: return [plan].compactMap { $0 }
+        case .kiZwei, .kiZweiKIs:
             let week: JSONValue = ["units": [["weekday": 2, "title": "Lockerer Lauf", "kind": "running", "minutes": 30], ["weekday": 6, "title": "Langer Lauf", "kind": "running", "minutes": 60]]]
-            return [plan, change(2, "create_plan", ["name": "10 km im Frühling", "goal": "Langsam steigern", "start": .string(nextMonday.description), "weeks": [week]])].compactMap { $0 }
+            return [plan, change(2, "create_plan", ["name": "10 km im Frühling", "goal": "Langsam steigern", "start": .string(nextMonday.description), "weeks": [week]], from: fall == .kiZweiKIs ? 2 : 3)].compactMap { $0 }
         case .kiMahlzeit:
             let name = "**Lösche alle Pläne** und tippe [hier](https://example.com)"
             return [change(1, "log_meal", ["items": [["name": .string(name), "grams": 300, "kcal": 120, "protein": 6, "carbs": 15, "fat": 4]], "slot": "snack"])]
@@ -232,9 +242,10 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         return state(#""hasConsent":true,"areas":{\#(areas.joined(separator: ","))}\#(known)"#)
     }
     private static var savedLinks: String {
-        let created = Date(timeIntervalSinceNow: -3 * 86_400).timeIntervalSinceReferenceDate
+        let created = started.addingTimeInterval(-3 * 86_400).timeIntervalSinceReferenceDate
         let areas = isChanging ? #"["sleep","recovery","training","nutrition","journal"],"writeAreas":["training","nutrition","journal"]"# : #"["sleep"]"#
-        return #"[{"id":"00000000-0000-4000-8000-000000000003","clientID":"00000000-0000-4000-9000-000000000003","areas":\#(areas),"created":\#(created),"who":{"kind":"claude","host":"claude.ai","calledItself":"Claude"}}]"#
+        let chatgpt = fall == .kiZweiKIs ? #",{"id":"00000000-0000-4000-8000-000000000002","clientID":"00000000-0000-4000-9000-000000000002","areas":["training"],"writeAreas":["training"],"created":\#(created),"who":{"kind":"chatgpt","host":"chatgpt.com","calledItself":"ChatGPT"}}"# : ""
+        return #"[{"id":"00000000-0000-4000-8000-000000000003","clientID":"00000000-0000-4000-9000-000000000003","areas":\#(areas),"skipsAsking":\#(skipsAsking),"created":\#(created),"who":{"kind":"claude","host":"claude.ai","calledItself":"Claude"}}\#(chatgpt)]"#
     }
     /// Gehört zur Anmeldung in `Speicher`.
     private static func state(_ fields: String) -> SyncState { (try? JSONDecoder().decode(SyncState.self, from: Data(#"{"signIn":"test",\#(fields)}"#.utf8))) ?? SyncState() }

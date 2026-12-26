@@ -1001,7 +1001,7 @@ final class TestClock: @unchecked Sendable { var now = at(lastDay, 19) }
     @Test func alterDerKopie() {
         let now = at(lastDay, 19)
         func text(_ hours: Double) -> SyncText.Freshness { SyncText.freshness(now.addingTimeInterval(-hours * 3600), now: now, today: lastDay, calendar: berlin) }
-        #expect(text(0).text == "heute, 19:00" && SyncText.moment(now, today: lastDay.adding(1), calendar: berlin) == "gestern, 19:00" && text(20).text == "gestern, 23:00" && !text(23.9).isOld)
+        #expect(text(0).text == "heute, 19:00\u{A0}Uhr" && SyncText.moment(now, today: lastDay.adding(1), calendar: berlin) == "gestern, 19:00\u{A0}Uhr" && text(20).text == "gestern, 23:00\u{A0}Uhr" && !text(23.9).isOld)
         #expect(text(24).text == "vor 1\u{A0}Tag" && text(50) == .init(text: "vor 2\u{A0}Tagen", hint: "Öffne Lichtstand öfter, damit deine KI neue Werte bekommt.", isOld: true))
         #expect(SyncText.freshness(nil, now: now, today: lastDay).text == "Noch nichts übertragen")
         let texts = ShareArea.allCases.flatMap { [$0.title, $0.content, $0.caution ?? "", $0.question] } + [SyncText.schedule, SyncText.neverShared, SyncText.expiry, SyncText.expiryOtherwise, PairingFlow.Ending.withdrawn.text] + ServerProblem.Code.allCases.map { ServerProblem($0).copyText() }
@@ -1014,9 +1014,9 @@ final class TestClock: @unchecked Sendable { var now = at(lastDay, 19) }
         let phone = Phone()
         await phone.share([.sleep, .load])
         func shown() -> SyncText.Freshness? { SyncText.freshness(of: phone.engine.state, now: phone.clock.now, today: lastDay, calendar: berlin) }
-        #expect(shown()?.text == "heute, 19:00")
+        #expect(shown()?.text == "heute, 19:00\u{A0}Uhr")
         phone.engine.stopSharing(.sleep); await phone.engine.run()
-        #expect(shown()?.text == "heute, 19:00")
+        #expect(shown()?.text == "heute, 19:00\u{A0}Uhr")
         phone.engine.stopSharing(.load); await phone.engine.run()
         #expect(phone.engine.state.shared.isEmpty && shown() == nil, "\(shown()?.text ?? "")")
     }

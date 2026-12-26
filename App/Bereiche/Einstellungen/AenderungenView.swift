@@ -29,32 +29,37 @@ struct AenderungenView: View {
     }
 
     @Environment(AppModel.self) private var model
+    /// Diese Änderung ist gleich zu sehen und aufgeklappt.
+    var unfolded: UUID?
     @State private var choice = Filter.all
 
-    /// Nur, was gerade etwas zeigt. „Assistent“ trennt erst, sobald es auch eine eigene KI gibt.
+    /// Nur, was gerade etwas anderes zeigt als „Alle“. „Assistent“ und „Eigene KI“ trennen erst, sobald es beide gibt.
     private func available(_ records: [ChangeRecord]) -> [Filter] {
         func has(_ filter: Filter) -> Bool { records.contains(where: filter.includes) }
         var shown = [Filter.all]
         if has(.waiting) { shown.append(.waiting) }
-        if has(.ownAI) { shown += has(.assistant) ? [.assistant, .ownAI] : [.ownAI] }
+        if has(.ownAI), has(.assistant) { shown += [.assistant, .ownAI] }
         return shown
     }
 
     var body: some View {
         let records = model.data.changes, filters = available(records), filter = filters.contains(choice) ? choice : .all
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                PageTitle("Änderungen", subtitle: records.isEmpty ? nil : "Rückgängig geht \(ChangeRecord.undoDays)\u{A0}Tage lang").padding(.bottom, Theme.Space.s)
-                if records.isEmpty {
-                    EmptyNote(symbol: "arrow.uturn.backward", title: "Noch nichts geändert", text: "Hier steht alles, was der Assistent oder deine eigene KI ändert.")
-                } else {
-                    if filters.count > 1 { PillPicker(filters, selection: Binding(get: { filter }, set: { choice = $0 })) { $0.name } }
-                    list(records.filter(filter.includes).sorted { $0.date > $1.date })
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    PageTitle("Änderungen", subtitle: records.isEmpty ? nil : "Rückgängig geht \(ChangeRecord.undoDays)\u{A0}Tage lang").padding(.bottom, Theme.Space.s)
+                    if records.isEmpty {
+                        EmptyNote(symbol: "arrow.uturn.backward", title: "Noch nichts geändert", text: "Hier steht alles, was der Assistent oder deine eigene KI ändert.")
+                    } else {
+                        if filters.count > 1 { PillPicker(filters, selection: Binding(get: { filter }, set: { choice = $0 })) { $0.name } }
+                        list(records.filter(filter.includes).sorted { $0.date > $1.date })
+                    }
                 }
+                .padding(Theme.Space.l)
             }
-            .padding(Theme.Space.l)
+            .unterLeisteAusblenden().pageBackground(Theme.load, trailing: Theme.sleep)
+            .task { if let unfolded { reader.scrollTo(unfolded, anchor: .center) } }
         }
-        .unterLeisteAusblenden().pageBackground(Theme.load, trailing: Theme.sleep)
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -69,7 +74,7 @@ struct AenderungenView: View {
             let rows = days[day] ?? []
             VStack(spacing: 0) {
                 ForEach(rows) { record in
-                    Aktionszeile(record: record).padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.m)
+                    Aktionszeile(record: record, unfolds: record.id == unfolded).padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.m).id(record.id)
                     if record.id != rows.last?.id { Divider().overlay(Theme.line).padding(.leading, 68) }
                 }
             }

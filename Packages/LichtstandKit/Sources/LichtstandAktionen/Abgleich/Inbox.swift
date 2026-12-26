@@ -32,6 +32,47 @@ public extension ShareArea {
     static let changeable: [ShareArea] = allCases.filter { area in ActionCatalog.all.contains { $0.kind == .write && $0.channels.contains(.mcp) && $0.access == .area(area) } }
 }
 
+/// Der Satz unter „Darf ändern“. Er nennt nur die Bereiche, die dort stehen, und passt zum Schalter „Planänderungen ohne Nachfrage“.
+public enum ChangeRights {
+    /// `skipsAsking`: Der Schalter ist zu sehen und eingeschaltet.
+    public static func note(_ areas: [ShareArea], skipsAsking: Bool) -> String {
+        let training = areas.contains(.training), nutrition = areas.contains(.nutrition), skips = skipsAsking && training
+        let entered = (nutrition ? ["Getränke"] : []) + (areas.contains(.journal) ? ["Journal"] : []) + (training ? ["Trainings"] + (skips ? [] : ["neue Routinen"]) : [])
+        let asked = (training && !skips ? ["Plänen", "geänderten Routinen"] : []) + (nutrition ? ["Mahlzeiten"] : [])
+        var sentences: [String] = []
+        if !entered.isEmpty { sentences.append("\(list(entered)) trägt sie direkt ein.") }
+        if skips { sentences.append("Pläne und Routinen ändert sie ohne Nachfrage.") }
+        if !asked.isEmpty { sentences.append("Bei \(list(asked)) fragt Lichtstand dich zuerst.") }
+        return (sentences + ["Alles steht unter „Änderungen“, dort nimmst du es zurück. Ob du etwas übernommen, verworfen oder zurückgenommen hast, erfährt sie."]).joined(separator: " ")
+    }
+    private static func list(_ words: [String]) -> String { words.count < 2 ? words.joined() : words.dropLast().joined(separator: ", ") + " und " + words[words.count - 1] }
+}
+
+public extension ChangeRecord {
+    /// Warum ein Vorschlag nicht mehr gilt, soweit die App es weiß. Steht in `Outside.reason`, der Server erfährt es nicht.
+    enum Withdrawal: String { case withdrawn, replaced }
+
+    /// Für eine Zeile im Zustand `withdrawn`.
+    var withdrawnText: String {
+        let why = switch outside?.reason.flatMap(Withdrawal.init(rawValue:)) {
+        case .withdrawn: " \(source.shortName.prefix(1).uppercased() + source.shortName.dropFirst()) hat den Vorschlag zurückgezogen."
+        case .replaced: " Ein neuerer Vorschlag ersetzt ihn."
+        case nil: ""
+        }
+        return "Gilt nicht mehr.\(why) An deinen Daten wurde nichts geändert."
+    }
+}
+
+public extension ChangeRecord.Source {
+    /// Mitten im Satz: „Claude“ oder „die KI“, denn „Programm auf einem Computer“ ist dafür zu lang.
+    var shortName: String {
+        switch self {
+        case .assistant, .rules: "der Assistent"
+        case .connection(_, let name): name.hasPrefix("Programm") || name == AIService.unknownName ? "die KI" : name
+        }
+    }
+}
+
 /// Was der Server über eine Änderung erfährt: ein Zustand und höchstens ein fester Grund, nie ein Inhalt.
 public struct ChangeReport: Sendable, Equatable {
     public enum State: String, Sendable, CaseIterable { case applied, needsConfirmation = "needs_confirmation", rejected, undone }
@@ -152,11 +193,12 @@ public enum Inbox {
         case unknown
 
         var isConflict: Bool { self != .unknown }
-        var text: String {
+        /// `name`: „Claude“ oder „die KI“.
+        func text(_ name: String) -> String {
             switch self {
-            case .undone: "Du hast hier etwas zurückgenommen. Ob diese KI das schon weiß, ist nicht sicher."
-            case .changed: "Das hat sich geändert, seit diese KI deine Werte gelesen hat."
-            case .unknown: "Es ist nicht sicher, ob diese KI den jetzigen Stand kennt."
+            case .undone: "Du hast hier etwas zurückgenommen. Vielleicht weiß \(name) das noch nicht."
+            case .changed: "Seit \(name) deine Werte gelesen hat, hat sich hier etwas geändert. Prüfe, ob der Vorschlag noch passt."
+            case .unknown: "\(name.prefix(1).uppercased() + name.dropFirst()) kennt vielleicht nicht deinen neuesten Stand. Prüfe, ob der Vorschlag noch passt."
             }
         }
     }

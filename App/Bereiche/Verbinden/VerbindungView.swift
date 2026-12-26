@@ -95,7 +95,7 @@ struct VerbindungView: View {
             }
             if connection.isWaitingForServer, !isSaving { Hinweiszeile(text: "Ausgeschaltet. Der Server weiß es noch nicht, aber Lichtstand führt nichts mehr aus.") }
             if isSavingRight { Wartezeile(text: "Wird geändert") } else if let rightMessage { Hinweiszeile(text: rightMessage) }
-        } header: { Text.ganz("Darf ändern") } footer: { if !areas.isEmpty { Text.ganz("\(AendernSchalter.note) Schaltest du etwas aus, verschwinden offene Vorschläge dazu.") } }
+        } header: { Text.ganz("Darf ändern") } footer: { if !areas.isEmpty { Text.ganz("\(ChangeRights.note(areas, skipsAsking: connection.skipsAsking && writing.contains(.training))) Schaltest du etwas aus, verschwinden offene Vorschläge dazu.") } }
         .listRowBackground(Theme.card)
     }
 

@@ -77,6 +77,42 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         }
     }
 
+    /// Der Satz unter „Darf ändern“ sagt genau, was `decide` tut, für jede Auswahl und mit und ohne Nachfrage.
+    @Test(arguments: [[], [.training], [.nutrition], [.journal], [.training, .nutrition], [.training, .journal], [.nutrition, .journal], [.training, .nutrition, .journal]] as [[ShareArea]], [false, true])
+    func satzUnterDarfAendern(_ areas: [ShareArea], _ skips: Bool) throws {
+        let world = planWorld(), rights = ConnectionRights(areas: Set(areas), skipsAsking: skips)
+        let text = ChangeRights.note(areas, skipsAsking: skips), sentences = text.components(separatedBy: ". ")
+        let direct = sentences.first { $0.hasSuffix("trägt sie direkt ein") } ?? "", asked = sentences.first { $0.hasPrefix("Bei ") } ?? "", silent = sentences.first { $0.hasSuffix("ohne Nachfrage") } ?? ""
+        let new: JSONValue = ["name": "Neu", "blocks": [["exercise_id": "plank", "sets": 2, "seconds": 30, "rest_seconds": 30]]]
+        let run: JSONValue = ["kind": "running", "date": .string(lastDay.description), "time": "07:30", "minutes": 30]
+        let cases: [(word: String, area: ShareArea, change: IncomingChange)] = [
+            ("Getränke", .nutrition, incoming("log_drink", water)), ("Mahlzeiten", .nutrition, incoming("log_meal", dish)),
+            ("Journal", .journal, incoming("set_journal_entry", ["tag_id": "mood", "date": .string(lastDay.description), "value": 4])),
+            ("Trainings", .training, incoming("log_workout", run)), ("neue Routinen", .training, incoming("save_routine", new)), ("Pläne", .training, incoming("change_plan", planChange(world))),
+        ]
+        for item in cases {
+            let decision = decide(item.change, rights, world)
+            if !areas.contains(item.area) { #expect(decision == .reject(.notAllowed) && !text.contains(item.word), "\(item.word): \(text)") }
+            // Neue Routinen legt sie in beiden Fällen selbst an, ohne Nachfrage fasst der Satz sie mit den geänderten zusammen.
+            else if decision == .execute { #expect(!asked.contains(item.word) && (direct.contains(item.word) || (skips && item.area == .training && silent == "Pläne und Routinen ändert sie ohne Nachfrage")), "\(item.word): \(text)") }
+            else { #expect(decision == .ask(nil) && asked.contains(item.word) && !direct.contains(item.word) && silent.isEmpty == (!skips || !areas.contains(.training)), "\(item.word): \(text)") }
+        }
+        #expect(text.contains("Alles steht unter „Änderungen“") && !text.contains("  ") && text.hasSuffix("."))
+    }
+
+    /// Beim Verschwinden einer Karte steht da, warum, soweit die App es weiß.
+    @Test func warumEinVorschlagNichtMehrGilt() {
+        func text(_ reason: String?, _ name: String = "Claude") -> String {
+            var record = ChangeRecord(id: UUID(), date: at(lastDay, 12), source: .connection(id: claude, name: name), actionID: "log_meal", summary: "x", state: .withdrawn)
+            record.outside = .init(reason: reason)
+            return record.withdrawnText
+        }
+        #expect(text("withdrawn") == "Gilt nicht mehr. Claude hat den Vorschlag zurückgezogen. An deinen Daten wurde nichts geändert.")
+        #expect(text("withdrawn", "Programm auf einem Computer").contains(" Die KI hat den Vorschlag"))
+        #expect(text("replaced") == "Gilt nicht mehr. Ein neuerer Vorschlag ersetzt ihn. An deinen Daten wurde nichts geändert.")
+        #expect(text(nil) == "Gilt nicht mehr. An deinen Daten wurde nichts geändert." && text("etwas") == text(nil))
+    }
+
     @Test func ohneNachfrageGiltNurFuerPlaene() {
         #expect(Inbox.silent == ["create_plan", "change_plan", "save_routine", "set_plan_status"])
         #expect(decide(incoming("log_meal", dish), silent) == .ask(nil))
@@ -790,7 +826,7 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
             phone.app.world.own.plans[0].goal = "Mein Ziel"
             let change = give(phone, "change_plan", ["plan_id": .string(id), "edits": [edit]], read: old)
             await phone.inbox.run()
-            #expect(note(phone, change) == "Das hat sich geändert, seit diese KI deine Werte gelesen hat.", "\(edit)")
+            #expect(note(phone, change) == "Seit Claude deine Werte gelesen hat, hat sich hier etwas geändert. Prüfe, ob der Vorschlag noch passt.", "\(edit)")
         }
         // Die KI hat ihre eigene Änderung gelesen, danach nimmt der Nutzer sie zurück: Die Einheit selbst zeigt es.
         let phone = try await reading(), first = give(phone, "change_plan", planChange(phone.app.world), read: try read(phone, .training))
@@ -806,7 +842,7 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         setMood(journal, 2)
         let unknown = give(journal, "set_journal_entry", mood(5), read: "2026-06-17T09:00:00+02:00")
         await journal.inbox.run()
-        #expect(note(journal, unknown) == "Es ist nicht sicher, ob diese KI den jetzigen Stand kennt.")
+        #expect(note(journal, unknown) == "Claude kennt vielleicht nicht deinen neuesten Stand. Prüfe, ob der Vorschlag noch passt.")
     }
 
     /// Auch „Trotzdem zurücksetzen“ ist eine Entscheidung des Nutzers. Nimmt die KI selbst zurück, bleibt es ihr eigener Stand.

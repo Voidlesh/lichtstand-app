@@ -10,6 +10,9 @@ struct Aktionszeile: View {
     let record: ChangeRecord
     /// Im Gespräch steht unter einer neuen Routine, was darin ist.
     var showsContent = false
+    /// Auf der Seite „Änderungen“ stehen die einzelnen Zeilen erst nach einem Tipp da, sonst gleich. `true`: von Anfang an offen.
+    var unfolds: Bool?
+    @State private var isOpen: Bool?
     @State private var isBusy = false
     /// Das Zurücknehmen dauert so lange, dass der Knopf es sagen muss.
     @State private var isSlow = false
@@ -42,6 +45,7 @@ struct Aktionszeile: View {
                         }
                     }
                 }
+                details
                 if showsContent, record.state == .applied, record.actionID == "save_routine" { Vorschlagsinhalt(edits: record.edits).padding(.vertical, Theme.Space.xs) }
                 if showsContent, record.state == .applied, record.actionID == "save_check_in" { Vorschlagsinhalt(edits: record.edits).padding(.vertical, Theme.Space.xs) }
                 if showsContent, record.state == .applied, remembered.count > 1 {
@@ -61,10 +65,10 @@ struct Aktionszeile: View {
             }
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .alert("Du hast das danach selbst geändert. Trotzdem zurücksetzen?", isPresented: $asksToReset) {
+        .alert("Das hat sich danach geändert. Trotzdem zurücksetzen?", isPresented: $asksToReset) {
             Button("Zurücksetzen", role: .destructive) { undo(force: true) }
             Button("Abbrechen", role: .cancel) { asksToReset = false }
-        } message: { Text("Deine eigene Änderung geht dabei verloren.") }
+        } message: { Text("Alles, was danach geändert wurde, geht dabei verloren.") }
         .alert("Das ging nicht", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK", role: .cancel) { problem = nil }
         } message: { Text(problem ?? "") }
@@ -82,8 +86,30 @@ struct Aktionszeile: View {
         }
     }
 
+    /// Was genau geändert wurde. Ohne Nachfrage gab es davor keine Vorschau, und „Öffnen“ zeigt nur den Stand danach.
+    @ViewBuilder private var details: some View {
+        let lines = record.shownLines ?? [], isRoutine = record.actionID == "save_routine" && !showsContent
+        if record.state == .applied || (record.state == .undone && unfolds != nil), !lines.isEmpty || isRoutine {
+            let shows = isOpen ?? unfolds ?? true
+            if unfolds != nil {
+                Button { isOpen = !shows } label: {
+                    Label { Text("Einzelheiten").font(.footnote.weight(.semibold)).underline() } icon: { Image(systemName: shows ? "chevron.up" : "chevron.down").font(.caption2.weight(.semibold)) }
+                        .foregroundStyle(Theme.text)
+                }
+                .buttonStyle(TextButtonStyle(alignment: .leading)).accessibilityLabel("Einzelheiten: \(record.summary)").accessibilityValue(shows ? "Offen" : "Zu")
+            }
+            if shows {
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                    if isRoutine { Vorschlagsinhalt(edits: record.edits) }
+                    ForEach(lines.indices, id: \.self) { Text.ganz(lines[$0].planLine).accessibilityLabel(lines[$0]).font(.footnote).foregroundStyle(Theme.textSoft) }
+                }
+                .padding(.vertical, Theme.Space.xs)
+            }
+        }
+    }
+
     private var origin: some View {
-        Text("\(record.authorName) · \(Format.time(record.date))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint)
+        Text("\(record.authorName) · \(Format.time(record.date))\u{A0}Uhr").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint)
     }
 
     /// Führt zum Plan oder zur Routine, solange es sie gibt.
@@ -199,12 +225,17 @@ extension ChangeRecord {
         case .applied, .waiting: nil
         case .running: "Wird ausgeführt"
         case .declined: outside?.reason == "not_allowed" ? "Nicht ausgeführt. \(authorName) darf das nicht mehr." : isReplaced ? nil : "Verworfen"
-        case .withdrawn: "Gilt nicht mehr"
+        case .withdrawn: withdrawnText
         case .undone: "Zurückgenommen"
         case .failed: "Nicht ausgeführt"
         case .expired: "Nach \(Self.waitingDays) Tagen verfallen"
         }
     }
+}
+
+extension String {
+    /// Zeile einer Planänderung: Der Pfeil und die Nummer der Woche bleiben beim Wort davor.
+    var planLine: String { tidyUnits.replacingOccurrences(of: " →", with: "\u{A0}→").replacingOccurrences(of: "Woche ", with: "Woche\u{A0}") }
 }
 
 extension ChangeRecord.Source {

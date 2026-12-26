@@ -37,7 +37,7 @@ struct PlanVorschlag: View {
             }
             switch preview {
             case .success(let outcome):
-                if record.target != nil, outcome.needsConfirmation { hint(record.source.isOwnAI ? "Das hat sich danach geändert. Beim Übernehmen geht die jetzige Fassung verloren." : "Du hast das danach selbst geändert. Beim Übernehmen geht das verloren.") }
+                if record.target != nil, outcome.needsConfirmation { hint("Das hat sich danach geändert. Beim Übernehmen geht die jetzige Fassung verloren.") }
                 Vorschlagsinhalt(edits: outcome.edits)
             // Ist alles abgewählt, sagt das schon die Liste.
             case .failure(let failure): if left.count < review?.changes.count ?? memory?.rows.count ?? .max { hint(failure.userText) }
@@ -79,8 +79,7 @@ struct PlanVorschlag: View {
     /// „3 Einheiten übernehmen“, die Zahl folgt den Haken.
     private func acceptTitle(_ review: PlanReview?, _ left: Set<Int>) -> String {
         guard let taken = review?.changes.filter({ !left.contains($0.id) }), !taken.isEmpty else { return "Übernehmen" }
-        let isUnits = taken.allSatisfy(\.isUnit)
-        return "\(taken.count) " + (isUnits ? taken.count == 1 ? "Einheit" : "Einheiten" : taken.count == 1 ? "Änderung" : "Änderungen") + " übernehmen"
+        return "\(taken.counted) übernehmen"
     }
 
     private func second(_ title: String, action: @escaping () -> Void) -> some View {
@@ -88,7 +87,7 @@ struct PlanVorschlag: View {
             .buttonStyle(TextButtonStyle()).padding(.vertical, -Theme.Space.xs)
     }
 
-    /// Was der Nutzer inzwischen selbst geändert hat, ist nie angehakt.
+    /// Was sich inzwischen geändert hat, ist nie angehakt.
     private func ignored(_ review: PlanReview?) -> Set<Int> {
         skipped.union(review?.changes.filter { $0.issue?.isUserConflict == true }.map(\.id) ?? [])
     }
@@ -99,8 +98,8 @@ struct PlanVorschlag: View {
             HStack(alignment: .top, spacing: Theme.Space.m) {
                 choice(isOn: isOn, isBlocked: isBlocked)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(change.shown.tidyUnits.replacingOccurrences(of: " →", with: "\u{00A0}→").replacingOccurrences(of: "Woche ", with: "Woche\u{00A0}")).accessibilityLabel(change.shown).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                    if isBlocked { Text(record.source.isOwnAI ? "Inzwischen geändert. Die jetzige Fassung bleibt." : "Inzwischen von dir geändert. Deine Fassung bleibt.").font(.footnote.weight(.medium)).foregroundStyle(Theme.attention) }
+                    Text.ganz(change.shown.planLine).accessibilityLabel(change.shown).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    if isBlocked { Text.ganz("Inzwischen geändert. Die jetzige Fassung bleibt.").font(.footnote.weight(.medium)).foregroundStyle(Theme.attention) }
                     else if isOn, let issue = change.issue { Text(issue.userText).font(.footnote).foregroundStyle(Theme.attention) }
                 }
                 .multilineTextAlignment(.leading).padding(.top, 2)
@@ -140,7 +139,7 @@ struct PlanVorschlag: View {
     }
 
     private func hint(_ text: String) -> some View {
-        Label { Text(text).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }.font(.subheadline)
+        Label { Text.ganz(text).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }.font(.subheadline)
     }
 
     private func accept(_ left: Set<Int>, asDraft: Bool = false) {

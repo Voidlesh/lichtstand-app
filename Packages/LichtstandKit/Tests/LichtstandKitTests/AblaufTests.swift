@@ -50,11 +50,36 @@ import Testing
         #expect(rows[1].text.contains("\(unit.targetMinutes) → 95 Min.") && rows[1].text.contains(" → Yoga"), "\(rows[1].text)")
         // Auf der Karte steht das Datum dabei, in der Antwort an das Modell nicht.
         let monday = plan.start.adding(week * 7), dated = "Woche \(week + 1) (ab \(monday.day).\(monday.month).)"
-        #expect(rows[0].shown == "\(unit.title), \(dated): \(Format.weekday(unit.weekday)) → \(Format.weekday(to))" && rows[1].shown.contains(dated) && rows[2].shown == rows[2].text)
+        #expect(rows[0].shown == "\(unit.title), \(dated): \(Format.weekday(unit.weekday)) → \(Format.weekday(to))" && rows[1].shown.contains(dated) && rows[2].text == "Name: „Anders“" && rows[2].shown == "Name: „\(plan.name)“ → „Anders“")
         #expect(record.reply?.string.contains("(ab ") == false)
         #expect(rows.map(\.isUnit) == [true, true, false])
         let stale = PlanEditor.review(edits.items ?? [], of: plan, in: world.edit())
         #expect(stale.changes[3].text == "\(unit.title): 30 Min." && stale.changes[3].issue?.isConflict == true)
+        // Eine gesperrte Zeile sagt, welche Einheit gemeint ist und was gilt. Gleiche Namen stehen in mehreren Wochen.
+        let locked = PlanEditor.review(Array((edits.items ?? []).suffix(1)), of: plan, in: world.edit())
+        #expect(locked.changes[0].shown == "\(unit.title), \(dated), \(Format.weekday(unit.weekday)): jetzt \(unit.targetMinutes) Min., Vorschlag 30 Min.", "\(locked.changes[0].shown)")
+        #expect(!locked.changes[0].text.contains("jetzt") && rows.counted == "3 Änderungen" && Array(rows.prefix(2)).counted == "2 Einheiten" && Array(rows.prefix(1)).counted == "1 Einheit")
+    }
+
+    /// Nach dem Übernehmen steht im Verlauf, was sich geändert hat, ohne Abgewähltes. Hinaus geht davon nichts, und ältere Einträge ohne diese Zeilen bleiben lesbar.
+    @Test func verlaufNenntJedeAenderung() async throws {
+        let world = planWorld(), app = FakeApp(world), plan = world.own.plans[0], week = try #require(plan.weekIndex(for: lastDay)) + 1
+        let unit = try #require(plan.weeks[week].first), number: JSONValue = .number(Double(week + 1))
+        let edits: JSONValue = [["type": "update", "unit_id": .string(unit.id.uuidString), "revision": .string(unit.revision(week: week + 1)), "minutes": 95],
+                                ["type": "add", "week": number, "weekday": 3, "title": "Weg damit", "kind": "walking", "minutes": 20]]
+        guard case .waiting(let asked) = await app.actions.run("change_plan", ["plan_id": .string(plan.id.uuidString), "edits": edits], from: .assistant) else { Issue.record("wartet nicht"); return }
+        let rows = try #require(app.actions.review(asked)).changes
+        #expect(asked.shownLines == nil)
+        guard case .done(let done) = await app.actions.accept(asked.id, skipping: [1]) else { Issue.record("Zustimmen scheitert"); return }
+        #expect(done.shownLines == [rows[0].shown] && rows[0].shown.contains("\(unit.targetMinutes) → 95 Min.") && done.summary.contains("1 Einheit"), "\(done.shownLines ?? [])")
+        #expect(done.reply?.string.contains("(ab ") == false)
+        let saved = try JSONEncoder().encode(done)
+        #expect(try JSONDecoder().decode(ChangeRecord.self, from: saved).shownLines == done.shownLines)
+        var fields = try #require(try JSONDecoder().decode(JSONValue.self, from: saved).fields)
+        fields["shownLines"] = nil
+        #expect(try JSONDecoder().decode(ChangeRecord.self, from: JSONEncoder().encode(JSONValue.object(fields))).shownLines == nil)
+        guard case .done(let drink) = await app.actions.run("log_drink", ["kind": "water", "amount": 300], from: .assistant) else { Issue.record("Getränk fehlt"); return }
+        #expect(drink.shownLines == nil)
     }
 
     // MARK: Rückgängig

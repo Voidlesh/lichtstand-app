@@ -191,7 +191,7 @@ final class AktionenTests: XCTestCase {
         let user = Bediener("aenderungenVoll")
         user.expect("Haferbrei", timeout: 25)
         user.tap("Wartet"); user.settle()
-        XCTAssertTrue(user.scroll(to: user.element("Inzwischen von dir geändert")), "Die strittige Zeile ist nicht gekennzeichnet")
+        XCTAssertTrue(user.scroll(to: user.element("Inzwischen geändert. Die jetzige Fassung bleibt.")), "Die strittige Zeile ist nicht gekennzeichnet")
         user.photograph("aktionen-vorschlag", in: self)
         XCTAssertEqual(user.app.buttons.matching(NSPredicate(format: "label ENDSWITH[c] %@", "übernehmen")).count, 1, "Die Mahlzeit darf sich nicht ungeprüft übernehmen lassen")
         user.tap("Übernehmen"); user.settle()
@@ -199,7 +199,7 @@ final class AktionenTests: XCTestCase {
         user.photograph("aktionen-mahlzeit-pruefen", in: self)
         user.tap("Eintragen"); user.settle()
         // Es wartet nichts mehr, also verschwindet der Filter, und alles steht wieder da.
-        user.expect("geändert, 2 Änderungen")
+        user.expect("geändert, 2 Einheiten")
         // Neben „Öffnen“ bleibt „Rückgängig“ ein Wort. Getrennt ist der Knopf nur so breit wie seine Mindestgröße.
         XCTAssertGreaterThan(user.element("Rückgängig: Plan", in: .button).frame.width, 60, "„Rückgängig“ ist getrennt")
         XCTAssertFalse(user.app.buttons["Wartet"].exists, "Der Filter „Wartet“ bleibt ohne wartende Zeile stehen")

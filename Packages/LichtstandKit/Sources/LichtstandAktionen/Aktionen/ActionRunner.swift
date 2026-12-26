@@ -137,13 +137,13 @@ public final class ActionRunner {
     public func decline(_ id: UUID) async {
         await inOrder { [self] in
             guard var record = change(id), record.state == .waiting else { return }
-            record.state = .declined; record.arguments = nil; record.edits = []; record.note = nil; record.outside?.reason = nil
+            record.state = .declined; record.arguments = nil; record.edits = []; record.shownLines = nil; record.note = nil; record.outside?.reason = nil
             put(record)
             if record.outside != nil { host.outsideChanged() }
         }
     }
 
-    /// Der Knopf des Nutzers, wirkt sofort. `force`: auch zurücksetzen, was er danach selbst geändert hat.
+    /// Der Knopf des Nutzers, wirkt sofort. `force`: auch zurücksetzen, was danach geändert wurde.
     public func undo(_ id: UUID, force: Bool = false) async -> Answer {
         await inOrder { [self] in
             guard let target = change(id) else { return .failed("Diese Änderung gibt es nicht mehr.", .notFound(.both("Diese Änderung gibt es nicht mehr."))) }
@@ -189,7 +189,7 @@ public final class ActionRunner {
             }
         }
         var closed = record
-        closed.state = .declined; closed.arguments = nil; closed.edits = []; closed.outside?.reason = ChangeReport.Reason.notAllowed.rawValue
+        closed.state = .declined; closed.arguments = nil; closed.edits = []; closed.shownLines = nil; closed.outside?.reason = ChangeReport.Reason.notAllowed.rawValue
         put(closed)
         return true
     }
@@ -232,7 +232,7 @@ public final class ActionRunner {
             case .reject(let reason): return .closed(ChangeReport(.rejected, reason))
             case .done: return .closed(ChangeReport(.applied))
             case .withdraw(let id):
-                close(id, as: .withdrawn)
+                close(id, as: .withdrawn, reason: ChangeRecord.Withdrawal.withdrawn.rawValue)
                 do { try await host.saveNow() } catch { return .later }
                 return .closed(ChangeReport(.applied))
             case .ask(let doubt): return await park(incoming, source, target, doubt)
@@ -253,10 +253,10 @@ public final class ActionRunner {
         record.outside = .init(reason: doubt?.isConflict == true ? ChangeReport.Reason.conflict.rawValue : nil)
         record.summary = proposal(for: record)
         // Zeigt eine Zeile der Planänderung den Konflikt schon selbst, reicht das.
-        if review(record)?.changes.contains(where: { $0.issue?.isConflict == true }) != true { record.note = doubt?.text }
+        if review(record)?.changes.contains(where: { $0.issue?.isConflict == true }) != true { record.note = doubt?.text(record.source.shortName) }
         // Fragt dieselbe KI dasselbe noch einmal, gibt es trotzdem nur eine Karte.
         for old in host.changes where old.state == .waiting && old.outside != nil && old.source.isSame(as: source) && old.actionID == record.actionID && old.arguments == record.arguments {
-            close(old.id, as: .withdrawn)
+            close(old.id, as: .withdrawn, reason: ChangeRecord.Withdrawal.replaced.rawValue)
         }
         put(record)
         do { try await host.saveNow() } catch { discard(record.id, restoring: nil); return .later }
@@ -271,9 +271,10 @@ public final class ActionRunner {
         return ActionCatalog.find(record.actionID)?.title ?? "Änderung"
     }
 
-    private func close(_ id: UUID, as state: ChangeRecord.State, _ reason: ChangeReport.Reason? = nil) {
+    /// `reason`: aus `ChangeReport.Reason` oder `ChangeRecord.Withdrawal`. `nil`: Der Server führt die Änderung nicht mehr, warum, sagt er nicht.
+    private func close(_ id: UUID, as state: ChangeRecord.State, reason: String?) {
         guard var record = change(id), record.state == .waiting else { return }
-        record.state = state; record.arguments = nil; record.edits = []; record.note = nil; record.outside?.reason = reason?.rawValue
+        record.state = state; record.arguments = nil; record.edits = []; record.shownLines = nil; record.note = nil; record.outside?.reason = reason
         put(record)
     }
 
@@ -284,7 +285,7 @@ public final class ActionRunner {
             let now = host.clock
             // Nur schreiben, wenn sich etwas ändert: Jedes Schreiben löst den nächsten Abgleich aus.
             if host.changes.contains(where: { $0.state == .waiting && $0.isOlder(than: ChangeRecord.waitingDays, at: now) }) { host.updateChanges { $0.tidy(now: now) } }
-            for record in host.changes where record.state == .waiting && record.outside != nil && !isPermitted(record) { close(record.id, as: .declined, .notAllowed) }
+            for record in host.changes where record.state == .waiting && record.outside != nil && !isPermitted(record) { close(record.id, as: .declined, reason: ChangeReport.Reason.notAllowed.rawValue) }
         }
     }
 
@@ -292,7 +293,7 @@ public final class ActionRunner {
     func noteReported(_ report: ChangeReport, for id: UUID, isGone: Bool) async {
         await inOrder { [self] in
             host.updateChanges { list in if let i = list.firstIndex(where: { $0.id == id }) { list[i].outside?.reported = report.state.rawValue } }
-            if isGone, report.state == .needsConfirmation { close(id, as: .withdrawn) }
+            if isGone, report.state == .needsConfirmation { close(id, as: .withdrawn, reason: nil) }
         }
     }
 
@@ -366,7 +367,9 @@ public final class ActionRunner {
             case .failure(let failure): discard(record.id, restoring: earlier); return .failed(failure.userText, failure)
             case .success(let outcome):
                 guard isConfirmed || (mayRun?() ?? !outcome.needsConfirmation) else { discard(record.id, restoring: earlier); return .changedSince }
-                record.summary = outcome.summary; record.edits = outcome.edits
+                // Vor dem Ändern: Danach hätte jede Einheit schon ihren neuen Stand.
+                let lines = review(record, skipping: skipping)?.changes.filter { !skipping.contains($0.id) }.map(\.shown)
+                record.summary = outcome.summary; record.edits = outcome.edits; record.shownLines = lines
                 record.outside?.reason = outcome.reply["hint"] == nil ? nil : ChangeReport.Reason.overlap.rawValue
             }
             record.state = .running; record.note = nil

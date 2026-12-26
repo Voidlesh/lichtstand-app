@@ -259,10 +259,10 @@ public enum SyncText {
         return Freshness(text: days == 1 ? "vor 1\u{A0}Tag" : "vor \(days)\u{A0}Tagen", hint: "Öffne Lichtstand öfter, damit deine KI neue Werte bekommt.", isOld: true)
     }
 
-    /// „heute, 14:38“, „gestern, 09:05“ oder „12.06.2026“.
+    /// „heute, 14:38 Uhr“, „gestern, 09:05 Uhr“ oder „12.06.2026“.
     public static func moment(_ date: Date, today: DayKey, calendar: Calendar = .current) -> String {
         let c = calendar.dateComponents([.hour, .minute], from: date)
-        let time = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+        let time = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0) + "\u{A0}Uhr"
         switch today.number - DayKey(date, calendar: calendar).number {
         case ...0: return "heute, \(time)"
         case 1: return "gestern, \(time)"

@@ -73,6 +73,9 @@ public struct ChangeRecord: Codable, Sendable, Identifiable, Equatable {
     public var chat: UUID?
     /// Das Gespräch dazu ist vertraulich.
     public var isConfidential: Bool?
+    /// Die Zeilen einer ausgeführten Planänderung, wie sie auf der Karte standen („60 → 30 Min.“). Nur für den Verlauf auf diesem iPhone:
+    /// Dort dürfen auch geschützte Namen stehen, an eine KI gehen sie nie. `nil` bei allem anderen und bei älteren Einträgen.
+    public var shownLines: [String]?
 
     public init(id: UUID, date: Date, source: Source, actionID: String, summary: String, edits: [Edit] = [], state: State, note: String? = nil,
                 arguments: JSONValue? = nil, target: UUID? = nil) {
@@ -257,7 +260,7 @@ public struct EditableData: Sendable, Equatable {
 
     // MARK: Rückgängig
 
-    /// Hat der Nutzer eines der Objekte danach selbst geändert? Getränke kann er nur löschen, das stört nicht.
+    /// Ist eines der Objekte danach geändert worden, egal von wem? Getränke kann er nur löschen, das stört nicht.
     public func isChanged(since record: ChangeRecord) -> Bool {
         if record.edits.contains(where: { edit in if case .drink = edit { return false } else { return !isApplied(edit) || losesDoneUnits(edit) } }) { return true }
         // Ein anderer Plan läuft inzwischen: Zwei aktive Pläne gibt es nicht.
