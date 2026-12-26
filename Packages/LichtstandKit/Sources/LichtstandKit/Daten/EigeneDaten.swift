@@ -66,8 +66,8 @@ public extension UserCollections {
     /// Ändert etwas und nimmt die Körbe der Gespräche mit, die dabei wegfallen, egal auf welchem Weg.
     /// `isMarked`: Die Änderung kommt von einer Aktion, `ActionEngine` hat die Herkunft schon vermerkt.
     internal mutating func change<Value>(_ path: WritableKeyPath<UserCollections, Value>, isMarked: Bool = false, _ change: (inout Value) -> Void) {
-        let foreign = isMarked ? [] : foreignTexts, before = foreign.isEmpty ? nil : self
-        defer { if let before { keepOrigin(of: Set(foreign.compactMap(TextKey.init)), since: before) } }
+        let foreign = isMarked ? [] : foreignTexts, earlier = foreign.isEmpty ? nil : self
+        defer { if let earlier { keepOrigin(of: Set(foreign.compactMap(TextKey.init)), since: earlier) } }
         // Endet ein vertrauliches Gespräch, während sein Korb noch entsteht, bliebe der sonst bis zum nächsten Start liegen.
         defer { dropOrphans() }
         guard changes.contains(where: \.isBasket) else { change(&self[keyPath: path]); return }
