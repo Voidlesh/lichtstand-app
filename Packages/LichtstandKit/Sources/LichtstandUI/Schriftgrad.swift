@@ -25,6 +25,7 @@ public final class Schriftgrad: Observable, Sendable {
 
     /// So viele Buchstaben passen auf dem kleinen iPhone in eine halbe Karte und auf der kleinen Uhr in eine Zeile, erst längere Wörter brauchen dort eine Trennstelle.
     /// Schmaler ist es nur, wo `isNarrow` steht. In den Bedienungshilfe-Größen reicht schon die ganze Breite nicht.
+    /// Bewusst so: In normaler Schrift darf ein Wort ab 17 Buchstaben an einer Stelle aus der Liste brechen, auch wenn es ganz in die nächste Zeile passte.
     static func letters(_ size: DynamicTypeSize) -> Int {
         switch size {
         case .xSmall, .small, .medium, .large: 17

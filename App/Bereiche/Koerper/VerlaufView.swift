@@ -241,7 +241,8 @@ private struct VerlaufDiagramm: View {
     /// Ist im Diagramm kein Platz, bleibt die Linie. Die Zahl steht immer unter dem Diagramm in den Kennzahlen.
     private func meanPlace(_ mean: Double) -> MeanPlace {
         func samples(_ marks: [Mark]) -> [MeanMeasure.Sample] { marks.map { .init(date: $0.date, value: $0.value) } }
-        return measure.place(mean, in: period, bounds, isLarge: typeSize.isAccessibilitySize, points: samples(marks(\.shownValue)), curves: [samples(marks(showsDays ? \.shownValue : \.shownAverage))])
+        let line: KeyPath<TrendPoint, Double?> = showsDays ? \.shownValue : \.shownAverage
+        return measure.place(mean, in: period, bounds, isLarge: typeSize.isAccessibilitySize, points: samples(marks(\.shownValue)), curves: [samples(marks(line))])
     }
 
     @ChartContentBuilder private var meanMark: some ChartContent {
