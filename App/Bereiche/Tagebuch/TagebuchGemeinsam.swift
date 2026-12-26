@@ -201,18 +201,33 @@ struct TagebuchZahlFeld: View {
     let title: String
     let unit: String
     @Binding var text: String
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack {
-            Text.ganz(title)
-            Spacer()
-            TextField(leise: "0", text: $text)
-                .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
-                .frame(minWidth: 60, maxWidth: 110)
-                .accessibilityLabel("\(title) in \(unit)")
-            Text.ganz(unit).foregroundStyle(Theme.textFaint)
+        Group {
+            if typeSize.isAccessibilitySize {
+                // Passt der Name nicht daneben, steht die Zahl darunter. Die Wahl hängt nie an der getippten Zahl, sonst verlöre das Feld beim Tippen die Tastatur.
+                ViewThatFits(in: .horizontal) {
+                    row
+                    VStack(alignment: .leading, spacing: Theme.Space.xs) { Text.ganz(title); HStack { field.frame(maxWidth: .infinity); unitText } }
+                }
+            } else { row }
         }
         .formularZeile()
     }
+
+    private var row: some View {
+        HStack {
+            Text.ganz(title)
+            Spacer()
+            field.frame(minWidth: 60, idealWidth: 110, maxWidth: 110)
+            unitText
+        }
+    }
+
+    private var field: some View {
+        TextField(leise: "0", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).accessibilityLabel("\(title) in \(unit)")
+    }
+
+    private var unitText: some View { Text.ganz(unit).foregroundStyle(Theme.textFaint) }
 }

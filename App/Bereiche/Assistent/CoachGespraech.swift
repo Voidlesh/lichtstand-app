@@ -36,6 +36,8 @@ final class CoachGespraech {
         var isEmergency = false
         /// Die Beschreibung davor klingt nach einem Laborwert und ging nicht hinaus. Darunter stehen die Knöpfe dazu, nach einem Neustart nicht mehr.
         var isHeld = false
+        /// Kennung des Satzes darin, damit das Gespräch dorthin rollen kann.
+        let heldID = UUID()
         /// Karte „Im Netz suchen“ an der Stelle von `.research` in `reply`. Gefundenes steht nur hier und geht in keine Anfrage ein.
         var research: ResearchCard?
 

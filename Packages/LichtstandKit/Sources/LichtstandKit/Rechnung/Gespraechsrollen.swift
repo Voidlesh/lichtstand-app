@@ -11,6 +11,22 @@ public enum ChatScroll: Equatable, Sendable {
         return .help
     }
 
+    /// Was von einem zusammengehörenden Stück zu sehen sein muss, etwa einem Satz mit seinen Knöpfen.
+    public enum Piece: Equatable, Sendable {
+        /// Die Frage steht oben, alles darunter passt.
+        case everything
+        /// Das ganze Stück, dafür rutscht weg, was davor steht.
+        case whole
+        /// Selbst das Stück ist höher als der Platz, dann zählt sein Anfang.
+        case start
+    }
+
+    /// `above`: alles zwischen dem oberen Rand und dem Stück, mit Abständen.
+    public static func piece(visible: Double, above: Double, height: Double) -> Piece {
+        if height > visible { return .start }
+        return above + height > visible ? .whole : .everything
+    }
+
     /// Gemessene Höhe in ganzen Punkten. Schwankt sie um weniger als einen Punkt, bleibt die alte, sonst gälte 411,99 nach 412 als neue Lage.
     public static func height(_ measured: Double, after old: Double) -> Double {
         abs(measured - old) < 1 ? old : measured.rounded()

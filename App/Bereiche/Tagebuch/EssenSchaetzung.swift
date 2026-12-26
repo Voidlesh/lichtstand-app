@@ -114,11 +114,19 @@ struct EssenSchaetzungView: View {
     }
 
     @ToolbarContentBuilder private var barItems: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
-            if isReviewing, record == nil { Button("Zurück") { isReviewing = false } } else { Button("Abbrechen") { dismiss() } }
-        }
+        ToolbarItem(placement: .cancellationAction) { leaveButton }
         if isReviewing {
             ToolbarItem(placement: .confirmationAction) { Button("Eintragen") { add() }.disabled(!canAdd) }
+        }
+    }
+
+    /// In sehr großer Schrift ein Zeichen, sonst bleibt vom Titel dazwischen nichts übrig.
+    @ViewBuilder private var leaveButton: some View {
+        let isLarge = typeSize.isAccessibilitySize
+        if isReviewing, record == nil {
+            if isLarge { Button("Zurück", systemImage: "chevron.left") { isReviewing = false } } else { Button("Zurück") { isReviewing = false } }
+        } else {
+            if isLarge { Button("Abbrechen", systemImage: "xmark") { dismiss() } } else { Button("Abbrechen") { dismiss() } }
         }
     }
 
@@ -363,7 +371,7 @@ struct EssenSchaetzungView: View {
         VStack(spacing: Theme.Space.l) {
             hintBlock.padding(.horizontal, Theme.Space.l)
             ProgressView(ganz: "Schätzung läuft")
-            Knopfkarte([("Schätzung abbrechen", { request = nil })]).padding(.horizontal, Theme.Space.l)
+            Knopfkarte([("Zurück zur Beschreibung", { request = nil })]).padding(.horizontal, Theme.Space.l)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .pageBackground(Theme.food, strength: 0.14)

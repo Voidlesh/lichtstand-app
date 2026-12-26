@@ -320,6 +320,8 @@ final class KIEssenTests: XCTestCase {
             seeCall(user, fall)
             let asking = ["offline": "Nochmal versuchen", "ueberlastet": "Nochmal versuchen", "kontingent": nil][fall, default: "Beschreiben"]
             for way in [asking, "Von Hand eintragen"].compactMap(\.self) { XCTAssertTrue(user.element(way, in: .button).exists, "\(fall): „\(way)“ fehlt") }
+            // Auf der Fehlerkarte sind die Wege ohne Rollen zu sehen, auch unter einem Notrufhinweis.
+            if fall != "fotoUnklar" { for way in [asking, "Von Hand eintragen"].compactMap(\.self) { seeWhole(user.element(way, in: .button), user, fall) } }
             XCTAssertFalse(user.app.buttons["Antwort ohne Claude"].exists, "\(fall): Das iPhone kann kein Foto lesen")
             switch fall {
             case "fotoGrenze":
@@ -356,8 +358,15 @@ final class KIEssenSeitenTests: XCTestCase {
         for (name, options) in [("", [String]()), ("riesig-", Self.largest)] {
             let user = holdLabWord(options), before = requests(user)
             user.photograph(name + "laborwort-gespraech", in: self); seeCall(user, name + "Laborwort"); XCTAssertFalse(sent(user).contains("Cholesterin"), "Ein Laborwert ging hinaus")
-            let anyway = user.app.buttons["Trotzdem schätzen"].firstMatch
-            XCTAssertTrue(user.scroll(to: anyway), "„Trotzdem schätzen“ ist nicht zu erreichen"); anyway.tap()
+            let anyway = user.app.buttons["Trotzdem schätzen"].firstMatch, reason = user.element("klingt nach einem Laborwert")
+            // Hier rollt nur die App: Wer nichts tut, muss sehen, warum nichts passiert und wie es weitergeht.
+            if name.isEmpty {
+                for part in [reason, anyway, user.app.buttons["Beschreibung ändern"].firstMatch] { seeWhole(part, user, "Laborwort") }
+            } else {
+                seeStart(reason, user, name + "Laborwort")
+                XCTAssertTrue(user.creep(to: anyway), "„Trotzdem schätzen“ ist nicht zu erreichen"); user.photograph(name + "laborwort-knoepfe", in: self)
+            }
+            anyway.tap()
             XCTAssertTrue(anyway.waitForNonExistence(timeout: 15), "„Trotzdem schätzen“ wirkt nicht"); user.settle(); XCTAssertNotEqual(requests(user), before)
             XCTAssertTrue(sent(user).contains("Cholesterin 240"), "Der Text fehlt in der Anfrage"); XCTAssertEqual(pictures(user).count, 1, "Das Foto fehlt in der Anfrage")
         }
@@ -419,7 +428,7 @@ final class KIEssenSeitenTests: XCTestCase {
             user.app.buttons["Foto entfernen"].tap(); ask(Self.breakfast, user); user.settle()
             let line = user.app.descendants(matching: .any).matching(identifier: "korbzeile").firstMatch
             XCTAssertTrue(line.waitForExistence(timeout: 20) && user.scroll(to: line), "Die Zeile zum Korb ist nicht zu erreichen")
-            user.photograph(name + "platz-korbzeile", in: self); line.tap(); XCTAssertTrue(user.app.buttons["Eintragen"].waitForExistence(timeout: 8), "Die Zeile öffnet die Prüfseite nicht"); user.settle(); user.photograph(name + "pruefseite", pages: 6, in: self)
+            user.photograph(name + "platz-korbzeile", in: self); line.tap(); XCTAssertTrue(user.app.buttons["Eintragen"].waitForExistence(timeout: 8), "Die Zeile öffnet die Prüfseite nicht"); user.settle(); user.photograph(name + "pruefseite", pages: 12, in: self)      // bis zu Mahlzeit und Uhrzeit, auch auf dem kleinen iPhone
         }
     }
 
@@ -453,6 +462,7 @@ final class KIEssenSeitenTests: XCTestCase {
         user = Bediener("schaetzung", options: Self.server("haengt") + ["-umbruch"])
         user.expect("Was hast du gegessen?"); user.type("Zwei Brötchen mit Bergkäse", into: meal(user)); user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("Schätzung läuft").waitForExistence(timeout: 5) }
         user.expect("Schätzung läuft"); user.photograph("schaetzseite-laeuft", in: self)
+        user.tap("Zurück zur Beschreibung"); user.expect("Was hast du gegessen?"); XCTAssertEqual(meal(user).value as? String, "Zwei Brötchen mit Bergkäse", "Der Text ist weg")
     }
 
     /// Das Fotoblatt in großer Schrift: Weg und Hinweis sind zu erreichen.
@@ -512,6 +522,25 @@ private extension XCTestCase {
     func seeCall(_ user: Bediener, _ place: String, isHalf: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         let calls = user.app.descendants(matching: .any).matching(identifier: "notruf-fest").allElementsBoundByIndex
         XCTAssertTrue(calls.contains { $0.isHittable && min($0.frame.width, $0.frame.height) >= (isHalf ? 41.5 : 43.5) }, "\(place): Die feste 112 fehlt oder ist verdeckt: \(calls.map { "\($0.frame) \($0.isHittable)" })", file: file, line: line)
+    }
+
+    /// Oberer und unterer Rand des Gesprächs, zwischen Kopfleiste und Eingabe.
+    private func visiblePart(_ user: Bediener) -> (top: CGFloat, bottom: CGFloat) {
+        (user.app.navigationBars.firstMatch.frame.maxY, user.app.descendants(matching: .any)["eingabe"].firstMatch.frame.minY)
+    }
+
+    /// Ganz im Gespräch zu sehen, ohne zu rollen.
+    func seeWhole(_ target: XCUIElement, _ user: Bediener, _ place: String, file: StaticString = #filePath, line: UInt = #line) {
+        guard target.exists else { XCTFail("\(place): Es fehlt", file: file, line: line); return }
+        let frame = target.frame, part = visiblePart(user)
+        XCTAssertTrue(frame.minY >= part.top - 4 && frame.maxY <= part.bottom + 4, "\(place): „\(target.label)“ liegt außer Sicht: \(frame), zu sehen ist \(part)", file: file, line: line)
+    }
+
+    /// Der Anfang steht oben im Gespräch, ohne zu rollen. Für Text, der in größter Schrift nicht ganz passt.
+    func seeStart(_ target: XCUIElement, _ user: Bediener, _ place: String, file: StaticString = #filePath, line: UInt = #line) {
+        guard target.exists else { XCTFail("\(place): Es fehlt", file: file, line: line); return }
+        let top = target.frame.minY, part = visiblePart(user)
+        XCTAssertTrue(top >= part.top - 4 && top <= part.top + (part.bottom - part.top) / 3, "\(place): Der Anfang von „\(target.label)“ steht nicht oben: \(top), zu sehen ist \(part)", file: file, line: line)
     }
 
     func seeInput(_ user: Bediener, _ place: String, file: StaticString = #filePath, line: UInt = #line) {

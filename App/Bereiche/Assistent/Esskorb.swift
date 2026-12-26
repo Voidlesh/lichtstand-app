@@ -13,7 +13,7 @@ struct Esskorb: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 0) { summary.fixedSize(horizontal: true, vertical: false); Spacer(minLength: Theme.Space.s); actions }
             VStack(alignment: .leading, spacing: 0) {
-                summary.padding(.top, Theme.Space.s)
+                summary.padding([.top, .trailing], Theme.Space.s)
                 HStack(spacing: 0) { Spacer(minLength: 0); actions }
             }
         }

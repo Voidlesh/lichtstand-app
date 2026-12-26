@@ -17,6 +17,14 @@ struct GespraechsrollenTests {
     @Test func genauPassend() { #expect(target(240, 40, 160) == .question) }
     @Test func ohneHilfe() { #expect(target(100, 300, nil) == .question) }
 
+    /// Satz und Knöpfe einer zurückgehaltenen Beschreibung: Ein langer Hinweis davor schiebt sie nie aus dem Bild.
+    @Test func satzUndKnoepfe() {
+        func piece(_ above: Double, _ height: Double) -> ChatScroll.Piece { ChatScroll.piece(visible: 435, above: above, height: height) }
+        #expect(piece(80, 210) == .everything && piece(225, 210) == .everything)
+        #expect(piece(226, 210) == .whole && piece(900, 435) == .whole)
+        #expect(piece(80, 436) == .start && piece(900, 700) == .start)
+    }
+
     @Test func schwankungIstKeineNeueLage() {
         #expect(ChatScroll.height(411.6, after: 0) == 412)
         var height = 412.0

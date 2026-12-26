@@ -35,7 +35,7 @@ struct AssistentView: View {
     @State private var failureHeight: CGFloat = 0
     /// Die Tastatur fährt gerade ein oder aus.
     @State private var keyboardMoves = false
-    private static let failureID = UUID()
+    private static let failureID = UUID(), waysID = UUID()
     /// Zählt mit, wie oft in dieser Runde gerollt wurde und ob sie zur Ruhe gekommen ist.
     @State private var scrolling = ChatScroll.Round()
 
@@ -367,11 +367,14 @@ struct AssistentView: View {
                         let isLast = message.id == talk.messages.last?.id
                         VStack(alignment: .leading, spacing: Theme.Space.xl) {
                             // Von einer gescheiterten Antwort ohne Inhalt bliebe nur eine Lücke vor der Fehlerkarte.
-                            if !message.isBlank, !(isLast && message.isUnfinished && talk.failure != nil) { NachrichtZeile(talk: talk, message: message, check: { checking = $0 }) { if let new = changed($0, heights[message.id]) { heights[message.id] = new } } }
+                            if !message.isBlank, !(isLast && message.isUnfinished && talk.failure != nil) { NachrichtZeile(talk: talk, message: message, check: { checking = $0 }, measuredText: { note($0, message.heldID) }) { note($0, message.id) } }
                             if isLast, talk.failure == nil, !message.isEmergency, !message.suggestions.isEmpty {
                                 AssistentFragen(questions: message.suggestions) { talks.ask($0, model) }.padding(.horizontal, -Theme.Space.l)
                             }
-                            if isLast, message.isHeld, talk.entry.isEmpty { heldWays }
+                            if isLast, message.isHeld, talk.entry.isEmpty {
+                                // Der Abstand gehört dazu, sonst klebten die Knöpfe nach dem Rollen an der Eingabe.
+                                heldWays.padding(.bottom, Theme.Space.s).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { note($0, Self.waysID) }.id(Self.waysID)
+                            }
                             // Innerhalb der gefüllten Höhe, sonst läge die Karte unter dem sichtbaren Bereich.
                             if isLast, message.role == .coach { failureCard }
                         }
@@ -425,7 +428,8 @@ struct AssistentView: View {
 
     /// Alles, wovon das Rollziel abhängt, und ob die Tastatur ruht.
     private var layout: [String] {
-        let measured = [lastQuestion?.id, talk.messages.last?.id].map { $0.flatMap { heights[$0] } ?? 0 }
+        let parts: [UUID?] = [lastQuestion?.id, talk.messages.last?.id, held?.heldID, held == nil ? nil : Self.waysID]
+        let measured = parts.map { $0.flatMap { heights[$0] } ?? 0 }
         let sizes = ([visibleHeight, failureHeight] + measured).map { "\(Int($0))" }
         return [turn] + sizes + [keyboardMoves ? "fährt" : "ruht"]
     }
@@ -438,6 +442,8 @@ struct AssistentView: View {
         return new == old ? nil : new
     }
 
+    private func note(_ measured: CGFloat, _ id: UUID) { if let new = changed(measured, heights[id]) { heights[id] = new } }
+
     private var restHeight: CGFloat {
         let question = isSecondAnswer ? 0 : (lastQuestion.flatMap { heights[$0.id] } ?? 0) + Theme.Space.xl
         return max(0, visibleHeight - question - 2 * Theme.Space.l)
@@ -448,14 +454,31 @@ struct AssistentView: View {
         let last = talk.messages.last, failed = talk.failureNote != nil
         // Ohne Netz ist die Frage wieder im Feld, darüber steht höchstens eine ältere Antwort.
         if failed { return Rollziel(id: Self.failureID) }
-        if talk.failure != nil, last?.calls.isEmpty ?? true { return Rollziel(id: Self.failureID, anchor: nil) }
+        // Auch unter einem Notrufhinweis: Die 112 steht unten immer da, der Weg aus dem Fehler nur auf der Karte.
+        if talk.failure != nil { return Rollziel(id: Self.failureID, anchor: failureHeight > visibleHeight ? .top : nil) }
         if isSecondAnswer, let last { return Rollziel(id: last.id) }
         guard let question = lastQuestion else { return nil }
+        if let held { return target(held, below: question) }
         let reply = last.flatMap { $0.role == .coach && !$0.calls.isEmpty ? $0 : nil }
         let help = reply.flatMap { heights[$0.id] }
         switch ChatScroll.target(visible: Double(visibleHeight), question: Double(heights[question.id] ?? 0), help: help.map(Double.init), gaps: Double(Theme.Space.xl + Theme.Space.l)) {
         case .question: return Rollziel(id: question.id)
         case .help: return Rollziel(id: reply?.id ?? question.id)
+        }
+    }
+
+    /// Zurückgehaltene Beschreibung, unter der die Knöpfe gerade stehen.
+    private var held: CoachGespraech.Message? { talk.messages.last.flatMap { $0.isHeld && talk.entry.isEmpty ? $0 : nil } }
+
+    /// Der Satz, warum die Beschreibung hier bleibt, und seine Knöpfe gehören zusammen. In sehr großer Schrift zählt der Anfang des Satzes.
+    private func target(_ held: CoachGespraech.Message, below question: CoachGespraech.Message) -> Rollziel {
+        func height(_ id: UUID) -> CGFloat { heights[id] ?? 0 }
+        let help = held.calls.isEmpty ? 0 : height(held.id) + Theme.Space.s
+        let above = height(question.id) + Theme.Space.xl + help, part = height(held.heldID) + Theme.Space.xl + height(Self.waysID)
+        return switch ChatScroll.piece(visible: Double(visibleHeight), above: Double(above), height: Double(part)) {
+        case .everything: Rollziel(id: question.id)
+        case .whole: Rollziel(id: Self.waysID, anchor: .bottom)
+        case .start: Rollziel(id: held.heldID)
         }
     }
 
@@ -779,6 +802,8 @@ private struct NachrichtZeile: View {
     let talk: CoachGespraech
     let message: CoachGespraech.Message
     let check: (Basket) -> Void
+    /// Höhe des Satzes, mit dem die App eine Beschreibung zurückhält.
+    let measuredText: (CGFloat) -> Void
     /// Höhe der Frage oder des Notrufblocks.
     let measured: (CGFloat) -> Void
 
@@ -809,6 +834,8 @@ private struct NachrichtZeile: View {
                         Text.ganz("Lichtstand denkt nach").font(.subheadline).foregroundStyle(Theme.textSoft).padding(.top, 4)
                     } else if !message.isEmergency, let change = model.data.changes.first(where: { $0.id == message.change }) {
                         Aktionszeile(record: change).padding(Theme.Space.m).glassCard(padding: 0, radius: 22)
+                    } else if message.isHeld {
+                        AntwortText(message.text).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measuredText($0) }.id(message.heldID)
                     } else if !message.text.isEmpty {
                         AntwortText(message.text)
                     }
