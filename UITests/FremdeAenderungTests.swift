@@ -147,9 +147,9 @@ final class FremdeAenderungTests: XCTestCase {
         user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Claude'")).firstMatch.tap(); user.expect("Verbunden seit")
         XCTAssertTrue(user.scroll(to: user.element("Training und Pläne ändern", in: .switch))); XCTAssertFalse(isOn("Training und Pläne ändern", user), "Ein Recht ist von selbst an")
         XCTAssertFalse(user.element("Ernährung ändern", in: .switch).exists, "Ändern ohne Lesen"); XCTAssertFalse(user.element("ohne Nachfrage", in: .switch).exists)
-        user.toggle("Training und Pläne ändern", turnsOn: true); user.expect("Planänderungen ohne Nachfrage"); XCTAssertFalse(isOn("ohne Nachfrage", user))
-        user.expect("Bei Plänen und geänderten Routinen fragt Lichtstand dich zuerst."); user.toggle("ohne Nachfrage", turnsOn: true); user.expect("Pläne und Routinen ändert sie ohne Nachfrage."); show("fremd-rechte", user)
-        user.app.navigationBars.buttons.firstMatch.tap(); user.expect("Darf ändern: Training und Pläne"); user.expect("Änderungen deiner KI"); show("fremd-uebersicht", user, pages: 3)
+        user.toggle("Training und Pläne ändern", turnsOn: true); user.expectBelow("Planänderungen ohne Nachfrage"); XCTAssertFalse(isOn("ohne Nachfrage", user))
+        user.expectBelow("Bei Plänen und geänderten Routinen fragt Lichtstand dich zuerst."); user.toggle("ohne Nachfrage", turnsOn: true); user.expectBelow("Pläne und Routinen ändert sie ohne Nachfrage."); show("fremd-rechte", user)
+        user.app.navigationBars.buttons.firstMatch.tap(); user.expectBelow("Darf ändern: Training und Pläne"); user.expectBelow("Änderungen deiner KI"); show("fremd-uebersicht", user, pages: 3)
     }
 
     /// Ohne Antwort des Servers bleibt der Schalter aus, und die App behauptet nicht, es sei nichts geändert.
@@ -169,7 +169,7 @@ final class FremdeAenderungTests: XCTestCase {
         user.toggle("Journal ändern", turnsOn: true); user.settle(); user.photograph("fremd-erlauben", in: self)
         let field = user.app.textFields["Zahl von der Seite, zwei Ziffern"]
         XCTAssertTrue(user.scroll(to: field)); user.type("42", into: field); user.tap("Erlauben"); user.expect("Claude ist verbunden", timeout: 20)
-        user.tap("Fertig"); user.expect("Darf ändern: Journal", timeout: 20)
+        user.tap("Fertig"); user.settle(); user.expectBelow("Darf ändern: Journal")
     }
 
     /// Entzogenes gilt sofort, auch für einen Vorschlag, der schon da ist.

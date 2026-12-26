@@ -163,7 +163,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         func has(_ starts: String...) -> Bool { words.contains { word in starts.contains { word.hasPrefix($0) } } }
         var unclear = false
 
-        if isAlarmingReading(words) { return .clear }
+        if isAlarmingReading(words, in: text) { return .clear }
         let dropped = has("hantel", "flasche", "glas", "stange", "fahrrad", "baum")
 
         for index in words.indices {
@@ -200,7 +200,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
     }
 
     /// Herz setzt aus oder sticht, Druck im Arm, Atemaussetzer, Fieber ab 40 Grad, Ruhepuls ab 120.
-    private static func isAlarmingReading(_ words: [String]) -> Bool {
+    private static func isAlarmingReading(_ words: [String], in text: String) -> Bool {
         let numbers = words.compactMap(Int.init)
         func contains(_ parts: String...) -> Bool { words.contains { word in parts.contains { word.contains($0) } } }
         if has(words, ["herz", "puls"]) {
@@ -209,7 +209,21 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         if has(words, ["druck"]), words.contains("arm") { return true }
         if contains("aussetz"), contains("atem") { return true }
         if contains("fieber", "temperatur"), numbers.contains(where: { (40...43).contains($0) }) { return true }
-        return contains("puls", folded("herzfrequenz")) && has(words, ["ruhe", "lieg", "sitz"]) && !has(words, sport) && numbers.contains { $0 >= 120 }
+        return contains("puls", folded("herzfrequenz")) && has(words, ["ruhe", "lieg", "sitz"]) && !has(words, sport) && possiblePulses(text).contains { $0 >= 120 }
+    }
+
+    /// Zahlen ohne die, hinter denen ausdrücklich etwas anderes steht, und ohne das Jahr in einem Datum: „10.135 Schritte“, „125 ms“, „12. Mai 2026“.
+    /// Im Zweifel zählt eine Zahl: Es fällt nur die letzte Zifferngruppe vor der Einheit weg, aus „135, 8.000 Schritte“ bleibt die 135. „Puls 135 Schritte 8000“
+    /// nennt die Schritte vor ihrer Zahl. „min“, „Minuten“, „Grad“ und „Prozent“ nehmen nichts aus: „Ruhepuls 150 min“.
+    private static func possiblePulses(_ text: String) -> [Int] {
+        let space = "[ \u{A0}\u{202F}]?", year = "(19|20)[0-9]{2}(?![0-9])"
+        let months = "(januar|februar|marz|april|mai|juni|juli|august|september|oktober|november|dezember)"
+        let rules = [
+            "(?<![0-9])[0-9]+\(space)(schritte?n?|kcal|km|kg|g|mg|ml|ms)(?![\\p{L}/])(?!\(space):?\(space)[0-9])",
+            "(?<![0-9.,])[0-3]?[0-9]\\.\(space)[01]?[0-9]\\.\(space)\(year)", "(?<![0-9])\(year)-[01][0-9]-[0-3][0-9](?![0-9])", "(?<=\(months) )\(year)",
+        ]
+        let plain = rules.reduce(folded(text)) { $0.replacingOccurrences(of: $1, with: " ", options: .regularExpression) }
+        return words(plain).compactMap(Int.init)
     }
 
     private static let sport = ["train", "sport", "lauf", "jogg", "rennen", "radfahr", "intervall", "sprint", "workout"]

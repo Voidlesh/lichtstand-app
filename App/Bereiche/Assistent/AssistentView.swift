@@ -444,7 +444,7 @@ struct AssistentView: View {
         if talk.failure != nil || talk.failureNote != nil {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 if let note = talk.failureNote { Notrufblock(note: note, calls: HelpLine.allCases) }
-                if let failure = talk.failure { FehlerKarte(failure: fitting(failure), help: help) }
+                if let failure = talk.failure { FehlerKarte(original: failure, fitting: fitting, help: help) }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, failureHeight) { failureHeight = new } }
             .id(Self.failureID)
@@ -901,10 +901,14 @@ private struct Lesezeile: View {
 }
 
 private struct FehlerKarte: View {
-    let failure: CoachFehler, help: (ServerProblem.Remedy) -> Void
+    let original: CoachFehler, fitting: (CoachFehler) -> CoachFehler, help: (ServerProblem.Remedy) -> Void
+    @Environment(\.scenePhase) private var scenePhase
+    /// Zeitpunkt des letzten Blicks auf die Uhr. Endet eine Kontingentsperre, tauscht die Karte nur Text und Knopf. Gesendet wird erst mit einem Tipp.
+    @State private var now = Gespraeche.now
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
+        let failure = fitting(original.updated(at: now))
+        return VStack(alignment: .leading, spacing: Theme.Space.m) {
             Label { Text(failure.message).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
                 .fixedSize(horizontal: false, vertical: true)
             if let first = failure.remedies.first { Button(first.title) { help(first) }.buttonStyle(.main) }
@@ -914,6 +918,15 @@ private struct FehlerKarte: View {
             }
         }
         .font(.subheadline).glassCard()
+        .onChange(of: scenePhase) { if scenePhase == .active { now = Gespraeche.now } }
+        .task(id: original.resetsAt) {
+            now = Gespraeche.now
+            guard let end = original.pause(at: now) else { return }
+            try? await Task.sleep(for: .seconds(end.timeIntervalSince(now) + 1))
+            if !Task.isCancelled { now = Gespraeche.now }
+        }
+        // Einen neuen Fehler sagt schon die Seite an, hier nur das Ende der Sperre.
+        .onChange(of: original.updated(at: now).message) { if original.updated(at: now) != original { AccessibilityNotification.Announcement(failure.message).post() } }
     }
 }
 

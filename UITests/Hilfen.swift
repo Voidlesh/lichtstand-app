@@ -73,6 +73,7 @@ struct Bediener {
     /// Vereinzelt kommt ein Tipp nicht an, die Ursache ist offen. Genau ein zweiter ist erlaubt. `Scripts/tipps.sh` macht daraus eine Warnung am Lauf, ab dem dritten je Teil wird er rot.
     /// `place`: getippt wird dort statt in der Mitte.
     func tap(_ target: XCUIElement, at place: XCUICoordinate? = nil, until hasArrived: () -> Bool) {
+        waitForPlace(of: target)
         if let place { place.tap() } else { target.tap() }
         guard !hasArrived() else { return }
         Self.repeated += 1
@@ -83,6 +84,41 @@ struct Bediener {
             step.add(picture)
         }
         if let place { place.tap() } else { target.tap() }
+    }
+
+    /// Der große Knopf „Neues Gespräch“ auf einer Karte. Oben steht ein kleiner mit demselben Namen. `sentence`: Satz der Karte, er verschwindet mit ihr.
+    func startNewTalk(insteadOf sentence: String, file: StaticString = #filePath, line: UInt = #line) {
+        let buttons = app.buttons.matching(identifier: "Neues Gespräch").allElementsBoundByIndex
+        guard let target = buttons.max(by: { $0.frame.width < $1.frame.width }) else { XCTFail("„Neues Gespräch“ fehlt", file: file, line: line); return }
+        tap(target) { element(sentence).waitForNonExistence(timeout: 5) }
+        XCTAssertTrue(element(sentence).waitForNonExistence(timeout: 5), "„Neues Gespräch“ bewirkt nichts", file: file, line: line)
+        settle()
+    }
+
+    /// Wo das Element gerade liegt, ohne den Test abzubrechen. `nil`: Es ist nicht da oder iOS hat ihm noch keinen Platz gegeben.
+    private func place(of target: XCUIElement) -> CGRect? {
+        guard target.exists, let frame = (try? target.snapshot())?.frame, !frame.isEmpty, !frame.isInfinite, frame.minX.isFinite, frame.minY.isFinite else { return nil }
+        return frame
+    }
+
+    /// Kurz nach dem Start steht ein Knopf schon im Baum, liegt aber noch nirgends. `isHittable` und `tap()` brechen dann den Test ab. Wartet, bis geladen
+    /// ist und das Element an einem Ort bleibt. Liegt es weiter unten auf der Seite, wartet es nur kurz: Dorthin rollt der Aufrufer.
+    private func waitForPlace(of target: XCUIElement) {
+        _ = app.otherElements["Lichtstand lädt"].waitForNonExistence(timeout: 20)
+        let start = Date(), screen = app.frame
+        var last: CGRect?
+        while Date().timeIntervalSince(start) < 8 {
+            let now = place(of: target)
+            if let now, now == last, screen.intersects(now) || Date().timeIntervalSince(start) > 1.5 { return }
+            last = now
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+    }
+
+    /// Wie `isHittable`, bricht aber nicht ab, wenn das Element keinen Platz hat oder neben dem Bildschirm liegt.
+    func isReachable(_ target: XCUIElement) -> Bool {
+        guard let frame = place(of: target), app.frame.intersects(frame) else { return false }
+        return target.isHittable
     }
 
     /// Wartet, bis geladen ist und Balken und Bögen eingelaufen sind.
@@ -100,9 +136,10 @@ struct Bediener {
     func tap(_ text: String, in type: XCUIElement.ElementType = .button, file: StaticString = #filePath, line: UInt = #line) {
         let target = element(text, in: type)
         guard target.waitForExistence(timeout: 8) || scroll(to: target) else { XCTFail("„\(text)“ fehlt", file: file, line: line); return }
+        waitForPlace(of: target)
         // Den untersten Rand fängt iOS für die Home-Geste ab, dort kommt kein Tipp an. Das kleine iPhone hat sie nicht.
-        if !target.isHittable || (app.frame.height > 800 && target.frame.midY > app.frame.maxY - 40) { _ = scroll(to: target) }
-        guard target.isHittable else { XCTFail("„\(text)“ ist verdeckt", file: file, line: line); return }
+        if !isReachable(target) || (app.frame.height > 800 && target.frame.midY > app.frame.maxY - 40) { _ = scroll(to: target) }
+        guard isReachable(target) else { XCTFail("„\(text)“ ist verdeckt", file: file, line: line); return }
         target.tap()
     }
 
@@ -135,7 +172,7 @@ struct Bediener {
             drag(from: 0.7, to: 0.35)
         }
         // Am Ende der Seite geht es nicht weiter.
-        return target.exists && target.isHittable
+        return isReachable(target)
     }
 
     /// Rollt in beide Richtungen, bis die Mitte frei liegt. Für Seiten, auf denen das Ziel auch weiter oben stehen kann.
@@ -150,6 +187,7 @@ struct Bediener {
         let isThere = target.waitForExistence(timeout: timeout)
         if let picture { settle(); photograph(picture.name, in: picture.test) }
         guard isThere else { XCTFail("Keines von \(labels) da", file: file, line: line); return }
+        waitForPlace(of: target)
         target.tap()
     }
 
@@ -165,6 +203,14 @@ struct Bediener {
 
     func expect(_ text: String, timeout: TimeInterval = 8, file: StaticString = #filePath, line: UInt = #line) {
         expect(element(text), text, timeout, file, line)
+    }
+
+    /// Wie `expect`, rollt aber nach unten. Zeilen unter dem Rand gibt es in einer Liste oder einem Formular noch gar nicht.
+    func expectBelow(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let target = element(text)
+        guard !target.waitForExistence(timeout: 4) else { return }
+        for _ in 0..<12 where !target.exists { app.swipeUp(velocity: .slow) }
+        expect(target, text, 2, file, line)
     }
 
     /// Genau dieser Text. „Wird zurückgenommen“ ist noch nicht „Zurückgenommen“.
@@ -206,7 +252,7 @@ struct Bediener {
     func scroll(to target: XCUIElement) -> Bool {
         // In größter Schrift ist eine Seite auf dem kleinen iPhone über zehn Bildschirme lang.
         for _ in 0..<20 { if isFree(target) { return true }; app.swipeUp(velocity: .slow) }
-        return target.exists && target.isHittable
+        return isReachable(target)
     }
 
     /// In kleinen Schritten ohne Schwung. Über der Tastatur ist in sehr großer Schrift so wenig zu sehen, dass `scroll` einen Knopf überspringt.
@@ -220,7 +266,7 @@ struct Bediener {
     }
 
     /// Ganz unten fängt iOS das Tippen für die Home-Geste ab. Das kleine iPhone hat sie nicht, dort darf `margin` null sein.
-    private func isFree(_ target: XCUIElement, margin: CGFloat = 40) -> Bool { target.exists && target.isHittable && target.frame.maxY < app.frame.maxY - margin }
+    private func isFree(_ target: XCUIElement, margin: CGFloat = 40) -> Bool { isReachable(target) && target.frame.maxY < app.frame.maxY - margin }
 
     /// Ein Bild je Bildschirmhöhe bis zum Seitenende.
     func photograph(_ name: String, pages: Int = 1, from start: CGFloat = 0.78, in test: XCTestCase) {

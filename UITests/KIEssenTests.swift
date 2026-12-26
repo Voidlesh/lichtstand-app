@@ -19,7 +19,8 @@ final class KIEssenTests: XCTestCase {
         user.expect("Durch neue Mengen ersetzt"); user.photograph("korb-neue-mengen", in: self)
         check(user); user.expect("Apfelschnitze"); user.settle()
         XCTAssertFalse(user.element("Haselnussmus", in: .button).isHittable, "Auf der Prüfseite steht noch die alte Menge")
-        user.expect("Uhrzeit"); user.photograph("korb-pruefen", pages: 3, in: self)
+        // Erst die Bilder von oben an, die Uhrzeit steht am Ende der Seite.
+        user.photograph("korb-pruefen", pages: 3, in: self); user.expectBelow("Uhrzeit")
         user.tap("Abbrechen"); user.settle()
         XCTAssertTrue(basket(user).exists, "Nach „Abbrechen“ ist der Korb leer")
         Thread.sleep(forTimeInterval: 2)      // bis gesichert ist
@@ -245,7 +246,7 @@ final class KIEssenTests: XCTestCase {
         }
         user.tap("Foto anhängen"); user.expect("schon 3 Fotos"); user.settle(); user.photograph("foto-drei", in: self)
         XCTAssertFalse(user.element("Foto auswählen", in: .button).exists, "Ein viertes Foto lässt sich noch wählen")
-        user.app.buttons.matching(identifier: "Neues Gespräch").allElementsBoundByIndex.max { $0.frame.width < $1.frame.width }?.tap(); user.settle()
+        user.startNewTalk(insteadOf: "schon 3 Fotos")
         attach(user)
         Thread.sleep(forTimeInterval: 2)
         user = open("fotoUnklar", more: ["-foto-probe", "teller"] + Self.own)

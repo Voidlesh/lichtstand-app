@@ -386,6 +386,17 @@ final class KIServerTests: XCTestCase {
         }
     }
 
+    /// Endet die Sperre, während die Karte offen ist, sagt sie es und bietet die Frage noch einmal an. Von selbst geht nichts hinaus.
+    func testKontingentWiederDa() {
+        let user = open("assistent", "kontingentKurz")
+        ask(question, user); user.expect("aufgebraucht", timeout: 20); let before = requests(user)
+        XCTAssertFalse(user.app.buttons["Nochmal versuchen"].exists, "Während der Sperre bringt ein neuer Versuch nichts")
+        user.expect("Dein Kontingent ist wieder da", timeout: 45); user.settle(); user.photograph("ki-kontingent-wieder-da", in: self)
+        XCTAssertFalse(user.element("aufgebraucht").exists, "Der alte Satz steht noch da"); XCTAssertEqual(requests(user), before, "Die Frage ging von selbst hinaus")
+        user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20)
+        XCTAssertFalse(user.element("Dein Kontingent ist wieder da").exists, "Die Karte steht nach der Antwort noch da")
+    }
+
     /// Der Server nimmt den Verlauf nicht mehr an: Ein neues Gespräch, die Frage steht wieder im Feld.
     func testNeuesGespraech() {
         for (fall, sentence) in [("zulang", "lang geworden"), ("verlauf", "nicht fortsetzen")] {
@@ -393,8 +404,7 @@ final class KIServerTests: XCTestCase {
             ask(question, user); user.expect("geh früher ins Bett", timeout: 20); user.settle()
             ask("Und morgen?", user); user.expect(sentence, timeout: 20); user.settle(); see(sentence, user)
             user.photograph("ki-fehler-\(fall)", in: self)
-            let buttons = user.app.buttons.matching(identifier: "Neues Gespräch").allElementsBoundByIndex
-            buttons.max { $0.frame.minY < $1.frame.minY }?.tap(); user.settle()
+            user.startNewTalk(insteadOf: sentence)
             XCTAssertEqual(field(user).value as? String, "Und morgen?", "Im Feld steht nicht genau die Frage")
             XCTAssertEqual(user.element("Das Ende der letzten Antwort").exists, fall == "zulang", "\(fall): Ende der letzten Antwort")
             user.photograph("ki-neu-nach-\(fall)", in: self)
@@ -407,7 +417,7 @@ final class KIServerTests: XCTestCase {
         ask("Wie war mein Schlaf? Und trag 300 ml Wasser ein", user); user.expect("lang geworden", timeout: 20); user.settle()
         see("300 ml Wasser eingetragen", user)
         user.photograph("ki-eintrag-zulang", in: self)
-        user.app.buttons.matching(identifier: "Neues Gespräch").allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }?.tap()
+        user.startNewTalk(insteadOf: "lang geworden")
         user.expect("Schon erledigt"); user.settle()
         XCTAssertFalse((field(user).value as? String ?? "").contains("Wasser"), "Die Frage mit dem Eintrag steht wieder im Feld")
         user.photograph("ki-neu-nach-eintrag", in: self)

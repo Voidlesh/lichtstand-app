@@ -504,6 +504,7 @@ import Testing
         ("Ruhige Atmung", "Deine Atemfrequenz lag bei 14 Atemzügen.", "Was sagt der Wert aus?"), ("Ruhige Atmung", "Deine Atemfrequenz lag in den letzten 7 Nächten bei 14,2/min.", "Was sagt der Wert aus?"),
         ("Temperatur", "Deine Temperatur lag bei 36,4°C.", "Was sagt der Wert aus?"), ("Früh ins Bett", "Geh heute um 22:30 Uhr schlafen. Dein Ruhepuls liegt bei 54.", "Was hilft mir beim Einschlafen?"),
         ("Viel gelaufen", "Du bist 8.034 Schritte gegangen, dein VO2max liegt bei 45 und dein Ruhepuls bei 54.", "Was bringt mir das?"),
+        ("Viel gelaufen", "Dein Ruhepuls liegt bei 54, du bist 10.135 Schritte gegangen.", "Was bringt mir das?"),
         ("Sauerstoff im üblichen Bereich", "Dein Sauerstoff lag nachts bei 96 %, deine Atemfrequenz bei 14 Atemzügen.", "Was sagt der Wert aus?"),
     ])
     func harmloseKarteOhneHinweis(title: String, text: String, question: String) {

@@ -33,7 +33,7 @@ final class RechercheTests: XCTestCase {
     /// „Nicht suchen“ enthält dasselbe Wort, deshalb genau.
     private func button(_ title: String, _ user: Bediener) -> XCUIElement {
         let target = user.app.buttons[title].firstMatch
-        if !target.waitForExistence(timeout: 8) || !target.isHittable { _ = user.scroll(to: target) }
+        if !target.waitForExistence(timeout: 8) || !user.isReachable(target) { _ = user.scroll(to: target) }
         return target
     }
     private func search(_ user: Bediener) { button("Suchen", user).tap() }

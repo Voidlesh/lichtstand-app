@@ -17,7 +17,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         /// `lang`: jede Antwort ist lang, für einen Verlauf zum Rollen.
         case lang
         case text, werkzeug, eintragen, mahlzeit, plan, aenderung, routine
-        case ablehnung, abgeschnitten, schema, kontingent, pause, veraltet, zulang, eintragZulang, verlauf, abgelaufen, gesperrt, haengt
+        /// `kontingentKurz`: Die Sperre endet nach 25 Sekunden.
+        case ablehnung, abgeschnitten, schema, kontingent, kontingentKurz, pause, veraltet, zulang, eintragZulang, verlauf, abgelaufen, gesperrt, haengt
         case loeschenOffline, falscherCode, eintragSchema, eintragAbgerissen, keinEssen
         /// Deine eigene KI. `ki`: noch nichts eingerichtet, die KI meldet sich kurz nach dem Code. Ab `kiVerbunden` ist alles eingerichtet.
         case ki, kiComputer, kiZweimal, kiVorher, kiAdresse, kiVerbunden, kiOffline, kiPause, kiAlt, kiAbgelaufen, kiBeendet
@@ -47,7 +48,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case checkIn, checkInLauf
         /// Wie `offline`, aber bei jedem Versuch.
         case offlineImmer
-        var isOnce: Bool { [.abgerissen, .ueberlastet, .zeitlimit, .offline, .offlineSpaet].contains(self) }
+        var isOnce: Bool { [.abgerissen, .ueberlastet, .zeitlimit, .offline, .offlineSpaet, .kontingentKurz].contains(self) }
     }
 
     static let fall: Fall? = {
@@ -166,10 +167,17 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     private static let claude = "https://claude.ai/api/mcp/auth_callback", chatgpt = "https://chatgpt.com/connector_platform_oauth_redirect", computer = "http://localhost:4711/callback"
 
     /// Verbindungen und Stand des laufenden Verbindens. Nur hinter `lock` benutzen.
-    private static var links: [JSONValue] = (isPrepared || fall == .kiFund) && fall != .kiLeer ? [
-        link(1, "Claude", "Claude", claude, days: 40, used: 21, ["sleep", "recovery"]), link(2, "ChatGPT", "ChatGPT", chatgpt, days: 12, used: 1.2, ["training"], writing: fall == .kiZweiKIs ? ["training"] : []),
-        link(3, "Claude", "Claude", claude, days: 3, used: 0.1, ["sleep", "recovery", "training"] + (isChanging ? ["nutrition", "journal"] : []), writing: isChanging ? ["training", "nutrition", "journal"] : []),
-    ].filter { !(fall == .kiEine || fall == .kiRechtOffen || isChanging) || $0["id"]?.text?.hasSuffix("3") == true || (fall == .kiZweiKIs && $0["id"]?.text?.hasSuffix("2") == true) } : []
+    private static var links: [JSONValue] = startLinks()
+    /// In einzelnen Schritten, damit der Übersetzer jeden Typ sofort kennt.
+    private static func startLinks() -> [JSONValue] {
+        guard isPrepared || fall == .kiFund, fall != .kiLeer else { return [] }
+        let first: JSONValue = link(1, "Claude", "Claude", claude, days: 40, used: 21, ["sleep", "recovery"])
+        let second: JSONValue = link(2, "ChatGPT", "ChatGPT", chatgpt, days: 12, used: 1.2, ["training"], writing: fall == .kiZweiKIs ? ["training"] : [])
+        let areas: [String] = isChanging ? ["sleep", "recovery", "training", "nutrition", "journal"] : ["sleep", "recovery", "training"]
+        let third: JSONValue = link(3, "Claude", "Claude", claude, days: 3, used: 0.1, areas, writing: isChanging ? ["training", "nutrition", "journal"] : [])
+        if fall == .kiZweiKIs { return [second, third] }
+        return fall == .kiEine || fall == .kiRechtOffen || isChanging ? [third] : [first, second, third]
+    }
     private static var questionsAboutPairing = 0, pairingState = "open", hasFailed = false
     private static var lostAt: Date?
 
@@ -351,6 +359,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .offlineSpaet: await Self.untilBusyElsewhere(); fail(.notConnectedToInternet)
         case .ueberlastet: await refuse(503, "overloaded")
         case .kontingent: await refuse(429, "quota_used", ["resets_at": Self.quota(1)["resets_at"] ?? .null])
+        case .kontingentKurz: await refuse(429, "quota_used", ["resets_at": .string(Date().addingTimeInterval(25).formatted(.iso8601))])
         case .pause: await refuse(503, "ai_off")
         case .veraltet: await refuse(409, "app_outdated")
         case .gesperrt: await refuse(403, "blocked")

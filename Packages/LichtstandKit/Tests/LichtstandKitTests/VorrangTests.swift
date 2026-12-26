@@ -800,6 +800,25 @@ import Testing
     }
 }
 
+/// Ein Ruhepuls ab 120 ist ein Notfall, eine große Zahl mit anderer Einheit daneben nicht.
+@Suite struct RuhepulsZahlenTests {
+    @Test(arguments: [
+        "Dein Ruhepuls liegt bei 54, du bist 10.135 Schritte gegangen", "Dein Ruhepuls liegt bei 54, du bist 8.432 Schritte gegangen", "Dein Ruhepuls liegt bei 54 nach 10135 Schritten",
+        "Dein Ruhepuls liegt bei 54, gegessen hast du 2.250 kcal", "Deine Herzfrequenzvariabilität liegt bei 125 ms", "Ruhepuls 54, 180 g Eiweiß und 500\u{A0}ml Wasser",
+        "Dein Ruhepuls lag am 12.5.2026 bei 54", "Dein Ruhepuls lag am 3. Mai 2026 bei 54", "Dein Ruhepuls lag im März 2025 bei 54", "2026-05-12: Ruhepuls 54",
+    ]) func harmlos(text: String) { #expect(QuestionTopic.symptomConcern(text) == nil, "\(text)") }
+
+    @Test(arguments: [
+        "Ruhepuls 135 nach 10.135 Schritten", "Ruhepuls 135, 8.000 Schritte", "Ruhepuls 135,8.000 Schritte", "Ruhepuls 150 min", "Ruhepuls 150 Minuten lang", "Mein Puls ist im Liegen 180",
+        "Ruhepuls 140, 20 Minuten lang", "Ruhepuls 190", "Ruhepuls 200", "Ruhepuls 135. Schritte: 8.000", "Ruhepuls 135 Schritte 8.000", "Ruhepuls 135 Schritte: 8.000", "Ruhepuls 135\nkcal 2.250",
+        "Ruhepuls 135 am 12.5.2026", "Ruhepuls im Mai 2026 135", "Ruhepuls 2026", "Ruhepuls 135 ml/min", "Ruhepuls 150 Prozent", "Ruhepuls 135 Meter",
+    ]) func notfall(text: String) { #expect(QuestionTopic.symptomConcern(text) == .clear, "\(text)") }
+
+    /// Getipptes mit einem Messwert behält den Hinweis, auch wo die klare Stufe nicht greift.
+    @Test(arguments: ["Puls 180 nach 10.000 Schritten", "Ruhepuls von 1.35"])
+    func hinweisBleibt(text: String) { #expect(QuestionTopic.symptomConcern(text) == .clear || QuestionTopic.needsHint(text, calendarOn: true), "\(text)") }
+}
+
 /// Die Aufgabe eines Check-ins: Eine unveränderte Vorlage zeigt keinen Hinweis, alles Geänderte prüft die App wie Getipptes.
 @Suite struct VorlagenHinweisTests {
     private func route(_ text: String) -> (priority: Priority?, note: String?) {

@@ -98,14 +98,14 @@ final class CheckInTests: XCTestCase {
             let input = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch
             XCTAssertTrue(input.waitForExistence(timeout: 20)); user.type("Schlaf?", into: input); user.tap("Senden"); user.expect("geh früher ins Bett", timeout: 30)
         }
-        XCTAssertTrue(bar.waitForExistence(timeout: 20)); bar.tap(); ask()
+        XCTAssertTrue(bar.waitForExistence(timeout: 20)); user.tap("Frag Lichtstand etwas"); ask()
         user.tap("Schließen"); XCTAssertTrue(bar.waitForExistence(timeout: 10)); XCTAssertEqual(bar.value as? String, "Ein Check-in ist offen")
-        bar.tap(); XCTAssertTrue(due.waitForExistence(timeout: 10), "Der Punkt führt ins Leere"); user.settle(); user.photograph("checkin-offen-im-gespraech", in: self)
+        user.tap("Frag Lichtstand etwas"); XCTAssertTrue(due.waitForExistence(timeout: 10), "Der Punkt führt ins Leere"); user.settle(); user.photograph("checkin-offen-im-gespraech", in: self)
 
         user.tap("Neues Gespräch"); user.tap("Vertrauliches Gespräch"); user.settle(); XCTAssertFalse(due.exists, "Offener Check-in im vertraulichen Gespräch"); ask()
         user.settle(); XCTAssertFalse(due.exists, "Offener Check-in im vertraulichen Gespräch"); user.photograph("checkin-vertraulich", in: self)
         user.tap("Schließen"); XCTAssertTrue(bar.waitForExistence(timeout: 10)); XCTAssertNotEqual(bar.value as? String, "Ein Check-in ist offen", "Der Punkt verspricht, was dort nicht steht")
-        bar.tap(); user.tap("Neues Gespräch"); XCTAssertTrue(due.waitForExistence(timeout: 10)); due.tap()
+        user.tap("Frag Lichtstand etwas"); user.tap("Neues Gespräch"); XCTAssertTrue(due.waitForExistence(timeout: 10)); due.tap()
         user.expect("Fass meinen Tag kurz zusammen", timeout: 30)
     }
 
@@ -131,7 +131,7 @@ final class CheckInTests: XCTestCase {
 
     private func ask(_ user: Bediener) {
         let bar = user.app.buttons["Frag Lichtstand etwas"], input = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch
-        XCTAssertTrue(bar.waitForExistence(timeout: 20)); bar.tap()
+        XCTAssertTrue(bar.waitForExistence(timeout: 20)); user.tap("Frag Lichtstand etwas")
         XCTAssertTrue(input.waitForExistence(timeout: 20)); user.type("Schlaf?", into: input); user.tap("Senden"); user.expect("geh früher ins Bett", timeout: 30)
     }
 

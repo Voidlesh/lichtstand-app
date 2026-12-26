@@ -190,7 +190,7 @@ final class GespraecheTests: XCTestCase {
         ask("Wie war mein Training?", user); user.expect("geh früher ins Bett", timeout: 20); user.settle()
         ask("Und morgen?", user); user.expect("lang geworden", timeout: 20); user.settle()
         if let field = input(user) { user.type("Etwas ganz anderes", into: field) }
-        user.settle(); user.app.buttons.matching(identifier: "Neues Gespräch").allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }?.tap(); user.settle()
+        user.settle(); user.startNewTalk(insteadOf: "lang geworden")
         XCTAssertEqual(input(user)?.value as? String, "Etwas ganz anderes", "Das Getippte ist weg")
         user.expect("steht noch im alten Gespräch"); user.photograph("neu-mit-getipptem", in: self)
         user.tap("Gespräche"); user.tap("Wie war mein Training?"); user.expect("Du: Und morgen?")

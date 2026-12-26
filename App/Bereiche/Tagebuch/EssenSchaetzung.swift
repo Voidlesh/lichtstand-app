@@ -532,8 +532,11 @@ struct EssenSchaetzungView: View {
     /// Eine selbst gewählte Uhrzeit bleibt. Sonst bekommt, wer eine andere Mahlzeit wählt, deren übliche Zeit.
     private var date: Date { time ?? planned.flatMap { $0.slot == slot ? $0.date : nil } ?? TagebuchDatum.moment(on: day, hour: TagebuchDatum.hour(for: slot)) }
 
-    /// Bis jetzt, an einem früheren Tag bis 23:59 Uhr. Nennt das Gespräch schon eine spätere Zeit, bleibt sie wählbar.
-    private var latest: Date { max(date, min(Date(), day.adding(1).start().addingTimeInterval(-60))) }
+    /// Bis jetzt, an einem früheren Tag bis 23:59 Uhr. Nennt das Gespräch schon eine spätere Zeit, bleibt sie wählbar, auch nachdem jemand eine frühere gewählt hat.
+    private var latest: Date {
+        let now = min(Date(), day.adding(1).start().addingTimeInterval(-60))
+        return max(date, planned?.date ?? now, now)
+    }
 
     private func add() {
         let date = self.date, meals = items.map { MealEntry(date: date, slot: slot, food: $0.food, grams: $0.grams) }

@@ -6,7 +6,8 @@ import LichtstandKit
 /// Warum eine Antwort nicht ging, mit dem, was die App dazu anbietet.
 struct CoachFehler: LocalizedError, Equatable {
     typealias Remedy = ServerProblem.Remedy
-    let message: String, remedies: [Remedy]
+    private(set) var message: String
+    let remedies: [Remedy]
     /// Bei Fehlern des Servers.
     var code: ServerProblem.Code?
     /// Ende der Sperre bei einem aufgebrauchten Kontingent.
@@ -21,6 +22,14 @@ struct CoachFehler: LocalizedError, Equatable {
     }
 
     func pause(at now: Date) -> Date? { code.flatMap { ServerProblem($0, resetsAt: resetsAt).pause(at: now) } }
+
+    /// Nach dem Ende einer Kontingentsperre stimmt ihr Satz nicht mehr: Dann geht dieselbe Frage wieder.
+    func updated(at now: Date) -> CoachFehler {
+        guard let code, ServerProblem(code, resetsAt: resetsAt).isOver(at: now) else { return self }
+        var copy = offering([.retry])
+        copy.message = "Dein Kontingent ist wieder da."
+        return copy
+    }
 
     func without(_ remedy: Remedy) -> CoachFehler { offering(remedies.filter { $0 != remedy }) }
     func with(_ remedy: Remedy) -> CoachFehler { remedies.contains(remedy) ? self : offering(remedies + [remedy]) }
