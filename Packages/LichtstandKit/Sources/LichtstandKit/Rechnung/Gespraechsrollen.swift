@@ -50,10 +50,11 @@ public enum ChatScroll: Equatable, Sendable {
     public struct Round: Equatable, Sendable {
         public static let limit = 10
         public private(set) var count = 0
-        private var turn = "", isSettled = false, isLeft = false
-        /// Die Tastatur nahm Platz weg, deshalb zählt jetzt der Notrufhinweis der letzten Antwort.
-        public private(set) var isAgain = false
+        private var turn = "", isSettled = false, isLeft = false, isAgain = false
         public init() {}
+
+        /// Die Tastatur nahm Platz weg, deshalb zählt jetzt der Notrufhinweis der letzten Antwort. Nur in dieser Runde, auch wenn die nächste noch nicht gerollt hat.
+        public func isAgain(_ turn: String) -> Bool { turn == self.turn && isAgain }
 
         public func isOpen(_ turn: String) -> Bool { turn != self.turn || (!isSettled && count < Self.limit) }
         /// Zählt mit. `false`: nicht mehr rollen.
@@ -78,6 +79,32 @@ public enum ChatScroll: Equatable, Sendable {
             isAgain = true
         }
         /// Die Tastatur geht zu. Ein Rollen, das nur ihr galt, fällt weg, damit dabei nichts springt.
-        public mutating func close(_ turn: String) { if turn == self.turn, isAgain { isSettled = true } }
+        public mutating func close(_ turn: String) { if isAgain(turn) { isSettled = true } }
+    }
+
+    /// Ein Finger bewegt das Gespräch. Schließt dasselbe Wischen die Tastatur, war es kein Rollen zu einer eigenen Stelle.
+    public struct Drag: Equatable, Sendable {
+        public let turn: String
+        private let start: Double, wasTyping: Bool
+        private var end: Double?, hasClosed = false
+
+        public init(turn: String, at place: Double, isTyping: Bool) { self.turn = turn; start = place; wasTyping = isTyping }
+
+        /// Greift jemand noch im Ausrollen wieder zu, bleibt es dieselbe Bewegung, außer sie hat die Tastatur geschlossen.
+        public static func grabbed(after old: Drag?, turn: String, at place: Double, isTyping: Bool) -> Drag {
+            guard var old, old.turn == turn, !old.hasClosed else { return Drag(turn: turn, at: place, isTyping: isTyping) }
+            old.end = nil
+            return old
+        }
+        public mutating func closeKeyboard() { hasClosed = true }
+        public mutating func rest(at place: Double) { end = place }
+
+        public var isResting: Bool { end != nil }
+        /// Die Meldung, dass die Tastatur zugeht, kann kurz nach dem Stillstand kommen.
+        public var mayStillClose: Bool { wasTyping && !hasClosed }
+        /// Solange das offen ist, wird nicht von selbst gerollt.
+        public var holds: Bool { !hasClosed }
+        /// Zählt als eigenes Rollen. Federt das Gespräch nur zurück, hat niemand eine andere Stelle gewählt.
+        public var isOwn: Bool { !hasClosed && end.map { abs($0 - start) > 1 } == true }
     }
 }

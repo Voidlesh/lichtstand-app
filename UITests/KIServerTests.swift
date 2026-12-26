@@ -592,6 +592,11 @@ final class KIServerTests: XCTestCase {
             // Eine Sekunde nach dem letzten Rollen ist das Gespräch zur Ruhe gekommen, erst dann zeigt sich der Fehler.
             Thread.sleep(forTimeInterval: 2)
             field(user).tap(); user.settle(); seeHelp(user, name + "Tastatur"); user.photograph(name + "hinweis-tastatur", in: self)
+            // Das Wegwischen der Tastatur bewegt das Gespräch mit. Das ist kein eigenes Rollen: Beim nächsten Öffnen ist der Hinweis wieder zu sehen.
+            let keyboard = user.app.keyboards.firstMatch, input = user.app.descendants(matching: .any)["eingabe"].firstMatch.frame.minY / user.app.frame.height
+            user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: input - 0.08)).press(forDuration: 0.05, thenDragTo: user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.97)))
+            XCTAssertTrue(keyboard.waitForNonExistence(timeout: 8), name + "Die Tastatur lässt sich nicht wegwischen"); user.settle()
+            field(user).tap(); user.settle(); seeHelp(user, name + "Tastatur nach dem Wegwischen"); user.photograph(name + "hinweis-tastatur-wieder", in: self)
         }
         let user = open("assistent", "text", more: Self.largest), note = user.element("Geht es dir nicht gut", in: .staticText)
         ask("Mein Kind hat Seidelbast genascht", user); user.expect("geh früher ins Bett", timeout: 20); user.settle(); Thread.sleep(forTimeInterval: 2)

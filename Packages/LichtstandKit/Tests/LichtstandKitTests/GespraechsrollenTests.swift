@@ -75,14 +75,14 @@ struct GespraechsrollenTests {
         func rolls(_ answer: String) -> Bool { round.roll(answer) }
         #expect(rolls("a")); round.settle("a")
         round.reopen("a")
-        #expect(round.isAgain && rolls("a"))
+        #expect(round.isAgain("a") && rolls("a"))
         round.settle("a")
         // Wird die Tastatur höher, wieder. Geht sie zu, nicht.
         round.reopen("a"); #expect(round.isOpen("a"))
         round.close("a"); #expect(!round.isOpen("a"))
         // Oft auf und zu zählt nicht gegen die Grenze, eine neue Antwort beginnt von vorn.
         for _ in 0..<20 { round.reopen("a"); #expect(rolls("a")); round.settle("a") }
-        #expect(rolls("b") && !round.isAgain)
+        #expect(rolls("b") && !round.isAgain("b"))
         round.close("b"); #expect(round.isOpen("b"))
     }
 
@@ -92,8 +92,51 @@ struct GespraechsrollenTests {
         func rolls(_ answer: String) -> Bool { round.roll(answer) }
         #expect(rolls("a"))
         round.leave("a"); round.reopen("a")
-        #expect(!round.isOpen("a") && !round.isAgain)
+        #expect(!round.isOpen("a") && !round.isAgain("a"))
         round.reopen("b")
-        #expect(round.isAgain && rolls("b"))
+        #expect(round.isAgain("b") && rolls("b"))
+    }
+
+    /// War bei der letzten Antwort die Tastatur offen, gilt „Hinweis zuerst“ nicht schon für die nächste Frage, auch bevor sie zum ersten Mal rollt.
+    @Test func vorrangNurInDerEigenenRunde() {
+        var round = ChatScroll.Round()
+        round.settle("a"); round.reopen("a")
+        #expect(round.isAgain("a"))
+        #expect(!round.isAgain("b"))
+        // Das Schließen gilt nur der alten Runde.
+        round.close("b")
+        #expect(round.isOpen("a") && round.isOpen("b"))
+    }
+
+    /// Wischt jemand die Tastatur weg, bewegt sich das Gespräch mit. Das zählt nicht, egal ob erst das Gespräch steht oder erst die Tastatur zugeht.
+    @Test func wegwischenDerTastaturZaehltNicht() {
+        var first = ChatScroll.Drag(turn: "a", at: 64, isTyping: true)
+        first.closeKeyboard(); first.rest(at: 0)
+        #expect(first.isResting && !first.isOwn && !first.mayStillClose && !first.holds)
+        var second = ChatScroll.Drag(turn: "a", at: 64, isTyping: true)
+        second.rest(at: 0)
+        #expect(second.mayStillClose && second.holds)
+        second.closeKeyboard()
+        #expect(!second.isOwn && !second.mayStillClose && !second.holds)
+        // Wer danach wieder zugreift, rollt selbst.
+        var next = ChatScroll.Drag.grabbed(after: second, turn: "a", at: 0, isTyping: false)
+        next.rest(at: 90)
+        #expect(next.isOwn && !next.mayStillClose)
+    }
+
+    /// Echtes Rollen zählt, auch mit offener Tastatur, Zurückfedern nicht.
+    @Test func eigenesRollenZaehlt() {
+        var typing = ChatScroll.Drag(turn: "a", at: 64, isTyping: true)
+        #expect(!typing.isOwn && !typing.isResting)
+        typing.rest(at: 10)
+        #expect(typing.isOwn)
+        var bounce = ChatScroll.Drag(turn: "a", at: 64, isTyping: false)
+        bounce.rest(at: 64.5)
+        #expect(!bounce.isOwn && !bounce.mayStillClose)
+        // Im Ausrollen noch einmal zugegriffen: Es zählt der ganze Weg.
+        var again = ChatScroll.Drag.grabbed(after: typing, turn: "a", at: 30, isTyping: true)
+        #expect(!again.isResting)
+        again.rest(at: 30)
+        #expect(again.isOwn)
     }
 }

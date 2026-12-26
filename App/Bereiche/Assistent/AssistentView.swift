@@ -38,8 +38,8 @@ struct AssistentView: View {
     private static let failureID = UUID(), waysID = UUID()
     /// Zählt mit, wie oft in dieser Runde gerollt wurde und ob sie zur Ruhe gekommen ist.
     @State private var scrolling = ChatScroll.Round()
-    /// Wo das Gespräch stand, als ein Finger es anfasste.
-    @State private var dragStart: CGFloat?
+    /// Ein Finger bewegt das Gespräch, oder hat es eben getan.
+    @State private var drag: ChatScroll.Drag?
 
     init() {}
 
@@ -393,14 +393,20 @@ struct AssistentView: View {
             // Höhe ohne Kopfleiste, Eingabe und Tastatur.
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, visibleHeight) { resize(to: new) } }
             .onScrollPhaseChange { _, phase, context in
-                let place = context.geometry.contentOffset.y
-                if phase == .interacting { scrolling.settle(turn); showsField = false; if dragStart == nil { dragStart = place } }
-                guard phase == .idle, let start = dragStart else { return }
-                dragStart = nil
-                // Federt es nur zurück, hat niemand eine andere Stelle gewählt.
-                if abs(place - start) > 1 { scrolling.leave(turn) }
+                let place = Double(context.geometry.contentOffset.y)
+                if phase == .interacting { scrolling.settle(turn); showsField = false; drag = .grabbed(after: drag, turn: turn, at: place, isTyping: isTyping) }
+                if phase == .idle { drag?.rest(at: place) }
             }
-            .onChange(of: isTyping) { if !isTyping { scrolling.close(turn) } }
+            .task(id: drag) {
+                guard let done = drag, done.isResting else { return }
+                // Geht die Tastatur in dieser Zeit zu, beginnt die Aufgabe mit dem neuen Stand von vorn.
+                if done.mayStillClose { try? await Task.sleep(for: .milliseconds(500)) }
+                guard !Task.isCancelled else { return }
+                if done.isOwn, done.turn == turn { scrolling.leave(turn) }
+                drag = nil
+            }
+            // Ob zuerst das Feld den Fokus meldet oder zuerst die Höhe schrumpft, ist egal: Beides öffnet die Runde.
+            .onChange(of: isTyping) { if isTyping { showHelpAgain() } else { drag?.closeKeyboard(); scrolling.close(turn) } }
             .onChange(of: talk.editedResearch) { showsField = talk.editedResearch != nil }
             // Wer weiterschreibt, will die Zeile sehen, auch wenn er vorher gerollt hat.
             .onChange(of: editedQuestion) { showsField = talk.editedResearch != nil }
@@ -434,8 +440,13 @@ struct AssistentView: View {
 
     /// Nimmt die Tastatur Platz weg, muss der Notrufhinweis der letzten Antwort trotzdem ganz zu sehen sein, auch lange nach dem letzten Rollen.
     private func resize(to height: CGFloat) {
-        if height < visibleHeight, isTyping, dragStart == nil, talk.editedResearch == nil, talk.failureNote != nil || talk.messages.last?.calls.isEmpty == false { scrolling.reopen(turn) }
+        if height < visibleHeight, isTyping { showHelpAgain() }
         visibleHeight = height
+    }
+
+    private func showHelpAgain() {
+        guard drag?.holds != true, talk.editedResearch == nil, talk.failureNote != nil || talk.messages.last?.calls.isEmpty == false else { return }
+        scrolling.reopen(turn)
     }
 
     /// Die Frage für die Suche, die gerade jemand ändert.
@@ -485,7 +496,7 @@ struct AssistentView: View {
         // Ohne Netz ist die Frage wieder im Feld, darüber steht höchstens eine ältere Antwort.
         if failed { return Rollziel(id: Self.failureID) }
         // Mit Tastatur reicht der Platz selten für mehr als den Hinweis, dann geht er allem vor.
-        if scrolling.isAgain, let last, !last.calls.isEmpty { return helpTarget }
+        if scrolling.isAgain(turn), let last, !last.calls.isEmpty { return helpTarget }
         // Auch unter einem Notrufhinweis: Die 112 steht unten immer da, der Weg aus dem Fehler nur auf der Karte. Nur bei einer Ablehnung geht der Hinweis vor.
         if let failure = talk.failure {
             if let last, !last.calls.isEmpty,
