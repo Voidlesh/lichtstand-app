@@ -24,6 +24,20 @@ public struct ReadActivity: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
+public extension [ReplyPart] {
+    /// Ob der Assistent Termine gelesen hat, bevor er diese Änderung vorschlug. Bleibt auch nach einem Neustart bekannt.
+    func readCalendar(before change: UUID) -> Bool {
+        for part in self {
+            switch part {
+            case .read(let activity) where activity.actionID == "get_calendar" && !activity.isFailed: return true
+            case .change(let id) where id == change: return false
+            default: continue
+            }
+        }
+        return false
+    }
+}
+
 /// Ein Stück einer Antwort. Text und Aktionen wechseln sich ab.
 public enum ReplyPart: Codable, Sendable, Equatable {
     case text(String), read(ReadActivity), change(UUID), chart(ChartRequest)

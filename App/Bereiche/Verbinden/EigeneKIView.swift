@@ -274,7 +274,10 @@ private struct EigeneKIInhalt: View {
     private var stop: some View {
         Section {
             Button(role: .destructive) { asksToStop = true } label: { FarbLabel("Übertragung beenden und Kopie löschen", "trash.fill", Theme.alert) }
-                .confirmationDialog("Übertragung beenden?", isPresented: $asksToStop, titleVisibility: .visible) { Button("Beenden und löschen", role: .destructive, action: stopAll) } message: {
+                .alert("Übertragung beenden?", isPresented: $asksToStop) {
+                    Button("Beenden und löschen", role: .destructive, action: stopAll)
+                    Button("Abbrechen", role: .cancel) { asksToStop = false }
+                } message: {
                     Text.ganz("Lichtstand löscht die Kopie deiner Werte auf dem Server und trennt jede verbundene KI. Was deine KI schon gelesen hat, kann Lichtstand nicht zurückholen.")
                 }
             if let message { Hinweiszeile(text: message) }

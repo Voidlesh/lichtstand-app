@@ -63,8 +63,9 @@ struct CheckInBearbeiten: View {
                 time
                 if !isNew { manage }
             }
+            .unterLeisteAusblenden()
             // Auch hier schreibt jemand frei, was ihm fehlt.
-            .safeAreaInset(edge: .bottom, spacing: 0) { Notrufzeile.talk.leistenGrund() }
+            .untenFest { Notrufzeile.talk }
             .lichtForm().ohneSilbentrennung().umbruchwache()
             .environment(\.locale, KoerperText.german)
             .navigationTitle(isNew ? "Neuer Check-in" : "Check-in ändern").navigationBarTitleDisplayMode(.inline)
@@ -100,12 +101,14 @@ struct CheckInBearbeiten: View {
             switch kind {
             case .daily: EmptyView()
             case .weekly: CheckInTage(selection: $weekdays).padding(.vertical, Theme.Space.xs)
+                // Sonst beginnt die Linie darunter erst am ersten Buchstaben im Kreis.
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             case .monthly: MenueFeld(title: "Tag im Monat", selection: $monthDay, options: (1...31).map { ($0, $0 == 31 ? "Letzter Tag" : "\($0).") })
             case .once: DatePicker("Tag", selection: date($day), in: DayKey(Gespraeche.now).start()..., displayedComponents: .date).foregroundStyle(Theme.text).tint(Theme.accent).formularZeile()
             }
             DatePicker("Uhrzeit", selection: clock, displayedComponents: .hourAndMinute).foregroundStyle(Theme.text).tint(Theme.accent).formularZeile()
             if kind != .once {
-                Toggle("Enddatum", isOn: Binding(get: { draft.end != nil }, set: { draft.end = $0 ? DayKey(Gespraeche.now).adding(30) : nil })).foregroundStyle(Theme.text)
+                Toggle("Enddatum", isOn: Binding(get: { draft.end != nil }, set: { draft.end = $0 ? DayKey(Gespraeche.now).adding(30) : nil })).toggleStyle(SchalterStil(isShort: true)).foregroundStyle(Theme.text)
                 if let end = draft.end {
                     DatePicker("Letzter Tag", selection: date(Binding(get: { end }, set: { draft.end = $0 })), in: min(end, DayKey(Gespraeche.now)).start()..., displayedComponents: .date)
                         .foregroundStyle(Theme.text).tint(Theme.accent).formularZeile()
@@ -132,7 +135,7 @@ struct CheckInBearbeiten: View {
 
     private var manage: some View {
         Section {
-            Toggle("Pausiert", isOn: $draft.isPaused).foregroundStyle(Theme.text)
+            Toggle("Pausiert", isOn: $draft.isPaused).toggleStyle(SchalterStil(isShort: true)).foregroundStyle(Theme.text)
             Button { asksToDelete = true } label: { FarbLabel("Check-in löschen", "trash.fill", Theme.alert) }.formularZeile()
                 .confirmationDialog("Check-in löschen?", isPresented: $asksToDelete, titleVisibility: .visible) {
                     Button("Löschen", role: .destructive) { model.deleteCheckIn(draft.id); dismiss() }

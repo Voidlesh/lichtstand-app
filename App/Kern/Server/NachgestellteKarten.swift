@@ -6,7 +6,7 @@ extension NachgestellterServer {
     /// Karten, wie sie das Sprachmodell schriebe. Die dritte nennt eine erfundene Zahl und darf nie erscheinen.
     static func cards(_ body: JSONValue) -> JSONValue {
         let text = body["messages"]?.items?.first?["content"]?.items?.first?["text"]?.text ?? "", brief = try? JSONValue(data: Data(text.utf8))
-        let score = brief?["areas"]?["sleep"]?["score"]?.int.map { "Dein Schlafwert liegt heute bei \($0) Punkten." } ?? "Deine Nacht ist ausgewertet."
+        let score = brief?["areas"]?["sleep"]?["score"]?.int.map { "Dein Schlafwert liegt heute bei \($0) %." } ?? "Deine Nacht ist ausgewertet."
         func card(_ page: String, _ topic: String, _ title: String, _ text: String, _ question: String) -> JSONValue {
             ["page": .string(page), "topic": .string(topic), "title": .string(title), "text": .string(text), "question": .string(question)]
         }

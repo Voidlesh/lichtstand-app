@@ -8,12 +8,12 @@ public extension QuestionTopic {
         ei eier eiern ein eine einem einen einer eisen eiweiß energie enthalten entwicklung erholt erholung erkläre ernährung erreicht essen februar
         fit fitness fitter form fortschritte freitag frühstück für ganz gegen gegessen geht genau geschlafen gestern gewicht gib gibt gramm gut hab
         habe hast hat hatte hatten herzfrequenz herzfrequenzvariabilität heute heutiger hinweis hrv ich im in ins insgesamt ist januar jetzt juli juni
-        kaffee kalenderalter kalium kalorien kalorienziel kann kannst km koffein kohlenhydrate kommt körperfett lange laufe laufen lebensmittel linsen
+        kaffee kalender kalenderalter kalium kalorien kalorienziel kann kannst km koffein kohlenhydrate kommt körperfett lange lauf laufe laufen lebensmittel linsen
         liste lohnt macht mahlzeit mai man märz mein meine meinem meinen meiner meines menge mit mittag mittagessen mittwoch monat monate montag
-        morgen morgens muss nach nacht nächte nenne normal november oder oktober pensum platz protein prozent puls qualität rem rezept rezepte richtig
+        morgen morgens muss nach nacht nächte nenne normal november oder oktober passen passt pensum platz protein prozent puls qualität rem rezept rezepte richtig
         rückenübungen ruhepuls sag sage sagt samstag sauerstoff schlaf schlafe schlafen schlafenszeit schlafphasen schlafzeit schritte september sich
-        sieht sind soll sollte sonntag sport stand steckt stehen steht stemmen stolperfallen stunde stunden tag tage tagen tiefschlaf trainiere
-        trainieren training trainingsplan trend trinken überblick übermorgen übersicht übung übungen uhr um und veränderung verbessert vergleich vergleiche
+        sieht sind soll sollte sonntag spaziergang sport stand steckt stehen steht stemmen stolperfallen stunde stunden tag tage tagen termin termine tiefschlaf trainiere
+        trainieren training trainings trainingsplan trend trinken überblick übermorgen übersicht übung übungen uhr um und veränderung verbessert vergleich vergleiche
         verlauf viel viele vitalwerte vitamin vo2 von vor vorgestern wann war waren warum was wasser weil welche welchem welchen welcher welches wenn
         werde werden werte weshalb wie wiege wieso wird woche wochen womit woran zeig zeige ziel zielbereich zucker zusammenfassung zusammenhang
         zustande

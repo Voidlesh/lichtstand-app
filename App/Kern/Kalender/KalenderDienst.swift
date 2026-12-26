@@ -76,6 +76,7 @@ final class EventKitDienst: KalenderDienst {
     // MARK: Der eigene Kalender
 
     func hasCalendar(_ id: String) -> Bool { store.calendar(withIdentifier: id) != nil }
+    func reload() { store.reset() }
 
     /// Am liebsten in iCloud, sonst auf dem iPhone. Manche Konten lassen keinen neuen Kalender zu, dann kommt das nächste.
     func createCalendar(_ remember: (String) throws -> Void) throws -> String {

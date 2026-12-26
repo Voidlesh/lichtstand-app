@@ -86,33 +86,21 @@ private extension HintItem { var isFixed: Bool { if case .fixed = self { true } 
 /// Ganzer Text einer Karte vom Assistenten. Fremder Text: Er erscheint nur als Text, ohne Link und Markdown.
 private struct KartenBlatt: View {
     let card: AssistantCard, made: Date, ask: () -> Void
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.m) {
-                    Text(card.topic.emoji).font(.largeTitle).accessibilityHidden(true)
-                    PageTitle(card.title, subtitle: "Vom Assistenten, heute um \(Format.time(made)) Uhr")
-                    Text.ganz(card.text).font(.body).lineSpacing(5).foregroundStyle(Theme.text).padding(.top, Theme.Space.xs)
-                    Text.ganz("Claude hat das aus deinen Werten geschrieben und kann sich irren.").font(.footnote).foregroundStyle(Theme.textSoft)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text.ganz("Diese Frage geht mit dem Text der Karte an Claude:").font(.footnote).foregroundStyle(Theme.textSoft)
-                        Text.ganz(card.question).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                    }
-                    .padding(.top, Theme.Space.s)
-                }
-                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.xl).padding(.bottom, Theme.Space.xl)
+        Textblatt(glow: card.topic.color) {
+            Text(card.topic.emoji).font(.largeTitle).accessibilityHidden(true)
+            PageTitle(card.title, subtitle: "Vom Assistenten, heute um \(Format.time(made)) Uhr")
+            Text.ganz(card.text).font(.body).lineSpacing(5).foregroundStyle(Theme.text).padding(.top, Theme.Space.xs)
+            Text.ganz("Claude hat das aus deinen Werten geschrieben und kann sich irren.").font(.footnote).foregroundStyle(Theme.textSoft)
+            VStack(alignment: .leading, spacing: 2) {
+                Text.ganz("Diese Frage geht mit dem Text der Karte an Claude:").font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz(card.question).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
             }
-            .safeAreaInset(edge: .bottom) {
-                Button("Dazu nachfragen", systemImage: "bubble.left.fill", action: ask).buttonStyle(.main).padding(.horizontal, Theme.Space.xl).padding(.bottom, Theme.Space.s)
-            }
-            .pageBackground(card.topic.color, strength: 0.16)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+            .padding(.top, Theme.Space.s)
+        } actions: {
+            Button("Dazu nachfragen", systemImage: "bubble.left.fill", action: ask).buttonStyle(.main)
         }
-        // Auf halber Höhe verdeckte der Knopf in sehr großer Schrift den Text.
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
     }
 }
 
@@ -120,27 +108,15 @@ private struct KartenBlatt: View {
 private struct HinweisBlatt: View {
     let briefing: Briefing, ask: (CoachQuestion) -> Void
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.m) {
-                    Text(briefing.topic.emoji).font(.largeTitle).accessibilityHidden(true)
-                    PageTitle(briefing.title, subtitle: HeuteText.titledDay(day) + (briefing.stamp.map { ", \($0) Uhr" } ?? ""))
-                    Text.tidy(briefing.text).font(.body).lineSpacing(5).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, Theme.Space.xs)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.xl).padding(.bottom, Theme.Space.xl)
-            }
-            .safeAreaInset(edge: .bottom) {
-                Button("Dazu nachfragen", systemImage: "bubble.left.fill") { ask(question) }.buttonStyle(.main)
-                    .padding(.horizontal, Theme.Space.xl).padding(.bottom, Theme.Space.s)
-            }
-            .pageBackground(briefing.topic.color, strength: 0.16)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+        Textblatt(glow: briefing.topic.color) {
+            Text(briefing.topic.emoji).font(.largeTitle).accessibilityHidden(true)
+            PageTitle(briefing.title, subtitle: HeuteText.titledDay(day) + (briefing.stamp.map { ", \($0) Uhr" } ?? ""))
+            Text.tidy(briefing.text).font(.body).lineSpacing(5).foregroundStyle(Theme.text).padding(.top, Theme.Space.xs)
+        } actions: {
+            Button("Dazu nachfragen", systemImage: "bubble.left.fill") { ask(question) }.buttonStyle(.main)
         }
-        .presentationDetents([.medium, .large])
     }
 
     /// Aus dem Tagesbericht, weil das Datum am Tagesende schon auf den nächsten Tag fällt.

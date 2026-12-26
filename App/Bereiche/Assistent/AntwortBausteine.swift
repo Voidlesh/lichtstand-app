@@ -69,20 +69,26 @@ struct Notrufzeile: View {
 
 extension View {
     /// Lässt den Inhalt enden, bevor er unter Uhrzeit und Kopfleiste rollt. Ausgeblendet statt zugedeckt: So bleibt der farbige Seitengrund, wie er ist.
-    /// Der Übergang liegt in der Lücke unter den Knöpfen und nimmt der Seite keine Höhe.
-    func unterLeisteAusblenden() -> some View {
+    /// Der Übergang liegt in der Lücke unter den Knöpfen und nimmt der Seite keine Höhe. `isBelowPills`: Dort liegen Filter, dann beginnt er erst
+    /// in der Seite selbst, die oben so viel Abstand braucht.
+    func unterLeisteAusblenden(isBelowPills: Bool = false) -> some View {
         mask {
             VStack(spacing: 0) {
                 LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Theme.Space.m)
                 Color.black
             }
             // Unten reicht die Maske weit über den Rand: Hinter der Eingabe blendet deren eigener Grund aus.
-            .padding(.top, -Theme.Space.m).padding(.bottom, -1000).padding(.horizontal, -100)
+            .padding(.top, isBelowPills ? 0 : -Theme.Space.m).padding(.bottom, -1000).padding(.horizontal, -100)
         }
     }
 
-    /// Grund für eine Leiste am unteren Rand. Ohne ihn läge ihre Schrift auf dem, was dahinter rollt.
-    func leistenGrund() -> some View {
+    /// Eine Leiste, die unten fest steht, immer mit Grund. Einziger Weg dafür: Ohne Grund läge ein Knopf mitten auf dem Text, der dahinter rollt.
+    /// Der Grund beginnt schon `Theme.Space.xl` über der Leiste, so viel Abstand braucht der Inhalt an seinem Ende. `distance`: noch mehr davon.
+    func untenFest(distance: CGFloat = 0, @ViewBuilder _ bar: () -> some View) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) { bar().leistenGrund().padding(.top, distance) }
+    }
+
+    private func leistenGrund() -> some View {
         background {
             // Feste Höhe für den Übergang: Die Fläche reicht bis unter die Tastatur, ein Anteil davon läge dann erst hinter dem Eingabefeld.
             VStack(spacing: 0) {
@@ -91,6 +97,43 @@ extension View {
             }
             .padding(.top, -Theme.Space.xl).ignoresSafeArea().allowsHitTesting(false)
         }
+    }
+}
+
+/// Blatt mit einem Text und einer Handlung, die unten fest steht. Es wird so hoch wie sein Inhalt, bei sehr großer Schrift nimmt es die ganze Höhe.
+struct Textblatt<Content: View, Actions: View>: View {
+    let glow: Color
+    @ViewBuilder let content: () -> Content
+    @ViewBuilder let actions: () -> Actions
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var contentHeight: CGFloat = 0
+    @State private var headHeight: CGFloat = 0
+    @State private var barHeight: CGFloat = 0
+
+    private var detents: Set<PresentationDetent> {
+        typeSize.isAccessibilitySize ? [.large] : contentHeight > 0 && barHeight > 0 ? [.height(contentHeight + headHeight + barHeight)] : [.medium]
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Space.m, content: content)
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .contain).accessibilityIdentifier("blatttext")
+                    .padding(.horizontal, Theme.Space.xl).padding(.bottom, Theme.Space.xl)
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = $0 }
+            }
+            .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { headHeight = $0 }
+            .scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden()
+            .untenFest {
+                VStack(spacing: Theme.Space.xs, content: actions).padding(.horizontal, Theme.Space.xl).padding(.vertical, Theme.Space.s)
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { barHeight = $0 }
+            }
+            .pageBackground(glow, strength: 0.16)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+        }
+        .presentationDetents(detents)
     }
 }
 

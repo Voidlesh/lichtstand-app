@@ -65,6 +65,10 @@ public struct CoachQuestion: Sendable, Equatable {
     /// Notfallprüfung. `nil` im freien Gespräch.
     public var meal: String? { describesMeal ? PhotoQuestion.own(text) : PhotoQuestion.typedMeal(in: text) }
 
+    /// Unverändert aus „Dazu nachfragen“ an einer Karte. Wer etwas dazuschreibt, stellt eine eigene Frage, und nach einem Neustart gilt sie
+    /// auch wieder als eigene: Im Zweifel steht der Notfallhinweis da.
+    public private(set) var isFromCard = false
+
     /// Die Person hat bei „Das klingt nach einem Laborwert“ „Trotzdem schätzen“ gewählt. Gilt nur für genau diesen Text und nur für eine Mahlzeit.
     public private(set) var isCleared = false
     public func cleared() -> CoachQuestion { var copy = self; copy.isCleared = meal != nil; return copy }
@@ -115,6 +119,7 @@ public struct CoachQuestion: Sendable, Equatable {
 
     /// „Dazu nachfragen“ an einer Karte: ihr Text und ihre Frage, beides steht vorher sichtbar da.
     public init(about card: AssistantCard) {
+        isFromCard = true
         text = "\(card.question)\n\nZur Karte „\(card.title)“: \(card.text)"
         // Gespeicherte Karten können aus einer Fassung mit kürzerer Wortliste stammen.
         outgoing = PrivateWords.hide(text: text) || PrivateWords.hide(memory: text) || QuestionTopic.staysHere(imported: text) ? nil : OutgoingText(text)

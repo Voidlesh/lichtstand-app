@@ -49,8 +49,9 @@ struct RoutinenView: View {
                 .buttonStyle(.trainingNebenBreit).accessibilityLabel("\(routine.name) starten")
         }
         .glassCard()
-        .confirmationDialog("„\(routine.name)“ löschen?", isPresented: Binding(get: { toDelete?.id == routine.id }, set: { if !$0 { toDelete = nil } }), titleVisibility: .visible) {
+        .alert("„\(routine.name)“ löschen?", isPresented: Binding(get: { toDelete?.id == routine.id }, set: { if !$0 { toDelete = nil } })) {
             Button("Löschen", role: .destructive) { model.update(\.routines) { $0.removeAll { $0.id == routine.id } } }
+            Button("Abbrechen", role: .cancel) { toDelete = nil }
         } message: { Text(deleteMessage(routine)) }
     }
 

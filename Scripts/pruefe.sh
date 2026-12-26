@@ -29,6 +29,21 @@ hits=$(grep -rnE '(^|[^.A-Za-z])Text\(' App/Bereiche/Verbinden App/Bereiche/Assi
 hits=$(grep -rnF '“ (' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung}.swift --include='*.swift')
 [ -n "$hits" ] && report "Klammer direkt hinter „…“, das bricht falsch um. Lösung: „…“ oder „…“ schreiben oder ein Wort dazwischensetzen." "$hits"
 
+# Ohne Grund und Abstand liegt ein fester Knopf mitten auf dem Text dahinter. `safeAreaBar` von iOS hat selbst einen. Die Fußzeile der Weckerstellen und die Pausenleiste bringen ihren eigenen Grund mit.
+hits=$(grep -rnE 'safeAreaInset\(edge: *\.bottom' App --include='*.swift' | grep -vE '^App/Bereiche/(Assistent/AntwortBausteine|Wecker/WeckerStellenSheet|Training/KraftView)\.swift:')
+[ -n "$hits" ] && report "Leiste am unteren Rand ohne Grund. Lösung: .untenFest { … } benutzen, für ein Blatt mit Text Textblatt oder TagebuchBlatt." "$hits"
+
+# Die Maske schnitte sonst auch den Seitengrund ab, und hinter der Kopfleiste würde es schwarz.
+hits=$(grep -rnE '(lichtForm|pageBackground)\(.*unterLeisteAusblenden\(' App --include='*.swift')
+[ -n "$hits" ] && report "Maske nach dem Seitengrund. Lösung: unterLeisteAusblenden() vor lichtForm(…) und pageBackground(…) schreiben." "$hits"
+
+# iOS zeigt `confirmationDialog` als schmale Sprechblase ohne „Abbrechen“. Das passt nur zu einem kurzen, festen Satz.
+hits=$(find App -name '*.swift' -print0 | xargs -0 perl -CSD -Mutf8 -0777 -ne '
+  while (/confirmationDialog(\((?:[^()]++|(?1))*\))\s*(\{(?:[^{}]++|(?2))*\})\s*message:\s*(\{(?:[^{}]++|(?3))*\})/g) {
+    my ($line, $text) = (1 + (substr($_, 0, $-[0]) =~ tr/\n//), $3); my @words = $text =~ /"([^"]*)"/g;
+    print "$ARGV:$line\n" if !@words || $text =~ /\\\(/ || grep { length > 80 } @words }')
+[ -n "$hits" ] && report "Lange oder zusammengesetzte Rückfrage als schmale Sprechblase. Lösung: .alert mit einem Knopf „Abbrechen“ (role: .cancel) und höchstens drei kurzen Sätzen benutzen." "$hits"
+
 # Das fällt sonst erst beim Bau auf dem Mac auf: `swiftc -parse` lässt es durch. Klammerinhalt zählt nicht, darin stehen auch sonst Kommas.
 hits=$(grep -rnE '@(ObservationIgnored|State|Binding|Bindable|FocusState|GestureState|ScaledMetric|Environment|AppStorage|SceneStorage|AccessibilityFocusState)\b.*\bvar ' "${src[@]}" --include='*.swift' \
   | sed -E -e 's#//.*##' -e ':a' -e 's/\([^()]*\)|\[[^][]*\]|<[^<>]*>|"[^"]*"//g' -e 'ta' | grep -E '\bvar [^{;]*,')

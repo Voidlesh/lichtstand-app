@@ -2,17 +2,25 @@ import Foundation
 
 /// Womit Texte einer verbundenen KI verglichen werden: nur Buchstaben und Ziffern, ohne Groß und Klein, ohne Akzente, in einer Unicode-Form.
 /// Leerraum, Satzzeichen, Anführungszeichen, Bildzeichen und Unsichtbares ändern daran nichts. So übersteht der Vergleich jede Umformung,
-/// beim Sichern wie auf dem Weg hinaus. Ein Text ohne Buchstaben und Ziffern zählt mit seinen Bildzeichen.
+/// beim Sichern wie auf dem Weg hinaus. Ein Text ohne Buchstaben und Ziffern zählt mit seinen Bildzeichen, und einer nur aus Satzzeichen
+/// ab `fewestMarks` Zeichen mit allen: Darin stünde sonst unbemerkt eine Nachricht in Morsezeichen.
 /// Ob ein Text zu einer Menge solcher Schlüssel gehört, sagt nur `Set.holds`: Ein Wort der App gehört nie dazu.
 public struct TextKey: Hashable, Sendable {
     fileprivate enum Form { case words, pictures, visible }
     fileprivate let scalars: [Unicode.Scalar], form: Form
 
-    /// `nil`: Es gibt nichts zu vergleichen, der Text ist unsichtbar oder besteht nur aus Satzzeichen. „-“ steht in jedem Datum.
+    /// Kürzere wie „-“ und „– / –“ stehen auch sonst überall.
+    private static let fewestMarks = 8
+
+    /// `nil`: Es gibt nichts zu vergleichen, der Text ist unsichtbar oder besteht nur aus wenigen Satzzeichen.
     public init?(_ text: String) {
         let plain = Self.plain(text), words = plain.filter(Self.isWord)
-        form = words.isEmpty ? .pictures : .words; scalars = words.isEmpty ? plain.filter(Self.isPicture) : words
-        if scalars.isEmpty { return nil }
+        if !words.isEmpty { self.init(scalars: words, form: .words); return }
+        let pictures = plain.filter(Self.isPicture)
+        if !pictures.isEmpty { self.init(scalars: pictures, form: .pictures); return }
+        // Gezählt wird im Original: „…“ ist ein Zeichen, zerlegt wären es drei.
+        guard text.unicodeScalars.count(where: Self.isVisible) >= Self.fewestMarks else { return nil }
+        self.init(scalars: plain.filter(Self.isVisible), form: .visible)
     }
     /// Für einen Satz: Gleicht der Text bis auf Zeichen einem Wort der App, zählen auch die. Sonst träfe „Laufen!“ jedes „Laufen“.
     public static func inSentence(_ text: String) -> TextKey? {

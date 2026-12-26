@@ -153,14 +153,20 @@ struct CoachEinstellungenView: View {
         Section {
             if server.hasConsent {
                 Button { asksToWithdraw = true } label: { warned("Zustimmung zurückziehen", "hand.raised.fill") }.padding(.vertical, Theme.Space.s).formularZeile()
-                    .confirmationDialog("Zustimmung zurückziehen?", isPresented: $asksToWithdraw, titleVisibility: .visible) { Button("Zurückziehen", role: .destructive, action: withdraw) } message: {
+                    .alert("Zustimmung zurückziehen?", isPresented: $asksToWithdraw) {
+                        Button("Zurückziehen", role: .destructive, action: withdraw)
+                        Button("Abbrechen", role: .cancel) { asksToWithdraw = false }
+                    } message: {
                         Text("Ab sofort geht nichts mehr an Claude. Lichtstand antwortet dann ohne Sprachmodell.")
                     }
             }
             if server.access != .none {
                 Button { asksToDelete = true } label: { warned("Verbindung zum Server löschen", "trash.fill") }.disabled(isDeleting).padding(.vertical, Theme.Space.s).formularZeile()
-                    .confirmationDialog("Verbindung löschen?", isPresented: $asksToDelete, titleVisibility: .visible) { Button("Löschen", role: .destructive, action: disconnect) } message: {
-                        Text(server.access == .expired ? "Die Verbindung wird auf diesem iPhone gelöscht. \(ServerZugang.accountRemains)\(leftover)" : "Dein Zugang auf dem Server wird gelöscht\(Abgleich.shared.engine?.hasSomething == true ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : ""). Für einen neuen brauchst du wieder einen Einladungscode.")
+                    .alert("Verbindung löschen?", isPresented: $asksToDelete) {
+                        Button("Löschen", role: .destructive, action: disconnect)
+                        Button("Abbrechen", role: .cancel) { asksToDelete = false }
+                    } message: {
+                        Text(server.access == .expired ? "Gelöscht wird nur auf diesem iPhone. \(ServerZugang.accountRemains)\(leftover)" : "Dein Zugang auf dem Server wird gelöscht\(Abgleich.shared.engine?.hasSomething == true ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : ""). Für einen neuen brauchst du wieder einen Einladungscode.")
                     }
             }
             if let message { Text(message).font(.footnote).foregroundStyle(Theme.text) }

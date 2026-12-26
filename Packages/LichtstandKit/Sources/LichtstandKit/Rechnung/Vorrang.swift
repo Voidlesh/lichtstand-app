@@ -75,15 +75,48 @@ public extension QuestionTopic {
     /// Der eine Weg zu einer Antwort, gleich welcher Anbieter: Vorrangfälle beantwortet `app`, erst alles andere geht an `coach`.
     /// Beide bekommen den Hinweis, den die App darunter setzt. `typed` ist `nil`, wenn niemand etwas selbst geschrieben hat.
     /// `meal`: was davon beschreibt, was jemand gegessen oder genommen hat. Dafür gilt zusätzlich die Prüfung der Schätzseite.
-    static func route(_ text: String?, meal: String? = nil, isCleared: Bool = false, isImport: Bool = false, calendarOn: Bool, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
+    /// `isPrepared`: „Dazu nachfragen“ an einer Karte, unverändert. Den Text hat niemand getippt, deshalb zählt nur, was darin auffällt (`isCalm`).
+    static func route(_ text: String?, meal: String? = nil, isPrepared: Bool = false, isCleared: Bool = false, isImport: Bool = false, calendarOn: Bool, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
         if let urgent = meal.flatMap(mealPriority) { app(urgent, nil); return }
         // Eine unveränderte Vorlage hat die App geschrieben. Schon ein anderes Zeichen, und die Prüfung gilt.
-        let typed = text.flatMap { CheckInTemplate.isUnchanged($0) ? nil : $0 }
+        let typed = text.flatMap { CheckInTemplate.isUnchanged($0) || isPrepared && isCalm(prepared: $0) ? nil : $0 }
         let first = typed.flatMap { priority($0, isMeal: meal != nil, isCleared: isCleared, isImport: isImport, calendarOn: calendarOn) }
         // „Hühnersuppe, bin krank“ geht beim Essen weiter, der Hinweis steht dann trotzdem da.
         let note = meal.flatMap(mealHint) ?? typed.flatMap { needsHint($0, calendarOn: calendarOn) || first == nil && priority($0, calendarOn: calendarOn)?.isEmergency == true ? hint : nil }
         if let first { app(first, note) } else { coach(note) }
     }
+
+    /// Ob in einem Text, den die App vorbereitet hat, nichts auf eine Beschwerde, eine Krise, ein eingenommenes Mittel oder einen auffälligen
+    /// Messwert deutet. Strenger als `priority`: Schon Unklares zählt. Nie für selbst Getipptes, dafür gilt `needsHint`.
+    static func isCalm(prepared text: String) -> Bool {
+        guard priority(text, calendarOn: true) == nil, Intake.concern(text) == nil, symptomConcern(text) == nil, crisisConcern(text) == nil else { return false }
+        let found = words(text)
+        func names(_ starts: [String]) -> Bool { found.contains { word in starts.contains { word.hasPrefix($0) } } }
+        let measures = ["herzfrequenz", "herzrate", "atemfrequenz", "atemzug", "blutsauerstoff"]
+        if found.contains(where: { word in !measures.contains { word.hasPrefix($0) } && alarming.contains { word.hasPrefix($0) } || ["tod", "tot", "leben"].contains(word) }) { return false }
+        if found.contains("mir"), names(["schlecht", "komisch", "elend"]) { return false }
+        // Ein auffälliger Puls zählt überall im Text, außer die Zahl hat eine andere Einheit. Sauerstoff und Temperatur zählen nur neben ihrem Namen:
+        // Ihr Bereich ist für andere Werte normal.
+        let namesPulse = found.contains { word in word.contains("puls") || (word.hasPrefix("herz") && !word.contains("variabilitat")) }
+        var last = ""
+        for (index, word) in found.enumerated() {
+            guard let number = Int(word) else { if readings.contains(where: { word.contains($0) }) { last = word }; continue }
+            let next = found[(index + 1)...].first { Int($0) == nil } ?? ""
+            if namesPulse, (20...39).contains(number) || (120...250).contains(number), !otherUnits.contains(next) { return false }
+            for name in [last, next] {
+                if name.contains("sauerstoff") || name.contains("sattigung"), (50...91).contains(number) { return false }
+                if name.contains("temperatur"), (38...43).contains(number) { return false }
+            }
+        }
+        return true
+    }
+    private static let readings = ["puls", "herz", "hrv", "sauerstoff", "sattigung", "temperatur", "atem"]
+    private static let otherUnits: Set<String> = ["ms", "millisekunden", "grad", "minute", "minuten", "min", "stunde", "stunden", "tage", "tagen", "wochen", "uhr", "km", "kilometer", "schritte", "kcal", "atemzuge", "atemzugen"]
+    /// Körperstellen, Hilfe und Zustände, in der Schreibweise von `words`.
+    private static let alarming = words("""
+        herz brust kopf atem atmen luft arzt ärzt notfall notauf notruf klinik krankenhaus medikament tablett schwach zitter kribbel übel erbrech blut
+        angst panik traurig depress hoffnungslos sinnlos verzweif sterb
+        """)
 
     /// Kein Hinweis nur, wenn jedes Wort harmlos ist und kein eigener Messwert dabeisteht. Ein unbekanntes Wort, auch ein
     /// Tippfehler, reicht. Bei klarem Treffer gibt es die Vorrang-Antwort allein.

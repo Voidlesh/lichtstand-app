@@ -33,7 +33,7 @@ struct VerbindenView: View {
             }
             // Jeder Schritt beginnt oben: Wer es ist und die Warnung stehen zuerst da, auch wenn die Anleitung gerollt war.
             .id(step)
-            .scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize).umbruchwache()
+            .scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden().umbruchwache()
             .pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
             }
             .navigationTitle("KI verbinden").navigationBarTitleDisplayMode(.inline)

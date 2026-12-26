@@ -177,8 +177,8 @@ extension ChangeRecord {
         case "undo_change": return ("arrow.uturn.backward", Theme.textSoft)
         case "remember": return ("brain.head.profile", Theme.accent)
         case "forget": return ("eraser.fill", Theme.textSoft)
-        case "save_check_in": return ("sunrise.fill", Theme.load)
-        case "delete_check_in": return ("sunset.fill", Theme.textSoft)
+        case "save_check_in": return ("bell.fill", Theme.load)
+        case "delete_check_in": return ("bell.slash.fill", Theme.textSoft)
         default: return ("sparkles", Theme.accent)
         }
     }

@@ -26,6 +26,7 @@ struct CheckInsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(AppRouter.self) private var router
     @State private var edited: Bearbeitet?
     @State private var doomed: CheckIn?
     @State private var problem: String?
@@ -65,9 +66,10 @@ struct CheckInsView: View {
     private var needsClaude: some View {
         Section {
             EmptyNote(symbol: "sparkles", title: model.isServerBlocked ? "Nicht mit Beispieldaten" : "Dafür brauchst du Claude",
-                      text: model.isServerBlocked ? "Check-ins fragen Claude nach deinen eigenen Werten. Schalte dafür den Demo-Modus aus."
+                      text: model.isServerBlocked ? "Check-ins fragen Claude nach deinen eigenen Werten. Im Demo-Modus geht das nicht."
                           : "Check-ins beantwortet nur Claude. Wähle „Lichtstand mit Claude“ eine Seite zurück aus und stimme zu.\(checkIns.isEmpty ? "" : " Bis dahin kommt keine Mitteilung.")")
                 .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            if model.isServerBlocked { Button("Demo-Modus ausschalten") { model.switchDemo(false, router) }.formularZeile().listRowBackground(Theme.card) }
         }
     }
 
@@ -81,7 +83,7 @@ struct CheckInsView: View {
 
     private var empty: some View {
         Section {
-            EmptyNote(symbol: "sunrise.fill", title: "Noch keine Check-ins", text: "Lass dich zu festen Zeiten erinnern. Tippst du auf die Mitteilung, stellt Lichtstand dem Assistenten deine Aufgabe.")
+            EmptyNote(symbol: "bell.fill", title: "Noch keine Check-ins", text: "Lass dich zu festen Zeiten erinnern. Tippst du auf die Mitteilung, stellt Lichtstand dem Assistenten deine Aufgabe.")
                 .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
         }
     }
@@ -109,7 +111,7 @@ struct CheckInsView: View {
 
     private func row(_ checkIn: CheckIn, _ now: Date) -> some View {
         HStack(spacing: Theme.Space.m) {
-            FarbSymbol(symbol: checkIn.isActive(at: now) ? "sunrise.fill" : "pause.fill", color: checkIn.isActive(at: now) ? Theme.load : Theme.textFaint)
+            FarbSymbol(symbol: checkIn.isActive(at: now) ? "bell.fill" : "pause.fill", color: checkIn.isActive(at: now) ? Theme.load : Theme.textFaint)
             VStack(alignment: .leading, spacing: 2) {
                 Text.ganz(checkIn.title).foregroundStyle(Theme.text)
                 Text.ganz(checkIn.rhythmText).font(.footnote).foregroundStyle(Theme.textSoft)

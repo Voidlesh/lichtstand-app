@@ -66,7 +66,7 @@ struct OffeneCheckIns: View {
         if let checkIn = model.data.checkIns[id: one.checkIn] {
             let full = "\(checkIn.title), \(when(one))\(more > 0 ? ", noch \(more) offen" : "")", isLarge = typeSize.isAccessibilitySize
             Button { open(CheckInNotice.Target(checkIn: one.checkIn, day: one.day)) } label: {
-                Label { Text.ganz(isLarge ? checkIn.title : full).lineLimit(isLarge ? 2 : nil).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "sunrise.fill").foregroundStyle(Theme.load) }
+                Label { Text.ganz(isLarge ? checkIn.title : full).lineLimit(isLarge ? 2 : nil).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "bell.fill").foregroundStyle(Theme.load) }
                     .font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
             }
             .buttonStyle(.glass).padding(.horizontal, Theme.Space.l).accessibilityLabel(full).accessibilityHint("Stellt dem Assistenten deine Aufgabe in einem neuen Gespräch").accessibilityIdentifier("check-in-offen")
@@ -75,7 +75,7 @@ struct OffeneCheckIns: View {
 
     private func row(_ checkIn: CheckIn, _ one: CheckIn.Occurrence) -> some View {
         HStack(spacing: Theme.Space.m) {
-            Image(systemName: "sunrise.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.load)
+            Image(systemName: "bell.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.load)
                 .frame(width: 42, height: 42).background(Theme.load.opacity(0.16), in: .circle).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text.ganz(checkIn.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)

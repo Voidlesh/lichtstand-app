@@ -47,7 +47,8 @@ struct AssistentView: View {
         #endif
         NavigationStack {
             content.unterLeisteAusblenden()
-                .safeAreaInset(edge: .bottom, spacing: 0) { input }
+                // Beim Tippen auf der Karte endet die Seite schon über dem Übergang, sonst läge die Zeile mit der Schreibmarke darin.
+                .untenFest(distance: isEditingResearch ? Theme.Space.xl : 0) { input }
                 .umbruchwache()
                 #if DEBUG
                 .overlay(alignment: .topLeading) { RollZaehlerAnzeige() }
@@ -257,6 +258,8 @@ struct AssistentView: View {
     /// Kugel und Begrüßung in der Mitte, die Fragekarten direkt über dem Eingabefeld.
     private var start: some View {
         GeometryReader { geo in
+            // Auf dem kleinen iPhone lägen die Fragen unter einem offenen Check-in sonst unter dem Rand.
+            let isTight = geo.size.height < 520 && !talks.shownCheckIns(model, isLarge: false).isEmpty
             ScrollView {
                 if isTyping {
                     // Unten ragt der Übergang der Eingabe herein, dort wäre Text kaum zu lesen.
@@ -268,7 +271,7 @@ struct AssistentView: View {
                         Spacer(minLength: 0)
                         VStack(spacing: 0) {
                             if isConfidential { VertraulichKopf(talk: talk) } else {
-                                AssistentKopf(size: typeSize.isAccessibilitySize ? 72 : 136, note: provider.answerNote)
+                                AssistentKopf(size: typeSize.isAccessibilitySize || isTight ? 72 : 136, note: provider.answerNote)
                                 if provider == .rules { modelLine }
                             }
                         }
@@ -479,9 +482,6 @@ struct AssistentView: View {
         }
         .padding(.top, Theme.Space.m)
         .accessibilityElement(children: .contain).accessibilityIdentifier("eingabe")
-        .leistenGrund()
-        // Beim Tippen auf der Karte endet die Seite schon über dem Übergang, sonst läge die Zeile mit der Schreibmarke darin.
-        .padding(.top, isEditingResearch ? Theme.Space.xl : 0)
     }
 
     /// Vorschläge weichen im Notfall immer, sonst bei sehr großer Schrift, wenn die Hilfe den Platz braucht.
@@ -819,9 +819,11 @@ private struct ClaudeAntwort: View {
 
     @ViewBuilder private func change(_ record: ChangeRecord) -> some View {
         if let chat = record.chat, let basket = model.actions.basket(in: chat), basket.id == record.id { Korbzeile(basket: basket) { check(basket) } }
-        else if record.state == .waiting { PlanVorschlag(record: record) }
+        else if record.state == .waiting { PlanVorschlag(record: record, hasReadCalendar: hasReadCalendar(before: record.id)) }
         else { Aktionszeile(record: record, showsContent: true).padding(Theme.Space.m).glassCard(padding: 0, radius: 22) }
     }
+
+    private func hasReadCalendar(before id: UUID) -> Bool { talk.messages.flatMap { $0.reply?.parts ?? [] }.readCalendar(before: id) }
 
     private func hasFooter(_ parts: [ChatReply.Part]) -> Bool { isThinking || isTorn || message.state == .stopped }
 

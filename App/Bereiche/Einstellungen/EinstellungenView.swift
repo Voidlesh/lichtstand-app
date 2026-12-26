@@ -121,23 +121,43 @@ struct FarbLabel: View {
 }
 
 /// Bei sehr großer Schrift steht der Schalter unter dem Titel: Neben ihm kürzt iOS lange Titel trotz `fixedSize`.
+/// `isShort`: Der Titel ist ein einzelnes Wort. Passt es daneben, bleibt der Schalter auch dann in der Zeile.
 struct SchalterStil: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View { Zeile(configuration: configuration) }
+    var isShort = false
+    func makeBody(configuration: Configuration) -> some View { Zeile(configuration: configuration, isShort: isShort) }
 
     private struct Zeile: View {
         @Environment(\.dynamicTypeSize) private var typeSize
-        let configuration: ToggleStyleConfiguration
+        let configuration: ToggleStyleConfiguration, isShort: Bool
 
         var body: some View {
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    configuration.label.accessibilityHidden(true)
-                    Toggle(isOn: configuration.$isOn) { configuration.label }
-                        .labelsHidden().toggleStyle(.switch).frame(maxWidth: .infinity, alignment: .trailing)
-                }
-            } else {
+            if !typeSize.isAccessibilitySize {
                 Toggle(configuration).toggleStyle(.switch)
+            } else if isShort {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Theme.Space.m) { configuration.label.lineLimit(1).fixedSize().accessibilityHidden(true); Spacer(minLength: 0); toggle }
+                    stacked
+                }
+            } else { stacked }
+        }
+
+        private var stacked: some View {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                configuration.label.accessibilityHidden(true)
+                toggle.frame(maxWidth: .infinity, alignment: .trailing)
             }
+        }
+        private var toggle: some View { Toggle(isOn: configuration.$isOn) { configuration.label }.labelsHidden().toggleStyle(.switch) }
+    }
+}
+
+extension AppModel {
+    /// Beispieldaten ein oder aus, von jeder Seite der Einstellungen.
+    func switchDemo(_ isOn: Bool, _ router: AppRouter) {
+        router.sheet = nil   // Die App lädt neu, dahinter baut sich alles neu auf.
+        Task {
+            await setDemoMode(isOn)
+            await Reminders.reschedule(settings: data.settings, today: today)
         }
     }
 }
@@ -232,7 +252,7 @@ private struct DatenAbschnitt: View {
 
     var body: some View {
         Section {
-            Toggle(isOn: Binding(get: { model.data.settings.demoMode }, set: switchDemo)) { FarbLabel("Demo-Modus", "theatermasks.fill", Theme.strength) }
+            Toggle(isOn: Binding(get: { model.data.settings.demoMode }, set: { model.switchDemo($0, router) })) { FarbLabel("Demo-Modus", "theatermasks.fill", Theme.strength) }
         } footer: {
             Text("Zeigt Beispieldaten. Deine eigenen Einträge bleiben gespeichert und sind nach dem Ausschalten wieder da. Was du im Demo-Modus einträgst, wird nicht behalten.")
         }
@@ -300,15 +320,6 @@ private struct DatenAbschnitt: View {
     private var eraseList: String {
         let periods = hasPeriodData ? "Zyklus-Einträge, " : ""
         return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Wecker, Laborwerte, Gespräche, Gemerktes, Check-ins, Änderungen, \(periods)"
-    }
-
-    private func switchDemo(_ isOn: Bool) {
-        router.sheet = nil   // Die App lädt neu, dahinter baut sich alles neu auf.
-        let app = model
-        Task {
-            await app.setDemoMode(isOn)
-            await Reminders.reschedule(settings: app.data.settings, today: app.today)
-        }
     }
 
     private func export() {

@@ -192,7 +192,7 @@ struct PlanVorlageView: View {
             VStack(spacing: Theme.Space.m) {
                 PlanStartwahl(start: $start).rowCard()
                 TrainingHauptknopf("Plan starten", symbol: "play.fill") { if model.activePlan == nil { begin() } else { asksReplace = true } }
-                    .confirmationDialog("Aktiven Plan wechseln?", isPresented: $asksReplace, titleVisibility: .visible) { Button("Wechseln") { begin() } } message: {
+                    .alert("Aktiven Plan wechseln?", isPresented: $asksReplace) { Button("Wechseln") { begin() }; Button("Abbrechen", role: .cancel) { asksReplace = false } } message: {
                         Text("„\(model.activePlan?.name ?? "")“ wird pausiert. Du kannst ihn später fortsetzen.")
                     }
             }
@@ -342,7 +342,7 @@ struct PlanDetailView: View {
     private func startButton(_ title: String, _ plan: TrainingPlan) -> some View {
         TrainingHauptknopf(title, symbol: "play.fill") { if model.activePlan == nil { activate(plan) } else { asksReplace = true } }
             .disabled(plan.trainingUnits.isEmpty)
-            .confirmationDialog("Aktiven Plan wechseln?", isPresented: $asksReplace, titleVisibility: .visible) { Button("Wechseln") { activate(plan) } } message: {
+            .alert("Aktiven Plan wechseln?", isPresented: $asksReplace) { Button("Wechseln") { activate(plan) }; Button("Abbrechen", role: .cancel) { asksReplace = false } } message: {
                 Text("„\(model.activePlan?.name ?? "")“ wird pausiert.")
             }
     }

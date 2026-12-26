@@ -123,6 +123,8 @@ final class NachgestellterKalender: KalenderDienst, PlanCalendarMemory {
 
     private func place(_ id: String) -> Int? { content.shelves.firstIndex { $0.id == id } }
     func hasCalendar(_ id: String) -> Bool { access == .granted && place(id) != nil }
+    /// Hier gibt es keinen Zwischenstand.
+    func reload() {}
 
     func createCalendar(_ remember: (String) throws -> Void) throws -> String {
         content.number += 1

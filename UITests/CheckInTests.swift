@@ -59,7 +59,7 @@ final class CheckInTests: XCTestCase {
     func testOhneClaude() {
         let user = Bediener("checkIns", options: ["-umbruch"])
         user.expect("Nicht mit Beispieldaten", timeout: 20); user.settle(); user.photograph("checkins-beispieldaten", in: self)
-        XCTAssertFalse(user.element("Eigener Check-in").exists, "Anlegen geht, obwohl nichts käme")
+        XCTAssertFalse(user.element("Eigener Check-in").exists, "Anlegen geht, obwohl nichts käme"); XCTAssertTrue(user.app.buttons["Demo-Modus ausschalten"].isHittable, "Der Weg aus dem Demo-Modus fehlt")
         Bediener("checkIns", options: server("text") + ["-server-neu"]).expect("Check-ins beantwortet nur Claude", timeout: 20)
     }
 
@@ -156,7 +156,9 @@ final class CheckInTests: XCTestCase {
     func testGruppe() {
         let user = Bediener("gespraecheCheckIns", options: server("text"))
         user.expect("Check-in, 10 Gespräche", timeout: 20); user.expect("Welches Frühstück"); user.settle(); user.photograph("gespraeche-gruppe", in: self)
-        user.app.descendants(matching: .any).matching(identifier: "check-in-gruppe").firstMatch.tap(); user.settle(); user.photograph("gespraeche-gruppe-offen", pages: 2, in: self)
+        user.app.descendants(matching: .any).matching(identifier: "check-in-gruppe").firstMatch.tap(); user.settle()
+        XCTAssertTrue(user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Heute, ' OR label BEGINSWITH 'Gestern, '")).firstMatch.exists, "In der Gruppe ist der Zeitpunkt nicht der Titel")
+        user.photograph("gespraeche-gruppe-offen", pages: 2, in: self)
     }
 
     // MARK: Karten
@@ -170,7 +172,42 @@ final class CheckInTests: XCTestCase {
         user.expect("kann sich irren"); user.expect("Was hilft mir heute Abend beim Einschlafen?"); user.settle(); user.photograph("karte", in: self)
         user.tap("Dazu nachfragen"); user.expect("geh früher ins Bett", timeout: 30); user.settle(); user.photograph("karte-nachgefragt", in: self)
         XCTAssertTrue(sent(user).contains("Was hilft mir heute Abend beim Einschlafen?"), "Die Frage ging nicht hinaus")
+        XCTAssertFalse(user.element("Geht es dir nicht gut?").exists, "Der Notfallhinweis steht unter einer harmlosen Karte")
+        XCTAssertTrue(user.app.descendants(matching: .any).matching(identifier: "notruf-fest").firstMatch.isHittable, "Die Zeile mit der 112 fehlt")
         user.tap("Schließen"); user.open(tab: "Fitness"); user.expect("Heute lieber locker"); user.settle(); user.photograph("karten-fitness", in: self)
+    }
+
+    /// „Dazu nachfragen“ liegt nie auf dem Text: in normaler Schrift passt alles ohne Rollen, in großer steht am Ende jede Zeile über dem Knopf.
+    func testKnopfVerdecktNichts() {
+        for (size, name) in [(nil, "normal"), ("UICTContentSizeCategoryAccessibilityL", "gross"), ("UICTContentSizeCategoryAccessibilityXXXL", "groesste")] as [(String?, String)] {
+            for (kind, options) in [("karte", ["-karten"]), ("hinweis", [])] {
+                let place = "\(kind)-\(name)", user = Bediener("heute", options: server("text") + options + (size.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? []))
+                let item = user.app.descendants(matching: .any).matching(identifier: kind).firstMatch
+                guard item.waitForExistence(timeout: 40) else { XCTFail("\(place): fehlt auf der Übersicht"); continue }
+                user.settle()
+                if !item.isHittable { _ = user.scroll(to: item) }
+                item.tap()
+                let text = user.app.descendants(matching: .any).matching(identifier: "blatttext").firstMatch, button = user.element("Dazu nachfragen", in: .button)
+                guard text.waitForExistence(timeout: 10), button.waitForExistence(timeout: 10) else { XCTFail("\(place): Das Blatt ist nicht offen"); continue }
+                user.settle(); user.photograph("blatt-\(place)", in: self)
+                if size != nil {
+                    // Bis der Text stehen bleibt. Unterwegs scheint er weder oben noch unten durch.
+                    var last = CGFloat.infinity
+                    for step in 1...15 where text.frame.maxY < last - 1 {
+                        last = text.frame.maxY
+                        user.app.swipeUp(velocity: .slow); user.settle()
+                        let close = user.app.buttons["Schließen"].firstMatch.frame
+                        seeCleanHead(user, "\(place), Schritt \(step)", bar: CGRect(x: close.minX, y: close.minY, width: close.width, height: close.height + 10))
+                        seeCleanFoot(user, "\(place), Schritt \(step)", under: button.frame)
+                    }
+                    user.photograph("blatt-\(place)-ende", in: self)
+                } else {
+                    XCTAssertGreaterThanOrEqual(text.frame.minY, user.app.buttons["Schließen"].firstMatch.frame.maxY - 1, "\(place): Der Text beginnt unter der Kopfleiste")
+                }
+                XCTAssertLessThanOrEqual(text.frame.maxY, button.frame.minY, "\(place): Der Knopf liegt auf dem Text")
+                XCTAssertTrue(button.isHittable, "\(place): Der Knopf ist verdeckt")
+            }
+        }
     }
 
     /// Ausgeschaltet, ohne Zustimmung, ohne Kontingent, ohne Netz und mit Beispieldaten stehen die festen Texte da, ohne Meldung.

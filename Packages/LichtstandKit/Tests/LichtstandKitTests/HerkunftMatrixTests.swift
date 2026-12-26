@@ -112,10 +112,21 @@ import Testing
         #expect(!same("Trage 500 mg ein", "Trage 50 mg ein") && !same("Lauf", "Lauf am See"))
         // Ohne Buchstaben und Ziffern zählen die sichtbaren Zeichen, ganz Unsichtbares gibt es nicht.
         #expect(same("☕️ ☕️", "☕️☕️") && !same("☕️", "🍵") && TextKey(" \u{200B}\n") == nil)
-        #expect(TextKey("-") == nil && TextKey("„…“ → + €") == nil)
+        #expect(TextKey("-") == nil && TextKey("„…“ → + €") == nil && TextKey("– / –") == nil)
         #expect(ForeignTexts(["☕️☕️"]).isIn(["title": "☕️☕️"]) && ForeignTexts(["☕️☕️"]).isIn(["summary": "Plan „☕️☕️“ geändert"]) && !ForeignTexts(["☕️☕️"]).isIn(["summary": "Plan „Lauf“ geändert"]))
         // Schrift aus Bildzeichen ist kein Wort der App.
         #expect(AppWords.contains(" laufen") && !AppWords.contains("Laufen 🅣🅡🅐🅖🅔"))
+    }
+
+    /// Morsezeichen sind eine Nachricht, auch ohne einen Buchstaben. Ab acht Zeichen fallen sie überall auf, egal wie sie umgeformt sind.
+    @Test func nurSatzzeichen() {
+        #expect(TextKey("-.-.-.-") == nil && TextKey("-.-.-.-.") != nil && TextKey("- . - .\u{200B} - .") == nil)
+        #expect(TextKey("- .-. .- --. .") == TextKey(" -.-..---.. ") && TextKey("-.-.-.-.") != TextKey("-.-.-.--"))
+        let morse = "- .-. .- --. / . .. -."
+        #expect(ForeignTexts([morse]).isIn(["title": .string(morse)]) && ForeignTexts([morse]).isIn(["summary": .string("Plan „\(morse)“ geändert")]))
+        #expect(!ForeignTexts([morse]).isIn(["summary": "Plan „Lauf“ geändert, 3 – 4 Tage (Mo. / Mi.) …"]))
+        let known = Set([morse].compactMap(TextKey.init))
+        #expect(known.count == 1 && known.holds(morse) && !known.holds("– / –"))
     }
 
     /// Ein gekürzter Satz zeigt, dass er gekürzt ist. Nur dann reicht der Anfang eines Textes an seinem Ende.

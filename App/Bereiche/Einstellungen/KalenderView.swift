@@ -7,9 +7,11 @@ import UIKit
 /// Der Kalender des iPhones: was der Assistent darin lesen darf, und geplante Trainings im eigenen Kalender „Lichtstand“.
 struct KalenderView: View {
     @Environment(AppModel.self) private var model
+    @Environment(AppRouter.self) private var router
     @Environment(\.openURL) private var openURL
     @State private var zugang = KalenderZugang.shared
     @State private var asksForConsent = false
+    @State private var showsShared = false
     @State private var asksToEnd = false
     @State private var asksToDelete = false
     @State private var asksAboutNamesake = false
@@ -19,8 +21,11 @@ struct KalenderView: View {
     var body: some View {
         Form {
             if model.data.settings.demoMode {
-                Section { Hinweiszeile(text: "Mit Beispieldaten liest und schreibt Lichtstand nichts in deinem Kalender. Schalte dafür den Demo-Modus in den Einstellungen aus.", symbol: "theatermasks.fill", color: Theme.strength) }
-                    .listRowBackground(Theme.card)
+                Section {
+                    Hinweiszeile(text: "Im Demo-Modus liest und schreibt Lichtstand nichts in deinem Kalender.", symbol: "theatermasks.fill", color: Theme.strength)
+                    Button("Demo-Modus ausschalten") { model.switchDemo(false, router) }.formularZeile()
+                }
+                .listRowBackground(Theme.card)
             } else {
                 if zugang.access == .denied { permission } else if zugang.access == .notAsked, zugang.consent.isGiven || isOn { question }
                 // Ohne Server gibt es niemanden, der Termine lesen könnte.
@@ -28,9 +33,10 @@ struct KalenderView: View {
                 training
             }
         }
-        .lichtForm(Theme.water).unterLeisteAusblenden().umbruchwache()
+        .unterLeisteAusblenden().lichtForm(Theme.water).umbruchwache()
         .navigationTitle("Kalender").navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $asksForConsent) { KalenderZustimmung { Task { await zugang.requestAccess() } } }
+        .sheet(isPresented: $showsShared) { KalenderZustimmung() }
         .task { zugang.changed() }
         .onAppear { zugang.countsContents = true }.onDisappear { zugang.countsContents = false }
     }
@@ -62,13 +68,16 @@ struct KalenderView: View {
                 Toggle(isOn: Binding(get: { zugang.consent.isGiven }, set: { isOn in if isOn { asksForConsent = true } else { zugang.withdraw() } })) {
                     FarbLabel("Termine lesen lassen", "text.magnifyingglass", Theme.sleep)
                 }
-                if zugang.consent.isGiven { choice }
+                if zugang.consent.isGiven {
+                    Button { showsShared = true } label: { FarbLabel("Was hinausgeht", "arrow.up.right", Theme.accent) }.formularZeile()
+                    choice
+                }
             } else {
                 Text.ganz("Das geht nur, wenn Claude antwortet. Auswählen kannst du das in den Einstellungen unter „Assistent“.").font(.subheadline).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true)
             }
         } header: { Text.ganz("Assistent") } footer: {
-            Text.ganz("Dann kann der Assistent dein Training um deine Termine herum planen. Er liest nur, wenn er es für deine Frage braucht.")
+            Text.ganz("Damit plant der Assistent dein Training um deine Termine herum. Braucht er sie für deine Frage, gehen Tag, Uhrzeit und Titel aus den gewählten Kalendern an Claude.")
         }
         .listRowBackground(Theme.card)
     }
@@ -80,12 +89,13 @@ struct KalenderView: View {
         case .granted:
             let missing = zugang.consent.missing(in: zugang.calendars)
             if zugang.calendars.isEmpty {
-                Text.ganz("Auf diesem iPhone gibt es keinen Kalender, den der Assistent lesen könnte.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                Text.ganz("Auf diesem iPhone gibt es keinen Kalender, den der Assistent lesen könnte. Leg in der Kalender-App einen an, dann erscheint er hier.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             } else if zugang.consent.chosen.isEmpty {
                 Hinweiszeile(text: "Wähle mindestens einen Kalender aus. Vorher liest der Assistent nichts.", symbol: "hand.point.down.fill", color: Theme.accent)
             }
             if missing > 0 {
-                Hinweiszeile(text: missing == 1 ? "Einen ausgewählten Kalender gibt es auf diesem iPhone nicht mehr." : "\(missing) ausgewählte Kalender gibt es auf diesem iPhone nicht mehr.")
+                Hinweiszeile(text: (missing == 1 ? "Einen ausgewählten Kalender gibt es auf diesem iPhone nicht mehr." : "\(missing) ausgewählte Kalender gibt es auf diesem iPhone nicht mehr.")
+                    + (missing == zugang.consent.chosen.count ? " Gerade liest der Assistent nichts." : ""))
                 Button("Aus der Auswahl nehmen") { zugang.forgetMissing() }.formularZeile()
             }
             ForEach(zugang.calendars) { calendar in
@@ -112,36 +122,35 @@ struct KalenderView: View {
                 entering
                 status
             }
-            if let problem = zugang.problem { Hinweiszeile(text: problem) }
+            if let problem = zugang.problem {
+                Hinweiszeile(text: problem)
+                if zugang.state == .on { Button("Erneut versuchen") { zugang.syncNow() }.formularZeile() }
+            }
         } header: { Text.ganz("Training") } footer: {
-            Text.ganz("Lichtstand legt dafür einen eigenen Kalender „Lichtstand“ an. Dort stehen Tag, Titel und Dauer der Einheiten aus deinem laufenden Plan, sonst keine Werte. Mit iCloud erscheint er auch auf deinen anderen Geräten und bei allen, mit denen du ihn teilst.\n\nÄnderst du den Plan, ändert sich der Kalender mit. Umgekehrt nicht: Was du im Kalender an einem Training änderst, überschreibt Lichtstand.")
+            Text.ganz("Lichtstand legt dafür einen eigenen Kalender „Lichtstand“ an. Jede Einheit deines laufenden Plans steht dort ganztägig, mit Titel und Dauer, zum Beispiel „Lockerer Lauf, 30 Minuten“. Eine Uhrzeit hat sie nicht, andere Werte stehen dort nicht. Mit iCloud erscheint er auch auf deinen anderen Geräten und bei allen, mit denen du ihn teilst.\(zugang.state == .left ? "" : "\n\nÄnderst du den Plan, ändert sich der Kalender mit. Umgekehrt nicht: Was du im Kalender an einem Training änderst, überschreibt Lichtstand.")")
         }
         .listRowBackground(Theme.card)
     }
 
-    private static let lostText = "Vielleicht sind nur die iCloud-Kalender auf diesem iPhone ausgeschaltet. Dann kommt der alte Kalender zurück, sobald du sie wieder einschaltest. Legst du jetzt einen neuen an, kennt Lichtstand den alten nicht mehr: Er bliebe daneben stehen, und du könntest ihn nur in der Kalender-App löschen."
-    private static let namesakeText = "Es gibt schon einen Kalender „Lichtstand“, den diese App nicht wiedererkennt. Vielleicht ist es der alte, vielleicht stammt er von einem anderen iPhone. Lichtstand lässt ihn, wie er ist. Legst du einen neuen an, stehen deine Trainings in beiden, und den alten kannst du nur in der Kalender-App löschen."
+    private static let lostText = "Vielleicht sind nur die iCloud-Kalender ausgeschaltet. Schaltest du sie ein, ist der alte wieder da. Legst du einen neuen an, bleibt der alte daneben stehen."
+    private static let namesakeText = "Es gibt schon einen Kalender „Lichtstand“, den diese App nicht wiedererkennt. Lichtstand lässt ihn, wie er ist. Deine Trainings stehen dann in beiden."
 
     private var entering: some View {
         Toggle(isOn: Binding(get: { isOn }, set: { $0 ? begin() : end() })) { FarbLabel("Geplante Trainings eintragen", "calendar.badge.plus", Theme.strength) }
             .disabled(isWorking)
-            .confirmationDialog("Nicht mehr eintragen?", isPresented: $asksToEnd, titleVisibility: .visible) {
+            .alert("Nicht mehr eintragen?", isPresented: $asksToEnd) {
                 Button("Kalender „Lichtstand“ löschen", role: .destructive) { zugang.turnOff(deletes: true) }
                 Button("Kalender behalten") { zugang.turnOff(deletes: false) }
                 Button("Abbrechen", role: .cancel) { asksToEnd = false }
-            } message: { Text("Beim Löschen gilt: \(zugang.contents?.text ?? "")") }
-            .confirmationDialog("Einen zweiten Kalender anlegen?", isPresented: $asksAboutNamesake, titleVisibility: .visible) {
+            } message: { Text(zugang.contents?.text ?? "") }
+            .alert("Einen zweiten Kalender anlegen?", isPresented: $asksAboutNamesake) {
                 Button("Trotzdem anlegen") { zugang.turnOn() }
                 Button("Abbrechen", role: .cancel) { asksAboutNamesake = false }
-            } message: {
-                Text("Es gibt schon einen Kalender „Lichtstand“, den diese App auf diesem iPhone nicht kennt, zum Beispiel von einem anderen iPhone. Lichtstand lässt ihn, wie er ist. Deine Trainings stehen dann in beiden.")
-            }
-            .confirmationDialog("Neuen Kalender anlegen?", isPresented: $asksToReplace, titleVisibility: .visible) {
+            } message: { Text(Self.namesakeText) }
+            .alert("Neuen Kalender anlegen?", isPresented: $asksToReplace) {
                 Button("Trotzdem anlegen") { zugang.turnOn() }
                 Button("Abbrechen", role: .cancel) { asksToReplace = false }
-            } message: {
-                Text(zugang.hasNamesake ? Self.namesakeText : Self.lostText)
-            }
+            } message: { Text(zugang.hasNamesake ? Self.namesakeText : Self.lostText) }
     }
 
     @ViewBuilder private var status: some View {
@@ -153,8 +162,8 @@ struct KalenderView: View {
             } else if model.activePlan == nil { Text.ganz("Du hast gerade keinen laufenden Plan. Sobald einer läuft, stehen seine Einheiten im Kalender.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
         case .left:
             Text.ganz("Lichtstand aktualisiert den Kalender nicht mehr. Er steht aber noch da.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
-            Button("Kalender „Lichtstand“ löschen") { asksToDelete = true }.formularZeile()
-                .confirmationDialog("Kalender „Lichtstand“ löschen?", isPresented: $asksToDelete, titleVisibility: .visible) {
+            Button { asksToDelete = true } label: { FarbLabel("Kalender „Lichtstand“ löschen", "trash.fill", Theme.alert) }.formularZeile()
+                .alert("Kalender „Lichtstand“ löschen?", isPresented: $asksToDelete) {
                     Button("Löschen", role: .destructive) { zugang.turnOff(deletes: true) }
                     Button("Abbrechen", role: .cancel) { asksToDelete = false }
                 } message: { Text(zugang.contents?.text ?? "") }
@@ -205,9 +214,9 @@ struct KalenderView: View {
     }
 }
 
-/// Eigene Zustimmung: Titel fremder Termine gehen an Claude. Erst danach fragt iOS.
+/// Eigene Zustimmung: Titel fremder Termine gehen an Claude. Erst danach fragt iOS. Ohne `done` steht dasselbe zum Nachlesen da.
 struct KalenderZustimmung: View {
-    let done: () -> Void
+    var done: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
 
     private static let stays = [
@@ -220,7 +229,7 @@ struct KalenderZustimmung: View {
             ScrollView {
                 VStack(spacing: Theme.Space.xl) {
                     VStack(spacing: Theme.Space.s) {
-                        Text.ganz("Darf Claude Termine lesen?").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                        Text.ganz(done == nil ? "Was hinausgeht" : "Darf Claude Termine lesen?").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                         Text.ganz("Damit der Assistent um deine Termine herum planen kann, verlassen diese Angaben dein iPhone, sobald er sie für eine Frage braucht.").font(.subheadline).foregroundStyle(Theme.textSoft)
                     }
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
@@ -230,12 +239,14 @@ struct KalenderZustimmung: View {
                         Text.ganz("Der Assistent liest höchstens 14 Tage auf einmal. Die gelesenen Termine speichert Lichtstand nicht. Nennt er einen Termin in seiner Antwort oder in einem Vorschlag, den du übernimmst, bleibt das stehen.")
                         Text.ganz("Termine schreiben oft andere. Deshalb ändert der Assistent danach in diesem Gespräch nichts mehr von selbst, sondern fragt dich jedes Mal.")
                         Text.ganz("Der Weg ist derselbe wie bei deinen Fragen: verschlüsselt über unseren Server in Frankfurt an Anthropic in den USA. Unser Server speichert keine Inhalte. Anthropic löscht sie in der Regel nach 30 Tagen, nur bei einem Verstoß gegen die Nutzungsregeln später.")
-                        Text.ganz("Danach wählst du die Kalender einzeln aus. Am Anfang ist keiner gewählt. Ausschalten kannst du es jederzeit hier unter „Kalender“.").foregroundStyle(Theme.text)
+                        Text.ganz("\(done == nil ? "" : "Danach wählst du die Kalender einzeln aus. Am Anfang ist keiner gewählt. ")Ausschalten kannst du es jederzeit hier unter „Kalender“.").foregroundStyle(Theme.text)
                     }
                     .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                    VStack(spacing: Theme.Space.m) {
-                        Button("Zustimmen") { KalenderZugang.shared.giveConsent(); dismiss(); done() }.buttonStyle(.main)
-                        Button("Nicht jetzt") { dismiss() }.buttonStyle(GleicherKnopf())
+                    if let done {
+                        VStack(spacing: Theme.Space.m) {
+                            Button("Zustimmen") { KalenderZugang.shared.giveConsent(); dismiss(); done() }.buttonStyle(.main)
+                            Button("Nicht jetzt") { dismiss() }.buttonStyle(GleicherKnopf())
+                        }
                     }
                 }
                 .padding(Theme.Space.l)

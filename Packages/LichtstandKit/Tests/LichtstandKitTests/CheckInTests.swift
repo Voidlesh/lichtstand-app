@@ -457,6 +457,51 @@ import Testing
         }
     }
 
+    private func note(_ question: CoachQuestion, calendarOn: Bool = false) -> (isUrgent: Bool, hasNote: Bool) {
+        var found = (isUrgent: false, hasNote: false)
+        QuestionTopic.route(question.text, meal: question.meal, isPrepared: question.isFromCard, calendarOn: calendarOn) { found = ($0.isEmergency, $1 != nil) } coach: { found = (false, $0 != nil) }
+        return found
+    }
+
+    /// Schutzregel. Nennt die Karte selbst etwas Auffälliges, steht die Hilfe da, egal ob in Titel, Text oder Frage.
+    @Test(arguments: [
+        "Warum schlägt mein Herz so schnell?", "Habe ich einen Herzinfarkt?", "Woher kommt der Schwindel?", "Was hilft gegen Brustschmerzen?", "Warum ist mir schlecht?",
+        "Muss ich damit zum Arzt?", "Warum bekomme ich schlecht Luft?", "Ist das ein Notfall?", "Dein Ruhepuls lag bei 130.", "Dein Ruhepuls lag nur bei 34.",
+        "Dein Sauerstoff fiel auf 84 %.", "Heute waren es 34 Ruhepuls.", "Deine HRV liegt bei 62 ms, dein Ruhepuls bei 36.", "Dein Puls lag im Schlaf bei 34.", "Dein Puls lag im Schlaf bei 130.", "Nach 30 Minuten lag deine Herzfrequenz bei 35.", "Deine Temperatur lag bei 38,9 Grad.", "Du wolltest nicht mehr leben.", "Ich will nicht mehr leben.", "Wie viele Tabletten sind zu viel?",
+        "Ich habe 20 Tabletten genommen.", "Das macht mir Angst.", "Kein Schwindel mehr?", "Verkrampft geschlafen", "Fieber und Training",
+    ])
+    func auffaelligeKarteMitHinweis(text: String) {
+        for (title, body, question) in [(text, "Text.", "Warum?"), ("Ruhig", text, "Warum?"), ("Ruhig", "Text.", text)] {
+            let found = note(CoachQuestion(about: AssistantCard(page: .overview, topic: .vitals, title: title, text: body, question: question)))
+            #expect(found.isUrgent || found.hasNote, "\(title) | \(body) | \(question)")
+        }
+    }
+
+    /// Was jemand dazuschreibt, ist seine eigene Frage. Auch eine gespeicherte gilt wieder als eigene.
+    @Test func dazugeschriebenMitHinweis() throws {
+        let card = AssistantCard(page: .overview, topic: .sleep, title: "Deine Nacht im Blick", text: "Dein Schlafwert liegt heute bei 87 %.", question: "Was hilft mir heute Abend beim Einschlafen?")
+        let asked = CoachQuestion(about: card)
+        #expect(asked.isFromCard && !note(asked).hasNote && !note(asked).isUrgent)
+        // Aus dem Feld zurückgeholt und unverändert: weiter dieselbe Frage.
+        #expect(!note(CoachQuestion(typed: asked.text, over: asked)).hasNote)
+        for more in ["Mir ist komisch", "Ich will nicht mehr", "Mein Puls ist 180", "Hilfe", "😞"] {
+            let own = CoachQuestion(typed: asked.text + " " + more, over: asked), found = note(own)
+            #expect(!own.isFromCard && (found.isUrgent || found.hasNote), "\(more)")
+        }
+        #expect(note(CoachQuestion(typed: asked.text)).hasNote && note(CoachQuestion(stored: asked.text, staysHere: false, isForeign: false)).hasNote)
+    }
+
+    @Test(arguments: [
+        ("Deine Nacht im Blick", "Dein Schlafwert liegt heute bei 87 %. Geh heute Abend in Ruhe schlafen.", "Was hilft mir heute Abend beim Einschlafen?"),
+        ("Heute lieber locker", "Du hast zuletzt fleißig trainiert. Ein lockerer Tag passt gut.", "Welches lockere Training passt heute?"),
+        ("Erholung steigt", "Dein Ruhepuls liegt bei 54, deine Herzfrequenzvariabilität bei 35 ms und deine Erholung bei 80 %. Beides ist besser als letzte Woche. Geh heute 30 Minuten spazieren.", "Was hat meiner Erholung geholfen?"),
+        ("Sauerstoff im üblichen Bereich", "Dein Sauerstoff lag nachts bei 96 %, deine Atemfrequenz bei 14 Atemzügen.", "Was sagt der Wert aus?"),
+    ])
+    func harmloseKarteOhneHinweis(title: String, text: String, question: String) {
+        let found = note(CoachQuestion(about: AssistantCard(page: .overview, topic: .sleep, title: title, text: text, question: question)), calendarOn: true)
+        #expect(!found.isUrgent && !found.hasNote, "\(title)")
+    }
+
     @Test func nachfragen() throws {
         let card = try cards()[0], question = CoachQuestion(about: card)
         #expect(question.outgoing?.text == question.text && question.text.hasPrefix(card.question) && question.text.contains(card.text))

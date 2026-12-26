@@ -32,6 +32,7 @@ private final class Echtprobe {
         init(_ inner: EventKitDienst) { self.inner = inner }
         var access: CalendarAccess { inner.access }
         func hasCalendar(_ id: String) -> Bool { inner.hasCalendar(id) }
+        func reload() { inner.reload() }
         func createCalendar(_ remember: (String) throws -> Void) throws -> String { try inner.createCalendar(remember) }
         func entries(in id: String, from: Date) throws -> [StoredEntry] { try inner.entries(in: id, from: from) + smuggled }
         func apply(_ steps: CalendarSteps, in id: String) throws { writes += 1; try inner.apply(steps, in: id) }

@@ -194,4 +194,12 @@ import Testing
         #expect(appointment("Mittagessen mit Anna, Hauptstr. 5").shareableTitle == "Mittagessen mit Anna, Hauptstr. 5")
         #expect(SharedFromCalendar.title.text.contains("Was im Titel steht, geht mit hinaus"))
     }
+
+    /// Ein Vorschlag sagt, dass vorher Termine gelesen wurden, auch aus einem gespeicherten Gespräch. Danach Gelesenes und Misslungenes zählen nicht.
+    @Test func vorschlagNenntGeleseneTermine() {
+        let first = UUID(), second = UUID()
+        func read(_ action: String, isFailed: Bool = false) -> ReplyPart { .read(ReadActivity(actionID: action, title: "", lines: [], isFailed: isFailed).kept) }
+        let parts: [ReplyPart] = [read("get_sleep"), read("get_calendar", isFailed: true), .change(first), read("get_calendar"), .text("Morgen passt es."), .change(second)]
+        #expect(!parts.readCalendar(before: first) && parts.readCalendar(before: second))
+    }
 }

@@ -8,6 +8,8 @@ import SwiftUI
 struct PlanVorschlag: View {
     @Environment(AppModel.self) private var model
     let record: ChangeRecord
+    /// Nur im Gespräch bekannt. Termine schreiben oft andere, deshalb kann ein Vorschlag danach von dort kommen.
+    var hasReadCalendar = false
     @State private var skipped: Set<Int> = []
     @State private var isBusy = false
     @State private var problem: String?
@@ -27,6 +29,7 @@ struct PlanVorschlag: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let note = record.note { hint(note) }
+            if hasReadCalendar { hint("Der Assistent hat vorher Termine gelesen. Prüfe, ob du das willst.") }
             if let review { VStack(alignment: .leading, spacing: 0) { ForEach(review.changes) { row($0, isOn: !left.contains($0.id)) } } }
             if let memory {
                 Text(memory.rows.allSatisfy { left.contains($0.id) } ? "Noch nichts gemerkt. Alles ist abgewählt." : memory.rows.count > 1 ? "Noch nichts gemerkt. Tippe an, was ich weglassen soll." : "Noch nichts gemerkt.").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)

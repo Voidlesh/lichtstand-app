@@ -29,8 +29,9 @@ struct GedaechtnisView: View {
                 NavigationLink { GedaechtnisImport() } label: { FarbLabel("Text aus einer anderen KI", "doc.on.clipboard", Theme.sleep) }.formularZeile()
                 if !book.lines.isEmpty {
                     Button { asksToDeleteAll = true } label: { FarbLabel("Alles löschen", "trash.fill", Theme.alert) }.formularZeile()
-                        .confirmationDialog("Alles Gemerkte löschen?", isPresented: $asksToDeleteAll, titleVisibility: .visible) {
+                        .alert("Alles Gemerkte löschen?", isPresented: $asksToDeleteAll) {
                             Button("Alles löschen", role: .destructive) { model.forgetAllMemories() }
+                            Button("Abbrechen", role: .cancel) { asksToDeleteAll = false }
                         } message: { Text("Das lässt sich nicht rückgängig machen. Es verschwindet auch aus „Änderungen“.") }
                 }
             } footer: {
@@ -130,7 +131,7 @@ private struct ZeileBearbeiten: View {
                         } message: { Text("Das lässt sich nicht rückgängig machen.") }
                 }
             }
-            .lichtForm().ohneSilbentrennung().umbruchwache()
+            .unterLeisteAusblenden().lichtForm().ohneSilbentrennung().umbruchwache()
             .navigationTitle(memory == nil ? "Neue Zeile" : "Zeile ändern").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { dismiss() } }

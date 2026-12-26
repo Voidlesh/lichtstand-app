@@ -215,9 +215,10 @@ struct TagebuchBlatt<Content: View, Actions: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var contentHeight: CGFloat = 0
     @State private var barHeight: CGFloat = 0
+    @State private var actionsHeight: CGFloat = 0
 
     private var activeDetents: Set<PresentationDetent> {
-        fitsContent && !typeSize.isAccessibilitySize && contentHeight > 0 ? [.height(contentHeight + barHeight)] : detents
+        fitsContent && !typeSize.isAccessibilitySize && contentHeight > 0 ? [.height(contentHeight + barHeight + actionsHeight)] : detents
     }
 
     var body: some View {
@@ -228,9 +229,10 @@ struct TagebuchBlatt<Content: View, Actions: View>: View {
             }
             .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { barHeight = $0 }
             .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom) {
+            .scrollDismissesKeyboard(.interactively).unterLeisteAusblenden()
+            .untenFest(distance: Theme.Space.s) {
                 VStack(spacing: Theme.Space.xs, content: actions).padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.s)
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { actionsHeight = $0 + Theme.Space.s }
             }
             .pageBackground()
             .navigationTitle(title)

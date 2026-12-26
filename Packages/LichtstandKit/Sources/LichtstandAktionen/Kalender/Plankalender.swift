@@ -99,15 +99,11 @@ public struct CalendarContents: Sendable, Equatable {
 
     /// Steht in der Rückfrage.
     public var text: String {
-        let own = planned == 1 ? "1\u{A0}Training" : "\(planned)\u{A0}Trainings"
-        let foreign = others == 1 ? "1\u{A0}anderer Eintrag" : "\(others)\u{A0}andere Einträge"
-        let first = switch (planned, others) {
-        case (0, 0): "Im Kalender „Lichtstand“ steht gerade nichts."
-        case (_, 0): "Aus dem Kalender „Lichtstand“ \(planned == 1 ? "verschwindet" : "verschwinden") \(own)."
-        case (0, _): "Aus dem Kalender „Lichtstand“ \(others == 1 ? "verschwindet \(foreign), der nicht von der App stammt" : "verschwinden \(foreign), die nicht von der App stammen")."
-        default: "Aus dem Kalender „Lichtstand“ verschwinden \(own) und \(foreign), \(others == 1 ? "der nicht von der App stammt" : "die nicht von der App stammen")."
-        }
-        return first + " Das gilt auch für andere Geräte, auf denen du ihn siehst, und lässt sich nicht rückgängig machen. Dein Plan in Lichtstand bleibt."
+        if planned == 0, others == 0 { return "Im Kalender „Lichtstand“ steht gerade nichts. Dein Plan in Lichtstand bleibt." }
+        let own = planned == 0 ? nil : planned == 1 ? "ein Training" : "\(planned)\u{A0}Trainings"
+        let foreign = others == 0 ? nil : others == 1 ? "ein Eintrag, der nicht von Lichtstand stammt" : "\(others)\u{A0}Einträge, die nicht von Lichtstand stammen"
+        let gone = [own, foreign].compactMap { $0 }.joined(separator: " und ")
+        return "Löschst du den Kalender, \(planned + others == 1 ? "verschwindet" : "verschwinden") \(gone). Das gilt auch für andere Geräte, auf denen du ihn siehst, und lässt sich nicht rückgängig machen. Dein Plan in Lichtstand bleibt."
     }
 }
 
@@ -118,6 +114,8 @@ public struct CalendarContents: Sendable, Equatable {
 public protocol PlanCalendarStore: AnyObject {
     var access: CalendarAccess { get }
     func hasCalendar(_ id: String) -> Bool
+    /// Vergisst alles Zwischengespeicherte. Danach zeigt jeder Blick, was wirklich da ist.
+    func reload()
     /// Legt den Kalender „Lichtstand“ an und liefert seine Kennung. `remember` bekommt sie, bevor etwas gesichert wird. Wirft das, entsteht keiner.
     func createCalendar(_ remember: (String) throws -> Void) throws -> String
     /// Alles darin ab `from`, auch Fremdes.
@@ -207,11 +205,21 @@ public final class PlanCalendar {
         check()
         guard let plans, mayWrite(plans), state == .on, let id = record?.calendar else { return }
         let calendar = calendar(), today = DayKey(clock(), calendar: calendar)
-        do {
-            let wanted = PlanEntry.all(plans.all, from: today), missed = Set(wanted.filter { !$0.isDone }.map(\.unit))
+        let wanted = PlanEntry.all(plans.all, from: today), missed = Set(wanted.filter { !$0.isDone }.map(\.unit))
+        func missing() throws -> CalendarSteps {
             // Vergangenes bleibt, außer eine verpasste Einheit steht jetzt an einem späteren Tag.
             let stored = try store.entries(in: id, from: today.adding(-PlanEntry.daysBack).start(calendar)).filter { entry in entry.day >= today || entry.unit.map(missed.contains) == true }
-            let steps = CalendarSteps(wanted, stored: stored)
+            return CalendarSteps(wanted, stored: stored)
+        }
+        do {
+            var steps = try missing()
+            if !steps.isEmpty {
+                // Hat jemand den Kalender eben in einer anderen App gelöscht, zeigt iOS ihn hier noch kurz, aber schon leer. Ohne den frischen
+                // Blick trüge die App alles noch einmal ein, in einen Kalender, den es nicht mehr geben soll.
+                store.reload(); check()
+                guard state == .on else { last = nil; return }
+                steps = try missing()
+            }
             guard !steps.isEmpty else { last = nil; problem = nil; onChange(); return }
             let count = last?.steps == steps ? (last?.count ?? 0) + 1 : 1
             guard count <= Self.mostRepeats else { problem = "Dein Kalender behält die Trainings nicht so, wie Lichtstand sie einträgt."; onChange(); return }

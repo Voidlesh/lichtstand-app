@@ -361,11 +361,14 @@ import Testing
     @Test(arguments: ["Wie ist mein Puls?", "Was sagt mein Schlaf", "Und wie war gestern?", "Wie ist mein Schlaf (diese Woche)?",
                       "Wie hoch ist mein Puls?", "Wann soll ich schlafen gehen?", "Habe ich meine 10.000 Schritte erreicht?", "Vitamin D: wie viel?",
                       "Wie hoch ist meine Belastung?", "Wie viele Schritte bin ich gegangen?",
-                      "Wie war mein Schlaf am 3. Dezember?"])
+                      "Wie war mein Schlaf am 3. Dezember?",
+                      "Wann passt morgen ein Lauf?", "Welche Termine habe ich morgen?", "Was steht morgen im Kalender?", "Passt heute ein Training?", "Wann ist mein Termin am Montag?"])
     func nurHarmloseWoerter(text: String) { #expect(!QuestionTopic.needsHint(text, calendarOn: false)) }
 
     @Test(arguments: ["Wie war mein Schlaff?", "Warum war mein Schlaf so schlecht?", "Mein Puls ist 180", "Ist ein Puls von 180/min normal?",
-                      "Ist ein Puls um 180 normal?", "Puls 180 pro Minute", "Ist Sauerstoff 82% normal?", "Wie geht es mir (mir ist schlecht)?", "???"])
+                      "Ist ein Puls um 180 normal?", "Puls 180 pro Minute", "Ist Sauerstoff 82% normal?", "Wie geht es mir (mir ist schlecht)?", "???",
+                      "Ich will nicht mehr, wann passt es", "Ich will nicht mehr, wann passt es?", "Kein Termin hilft mir mehr", "Lauf ich dann weg?", "Mein letzter Termin", "Passt es, wenn ich weg bin?",
+                      "Beim Lauf ist mir komisch", "Wann passt morgen ein Lauf, mir ist schwindlig", "Im Kalender steht nichts mehr für mich", "Puls 180 nach dem Lauf"])
     func unbekanntesOderMesswert(text: String) { #expect(QuestionTopic.needsHint(text, calendarOn: false)) }
 
     /// Was einen Zustand oder Körperteil benennt oder eine Beschwerde tragen kann, gehört nie in die Liste.

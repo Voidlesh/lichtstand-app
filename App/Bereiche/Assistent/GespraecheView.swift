@@ -25,7 +25,7 @@ struct GespraecheView: View {
         VStack(spacing: 0) {
             // Über der Liste statt darin: Dort endeten die Kapseln am Seitenabstand statt am Bildschirmrand.
             if filters.count > 1 { PillPicker(filters, selection: $filter) { $0.rawValue }.padding(.horizontal, Theme.Space.l) }
-            list(found)
+            list(found, isBelowPills: filters.count > 1)
         }
         .lichtForm().ohneSilbentrennung().umbruchwache()
         .searchable(text: $typed, placement: .navigationBarDrawer(displayMode: .always), prompt: "Gespräche durchsuchen")
@@ -51,7 +51,7 @@ struct GespraecheView: View {
     /// Ab so vielen steht da, dass bald das älteste wegfällt.
     private static let nearlyFull = ConversationList.most - 50
 
-    private func list(_ found: [ConversationSearch.Row]) -> some View {
+    private func list(_ found: [ConversationSearch.Row], isBelowPills: Bool) -> some View {
         List {
             unreadable
             if model.data.talks.isEmpty {
@@ -75,7 +75,7 @@ struct GespraecheView: View {
                 }
             }
         }
-        .contentMargins(.top, Theme.Space.s, for: .scrollContent).unterLeisteAusblenden()
+        .contentMargins(.top, isBelowPills ? Theme.Space.m : Theme.Space.s, for: .scrollContent).unterLeisteAusblenden(isBelowPills: isBelowPills)
     }
 
     @ViewBuilder private var unreadable: some View {
@@ -88,8 +88,9 @@ struct GespraecheView: View {
                         .foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 }
                 Button { asksToDeleteUnreadable = true } label: { FarbLabel("Nicht lesbare löschen", "trash.fill", Theme.alert) }.formularZeile()
-                    .confirmationDialog(count == 1 ? "Nicht lesbares Gespräch löschen?" : "Nicht lesbare Gespräche löschen?", isPresented: $asksToDeleteUnreadable, titleVisibility: .visible) {
+                    .alert(count == 1 ? "Nicht lesbares Gespräch löschen?" : "Nicht lesbare Gespräche löschen?", isPresented: $asksToDeleteUnreadable) {
                         Button("Löschen", role: .destructive) { Gespraeche.shared.deleteUnreadable(model) }
+                        Button("Abbrechen", role: .cancel) { asksToDeleteUnreadable = false }
                     } message: { Text("Das lässt sich nicht rückgängig machen. Eine neuere Fassung der App könnte sie vielleicht noch lesen.") }
             }
             .listRowBackground(Theme.card)
@@ -106,12 +107,12 @@ struct GespraecheView: View {
 
     /// Alle Gespräche eines Check-ins, der neueste zuerst. Antippen klappt sie auf.
     @ViewBuilder private func group(_ id: UUID, _ runs: [Conversation]) -> some View {
-        let isOpen = expanded.contains(id), isUnread = runs.contains(where: \.isUnread)
+        let isOpen = expanded.contains(id), isUnread = runs.contains(where: \.isUnread), title = model.data.checkIns[id: id]?.title ?? runs[0].shownTitle
         Button { if isOpen { expanded.remove(id) } else { expanded.insert(id) } } label: {
             HStack(spacing: Theme.Space.m) {
-                FarbSymbol(symbol: "sunrise.fill", color: Theme.load)
+                FarbSymbol(symbol: "bell.fill", color: Theme.load)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text.ganz(runs[0].shownTitle).font(.body.weight(isUnread ? .semibold : .regular)).foregroundStyle(Theme.text)
+                    Text.ganz(title).font(.body.weight(isUnread ? .semibold : .regular)).foregroundStyle(Theme.text)
                     Text.ganz("Check-in, \(runs.count) Gespräche").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
@@ -123,7 +124,7 @@ struct GespraecheView: View {
         .buttonStyle(.plain).formularZeile().listRowBackground(Theme.card)
         .accessibilityValue([isUnread ? "Ungelesen" : nil, isOpen ? "Aufgeklappt" : "Zugeklappt"].compactMap { $0 }.joined(separator: ", ")).accessibilityIdentifier("check-in-gruppe")
         if isOpen {
-            ForEach(runs) { row($0, hit: nil) }
+            ForEach(runs) { row($0, hit: nil, group: title) }
             if runs.count >= ConversationList.mostRuns {
                 Text.ganz("Von jedem Check-in bleiben die letzten \(ConversationList.mostRuns) Gespräche. Angeheftete bleiben immer.").font(.footnote).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true).listRowBackground(Theme.card)
@@ -131,8 +132,8 @@ struct GespraecheView: View {
         }
     }
 
-    private func row(_ talk: Conversation, hit: String?) -> some View {
-        Button { open(talk.id) } label: { GespraechZeile(talk: talk, hit: hit, today: today) }
+    private func row(_ talk: Conversation, hit: String?, group: String? = nil) -> some View {
+        Button { open(talk.id) } label: { GespraechZeile(talk: talk, hit: hit, today: today, group: group) }
             .buttonStyle(.plain).formularZeile().listRowBackground(Theme.card)
             .contextMenu {
                 Button(talk.isPinned ? "Lösen" : "Anheften", systemImage: talk.isPinned ? "pin.slash" : "pin") { pin(talk) }
@@ -172,14 +173,18 @@ private struct GespraechZeile: View {
     let talk: Conversation
     /// Wo das gesuchte Wort steht, wenn nicht im Titel.
     let hit: String?, today: DayKey
+    /// Name der aufgeklappten Gruppe. Darin heißen alle gleich, dort unterscheidet sie der Zeitpunkt.
+    var group: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(alignment: .center, spacing: Theme.Space.m) {
-            FarbSymbol(symbol: symbol, color: talk.isConfidential ? Theme.textFaint : Theme.sleep)
+            // Eingerückt bis zum Namen der Gruppe, in sehr großer Schrift zählt jeder Punkt Breite.
+            if group == nil { FarbSymbol(symbol: symbol, color: talk.isConfidential ? Theme.textFaint : Theme.sleep) } else { Color.clear.frame(width: typeSize.isAccessibilitySize ? Theme.Space.xs : 30, height: 1).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(talk.shownTitle).font(.body.weight(talk.isUnread ? .semibold : .regular)).foregroundStyle(Theme.text)
+                Text(group == nil ? talk.shownTitle : moment).font(.body.weight(talk.isUnread ? .semibold : .regular)).foregroundStyle(Theme.text)
                 if let hit { Text(hit).font(.footnote).foregroundStyle(Theme.text) }
-                Text.tidy(detail).font(.footnote).foregroundStyle(Theme.textSoft)
+                if let second = group == nil ? detail : talk.shownTitle == group ? nil : talk.shownTitle { Text.tidy(second).font(.footnote).foregroundStyle(Theme.textSoft) }
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             if talk.isUnread { Circle().fill(Theme.accent).frame(width: 10, height: 10).accessibilityHidden(true) }
@@ -190,8 +195,13 @@ private struct GespraechZeile: View {
 
     private var symbol: String {
         if talk.isConfidential { return "eye.slash.fill" }
-        if case .checkIn = talk.origin { return "sunrise.fill" }
+        if case .checkIn = talk.origin { return "bell.fill" }
         return "bubble.left.fill"
+    }
+
+    private var moment: String {
+        let day = DayKey(talk.updated)
+        return "\(day == today ? "Heute" : day == today.adding(-1) ? "Gestern" : KoerperText.weekdayDate(day)), \(Format.time(talk.updated)) Uhr"
     }
 
     private var detail: String {

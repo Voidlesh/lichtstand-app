@@ -246,9 +246,8 @@ final class GespraecheTests: XCTestCase {
         user.tap("Zeile hinzufügen"); type("Ich trinke keinen Kaffee", user); user.tap("Sichern"); user.expect("Ich trinke keinen Kaffee"); user.settle()
         user.tap("Ich trinke keinen Kaffee"); user.expect("Zeile ändern"); user.settle(); user.photograph("gedaechtnis-aendern", in: self); type(" mehr", user); user.tap("Sichern"); user.settle()
         user.tap("Alles löschen"); user.expect("Alles Gemerkte löschen?"); user.settle(); user.photograph("gedaechtnis-alles-loeschen", in: self)
-        // Der Knopf in der Liste dahinter heißt genauso, ist jetzt aber verdeckt.
-        let confirm = user.app.buttons.matching(NSPredicate(format: "label == 'Alles löschen'")).allElementsBoundByIndex.first { $0.isHittable }
-        XCTAssertNotNil(confirm, "Die Rückfrage hat keinen Knopf"); confirm?.tap()
+        let confirm = user.app.alerts.buttons["Alles löschen"].firstMatch
+        XCTAssertTrue(confirm.exists && user.app.alerts.buttons["Abbrechen"].exists, "Der Rückfrage fehlt ein Knopf"); confirm.tap()
         user.expect("Noch nichts gemerkt")
     }
 

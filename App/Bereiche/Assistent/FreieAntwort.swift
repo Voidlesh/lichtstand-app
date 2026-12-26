@@ -20,7 +20,7 @@ enum RegelFrage {
 extension RegelCoach {
     /// Vorrang-Prüfung vor jeder Antwort. Bekommt nur die Frage und „an oder aus“, nie das Datenmodell.
     static func route(_ question: CoachQuestion, model: AppModel, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
-        QuestionTopic.route(typed(question.text, model: model), meal: question.meal, isCleared: question.isCleared, isImport: question.isImport, calendarOn: model.data.settings.cycle.isOn, app: app, coach: coach)
+        QuestionTopic.route(typed(question.text, model: model), meal: question.meal, isPrepared: question.isFromCard, isCleared: question.isCleared, isImport: question.isImport, calendarOn: model.data.settings.cycle.isOn, app: app, coach: coach)
     }
 
     /// Dieselbe Prüfung für die Beschreibung auf der Schätzseite.

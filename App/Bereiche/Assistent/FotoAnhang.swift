@@ -64,7 +64,7 @@ struct FotoBlatt: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.l)
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { Notrufzeile.talk.leistenGrund() }
+            .unterLeisteAusblenden().untenFest { Notrufzeile.talk }
             .umbruchwache().pageBackground(Theme.sleep)
             .navigationTitle("Foto anhängen").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }

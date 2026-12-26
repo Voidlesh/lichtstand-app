@@ -90,7 +90,7 @@ struct EssenSchaetzungView: View {
         NavigationStack {
             content
                 // Außerhalb von `content`: Sie steht bei Eingabe, Schätzung, Prüfung und jedem Fehler da.
-                .safeAreaInset(edge: .bottom, spacing: 0) { Notrufzeile.meal.leistenGrund() }
+                .untenFest { Notrufzeile.meal }
                 .umbruchwache()
                 .navigationTitle(!isReviewing ? "Essen schätzen" : isEstimated ? "Schätzung" : "Zutaten")
                 .navigationBarTitleDisplayMode(.inline)
@@ -207,7 +207,7 @@ struct EssenSchaetzungView: View {
     }
 
     private func page<Inner: View>(@ViewBuilder _ inner: () -> Inner) -> some View {
-        ScrollView { inner().padding(Theme.Space.l) }.pageBackground(Theme.food, strength: 0.14)
+        ScrollView { inner().padding(Theme.Space.l) }.unterLeisteAusblenden().pageBackground(Theme.food, strength: 0.14)
     }
 
     private var form: some View {
@@ -251,7 +251,7 @@ struct EssenSchaetzungView: View {
         // Mit dem großen Hinweis rückt alles enger zusammen, sonst läge „Schätzen“ halb im Übergang über der 112.
         .listSectionSpacing(hint == nil ? ListSectionSpacing.default : .compact)
         .contentMargins(.top, hint == nil ? nil : CGFloat(Theme.Space.s), for: .scrollContent)
-        .lichtForm(Theme.food)
+        .unterLeisteAusblenden().lichtForm(Theme.food)
     }
 
     /// Kontingent leer oder Pause: Ein neuer Versuch bringt jetzt nichts, von Hand geht es weiter.
@@ -463,7 +463,7 @@ struct EssenSchaetzungView: View {
             }
             .listRowBackground(Theme.card)
         }
-        .lichtForm(Theme.food)
+        .unterLeisteAusblenden().lichtForm(Theme.food)
     }
 
     private var standing: BasketStanding {

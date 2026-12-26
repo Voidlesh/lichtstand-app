@@ -16,7 +16,11 @@ import Testing
     /// Der Kalenderdienst vergisst die Kennungen oder ändert Titel.
     var losesUnits = false, changesTitles = false
 
-    func hasCalendar(_ id: String) -> Bool { calendars[id] != nil }
+    /// Eben in einer anderen App gelöscht: Bis zum frischen Blick steht der Kalender noch da, aber leer.
+    var ghosts: Set<String> = []
+    func hasCalendar(_ id: String) -> Bool { calendars[id] != nil || ghosts.contains(id) }
+    func reload() { ghosts = [] }
+    func deleteElsewhere(_ id: String) { calendars[id] = nil; ghosts.insert(id) }
     func createCalendar(_ remember: (String) throws -> Void) throws -> String {
         let id = "neu\(created + 1)"
         try remember(id)
@@ -116,6 +120,31 @@ private extension PlanCalendar {
         store.calendars["neu1"]!["zz"] = twin
         start().sync(plans)
         #expect(titles().count == 5 && store.calendars["neu1"]!["zz"] == nil)
+    }
+
+    /// In der Kalender-App gelöscht, während Lichtstand offen ist: Die App trägt nichts mehr ein, auch nicht ein einziges Mal, und legt keinen neuen an.
+    @Test func vonHandGeloescht() {
+        let own = start()
+        own.turnOn(plans)
+        store.deleteElsewhere("neu1")
+        own.sync(plans)
+        #expect(own.state == .missing && own.problem == nil && store.commits == 1 && store.created == 1 && store.calendars["neu1"] == nil)
+        // Auch beim Wiedereinschalten. Einen neuen gibt es erst nach dem zweiten Blick, und nur einen.
+        let other = start()
+        store.ghosts = ["neu1"]
+        other.turnOn(plans)
+        #expect(other.state == .missing && store.commits == 1 && store.created == 1)
+        other.turnOn(plans)
+        #expect(other.state == .on && store.created == 2 && titles("neu2").count == 5)
+    }
+
+    /// Löscht jemand nur die Einträge, steht der Kalender noch da und wird wieder gefüllt, jedes Training genau einmal.
+    @Test func nurGeleert() {
+        let own = start()
+        own.turnOn(plans)
+        store.calendars["neu1"] = [:]
+        own.sync(plans); own.sync(plans)
+        #expect(own.state == .on && store.commits == 2 && titles().count == 5)
     }
 
     @Test func abbruchHinterlaesstKeinenUnbekanntenKalender() {
@@ -257,9 +286,9 @@ private extension PlanCalendar {
 
     @Test func rueckfrageNenntWasVerschwindet() {
         func text(_ planned: Int, _ others: Int) -> String { CalendarContents(planned: planned, others: others).text.replacingOccurrences(of: "\u{A0}", with: " ") }
-        #expect(text(12, 0).hasPrefix("Aus dem Kalender „Lichtstand“ verschwinden 12 Trainings.") && text(1, 0).contains("verschwindet 1 Training."))
-        #expect(text(12, 2).contains("12 Trainings und 2 andere Einträge, die nicht von der App stammen.") && text(3, 1).contains("und 1 anderer Eintrag, der nicht"))
-        #expect(text(0, 1).contains("verschwindet 1 anderer Eintrag, der nicht von der App stammt.") && text(0, 0).contains("steht gerade nichts"))
+        #expect(text(12, 0).hasPrefix("Löschst du den Kalender, verschwinden 12 Trainings. ") && text(1, 0).contains("verschwindet ein Training. "))
+        #expect(text(12, 2).contains("12 Trainings und 2 Einträge, die nicht von Lichtstand stammen. ") && text(3, 1).contains("verschwinden 3 Trainings und ein Eintrag, der nicht von Lichtstand stammt. "))
+        #expect(text(0, 1).contains("verschwindet ein Eintrag, der nicht von Lichtstand stammt. ") && text(0, 0).contains("steht gerade nichts"))
     }
 
     // MARK: Funde der ersten Prüfung

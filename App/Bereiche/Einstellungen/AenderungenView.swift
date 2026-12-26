@@ -54,7 +54,7 @@ struct AenderungenView: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(Theme.load, trailing: Theme.sleep)
+        .unterLeisteAusblenden().pageBackground(Theme.load, trailing: Theme.sleep)
         .navigationBarTitleDisplayMode(.inline)
     }
 
