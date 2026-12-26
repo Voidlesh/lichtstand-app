@@ -15,7 +15,7 @@ public extension TextOrigin {
     /// Was davon jetzt noch von einer verbundenen KI dasteht.
     var foreignTexts: [String] {
         let known = keysFromAI
-        return known.isEmpty ? [] : freeTexts.filter { TextKey($0).map(known.contains) == true }
+        return known.isEmpty ? [] : freeTexts.filter(known.holds)
     }
     private var keysFromAI: Set<TextKey> { Set((textsFromAI ?? []).compactMap(TextKey.init)) }
 
@@ -24,10 +24,7 @@ public extension TextOrigin {
     fileprivate mutating func markOwnTexts(since old: Self?, where isForeign: (String) -> Bool) {
         // Was vorher von der KI war, bleibt es, auch wenn der neue Stand seinen Vermerk verloren hat. Als Text der Person zählt nur, was wörtlich dastand.
         let known = keysFromAI.union((old?.foreignTexts ?? []).compactMap(TextKey.init)), before = old?.freeTexts ?? []
-        let texts = freeTexts.filter { text in
-            guard let key = TextKey(text) else { return false }
-            return known.contains(key) || !before.contains(text) && isForeign(text)
-        }
+        let texts = freeTexts.filter { text in known.holds(text) || TextKey(text) != nil && !before.contains(text) && isForeign(text) }
         textsFromAI = texts.isEmpty ? nil : Set(texts).sorted()
     }
 
@@ -36,7 +33,7 @@ public extension TextOrigin {
     func keepingOrigin(from foreign: Set<String>) -> Self {
         var copy = self
         let keys = Set(foreign.compactMap(TextKey.init))
-        copy.mark(since: nil) { TextKey($0).map(keys.contains) == true }
+        copy.mark(since: nil, where: keys.holds)
         return copy
     }
 }
@@ -100,13 +97,15 @@ public extension EditableData {
 public enum AppWords {
     /// Bis auf Groß und Klein und Leerzeichen wörtlich, nicht mit `TextKey`: Neben „Laufen“ könnte sonst etwas in Bildzeichen stehen.
     public static func contains(_ text: String) -> Bool { all.contains(plain(text)) }
+    /// Für Texte, die einem davon nur ähneln.
+    static let keys = Set(all.compactMap(TextKey.init))
     private static func plain(_ text: String) -> String { text.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased() }
     private static let all: Set<String> = {
         let plans = StarterPlans.all(start: DayKey(year: 2026, month: 1, day: 5))
         var words: [String] = ExerciseLibrary.all.map(\.name) + BasicFoods.all.map(\.name) + DefaultTags.all.map(\.name) + StarterRoutines.all.map(\.name)
         words += plans.flatMap { [$0.name, $0.goal] } + plans.flatMap { $0.weeks.joined().map(\.title) }
         words += Muscle.allCases.flatMap { [$0.name, $0.rawValue] } + WorkoutKind.allCases.flatMap { [$0.name, $0.rawValue] }
-        words += MealSlot.allCases.flatMap { [$0.name, $0.rawValue] } + TrainingPlan.Status.allCases.map(\.rawValue)
+        words += MealSlot.allCases.flatMap { [$0.name, $0.rawValue] } + TrainingPlan.Status.allCases.map(\.rawValue) + NamedSport.allCases.map(\.rawValue)
         return Set(words.map(plain))
     }()
 }

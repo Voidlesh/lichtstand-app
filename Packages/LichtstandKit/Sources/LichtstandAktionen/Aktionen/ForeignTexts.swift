@@ -8,14 +8,16 @@ public struct ForeignTexts: Sendable, Equatable {
     static let plan = "Plan von einer verbundenen KI", unit = "Einheit von einer verbundenen KI", workout = "Training von einer verbundenen KI", entry = "Eintrag von einer verbundenen KI"
     /// Felder, die nur einen Namen tragen. Dort zählt der ganze Text, sonst träfe „Lauf“ auch „Lauf am See“.
     private static let names: Set<String> = ["name", "title", "goal", "active_plan"]
-    private let keys: Set<TextKey>
+    /// `inSentences`: dieselben für ganze Sätze.
+    private let keys: Set<TextKey>, inSentences: Set<TextKey>
     /// Titel aus anderen Apps und was in einem Hinweis stattdessen steht. Sie machen kein Gespräch fremd.
     private let outside: [TextKey: String]
 
     static let none = ForeignTexts([])
     /// `outside`: Trainings anderer Apps mit eigenem Titel.
     public init(_ raw: Set<String>, outside: [Workout] = []) {
-        keys = Set(raw.flatMap(Self.forms).compactMap(TextKey.init))
+        let forms = raw.flatMap(Self.forms)
+        keys = Set(forms.compactMap(TextKey.init)); inSentences = Set(forms.compactMap(TextKey.init(inSentence:)))
         self.outside = Dictionary(outside.compactMap { workout in workout.title.flatMap(TextKey.init).map { ($0, workout.kind.name) } }) { first, _ in first }
     }
 
@@ -25,7 +27,7 @@ public struct ForeignTexts: Sendable, Equatable {
         return [text] + Format.lengths.compactMap { Format.outgoing(text, max: $0) } + sentence
     }
 
-    func contains(_ text: String) -> Bool { !keys.isEmpty && TextKey(text).map(keys.contains) == true }
+    func contains(_ text: String) -> Bool { keys.holds(text) }
 
     /// Steht einer davon irgendwo in einer Antwort?
     func isIn(_ value: JSONValue, under key: String = "") -> Bool {
@@ -34,8 +36,8 @@ public struct ForeignTexts: Sendable, Equatable {
         if let items = value.items { return items.contains { isIn($0, under: key) } }
         guard let text = value.text else { return false }
         if Self.names.contains(key) { return contains(text) }
-        let line = KeyedLine(text), isCut = text.hasSuffix(Format.cut)
-        return keys.contains { line.holds($0) || isCut && line.ends(in: $0) }
+        let isCut = text.hasSuffix(Format.cut), line = KeyedLine(isCut ? String(text.dropLast(Format.cut.count)) : text)
+        return inSentences.contains { line.holds($0) || isCut && line.ends(in: $0) }
     }
 
     // MARK: Neutral
@@ -64,7 +66,7 @@ public struct ForeignTexts: Sendable, Equatable {
             result += rest[..<after]; rest = rest[after...]
             for end in rest.indices.reversed() where rest[end] == "“" {
                 let name = String(rest[..<end])
-                guard let stand = contains(name) ? Self.entry : TextKey(name).flatMap({ outside[$0] }) else { continue }
+                guard !AppWords.contains(name), let stand = contains(name) ? Self.entry : TextKey(name).flatMap({ outside[$0] }) else { continue }
                 result += stand; rest = rest[end...]
                 break
             }

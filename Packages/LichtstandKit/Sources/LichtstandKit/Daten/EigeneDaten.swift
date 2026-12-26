@@ -90,7 +90,7 @@ public extension UserCollections {
         self[keyPath: path] = self[keyPath: path].map { item in
             guard item != old[item.id] else { return item }
             var copy = item
-            copy.mark(since: old[item.id]) { TextKey($0).map(foreign.contains) == true }
+            copy.mark(since: old[item.id], where: foreign.holds)
             return copy
         }
     }

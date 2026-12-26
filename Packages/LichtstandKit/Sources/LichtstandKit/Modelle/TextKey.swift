@@ -2,15 +2,24 @@ import Foundation
 
 /// Womit Texte einer verbundenen KI verglichen werden: nur Buchstaben und Ziffern, ohne Groß und Klein, ohne Akzente, in einer Unicode-Form.
 /// Leerraum, Satzzeichen, Anführungszeichen, Bildzeichen und Unsichtbares ändern daran nichts. So übersteht der Vergleich jede Umformung,
-/// beim Sichern wie auf dem Weg hinaus. Ein Text ohne Buchstaben und Ziffern zählt mit den Zeichen, die man sieht.
+/// beim Sichern wie auf dem Weg hinaus. Ein Text ohne Buchstaben und Ziffern zählt mit seinen Bildzeichen.
+/// Ob ein Text zu einer Menge solcher Schlüssel gehört, sagt nur `Set.holds`: Ein Wort der App gehört nie dazu.
 public struct TextKey: Hashable, Sendable {
-    fileprivate let scalars: [Unicode.Scalar], isWords: Bool
+    fileprivate enum Form { case words, pictures, visible }
+    fileprivate let scalars: [Unicode.Scalar], form: Form
 
-    /// `nil`: Es ist nichts zu sehen, dann gibt es auch nichts zu vergleichen.
+    /// `nil`: Es gibt nichts zu vergleichen, der Text ist unsichtbar oder besteht nur aus Satzzeichen. „-“ steht in jedem Datum.
     public init?(_ text: String) {
         let plain = Self.plain(text), words = plain.filter(Self.isWord)
-        isWords = !words.isEmpty; scalars = isWords ? words : plain.filter(Self.isSign)
+        form = words.isEmpty ? .pictures : .words; scalars = words.isEmpty ? plain.filter(Self.isPicture) : words
         if scalars.isEmpty { return nil }
+    }
+    /// Für einen Satz: Gleicht der Text bis auf Zeichen einem Wort der App, zählen auch die. Sonst träfe „Laufen!“ jedes „Laufen“.
+    public init?(inSentence text: String) {
+        guard let key = TextKey(text) else { return nil }
+        if AppWords.contains(text) { return nil }
+        guard AppWords.keys.contains(key) else { self = key; return }
+        form = .visible; scalars = Self.plain(text).filter(Self.isVisible)
     }
 
     fileprivate static func plain(_ text: String) -> [Unicode.Scalar] {
@@ -24,7 +33,11 @@ public struct TextKey: Hashable, Sendable {
     fileprivate static func isMark(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.properties.generalCategory { case .nonspacingMark, .enclosingMark: true; default: false }
     }
-    fileprivate static func isSign(_ scalar: Unicode.Scalar) -> Bool {
+    /// Bildzeichen, Blindenschrift und Buchstaben in Kästchen. Satzzeichen, Pfeile, Rechen- und Währungszeichen nicht.
+    fileprivate static func isPicture(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.properties.generalCategory { case .otherSymbol, .unassigned, .privateUse: isVisible(scalar); default: false }
+    }
+    fileprivate static func isVisible(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.properties.generalCategory {
         case .control, .format, .surrogate, .lineSeparator, .paragraphSeparator, .spaceSeparator, .nonspacingMark, .enclosingMark: false
         default: !scalar.properties.isDefaultIgnorableCodePoint
@@ -32,37 +45,46 @@ public struct TextKey: Hashable, Sendable {
     }
 }
 
+public extension Set<TextKey> {
+    /// Ob dieser Text dazugehört. Die eine Stelle für Vermerken, Lesen, Ersetzen und Kopieren: Was wörtlich ein Wort der App ist, gilt nie als fremd.
+    func holds(_ text: String) -> Bool {
+        guard !isEmpty, let key = TextKey(text), contains(key) else { return false }
+        return !AppWords.contains(text)
+    }
+}
+
 /// Ein Satz, in dem solche Texte stehen können, in derselben Schreibweise.
 public struct KeyedLine: Sendable {
-    private let words: [Unicode.Scalar], signs: [Unicode.Scalar]
-    /// Stellen in `words`, an denen ein Wort beginnt, und das Ende.
-    private let starts: Set<Int>
+    /// `starts`: Stellen, an denen ein Wort oder ein Zeichen beginnt, und das Ende.
+    private struct Line: Sendable { var scalars: [Unicode.Scalar] = [], starts: Set<Int> = [] }
+    private var words = Line(), pictures = Line(), visible = Line()
 
     public init(_ text: String) {
-        let plain = TextKey.plain(text)
-        var words: [Unicode.Scalar] = [], starts: Set<Int> = [], isNew = true
-        for scalar in plain {
-            if TextKey.isWord(scalar) {
-                if isNew { starts.insert(words.count) }
-                words.append(scalar); isNew = false
-            } else if !TextKey.isMark(scalar) { isNew = true }
+        var isNew = true
+        func add(_ scalar: Unicode.Scalar, to line: inout Line, isStart: Bool) {
+            if isStart { line.starts.insert(line.scalars.count) }
+            line.scalars.append(scalar)
         }
-        starts.insert(words.count)
-        self.words = words; self.starts = starts; signs = plain.filter(TextKey.isSign)
+        for scalar in TextKey.plain(text) where !TextKey.isMark(scalar) {
+            let isWord = TextKey.isWord(scalar)
+            if isWord { add(scalar, to: &words, isStart: isNew) }
+            if TextKey.isPicture(scalar) { add(scalar, to: &pictures, isStart: true) }
+            if TextKey.isVisible(scalar) { add(scalar, to: &visible, isStart: isNew || !isWord) }
+            isNew = !isWord
+        }
+        words.starts.insert(words.scalars.count); pictures.starts.insert(pictures.scalars.count); visible.starts.insert(visible.scalars.count)
     }
+    private func line(for key: TextKey) -> Line { switch key.form { case .words: words; case .pictures: pictures; case .visible: visible } }
 
     /// Als ganze Wörter, nicht als Teil eines längeren: „Lauf“ steht nicht in „Laufplan“.
     public func holds(_ key: TextKey) -> Bool {
-        let line = key.isWords ? words : signs, part = key.scalars
-        guard part.count <= line.count else { return false }
-        return (0...(line.count - part.count)).contains { start in
-            (!key.isWords || starts.contains(start) && starts.contains(start + part.count)) && line[start..<(start + part.count)].elementsEqual(part)
-        }
+        let line = line(for: key), part = key.scalars
+        return line.starts.contains { start in line.starts.contains(start + part.count) && line.scalars[start..<(start + part.count)].elementsEqual(part) }
     }
 
-    /// Für einen gekürzten Satz: Er hört mitten im Text auf.
+    /// Für einen gekürzten Satz, ohne sein „…“: Er hört mitten im Text auf.
     public func ends(in key: TextKey) -> Bool {
-        let line = key.isWords ? words : signs
-        return line.indices.contains { start in (!key.isWords || starts.contains(start)) && key.scalars.starts(with: line[start...]) }
+        let line = line(for: key)
+        return line.starts.contains { $0 < line.scalars.count && key.scalars.starts(with: line.scalars[$0...]) }
     }
 }

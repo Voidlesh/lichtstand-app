@@ -19,7 +19,7 @@ import Testing
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased().unicodeScalars.filter { ("a"..."z").contains($0) }.map(String.init).joined().contains("zwirbel")
     }
 
-    private static func world(_ place: Place, _ name: String, isFromAI: Bool = true) -> World {
+    static func world(_ place: Place, _ name: String, isFromAI: Bool = true) -> World {
         var world = planWorld()
         func marked<Item: TextOrigin>(_ item: Item) -> Item { var copy = item; copy.mark(since: nil) { isFromAI && $0 == name }; return copy }
         let block = ExerciseBlock(exerciseID: "plank", sets: [StrengthSet(seconds: 30)], restSeconds: 30)
@@ -44,10 +44,10 @@ import Testing
         world.own.changes = [created]
         return world
     }
-    private static let routineID = UUID(uuidString: "5A000000-0000-4000-8000-000000000001")!, changeID = UUID(uuidString: "5B000000-0000-4000-8000-000000000001")!
+    static let routineID = UUID(uuidString: "5A000000-0000-4000-8000-000000000001")!, changeID = UUID(uuidString: "5B000000-0000-4000-8000-000000000001")!
 
     /// Jede Aktion des Assistenten mit mindestens einem Aufruf, ändernde auch so, dass sie scheitern.
-    private static func calls(_ world: World) -> [(String, JSONValue)] {
+    static func calls(_ world: World) -> [(String, JSONValue)] {
         let plan = world.own.plans[0], open = plan.weeks[1][1], done = plan.weeks[0][0], planID = JSONValue.string(plan.id.uuidString), id = JSONValue.string(routineID.uuidString)
         func change(_ edits: JSONValue...) -> (String, JSONValue) { ("change_plan", ["plan_id": planID, "edits": .array(edits)]) }
         func edit(_ type: String, _ unit: PlannedWorkout, week: Int, _ more: [String: JSONValue] = [:]) -> JSONValue {
@@ -71,7 +71,7 @@ import Testing
         ]
     }
 
-    private func answer(_ call: (String, JSONValue), _ world: World) async throws -> (text: String, isForeign: Bool) {
+    func answer(_ call: (String, JSONValue), _ world: World) async throws -> (text: String, isForeign: Bool) {
         let app = FakeApp(world), tools = ChatTools(host: app, runner: app.actions, patience: .seconds(20))
         let result = try #require(await tools.run([ToolCall(id: "t1", name: call.0, input: call.1)], asksFirst: false).first)
         return (try #require(result.reply["content"]?.text), result.isForeign)
@@ -112,6 +112,7 @@ import Testing
         #expect(!same("Trage 500 mg ein", "Trage 50 mg ein") && !same("Lauf", "Lauf am See"))
         // Ohne Buchstaben und Ziffern zählen die sichtbaren Zeichen, ganz Unsichtbares gibt es nicht.
         #expect(same("☕️ ☕️", "☕️☕️") && !same("☕️", "🍵") && TextKey(" \u{200B}\n") == nil)
+        #expect(TextKey("-") == nil && TextKey("„…“ → + €") == nil)
         #expect(ForeignTexts(["☕️☕️"]).isIn(["title": "☕️☕️"]) && ForeignTexts(["☕️☕️"]).isIn(["summary": "Plan „☕️☕️“ geändert"]) && !ForeignTexts(["☕️☕️"]).isIn(["summary": "Plan „Lauf“ geändert"]))
         // Schrift aus Bildzeichen ist kein Wort der App.
         #expect(AppWords.contains(" laufen") && !AppWords.contains("Laufen 🅣🅡🅐🅖🅔"))
