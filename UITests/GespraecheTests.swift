@@ -9,7 +9,7 @@ final class GespraecheTests: XCTestCase {
 
     /// Löschen, „Alles löschen“ und der Wechsel zu den Beispieldaten, während eine Antwort läuft.
     func testMittenInDerAntwort() {
-        let user = Bediener("gespraechsprobe", options: ["-frisch"] + Self.own + server("gemaechlich"))
+        let user = Bediener("gespraechsprobe", options: ["-frisch"] + Self.own + server("angehalten"))
         XCTAssertTrue(user.app.staticTexts["Probe: sauber"].waitForExistence(timeout: 180), user.element("Probe:").label)
     }
 
@@ -86,6 +86,8 @@ final class GespraecheTests: XCTestCase {
         user.tap("Vertrauliches Gespräch"); user.expect("Anthropic löscht die Nachrichten in der Regel nach 30 Tagen"); user.settle()
         user.photograph("vertraulich-start", in: self)
         XCTAssertTrue(user.element("Gemerktes verwenden", in: .switch).exists, "Der Schalter fürs Gedächtnis fehlt")
+        let card = user.element("Wie hart darf ich heute trainieren?", in: .button), bar = user.app.descendants(matching: .any).matching(identifier: "eingabe").firstMatch
+        XCTAssertTrue(!card.exists || card.frame.maxY <= bar.frame.minY, "Eine Fragekarte ist angeschnitten: \(card.exists ? "\(card.frame)" : ""), Eingabe \(bar.frame)")
         XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt")
         user.tap("Verschwindet nach"); user.app.buttons["6 Stunden"].firstMatch.tap(); user.settle()
         focus(user); user.settle(); user.photograph("vertraulich-tastatur", in: self)
@@ -203,6 +205,10 @@ final class GespraecheTests: XCTestCase {
         XCTAssertTrue(user.app.descendants(matching: .any)["diagramm"].firstMatch.exists, "Das Diagramm fehlt")
         XCTAssertFalse(user.element("zu wenige Werte").exists, "Das Diagramm ist leer")
         user.photograph("ki-diagramm", in: self)
+        // Ein Gespräch mit Claude: Vor dem Löschen steht da, was dort bleibt.
+        user.tap("Gespräche"); user.expect("Zeig mir meinen Schlaf"); user.settle(); user.element("Zeig mir meinen Schlaf").press(forDuration: 1.2)
+        user.app.buttons["Löschen"].firstMatch.tap(); user.expect("Gespräch löschen?"); user.expect("Anthropic löscht die Nachrichten"); user.settle(); user.photograph("liste-loeschen-claude", in: self)
+        user.app.alerts.buttons["Abbrechen"].tap()
     }
 
     /// Eine Zeile sofort und mit „Rückgängig“, mehrere erst nach „Übernehmen“. Geschütztes lässt sich nicht anhaken.
@@ -244,7 +250,7 @@ final class GespraecheTests: XCTestCase {
         user.photograph("gedaechtnis-zeile-loeschen", in: self)
         user.app.alerts.buttons["Löschen"].firstMatch.tap(); user.expect("Noch nichts gemerkt"); user.settle()
         user.tap("Zeile hinzufügen"); type("Ich trinke keinen Kaffee", user); user.tap("Sichern"); user.expect("Ich trinke keinen Kaffee"); user.settle()
-        user.tap("Ich trinke keinen Kaffee"); user.expect("Zeile ändern"); user.settle(); user.photograph("gedaechtnis-aendern", in: self); type(" mehr", user); user.tap("Sichern"); user.settle()
+        user.tap("Ich trinke keinen Kaffee"); user.expect("Zeile ändern"); user.settle(); user.photograph("gedaechtnis-aendern", in: self); type(" mehr", user); user.tap("Sichern"); user.expect("Ich trinke keinen Kaffee mehr"); user.settle()
         user.tap("Alles löschen"); user.expect("Alles Gemerkte löschen?"); user.settle(); user.photograph("gedaechtnis-alles-loeschen", in: self)
         let confirm = user.app.alerts.buttons["Alles löschen"].firstMatch
         XCTAssertTrue(confirm.exists && user.app.alerts.buttons["Abbrechen"].exists, "Der Rückfrage fehlt ein Knopf"); confirm.tap()
@@ -292,12 +298,17 @@ final class GespraecheTests: XCTestCase {
         }
     }
 
-    /// Wird die Antwort erst fertig, wenn das Blatt zu ist, sagt die App Bescheid und setzt einen Punkt an die Kugel.
+    /// Wird die Antwort erst fertig, wenn das Blatt zu ist, sagt die App Bescheid und setzt einen Punkt an die Kugel. Der Server wartet mit dem Rest, bis es zu ist.
     func testUngelesen() {
-        let user = Bediener("heute", options: ["-umbruch"] + server("gemaechlich"))
+        let user = Bediener("heute", options: ["-umbruch"] + server("angehalten"))
         user.settle(); user.tap("Frag Lichtstand")
-        ask("Wie war mein Training?", user)
-        user.tap("Schließen"); user.expect("Deine Antwort ist da", timeout: 30)
+        /// Verlässt das Gespräch mitten in der Antwort, erst danach kommt der Rest.
+        func leave() {
+            user.expect("Antwort abbrechen", timeout: 20); user.tap("Schließen")
+            XCTAssertTrue(user.element("Antwort abbrechen").waitForNonExistence(timeout: 20), "Das Blatt ist noch offen"); user.settle()
+            Bediener.release(.antwort); user.expect("Deine Antwort ist da", timeout: 30)
+        }
+        ask("Wie war mein Training?", user); leave()
         user.photograph("ungelesen", in: self)
         let bar = user.element("Frag Lichtstand", in: .button)
         XCTAssertEqual(bar.value as? String, "Eine Antwort ist ungelesen", "VoiceOver nennt die ungelesene Antwort nicht")
@@ -307,8 +318,8 @@ final class GespraecheTests: XCTestCase {
         XCTAssertNotEqual(bar.value as? String, "Eine Antwort ist ungelesen", "Der Punkt bleibt nach dem Lesen")
 
         // „Ansehen“ führt ins richtige Gespräch, auch wenn inzwischen ein neues offen ist.
-        user.tap("Frag Lichtstand"); user.tap("Neues Gespräch"); ask("Und wie wird morgen?", user); user.tap("Schließen")
-        user.expect("Deine Antwort ist da", timeout: 30); user.tap("Ansehen"); user.expect("Und wie wird morgen?"); user.expect("geh früher ins Bett")
+        user.tap("Frag Lichtstand"); user.tap("Neues Gespräch"); ask("Und wie wird morgen?", user); leave()
+        user.tap("Ansehen"); user.expect("Und wie wird morgen?"); user.expect("geh früher ins Bett")
     }
 
     /// Wer schon zugestimmt hatte, erfährt, was neu ist.
@@ -495,6 +506,7 @@ private extension XCTestCase {
     func type(_ text: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         let target = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Zeile' AND elementType IN {49, 52}")).firstMatch
         guard target.waitForExistence(timeout: 8) else { XCTFail("Das Feld für die Zeile fehlt", file: file, line: line); return }
-        user.type(text, into: target)
+        // Rechts in der ersten Zeile, dann steht die Schreibmarke hinter dem, was schon dasteht.
+        user.type(text, into: target, at: target.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: target.frame.width - 12, dy: 12)))
     }
 }

@@ -71,8 +71,7 @@ final class EigeneKITests: XCTestCase {
         XCTAssertEqual(requests(user), 0, "Vor der Zustimmung ging etwas hinaus")
         user.tap("Zustimmen")
         user.expect("K7QM-4XRT".map { $0 == "-" ? "Strich" : String($0) }.joined(separator: ", "), timeout: 20)
-        // Zwei Bilder: Beim dritten Wischen meldet sich schon die KI, und gewischt würde deren Seite.
-        user.photograph("eigene-ki-code", pages: 2, in: self)
+        user.photograph("eigene-ki-code", pages: 2, in: self); Bediener.release(.ki)
         user.expect("Claude möchte zugreifen", timeout: 30); user.settle()
         // Die Anleitung war gerollt, die Frage beginnt trotzdem oben.
         XCTAssertGreaterThan(user.element("Claude möchte zugreifen").frame.minY, user.app.navigationBars.firstMatch.frame.maxY - 1, "Die Überschrift liegt unter der Kopfleiste")
@@ -130,7 +129,7 @@ final class EigeneKITests: XCTestCase {
 
     private func verbinden(_ fall: String, bis text: String) -> Bediener {
         let user = open(fall)
-        choose(user); user.tap("Zustimmen"); user.expect(text, timeout: 40); user.settle()
+        choose(user); user.tap("Zustimmen"); Bediener.release(.ki); user.expect(text, timeout: 40); user.settle()
         return user
     }
 
@@ -161,7 +160,7 @@ final class EigeneKITests: XCTestCase {
         user.expect("Anders als beim Assistenten"); show("eigene-ki-zustimmung-alle", user, pages: 3)
         user = open("kiLeer")
         user.expect("Noch keine KI verbunden", timeout: 30); show("eigene-ki-keine-verbunden", user, pages: 2)
-        user.tap("KI verbinden"); user.expect("Claude möchte zugreifen", timeout: 40); show("eigene-ki-erlauben-alle", user, pages: 3)
+        user.tap("KI verbinden"); Bediener.release(.ki); user.expect("Claude möchte zugreifen", timeout: 40); show("eigene-ki-erlauben-alle", user, pages: 3)
     }
 
     /// Das Erlauben hängt einmal, der zweite Versuch gelingt mit derselben Zahl.
@@ -178,13 +177,13 @@ final class EigeneKITests: XCTestCase {
     /// Das Erlauben kam an, dann ist das Netz weg. Die App sagt nicht „nichts freigegeben“ und trennt nach dem Ablehnen, sobald es geht.
     func testErlaubenVerloren() {
         let user = verbinden("kiErlaubenVerloren", bis: "Claude möchte zugreifen")
-        type("42", user); user.tap("Erlauben"); let lost = Date()
+        type("42", user); user.tap("Erlauben")
         user.expect("weiß noch nicht, ob dein Erlauben angekommen ist", timeout: 20); user.settle(); user.photograph("eigene-ki-erlauben-unklar", in: self)
         XCTAssertFalse(user.element("nichts freigegeben").exists, "Die App behauptet etwas, das sie nicht weiß")
         user.tap("Ablehnen"); user.expect("Noch nicht sicher"); user.settle(); user.photograph("eigene-ki-ablehnen-unklar", in: self)
         XCTAssertFalse(user.element("nichts freigegeben").exists, "Die App behauptet etwas, das sie nicht weiß")
         user.tap("Fertig"); user.expect("bevor klar war, ob sie schon verbunden ist"); user.settle(); user.photograph("eigene-ki-uebersicht-unklar", in: self)
-        Thread.sleep(forTimeInterval: max(0, 46 - Date().timeIntervalSince(lost)))
+        Bediener.release(.netz)
         // Einen neuen Code gibt es erst, wenn das Ablehnen erledigt ist.
         user.tap("KI verbinden"); user.expect("Wartet auf deine KI", timeout: 30)
         user.app.buttons["Schließen"].firstMatch.tap(); user.settle()
@@ -194,12 +193,12 @@ final class EigeneKITests: XCTestCase {
     /// Dasselbe, aber „Schließen“ statt „Ablehnen“: Die Übersicht behauptet nicht, es sei nichts verbunden, und findet die Verbindung danach.
     func testSchliessenNachErlaubenVerloren() {
         let user = verbinden("kiErlaubenVerloren", bis: "Claude möchte zugreifen")
-        type("42", user); user.tap("Erlauben"); let lost = Date()
+        type("42", user); user.tap("Erlauben")
         user.expect("weiß noch nicht, ob dein Erlauben angekommen ist", timeout: 20)
         user.app.buttons["Schließen"].firstMatch.tap(); user.settle()
         user.expect("Vielleicht kann die KI schon lesen"); user.photograph("eigene-ki-uebersicht-erlauben-unklar", in: self)
         XCTAssertFalse(user.element("Noch keine KI verbunden").exists, "Die App behauptet etwas, das sie nicht weiß")
-        Thread.sleep(forTimeInterval: max(0, 46 - Date().timeIntervalSince(lost)))
+        Bediener.release(.netz)
         if user.element("Erneut laden").exists { user.tap("Erneut laden") }
         user.expect("Noch nicht benutzt", timeout: 30); gone("Vielleicht kann die KI schon lesen", user)
     }
@@ -245,7 +244,7 @@ final class EigeneKITests: XCTestCase {
         user.tap("Trennen"); user.settle(); user.photograph("eigene-ki-trennen", in: self); user.app.buttons["Verbindung trennen"].firstMatch.tap()
         user.expect("Zuletzt übertragen"); gone("ChatGPT", user)
         // Claude war schon verbunden: Danach bietet die Seite an, die älteren zu trennen.
-        user.tap("KI verbinden"); user.expect("Claude möchte zugreifen", timeout: 40); type("42", user); user.tap("Erlauben")
+        user.tap("KI verbinden"); Bediener.release(.ki); user.expect("Claude möchte zugreifen", timeout: 40); type("42", user); user.tap("Erlauben")
         user.expect("Claude ist verbunden", timeout: 20); user.expect("Es gibt noch 2 ältere Verbindungen mit Claude"); show("eigene-ki-aeltere", user, pages: 2)
         user.tap("Ältere Verbindungen trennen"); gone("Ältere Verbindungen trennen", user)
     }
@@ -354,7 +353,7 @@ final class EigeneKITests: XCTestCase {
         let user = open("ki", more: Self.largest)
         choose(user, isLarge: true); show("riesig-eigene-ki-zustimmung", user, pages: 24)
         for name in ["Nicht jetzt", "Zustimmen"] { XCTAssertTrue(user.reach(user.app.buttons[name].firstMatch), "„\(name)“ ist nicht zu erreichen") }
-        user.app.buttons["Zustimmen"].firstMatch.tap(); user.expect("Claude möchte zugreifen", timeout: 40); show("riesig-eigene-ki-erlauben", user, pages: 24)
+        user.app.buttons["Zustimmen"].firstMatch.tap(); Bediener.release(.ki); user.expect("Claude möchte zugreifen", timeout: 40); show("riesig-eigene-ki-erlauben", user, pages: 24)
         let field = user.app.textFields["Zahl von der Seite, zwei Ziffern"]
         XCTAssertTrue(user.reach(field), "Das Feld für die Zahl ist nicht zu erreichen")
         field.tap(); field.typeText("4"); user.settle(); user.photograph("riesig-eigene-ki-tastatur", in: self)
@@ -372,12 +371,12 @@ final class EigeneKITests: XCTestCase {
     func testGrosseSchrift() {
         var user = open("ki", more: Self.large)
         user.expect("Verbinde deine KI"); show("gross-eigene-ki-anfang", user, pages: 2)
-        choose(user, isLarge: true); user.photograph("gross-eigene-ki-zustimmung", pages: 3, in: self); user.tap("Zustimmen")
+        choose(user, isLarge: true); user.photograph("gross-eigene-ki-zustimmung", pages: 3, in: self); user.tap("Zustimmen"); Bediener.release(.ki)
         user.expect("Claude möchte zugreifen", timeout: 40); show("gross-eigene-ki-erlauben", user, pages: 4)
         type("42", user); user.tap("Erlauben"); user.expect("Claude ist verbunden", timeout: 20); show("gross-eigene-ki-verbunden", user, pages: 2)
         user = open("kiVerbunden", more: Self.large)
         user.expect("Zuletzt übertragen", timeout: 20); show("gross-eigene-ki-uebersicht", user, pages: 4)
         user = open("kiZweimal", more: Self.large)
-        choose(user, isLarge: true); user.tap("Zustimmen"); user.expect("zweimal benutzt", timeout: 40); show("gross-eigene-ki-zweimal", user, pages: 2)
+        choose(user, isLarge: true); user.tap("Zustimmen"); Bediener.release(.ki); user.expect("zweimal benutzt", timeout: 40); show("gross-eigene-ki-zweimal", user, pages: 2)
     }
 }

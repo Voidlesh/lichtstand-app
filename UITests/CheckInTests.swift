@@ -109,12 +109,13 @@ final class CheckInTests: XCTestCase {
         user.expect("Fass meinen Tag kurz zusammen", timeout: 30)
     }
 
-    /// Wird ein Check-in fällig, während das Gespräch offen ist, erscheint die Zeile von selbst. Fällig wird er frühestens 30 Sekunden nach der Antwort.
+    /// Wird ein Check-in fällig, während das Gespräch offen ist, erscheint die Zeile von selbst. Fällig wird er erst, wenn der Test die Uhr vorstellt.
     func testWirdImGespraechFaellig() {
         let user = Bediener("heute", options: server("text") + ["-check-in-gleich"])
         ask(user)
         let due = user.app.descendants(matching: .any).matching(identifier: "check-in-offen").firstMatch
         XCTAssertFalse(due.exists, "Schon vor dem Termin offen")
+        Bediener.call("lichtstand.uhr.vor")
         XCTAssertTrue(due.waitForExistence(timeout: 180), "Der Check-in erscheint erst nach einem Wechsel der Seite")
     }
 

@@ -162,7 +162,7 @@ final class FremdeAenderungTests: XCTestCase {
 
     func testErlauben() {
         let user = open("kiLeer", screen: "eigeneKI")
-        user.expect("Noch keine KI verbunden", timeout: 30); user.tap("KI verbinden"); user.expect("Claude möchte zugreifen", timeout: 40); user.settle()
+        user.expect("Noch keine KI verbunden", timeout: 30); user.tap("KI verbinden"); Bediener.release(.ki); user.expect("Claude möchte zugreifen", timeout: 40); user.settle()
         for area in ["Training und Pläne ändern", "Ernährung ändern", "Journal ändern"] {
             XCTAssertTrue(user.scroll(to: user.element(area, in: .switch)), "\(area) fehlt"); XCTAssertFalse(isOn(area, user), "\(area) ist vorausgewählt")
         }
@@ -202,6 +202,7 @@ final class FremdeAenderungTests: XCTestCase {
     func testZurueckgezogen() {
         let user = open("kiZurueckgezogen")
         user.expect(Self.card, timeout: Self.arrival); user.tap(Self.card); user.expect("Vorschlag: Claude")
+        Bediener.release(.rueckzug)
         user.expect("Claude hat den Vorschlag zurückgezogen. An deinen Daten wurde nichts geändert.", timeout: Self.arrival); show("fremd-zurueckgezogen", user)
     }
 

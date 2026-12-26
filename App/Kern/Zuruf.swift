@@ -25,7 +25,50 @@ enum Zuruf {
         CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
             Task { @MainActor in Bewegungsmelder.show() }
         }, "lichtstand.bewegungen" as CFString, nil, .deliverImmediately)
+        for halt in Halt.allCases {
+            CFNotificationCenterAddObserver(center, nil, { _, _, name, _, _ in
+                if let name { Halt.called(name.rawValue as String) }
+            }, halt.name as CFString, nil, .deliverImmediately)
+        }
     }()
+}
+
+/// Hält Nachgestelltes fest, bis der Test mit `Bediener.release` ruft. Eine feste Dauer wäre eine Wette darauf, wie schnell der Mac bedient.
+/// Dieselbe Liste steht in `UITests/Hilfen.swift`, `Scripts/pruefe.sh` vergleicht beide.
+enum Halt: String, CaseIterable, Sendable {
+    /// Der Rest der Antwort, das Ergebnis der Suche, jedes Rechnen und jedes Zurücknehmen mit `-angehalten`.
+    case antwort, suche, rechnen, zuruecknehmen
+    /// Die fremde KI meldet sich mit dem Code, das Netz kommt wieder, die KI zieht ihren Vorschlag zurück.
+    case ki, netz, rueckzug
+
+    var name: String { "lichtstand.weiter.\(rawValue)" }
+    private static let lock = NSLock()
+    private static var waiting: [Halt: Set<UUID>] = [:]
+    private static var early: Set<Halt> = []
+
+    static func called(_ name: String) { allCases.first { $0.name == name }?.release(isKept: true) }
+
+    /// Lässt alles durch, was gerade wartet. `isKept`: Wartet noch nichts, gilt der Ruf für das Nächste. Beim Rechnen nicht, dort ruft der Test, bis die Werte da sind.
+    func release(isKept: Bool) {
+        Self.lock.withLock {
+            if Self.waiting[self]?.isEmpty == false { Self.waiting[self] = [] } else if isKept, self != .rechnen { Self.early.insert(self) }
+        }
+    }
+    /// Für Fragen, die immer wieder kommen: ob inzwischen gerufen wurde. Jeder Ruf zählt einmal.
+    func take() -> Bool { Self.lock.withLock { Self.early.remove(self) != nil } }
+
+    /// `goesOn`: Wird es falsch, endet das Warten auch ohne Ruf.
+    func wait(while goesOn: () -> Bool = { true }) async {
+        let id = UUID()
+        let isFree = Self.lock.withLock { () -> Bool in
+            if Self.early.remove(self) != nil { return true }
+            Self.waiting[self, default: []].insert(id)
+            return false
+        }
+        guard !isFree else { return }
+        while goesOn(), !Task.isCancelled, Self.lock.withLock({ Self.waiting[self]?.contains(id) == true }) { try? await Task.sleep(for: .milliseconds(100)) }
+        Self.lock.withLock { _ = Self.waiting[self]?.remove(id) }
+    }
 }
 
 /// Kommt die App in einem Bedientest nicht zur Ruhe oder geht ein Tipp verloren, nennt der Melder jede laufende Animation und jede rollende Fläche.

@@ -291,11 +291,11 @@ final class AppModel {
     private struct Calculation: Sendable {
         var input: EngineInput, output = EngineOutput()
         let manualWorkouts: [Workout], localValues: [LocalValue], efforts: [UUID: Double], isDemo: Bool, now: Date
-        var isSlow = false
+        var isHeld = false
 
         func run() async -> Calculation {
             #if DEBUG
-            if isSlow { try? await Task.sleep(for: .seconds(15)) }
+            if isHeld { await Halt.rechnen.wait() }
             #endif
             var done = self, merged = input.records
             for workout in manualWorkouts {
@@ -324,7 +324,7 @@ final class AppModel {
             journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises, wakeAlarm: data.wakeAlarm)
         var next = Calculation(input: input, manualWorkouts: data.manualWorkouts, localValues: data.localValues, efforts: data.efforts, isDemo: userData.isDemo, now: clock)
         #if DEBUG
-        next.isSlow = Pruefansicht.isSlow && phase == .ready
+        next.isHeld = Pruefansicht.isHeld && phase == .ready
         #endif
         return next
     }
@@ -448,7 +448,7 @@ final class AppModel {
     func remove(_ value: LocalValue) async throws {
         guard let drink = value.drink else { return }
         #if DEBUG
-        if Pruefansicht.isSlow { try? await Task.sleep(for: .seconds(6)) }
+        if Pruefansicht.isHeld { await Halt.zuruecknehmen.wait() }
         #endif
         let ticket = cache.beginWrite(), entry = Sample(value.date, value.amount), day = DayKey(value.date)
         if userData.isDemo {

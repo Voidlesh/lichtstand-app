@@ -29,7 +29,7 @@ struct TrainingView: View {
         .sheet(item: $flow.entry) { preset in TrainingEintragenView(vorgabe: preset) }
         .sheet(isPresented: $picksDay) { TrainingTagesauswahl(day: $day) }
         // Hängt an der ganzen Navigation, damit die Frage auch beim Start aus einer Unterseite erscheint.
-        .alert("Es läuft noch ein Training", isPresented: conflictShown, presenting: flow.conflict) { start in
+        .rueckfrage("Es läuft noch ein Training", isPresented: conflictShown, presenting: flow.conflict) { start in
             Button("Weitermachen") { flow.resume(model) }
             Button("Verwerfen und neu beginnen", role: .destructive) { flow.begin(start, model: model) }
             Button("Abbrechen", role: .cancel) { flow.conflict = nil }

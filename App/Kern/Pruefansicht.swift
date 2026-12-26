@@ -76,8 +76,8 @@ enum Pruefansicht: String, CaseIterable {
     /// `-ohne-modell`: Apples Sprachmodell gilt als nicht verfügbar, auch wenn der Simulator es hat.
     static let lacksModel = arguments.contains("-ohne-modell")
 
-    /// `-langsam`: Nach dem ersten Laden dauert jedes Rechnen 15 Sekunden länger, jedes Zurücknehmen drei.
-    static let isSlow = arguments.contains("-langsam")
+    /// `-angehalten`: Nach dem ersten Laden wartet jedes Rechnen auf `Halt.rechnen`, jedes Zurücknehmen auf `Halt.zuruecknehmen`.
+    static let isHeld = arguments.contains("-angehalten")
 
     /// `-vortag`: Die App läuft seit gestern, als hätte iOS sie am Vorabend im Hintergrund gestartet.
     static let startsYesterday = arguments.contains("-vortag")

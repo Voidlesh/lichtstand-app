@@ -49,12 +49,12 @@ struct LaborWertView: View {
         .sheet(item: $edited) { result in
             if let entry { LaborAendern(result: result, marker: entry.marker) }
         }
-        .alert("Umbenennen", isPresented: $isRenaming) {
+        .rueckfrage("Umbenennen", isPresented: $isRenaming) {
             TextField(leise: "Name", text: $newName)
             Button("Abbrechen", role: .cancel) { isRenaming = false }
             Button("Sichern") { rename() }
         } message: { Text("1 bis 40 Zeichen, noch nicht vergeben.") }
-        .alert("Einheit ändern", isPresented: $isChangingUnit) {
+        .rueckfrage("Einheit ändern", isPresented: $isChangingUnit) {
             TextField(leise: "Einheit", text: $newUnit).textInputAutocapitalization(.never)
             Button("Abbrechen", role: .cancel) { isChangingUnit = false }
             Button("Sichern") {

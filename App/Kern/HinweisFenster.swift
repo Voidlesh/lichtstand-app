@@ -18,7 +18,7 @@ enum HinweisFenster {
         let new = UIWindow(windowScene: scene)
         new.windowLevel = .alert
         new.overrideUserInterfaceStyle = .dark
-        new.tintColor = UIColor(Theme.recovery)
+        new.tintColor = UIColor(Theme.text)
         new.backgroundColor = .clear
         new.rootViewController = root
         new.isHidden = false

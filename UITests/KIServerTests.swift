@@ -340,7 +340,7 @@ final class KIServerTests: XCTestCase {
         for (fall, button) in [("werkzeug", nil), ("plan", "Übernehmen"), ("aenderung", "3 Einheiten übernehmen"), ("routine", "Rückgängig"), ("kontingent", "Antwort ohne Claude")] {
             let user = open("assistent", fall, more: Self.large)
             ask(question, user)
-            Thread.sleep(forTimeInterval: 4); user.settle()
+            user.settle(); XCTAssertTrue(user.element("Antwort abbrechen").waitForNonExistence(timeout: 60), "\(fall): Die Antwort wird nicht fertig"); user.settle()
             // Höher als sonst: Weiter unten beginnt in dieser Schrift schon die Eingabe, und ein Wischen darauf rollt nichts.
             user.photograph("gross-ki-\(fall)", pages: 5, from: 0.68, in: self)
             if let button { reach(button, user) }

@@ -33,12 +33,12 @@ struct GespraecheView: View {
         .navigationTitle("Gespräche").navigationBarTitleDisplayMode(.inline)
         .onAppear { Gespraeche.shared.prune(model) }
         .onChange(of: stamps, initial: true) { search = ConversationSearch(model.data.talks) }
-        .alert("Gespräch umbenennen", isPresented: shown($renamed), presenting: renamed) { talk in
+        .rueckfrage("Gespräch umbenennen", isPresented: shown($renamed), presenting: renamed) { talk in
             TextField(leise: "Name", text: $name)
             Button("Sichern") { let new = name; change(talk) { $0.rename(new) } }
             Button("Abbrechen", role: .cancel) { renamed = nil }
         } message: { _ in Text("Höchstens \(Conversation.longestTitle) Zeichen. Leer steht wieder die erste Frage da.") }
-        .alert("Gespräch löschen?", isPresented: shown($doomed), presenting: doomed) { talk in
+        .rueckfrage("Gespräch löschen?", isPresented: shown($doomed), presenting: doomed) { talk in
             Button("Löschen", role: .destructive) { Gespraeche.shared.delete(talk.id, model) }
             Button("Abbrechen", role: .cancel) { doomed = nil }
         } message: { talk in
@@ -90,7 +90,7 @@ struct GespraecheView: View {
                         .foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 }
                 Button { asksToDeleteUnreadable = true } label: { FarbLabel("Nicht lesbare löschen", "trash.fill", Theme.alert) }.formularZeile()
-                    .alert(count == 1 ? "Nicht lesbares Gespräch löschen?" : "Nicht lesbare Gespräche löschen?", isPresented: $asksToDeleteUnreadable) {
+                    .rueckfrage(count == 1 ? "Nicht lesbares Gespräch löschen?" : "Nicht lesbare Gespräche löschen?", isPresented: $asksToDeleteUnreadable) {
                         Button("Löschen", role: .destructive) { Gespraeche.shared.deleteUnreadable(model) }
                         Button("Abbrechen", role: .cancel) { asksToDeleteUnreadable = false }
                     } message: { Text("Das lässt sich nicht rückgängig machen. Eine neuere Fassung der App könnte sie vielleicht noch lesen.") }

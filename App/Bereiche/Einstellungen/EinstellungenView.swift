@@ -299,11 +299,11 @@ private struct DatenAbschnitt: View {
                 HStack { FarbLabel("Alle eigenen Daten löschen", "trash.fill", Theme.alert, titleColor: Theme.alert); Spacer(minLength: 0); if isErasing { ProgressView().accessibilityLabel("Wird gelöscht") } }
             }
                 .disabled(isErasing)
-                .alert("Alle eigenen Daten löschen?", isPresented: $asksToErase) {
+                .rueckfrage("Alle eigenen Daten löschen?", isPresented: $asksToErase) {
                     Button("Löschen", role: .destructive) { Task { await erase() } }
                     Button("Abbrechen", role: .cancel) { asksToErase = false }
                 } message: { Text("\(eraseList.dropLast(2)) und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
-                .alert(hasCopy ? "Deine Kopie auf dem Server lässt sich gerade nicht löschen." : "Dein Zugang auf dem Server lässt sich gerade nicht löschen.", isPresented: $asksForPhoneOnly) {
+                .rueckfrage(hasCopy ? "Deine Kopie auf dem Server lässt sich gerade nicht löschen." : "Dein Zugang auf dem Server lässt sich gerade nicht löschen.", isPresented: $asksForPhoneOnly) {
                     Button("Nur hier löschen", role: .destructive) { Task { await erase(onlyHere: true) } }
                     Button("Später nochmal", role: .cancel) { asksForPhoneOnly = false }
                 } message: {

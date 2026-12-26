@@ -98,17 +98,20 @@ hits=$(find App -name '*.swift' -print0 | xargs -0 perl -CSD -Mutf8 -0777 -ne '
   while (/confirmationDialog(\((?:[^()]++|(?1))*\))\s*(\{(?:[^{}]++|(?2))*\})\s*message:\s*(\{(?:[^{}]++|(?3))*\})/g) {
     my ($line, $text) = (1 + (substr($_, 0, $-[0]) =~ tr/\n//), $3); my @words = $text =~ /"([^"]*)"/g;
     print "$ARGV:$line\n" if !@words || $text =~ /\\\(/ || grep { length > 80 } @words }')
-[ -n "$hits" ] && report "Lange oder zusammengesetzte Rückfrage als schmale Sprechblase. Lösung: .alert mit einem Knopf „Abbrechen“ (role: .cancel) und höchstens drei kurzen Sätzen benutzen." "$hits"
+[ -n "$hits" ] && report "Lange oder zusammengesetzte Rückfrage als schmale Sprechblase. Lösung: .rueckfrage mit einem Knopf „Abbrechen“ (role: .cancel) und höchstens drei kurzen Sätzen benutzen." "$hits"
 
 # Eine Rückfrage braucht einen Weg zurück, meist „Abbrechen“, einmal „Später nochmal“. Ein reiner Hinweis hat genau einen Knopf „OK“.
 hits=$(find App -name '*.swift' -print0 | xargs -0 perl -CSD -Mutf8 -0777 -ne '
-  while (/\.alert(?=\((?!now:))/g) {
+  while (/\.rueckfrage(?=\()/g) {
     my ($at, $line) = (pos, 1 + (substr($_, 0, $-[0]) =~ tr/\n//));
     pos = $at;
     my $actions = /\G(\((?:[^()]++|(?1))*\))\s*(\{(?:[^{}]++|(?2))*\})/gc ? $2 : ""; pos = $at;
     my $buttons = () = $actions =~ /\bButton\b/g;
     print "$ARGV:$line\n" unless $actions =~ /Button\("(?!OK")[^"]+", role: \.cancel\)/ || $buttons == 1 && $actions =~ /Button\("OK"/ }')
 [ -n "$hits" ] && report "Rückfrage ohne Weg zurück. Lösung: Button(\"Abbrechen\", role: .cancel) { … } ergänzen, ein reiner Hinweis bekommt genau einen Knopf „OK“." "$hits"
+
+hits=$(grep -rnE '\.alert\((_ |"|[a-z]+ ==|[A-Za-z.]+ \?|Text\(|.*isPresented:)' App --include='*.swift' | grep -v '^App/Kern/Rueckfrage\.swift:')
+[ -n "$hits" ] && report "Rückfrage mit der Farbe ihrer Umgebung, „Abbrechen“ wäre mal grün, mal weiß. Lösung: .rueckfrage(…) mit denselben Angaben benutzen." "$hits"
 
 # Das fällt sonst erst beim Bau auf dem Mac auf: `swiftc -parse` lässt es durch. Klammerinhalt zählt nicht, darin stehen auch sonst Kommas.
 hits=$(grep -rnE '@(ObservationIgnored|State|Binding|Bindable|FocusState|GestureState|ScaledMetric|Environment|AppStorage|SceneStorage|AccessibilityFocusState)\b.*\bvar ' "${src[@]}" --include='*.swift' \
@@ -354,6 +357,13 @@ grep -q "Claude" App/Info.plist && report "Claude im Rechte-Dialog. Lösung: neu
 # Ein Bedientest darf nicht davon abhängen, wann der Lauf beginnt: Nachts wäre eine Mahlzeit ein Snack, und um Mitternacht wechselte der Tag.
 hits=$(grep -rnE 'launchEnvironment|environment: *\[[":]|\.formatted\(|Calendar\.current' UITests --include='*.swift' | grep -v '^UITests/Hilfen\.swift:')
 [ -n "$hits" ] && report "Bedientest nach der Uhr des Rechners. Lösung: Bediener ohne environment starten (dann ist es später Vormittag) oder Bediener.noon, evening, beforeMidnight nehmen, ein Datum schreibt Bediener.written." "$hits"
+# Feste Zeiten im Nachgestellten sind eine Wette darauf, wie schnell der Mac bedient. Kurze Takte bis 100 ms sind keine.
+hits=$({ grep -nE 'Task\.sleep|timeIntervalSince\(|asyncAfter|Thread\.sleep' App/Kern/Server/Nachgestellt*.swift App/Kern/Kalender/Nachgestellt*.swift App/Bereiche/Assistent/CheckInBeispiel.swift | grep -vE 'Task\.sleep\(for: \.milliseconds\(([0-9]{1,2}|100)\)\)'
+  grep -nE '(isHeld|isSlow).*Task\.sleep' App/Kern/AppModel.swift | sed 's#^#App/Kern/AppModel.swift:#'
+  grep -rnE 'sleep\(.*(Date\(\)|timeIntervalSince)' UITests --include='*.swift' | grep -v '^UITests/Hilfen\.swift:'; })
+[ -n "$hits" ] && report "Feste Dauer im Nachgestellten oder im Test. Lösung: in der App mit Halt.….wait() anhalten, im Test mit Bediener.release(.…) weiterlaufen lassen, Fristen mit „lichtstand.uhr.vor“." "$hits"
+halts() { sed -n '/enum Halt: String/,/^ *}$/p' "$1" | grep -oE '^ *case [a-z, ]+' | sed 's/case//' | tr -d ' ' | tr ',' '\n' | sort; }
+[ -n "$(halts App/Kern/Zuruf.swift)" ] && [ "$(halts App/Kern/Zuruf.swift)" = "$(halts UITests/Hilfen.swift)" ] || report "Test und App kennen verschiedene Halte, ein Ruf ginge ins Leere. Lösung: beide Listen „enum Halt“ angleichen." "App/Kern/Zuruf.swift, UITests/Hilfen.swift"
 # Ein #require im anderen übersetzt Swift nicht, das zeigt sonst erst der Lauf auf GitHub.
 hits=$(find Packages/LichtstandKit/Tests -name '*.swift' -print0 | xargs -0 perl -ne 'while (/#require(\((?:[^()]++|(?1))*\))/g) { if (index($1, "#require") >= 0) { print "$ARGV:$.: $_"; last } } close ARGV if eof')
 [ -n "$hits" ] && report "Ein #require im anderen. Lösung: das innere vorher in eine Konstante." "$hits"

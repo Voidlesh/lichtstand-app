@@ -86,6 +86,13 @@ struct Bediener {
     /// Ruft die laufende App, siehe `Zuruf`: `lichtstand.uhr.vor` stellt die Uhr der Gespräche eine Viertelstunde vor.
     static func call(_ name: String) { CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(name as CFString), nil, nil, true) }
 
+    /// Lässt durch, was die App festhält, siehe `Halt` in `App/Kern/Zuruf.swift`. Wartet dort noch nichts, gilt der Ruf für das Nächste, nur beim Rechnen nicht.
+    static func release(_ halt: Halt) { call("lichtstand.weiter.\(halt.rawValue)") }
+    enum Halt: String {
+        case antwort, suche, rechnen, zuruecknehmen
+        case ki, netz, rueckzug
+    }
+
     /// Schreibt ins Protokoll, was sich in der App gerade bewegt. `Scripts/ruhe.sh` und die Bilder nennen sonst nur, dass etwas hing, nicht was.
     private func noteMovement(_ occasion: String) {
         Self.call("lichtstand.bewegungen")

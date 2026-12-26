@@ -66,11 +66,11 @@ struct Aktionszeile: View {
             }
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .alert("Das hat sich danach geändert. Trotzdem zurücksetzen?", isPresented: $asksToReset) {
+        .rueckfrage("Das hat sich danach geändert. Trotzdem zurücksetzen?", isPresented: $asksToReset) {
             Button("Zurücksetzen", role: .destructive) { undo(force: true) }
             Button("Abbrechen", role: .cancel) { asksToReset = false }
         } message: { Text("Alles, was danach geändert wurde, geht dabei verloren.") }
-        .alert("Das ging nicht", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+        .rueckfrage("Das ging nicht", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK", role: .cancel) { problem = nil }
         } message: { Text(problem ?? "") }
     }

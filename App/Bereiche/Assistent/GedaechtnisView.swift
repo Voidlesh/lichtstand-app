@@ -20,10 +20,10 @@ struct GedaechtnisView: View {
                 Toggle("Gedächtnis nutzen", isOn: Binding(get: { isOn }, set: { on in model.update(\.settings, recompute: false) { $0.usesMemory = on } })).foregroundStyle(Theme.text)
             } footer: {
                 if book.lines.isEmpty {
-                    Text(isOn ? "Was sich der Assistent merkt oder du hier aufschreibst, kennt Claude in jedem neuen Gespräch. Zeilen zu Labor, Zyklus, Blutzucker, Blutdruck oder Wecker bleiben hier, wenn Lichtstand sie erkennt."
+                    Text(isOn ? "Was sich der Assistent merkt oder du hier aufschreibst, kennt Claude in jedem neuen Gespräch. Zu Labor, Zyklus, Blutzucker, Blutdruck und Wecker merkt sich Lichtstand nichts, wenn es das erkennt."
                               : "Ausgeschaltet merkt sich der Assistent nichts Neues.")
                 } else {
-                    Text(isOn ? "Claude kennt diese Zeilen in jedem neuen Gespräch und kann sich Neues merken. Erkennt Lichtstand darin etwas zu Labor, Zyklus, Blutzucker, Blutdruck oder Wecker, geht die Zeile nicht mit. Alles erkennt es nicht, lies deine Zeilen also durch."
+                    Text(isOn ? "Claude kennt diese Zeilen in jedem neuen Gespräch und kann sich Neues merken. Zu Labor, Zyklus, Blutzucker, Blutdruck und Wecker merkt sich Lichtstand nichts, wenn es das erkennt. Alles erkennt es nicht, lies deine Zeilen also durch."
                               : "Ausgeschaltet merkt sich der Assistent nichts Neues, und nichts davon geht mehr an Claude. Die Zeilen bleiben gespeichert. Gespräche, die sie schon kennen, kannst du nur noch lesen.")
                 }
             }
@@ -34,7 +34,7 @@ struct GedaechtnisView: View {
                 NavigationLink { GedaechtnisImport() } label: { FarbLabel("Text aus einer anderen KI", "doc.on.clipboard", Theme.sleep) }.formularZeile()
                 if !book.lines.isEmpty {
                     Button { asksToDeleteAll = true } label: { FarbLabel("Alles löschen", "trash.fill", Theme.alert) }.formularZeile()
-                        .alert("Alles Gemerkte löschen?", isPresented: $asksToDeleteAll) {
+                        .rueckfrage("Alles Gemerkte löschen?", isPresented: $asksToDeleteAll) {
                             Button("Alles löschen", role: .destructive) { model.forgetAllMemories() }
                             Button("Abbrechen", role: .cancel) { asksToDeleteAll = false }
                         } message: { Text("Das lässt sich nicht rückgängig machen. Es verschwindet auch aus „Änderungen“.") }
@@ -47,7 +47,7 @@ struct GedaechtnisView: View {
         .unterLeisteAusblenden().lichtForm().ohneSilbentrennung().umbruchwache()
         .navigationTitle("Was ich mir merke").navigationBarTitleDisplayMode(.inline)
         .sheet(item: $edited) { ZeileBearbeiten(memory: $0.memory) }
-        .alert("Zeile löschen?", isPresented: Binding(get: { doomed != nil }, set: { if !$0 { doomed = nil } }), presenting: doomed) { memory in
+        .rueckfrage("Zeile löschen?", isPresented: Binding(get: { doomed != nil }, set: { if !$0 { doomed = nil } }), presenting: doomed) { memory in
             Button("Löschen", role: .destructive) { model.forgetMemories([memory.number]) }
             Button("Abbrechen", role: .cancel) { doomed = nil }
         } message: { memory in Text("\(memory.quoted) lässt sich danach nicht zurückholen.") }
@@ -197,8 +197,8 @@ struct GedaechtnisImport: View {
         .unterLeisteAusblenden().lichtForm().ohneSilbentrennung().umbruchwache()
         .navigationTitle("Text einfügen").navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // Die Eingabetaste macht hier einen Absatz, und auf dem kleinen iPhone verdeckt die Tastatur „Vorschläge holen“.
-            ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Fertig") { isTyping = false }.fontWeight(.semibold) }
+            // Die Eingabetaste macht hier einen Absatz, und auf dem kleinen iPhone verdeckt die Tastatur „Vorschläge holen“. Oben wie in „Persönlichkeit“.
+            if isTyping { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { isTyping = false } } }
         }
     }
 

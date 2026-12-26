@@ -138,16 +138,16 @@ struct KalenderView: View {
     private var entering: some View {
         Toggle(isOn: Binding(get: { isOn }, set: { $0 ? begin() : end() })) { FarbLabel("Geplante Trainings eintragen", "calendar.badge.plus", Theme.strength) }
             .disabled(isWorking)
-            .alert("Nicht mehr eintragen?", isPresented: $asksToEnd) {
+            .rueckfrage("Nicht mehr eintragen?", isPresented: $asksToEnd) {
                 Button("Kalender „Lichtstand“ löschen", role: .destructive) { zugang.turnOff(deletes: true) }
                 Button("Kalender behalten") { zugang.turnOff(deletes: false) }
                 Button("Abbrechen", role: .cancel) { asksToEnd = false }
             } message: { Text(zugang.contents?.text ?? "") }
-            .alert("Einen zweiten Kalender anlegen?", isPresented: $asksAboutNamesake) {
+            .rueckfrage("Einen zweiten Kalender anlegen?", isPresented: $asksAboutNamesake) {
                 Button("Trotzdem anlegen") { zugang.turnOn() }
                 Button("Abbrechen", role: .cancel) { asksAboutNamesake = false }
             } message: { Text(Self.namesakeText) }
-            .alert("Neuen Kalender anlegen?", isPresented: $asksToReplace) {
+            .rueckfrage("Neuen Kalender anlegen?", isPresented: $asksToReplace) {
                 Button("Trotzdem anlegen") { zugang.turnOn() }
                 Button("Abbrechen", role: .cancel) { asksToReplace = false }
             } message: { Text(zugang.hasNamesake ? Self.namesakeText : Self.lostText) }
@@ -163,7 +163,7 @@ struct KalenderView: View {
         case .left:
             Text.ganz("Lichtstand aktualisiert den Kalender nicht mehr. Er steht aber noch da.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             Button { asksToDelete = true } label: { FarbLabel("Kalender „Lichtstand“ löschen", "trash.fill", Theme.alert) }.formularZeile()
-                .alert("Kalender „Lichtstand“ löschen?", isPresented: $asksToDelete) {
+                .rueckfrage("Kalender „Lichtstand“ löschen?", isPresented: $asksToDelete) {
                     Button("Löschen", role: .destructive) { zugang.turnOff(deletes: true) }
                     Button("Abbrechen", role: .cancel) { asksToDelete = false }
                 } message: { Text(zugang.contents?.text ?? "") }

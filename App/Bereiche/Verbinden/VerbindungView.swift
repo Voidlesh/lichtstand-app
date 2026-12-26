@@ -115,7 +115,7 @@ struct VerbindungView: View {
         Section {
             Button(role: .destructive) { asksToLeave = true } label: { FarbLabel("Trennen", "xmark", Theme.alert) }
                 .disabled(isExpired)
-                .alert("\(connection.who.title) trennen?", isPresented: $asksToLeave) {
+                .rueckfrage("\(connection.who.title) trennen?", isPresented: $asksToLeave) {
                     Button("Verbindung trennen", role: .destructive) { engine.disconnect(connection) }
                     Button("Abbrechen", role: .cancel) { asksToLeave = false }
                 } message: {

@@ -151,7 +151,7 @@ struct CoachEinstellungenView: View {
         Section {
             if server.hasConsent {
                 Button { asksToWithdraw = true } label: { warned("Zustimmung zurückziehen", "hand.raised.fill") }.padding(.vertical, Theme.Space.s).formularZeile()
-                    .alert("Zustimmung zurückziehen?", isPresented: $asksToWithdraw) {
+                    .rueckfrage("Zustimmung zurückziehen?", isPresented: $asksToWithdraw) {
                         Button("Zurückziehen", role: .destructive, action: withdraw)
                         Button("Abbrechen", role: .cancel) { asksToWithdraw = false }
                     } message: {
@@ -160,7 +160,7 @@ struct CoachEinstellungenView: View {
             }
             if server.access != .none {
                 Button { asksToDelete = true } label: { warned("Verbindung zum Server löschen", "trash.fill") }.disabled(isDeleting).padding(.vertical, Theme.Space.s).formularZeile()
-                    .alert("Verbindung löschen?", isPresented: $asksToDelete) {
+                    .rueckfrage("Verbindung löschen?", isPresented: $asksToDelete) {
                         Button("Löschen", role: .destructive, action: disconnect)
                         Button("Abbrechen", role: .cancel) { asksToDelete = false }
                     } message: {

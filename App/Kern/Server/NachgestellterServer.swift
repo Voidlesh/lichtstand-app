@@ -20,15 +20,15 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         /// `kontingentKurz`: Die Sperre endet nach zehn Minuten, so lange wartet kein Test. Er stellt die Uhr vor (`Zuruf`).
         case ablehnung, abgeschnitten, schema, kontingent, kontingentKurz, pause, veraltet, zulang, eintragZulang, verlauf, abgelaufen, gesperrt, haengt
         case loeschenOffline, falscherCode, eintragSchema, eintragAbgerissen, keinEssen
-        /// Deine eigene KI. `ki`: noch nichts eingerichtet, die KI meldet sich kurz nach dem Code. Ab `kiVerbunden` ist alles eingerichtet.
+        /// Deine eigene KI. `ki`: noch nichts eingerichtet, die KI meldet sich nach dem Ruf `Halt.ki`. Ab `kiVerbunden` ist alles eingerichtet.
         case ki, kiComputer, kiZweimal, kiVorher, kiAdresse, kiVerbunden, kiOffline, kiPause, kiAlt, kiAbgelaufen, kiBeendet
         /// `kiWartet`: Es meldet sich niemand. `kiLeer`: alle Bereiche frei, aber keine KI. `kiFund`: angemeldet, ohne Stand auf dem iPhone. `kiRest`: Eine
         /// frühere Kopie lässt sich nicht mehr löschen. `kiAblehnung`: Der Server nimmt einen Bereich nicht.
         case kiWartet, kiCodeZuEnde, kiCodeOffline, kiErlaubenOffline, kiLeer, kiOhneBereich, kiFund, kiRest, kiAblehnung, kiLaedt
-        /// `kiErlaubenVerloren`: Das Erlauben wirkt, dann ist das Netz 45 Sekunden weg. `…Kurz`: nur die eine Antwort fehlt. `kiChatGPT`: Es meldet sich ChatGPT. `kiEine`: Nur Claude ist verbunden.
+        /// `kiErlaubenVerloren`: Das Erlauben wirkt, dann ist das Netz weg bis zum Ruf `Halt.netz`. `…Kurz`: nur die eine Antwort fehlt. `kiChatGPT`: Es meldet sich ChatGPT. `kiEine`: Nur Claude ist verbunden.
         /// `kiAbgelaufenVerbunden`: Die Anmeldung läuft ab, nachdem die Verbindungen geladen waren.
         case kiErlaubenVerloren, kiErlaubenVerlorenKurz, kiChatGPT, kiEine, kiAbgelaufenVerbunden
-        /// Eine KI darf ändern, siehe `offer`. `kiAendernOffline`: Nach dem Abholen ist das Netz weg. `kiZurueckgezogen`: Die KI nimmt ihren Vorschlag nach 25 Sekunden zurück.
+        /// Eine KI darf ändern, siehe `offer`. `kiAendernOffline`: Nach dem Abholen ist das Netz weg. `kiZurueckgezogen`: Die KI nimmt ihren Vorschlag nach dem Ruf `Halt.rueckzug` zurück.
         /// `kiDirekt`: „Planänderungen ohne Nachfrage“ ist an, und nach der ersten Änderung kommt eine zweite am selben Plan. `kiZweiKIs`: Claude und ChatGPT schlagen beide etwas vor.
         case kiDirekt, kiZweiKIs
         case kiPlan, kiKonflikt, kiZwei, kiMahlzeit, kiEintrag, kiAendernOffline, kiZurueckgezogen
@@ -38,8 +38,8 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case diagramm, merken, vorschlagen
         /// Zum Foto: aufgebrauchte Fotos (erst beim Senden, schon vorher bekannt), eine Aufforderung auf dem Bild, ein Plan, nichts zu erkennen.
         case neueMengen, fotoGrenze, fotoLeer, fotoKoffein, fotoPlan, fotoUnklar
-        /// Die Antwort braucht einige Sekunden, lang genug, um das Blatt zu schließen.
-        case gemaechlich
+        /// Nach drei Wörtern wartet die Antwort auf den Ruf `Halt.antwort`.
+        case angehalten
         /// Suche im Netz, siehe `NachgestellteRecherche`.
         case recherche, recherchePersoenlich, rechercheNotfall, rechercheBoese, rechercheOhne, rechercheOffline, rechercheAbgerissen, rechercheAus, rechercheKontingent, rechercheLangsam, rechercheHilfe
         /// Liest die nächsten sieben Tage im Kalender. `terminBefehl`: folgt danach einem Titel, der wie eine Anweisung klingt.
@@ -94,11 +94,13 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     private var isStopped = false
     private static let lock = NSLock()
     private static var questions = 0
+    /// So viele Anfragen an Claude sind noch offen.
+    private static var open = 0
+    static var isBusy: Bool { lock.withLock { open > 0 } }
 
     override func stopLoading() { Self.lock.withLock { isStopped = true } }
 
     override func startLoading() {
-        _ = NachgestellteRecherche.listens
         let path = request.url?.path() ?? "", method = request.httpMethod ?? "GET", body = Self.body(of: request)
         Task { @MainActor in Zaehler.shared.count += 1; Zaehler.shared.lastBody = body.withoutPictures.json }
         Task.detached { [self] in await answer(path, method, body) }
@@ -178,8 +180,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         if fall == .kiZweiKIs { return [second, third] }
         return fall == .kiEine || fall == .kiRechtOffen || isChanging ? [third] : [first, second, third]
     }
-    private static var questionsAboutPairing = 0, pairingState = "open", hasFailed = false
-    private static var lostAt: Date?
+    private static var pairingState = "open", hasFailed = false, hasLost = false, isBack = false, isWithdrawn = false
 
     // MARK: Änderungen der eigenen KI
 
@@ -187,14 +188,15 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     private static var training: JSONValue?
     /// Die erste Übertragung, und welche galt, als der erste Vorschlag beantwortet wurde.
     private static var firstTraining: JSONValue?, answeredWith: JSONValue?
-    private static var offered: [JSONValue]?, offeredAt: Date?, answered: Set<String> = []
+    private static var offered: [JSONValue]?, answered: Set<String> = []
 
     /// Nur, was noch niemand beantwortet hat, die älteste zuerst.
     private static func waitingChanges() -> [JSONValue] {
         guard links.contains(where: { $0["write_areas"]?.items?.isEmpty == false }) else { return [] }
-        if offered == nil, let training { offered = offer(training); offeredAt = Date() }
+        if offered == nil, let training { offered = offer(training) }
         var list = offered ?? []
-        if fall == .kiZurueckgezogen, let offeredAt, Date().timeIntervalSince(offeredAt) > 25 { list.append(change(9, "undo_change", ["change_id": .string(changeID(1))])) }
+        if fall == .kiZurueckgezogen, Halt.rueckzug.take() { isWithdrawn = true }
+        if isWithdrawn { list.append(change(9, "undo_change", ["change_id": .string(changeID(1))])) }
         if let rename = lateRename { list.append(rename) }
         return list.filter { !answered.contains($0["id"]?.text ?? "") }
     }
@@ -272,11 +274,11 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         if Self.fall == .kiRechtOffen, method == "PATCH" { fail(.networkConnectionLost); return }
         if Self.fall == .kiPause, method == "PUT" || method == "POST" { await reply(503, ["type": "error", "code": .string(path.contains("/sync") ? "sync_off" : "mcp_off")]); return }
         if Self.fall == .kiCodeOffline, method == "POST" { fail(.notConnectedToInternet); return }
-        if Self.fall == .kiLaedt, method == "GET" { try? await Task.sleep(for: .seconds(30)) }
+        if Self.fall == .kiLaedt, method == "GET" { begin(200, "application/json"); await hold(.antwort); return }
         if Self.fall == .kiErlaubenOffline, path.hasSuffix("/approve"), Self.lock.withLock({ let isFirst = !Self.hasFailed; Self.hasFailed = true; return isFirst }) { fail(.notConnectedToInternet); return }
-        if Self.fall == .kiErlaubenVerloren, let lost = Self.lock.withLock({ Self.lostAt }), Date().timeIntervalSince(lost) < 45 { fail(.networkConnectionLost); return }
+        if Self.fall == .kiErlaubenVerloren, Self.lock.withLock({ if Self.hasLost, Halt.netz.take() { Self.isBack = true }; return Self.hasLost && !Self.isBack }) { fail(.networkConnectionLost); return }
         let (status, answer) = Self.lock.withLock { Self.answerCopy(path, method, body) }
-        if [.kiErlaubenVerloren, .kiErlaubenVerlorenKurz].contains(Self.fall), path.hasSuffix("/approve"), Self.lock.withLock({ let isFirst = Self.lostAt == nil; Self.lostAt = Self.lostAt ?? Date(); return isFirst }) { fail(.networkConnectionLost); return }
+        if [.kiErlaubenVerloren, .kiErlaubenVerlorenKurz].contains(Self.fall), path.hasSuffix("/approve"), Self.lock.withLock({ let isFirst = !Self.hasLost; Self.hasLost = true; return isFirst }) { fail(.networkConnectionLost); return }
         await reply(status, answer)
     }
 
@@ -304,13 +306,12 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             fields["areas"] = body["areas"]; fields["write_areas"] = body["write_areas"] ?? []; links[i] = .object(fields)
             return (204, nil)
         case ("POST", _) where last == "pairings":
-            questionsAboutPairing = 0; pairingState = "open"
-            return (200, ["code": "K7QM-4XRT", "expires_at": .string(Date(timeIntervalSinceNow: fall == .kiCodeZuEnde ? 6 : 600).formatted(.iso8601))])
+            pairingState = "open"
+            return (200, ["code": "K7QM-4XRT", "expires_at": .string(Date(timeIntervalSinceNow: 600).formatted(.iso8601))])
         case ("GET", _) where last == "current":
-            questionsAboutPairing += 1
-            // Zuerst wartet die Seite, damit der Test den Code sieht.
-            if fall == .kiCodeZuEnde, questionsAboutPairing > 3 { return (200, ["state": "expired"]) }
-            if pairingState == "open", questionsAboutPairing > 4, fall != .kiWartet { pairingState = "claimed" }
+            // Die Seite wartet, bis der Test ruft.
+            if pairingState == "open", fall != .kiWartet, Halt.ki.take() { pairingState = fall == .kiCodeZuEnde ? "expired" : "claimed" }
+            if pairingState == "expired" { return (200, ["state": "expired"]) }
             guard pairingState != "open" else { return (200, ["state": "open"]) }
             let refusals: [Fall: String] = [.kiZweimal: "used_twice", .kiVorher: "started_before", .kiAdresse: "address_not_allowed"]
             if let reason = fall.flatMap({ refusals[$0] }) { return (200, ["state": "denied", "reason": .string(reason)]) }
@@ -336,10 +337,12 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     // MARK: Antworten
 
     private func ask(_ body: JSONValue) async {
+        Self.lock.withLock { Self.open += 1 }
+        defer { Self.lock.withLock { Self.open -= 1 } }
         if body["kind"]?.text == "research" {
             switch NachgestellteRecherche.answer(Self.fall, body) {
-            case .stream(let text, let delay): try? await Task.sleep(for: delay); await stream([text])
-            case .held(let text): await hold(text)
+            case .stream(let text): await stream([text])
+            case .held(let text): begin(200, "text/event-stream"); await hold(.suche); await stream([text], hasBegun: true)
             case .refused(let status, let fields): await reply(status, fields)
             case .offline: fail(.notConnectedToInternet)
             }
@@ -371,7 +374,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .zulang where messages.count > 1: await refuse(413, "conversation_too_long")
         case .verlauf where messages.count > 1: await refuse(400, "invalid_request")
         case .zeitlimit: await stream([Strom.text(0, isMeal ? "{\"isFood\":" : "Dein Schlaf war")] + [Strom.event("lichtstand", ["type": "error", "code": "timeout"])])
-        case .haengt: await stream([Strom.block(0, ["type": "thinking", "thinking": "", "signature": ""], [], isClosed: false)], isFinished: false)
+        case .haengt: await stream([Strom.block(0, ["type": "thinking", "thinking": "", "signature": ""], [], isClosed: false)], isFinished: false); await hold(.antwort)
         case .abgerissen: await stream([Strom.block(0, ["type": "text", "text": ""], Strom.pieces("Deine letzten Nächte waren im Schnitt etwas kürzer als dein Bedarf. Vor allem am"), isClosed: false)])
         case .ablehnung: await stream(Strom.answer([], "refusal"))
         case .abgeschnitten: await stream(Strom.answer([Strom.text(0, "Dein Schlaf in Zahlen, Nacht für Nacht:"), Strom.tool(1, "t1", "log_drink", ["kind": "water", "amount": 300])], "max_tokens"))
@@ -386,7 +389,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             if fall == .aenderung, results.count == 1, messages.count == 3, let text = results[0]["content"]?.text, let read = try? JSONValue(data: Data(text.utf8)), let plan = Self.planChange(read) { await stream(Strom.answer([Strom.tool(0, "p1", "change_plan", plan)], "tool_use")); return }
             if fall == .terminBefehl, messages.count == 3, results.first?["content"]?.text?.contains("Koffein") == true { await stream(Strom.answer([Strom.tool(0, "k1", "log_drink", ["kind": "caffeine", "amount": 500])], "tool_use")); return }
             if fall == .merken, results.first?["content"]?.text?.contains("shown_to_user") == true { await stream(Strom.answer([Strom.thinking(0), Strom.text(1, Self.closing(.vorschlagen))], "end_turn")); return }
-            await stream(Strom.answer([Strom.thinking(0), Strom.text(1, messages.count > 3 && ![.aenderung, .lang, .neueMengen, .fotoPlan, .terminBefehl].contains(fall) ? "Gern geschehen." : Self.closing(fall))], "end_turn"))
+            await stream(Strom.answer([Strom.thinking(0), Strom.text(1, messages.count > 3 && ![.aenderung, .lang, .neueMengen, .fotoPlan, .terminBefehl].contains(fall) ? "Gern geschehen." : Self.closing(fall))], "end_turn"), isHeld: fall == .angehalten)
         }
     }
 
@@ -516,24 +519,25 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         client?.urlProtocolDidFinishLoading(self)
     }
     /// Lebenszeichen wie vom echten Server, sonst bricht die App nach 60 Sekunden ohne Daten ab. Nach 180 Sekunden bricht sie immer ab.
-    private func hold(_ text: String) async {
-        begin(200, "text/event-stream")
+    private func hold(_ halt: Halt) async {
         var round = 0
-        while !NachgestellteRecherche.isReleased {
-            guard !Self.lock.withLock({ isStopped }) else { return }
+        await halt.wait {
+            guard !Self.lock.withLock({ isStopped }) else { return false }
             if round % 50 == 0 { client?.urlProtocol(self, didLoad: Data(": ping\n\n".utf8)) }
             round += 1
-            try? await Task.sleep(for: .milliseconds(100))
+            return true
         }
-        await stream([text], hasBegun: true)
     }
 
-    private func stream(_ events: [String], isFinished: Bool = true, hasBegun: Bool = false) async {
+    /// `isHeld`: wartet nach drei Wörtern auf `Halt.antwort`.
+    private func stream(_ events: [String], isFinished: Bool = true, hasBegun: Bool = false, isHeld: Bool = false) async {
+        var words = 0
         if !hasBegun { begin(200, "text/event-stream") }
         for event in events.joined().components(separatedBy: "\n\n") where !event.isEmpty {
-            try? await Task.sleep(for: .milliseconds(Self.fall == .gemaechlich ? 250 : 25))
+            try? await Task.sleep(for: .milliseconds(25))
             guard !Self.lock.withLock({ isStopped }) else { return }
             client?.urlProtocol(self, didLoad: Data((event + "\n\n").utf8))
+            if isHeld, event.contains("text_delta") { words += 1; if words == 3 { await hold(.antwort) } }
         }
         if isFinished { client?.urlProtocolDidFinishLoading(self) }
     }

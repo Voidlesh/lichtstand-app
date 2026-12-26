@@ -39,11 +39,11 @@ struct CheckInsView: View {
         TimelineView(.everyMinute) { _ in form(at: Gespraeche.now) }
         .navigationTitle("Check-ins").navigationBarTitleDisplayMode(.inline)
         .sheet(item: $edited) { CheckInBearbeiten($0.checkIn, isNew: $0.isNew) }
-        .alert("Check-in löschen?", isPresented: Binding(get: { doomed != nil }, set: { if !$0 { doomed = nil } }), presenting: doomed) { checkIn in
+        .rueckfrage("Check-in löschen?", isPresented: Binding(get: { doomed != nil }, set: { if !$0 { doomed = nil } }), presenting: doomed) { checkIn in
             Button("Löschen", role: .destructive) { model.deleteCheckIn(checkIn.id) }
             Button("Abbrechen", role: .cancel) { doomed = nil }
         } message: { checkIn in Text("„\(checkIn.title)“ kommt dann nicht mehr. Gespräche daraus bleiben gespeichert.") }
-        .alert("Das geht gerade nicht", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }), presenting: problem) { _ in
+        .rueckfrage("Das geht gerade nicht", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }), presenting: problem) { _ in
             Button("OK") { problem = nil }
         } message: { Text($0) }
         .task { isDenied = await Reminders.isDenied() }

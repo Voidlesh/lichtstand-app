@@ -275,7 +275,7 @@ private struct EigeneKIInhalt: View {
     private var stop: some View {
         Section {
             Button(role: .destructive) { asksToStop = true } label: { FarbLabel("Übertragung beenden und Kopie löschen", "trash.fill", Theme.alert) }
-                .alert("Übertragung beenden?", isPresented: $asksToStop) {
+                .rueckfrage("Übertragung beenden?", isPresented: $asksToStop) {
                     Button("Beenden und löschen", role: .destructive, action: stopAll)
                     Button("Abbrechen", role: .cancel) { asksToStop = false }
                 } message: {

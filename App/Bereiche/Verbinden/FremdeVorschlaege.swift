@@ -187,14 +187,14 @@ struct GeaendertVon: View {
                     VStack(alignment: .leading, spacing: 0) { origin(record); undoButton(record) }.frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.horizontal, Theme.Space.xs)
-                .alert("Das hat sich danach geändert. Trotzdem zurücksetzen?", isPresented: $asksToReset) {
+                .rueckfrage("Das hat sich danach geändert. Trotzdem zurücksetzen?", isPresented: $asksToReset) {
                     Button("Zurücksetzen", role: .destructive) { undo(record, force: true) }
                     Button("Abbrechen", role: .cancel) { asksToReset = false }
                 } message: { Text.ganz("Alles, was danach geändert wurde, geht dabei verloren.") }
             }
         }
         .navigationDestination(item: $opened) { AenderungenView(unfolded: $0) }
-        .alert("Das ging nicht", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+        .rueckfrage("Das ging nicht", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK", role: .cancel) { problem = nil }
         } message: { Text.ganz(problem ?? "") }
     }

@@ -37,8 +37,6 @@ final class RechercheTests: XCTestCase {
         return target
     }
     private func search(_ user: Bediener) { button("Suchen", user).tap() }
-    /// Bei `rechercheLangsam` und `rechercheAbgerissen` läuft die erste Suche, bis dieser Ruf in der App ankommt.
-    private func answer() { CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName("lichtstand.suche.antworten" as CFString), nil, nil, true) }
     private func sources(_ user: Bediener) -> XCUIElementQuery { user.app.buttons.matching(identifier: "quelle") }
 
     /// Öffnet das Feld mit einem Tipp auf den Rand des Kastens, dort steht die Schreibmarke danach am Ende der Frage. Zugleich die Probe, dass der ganze Kasten reagiert.
@@ -156,7 +154,7 @@ final class RechercheTests: XCTestCase {
         for (fall, text) in [("rechercheOffline", "Keine Internetverbindung"), ("rechercheAbgerissen", "mitten in der Suche abgebrochen")] {
             let user = proposal(fall)
             search(user)
-            if fall == "rechercheAbgerissen" { user.expect("Sucht im Netz"); answer() }
+            if fall == "rechercheAbgerissen" { user.expect("Sucht im Netz"); Bediener.release(.suche) }
             user.expect(text, timeout: 20); user.settle(); user.photograph("recherche-\(fall)", in: self)
             XCTAssertEqual(field(user).value as? String, "Hilft Magnesium beim Einschlafen?", "Die Frage ist weg")
             XCTAssertFalse(user.element("Aus dem Netz").exists)
@@ -179,7 +177,7 @@ final class RechercheTests: XCTestCase {
         search(user); user.expect("Sucht im Netz"); user.photograph("recherche-sucht", in: self)
         user.expect("länger als eine halbe Minute", timeout: 20); user.photograph("recherche-sucht-lange", in: self)
         button("Abbrechen", user).tap(); user.expect(exactly: "Im Netz suchen")
-        answer(); Thread.sleep(forTimeInterval: 3)
+        Bediener.release(.suche); Thread.sleep(forTimeInterval: 3)
         XCTAssertFalse(user.element("Aus dem Netz").exists, "Das abgebrochene Ergebnis kam doch noch")
         XCTAssertEqual(requests(user), before + 1)
         search(user); user.expect("Aus dem Netz", timeout: 20)
@@ -201,7 +199,7 @@ final class RechercheTests: XCTestCase {
         user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt")
         user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap(); user.confirmNotice("Claude ist aus")
         // Erst jetzt antwortet der Server. Ankommen darf davon nichts.
-        answer(); Thread.sleep(forTimeInterval: 3); user.settle()
+        Bediener.release(.suche); Thread.sleep(forTimeInterval: 3); user.settle()
         user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
         let before = requests(user)
         user.tap("Gespräche"); user.tap("Hilft mir etwas beim Einschlafen?"); user.expect("Die Suche wurde nicht fertig."); user.settle()
@@ -247,7 +245,8 @@ final class RechercheTests: XCTestCase {
             let user = Bediener("heute", options: server(fall))
             user.settle(); user.tap("Frag Lichtstand"); ask("Hilft mir etwas beim Einschlafen?", user)
             user.expect(exactly: "Im Netz suchen", timeout: 20); user.settle(); search(user); user.expect("Sucht im Netz"); user.tap("Schließen")
-            answer(); user.expect(text, timeout: 20); user.photograph("\(fall)-fertig", in: self)
+            XCTAssertTrue(user.element("Sucht im Netz").waitForNonExistence(timeout: 20), "Das Blatt ist noch offen"); user.settle()
+            Bediener.release(.suche); user.expect(text, timeout: 20); user.photograph("\(fall)-fertig", in: self)
             user.tap("Ansehen"); user.expect(shown)
         }
     }

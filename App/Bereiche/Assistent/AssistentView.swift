@@ -70,7 +70,7 @@ struct AssistentView: View {
         .onChange(of: talk.id) { picking = nil; wayOut = nil }
         .sheet(item: $byHand) { day in EssenEintragenView(slot: TagebuchDatum.currentSlot(), day: day) }
         .sheet(item: $checking) { EssenSchaetzungView(checking: $0.record, meals: $0.foods) }
-        .alert("Korb leeren?", isPresented: Binding(get: { emptying != nil }, set: { if !$0 { emptying = nil } }), presenting: emptying) { basket in
+        .rueckfrage("Korb leeren?", isPresented: Binding(get: { emptying != nil }, set: { if !$0 { emptying = nil } }), presenting: emptying) { basket in
             Button("Korb leeren", role: .destructive) { empty(basket) }
             Button("Abbrechen", role: .cancel) { emptying = nil }
         } message: { _ in Text("Die Schätzung wird verworfen. Eingetragen wird nichts.") }
@@ -265,38 +265,60 @@ struct AssistentView: View {
     /// Kugel und Begrüßung in der Mitte, die Fragekarten direkt über dem Eingabefeld.
     private var start: some View {
         GeometryReader { geo in
-            // Auf dem kleinen iPhone lägen die Fragen unter einem offenen Check-in sonst unter dem Rand.
-            let isTight = geo.size.height < 520 && !talks.shownCheckIns(model, isLarge: false).isEmpty
-            ScrollView {
-                if isTyping {
-                    // Unten ragt der Übergang der Eingabe herein, dort wäre Text kaum zu lesen.
-                    typingStart.frame(height: max(geo.size.height - Theme.Space.m - Theme.Space.xl, 0)).padding(.top, Theme.Space.m).padding(.bottom, Theme.Space.xl)
-                } else {
-                    VStack(spacing: Theme.Space.xl) {
-                        // In sehr großer Schrift läge der offene Check-in, auf den der Punkt hinweist, unter dem Rand.
-                        if typeSize.isAccessibilitySize { OffeneCheckIns { talks.open($0, model) } }
-                        Spacer(minLength: 0)
-                        VStack(spacing: 0) {
-                            if isConfidential { VertraulichKopf(talk: talk) } else {
-                                AssistentKopf(size: typeSize.isAccessibilitySize || isTight ? 72 : 136, note: provider.answerNote)
-                                if provider == .rules { modelLine }
-                            }
-                        }
-                        .padding(.horizontal, Theme.Space.xl)
-                        Spacer(minLength: 0)
-                        if !typeSize.isAccessibilitySize { OffeneCheckIns { talks.open($0, model) } }
-                        // Mit Foto stehen seine eigenen Vorschläge darunter.
-                        if attached == nil { AssistentFragen { talks.ask($0, model) } }
-                        if model.needsHealthAccess {
-                            HealthZugriffHinweis(text: "Ohne Apple Health kennt Lichtstand deine Messwerte nicht und kann das meiste nur allgemein beantworten.").padding(.horizontal, Theme.Space.l)
-                        }
-                    }
-                    .padding(.vertical, Theme.Space.m).frame(minHeight: geo.size.height)
-                }
-            }
-            // Mit Tastatur immer beweglich: Ein Wischen nach unten schließt sie.
-            .scrollBounceBehavior(isTyping ? .always : .basedOnSize).scrollDismissesKeyboard(.interactively)
+            if isConfidential, !isTyping { confidentialStart(geo.size.height) } else { openStart(geo) }
         }
+    }
+
+    /// Die Fragekarten stehen ganz da oder gar nicht. Zuerst wird das Zeichen kleiner, dann fällt es weg. Was „vertraulich“ heißt und die Auswahl bleiben.
+    private func confidentialStart(_ height: CGFloat) -> some View {
+        func page(_ extent: VertraulichKopf.Extent, showsQuestions: Bool) -> some View {
+            startPage(VertraulichKopf(talk: talk, extent: extent, hasChoice: true), height: height, showsQuestions: showsQuestions)
+        }
+        return ViewThatFits(in: .vertical) {
+            page(.full, showsQuestions: true)
+            page(.small, showsQuestions: true)
+            page(.text, showsQuestions: true)
+            page(.full, showsQuestions: false)
+            page(.small, showsQuestions: false)
+            page(.text, showsQuestions: false)
+            // In sehr großer Schrift passt nichts ohne Rollen.
+            ScrollView { page(.full, showsQuestions: true) }.scrollDismissesKeyboard(.interactively)
+        }
+    }
+
+    private func startPage(_ head: some View, height: CGFloat, showsQuestions: Bool) -> some View {
+        VStack(spacing: Theme.Space.xl) {
+            // In sehr großer Schrift läge der offene Check-in, auf den der Punkt hinweist, unter dem Rand.
+            if typeSize.isAccessibilitySize { OffeneCheckIns { talks.open($0, model) } }
+            Spacer(minLength: 0)
+            head.padding(.horizontal, Theme.Space.xl)
+            Spacer(minLength: 0)
+            if !typeSize.isAccessibilitySize { OffeneCheckIns { talks.open($0, model) } }
+            // Mit Foto stehen seine eigenen Vorschläge darunter.
+            if showsQuestions, attached == nil { AssistentFragen { talks.ask($0, model) } }
+            if model.needsHealthAccess {
+                HealthZugriffHinweis(text: "Ohne Apple Health kennt Lichtstand deine Messwerte nicht und kann das meiste nur allgemein beantworten.").padding(.horizontal, Theme.Space.l)
+            }
+        }
+        .padding(.vertical, Theme.Space.m).frame(minHeight: height)
+    }
+
+    private func openStart(_ geo: GeometryProxy) -> some View {
+        // Auf dem kleinen iPhone lägen die Fragen unter einem offenen Check-in sonst unter dem Rand.
+        let isTight = geo.size.height < 520 && !talks.shownCheckIns(model, isLarge: false).isEmpty
+        return ScrollView {
+            if isTyping {
+                // Unten ragt der Übergang der Eingabe herein, dort wäre Text kaum zu lesen.
+                typingStart.frame(height: max(geo.size.height - Theme.Space.m - Theme.Space.xl, 0)).padding(.top, Theme.Space.m).padding(.bottom, Theme.Space.xl)
+            } else {
+                startPage(VStack(spacing: 0) {
+                    AssistentKopf(size: typeSize.isAccessibilitySize || isTight ? 72 : 136, note: provider.answerNote)
+                    if provider == .rules { modelLine }
+                }, height: geo.size.height, showsQuestions: true)
+            }
+        }
+        // Mit Tastatur immer beweglich: Ein Wischen nach unten schließt sie.
+        .scrollBounceBehavior(isTyping ? .always : .basedOnSize).scrollDismissesKeyboard(.interactively)
     }
 
     /// Mit Tastatur steht nur da, was ganz hineinpasst. Zuerst fallen Kugel und Fragekarten weg, dann der Satz, in der größten Schrift zuletzt alles.
@@ -668,9 +690,11 @@ private struct Tastaturweg: ViewModifier {
 /// Statt der Begrüßung: was „vertraulich“ heißt, und was sich dafür einstellen lässt.
 private struct VertraulichKopf: View {
     @Bindable var talk: CoachGespraech
-    /// `full` mit Auswahl, `small` mit kleinem Zeichen, `text` ohne Zeichen, `short` ohne Erklärung, `title` nur die Überschrift.
+    /// `full` mit großem, `small` mit kleinem Zeichen, `text` ohne Zeichen, `short` ohne Erklärung, `title` nur die Überschrift.
     enum Extent { case full, small, text, short, title }
     var extent = Extent.full
+    /// Mit Tastatur fehlt die Auswahl.
+    var hasChoice = false
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -685,7 +709,7 @@ private struct VertraulichKopf: View {
                 Text.tidy("Benutzt du es \(lifetime.wrappedValue.title) nicht, wird es gelöscht, spätestens beim nächsten Öffnen der App. Bis dahin steht es unter „Gespräche“, aber in keinem Export und in keiner Gerätesicherung. Ein offener Korb verschwindet mit. Gemerkt wird daraus nichts. Was der Assistent einträgt, bleibt unter „Änderungen“.").font(.footnote).foregroundStyle(Theme.textSoft)
             }
             if model.coach == .claude, extent != .title { Text.tidy(SharedWithClaude.deletion).font(.footnote.weight(.medium)).foregroundStyle(Theme.text) }
-            if extent == .full {
+            if hasChoice {
                 VStack(spacing: 0) {
                     MenueFeld(title: "Verschwindet nach", selection: lifetime, options: Conversation.Lifetime.allCases.map { ($0, $0.title) }).frame(minHeight: 44)
                     if model.coach == .claude, model.data.settings.usesMemory {

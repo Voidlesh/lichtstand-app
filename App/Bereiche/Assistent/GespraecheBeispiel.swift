@@ -136,7 +136,7 @@ struct GespraechBeispiel: View {
     }
 }
 
-/// Löscht und wechselt die Daten, während eine Antwort läuft. Nur für den UI-Test (`-pruefansicht gespraechsprobe -eigene`, nachgestellter Server `gemaechlich`).
+/// Löscht und wechselt die Daten, während eine Antwort läuft. Nur für den UI-Test (`-pruefansicht gespraechsprobe -eigene`, nachgestellter Server `angehalten`).
 /// Das Ergebnis liegt außerhalb der Ansicht: Beim Wechsel der Daten baut die App alles neu auf.
 struct Gespraechsprobe: View {
     @MainActor @Observable final class Ergebnis {
@@ -157,8 +157,18 @@ struct Gespraechsprobe: View {
         }
     }
 
-    /// Länger als jede Antwort in diesem Fall.
-    private static func untilOver() async { try? await Task.sleep(for: .seconds(10)) }
+    /// Lässt jede angehaltene Antwort durch, bis der Server fertig ist. Danach bleibt Zeit für alles, was nicht mehr ankommen darf.
+    private static func untilOver() async {
+        _ = await until { Halt.antwort.release(isKept: false); return !NachgestellterServer.isBusy }
+        try? await Task.sleep(for: .seconds(2))
+    }
+    private static func until(_ isTrue: () -> Bool) async -> Bool {
+        for _ in 0..<600 {
+            if isTrue() { return true }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return false
+    }
 
     /// Stellt in einem neuen Gespräch eine Frage und wartet, bis der erste Text da ist.
     private static func begin(_ model: AppModel) async -> UUID? {
@@ -167,12 +177,7 @@ struct Gespraechsprobe: View {
         return await hasText() ? Gespraeche.shared.current.id : nil
     }
     private static func hasText() async -> Bool {
-        for _ in 0..<200 {
-            let talk = Gespraeche.shared.current
-            if talk.isAnswering, talk.messages.last?.reply?.text.isEmpty == false { return true }
-            try? await Task.sleep(for: .milliseconds(100))
-        }
-        return false
+        await until { let talk = Gespraeche.shared.current; return talk.isAnswering && talk.messages.last?.reply?.text.isEmpty == false }
     }
 
     /// `nil`: alles richtig, sonst der erste Fehler.
@@ -189,7 +194,7 @@ struct Gespraechsprobe: View {
         guard let one = await begin(model), let two = await begin(model) else { return silent }
         await untilOver()
         guard model.data.talks[deleted] == nil else { return "das gelöschte Gespräch ist wieder da" }
-        for id in [one, two] where model.data.talks[id]?.items.last?.isCut != false { return "von zwei Antworten fehlt eine" }
+        guard await until({ [one, two].allSatisfy { model.data.talks[$0]?.items.last?.isCut == false } }) else { return "von zwei Antworten fehlt eine" }
 
         guard let own = await begin(model) else { return silent }
         await model.setDemoMode(true); await untilOver()
@@ -216,8 +221,7 @@ struct Gespraechsprobe: View {
         talks.ask(following: "300 ml Wasser", model)
         guard talks.current.isAnswering else { return "das Eintragen war sofort fertig" }
         talks.startNew(.normal)
-        try? await Task.sleep(for: .seconds(5))
-        guard model.data.talks[secret]?.items.last?.isCut == false else { return "das Eintragen wurde nicht fertig" }
+        guard await until({ model.data.talks[secret]?.items.last?.isCut == false }) else { return "das Eintragen wurde nicht fertig" }
         talks.prune(model, at: Gespraeche.now.addingTimeInterval(7200))
         guard model.data.talks[secret] == nil else { return "das vertrauliche Gespräch läuft nicht ab" }
         model.update(\.settings, recompute: false) { $0.coach = coach }
