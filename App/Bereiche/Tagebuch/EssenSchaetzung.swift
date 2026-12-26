@@ -226,7 +226,7 @@ struct EssenSchaetzungView: View {
             hintSection
             if let failure { failureSection(failure) }
             if !items.isEmpty {
-                Section { Button(ganz: "Zurück zur letzten Schätzung", systemImage: "arrow.uturn.forward") { isReviewing = true }.labelStyle(ZeichenUeberText()).formularZeile() }
+                Section { Button(ganz: "Zurück zur letzten Schätzung", systemImage: "arrow.uturn.forward") { isReviewing = true }.formularZeile() }
                     .listRowBackground(Theme.card)
             }
             Section {
@@ -313,7 +313,7 @@ struct EssenSchaetzungView: View {
             Section {
                 if let photo { preview(photo) }
                 if EssenFotoKamera.isAvailable {
-                    Button(ganz: "Foto aufnehmen", systemImage: "camera") { openCamera() }.labelStyle(ZeichenUeberText()).formularZeile()
+                    Button(ganz: "Foto aufnehmen", systemImage: "camera") { openCamera() }.formularZeile()
                 }
                 if cameraDenied {
                     Text.ganz("Lichtstand darf die Kamera nicht benutzen. Erlaube sie in den iPhone-Einstellungen oder wähle ein Foto aus.").foregroundStyle(Theme.textSoft)
@@ -339,7 +339,7 @@ struct EssenSchaetzungView: View {
             .frame(maxWidth: .infinity, maxHeight: 220)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small))
             .accessibilityLabel("Dein Foto")
-        Button(ganz: "Foto entfernen", systemImage: "trash", role: .destructive) { self.photo = nil }.labelStyle(ZeichenUeberText()).foregroundStyle(Theme.alert).tint(Theme.alert).formularZeile()
+        Button(ganz: "Foto entfernen", systemImage: "trash", role: .destructive) { self.photo = nil }.foregroundStyle(Theme.alert).tint(Theme.alert).formularZeile()
     }
 
     private func openCamera() {
@@ -468,14 +468,14 @@ struct EssenSchaetzungView: View {
             }
             Section {
                 ForEach($items) { $item in
-                    EssenZutatZeile(food: item.food, note: Self.note(item), grams: $item.grams) {
-                        Button(ganz: "Nährwerte ändern", systemImage: "pencil") { sheet = .edit(item) }
+                    EssenZutatZeile(food: item.food, note: Self.note(item), grams: $item.grams, actions: {
+                        Button("Nährwerte ändern", systemImage: "pencil") { sheet = .edit(item) }
                         Button("Entfernen", systemImage: "trash", role: .destructive) { remove(item.id) }
-                    }
+                    })
                     .id("\(item.id)-\(item.food.id)")
                 }
                 if items.isEmpty { Text.ganz("Noch keine Zutaten.").foregroundStyle(Theme.textSoft) }
-                Button(ganz: "Zutat hinzufügen", systemImage: "plus") { sheet = .search }.labelStyle(ZeichenUeberText()).formularZeile()
+                Button(ganz: "Zutat hinzufügen", systemImage: "plus") { sheet = .search }.formularZeile()
             } footer: {
                 if isEstimated || dropped > 0 { Text.ganz(reviewNote) }
             }

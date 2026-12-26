@@ -63,7 +63,7 @@ struct EssenGerichtView: View {
                     Button("Entfernen", systemImage: "trash", role: .destructive) { remove(item.id) }
                 }
             }
-            Button(ganz: "Zutat hinzufügen", systemImage: "plus") { showSearch = true }.labelStyle(ZeichenUeberText()).formularZeile()
+            Button(ganz: "Zutat hinzufügen", systemImage: "plus") { showSearch = true }.formularZeile()
         } header: {
             Text("Zutaten")
         } footer: {

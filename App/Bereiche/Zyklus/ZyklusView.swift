@@ -28,17 +28,16 @@ struct ZyklusView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                if isInSheet { Menu("Mehr", systemImage: "ellipsis") { pageActions } } else { MehrMenu { pageActions } }
+                let actions = Group {
+                    Button("Zyklus einstellen", systemImage: "slider.horizontal.3") { showsSettings = true }
+                    Button("Wie wird geschätzt?", systemImage: "function") { showsMath = true }
+                }
+                if isInSheet { Menu("Mehr", systemImage: "ellipsis") { actions } } else { MehrMenu { actions } }
             }
         }
         .navigationDestination(isPresented: $showsSettings) { ZyklusEinstellungenView() }
         .navigationDestination(isPresented: $showsMath) { RechnungView.zyklus() }
         .onChange(of: model.day) { old, new in selected = selected.following(from: old, to: new) }
-    }
-
-    @ViewBuilder private var pageActions: some View {
-        Button(ganz: "Zyklus einstellen", systemImage: "slider.horizontal.3") { showsSettings = true }
-        Button(ganz: "Wie wird geschätzt?", systemImage: "function") { showsMath = true }
     }
 
     @ViewBuilder private func content(_ report: CycleReport) -> some View {

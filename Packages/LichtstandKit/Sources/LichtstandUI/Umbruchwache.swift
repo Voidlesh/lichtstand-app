@@ -64,9 +64,9 @@ public extension Button where Label == Text {
     init(ganz title: String, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { Text.ganz(title) } }
 }
 
-public extension Button where Label == SwiftUI.Label<Text, Image> {
+public extension Button where Label == Knopfzeichen {
     init(ganz title: String, systemImage: String, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) {
-        self.init(role: role, action: action) { SwiftUI.Label(ganz: title, systemImage: systemImage) }
+        self.init(role: role, action: action) { Knopfzeichen(title: title, systemImage: systemImage) }
     }
 }
 
