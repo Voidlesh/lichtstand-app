@@ -79,8 +79,7 @@ struct VerbindenView: View {
         VStack(spacing: Theme.Space.s) {
             Text.ganz("Dein Code").font(.subheadline).foregroundStyle(Theme.textSoft)
             // Der Code bleibt in einer Zeile, auch in großer Schrift auf einem kleinen iPhone.
-            Text.ganz(code).font(.system(.largeTitle, design: .monospaced).weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.4)
-                .accessibilityLabel("Dein Code: \(spelled(code))")
+            Text.ganz(code, spoken: "Dein Code: \(spelled(code))").font(.system(.largeTitle, design: .monospaced).weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.4)
             TimelineView(.periodic(from: .now, by: 1)) { time in Text.ganz(rest(expires, time.date)).font(.subheadline).monospacedDigit().foregroundStyle(Theme.textSoft) }
             CodeKopieren(code: code, expires: expires)
             Text.ganz(flow.codeNote).font(.footnote).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
@@ -100,7 +99,7 @@ struct VerbindenView: View {
                     // In sehr großer Schrift über dem Text: Neben der Zahl bleibt für lange Wörter zu wenig Platz.
                     let line = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Theme.Space.m))
                     line {
-                        Text.ganz("\(index + 1).").monospacedDigit().foregroundStyle(Theme.accent).accessibilityLabel("Schritt \(index + 1)")
+                        Text.ganz("\(index + 1).", spoken: "Schritt \(index + 1)").monospacedDigit().foregroundStyle(Theme.accent)
                         Text.ganz(step.text).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityElement(children: .combine)
@@ -222,7 +221,7 @@ private struct Adresse: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             // Nicht markierbar: Kopiert wird nur mit dem Knopf, die Anzeige enthält unsichtbare Umbruchstellen.
-            Text.ganz(text.breakableAddress).accessibilityLabel(text).font(.system(.footnote, design: .monospaced)).foregroundStyle(Theme.text)
+            Text.ganz(text.breakableAddress, spoken: text).font(.system(.footnote, design: .monospaced)).foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             Button { UIPasteboard.general.string = text; isCopied = true } label: { Label(ganz: isCopied ? "Kopiert" : action, systemImage: isCopied ? "checkmark" : "doc.on.doc").labelStyle(ZeichenUeberText()) }
                 .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
@@ -293,7 +292,7 @@ private struct ErlaubenView: View {
         VStack(spacing: Theme.Space.s) {
             Text.ganz(who.kind == .computer ? "Welche Zahl zeigt die Seite für dieses Programm?" : "Welche Zahl zeigt die Seite für \(who.title)?").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             VStack(spacing: 2) {
-                Text.ganz(origin(who.host.breakableAddress)).accessibilityLabel(origin(who.host)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(origin(who.host.breakableAddress), spoken: origin(who.host)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 if let name = who.calledItself { Text.ganz("nennt sich „\(name)“").font(.footnote).foregroundStyle(Theme.textSoft) }
             }
             Hinweiszeile(text: "Erlaube es nur, wenn du es gerade selbst gestartet hast.")

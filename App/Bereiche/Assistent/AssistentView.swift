@@ -472,7 +472,7 @@ struct AssistentView: View {
     @ViewBuilder private var failureCard: some View {
         if talk.failure != nil || talk.failureNote != nil {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
-                if let note = talk.failureNote { Notrufblock(note: note, calls: HelpLine.allCases) }
+                if let note = talk.failureNote { Notrufblock(note: note, calls: HelpLine.offered(note: note, ownAnswer: nil)) }
                 if let failure = talk.failure { FehlerKarte(original: failure, fitting: fitting, help: help) }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, failureHeight) { failureHeight = new } }

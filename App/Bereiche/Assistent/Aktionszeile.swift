@@ -102,7 +102,7 @@ struct Aktionszeile: View {
             if shows {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     if isRoutine { Vorschlagsinhalt(edits: record.edits) }
-                    ForEach(lines.indices, id: \.self) { Text.ganz(lines[$0].planLine).accessibilityLabel(lines[$0]).font(.footnote).foregroundStyle(Theme.textSoft) }
+                    ForEach(lines.indices, id: \.self) { Text.ganz(lines[$0].planLine, spoken: lines[$0]).font(.footnote).foregroundStyle(Theme.textSoft) }
                 }
                 .padding(.vertical, Theme.Space.xs)
             }

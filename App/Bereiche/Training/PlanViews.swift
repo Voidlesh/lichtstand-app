@@ -434,8 +434,7 @@ struct PlanEditor: View {
     private func day(_ weekday: Int, week: Int) -> some View {
         let units = draft.weeks.indices.contains(week) ? draft.weeks[week].filter { $0.weekday == weekday } : []
         return HStack(alignment: .top, spacing: Theme.Space.m) {
-            Text.ganz(TrainingText.weekdaysShort[weekday - 1]).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).frame(width: 28, height: 44, alignment: .leading)
-                .accessibilityLabel(TrainingText.weekday(weekday))
+            Text.ganz(TrainingText.weekdaysShort[weekday - 1], spoken: TrainingText.weekday(weekday)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).frame(width: 28, height: 44, alignment: .leading)
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 if units.isEmpty { Text("Ruhetag").font(.subheadline).foregroundStyle(Theme.textFaint).frame(minHeight: 44) }
                 ForEach(units) { item in

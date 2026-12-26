@@ -236,7 +236,7 @@ struct AendernSchalter: View {
         ForEach(areas, id: \.self) { area in
             Toggle(isOn: Binding(get: { writing.contains(area) }, set: { set(area, $0) })) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text.ganz(area.title).foregroundStyle(Theme.text).accessibilityLabel("\(area.title) ändern")
+                    Text.ganz(area.title, spoken: "\(area.title) ändern").foregroundStyle(Theme.text)
                     Text.ganz(Self.explanation(area)).font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .fixedSize(horizontal: false, vertical: true)

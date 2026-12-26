@@ -364,7 +364,7 @@ private struct VerlaufZeile: View {
             Image(systemName: metric.symbol).font(.system(size: 15, weight: .medium)).foregroundStyle(metric.color)
                 .frame(width: 32, height: 32).background(metric.color.opacity(0.14), in: .circle).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text.ganz(metric.shortName).font(.footnote).foregroundStyle(Theme.textSoft).accessibilityLabel(metric.name)
+                Text.ganz(metric.shortName, spoken: metric.name).font(.footnote).foregroundStyle(Theme.textSoft)
                 latest.font(.headline.monospacedDigit())
                     .foregroundStyle(series.points.isEmpty ? Theme.textFaint : Theme.text).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.7)
             }

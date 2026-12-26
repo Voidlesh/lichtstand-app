@@ -103,7 +103,7 @@ struct PlanVorschlag: View {
                 choice(isOn: isOn, isBlocked: isBlocked)
             } content: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text.ganz(change.shown.planLine).accessibilityLabel(change.shown).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    Text.ganz(change.shown.planLine, spoken: change.shown).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     if isBlocked { Text.ganz("Inzwischen geändert. Die jetzige Fassung bleibt.").font(.footnote.weight(.medium)).foregroundStyle(Theme.attention) }
                     else if isOn, let issue = change.issue { Text.ganz(issue.userText).font(.footnote).foregroundStyle(Theme.attention) }
                 }

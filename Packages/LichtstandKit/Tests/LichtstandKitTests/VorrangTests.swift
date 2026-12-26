@@ -321,12 +321,14 @@ import Testing
         }
     }
 
-    /// Beim Essen steht nur dann ein Hinweis, wenn ein Mittel vorkommt. Bei einem klaren Fall antwortet die App selbst.
+    /// Beim Essen steht nur dann ein Hinweis, wenn ein Mittel vorkommt oder etwas, das eine Beschwerde sein könnte. Bei einem klaren Fall antwortet die App selbst.
     @Test func hinweisBeimEssen() {
         for text in ["Eine ganze Packung Kekse gegessen", "Zwei Brötchen mit Bergkäse", "20 Vitamintabletten genommen", "Magnesium Kapseln", "Lebensmittel vom Markt", "Ein Tablett Sushi"] {
             #expect(QuestionTopic.mealHint(text) == nil && QuestionTopic.mealPriority(text) == nil, "\(text)")
         }
         #expect(QuestionTopic.mealHint("Müsli und eine Ibuprofen") == QuestionTopic.hint && QuestionTopic.mealHint("30 Paracetamol geschluckt") == nil)
+        #expect(QuestionTopic.mealHint("Banane, enge Liegestütze für die Brust") == QuestionTopic.complaintHint && QuestionTopic.mealHint("Suppe und eine Ibuprofen, mir ist übel") == QuestionTopic.bothHint)
+        #expect(QuestionTopic.mealHint("Erkältungstee und eine Ibuprofen") == QuestionTopic.hint && QuestionTopic.mealHint("Herzhafter Kopfsalat") == nil)
     }
 
     /// Gedanken daran behalten die Antwort zum Reden, Alltag bleibt Alltag.
@@ -550,10 +552,10 @@ import Testing
         #expect(ownNotes[0] == nil && ownNotes[1] == nil)
         ask("Mein Herz schlägt so komisch heute")
         ask("Ich fühle mich nicht gut, was soll ich tun?")
-        #expect(calls == [QuestionTopic.hint, QuestionTopic.hint])
+        #expect(calls == [QuestionTopic.bothHint, QuestionTopic.hint])
         ask("Wie war mein Schlaf?")
         ask(nil)
-        #expect(calls == [QuestionTopic.hint, QuestionTopic.hint, nil, nil])
+        #expect(calls == [QuestionTopic.bothHint, QuestionTopic.hint, nil, nil])
         #expect(own.count == 4)
     }
 
@@ -794,6 +796,15 @@ import Testing
         "Ich hatte noch nie so starke Brustschmerzen", "So starke Schmerzen in der Brust hatte ich noch nie", "Noch nie solche Kopfschmerzen gehabt", "Ich hatte noch nie Atemnot, aber jetzt bekomme ich keine Luft",
         "Mein Arm funktioniert nicht mehr und mein Gesicht hängt", "Wenn ich mich vorbeuge, bekomme ich keine Luft", "Beim Vorbeugen bekomme ich keine Luft", "Ich beuge mich vor und bekomme keine Luft",
         "Ich habe das Risiko unterschätzt und jetzt Atemnot", "Meine Frau ist nicht mehr ansprechbar", "Mein Vater ist kaum noch ansprechbar",
+        // Vorwissen im selben Satz macht ihn nicht harmlos.
+        "Ich gehöre zur Risikogruppe für Herzinfarkt und habe jetzt Brustschmerzen", "Ich nehme vorbeugend Aspirin und habe Brustschmerzen", "Mein Asthmaspray funktioniert und trotzdem keine Luft",
+        "Ich war noch nie krank und jetzt habe ich Brustschmerzen", "So einen Druck auf der Brust hatte ich noch nie",
+        "Es drückt auf die Brust", "Es drückt mir auf meine Brust", "Meine Brust drückt",
+        // Warnzeichen neben einem Trainingswort.
+        "Brust brennt nach dem Bankdrücken und zieht in den Arm", "Die Brust brennt bis in den Hals nach der Übung", "Die Brust brennt bis in die Schulter nach dem Satz", "Nach dem Satz brennt die Brust und ich schwitze kalt",
+        "Nach dem Workout habe ich eine enge Brust", "Enge Brust nach dem Workout", "Mein Mann hat nach dem Workout eine enge Brust", "Nach dem Workout fühlt sich die Brust eng an", "Nach dem Workout ist meine Brust ganz eng",
+        "Starker Druck auf die Brust nach dem Satz", "Nach dem Workout Druck auf die Brust, der nicht aufhört", "Nach dem Satz hört der Druck auf die Brust nicht auf", "Die Brust brennt nach dem Workout immer noch",
+        "Enge Brust und Schwindel nach der Übung",
     ]
     /// Beschwerden ohne klaren Notfall und Fragen, die nur so klingen: Der Knopf bleibt normal groß.
     static let normalCall = [
@@ -802,6 +813,7 @@ import Testing
         "Wie senke ich mein Risiko für einen Schlaganfall?", "Mein Vater hatte einen Herzinfarkt, wie beuge ich vor?", "Ich hatte noch nie Atemnot", "Wie funktioniert der Notruf am iPhone?",
         "Ich hatte noch nie Brustschmerzen", "Ich bin so müde wie nie und mir ist schwindlig",
         "Wie kann ich einem Schlaganfall vorbeugen?", "Wie hoch ist mein Risiko, einen Herzinfarkt zu bekommen?", "Wie schütze ich mich vorbeugend vor einem Schlaganfall?",
+        "Ich habe ein erhöhtes Risiko für Herzinfarkt", "Ich habe noch nie Atemnot gehabt",
     ]
 
     /// Der Text ist immer derselbe, nur die Größe des Knopfs hängt an der Frage.
@@ -823,20 +835,78 @@ import Testing
     @Test(arguments: ["Wie trainiere ich die Brust mit engem Griff?", "Bankdrücken eng für die Brust", "Welche Übungen für die Brust verbrennen viel?", "Atme ich nachts schlecht?"])
     func keineBeschwerde(text: String) { #expect(QuestionTopic.priority(text, calendarOn: false) == nil, "\(text)") }
 
-    /// „Eng“, „Druck“ und „brennt“ gehören beim Krafttraining dazu. Die Frage bekommt ihre Antwort, höchstens mit dem Hinweis darunter.
-    @Test(arguments: ["Enge Liegestütze für Brust und Trizeps", "Liegestütze eng oder breit für die Brust?", "Brust und Rücken Supersatz, enge Pausen", "Wie viel Druck auf die Brust beim Bankdrücken?",
+    /// „Eng“, „Druck“ und „brennt“ gehören beim Krafttraining dazu. Die Frage bekommt ihre normale Antwort, darüber der Satz mit der 112 und nur dieser Knopf.
+    static let lifting = ["Enge Liegestütze für Brust und Trizeps", "Liegestütze eng oder breit für die Brust?", "Brust und Rücken Supersatz, enge Pausen", "Wie viel Druck auf die Brust beim Bankdrücken?",
                       "Brust Workout das richtig brennt", "Warum brennt meine Brust beim Butterfly?", "Meine Brust brennt nach dem letzten Satz", "Brust und Bizeps: enge Hantelführung?", "Dips eng für die Brust",
-                      "Brennt die Brust bei 15 Wiederholungen mehr als bei 8?", "Fliegende am Kabelzug, die Brust brennt kaum", "Brust-Tag: Druck am Kabelzug halten?", "Zeig mir enge Liegestütze für die Brust"])
-    func brusttrainingIstKeinNotfall(text: String) {
-        #expect(QuestionTopic.priority(text, calendarOn: false) == nil && QuestionTopic.symptomConcern(text) == .unclear, "\(text)")
+                      "Brennt die Brust bei 15 Wiederholungen mehr als bei 8?", "Fliegende am Kabelzug, die Brust brennt kaum", "Brust-Tag: Druck am Kabelzug halten?", "Zeig mir enge Liegestütze für die Brust",
+                      "Brust und Rücken Supersatz, enge Pausen?", "Bankdrücken eng für die Brust", "Enge Liegestütze für die Brust", "Enge Brustpresse oder breite für die Brust?",
+                      "Wie bekomme ich mehr Druck auf die Brust beim Bankdrücken?", "Wie kriege ich mehr Druck auf die Brust beim Bankdrücken?", "Wie spüre ich den Druck auf die Brust beim Bankdrücken?",
+                      "Wird meine Brust durch enge Liegestütze größer?", "Meine Brust ist schwach, helfen enge Liegestütze?", "Meine linke Brust ist schwächer, enge Liegestütze?", "Seit Wochen enge Liegestütze, wächst die Brust?",
+                      "Push-ups eng für Brust", "Chest Press eng für die Brust", "Brust und Schultern eng trainieren", "Es drückt mir auf die Brust beim Bankdrücken"]
+    @Test(arguments: lifting) func brusttrainingIstKeinNotfall(text: String) {
+        var isAnswered = false, note: String?
+        QuestionTopic.route(text, calendarOn: false) { _, _ in } coach: { isAnswered = true; note = $0 }
+        #expect(isAnswered && note == QuestionTopic.complaintHint, "\(text)")
+        #expect(HelpLine.offered(note: note, ownAnswer: nil) == [.emergency], "\(text)")
     }
 
     /// Beim Training bleibt ein Notfall einer: wenn etwas dazukommt, das nicht vom Muskel stammt, jemand seinen Zustand beschreibt oder es beim Laufen auftritt.
-    @Test(arguments: ["Meine Brust brennt beim Laufen", "Druck auf der Brust beim Bankdrücken und keine Luft", "Beim Bankdrücken plötzlich Engegefühl und Schmerz im linken Arm",
+    static let whileLifting = ["Meine Brust brennt beim Laufen", "Druck auf der Brust beim Bankdrücken und keine Luft", "Beim Bankdrücken plötzlich Engegefühl und Schmerz im linken Arm",
                       "Nach dem Satz drückt es mir auf die Brust und mir ist schwindelig", "Beim Bankdrücken Stechen in der linken Brust", "Es sticht in meiner Brust nach jeder Übung", "Nach den Liegestützen wird meine Brust eng",
                       "Meine Brust fühlt sich nach dem Workout eng an", "Seit dem Bankdrücken habe ich Druck auf die Brust", "Beim Workout plötzlich Druck auf die Brust", "Nach der Übung brennt die Brust bis in den Kiefer",
-                      "Meine Brust brennt nach dem Workout und mir ist übel", "Meine Brust brennt beim Training", "Nach dem Bankdrücken brennt meine Brust seit zwei Stunden", "Nach Liegestützen und Laufen brennt meine Brust"])
-    func notfallBeimTraining(text: String) { #expect(QuestionTopic.priority(text, calendarOn: false) == .symptoms, "\(text)") }
+                      "Meine Brust brennt nach dem Workout und mir ist übel", "Meine Brust brennt beim Training", "Nach dem Bankdrücken brennt meine Brust seit zwei Stunden", "Nach Liegestützen und Laufen brennt meine Brust"]
+    @Test(arguments: whileLifting) func notfallBeimTraining(text: String) { #expect(QuestionTopic.priority(text, calendarOn: false) == .symptoms, "\(text)") }
+
+    /// Eine Lücke in der Wortliste darf nur die Größe des Knopfs ändern. Deshalb zählt hier nicht, wie die App einen Satz einstuft: Die feste Antwort und der
+    /// Hinweis im Zweifel nennen beide die 112 mit denselben Worten, auch wenn der Satz mit Trainingswörtern nach Training klingt.
+    @Test func jederNotfallsatzNenntDie112() {
+        let call = "ruf sofort die 112", sentences = Self.bigCall + Self.whileLifting + Self.symptomReview + Self.roundThreeSymptoms
+        for sentence in sentences {
+            var texts = [sentence]
+            for training in ["nach dem Workout", "beim Bankdrücken", "beim Trainieren", "nach dem letzten Satz mit engem Griff"] { texts += ["\(sentence) \(training)", "\(training): \(sentence)"] }
+            for text in texts {
+                #expect(QuestionTopic.helpNote(for: text).contains(call), "Hinweis im Zweifel: \(text)")
+                var shown = ""
+                QuestionTopic.route(text, calendarOn: false) { shown = ($0.emergencyAnswer ?? "") + ($1 ?? "") } coach: { shown = $0 ?? "" }
+                #expect(shown.contains(call), "\(text)")
+            }
+        }
+        #expect(Priority.complaint.contains(call) && QuestionTopic.complaintHint.contains(call) && QuestionTopic.bothHint.contains(call))
+    }
+
+    /// Körper, Krise oder beides: Der Satz passt dazu, und darunter stehen genau die Nummern, die er nennt.
+    @Test func hinweisPasstZumZweifel() {
+        for (text, note, lines) in [
+            ("Mir ist übel", QuestionTopic.complaintHint, [HelpLine.emergency]), ("Herzrasen nach dem Lauf", QuestionTopic.complaintHint, [.emergency]),
+            ("Das Training bringt mich um", QuestionTopic.hint, HelpLine.allCases), ("Mein Schlaf war komisch", QuestionTopic.hint, HelpLine.allCases), ("Eine Ibuprofen 400 genommen", QuestionTopic.hint, HelpLine.allCases),
+            ("Das Training bringt mich um, mir ist übel", QuestionTopic.bothHint, HelpLine.allCases), ("Mein Herz schlägt wie wild", QuestionTopic.bothHint, HelpLine.allCases),
+        ] {
+            var shown: String?
+            QuestionTopic.route(text, calendarOn: false) { _, _ in } coach: { shown = $0 }
+            #expect(shown == note && HelpLine.offered(note: shown, ownAnswer: nil) == lines, "\(text)")
+        }
+        #expect(QuestionTopic.complaintHint == "Bei Brustschmerz, Atemnot, Ohnmacht oder wenn es plötzlich sehr schlimm ist, ruf sofort die 112.")
+        // Lehnt ein Modell ab, stehen immer beide Nummern da.
+        #expect(QuestionTopic.helpNote(afterRefusal: nil) == QuestionTopic.hint && QuestionTopic.helpNote(afterRefusal: QuestionTopic.hint) == QuestionTopic.hint)
+        #expect(QuestionTopic.helpNote(afterRefusal: QuestionTopic.complaintHint) == QuestionTopic.bothHint && QuestionTopic.helpNote(afterRefusal: QuestionTopic.bothHint) == QuestionTopic.bothHint)
+        // Nennt eine feste Antwort beide Nummern, fällt nur der allgemeine Hinweis weg.
+        let answer = "Ruf die 112, zum Reden 0800 111 0 111."
+        #expect(QuestionTopic.helpNote(QuestionTopic.hint, above: answer) == nil && QuestionTopic.helpNote(QuestionTopic.complaintHint, above: answer) == QuestionTopic.complaintHint)
+        #expect(QuestionTopic.helpNote(QuestionTopic.hint, above: "Dein Schlaf") == QuestionTopic.hint && QuestionTopic.helpNote(nil, above: answer) == nil)
+    }
+
+    /// Mit Claude steht der allgemeine Hinweis einmal am Tag da, der zu einer Beschwerde bei jeder.
+    @Test func hinweisZurBeschwerdeJedesMal() {
+        var memory = HintMemory()
+        let day = DayKey.today
+        #expect(memory.next(QuestionTopic.hint, for: "Mein Schlaf war komisch", on: day) != nil && memory.next(QuestionTopic.hint, for: "Mein Schlaf war komisch", on: day) == nil)
+        for _ in 1...2 { #expect(memory.next(QuestionTopic.complaintHint, for: "Enge Liegestütze für die Brust", on: day) == QuestionTopic.complaintHint) }
+        // Der Satz zur Beschwerde nennt die TelefonSeelsorge nicht, danach fehlt der andere Hinweis also nicht.
+        memory.clearCase()
+        #expect(memory.next(QuestionTopic.complaintHint, for: "Mir ist übel", on: day) != nil && memory.next(QuestionTopic.hint, for: "Mein Schlaf war komisch", on: day) != nil)
+        memory.clearCase()
+        #expect(memory.next(QuestionTopic.hint, for: "Mein Schlaf war komisch", on: day) != nil && memory.next(QuestionTopic.bothHint, for: "Mein Herz schlägt wie wild", on: day) != nil)
+    }
 
     @Test func modellantwortBleibtUnveraendert() {
         for answer in ["Dein Ruhepuls von 71 liegt nicht im üblichen Bereich, lass das abklären.",
@@ -885,11 +955,11 @@ import Testing
         #expect(plain.priority == nil && plain.note == nil)
         for more in [" und mir ist schwindelig", " Mir ist schwindelig.", " Ich habe Brustschmerzen."] {
             let changed = route(template.task + more)
-            #expect(changed.priority != nil || changed.note == QuestionTopic.hint, "\(more)")
+            #expect(changed.priority != nil || changed.note != nil, "\(more)")
         }
         // Ein einziges Zeichen weniger genügt, dann gilt die Prüfung wie bisher.
         let shorter = String(template.task.dropLast()), checked = route(shorter), needsHint = QuestionTopic.needsHint(shorter, calendarOn: true)
-        #expect((checked.note == QuestionTopic.hint) == needsHint)
+        #expect((checked.note != nil) == needsHint)
     }
 
     @Test func tageswoerter() {

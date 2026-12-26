@@ -390,7 +390,7 @@ struct EssenSchaetzungView: View {
             guard !Task.isCancelled else { return }
             if !(error is CancellationError) { failure = Self.readable(error) }
             // Wie bei „kein Essen“: Was ein Modell nicht schätzen will, hat vielleicht jemand geschluckt.
-            if Self.isRefusal(error) { hint = QuestionTopic.hint }
+            if Self.isRefusal(error) { hint = QuestionTopic.helpNote(afterRefusal: hint) }
         }
         self.request = nil
     }
@@ -408,7 +408,7 @@ struct EssenSchaetzungView: View {
         let result = EstimateCheck.review(raw, own: ownFoods)
         guard raw.isFood else {
             // Wer etwas beschreibt, das kein Essen ist, hat vielleicht genau das geschluckt.
-            hint = QuestionTopic.hint
+            hint = QuestionTopic.helpNote(afterRefusal: hint)
             failure = CoachFehler(message: hadPhoto ? "Auf dem Foto ist kein Essen zu erkennen. Nimm ein anderes oder beschreib dein Essen."
                 : "In der Beschreibung kommt kein Essen vor. Nenne, was du gegessen oder getrunken hast.", remedy: nil)
             return

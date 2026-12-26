@@ -17,7 +17,7 @@ extension LineBreaks {
         auto|matische auto|matischen außen|drehung außen|rotation außer|gewöhn|lichen balance|polster ballast|stoffe band|unter|stützung bank|drücken
         bauch|roller bauch|speichel|drüse be|antworten be|antwortet be|arbeitest be|einflusst be|herrschen beid|armigen bein|einsatz bein|hebe|stütz
         bein|schlagen bein|schläge bein|schwung bein|strecker beispiel|daten beispiel|wecker bei|tragenden be|lastungen belastungs|ziel be|nach|richtigt
-        benutzer|definierten be|obachtungs|studien bereit|liegt bereit|schaft berg|steiger be|richtigen be|schleunigen be|schreiben be|schreibung
+        benutzer|definierten be|obachtungs|studien bereit|liegt bereit|schaft berg|steiger be|richtigen beschleu|nigen be|schreiben be|schreibung
         be|schrei|bungen be|schwerden bestand|teil bestand|teile bestand|teilen be|stätigung be|teiligten beweg|lichkeit bio|logischen bio|logisches
         bizeps|maschine blut|abnahme blut|abnahmen blut|befunden blut|bildung blut|farbstoff blut|farbstoffs blut|gerinnung blut|körperchen blut|plättchen
         blut|sauerstoff blut|senkung blutungs|tage boden|kontakte brauch|bares brust|drücken brust|polster brust|presse brust|schmerz brust|warzen|linie

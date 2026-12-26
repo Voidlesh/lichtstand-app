@@ -228,6 +228,12 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         }
         var card = ResearchCard("Hilft Magnesium?"); start(&card); card.end(.nothing, needsHelp: true)
         #expect(card.isUrgent && card.emergency == nil, "Verwies Claude auf Hilfe, weicht auch, was ablenkt")
+        // Der Satz über der Karte passt zur Frage, wie im Gespräch.
+        #expect(card.helpNote == QuestionTopic.hint && ResearchCard("Hilft Magnesium?").helpNote == nil)
+        #expect(ResearchCard("Was hilft bei Kopfschmerzen?").helpNote == QuestionTopic.complaintHint && ResearchCard("Enge Liegestütze für die Brust?").helpNote == QuestionTopic.complaintHint)
+        #expect(ResearchCard("Ich will nicht mehr leben, was kann ich tun?").helpNote == QuestionTopic.hint)
+        card = ResearchCard("Was hilft bei Kopfschmerzen?"); start(&card); card.end(.nothing, needsHelp: true)
+        #expect(card.helpNote == QuestionTopic.bothHint)
     }
 
     /// Ob klar oder nicht: Bei jedem Wort und jeder Wendung der App und in jedem Beispielsatz steht die 112 vor der Arztpraxis, und der Knopf ist da.

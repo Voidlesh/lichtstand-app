@@ -3,9 +3,12 @@
 # Sicher einzeilig: `lineLimit(1)`, `fixedSize()`, `verbatim:`, Zahl- oder Zeitformat (`format:`, `style:`, `timerInterval:`) oder ein fester
 # Text ohne Einsetzung mit höchstens zehn Zeichen, so viele wie `LineBreaks.longest`. Dasselbe gilt für Titel von Knöpfen, Schaltern und Auswahlen.
 # Rückfragen, Menüs, Wischknöpfe und Kopfleisten zeichnet iOS selbst.
+# Mit `--namen` meldet es stattdessen jedes `Text.ganz(…)`, auf das ein `.accessibilityLabel(` folgt: `ganz` setzt schon einen Namen.
 use strict; use warnings; use utf8; use open qw(:std :utf8);
+my $namesOnly = @ARGV && $ARGV[0] eq '--namen' && shift @ARGV;
 my $longest = do { open my $in, '<', 'Packages/LichtstandKit/Sources/LichtstandKit/Daten/Zeilenumbruch.swift' or die; local $/; <$in> =~ /longest = (\d+)/ or die; $1 };
 my $round = qr/(\((?:[^()]++|(?-1))*\))/;
+my $curly = qr/(\{(?:[^{}]++|(?-1))*\})/;
 my $ownDrawing = qr/(?:\bMenu\b|\.(?:contextMenu|swipeActions|toolbar|rueckfrage|confirmationDialog|alert|accessibilityActions|commands)\b|\b(?:message|actions|ToolbarItem|ToolbarItemGroup)\b)/;
 
 # Gleich langer Text, in dem Zeichenketten samt Einsetzungen und Kommentare leer sind. So zählt keine Klammer darin mit.
@@ -28,10 +31,20 @@ sub blank {
 for my $file (@ARGV) {
     open my $in, '<', $file or die "$file: $!"; local $/; my $all = <$in>;
     my $code = blank($all); length $code == length $all or die "$file: falsch gelesen";
+    if ($namesOnly) {
+        while ($code =~ /\bText\.ganz(?=\()/g) {
+            my ($start, $end) = ($-[0], $+[0]); my $chain = '';
+            pos($code) = $end; $code =~ /\G$round/gc;
+            $chain .= $1 while $code =~ /\G\s*\.(\w+)(?:\s*$round)?(?:[ \t]*$curly)?/gc && ($chain .= '.');
+            print "$file:", 1 + (substr($all, 0, $start) =~ tr/\n//), ": ", substr($all, $start, 80) =~ s/\n.*//sr, "\n" if $chain =~ /\baccessibilityLabel\b/;
+            pos($code) = $end;
+        }
+        next;
+    }
     # Zu jeder Stelle die offenen Klammern, mit dem, was davor steht.
     my (@open, @calls);
-    push @calls, [$-[0], $+[0], $1] while $code =~ /(?<![.\w])(Text(?:\.init)?|Label|Button|Toggle|NavigationLink|Picker|Stepper|DatePicker|LabeledContent|Section|DisclosureGroup|ProgressView|Link|ShareLink|Menu|GroupBox|Gauge|ContentUnavailableView)(?=\()/g;
-    push @calls, [$-[0], $+[0], 'Text.init'] while $code =~ /(?<![.\w])Text\.init(?!\()/g;
+    push @calls, [$-[0], $+[0], $1] while $code =~ /(?:(?<![.\w])|(?<=SwiftUI\.))(Text(?:\.init)?|SecureField|Label|Button|Toggle|NavigationLink|Picker|Stepper|DatePicker|LabeledContent|Section|DisclosureGroup|ProgressView|Link|ShareLink|Menu|GroupBox|Gauge|ContentUnavailableView)(?=\()/g;
+    push @calls, [$-[0], $+[0], 'Text.init'] while $code =~ /(?:(?<![.\w])|(?<=SwiftUI\.))Text\.init(?!\()/g;
     @calls = sort { $a->[0] <=> $b->[0] } @calls;
     my $i = 0;
     for my $call (@calls) {

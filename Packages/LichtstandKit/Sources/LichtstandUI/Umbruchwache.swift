@@ -28,10 +28,11 @@ public extension View {
 public extension Text {
     /// Der Weg zu jedem Text, der nicht sicher einzeilig ist, `Scripts/pruefe.sh` verlangt ihn. Gilt auch auf der Uhr und in Widgets. Ohne Silbentrennung, gemessen und gezeichnet.
     /// Die Einstellung der umgebenden Ansicht gilt nur fürs Messen: Mit ihr allein stand „Herz-/frequenz“ da, oder ein Satz endete mit „Kalor…“, obwohl er passt. Wo Englisch falsch umbricht, helfen unsichtbare Zeichen
-    /// (`LineBreaks`), vorgelesen und gefunden wird der Text selbst.
-    static func ganz(_ text: String) -> Text {
-        let shown = Umbruchwache.marked(text), drawn = Text(shown).typesettingLanguage(Umbruchwache.language)
-        return shown == text ? drawn : drawn.accessibilityLabel(text)
+    /// (`LineBreaks`), vorgelesen und gefunden wird der Text selbst oder `spoken`.
+    /// Nie `accessibilityLabel` dahinter: Welcher von zwei Namen gilt, sagt SwiftUI nicht. `Scripts/pruefe.sh` meldet es.
+    static func ganz(_ text: String, spoken: String? = nil) -> Text {
+        let shown = Umbruchwache.marked(text), name = spoken ?? text, drawn = Text(shown).typesettingLanguage(Umbruchwache.language)
+        return shown == name ? drawn : drawn.accessibilityLabel(name)
     }
 }
 

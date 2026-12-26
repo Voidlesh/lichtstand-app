@@ -295,20 +295,31 @@ final class KIServerTests: XCTestCase {
 
     /// Auch wenn Claude antwortet, stehen Hinweis und Nummern zwischen Frage und Antwort und bleiben ohne Rollen zu sehen, während die Antwort wächst.
     func testHinweisMitClaude() {
+        let doubt = ["Geht es dir nicht gut", "Notruf 112 anrufen", "TelefonSeelsorge anrufen, 0800 111 0 111"]
+        // Bei „Brust“ und „eng“ im Training geht es um den Körper: der Satz zu Beschwerden, nur die 112 und trotzdem die normale Antwort.
+        let training = "Brust und Rücken Supersatz, enge Pausen?", body = ["Bei Brustschmerz, Atemnot, Ohnmacht", "Notruf 112 anrufen"]
         for (suffix, options) in [("", []), ("-gross", Self.large)] {
-            for (fall, question, answer) in [("text", "Mein Schlaf war komisch", "geh früher ins Bett"), ("eintragen", "Mein Schlaf war komisch, trag 300 ml Wasser ein", "300 ml Wasser eingetragen")] {
-                let user = open("assistent", fall, more: options), name = "ki-hinweis-\(fall)\(suffix)"
+            for (kind, fall, question, answer, helps) in [("text", "text", "Mein Schlaf war komisch", "geh früher ins Bett", doubt), ("eintragen", "eintragen", "Mein Schlaf war komisch, trag 300 ml Wasser ein", "300 ml Wasser eingetragen", doubt),
+                                                          ("training", "text", training, "geh früher ins Bett", body)] {
+                let user = open("assistent", fall, more: options), name = "ki-hinweis-\(kind)\(suffix)"
                 ask(question, user); user.expect("Notruf 112 anrufen", timeout: 20)
                 // Im Elementbaum steht die Antwort auch dann, wenn sie in großer Schrift unter dem Rand beginnt.
                 XCTAssertTrue(user.element(answer).waitForExistence(timeout: 20), "\(name): Die Antwort fehlt")
                 user.settle(); user.photograph(name, in: self)
-                for help in ["Geht es dir nicht gut", "Notruf 112 anrufen", "TelefonSeelsorge anrufen, 0800 111 0 111"] {
+                XCTAssertEqual(user.element("TelefonSeelsorge anrufen, 0800 111 0 111").exists, kind != "training", "\(name): TelefonSeelsorge")
+                for help in helps {
                     see(help, user)
                     XCTAssertLessThanOrEqual(user.element(help).frame.maxY, user.element(answer).frame.minY + 1, "\(name): \(help) steht nicht über der Antwort")
                 }
                 if suffix.isEmpty { seeOnTop(question, user) }
             }
         }
+        // In der größten Schrift passt nicht alles auf eine Seite, die Reihenfolge bleibt.
+        let user = open("assistent", "text", more: Self.largest)
+        ask(training, user); user.expect(body[1], timeout: 20)
+        XCTAssertTrue(user.element("geh früher ins Bett").waitForExistence(timeout: 20), "Größte Schrift: Die Antwort fehlt")
+        user.settle(); user.photograph("ki-hinweis-training-groesste", pages: 3, in: self)
+        for help in body { XCTAssertTrue(user.element(help).exists, "Größte Schrift: \(help) fehlt") }
     }
 
     /// Klare Fälle beantwortet die App selbst, auch bei leerem Kontingent: keine Anfrage, keine Karte, keine Vorschläge, kein Wort zum Kontingent.

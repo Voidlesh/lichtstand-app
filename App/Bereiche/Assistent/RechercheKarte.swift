@@ -101,7 +101,7 @@ struct RechercheKarte: View {
     private var warnings: [String] {
         guard card.isEditable else { return [] }
         let now = prospect
-        return [soundsUrgent ? QuestionTopic.hint : nil, now.warning, now.canContinue && tooMany > 0 ? "Die Frage ist zu lang." : nil].compactMap { $0 }
+        return [soundsUrgent ? card.helpNote : nil, now.warning, now.canContinue && tooMany > 0 ? "Die Frage ist zu lang." : nil].compactMap { $0 }
     }
 
     /// Was VoiceOver sagt, sobald sich der Zustand ändert, bei einem Fehler mit dem Grund.
@@ -161,12 +161,12 @@ struct RechercheKarte: View {
 
     /// Klingt die Frage nach einem Notfall oder verwies Claude bei der Suche auf Hilfe, steht sie über allem, vor der Suche und danach.
     @ViewBuilder private var help: some View {
-        if needsHelp { Notrufblock(note: QuestionTopic.hint, calls: HelpLine.allCases, main: card.mainLines) }
+        if let note = card.helpNote { Notrufblock(note: note, calls: HelpLine.offered(note: note, ownAnswer: nil), main: card.mainLines) }
     }
-    private var needsHelp: Bool { card.needsHelp || soundsUrgent }
+    private var needsHelp: Bool { card.helpNote != nil }
     private var soundsUrgent: Bool { QuestionTopic.needsHelpFirst(card.question) }
     /// Was VoiceOver vor dem Ergebnis sagt, wenn Claude auf Hilfe verwies.
-    private var urgent: String { card.needsHelp ? QuestionTopic.hint + " " : "" }
+    private var urgent: String { card.needsHelp ? (card.helpNote ?? "") + " " : "" }
 
     // MARK: Übrige Zustände
 

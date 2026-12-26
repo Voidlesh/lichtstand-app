@@ -61,14 +61,13 @@ struct KomplikationView: View {
     }
 
     private var corner: some View {
-        Text.ganz(metric.text(snapshot))
+        Text.ganz(metric.text(snapshot), spoken: metric.label(snapshot))
             .font(.figure(24)).foregroundStyle(Theme.text)
             .widgetCurvesContent()
             .widgetLabel {
                 Gauge(value: min(max(metric.value(snapshot) ?? 0, 0), 100), in: 0...100) { Text.ganz(metric.title(snapshot)) }
                     .gaugeStyle(.accessoryLinearCapacity).tint(metric.color)
             }
-            .accessibilityLabel(metric.label(snapshot))
             .accessibilityValue(metric.spoken(snapshot))
     }
 

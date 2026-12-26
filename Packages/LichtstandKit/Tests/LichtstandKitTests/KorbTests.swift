@@ -448,7 +448,7 @@ import Testing
         #expect(note("Schmeckt wie Flurbel") != nil && note("Schmeckt wie Flurbel") == nil)
         for _ in 1...2 { #expect(note("Brot und eine Ibuprofen 400") == QuestionTopic.hint) }
         memory.clearCase()
-        #expect(note("Hühnersuppe, bin krank") == QuestionTopic.hint)
+        #expect(note("Hühnersuppe, bin krank") == QuestionTopic.complaintHint)
     }
 
     /// Wörter, die nur Laborwerte oder den Zyklus meinen, gehen auch beim Beschreiben nicht hinaus.
@@ -582,7 +582,7 @@ import Testing
         for text in ["Mein Blutzucker ist 40 und ich zittere", "Mein Blutdruck ist 210 zu 120 und ich habe Kopfweh, was tun?"] {
             var own: String?, isOut = false
             QuestionTopic.route(text, calendarOn: false) { _, note in own = note } coach: { _ in isOut = true }
-            #expect(own == QuestionTopic.hint && !isOut, "\(text)")
+            #expect(own == QuestionTopic.bothHint && !isOut, "\(text)")
         }
     }
 

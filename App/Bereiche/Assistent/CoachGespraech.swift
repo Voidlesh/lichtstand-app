@@ -346,8 +346,7 @@ final class CoachGespraech {
         var reply = Message(role: .coach, text: "", reason: reason, isOwn: true)
         func fill(_ message: inout Message, _ settled: Settled) {
             let answer = RegelCoach.answer(asked, model: model, settled)
-            // Die Ausweichantwort nennt beide Nummern schon selbst.
-            message.note = answer.text.contains("0800 111 0 111") ? nil : note
+            message.note = QuestionTopic.helpNote(note, above: answer.text)
             message.text = QuestionTopic.shown(answer.text, note: note, fromModel: false); message.suggestions = answer.suggestions
             // Mit einem Wert zu Blutzucker oder Blutdruck blieb auch das Foto hier, obwohl Claude es sehen könnte. Das sagt dann `reason`.
             if known == nil { message.text = PhotoQuestion.unseen(message.text, to: question) }
@@ -420,9 +419,10 @@ final class CoachGespraech {
         guard case .failed(let problem, _) = reply.state else { carry = nil; messages[index].state = reply.state == .stopped ? .stopped : .done; return }
         messages[index].state = .done
         failure = CoachFehler(problem, effects: effects, hasPhoto: messages[..<index].last { $0.role == .user }?.question?.hasPhoto ?? false)
-        // Eine Ablehnung ist selten und kann gerade bei etwas Ernstem kommen, das die App nicht erkennt: Der große Hinweis steht dann immer da, auch wenn er heute schon stand.
-        if problem.code == .refused, messages[index].note == nil {
-            messages[index].note = QuestionTopic.hint; messages[index].calls = HelpLine.offered(note: QuestionTopic.hint, ownAnswer: nil)
+        // Eine Ablehnung ist selten und kann gerade bei etwas Ernstem kommen, das die App nicht erkennt: Beide Nummern stehen dann immer da, auch wenn der Hinweis heute schon stand.
+        if problem.code == .refused {
+            let note = QuestionTopic.helpNote(afterRefusal: messages[index].note)
+            messages[index].note = note; messages[index].calls = HelpLine.offered(note: note, ownAnswer: nil)
         }
         if problem.code == .unauthorized { Task { await ServerZugang.shared.refreshAccess() } }
         // Ohne Netz oder ohne Werte ging nichts hinaus. Dann steht die Frage wieder im Feld statt unbeantwortet im Gespräch. Ist das Feld

@@ -28,6 +28,9 @@ hits=$(grep -rnE '(^|[^A-Za-z])TextField\(' App --include='*.swift' | grep -vE '
 # Deshalb überall `Text.ganz`, außer der Text ist sicher einzeilig: „… mit 49 bis 69 % Belastung…“ stand so in einem Blatt. Uhr und Widgets zeichnen genauso.
 hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/LichtstandUI -name '*.swift' ! -name Umbruchwache.swift -print0 | xargs -0 perl Scripts/mehrzeilig.pl 2>&1)
 [ -n "$hits" ] && report "Text mit Silbentrennung, er kann mit „…“ enden. Lösung: Text.ganz(…), Label(ganz: …, systemImage: …), Button(ganz: …) oder Toggle(ganz: …) benutzen, sonst den Titel als Text.ganz in label: { … }. Ist er sicher einzeilig: .lineLimit(1) direkt anhängen." "$hits"
+# `Text.ganz` setzt schon einen Namen für VoiceOver und Bedientests. Welcher von zweien gilt, sagt SwiftUI nicht.
+hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/LichtstandUI -name '*.swift' -print0 | xargs -0 perl Scripts/mehrzeilig.pl --namen 2>&1)
+[ -n "$hits" ] && report "Zwei Vorlese-Namen am selben Text. Lösung: Text.ganz(…, spoken: …) statt .accessibilityLabel(…) dahinter." "$hits"
 # Der Grund bringt die Umbruchwache mit, ohne ihn meldet sich auf einer Seite niemand.
 grep -q '\.umbruchwache()' Packages/LichtstandKit/Sources/LichtstandUI/Flaechen.swift && grep -q '\.umbruchwache()' App/Bereiche/Assistent/AntwortBausteine.swift \
   || report "Seitengrund oder Textblatt ohne Umbruchwache. Lösung: .umbruchwache() in pageBackground, nightSkyBackground und Textblatt anhängen." "Flaechen.swift, AntwortBausteine.swift"

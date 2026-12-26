@@ -12,7 +12,7 @@ struct Notrufblock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            if let note { Text.ganz(note.withGluedNumbers).accessibilityLabel(note).font(.footnote).foregroundStyle(Theme.textSoft) }
+            if let note { Text.ganz(note.withGluedNumbers, spoken: note).font(.footnote).foregroundStyle(Theme.textSoft) }
             if !main.isEmpty { sideBySide { loud } }
             if main.count < calls.count { sideBySide { quiet } }
         }

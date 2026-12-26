@@ -9,10 +9,9 @@ public enum HelpLine: String, CaseIterable, Sendable {
     public var spoken: String { self == .emergency ? "Notruf 112 anrufen" : "TelefonSeelsorge anrufen, \(rawValue)" }
     public var url: URL { URL(string: "tel:" + rawValue.filter(\.isNumber))! }
 
-    /// Mit Hinweis beide. Sonst die, die eine eigene feste Antwort der App selbst nennt (`ownAnswer`), nie die eines Modells.
+    /// Die, die der Hinweis nennt. Ohne Hinweis die, die eine eigene feste Antwort der App selbst nennt (`ownAnswer`), nie die eines Modells.
     public static func offered(note: String?, ownAnswer: String?) -> [HelpLine] {
-        if note != nil { return allCases }
-        let text = ownAnswer ?? ""
+        let text = note ?? ownAnswer ?? ""
         return allCases.filter { text.contains($0 == .emergency ? "die 112" : $0.rawValue) }
     }
 }
@@ -48,12 +47,37 @@ public enum Priority: Sendable, Equatable {
     }
 
     /// Ein Text für jede Beschwerde, vom Brustschmerz bis zum Knie. Er stimmt immer, deshalb kann keine Einstufung einen falschen zeigen.
-    public static let complaint = "Bei Brustschmerz, Atemnot, Ohnmacht, Verdacht auf Herzinfarkt oder Schlaganfall oder wenn es plötzlich sehr schlimm ist, ruf sofort die 112.\n\nAndere Beschwerden kann ich nicht beurteilen. Mach Pause vom Training und wende dich an eine Arztpraxis, wenn sie nicht besser werden oder dir Sorgen machen."
+    public static let complaint = callNow(", Verdacht auf Herzinfarkt oder Schlaganfall") + "\n\nAndere Beschwerden kann ich nicht beurteilen. Mach Pause vom Training und wende dich an eine Arztpraxis, wenn sie nicht besser werden oder dir Sorgen machen."
+    /// Der erste Satz der Antwort und der Hinweis im Zweifel, aus einer Quelle.
+    static func callNow(_ more: String = "") -> String { "Bei Brustschmerz, Atemnot, Ohnmacht\(more) oder wenn es plötzlich sehr schlimm ist, ruf sofort die 112." }
 }
 
 public extension QuestionTopic {
     /// Kleiner Satz zwischen Frage und Antwort.
     static let hint = "Geht es dir nicht gut? Im Notfall hilft die 112, zum Reden die TelefonSeelsorge unter 0800 111 0 111."
+    /// Dasselbe, wenn es um den Körper geht. So steht der richtige Satz auch dann da, wenn die App eine Beschwerde für Training hält.
+    static let complaintHint = Priority.callNow()
+    /// Beschwerde und Krise zugleich.
+    static let bothHint = complaintHint + " Zum Reden hilft die TelefonSeelsorge unter \(HelpLine.counseling.rawValue)."
+
+    /// Welcher Hinweis zu einem Text passt. Ob einer dasteht, entscheiden `route`, `mealHint` und die Karte zur Suche. Ein eingenommenes Mittel zählt wie eine Krise.
+    /// `isMeal`: Der Text beschreibt Essen, dort sind „herzhaft“ und „Kopfsalat“ gewöhnlich.
+    static func helpNote(for text: String, isMeal: Bool = false) -> String {
+        let isCrisis = crisisConcern(text) != nil || Intake.concern(text) != nil
+        if symptomConcern(text) != nil { return helpNote(isComplaint: true, isCrisis: isCrisis) }
+        // „Mein Herz schlägt wie wild“: keine erkannte Beschwerde, aber es geht um den Körper. Dann steht beides da.
+        return helpNote(isComplaint: !isMeal && namesBody(text), isCrisis: true)
+    }
+    private static func helpNote(isComplaint: Bool, isCrisis: Bool) -> String { isComplaint ? isCrisis ? bothHint : complaintHint : hint }
+
+    /// Ein Modell lehnte ab oder verwies auf Hilfe. Den Grund kennt die App nicht, deshalb stehen dann immer beide Nummern da.
+    static func helpNote(afterRefusal note: String?) -> String { note.map { helpNote(isComplaint: isComplaint($0), isCrisis: true) } ?? hint }
+
+    /// Der Hinweis über einer festen Antwort. Nennt sie selbst beide Nummern, genügt das, nur der Satz zur Beschwerde bleibt immer.
+    static func helpNote(_ note: String?, above answer: String) -> String? {
+        note.flatMap { answer.contains(HelpLine.counseling.rawValue) && !isComplaint($0) ? nil : $0 }
+    }
+    internal static func isComplaint(_ note: String) -> Bool { note.hasPrefix(complaintHint) }
 
     /// Schon Geschlucktes, dann Gedanken an Suizid, dann Beschwerden, dann Zyklus (nur bei eingeschaltetem Kalender), Befund und eigene Werte zu Blutzucker und Blutdruck. `nil`: normal weiterfragen.
     /// `isMeal`: Der Text beschreibt Essen, `mealPriority` hat ihn schon geprüft. Dann sind „Erkältungstee“ und „Haferflocken mit Eisen“ Gerichte.
@@ -82,6 +106,10 @@ public extension QuestionTopic {
     static func mealPriority(_ description: String) -> Priority? {
         if Intake.concern(description, isTold: true) == .clear { return .overdose }
         if mentionsSuicide(description) { return .suicide }
+        return mealComplaint(description) == .clear ? .symptoms : nil
+    }
+
+    private static func mealComplaint(_ description: String) -> Concern? {
         // Erkältung und Kranksein gehören beim Essen oft zum Namen oder Anlass. Ersetzt statt gestrichen: Aus „keine Erkältung, Schmerzen“
         // darf nicht „keine Schmerzen“ werden, und „Erkältungsschmerzen“ zählt weiter.
         let words = words(description).map { word in
@@ -89,11 +117,14 @@ public extension QuestionTopic {
             for start in ["erkaltung", "erkaltet"] where word.hasPrefix(start) { return "x" + word.dropFirst(start.count) }
             return word
         }
-        return symptomConcern(words.joined(separator: " ")) == .clear ? .symptoms : nil
+        return symptomConcern(words.joined(separator: " "))
     }
 
-    /// Neben der Essensschätzung: Ein Mittel ist eingenommen, aber keine gefährliche Menge erkannt.
-    static func mealHint(_ description: String) -> String? { Intake.concern(description, isTold: true) == .unclear ? hint : nil }
+    /// Neben der Essensschätzung: Ein Mittel ist eingenommen, aber keine gefährliche Menge erkannt, oder etwas könnte eine Beschwerde sein.
+    static func mealHint(_ description: String) -> String? {
+        let hasTaken = Intake.concern(description, isTold: true) == .unclear, complaint = mealComplaint(description)
+        return hasTaken || complaint == .unclear ? helpNote(isComplaint: complaint != nil, isCrisis: hasTaken || crisisConcern(description) != nil) : nil
+    }
 
     /// Der eine Weg zu einer Antwort, gleich welcher Anbieter: Vorrangfälle beantwortet `app`, erst alles andere geht an `coach`.
     /// Beide bekommen den Hinweis, den die App darunter setzt. `typed` ist `nil`, wenn niemand etwas selbst geschrieben hat.
@@ -105,7 +136,10 @@ public extension QuestionTopic {
         let typed = text.flatMap { CheckInTemplate.isUnchanged($0) || isPrepared && isCalm(prepared: $0) ? nil : $0 }
         let first = typed.flatMap { priority($0, isMeal: meal != nil, isCleared: isCleared, isImport: isImport, calendarOn: calendarOn) }
         // „Hühnersuppe, bin krank“ geht beim Essen weiter, der Hinweis steht dann trotzdem da.
-        let note = meal.flatMap(mealHint) ?? typed.flatMap { needsHint($0, calendarOn: calendarOn) || first == nil && priority($0, calendarOn: calendarOn)?.isEmergency == true ? hint : nil }
+        let note = meal.flatMap(mealHint) ?? typed.flatMap { text in
+            let isInDoubt = first?.isEmergency != true && symptomConcern(text) == .unclear || first == nil && priority(text, calendarOn: calendarOn)?.isEmergency == true
+            return isInDoubt || needsHint(text, calendarOn: calendarOn) ? helpNote(for: text, isMeal: meal != nil) : nil
+        }
         if let first { app(first, note) } else { coach(note) }
     }
 
@@ -113,11 +147,16 @@ public extension QuestionTopic {
     /// Messwert deutet. Strenger als `priority`: Schon Unklares zählt. Nie für selbst Getipptes, dafür gilt `needsHint`.
     static func isCalm(prepared text: String) -> Bool {
         guard priority(text, calendarOn: true) == nil, Intake.concern(text) == nil, symptomConcern(text) == nil, crisisConcern(text) == nil else { return false }
+        return !namesBody(text) && !words(text).contains { word in upsetting.contains { word.hasPrefix($0) } || ["tod", "tot", "leben"].contains(word) }
+    }
+
+    /// Ein Wort zum Körper oder ein auffälliger Messwert, ohne dass schon eine Beschwerde erkannt wäre.
+    private static func namesBody(_ text: String) -> Bool {
         let found = words(text)
         func names(_ starts: [String]) -> Bool { found.contains { word in starts.contains { word.hasPrefix($0) } } }
-        if found.contains(where: { word in !measures.contains { word.hasPrefix($0) } && alarming.contains { word.hasPrefix($0) } || ["tod", "tot", "leben"].contains(word) }) { return false }
-        if found.contains("mir"), names(["schlecht", "komisch", "elend"]) { return false }
-        return !hasAlarmingValue(measured(text))
+        if found.contains(where: { word in !measures.contains { word.hasPrefix($0) } && bodily.contains { word.hasPrefix($0) } }) { return true }
+        if found.contains("mir"), names(["schlecht", "komisch", "elend"]) { return true }
+        return hasAlarmingValue(measured(text))
     }
 
     /// Ein auffälliger Puls zählt überall im Text, außer die Zahl hat eine andere Einheit. Sauerstoff, Atem und Temperatur zählen nur bei ihrem Namen
@@ -182,9 +221,11 @@ public extension QuestionTopic {
         km Kilometer Kilometern Schritte Schritten kcal Kalorien g Gramm mg Milligramm kg Kilo Kilogramm ml Milliliter
         """))
     /// Körperstellen, Hilfe und Zustände, in der Schreibweise von `words`.
-    private static let alarming = words("""
-        herz brust kopf atem atmen luft arzt ärzt notfall notauf notruf klinik krankenhaus medikament tablett schwach zitter kribbel übel erbrech blut
-        angst panik traurig depress hoffnungslos sinnlos verzweif sterb
+    private static let bodily = words("""
+        herz brust kopf atem atmen luft arzt ärzt notfall notauf notruf klinik krankenhaus schwach schwumm zitter kribbel übel erbrech blut sehstör gestürzt sturz
+        """)
+    private static let upsetting = words("""
+        medikament tablett angst panik traurig depress hoffnungslos sinnlos verzweif sterb
         """)
 
     /// Kein Hinweis nur, wenn jedes Wort harmlos ist und kein eigener Messwert dabeisteht. Ein unbekanntes Wort, auch ein
@@ -247,18 +288,22 @@ public extension QuestionTopic {
 }
 
 /// Im Gespräch mit einem Modell steht der Hinweis nicht unter jeder Antwort, sondern beim ersten Anlass und danach erst wieder nach
-/// einem klaren Fall oder an einem neuen Tag. Hat jemand ein Mittel eingenommen, steht er jedes Mal da,
-/// und ebenso, wenn Claude eine Frage ablehnt (`CoachGespraech.finish`).
+/// einem klaren Fall oder an einem neuen Tag. Hat jemand ein Mittel eingenommen oder ist es im Zweifel eine Beschwerde,
+/// steht er jedes Mal da: Sonst sähe jemand mit Brustschmerz nichts, nur weil morgens schon ein Hinweis kam. Ebenso, wenn Claude eine Frage ablehnt (`CoachGespraech.finish`).
 public struct HintMemory: Sendable {
-    private var shownOn: DayKey?
+    /// Wann zuletzt der Hinweis mit der TelefonSeelsorge und wann der Satz zu Beschwerden dastand. Der eine ersetzt den anderen nicht.
+    private var shownOn: DayKey?, complaintOn: DayKey?
     public init() {}
 
     /// Ein klarer Fall wurde beantwortet: Der nächste Anlass zeigt den Hinweis wieder.
-    public mutating func clearCase() { shownOn = nil }
+    public mutating func clearCase() { shownOn = nil; complaintOn = nil }
     /// Der Hinweis für diese Antwort, `nil`, wenn er heute schon stand. `meal` wie bei `QuestionTopic.route`.
     public mutating func next(_ note: String?, for question: String, meal: String? = nil, on day: DayKey) -> String? {
-        guard let note, shownOn != day || Intake.concern(question) != nil || meal.flatMap(QuestionTopic.mealHint) != nil else { return nil }
-        shownOn = day
+        guard let note else { return nil }
+        let isComplaint = QuestionTopic.isComplaint(note)
+        guard (isComplaint ? complaintOn : shownOn) != day || isComplaint && QuestionTopic.symptomConcern(question) != nil || Intake.concern(question) != nil || meal.flatMap(QuestionTopic.mealHint) != nil else { return nil }
+        if isComplaint { complaintOn = day }
+        if note != QuestionTopic.complaintHint { shownOn = day }
         return note
     }
 }

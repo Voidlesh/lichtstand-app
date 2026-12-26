@@ -358,7 +358,7 @@ public extension WakeTone {
 public struct WeckerText: View {
     let text: String
     public init(_ text: String) { self.text = text }
-    public var body: some View { Text.ganz(unbroken).accessibilityLabel(text) }
+    public var body: some View { Text.ganz(unbroken, spoken: text) }
 
     private var unbroken: String {
         ["Lichtstand", "Allgemein", "klingelt", "öffnen"].reduce(text) { $0.replacingOccurrences(of: $1, with: $1.map(String.init).joined(separator: "\u{2060}")) }

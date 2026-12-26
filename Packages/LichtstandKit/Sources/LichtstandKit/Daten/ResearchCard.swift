@@ -31,6 +31,11 @@ public struct ResearchCard: Codable, Sendable, Equatable {
     }
     /// Die Nummern, die dann groß dastehen.
     public var mainLines: [HelpLine] { emergency?.mainLines(for: question) ?? [] }
+    /// Der Hinweis über der Karte, vor der Suche und danach. `nil`: Weder klingt die Frage danach, noch verwies Claude auf Hilfe.
+    public var helpNote: String? {
+        let own = QuestionTopic.needsHelpFirst(question) ? QuestionTopic.helpNote(for: question) : nil
+        return needsHelp ? QuestionTopic.helpNote(afterRefusal: own) : own
+    }
     /// Darunter steht nichts, was ablenkt.
     public var isUrgent: Bool { needsHelp || emergency != nil }
 
