@@ -71,6 +71,6 @@ private struct SchreibzeileSichtbar: ViewModifier {
 }
 
 extension View {
-    /// Für jedes mehrzeilige Feld auf einer rollenden Seite: Die Zeile, in der jemand schreibt, bleibt beim Tippen über Tastatur und Leiste.
+    /// Für lange Texte auf einer rollenden Seite, etwa im Gedächtnis oder als Aufgabe eines Check-ins. Die kurzen Notizen im Training haben es nicht. Die Zeile, in der jemand schreibt, bleibt beim Tippen über Tastatur und Leiste.
     func schreibzeileSichtbar(_ text: String) -> some View { modifier(SchreibzeileSichtbar(text: text)) }
 }

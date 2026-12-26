@@ -50,7 +50,9 @@ public enum ChatScroll: Equatable, Sendable {
     public struct Round: Equatable, Sendable {
         public static let limit = 10
         public private(set) var count = 0
-        private var turn = "", isSettled = false
+        private var turn = "", isSettled = false, isLeft = false
+        /// Die Tastatur nahm Platz weg, deshalb zählt jetzt der Notrufhinweis der letzten Antwort.
+        public private(set) var isAgain = false
         public init() {}
 
         public func isOpen(_ turn: String) -> Bool { turn != self.turn || (!isSettled && count < Self.limit) }
@@ -66,5 +68,16 @@ public enum ChatScroll: Equatable, Sendable {
             if turn != self.turn { self = Round(); self.turn = turn }
             isSettled = true
         }
+        /// Der Nutzer hat selbst eine Stelle gewählt. Sie bleibt bis zur nächsten Runde.
+        public mutating func leave(_ turn: String) { settle(turn); isLeft = true }
+        /// Die Tastatur ist aufgegangen oder höher geworden: noch einmal rollen, außer der Nutzer hat selbst gerollt.
+        public mutating func reopen(_ turn: String) {
+            if turn != self.turn { self = Round(); self.turn = turn }
+            guard !isLeft else { return }
+            if isSettled { isSettled = false; count = 0 }
+            isAgain = true
+        }
+        /// Die Tastatur geht zu. Ein Rollen, das nur ihr galt, fällt weg, damit dabei nichts springt.
+        public mutating func close(_ turn: String) { if turn == self.turn, isAgain { isSettled = true } }
     }
 }

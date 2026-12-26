@@ -568,12 +568,7 @@ final class KIServerTests: XCTestCase {
             // Hinter dem Eingabefeld darf vom Verlauf nichts durchscheinen.
             if fall == "text" {
                 field(user).tap(); user.settle(); user.photograph("notruf-gespraech-tastatur", in: self); seeFixedCall(user, "Gespräch, Tastatur")
-                // Der Übergang beginnt 24 Punkt über der Leiste, darüber sind Satz und beide Knöpfe ganz zu sehen.
-                let top = user.app.navigationBars.firstMatch.frame.maxY, bottom = user.app.descendants(matching: .any)["eingabe"].firstMatch.frame.minY - 24
-                for help in ["Notruf 112 anrufen", "TelefonSeelsorge anrufen, 0800 111 0 111"] {
-                    let button = user.element(help).frame
-                    XCTAssertTrue(button.height > 0 && button.minY >= top && button.maxY <= bottom, "Gespräch, Tastatur: „\(help)“ ist nicht ganz zu sehen, \(button) zwischen \(top) und \(bottom)")
-                }
+                seeHelp(user, "Gespräch, Tastatur")
             }
         }
         // Mit Tastatur und in großer Schrift bleiben Feld und Zeile frei.
@@ -587,6 +582,42 @@ final class KIServerTests: XCTestCase {
             seeFixedCall(user, name + "Tastatur")
             XCTAssertTrue(field(user).isHittable, name + "Tastatur: Das Feld ist verdeckt")
         }
+    }
+
+    /// Die Tastatur geht lange nach der Antwort auf: Der Notrufhinweis ist trotzdem ganz zu sehen. Wer vorher selbst gerollt hat, bleibt an seiner Stelle.
+    func testHinweisMitTastatur() {
+        for (name, options) in [("", [String]()), ("gross-", Self.large), ("riesig-", Self.largest)] {
+            let user = open("assistent", "text", more: options)
+            ask("Mein Kind hat Seidelbast genascht", user); user.expect("geh früher ins Bett", timeout: 20); user.settle()
+            // Eine Sekunde nach dem letzten Rollen ist das Gespräch zur Ruhe gekommen, erst dann zeigt sich der Fehler.
+            Thread.sleep(forTimeInterval: 2)
+            field(user).tap(); user.settle(); seeHelp(user, name + "Tastatur"); user.photograph(name + "hinweis-tastatur", in: self)
+        }
+        let user = open("assistent", "text", more: Self.largest), note = user.element("Geht es dir nicht gut", in: .staticText)
+        ask("Mein Kind hat Seidelbast genascht", user); user.expect("geh früher ins Bett", timeout: 20); user.settle(); Thread.sleep(forTimeInterval: 2)
+        let before = note.frame.minY
+        user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.45)).press(forDuration: 0.05, thenDragTo: user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.3)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        user.settle(); let own = note.frame.minY
+        XCTAssertGreaterThan(before - own, 20, "Das Gespräch ließ sich nicht rollen")
+        field(user).tap(); XCTAssertTrue(user.app.keyboards.firstMatch.waitForExistence(timeout: 8), "Die Tastatur geht nicht auf"); user.settle(); Thread.sleep(forTimeInterval: 2)
+        user.photograph("riesig-hinweis-selbst-gerollt", in: self)
+        XCTAssertEqual(note.frame.minY, own, accuracy: 2, "Nach eigenem Rollen springt das Gespräch beim Öffnen der Tastatur")
+    }
+
+    /// Satz und beide Knöpfe liegen ganz zwischen Kopfleiste und Übergang, der 24 Punkt über der Eingabeleiste beginnt. Haben sie dort keinen Platz, steht der Anfang des Satzes oben.
+    private func seeHelp(_ user: Bediener, _ place: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(user.app.keyboards.firstMatch.waitForExistence(timeout: 8), "\(place): Die Tastatur geht nicht auf", file: file, line: line)
+        let parts = [user.element("Geht es dir nicht gut", in: .staticText), user.element("Notruf 112 anrufen"), user.element("TelefonSeelsorge anrufen, 0800 111 0 111")]
+        func measure() -> (isRight: Bool, text: String) {
+            let top = user.app.navigationBars.firstMatch.frame.maxY, bottom = user.app.descendants(matching: .any)["eingabe"].firstMatch.frame.minY - 24
+            let frames = parts.map { $0.exists ? $0.frame : .zero }, first = frames[0].minY, end = frames.map(\.maxY).max() ?? 0, fits = end - first <= bottom - top
+            let isRight = frames.allSatisfy { $0.height > 0 } && first >= top - 1 && (fits ? end <= bottom + 1 : first <= top + 20)
+            return (isRight, "\(frames) zwischen \(top) und \(bottom), \(fits ? "passt ganz" : "passt nicht ganz")")
+        }
+        let end = Date().addingTimeInterval(8)
+        while !measure().isRight, Date() < end { Thread.sleep(forTimeInterval: 0.3) }
+        let last = measure()
+        XCTAssertTrue(last.isRight, "\(place): Der Notrufhinweis ist nicht zu sehen, \(last.text)", file: file, line: line)
     }
 
     /// Mit Tastatur steht auf der Startseite nur Text, der ganz zu lesen ist: nichts unter der Kopfleiste, nichts im Übergang über dem Eingabefeld.

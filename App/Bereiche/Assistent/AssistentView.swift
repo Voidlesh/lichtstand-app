@@ -38,6 +38,8 @@ struct AssistentView: View {
     private static let failureID = UUID(), waysID = UUID()
     /// Zählt mit, wie oft in dieser Runde gerollt wurde und ob sie zur Ruhe gekommen ist.
     @State private var scrolling = ChatScroll.Round()
+    /// Wo das Gespräch stand, als ein Finger es anfasste.
+    @State private var dragStart: CGFloat?
 
     init() {}
 
@@ -389,15 +391,23 @@ struct AssistentView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             // Höhe ohne Kopfleiste, Eingabe und Tastatur.
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, visibleHeight) { visibleHeight = new } }
-            .onScrollPhaseChange { _, phase in if phase == .interacting { scrolling.settle(turn); showsField = false } }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, visibleHeight) { resize(to: new) } }
+            .onScrollPhaseChange { _, phase, context in
+                let place = context.geometry.contentOffset.y
+                if phase == .interacting { scrolling.settle(turn); showsField = false; if dragStart == nil { dragStart = place } }
+                guard phase == .idle, let start = dragStart else { return }
+                dragStart = nil
+                // Federt es nur zurück, hat niemand eine andere Stelle gewählt.
+                if abs(place - start) > 1 { scrolling.leave(turn) }
+            }
+            .onChange(of: isTyping) { if !isTyping { scrolling.close(turn) } }
             .onChange(of: talk.editedResearch) { showsField = talk.editedResearch != nil }
             // Wer weiterschreibt, will die Zeile sehen, auch wenn er vorher gerollt hat.
             .onChange(of: editedQuestion) { showsField = talk.editedResearch != nil }
             // Beim Ändern der Frage für die Suche bleibt deren Feld über der Tastatur. Mit jedem Buchstaben neu: Die Frage bekommt eine Zeile mehr, oder darüber erscheint eine Warnung.
             .task(id: [talk.editedResearch?.uuidString ?? "", "\(Int(visibleHeight))", "\(keyboardMoves)", editedQuestion ?? ""]) {
                 guard let id = talk.editedResearch else { return }
-                scrolling.settle(turn)
+                scrolling.leave(turn)
                 try? await Task.sleep(for: calm)
                 // Wer selbst rollt, etwa um die Tastatur zu schließen, wird nicht mehr bewegt.
                 guard !Task.isCancelled, showsField else { return }
@@ -420,6 +430,12 @@ struct AssistentView: View {
                 if !Task.isCancelled { scrolling.settle(turn) }
             }
         }
+    }
+
+    /// Nimmt die Tastatur Platz weg, muss der Notrufhinweis der letzten Antwort trotzdem ganz zu sehen sein, auch lange nach dem letzten Rollen.
+    private func resize(to height: CGFloat) {
+        if height < visibleHeight, isTyping, dragStart == nil, talk.editedResearch == nil, talk.failureNote != nil || talk.messages.last?.calls.isEmpty == false { scrolling.reopen(turn) }
+        visibleHeight = height
     }
 
     /// Die Frage für die Suche, die gerade jemand ändert.
@@ -468,6 +484,8 @@ struct AssistentView: View {
         let last = talk.messages.last, failed = talk.failureNote != nil
         // Ohne Netz ist die Frage wieder im Feld, darüber steht höchstens eine ältere Antwort.
         if failed { return Rollziel(id: Self.failureID) }
+        // Mit Tastatur reicht der Platz selten für mehr als den Hinweis, dann geht er allem vor.
+        if scrolling.isAgain, let last, !last.calls.isEmpty { return helpTarget }
         // Auch unter einem Notrufhinweis: Die 112 steht unten immer da, der Weg aus dem Fehler nur auf der Karte. Nur bei einer Ablehnung geht der Hinweis vor.
         if let failure = talk.failure {
             if let last, !last.calls.isEmpty,
@@ -476,9 +494,15 @@ struct AssistentView: View {
             }
             return Rollziel(id: Self.failureID, anchor: failureHeight > visibleHeight ? .top : nil)
         }
+        if !isSecondAnswer, let question = lastQuestion, let held { return target(held, below: question) }
+        return helpTarget
+    }
+
+    /// Frage und Hinweis zusammen, sonst der Hinweis. Passt auch er nicht ganz, steht der Anfang seines Satzes oben.
+    private var helpTarget: Rollziel? {
+        let last = talk.messages.last
         if isSecondAnswer, let last { return Rollziel(id: last.id) }
         guard let question = lastQuestion else { return nil }
-        if let held { return target(held, below: question) }
         let reply = last.flatMap { $0.role == .coach && !$0.calls.isEmpty ? $0 : nil }
         let help = reply.flatMap { heights[$0.id] }
         switch ChatScroll.target(visible: Double(visibleHeight), question: Double(heights[question.id] ?? 0), help: help.map(Double.init), gaps: Double(Theme.Space.xl + Theme.Space.l)) {
