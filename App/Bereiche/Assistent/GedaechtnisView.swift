@@ -121,7 +121,7 @@ private struct ZeileBearbeiten: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(leise: "Zum Beispiel: Ich trainiere am liebsten morgens.", text: $text, axis: .vertical).lineLimit(3...8).focused($isTyping).accessibilityLabel("Zeile")
+                    TextField(leise: "Zum Beispiel: Ich trainiere am liebsten morgens.", text: $text, axis: .vertical).lineLimit(3...8).focused($isTyping).accessibilityLabel("Zeile").schreibzeileSichtbar(text)
                         .onChange(of: text) { problem = nil }
                         .tippZeile($isTyping)
                 } footer: {
@@ -184,7 +184,7 @@ struct GedaechtnisImport: View {
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             } else {
                 Section {
-                    TextField(leise: "Text hier einfügen", text: $text, axis: .vertical).lineLimit(6...12).focused($isTyping).accessibilityLabel("Text aus einer anderen KI").tippZeile($isTyping)
+                    TextField(leise: "Text hier einfügen", text: $text, axis: .vertical).lineLimit(6...12).focused($isTyping).accessibilityLabel("Text aus einer anderen KI").schreibzeileSichtbar(text).tippZeile($isTyping)
                 } header: { Text.ganz("Was weiß die andere KI über dich?") } footer: { Text.ganz(note(found)) }
                 .listRowBackground(Theme.card)
                 if !found.kept.isEmpty { sent(found) }

@@ -86,7 +86,7 @@ struct CheckInBearbeiten: View {
 
     private var task: some View {
         Section {
-            TextField(leise: "Zum Beispiel: Sag mir, wie erholt ich bin.", text: $draft.task, axis: .vertical).lineLimit(3...8).focused($isTyping).accessibilityLabel("Aufgabe").tippZeile($isTyping)
+            TextField(leise: "Zum Beispiel: Sag mir, wie erholt ich bin.", text: $draft.task, axis: .vertical).lineLimit(3...8).focused($isTyping).accessibilityLabel("Aufgabe").schreibzeileSichtbar(draft.task).tippZeile($isTyping)
         } header: { Text.ganz("Aufgabe für den Assistenten") } footer: {
             Text.ganz("Dieser Text geht Wort für Wort an Claude, jedes Mal, wenn du den Check-in öffnest. Lies ihn vor dem Sichern durch. \(draft.task.contains(where: \.isNewline) ? "Zeilenumbrüche werden dabei zu Leerzeichen. " : "")\(draft.task.unicodeScalars.count) von \(CheckIn.longestTask) Zeichen.")
         }

@@ -51,6 +51,12 @@ final class RechercheTests: XCTestCase {
         XCTAssertTrue(value.hasSuffix(text.trimmingCharacters(in: .whitespaces)), "Getipptes steht nicht am Ende: „\(value)“")
     }
 
+    /// Geschrieben wird am Ende: Das Feld endet über dem Übergang, der 24 Punkt über der Leiste beginnt.
+    private func seeLastLine(_ user: Bediener, _ place: String, file: StaticString = #filePath, line: UInt = #line) {
+        let bar = user.app.descendants(matching: .any).matching(identifier: "eingabe").firstMatch.frame, shown = field(user).frame
+        XCTAssertTrue(shown.height > 0 && shown.maxY <= bar.minY - 24, "\(place): Die Zeile mit der Schreibmarke ist verdeckt, Feld \(shown), Leiste \(bar)", file: file, line: line)
+    }
+
     /// Vor dem Tipp geht nichts hinaus, danach genau der Text im Feld. Die nächste Frage weiß von der geänderten Frage und vom Ergebnis nichts.
     func testSuchen() {
         let user = proposal("recherche")
@@ -153,7 +159,7 @@ final class RechercheTests: XCTestCase {
         XCTAssertTrue(button("Suchen", user).isEnabled, "Der Hinweis soll nicht sperren")
         append("150/95", user); user.expect("Werte zu Blutzucker und Blutdruck gehen an keine KI")
         XCTAssertFalse(button("Suchen", user).isEnabled, "Ein eigener Blutdruckwert ließe sich suchen")
-        user.photograph("recherche-gesperrt", in: self)
+        user.settle(); user.photograph("recherche-gesperrt", in: self); seeLastLine(user, "Gesperrt")
     }
 
     /// Jeder Fehler steht mit Grund auf der Karte, die Frage bleibt im Feld, und ein zweiter Versuch geht.
@@ -233,7 +239,11 @@ final class RechercheTests: XCTestCase {
             let other = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch
             XCTAssertFalse(other.exists, "\(name): Das Feld des Gesprächs nimmt der Karte den Platz")
             XCTAssertTrue(user.app.descendants(matching: .any).matching(identifier: "notruf-fest").firstMatch.isHittable, "\(name): Die 112 fehlt beim Tippen")
-            if name == "normal" { XCTAssertLessThanOrEqual(field(user).frame.maxY, bar.frame.minY - 20, "Die letzte Zeile der Frage ist verdeckt") }
+            seeLastLine(user, name)
+            // Eine Warnung darüber schiebt das Feld nach unten, die Zeile bleibt.
+            append(" Blutdruck 150/95", user); user.expect("gehen an keine KI"); user.settle(); user.photograph("tastatur-warnung-\(name)", in: self); seeLastLine(user, "\(name) mit Warnung")
+            field(user).typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: " Blutdruck 150/95".count)); user.settle()
+            XCTAssertTrue(user.element("gehen an keine KI").waitForNonExistence(timeout: 8), "\(name): Die Warnung bleibt stehen")
             // Gerollt wird über der Tastatur: Auf dem kleinen iPhone läge ein Wischen in der Bildmitte auf ihren Tasten.
             let start = user.app.buttons["Suchen"].firstMatch
             for _ in 0..<12 where !start.isHittable || start.frame.midY > bar.frame.minY - 20 {

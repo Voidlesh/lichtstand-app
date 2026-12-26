@@ -27,7 +27,7 @@ struct PersoenlichkeitView: View {
                     Text.ganz(isHeld ? "Dein Wunsch geht nicht mit, weil darin ein geschützter Wert wie Labor, Zyklus oder Wecker vorkommt." : "Zum Beispiel: „Erklär Fachwörter und fass dich kurz.“")
                         .font(.footnote).foregroundStyle(isHeld ? Theme.text : Theme.textSoft)
                     TextField(leise: "Dein Wunsch", text: $wish, axis: .vertical).lineLimit(3...8).focused($isTyping).foregroundStyle(Theme.text)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading).glassCard().tippKasten($isTyping).accessibilityLabel("So sollst du mit mir reden")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading).glassCard().tippKasten($isTyping).accessibilityLabel("So sollst du mit mir reden").schreibzeileSichtbar(wish)
                         .onChange(of: wish) { if wish.count > Persona.longestWish { wish = String(wish.prefix(Persona.longestWish)) } }
                     Text.ganz("\(wish.count) von \(Persona.longestWish) Zeichen").font(.footnote).foregroundStyle(Theme.textSoft)
                 }

@@ -43,6 +43,8 @@ struct AssistentView: View {
 
     private var provider: AppSettings.CoachProvider { model.coach }
     private var talk: CoachGespraech { talks.current }
+    /// Sonst steht die Startseite da.
+    private var showsConversation: Bool { !talk.messages.isEmpty || talk.failure != nil || talk.failureNote != nil }
 
     var body: some View {
         #if DEBUG
@@ -50,8 +52,8 @@ struct AssistentView: View {
         #endif
         NavigationStack {
             content.unterLeisteAusblenden()
-                // Beim Tippen auf der Karte endet die Seite schon über dem Übergang, sonst läge die Zeile mit der Schreibmarke darin.
-                .untenFest(distance: isEditingResearch ? Theme.Space.xl : 0) { input }
+                // Ein Gespräch endet schon über dem Übergang. Damit kennt ihn jedes Rollziel: Kein Notrufknopf und keine Zeile mit der Schreibmarke bleibt darin stehen.
+                .untenFest(distance: showsConversation ? Theme.Space.xl : 0) { input }
                 #if DEBUG
                 .overlay(alignment: .topLeading) { RollZaehlerAnzeige() }
                 #endif
@@ -215,7 +217,7 @@ struct AssistentView: View {
     /// Steht im Gespräch die ganze Zeit über dem Eingabefeld, damit niemand ein vertrauliches für ein normales hält. Auch neben der
     /// Fehlerkarte, wenn die erste Frage zurückkam.
     @ViewBuilder private var confidentialLine: some View {
-        if let lifetime = talk.lifetime, !talk.messages.isEmpty || talk.failure != nil || talk.failureNote != nil {
+        if let lifetime = talk.lifetime, showsConversation {
             Label { Text.ganz(hidesExtras ? "Vertraulich" : "Vertraulich, noch \(lifetime.title) ohne Nutzung") } icon: { Image(systemName: "eye.slash.fill") }.labelStyle(ZeichenUeberText())
                 .font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
         }
@@ -242,7 +244,7 @@ struct AssistentView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if !talk.messages.isEmpty || talk.failure != nil || talk.failureNote != nil { conversation }
+        if showsConversation { conversation }
         else if provider == .onDevice, let reason = GeraeteCoach.unavailableReason {
             blocked(reason)
         } else { start }
@@ -390,14 +392,16 @@ struct AssistentView: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, visibleHeight) { visibleHeight = new } }
             .onScrollPhaseChange { _, phase in if phase == .interacting { scrolling.settle(turn); showsField = false } }
             .onChange(of: talk.editedResearch) { showsField = talk.editedResearch != nil }
-            // Beim Ändern der Frage für die Suche bleibt deren Feld über der Tastatur.
-            .task(id: "\(talk.editedResearch?.uuidString ?? "") \(Int(visibleHeight)) \(keyboardMoves)") {
+            // Wer weiterschreibt, will die Zeile sehen, auch wenn er vorher gerollt hat.
+            .onChange(of: editedQuestion) { showsField = talk.editedResearch != nil }
+            // Beim Ändern der Frage für die Suche bleibt deren Feld über der Tastatur. Mit jedem Buchstaben neu: Die Frage bekommt eine Zeile mehr, oder darüber erscheint eine Warnung.
+            .task(id: [talk.editedResearch?.uuidString ?? "", "\(Int(visibleHeight))", "\(keyboardMoves)", editedQuestion ?? ""]) {
                 guard let id = talk.editedResearch else { return }
                 scrolling.settle(turn)
                 try? await Task.sleep(for: calm)
                 // Wer selbst rollt, etwa um die Tastatur zu schließen, wird nicht mehr bewegt.
                 guard !Task.isCancelled, showsField else { return }
-                withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(RechercheFeld(id: id)) }
+                withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(RechercheFeld(id: id), anchor: fieldAnchor) }
             }
             // Solange sich Höhe oder Messwerte ändern oder die Tastatur noch fährt, wird neu entschieden.
             .task(id: layout) {
@@ -416,6 +420,16 @@ struct AssistentView: View {
                 if !Task.isCancelled { scrolling.settle(turn) }
             }
         }
+    }
+
+    /// Die Frage für die Suche, die gerade jemand ändert.
+    private var editedQuestion: String? { talk.editedResearch.flatMap { id in talk.messages.first { $0.id == id }?.research?.question } }
+
+    /// `nil`: Das ganze Feld passt, dann rollt es nur so weit wie nötig. Sonst zählt die Zeile mit der Schreibmarke, in größter Schrift passt nicht mehr.
+    private var fieldAnchor: UnitPoint? {
+        guard let line = Schreibmarke.line else { return .bottom }
+        let edge = Double(RechercheKarte.fieldPadding)
+        return ChatScroll.anchor(visible: Double(visibleHeight), field: Double(line.field) + 2 * edge, lineEnd: Double(line.end) + edge, edge: edge).map { UnitPoint(x: 0.5, y: $0) }
     }
 
     private var lastQuestion: CoachGespraech.Message? { talk.messages.last { $0.role == .user } }
@@ -542,7 +556,7 @@ struct AssistentView: View {
                 }
                 VStack(spacing: 0) {
                     // Auf der Startseite stehen sie als Karten. Beim Tippen bleibt der Platz für den Verlauf. Ob einer offen ist, prüft die Zeile jede Minute selbst.
-                    if !isTyping, !talk.messages.isEmpty || talk.failure != nil || talk.failureNote != nil { OffeneCheckIns(isNarrow: true) { talks.open($0, model) } }
+                    if !isTyping, showsConversation { OffeneCheckIns(isNarrow: true) { talks.open($0, model) } }
                     AssistentEingabe(draft: Bindable(talk).entry.text, isTyping: $isTyping, isAnswering: talk.isAnswering, hasPhoto: attached != nil, isDescribing: talk.entry.isDescribing,
                                      plus: provider == .claude ? { isTyping = false; picking = Fotoziel(id: talk.id) } : nil, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
                 }

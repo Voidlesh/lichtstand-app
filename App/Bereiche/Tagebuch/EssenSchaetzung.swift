@@ -233,7 +233,7 @@ struct EssenSchaetzungView: View {
                 TextField(leise: "Zum Beispiel: Brötchen mit Käse", text: $text, axis: .vertical)
                     .lineLimit(typeSize.isAccessibilitySize ? 4...8 : 3...8)      // sonst endet das Beispiel auf kleinen iPhones mit „…“
                     .onChange(of: text) { if text.count > ServerCall.longestDescription { text = String(text.prefix(ServerCall.longestDescription)) } }
-                    .accessibilityLabel("Beschreibung")
+                    .accessibilityLabel("Beschreibung").schreibzeileSichtbar(text)
                     .tippZeile()
             } header: {
                 Text.ganz("Was hast du gegessen?")

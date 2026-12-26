@@ -11,6 +11,8 @@ struct RechercheFeld: Hashable { let id: UUID }
 struct RechercheKarte: View {
     @Environment(AppModel.self) private var model
     let talk: CoachGespraech, id: UUID, card: ResearchCard
+    /// Rand zwischen Kasten und Text der Frage, `AssistentView` rechnet damit.
+    static let fieldPadding = Theme.Space.m
     @State private var showsSetup = false
     /// Getipptes, das noch nicht gesichert ist.
     @State private var isUnsaved = false
@@ -124,7 +126,7 @@ struct RechercheKarte: View {
         TextField(leise: "Frage für die Suche", text: question, axis: .vertical).lineLimit(1...40).font(.body).foregroundStyle(Theme.text).submitLabel(.done).focused($isTyping)
             .onChange(of: card.question) { old, new in tidy(old, new) }
             .accessibilityIdentifier("recherche-frage")
-            .padding(Theme.Space.m).frame(minHeight: 50).background(Theme.track, in: .rect(cornerRadius: Theme.Radius.row, style: .continuous))
+            .padding(Self.fieldPadding).frame(minHeight: 50).background(Theme.track, in: .rect(cornerRadius: Theme.Radius.row, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous).strokeBorder(isTyping ? Theme.textSoft : Theme.line, lineWidth: 1) }
             .tippKasten($isTyping)
             .id(RechercheFeld(id: id))

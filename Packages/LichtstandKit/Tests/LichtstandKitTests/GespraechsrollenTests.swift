@@ -25,6 +25,17 @@ struct GespraechsrollenTests {
         #expect(piece(80, 436) == .start && piece(900, 700) == .start)
     }
 
+    /// In größter Schrift ist das Feld höher als der Platz über der Tastatur: Die Zeile, in der jemand schreibt, liegt ganz darin, egal wo im Text.
+    @Test func zeileMitSchreibmarke() {
+        #expect(ChatScroll.anchor(visible: 300, field: 300, lineEnd: 288, edge: 12) == nil)
+        #expect(ChatScroll.anchor(visible: 300, field: 400, lineEnd: 388, edge: 12) == 1 && ChatScroll.anchor(visible: 300, field: 400, lineEnd: 74, edge: 12) == 0)
+        for end in stride(from: 74.0, through: 388, by: 62.8) {
+            guard let anchor = ChatScroll.anchor(visible: 300, field: 400, lineEnd: end, edge: 12) else { Issue.record("Kein Ziel für \(end)"); continue }
+            let top = anchor * 100
+            #expect(end - 62 >= top - 0.001 && end + 12 <= top + 300.001, "Zeile bis \(end), sichtbar ab \(top)")
+        }
+    }
+
     /// Lehnt Claude ab, weicht der Notrufhinweis nie der Fehlerkarte. Bei anderen Fehlern bleibt die Karte vorn.
     @Test func hinweisBeiAblehnung() {
         func first(_ help: Double, _ card: Double, isRefused: Bool = true) -> Bool { ChatScroll.putsHelpFirst(isRefused: isRefused, visible: 435, help: help, card: card, gap: 24) }

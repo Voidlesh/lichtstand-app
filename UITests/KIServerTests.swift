@@ -566,7 +566,15 @@ final class KIServerTests: XCTestCase {
                 user.photograph("notruf-gespraech-ablehnung-zweite", in: self)
             }
             // Hinter dem Eingabefeld darf vom Verlauf nichts durchscheinen.
-            if fall == "text" { field(user).tap(); user.settle(); user.photograph("notruf-gespraech-tastatur", in: self); seeFixedCall(user, "Gespräch, Tastatur") }
+            if fall == "text" {
+                field(user).tap(); user.settle(); user.photograph("notruf-gespraech-tastatur", in: self); seeFixedCall(user, "Gespräch, Tastatur")
+                // Der Übergang beginnt 24 Punkt über der Leiste, darüber sind Satz und beide Knöpfe ganz zu sehen.
+                let top = user.app.navigationBars.firstMatch.frame.maxY, bottom = user.app.descendants(matching: .any)["eingabe"].firstMatch.frame.minY - 24
+                for help in ["Notruf 112 anrufen", "TelefonSeelsorge anrufen, 0800 111 0 111"] {
+                    let button = user.element(help).frame
+                    XCTAssertTrue(button.height > 0 && button.minY >= top && button.maxY <= bottom, "Gespräch, Tastatur: „\(help)“ ist nicht ganz zu sehen, \(button) zwischen \(top) und \(bottom)")
+                }
+            }
         }
         // Mit Tastatur und in großer Schrift bleiben Feld und Zeile frei.
         for (name, options) in [("", [String]()), ("gross-", Self.large), ("riesig-", Self.largest)] {

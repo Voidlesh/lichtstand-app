@@ -27,6 +27,13 @@ public enum ChatScroll: Equatable, Sendable {
         return above + height > visible ? .whole : .everything
     }
 
+    /// Welcher Punkt des Feldes (0 oben, 1 unten) auf denselben Punkt des sichtbaren Bereichs gehört, damit die Zeile mit der Schreibmarke ganz zu sehen ist.
+    /// `nil`: Das ganze Feld passt. `lineEnd`: untere Kante der Zeile im Feld, `edge`: Abstand darunter.
+    public static func anchor(visible: Double, field: Double, lineEnd: Double, edge: Double) -> Double? {
+        guard visible > 0, field > visible else { return nil }
+        return min(max(lineEnd + edge - visible, 0) / (field - visible), 1)
+    }
+
     /// Lehnt Claude eine Frage ab, kann es um etwas Ernstes gehen: Passen Hinweis und Fehlerkarte nicht zusammen ins Bild, geht der Hinweis vor.
     /// Bei jedem anderen Fehler zählt die Karte, dort steht der einzige Weg weiter.
     public static func putsHelpFirst(isRefused: Bool, visible: Double, help: Double, card: Double, gap: Double) -> Bool {
