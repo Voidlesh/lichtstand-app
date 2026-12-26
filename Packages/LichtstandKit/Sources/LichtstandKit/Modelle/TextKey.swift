@@ -15,12 +15,11 @@ public struct TextKey: Hashable, Sendable {
         if scalars.isEmpty { return nil }
     }
     /// Für einen Satz: Gleicht der Text bis auf Zeichen einem Wort der App, zählen auch die. Sonst träfe „Laufen!“ jedes „Laufen“.
-    public init?(inSentence text: String) {
-        guard let key = TextKey(text) else { return nil }
-        if AppWords.contains(text) { return nil }
-        guard AppWords.keys.contains(key) else { self = key; return }
-        form = .visible; scalars = Self.plain(text).filter(Self.isVisible)
+    public static func inSentence(_ text: String) -> TextKey? {
+        guard let key = TextKey(text), !AppWords.contains(text) else { return nil }
+        return AppWords.keys.contains(key) ? TextKey(scalars: plain(text).filter(isVisible), form: .visible) : key
     }
+    private init(scalars: [Unicode.Scalar], form: Form) { self.scalars = scalars; self.form = form }
 
     fileprivate static func plain(_ text: String) -> [Unicode.Scalar] {
         text.decomposedStringWithCompatibilityMapping.unicodeScalars.flatMap { Array($0.properties.lowercaseMapping.unicodeScalars) }

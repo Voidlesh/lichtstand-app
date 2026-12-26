@@ -17,7 +17,7 @@ public struct ForeignTexts: Sendable, Equatable {
     /// `outside`: Trainings anderer Apps mit eigenem Titel.
     public init(_ raw: Set<String>, outside: [Workout] = []) {
         let forms = raw.flatMap(Self.forms)
-        keys = Set(forms.compactMap(TextKey.init)); inSentences = Set(forms.compactMap(TextKey.init(inSentence:)))
+        keys = Set(forms.compactMap(TextKey.init)); inSentences = Set(forms.compactMap(TextKey.inSentence))
         self.outside = Dictionary(outside.compactMap { workout in workout.title.flatMap(TextKey.init).map { ($0, workout.kind.name) } }) { first, _ in first }
     }
 
