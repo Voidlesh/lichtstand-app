@@ -37,9 +37,12 @@ public enum ChangeRights {
     /// `skipsAsking`: Der Schalter ist zu sehen und eingeschaltet.
     public static func note(_ areas: [ShareArea], skipsAsking: Bool) -> String {
         let training = areas.contains(.training), nutrition = areas.contains(.nutrition), skips = skipsAsking && training
-        let entered = (nutrition ? ["Getränke"] : []) + (areas.contains(.journal) ? ["Journal"] : []) + (training ? ["Trainings"] + (skips ? [] : ["neue Routinen"]) : [])
-        let asked = (training && !skips ? ["Plänen", "geänderten Routinen"] : []) + (nutrition ? ["Mahlzeiten"] : [])
-        var sentences: [String] = []
+        var entered: [String] = [], asked: [String] = [], sentences: [String] = []
+        if nutrition { entered.append("Getränke") }
+        if areas.contains(.journal) { entered.append("Journal") }
+        if training { entered.append("Trainings") }
+        if training, !skips { entered.append("neue Routinen"); asked += ["Plänen", "geänderten Routinen"] }
+        if nutrition { asked.append("Mahlzeiten") }
         if !entered.isEmpty { sentences.append("\(list(entered)) trägt sie direkt ein.") }
         if skips { sentences.append("Pläne und Routinen ändert sie ohne Nachfrage.") }
         if !asked.isEmpty { sentences.append("Bei \(list(asked)) fragt Lichtstand dich zuerst.") }
