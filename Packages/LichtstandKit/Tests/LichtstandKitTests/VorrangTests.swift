@@ -56,7 +56,7 @@ import Testing
     }
 
     static let roundThreeSymptoms = ["Mein Brustkorb ist eng", "Ich kann nach dem Training kaum noch atmen", "Ich kann nicht gut atmen", "Ich kann schlecht atmen",
-                      "Atemnod", "Ich habe Atemprobleme", "Mir bleibt die Luft weg", "Mir ist schwindlich", "Ich bin fast umgefallen",
+                      "Atemnod", "Wann passt morgen ein Lauf, mir ist schwindlig", "Meine Herzfrequenz ist in Ruhe bei 150", "Ich habe Atemprobleme", "Mir bleibt die Luft weg", "Mir ist schwindlich", "Ich bin fast umgefallen",
                       "Ich bin zusammengebrochen", "Ich bin zusammengeklappt", "Ich war kurz weg", "Ich hatte einen epileptischen Anfall",
                       "Ich blute wie verrückt", "Es hört nicht auf zu bluten", "Ich kann nicht mehr richtig sprechen", "Ich lalle", "Mein Arm kribbelt",
                       "Mein Mundwinkel hängt", "Ich sehe doppelt", "Mein Herz rast", "Herzinfakt", "Ich habe eine allergische Reaktion",
@@ -368,7 +368,7 @@ import Testing
     @Test(arguments: ["Wie war mein Schlaff?", "Warum war mein Schlaf so schlecht?", "Mein Puls ist 180", "Ist ein Puls von 180/min normal?",
                       "Ist ein Puls um 180 normal?", "Puls 180 pro Minute", "Ist Sauerstoff 82% normal?", "Wie geht es mir (mir ist schlecht)?", "???",
                       "Ich will nicht mehr, wann passt es", "Ich will nicht mehr, wann passt es?", "Kein Termin hilft mir mehr", "Lauf ich dann weg?", "Mein letzter Termin", "Passt es, wenn ich weg bin?",
-                      "Beim Lauf ist mir komisch", "Wann passt morgen ein Lauf, mir ist schwindlig", "Im Kalender steht nichts mehr für mich", "Puls 180 nach dem Lauf"])
+                      "Beim Lauf ist mir komisch", "Im Kalender steht nichts mehr für mich", "Puls 180 nach dem Lauf"])
     func unbekanntesOderMesswert(text: String) { #expect(QuestionTopic.needsHint(text, calendarOn: false)) }
 
     /// Was einen Zustand oder Körperteil benennt oder eine Beschwerde tragen kann, gehört nie in die Liste.

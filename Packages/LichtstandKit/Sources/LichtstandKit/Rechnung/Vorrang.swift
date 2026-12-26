@@ -92,7 +92,6 @@ public extension QuestionTopic {
         guard priority(text, calendarOn: true) == nil, Intake.concern(text) == nil, symptomConcern(text) == nil, crisisConcern(text) == nil else { return false }
         let found = words(text)
         func names(_ starts: [String]) -> Bool { found.contains { word in starts.contains { word.hasPrefix($0) } } }
-        let measures = ["herzfrequenz", "herzrate", "atemfrequenz", "atemzug", "blutsauerstoff"]
         if found.contains(where: { word in !measures.contains { word.hasPrefix($0) } && alarming.contains { word.hasPrefix($0) } || ["tod", "tot", "leben"].contains(word) }) { return false }
         if found.contains("mir"), names(["schlecht", "komisch", "elend"]) { return false }
         // Ein auffälliger Puls zählt überall im Text, außer die Zahl hat eine andere Einheit. Sauerstoff und Temperatur zählen nur neben ihrem Namen:
@@ -104,13 +103,16 @@ public extension QuestionTopic {
             let next = found[(index + 1)...].first { Int($0) == nil } ?? ""
             if namesPulse, (20...39).contains(number) || (120...250).contains(number), !otherUnits.contains(next) { return false }
             for name in [last, next] {
-                if name.contains("sauerstoff") || name.contains("sattigung"), (50...91).contains(number) { return false }
+                if oxygen.contains(where: { name.contains($0) }), (50...91).contains(number) { return false }
                 if name.contains("temperatur"), (38...43).contains(number) { return false }
             }
         }
         return true
     }
-    private static let readings = ["puls", "herz", "hrv", "sauerstoff", "sattigung", "temperatur", "atem"]
+    /// Immer durch `words`: Dort wird aus „Sauerstoff“ „saurstoff“ und aus „Frequenz“ „frequnz“, wörtlich verglichen träfe keines.
+    private static let measures = words("Herzfrequenz Herzrate Atemfrequenz Atemzug Blutsauerstoff")
+    private static let oxygen = words("Sauerstoff Sättigung")
+    private static let readings = oxygen + words("Puls Herz HRV Temperatur Atem")
     private static let otherUnits: Set<String> = ["ms", "millisekunden", "grad", "minute", "minuten", "min", "stunde", "stunden", "tage", "tagen", "wochen", "uhr", "km", "kilometer", "schritte", "kcal", "atemzuge", "atemzugen"]
     /// Körperstellen, Hilfe und Zustände, in der Schreibweise von `words`.
     private static let alarming = words("""

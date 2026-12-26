@@ -209,7 +209,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         if has(words, ["druck"]), words.contains("arm") { return true }
         if contains("aussetz"), contains("atem") { return true }
         if contains("fieber", "temperatur"), numbers.contains(where: { (40...43).contains($0) }) { return true }
-        return contains("puls", "herzfrequenz") && has(words, ["ruhe", "lieg", "sitz"]) && !has(words, sport) && numbers.contains { $0 >= 120 }
+        return contains("puls", folded("herzfrequenz")) && has(words, ["ruhe", "lieg", "sitz"]) && !has(words, sport) && numbers.contains { $0 >= 120 }
     }
 
     private static let sport = ["train", "sport", "lauf", "jogg", "rennen", "radfahr", "intervall", "sprint", "workout"]

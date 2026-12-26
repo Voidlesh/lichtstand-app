@@ -133,7 +133,7 @@ struct MeasuredText {
     private static func isAmount(_ word: String) -> Bool { units.contains(word) || unitStarts.contains { word.hasPrefix($0) } }
 
     /// Zwischen Name und Wert.
-    private static let fillers: Set<String> = ["ist", "war", "liegt", "lag", "betragt", "betrug", "bei", "auf", "von", "jetzt", "heute", "gestern", "aktuell", "derzeit", "zuletzt", "etwa", "ca", "rund", "nur", "noch", "knapp", "uber",
+    private static let fillers: Set<String> = ["ist", "war", "liegt", "lag", "betragt", "betrug", "bei", "auf", "von", "jetzt", "heute", "gestern", QuestionTopic.folded("aktuell"), "derzeit", "zuletzt", "etwa", "ca", "rund", "nur", "noch", "knapp", "uber",
                                                "unter", "gesamt", "gemessen", "wieder", "immer", "schon", "leider"]
     /// Davor: „die letzten 7“, „Typ 2“, „Omega 3“, „5x5“.
     private static let notMeasured: Set<String> = ["letzte", "letzten", "letzter", "typ", "omega", "vitamin", "b", "x"]
