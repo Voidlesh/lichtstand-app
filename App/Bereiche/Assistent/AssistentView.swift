@@ -801,7 +801,7 @@ private struct NachrichtZeile: View {
                 // Wie bei Claude: In sehr großer Schrift gehört die Breite dem Text.
                 if !typeSize.isAccessibilitySize { LightOrb(isMoving: message.state == .running).frame(width: 28, height: 28) }
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    if !message.calls.isEmpty { Notrufblock(note: message.note, calls: message.calls, main: message.isEmergency ? HelpLine.main(ownAnswer: message.text) : [], measured: measured) }
+                    if !message.calls.isEmpty { Notrufblock(note: message.note, calls: message.calls, main: message.mainCalls, measured: measured) }
                     if message.text.isEmpty, message.state == .running {
                         Text("Lichtstand denkt nach").font(.subheadline).foregroundStyle(Theme.textSoft).padding(.top, 4)
                     } else if !message.isEmergency, let change = model.data.changes.first(where: { $0.id == message.change }) {

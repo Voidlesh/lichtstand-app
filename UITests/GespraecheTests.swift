@@ -369,7 +369,7 @@ final class GespraecheBilderTests: XCTestCase {
             if fall.hasPrefix("notfall") {
                 let call = user.element("Notruf 112 anrufen")
                 XCTAssertTrue(call.isHittable && call.frame.width > user.app.frame.width / 2, "\(fall): Der Notruf ist nicht der große Knopf: \(call.frame)")
-                XCTAssertTrue(user.element("Ruf jetzt die 112").exists && !user.element("Arztpraxis").exists, "\(fall): Im Notfall steht noch ein anderer Rat da")
+                XCTAssertTrue(user.element("plötzlich sehr schlimm ist, ruf sofort die 112").exists, "\(fall): Die Antwort nennt die 112 nicht")
                 XCTAssertFalse(user.element("Kein Notfall erkannt").exists, "Der Satz gilt nicht als Notfall")
             }
             XCTAssertTrue(user.element("112").isHittable, "\(fall): Die Zeile mit der 112 fehlt")

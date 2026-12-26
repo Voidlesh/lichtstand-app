@@ -174,6 +174,8 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
         public var parts: [ReplyPart]?
         /// Hinweis der App mit den Nummern dazu.
         public var note: String?, calls: [String] = []
+        /// Nummern, die groß dastehen. Fehlt in älteren Antworten, die bleiben, wie sie sind.
+        public var mainCalls: [String] = []
         public var reason: String?, change: UUID?
         public var isOwn = false, isEmergency = false
         /// Karte „Im Netz suchen“ zu dieser Antwort. Gefundenes steht nur hier, nie in `parts` oder im Verlauf für ein Sprachmodell.
@@ -189,7 +191,7 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
             staysHere = c.lenient(.staysHere, losses) ?? true; isForeign = c.lenient(.isForeign, losses) ?? true; hasPhoto = c.lenient(.hasPhoto, losses) ?? false
             parts = (c.lenient(.parts, losses) as [Lenient<ReplyPart>]?)?.compactMap(\.value)
             c.countLost(parts, .parts, losses)
-            note = c.lenient(.note, losses); calls = c.lenient(.calls, losses) ?? []; reason = c.lenient(.reason, losses); change = c.lenient(.change, losses)
+            note = c.lenient(.note, losses); calls = c.lenient(.calls, losses) ?? []; mainCalls = c.lenient(.mainCalls, losses) ?? []; reason = c.lenient(.reason, losses); change = c.lenient(.change, losses)
             isOwn = c.lenient(.isOwn, losses) ?? false; isEmergency = c.lenient(.isEmergency, losses) ?? false; isCut = c.lenient(.isCut, losses) ?? false
             research = c.lenient(.research, losses)
             c.countLost(research, .research, losses)

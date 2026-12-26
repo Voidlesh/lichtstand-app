@@ -224,7 +224,7 @@ extension CoachGespraech.Message {
         self.init(id: item.id, role: item.isQuestion ? .user : .coach, text: item.text)
         if item.isQuestion { question = CoachGespraech.stored(item); return }
         state = item.isCut ? .stopped : .done
-        note = item.note; calls = item.calls.compactMap(HelpLine.init); reason = item.reason; change = item.change
+        note = item.note; calls = item.calls.compactMap(HelpLine.init); mainCalls = item.mainCalls.compactMap(HelpLine.init); reason = item.reason; change = item.change
         reply = item.parts.map { ChatReply(parts: $0, state: item.isCut ? .stopped : .done) }
         isOwn = item.isOwn; isEmergency = item.isEmergency
         research = item.research?.loaded
@@ -234,7 +234,7 @@ extension CoachGespraech.Message {
     var item: Conversation.Item {
         var item = Conversation.Item(id: id, isQuestion: role == .user, text: text)
         item.staysHere = role == .user && question?.outgoing == nil; item.isForeign = question?.isForeign ?? false; item.hasPhoto = question?.hasPhoto ?? false
-        item.parts = reply?.parts; item.note = note; item.calls = calls.map(\.rawValue); item.reason = reason; item.change = change
+        item.parts = reply?.parts; item.note = note; item.calls = calls.map(\.rawValue); item.mainCalls = mainCalls.map(\.rawValue); item.reason = reason; item.change = change
         item.isOwn = isOwn; item.isEmergency = isEmergency; item.research = research
         let hasFailed = if case .failed = reply?.state { true } else { false }
         item.isCut = role == .coach && (state != .done || hasFailed)

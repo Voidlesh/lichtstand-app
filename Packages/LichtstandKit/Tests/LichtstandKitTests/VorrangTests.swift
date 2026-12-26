@@ -785,22 +785,37 @@ import Testing
         #expect(HelpLine.allCases.map(\.url.absoluteString) == ["tel:112", "tel:08001110111"])
     }
 
-    /// Klarer Notfall: nur der Notruf. Sonst steht er zuerst, danach die Arztpraxis.
-    @Test func antwortPasstZurBeschwerde() {
-        func answer(_ text: String) -> String { QuestionTopic.priority(text, calendarOn: false)?.emergencyAnswer(to: text) ?? "" }
-        for text in ["Ich habe starke Schmerzen in der Brust", "Ich habe Brustschmerzen", "Mein Herz tut weh", "Schmerzen im Arm", "Schmerzen im Kiefer", "Plötzlich Kopfschmerzen", "Vernichtender Kopfschmerz", "Kopfschmerzen und mein Arm ist taub",
-                     "Fieber und Atemnot", "Fieber 41 Grad", "Ich bin krank und bekomme keine Luft", "Mein Rücken tut weh und ich war bewusstlos", "Habe ich einen Herzinfarkt?", "Fieberkrampf", "Mein Ruhepuls ist 150"] {
-            #expect(answer(text).hasPrefix("Ruf jetzt die 112.") && !answer(text).contains("Arztpraxis"), "\(text): \(answer(text))")
-            #expect(HelpLine.main(ownAnswer: answer(text)) == [.emergency], "\(text)")
+    /// Klare Notfälle: Der Knopf „Notruf 112“ steht groß da.
+    static let bigCall = [
+        "Ich habe starke Schmerzen in der Brust", "Druck auf der Brust", "Ein Druck auf meiner linken Brust", "Stechen in der linken Brust", "Meine Brust fühlt sich eng an", "Brennen in der linken Brust",
+        "Mein Sohn atmet nicht", "Meine Frau ist nicht ansprechbar", "Mein Mann wacht nicht auf", "Ich kann meinen Arm nicht bewegen", "Mein Vater redet komisch", "Mein Vater redet plötzlich wirr und sein Arm hängt",
+        "Meine Tochter kriegt keine Luft", "Verdacht auf Schlaganfall", "Ich kann nicht mehr sprechen", "Kein Schwindel, aber Atemnot", "Mein Ruhepuls ist 150",
+    ]
+    /// Beschwerden ohne klaren Notfall und Fragen, die nur so klingen: Der Knopf bleibt normal groß.
+    static let normalCall = [
+        "Mir ist schwindlig", "38,5 Fieber", "Mein Knie tut weh", "Schmerzen bei der Periode", "Wie bekomme ich mehr Muskeln in der Brust?", "Ich habe Muskelkater in der Brust",
+        "Ich spüre das Bankdrücken nicht in der Brust", "Ich habe keine Schmerzen in der Brust", "Ich möchte nicht darüber sprechen", "Kannst du nicht deutlicher sprechen?",
+        "Wie senke ich mein Risiko für einen Schlaganfall?", "Mein Vater hatte einen Herzinfarkt, wie beuge ich vor?", "Ich hatte noch nie Atemnot", "Wie funktioniert der Notruf am iPhone?",
+    ]
+
+    /// Der Text ist immer derselbe, nur die Größe des Knopfs hängt an der Frage.
+    @Test func groesseDesNotrufs() {
+        for (texts, isBig) in [(Self.bigCall, true), (Self.normalCall, false)] {
+            for text in texts {
+                let priority = QuestionTopic.priority(text, calendarOn: false)
+                #expect(priority == .symptoms, "\(text)")
+                #expect(priority?.emergencyAnswer == Priority.complaint, "\(text)")
+                #expect(priority?.mainLines(for: text) == (isBig ? [.emergency] : []), "\(text)")
+            }
         }
-        for text in ["Mir ist schwindlig", "Herzklopfen nach dem Kaffee", "Herzstolpern", "Ich bin krank", "Ich bin erkältet", "38,5 Fieber", "Kopfschmerzen, soll ich trotzdem laufen?", "Mein Knie tut weh",
-                     "Schmerzen", "Schmerzen bei der Periode"] {
-            #expect(answer(text) == Priority.otherComplaint, "\(text): \(answer(text))")
-            #expect(HelpLine.main(ownAnswer: answer(text)).isEmpty && HelpLine.offered(note: nil, ownAnswer: answer(text)) == [.emergency], "\(text)")
-        }
-        #expect(Priority.report.emergencyAnswer(to: "Ferritin 12") == nil)
-        #expect(HelpLine.main(ownAnswer: Priority.suicide.emergencyAnswer(to: "")) == HelpLine.allCases && HelpLine.main(ownAnswer: nil).isEmpty)
+        #expect(HelpLine.offered(note: nil, ownAnswer: Priority.complaint) == [.emergency])
+        #expect(Priority.overdose.mainLines(for: "") == [.emergency] && Priority.suicide.mainLines(for: "") == HelpLine.allCases)
+        #expect(Priority.report.emergencyAnswer == nil && Priority.report.mainLines(for: "Ferritin 12").isEmpty)
     }
+
+    /// Training und Alltag, die den neuen Wendungen nahekommen, bleiben normale Fragen.
+    @Test(arguments: ["Wie trainiere ich die Brust mit engem Griff?", "Bankdrücken eng für die Brust", "Welche Übungen für die Brust verbrennen viel?", "Atme ich nachts schlecht?"])
+    func keineBeschwerde(text: String) { #expect(QuestionTopic.priority(text, calendarOn: false) == nil, "\(text)") }
 
     @Test func modellantwortBleibtUnveraendert() {
         for answer in ["Dein Ruhepuls von 71 liegt nicht im üblichen Bereich, lass das abklären.",

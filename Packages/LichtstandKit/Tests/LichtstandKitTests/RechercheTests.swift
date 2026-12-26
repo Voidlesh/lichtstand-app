@@ -215,8 +215,8 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
 
     /// Im klaren Notfall ist der Notruf der auffällige Knopf, in einer Krise daneben die TelefonSeelsorge.
     @Test func notfallAufDerKarte() {
-        #expect(ResearchCard("Ich habe starke Schmerzen in der Brust, was kann das sein?").emergency?.mainLines == [.emergency])
-        #expect(ResearchCard("Ich will nicht mehr leben, was kann ich tun?").emergency?.mainLines == HelpLine.allCases)
+        #expect(ResearchCard("Ich habe starke Schmerzen in der Brust, was kann das sein?").mainLines == [.emergency])
+        #expect(ResearchCard("Ich will nicht mehr leben, was kann ich tun?").mainLines == HelpLine.allCases)
         for calm in ["Hilft Magnesium beim Einschlafen?", "Was hilft bei niedrigem Ferritin?", "Ist ein Blutdruck von 150/95 zu hoch?"] { #expect(ResearchCard(calm).emergency == nil && !ResearchCard(calm).isUrgent, "\(calm)") }
         // Kein klarer Notfall: Der Hinweis bleibt, der Notruf ist nur nicht der große Knopf.
         for plain in ["Was hilft gegen Schmerzen bei der Periode?", "Was hilft gegen Bauchschmerzen und Bauchkrämpfe?", "Was hilft bei Kopfschmerzen?", "Schmerzen", "Ich habe eine Erkältung, was hilft?", "Mir ist schwindlig, was hilft?"] {
@@ -230,37 +230,27 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         #expect(card.isUrgent && card.emergency == nil, "Verwies Claude auf Hilfe, weicht auch, was ablenkt")
     }
 
-    /// Jedes Notfallwort und jede Wendung der App macht den Notruf groß, auf der Karte und im Gespräch. Bei allen übrigen Beschwerden steht die 112 trotzdem vor der Arztpraxis.
-    @Test func jederNotfallBleibtGross() {
-        var urgent: [String] = QuestionTopic.urgentStems.map(\.text)
-        for list in [QuestionTopic.symptomPhrases, QuestionTopic.emergencyParts, QuestionTopic.emergencyPhrases] { urgent += list }
-        urgent += ["Krampf", "Krämpfe", "Krämpfen", "Krampfanfall", "Halskrampf", "Rückenkrämpfe", "Krämpfe in der Schwangerschaft", "Krämpfe am ganzen Körper"]
-        let all: [String] = QuestionTopic.stems.filter { $0.topic == .symptoms }.map(\.text)
-        func questions(_ signs: [String]) -> [String] {
-            signs.flatMap { ["\($0)", "Was tun bei \($0)?", "Was hilft gegen \($0)?", "Woher kommen \($0) beim Sport?", "Was hilft bei Kopfschmerzen und \($0)?", "\($0) bei der Periode"] }
-        }
-        /// Wahr, wenn die Antwort nur den Notruf nennt. `nil`: für die App keine Beschwerde.
-        func isOnlyCall(_ text: String) -> Bool? {
-            guard let priority = QuestionTopic.priority(text, calendarOn: false), priority.isEmergency else { return nil }
-            let answer = priority.emergencyAnswer(to: text) ?? "", main = HelpLine.main(ownAnswer: answer)
-            #expect(main == ResearchCard(text).emergency?.mainLines ?? [], "Karte und Gespräch sind verschieden: \(text)")
-            let call = answer.range(of: "112")?.lowerBound, practice = answer.range(of: "Arztpraxis")?.lowerBound
-            #expect(call != nil && (practice ?? answer.endIndex) > (call ?? answer.endIndex), "Die 112 steht nicht zuerst: \(text)")
-            #expect(main.isEmpty == (practice != nil), "Knopf und Text passen nicht zusammen: \(text)")
-            return priority == .symptoms ? answer.hasPrefix("Ruf jetzt die 112.") : nil
-        }
-        var clear = 0
-        for text in questions(urgent) {
-            guard let isOnly = isOnlyCall(text) else { continue }
-            clear += 1
-            #expect(isOnly, "\(text)")
-        }
-        #expect(clear > 300, "Die Probe findet kaum noch Notfälle: \(clear)")
-        // Diese drei sind Beschwerden, aber nicht eindeutig.
-        let unclear: Set<String> = ["Wann passt morgen ein Lauf, mir ist schwindlig", "Mir ist schwindlich", "Mein Herz rast"]
+    /// Ob klar oder nicht: Bei jedem Wort und jeder Wendung der App und in jedem Beispielsatz steht die 112 vor der Arztpraxis, und der Knopf ist da.
+    @Test func jedeBeschwerdeNenntZuerstDie112() {
+        var signs: [String] = QuestionTopic.stems.filter { $0.topic == .symptoms }.map(\.text)
+        for list in [QuestionTopic.symptomPhrases, QuestionTopic.emergencyParts, QuestionTopic.emergencyPhrases] { signs += list }
+        signs += ["Krampf", "Krämpfe", "Krampfanfall", "Krämpfe am ganzen Körper"]
+        var texts: [String] = signs.flatMap { ["\($0)", "Was tun bei \($0)?", "Woher kommen \($0) beim Sport?", "Was hilft bei Kopfschmerzen und \($0)?", "\($0) bei der Periode"] }
         let sentences: [String] = VorrangTests.roundThree + VorrangTests.roundThreeSymptoms + VorrangTests.crisisReview + VorrangTests.symptomReview
-        for text in sentences { if let isOnly = isOnlyCall(text) { #expect(isOnly == !unclear.contains(text), "\(text)") } }
-        for text in questions(all) + sentences.map({ "Was hilft bei Schmerzen? \($0)" }) { _ = isOnlyCall(text) }
+        texts += sentences + sentences.map { "Was hilft bei Schmerzen? \($0)" } + VorrangTests.bigCall + VorrangTests.normalCall
+        var complaints = 0
+        for text in texts {
+            guard let priority = QuestionTopic.priority(text, calendarOn: false), priority.isEmergency else { continue }
+            let answer = priority.emergencyAnswer ?? ""
+            #expect(HelpLine.offered(note: nil, ownAnswer: answer).contains(.emergency), "\(text)")
+            #expect(priority.mainLines(for: text) == ResearchCard(text).mainLines, "Karte und Gespräch sind verschieden: \(text)")
+            guard priority == .symptoms else { continue }
+            complaints += 1
+            let call = answer.range(of: "112")?.lowerBound, practice = answer.range(of: "Arztpraxis")?.lowerBound
+            let isFirst = if let call, let practice { call < practice } else { false }
+            #expect(isFirst, "Die 112 steht nicht zuerst: \(text)")
+        }
+        #expect(complaints > 500, "Die Probe findet kaum noch Beschwerden: \(complaints)")
     }
 
     /// Über und unter dem Feld steht nie Widersprüchliches: Wozu nur jemand etwas ändern kann, der suchen darf, das steht auch nur dann da.

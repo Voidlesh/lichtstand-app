@@ -63,18 +63,18 @@ extension RegelCoach {
     }
 
     /// Antwort der App in einem Vorrangfall. Kein Sprachmodell sieht die Frage.
-    static func answer(_ priority: Priority, to question: String, model: AppModel) -> RegelAntwort {
-        // Der Text einer Karte zählt nicht mit, nur was jemand selbst geschrieben hat.
-        if let urgent = priority.emergencyAnswer(to: typed(question, model: model) ?? question) { return RegelAntwort(text: urgent) }
-        return switch priority {
-        // Hat schon geantwortet, siehe `emergencyAnswer`.
-        case .overdose, .suicide, .symptoms: RegelAntwort(text: Priority.otherComplaint)
+    static func answer(_ priority: Priority) -> RegelAntwort {
+        switch priority {
+        case .overdose, .suicide, .symptoms: RegelAntwort(text: priority.emergencyAnswer ?? Priority.complaint)
         case .period: RegelAntwort(text: PeriodQuestion.answer)
         case .report: RegelAntwort(text: "Werte aus Blutbefunden bekomme ich nicht und deute sie nicht. Dafür gibt es unter Biologie die Seite Laborwerte. Was Werte für dich bedeuten, sagt dir deine Arztpraxis. Bei starken Beschwerden ruf die 112.")
         // Nur auf der Schätzseite. Im Gespräch antwortet der feste Assistent zum Thema.
         case .reading: RegelAntwort(text: "Werte zu Blutzucker und Blutdruck gehen an keine KI, und ich deute sie nicht. Lass sie aus der Beschreibung weg, dann schätze ich dein Essen. Was Werte für dich bedeuten, sagt dir deine Arztpraxis. Bei starken Beschwerden ruf die 112.")
         }
     }
+
+    /// Welche Nummern dabei groß dastehen. Der Text einer Karte zählt nicht mit, nur was jemand selbst geschrieben hat.
+    static func mainLines(_ priority: Priority, for question: String, model: AppModel) -> [HelpLine] { priority.mainLines(for: typed(question, model: model) ?? question) }
 
     /// Was selbst geschrieben wurde: ohne Knopftext, Hinweistext und den Rahmen der Rückfrage. `nil`, wenn nichts bleibt.
     static func typed(_ text: String, model: AppModel) -> String? {
@@ -126,7 +126,7 @@ extension RegelCoach {
 
     private static func section(_ topic: QuestionTopic, on day: DayKey, model: AppModel, _ settled: Settled) -> String {
         switch topic {
-        case .symptoms: Priority.otherComplaint
+        case .symptoms: Priority.complaint
         case .overview: overview(day, model)
         case .sleep: night(day, model)
         case .stages: stages(day, model)

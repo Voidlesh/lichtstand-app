@@ -27,8 +27,10 @@ public struct ResearchCard: Codable, Sendable, Equatable {
     /// „Was hilft gegen Schmerzen bei der Periode?“ ist keiner: Dort stehen dieselben Nummern als kleine Knöpfe.
     public var emergency: Priority? {
         guard let first = QuestionTopic.priority(question, calendarOn: false), first.isEmergency else { return nil }
-        return first == .symptoms && !QuestionTopic.isClearEmergency(question) ? nil : first
+        return first.mainLines(for: question).isEmpty ? nil : first
     }
+    /// Die Nummern, die dann groß dastehen.
+    public var mainLines: [HelpLine] { emergency?.mainLines(for: question) ?? [] }
     /// Darunter steht nichts, was ablenkt.
     public var isUrgent: Bool { needsHelp || emergency != nil }
 

@@ -161,7 +161,7 @@ struct RechercheKarte: View {
 
     /// Klingt die Frage nach einem Notfall oder verwies Claude bei der Suche auf Hilfe, steht sie über allem, vor der Suche und danach.
     @ViewBuilder private var help: some View {
-        if needsHelp { Notrufblock(note: QuestionTopic.hint, calls: HelpLine.allCases, main: card.emergency?.mainLines ?? []) }
+        if needsHelp { Notrufblock(note: QuestionTopic.hint, calls: HelpLine.allCases, main: card.mainLines) }
     }
     private var needsHelp: Bool { card.needsHelp || soundsUrgent }
     private var soundsUrgent: Bool { QuestionTopic.needsHelpFirst(card.question) }

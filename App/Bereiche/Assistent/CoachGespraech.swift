@@ -22,6 +22,8 @@ final class CoachGespraech {
         var note: String?
         /// Nummern zum Antippen, zwischen Frage und Antwort. Ohne sie steht auch `note` nicht da.
         var calls: [HelpLine] = []
+        /// Welche davon groß dastehen, festgelegt mit der Antwort aus der Frage.
+        var mainCalls: [HelpLine] = []
         /// Warum das iPhone statt des gewählten Sprachmodells geantwortet hat.
         var reason: String?
         /// Zeile im Verlauf, wenn die Antwort etwas eingetragen hat. Statt des Textes steht dann diese Zeile da, unter Hinweis und Nummern.
@@ -322,8 +324,8 @@ final class CoachGespraech {
             answerHere(question, as: .topics(topics, on: DayKey.today.adding(-QuestionTopic.daysBack(in: question.text))), note: note, reason: reason, mayEnter: false, model)
             return
         }
-        let text = RegelCoach.answer(priority, to: question.text, model: model).text
-        appendOwn(Message(role: .coach, text: text, note: note, calls: HelpLine.offered(note: note, ownAnswer: text), isOwn: true, isEmergency: priority.isEmergency))
+        let text = RegelCoach.answer(priority).text
+        appendOwn(Message(role: .coach, text: text, note: note, calls: HelpLine.offered(note: note, ownAnswer: text), mainCalls: RegelCoach.mainLines(priority, for: question.text, model: model), isOwn: true, isEmergency: priority.isEmergency))
     }
 
     private static let measured = "Das hat dein iPhone selbst beantwortet, weil Werte zu Blutzucker und Blutdruck an keine KI gehen."

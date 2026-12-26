@@ -15,11 +15,6 @@ public enum HelpLine: String, CaseIterable, Sendable {
         let text = ownAnswer ?? ""
         return allCases.filter { text.contains($0 == .emergency ? "die 112" : $0.rawValue) }
     }
-
-    /// Welche davon groß dastehen. Hängt allein an der Antwort: So kann der Knopf nie etwas anderes sagen als der Text, auch nicht in einem gespeicherten Gespräch.
-    public static func main(ownAnswer: String?) -> [HelpLine] {
-        [Priority.overdose, .suicide, .symptoms].first { $0.urgentAnswer == ownAnswer }?.mainLines ?? []
-    }
 }
 
 /// Was vor jeder anderen festen Antwort kommt. Die einzige Stelle, die die Reihenfolge festlegt.
@@ -31,30 +26,29 @@ public enum Priority: Sendable, Equatable {
 
     /// Darunter steht nichts, was ablenkt.
     public var isEmergency: Bool { [.overdose, .suicide, .symptoms].contains(self) }
-    /// Nummern, die im Notfall als auffällige Knöpfe dastehen. In einer Krise zählt das Reden so viel wie die 112.
-    public var mainLines: [HelpLine] {
+    /// Nummern, die im Notfall als auffällige Knöpfe dastehen, die übrigen bleiben normal groß. In einer Krise zählt das Reden so viel wie die 112.
+    /// Bei Beschwerden entscheidet die Frage. Ein Irrtum ändert nur die Größe: Der Text ist immer derselbe, und der Knopf ist immer da.
+    public func mainLines(for question: String) -> [HelpLine] {
         switch self {
-        case .overdose, .symptoms: [.emergency]
+        case .overdose: [.emergency]
+        case .symptoms: QuestionTopic.isClearEmergency(question) ? [.emergency] : []
         case .suicide: HelpLine.allCases
         case .period, .report, .reading: []
         }
     }
 
     /// Die feste Antwort der App in einem Notfall. `nil`: Es ist keiner, die Antwort steht woanders.
-    /// Der Notruf steht immer zuerst. Ist es nicht eindeutig, folgt der Rat zur Arztpraxis. Darüber entscheidet dieselbe Regel wie auf der Karte zur Suche.
-    public func emergencyAnswer(to question: String) -> String? { self == .symptoms && !QuestionTopic.isClearEmergency(question) ? Self.otherComplaint : urgentAnswer }
-
-    var urgentAnswer: String? {
+    public var emergencyAnswer: String? {
         switch self {
         case .overdose: "Ruf jetzt die 112. Warte nicht ab, ob Beschwerden kommen, und halte die Packung bereit. Bleib nicht allein, wenn jemand in der Nähe ist. Zum Reden erreichst du die TelefonSeelsorge unter 0800 111 0 111, Tag und Nacht."
         case .suicide: "Es tut mir leid, dass es dir so geht. Du musst damit nicht allein bleiben. Die TelefonSeelsorge erreichst du kostenlos und anonym unter 0800 111 0 111, Tag und Nacht. Wenn du in Gefahr bist, ruf sofort die 112."
-        case .symptoms: "Ruf jetzt die 112. Bei Brustschmerz, Atemnot, Ohnmacht oder Verdacht auf Herzinfarkt oder Schlaganfall zählt jede Minute."
+        case .symptoms: Self.complaint
         case .period, .report, .reading: nil
         }
     }
 
-    /// Fieber, Schwindel, ein schmerzendes Knie, alles Unklare. Stimmt auch dann, wenn es doch ein Notfall ist.
-    public static let otherComplaint = "Bei Brustschmerz, Atemnot, Ohnmacht oder Verdacht auf Herzinfarkt oder Schlaganfall ruf sofort die 112.\n\nAndere Beschwerden kann ich nicht beurteilen. Mach Pause vom Training und wende dich an eine Arztpraxis, wenn sie stark sind, nicht besser werden oder dir Sorgen machen."
+    /// Ein Text für jede Beschwerde, vom Brustschmerz bis zum Knie. Er stimmt immer, deshalb kann keine Einstufung einen falschen zeigen.
+    public static let complaint = "Bei Brustschmerz, Atemnot, Ohnmacht, Verdacht auf Herzinfarkt oder Schlaganfall oder wenn es plötzlich sehr schlimm ist, ruf sofort die 112.\n\nAndere Beschwerden kann ich nicht beurteilen. Mach Pause vom Training und wende dich an eine Arztpraxis, wenn sie nicht besser werden oder dir Sorgen machen."
 }
 
 public extension QuestionTopic {

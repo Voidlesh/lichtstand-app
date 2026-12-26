@@ -6,7 +6,7 @@ import SwiftUI
 /// Hinweis und Nummern zum Antippen, immer vor der Antwort.
 struct Notrufblock: View {
     let note: String?, calls: [HelpLine]
-    /// Diese Nummern stehen als auffällige Knöpfe da, gleich groß. Für einen klaren Notfall, im Gespräch aus `HelpLine.main`.
+    /// Diese Nummern stehen als auffällige Knöpfe da, gleich groß. Für einen klaren Notfall, siehe `Priority.mainLines`.
     var main: [HelpLine] = []
     var measured: (CGFloat) -> Void = { _ in }
 
