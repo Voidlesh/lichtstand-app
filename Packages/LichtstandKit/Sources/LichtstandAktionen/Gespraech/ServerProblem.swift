@@ -27,6 +27,10 @@ public struct ServerProblem: Error, Equatable, Sendable {
     /// Nur bei `revisionChanged`: die Fassung für den nächsten Versuch.
     var revision: String?
     public init(_ code: Code, resetsAt: Date? = nil) { self.code = code; self.resetsAt = resetsAt }
+    /// So lange bringt ein neuer Versuch sicher nichts. `nil`, sobald es wieder geht oder das Ende unbekannt ist.
+    public func pause(at now: Date) -> Date? { code == .quotaUsed ? resetsAt.flatMap { $0 > now ? $0 : nil } : nil }
+    /// Die Sperre ist vorbei, der Satz dazu stimmt nicht mehr.
+    public func isOver(at now: Date) -> Bool { code == .quotaUsed && resetsAt.map { $0 <= now } ?? false }
 
     /// Antwort des Servers oder letztes Ereignis im Strom. Unbekanntes gilt als gestört.
     init(_ body: JSONValue?, status: Int? = nil) {

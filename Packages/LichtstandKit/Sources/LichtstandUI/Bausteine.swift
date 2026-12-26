@@ -325,7 +325,8 @@ public struct ValueLine: View {
         }.accessibilityElement(children: .combine)
     }
     private var name: some View { Text(label).foregroundStyle(Theme.textSoft) }
-    private var figure: some View { Text(value).monospacedDigit().foregroundStyle(color) }
+    /// Englisch trennt iOS keine Wörter: In einer Adresse oder Einheit wäre ein Bindestrich falsch.
+    private var figure: some View { Text(value).typesettingLanguage(Locale.Language(identifier: "en")).monospacedDigit().foregroundStyle(color) }
 }
 
 /// Einheitliche deutsche Zahlen- und Zeitformate.

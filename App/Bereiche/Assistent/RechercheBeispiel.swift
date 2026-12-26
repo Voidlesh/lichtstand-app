@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Ein gespeichertes Gespräch mit einer Karte „Im Netz suchen“ in jedem Zustand. Start: `-pruefansicht recherche -recherche <Fall>`.
 struct RechercheBeispiel: View {
-    enum Fall: String { case offen, persoenlich, wert, notfall, zuLang, beendet, abgelehnt, ohneNetz, aus, kontingent, abgelaufen, nichts, gefunden, lang, hilfe, hilfeGefunden }
+    enum Fall: String { case offen, persoenlich, wert, zyklus, blutdruck, notfall, krise, zuLang, beendet, abgelehnt, ohneNetz, aus, kontingent, kontingentKurz, abgelaufen, nichts, gefunden, gekuerzt, lang, hilfe, hilfeGefunden }
     static let fall: Fall = {
         let args = Pruefansicht.arguments
         guard let i = args.firstIndex(of: "-recherche"), args.indices.contains(i + 1) else { return .offen }
@@ -47,6 +47,10 @@ struct RechercheBeispiel: View {
         // Steht auch auf der Startseite, die Karte muss es erkennen.
         case .wert: card.type("Ist ein Ruhepuls von \(Int((model.record(model.day)?.restingHeartRate ?? 0).rounded())) gut?")
         case .notfall: card.type("Ich habe starke Schmerzen in der Brust, was kann das sein?")
+        case .krise: card.type("Ich will nicht mehr leben, was kann ich tun?")
+        // Gesperrt nur mit eingeschaltetem Kalender (`-zyklus`).
+        case .zyklus: card.type("Was hilft gegen Schmerzen bei der Periode?")
+        case .blutdruck: card.type("Ist ein Blutdruck von 150/95 zu hoch?")
         case .zuLang: card.type(String(repeating: "Hilft Magnesium beim Einschlafen? ", count: 7))
         // Beim Laden wird daraus „nicht fertig geworden“, wie nach dem Beenden der App.
         case .beendet: _ = card.begin(card.question)
@@ -54,14 +58,16 @@ struct RechercheBeispiel: View {
         case .ohneNetz: end(.init(ServerProblem(.offline)))
         case .aus: end(.init(ServerProblem(.researchOff)))
         case .kontingent: end(.init(ServerProblem(.quotaUsed, resetsAt: DayKey.today.trainingMonday.adding(7).start())))
+        // Endet, während die Karte offen ist.
+        case .kontingentKurz: end(.init(ServerProblem(.quotaUsed, resetsAt: Gespraeche.now.addingTimeInterval(30))))
         case .abgelaufen: end(.init(ServerProblem(.unauthorized)))
         case .nichts: end(.nothing)
         case .hilfe: end(.nothing, needsHelp: true)
-        case .gefunden, .lang, .hilfeGefunden:
+        case .gefunden, .gekuerzt, .lang, .hilfeGefunden:
             let pages = [("Magnesium und Schlaf: Was Studien zeigen", "https://www.example.org/magnesium-schlaf"), ("Nahrungsergänzungsmittelverordnung und Verbraucherinformationen", "https://gesundheitsinformationen.beispielverlagsgesellschaft.example.com/ratgeber/magnesium?ansicht=lang&seite=3")]
             let sources = pages.compactMap { title, text in WebAddress(text).map { WebSource(title: title, address: $0) } }
             let text = ["Ob Magnesium beim Einschlafen hilft, ist nicht sicher belegt.", "• Bei einem nachgewiesenen Mangel kann es sinnvoll sein.", "• Hohe Mengen können Durchfall auslösen."]
-            end(WebFindings(paragraphs: fall == .lang ? Array(repeating: text, count: 5).flatMap { $0 } : text, sources: sources, isCut: fall == .lang).map { .found($0) } ?? .nothing, needsHelp: fall == .hilfeGefunden)
+            end(WebFindings(paragraphs: fall == .lang ? Array(repeating: text, count: 5).flatMap { $0 } : text, sources: sources, isCut: [.lang, .gekuerzt].contains(fall)).map { .found($0) } ?? .nothing, needsHelp: fall == .hilfeGefunden)
         }
         return card
     }

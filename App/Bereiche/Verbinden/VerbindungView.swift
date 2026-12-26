@@ -39,7 +39,8 @@ struct VerbindungView: View {
         Section {
             ValueLine("Verbunden seit", SyncText.moment(connection.created, today: model.day))
             ValueLine("Zuletzt benutzt", connection.lastUsed.map { SyncText.moment($0, today: model.day) } ?? "noch nie")
-            ValueLine("Adresse", connection.who.kind == .computer ? "\(connection.who.host), ein Computer" : connection.who.host)
+            ValueLine("Adresse", connection.who.host.breakableAddress + (connection.who.kind == .computer ? ", ein Computer" : ""))
+                .accessibilityElement(children: .ignore).accessibilityLabel("Adresse, \(connection.who.host)" + (connection.who.kind == .computer ? ", ein Computer" : ""))
             if let name = connection.who.calledItself { ValueLine("Nennt sich", "„\(name)“") }
         }
         .listRowBackground(Theme.card)

@@ -23,6 +23,11 @@ public struct ResearchCard: Codable, Sendable, Equatable {
 
     public init(_ proposed: String) { self.proposed = proposed; question = proposed }
 
+    /// Die Frage klingt klar nach einem Notfall. Dann ist der Notruf der auffällige Knopf, nicht „Suchen“.
+    public var emergency: Priority? { QuestionTopic.priority(question, calendarOn: false).flatMap { $0.isEmergency ? $0 : nil } }
+    /// Darunter steht nichts, was ablenkt.
+    public var isUrgent: Bool { needsHelp || emergency != nil }
+
     public var isSearching: Bool { state == .searching }
     public var isEdited: Bool { question != proposed }
     /// Das Feld ist da. Während der Suche und danach steht fest, wonach gesucht wurde.

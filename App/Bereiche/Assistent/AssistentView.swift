@@ -484,10 +484,10 @@ struct AssistentView: View {
         .accessibilityElement(children: .contain).accessibilityIdentifier("eingabe")
     }
 
-    /// Vorschläge weichen im Notfall immer, sonst bei sehr großer Schrift, wenn die Hilfe den Platz braucht.
+    /// Vorschläge weichen im Notfall immer, auch auf einer Karte „Im Netz suchen“, sonst bei sehr großer Schrift, wenn die Hilfe den Platz braucht.
     private var hidesExtras: Bool {
         guard let last = talk.messages.last else { return false }
-        return last.isEmergency || typeSize.isAccessibilitySize && !last.calls.isEmpty
+        return last.isEmergency || last.research?.isUrgent == true || typeSize.isAccessibilitySize && !last.calls.isEmpty
     }
 
     /// Solange die Tastatur zum Feld auf der Karte gehört, braucht dieses den Platz. Der Entwurf bleibt, „Abbrechen“ einer Antwort auch.
@@ -717,7 +717,8 @@ private struct NachrichtZeile: View {
     var body: some View {
         if message.role == .user {
             HStack {
-                Spacer(minLength: 56)
+                // In sehr großer Schrift zählt jeder Punkt Breite, sonst steht das Fragezeichen allein in einer Zeile.
+                Spacer(minLength: typeSize.isAccessibilitySize ? Theme.Space.l : 56)
                 VStack(alignment: .trailing, spacing: Theme.Space.s) {
                     if hasPhoto { FotoImGespraech(photo: message.question?.photo) }
                     Text(message.text.withGluedNumbers).font(.subheadline.weight(.medium)).foregroundStyle(Theme.onAccent)
@@ -755,7 +756,7 @@ private struct NachrichtZeile: View {
 
 private extension NachrichtZeile { var hasPhoto: Bool { message.question?.hasPhoto == true } }
 
-/// Antwort von Claude: Text, gelesene Werte und Einträge in der Reihenfolge, in der sie entstanden. Karten nutzen die ganze Breite.
+/// Antwort von Claude: Text, gelesene Werte und Einträge in der Reihenfolge, in der sie entstanden, nur die Suche im Netz steht hinter dem Text. Karten nutzen die ganze Breite.
 private struct ClaudeAntwort: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -766,11 +767,11 @@ private struct ClaudeAntwort: View {
 
     var body: some View {
         let parts = message.reply?.parts ?? [], hasHelp = !message.calls.isEmpty
-        let first = hasHelp ? nil : parts.firstIndex { if case .change = $0 { false } else { true } }
+        let order = parts.shownOrder, first = hasHelp ? nil : order.first { if case .change = parts[$0] { false } else { true } }
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             // Bleibt an derselben Stelle stehen, während die Antwort darunter wächst.
             if hasHelp { beside(true) { Notrufblock(note: message.note, calls: message.calls, measured: measured) } }
-            ForEach(parts.indices, id: \.self) { index in
+            ForEach(order, id: \.self) { index in
                 switch parts[index] {
                 case .text(let text): beside(index == first) {
                     VStack(alignment: .leading, spacing: 2) {

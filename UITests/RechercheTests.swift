@@ -39,6 +39,18 @@ final class RechercheTests: XCTestCase {
     private func search(_ user: Bediener) { button("Suchen", user).tap() }
     private func sources(_ user: Bediener) -> XCUIElementQuery { user.app.buttons.matching(identifier: "quelle") }
 
+    /// Tippt hinter das Ende der Frage. Ein Tipp in die Mitte des Feldes setzte die Schreibmarke mitten in den Satz oder davor.
+    private func append(_ text: String, _ user: Bediener) {
+        let target = field(user), bar = user.app.descendants(matching: .any).matching(identifier: "eingabe").firstMatch
+        for _ in 0..<8 where target.frame.maxY > bar.frame.minY - 30 {
+            let from = user.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 8, dy: bar.frame.minY - 30))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -110)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        user.type(text, into: target, at: target.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1)).withOffset(CGVector(dx: -16, dy: -24)))
+        let value = (target.value as? String ?? "").trimmingCharacters(in: .whitespaces)
+        XCTAssertTrue(value.hasSuffix(text.trimmingCharacters(in: .whitespaces)), "Getipptes steht nicht am Ende: „\(value)“")
+    }
+
     /// Vor dem Tipp geht nichts hinaus, danach genau der Text im Feld. Die nächste Frage weiß von der geänderten Frage und vom Ergebnis nichts.
     func testSuchen() {
         let user = proposal("recherche")
@@ -46,7 +58,7 @@ final class RechercheTests: XCTestCase {
         user.photograph("recherche-offen", in: self)
         XCTAssertTrue(user.element("Nur diese Frage geht an die Suche, ohne deine Werte.").exists, "Der Satz, was hinausgeht, fehlt")
         XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt")
-        user.type(" Heuschnupfen", into: field(user)); user.settle(); user.photograph("recherche-tastatur", in: self)
+        append(" Heuschnupfen", user); user.settle(); user.photograph("recherche-tastatur", in: self)
         let shown = field(user).value as? String ?? ""
         XCTAssertTrue(shown.contains("Heuschnupfen"), "Das Feld lässt sich nicht ändern")
         XCTAssertEqual(requests(user), before, "Schon vor „Suchen“ ging etwas hinaus")
@@ -59,7 +71,8 @@ final class RechercheTests: XCTestCase {
         XCTAssertEqual(sources(user).count, 3)
         user.expect("www.example.org"); user.expect("nicht aus deinen Werten")
         XCTAssertTrue(user.smallTargets().isEmpty, "\(user.smallTargets())")
-        user.photograph("recherche-gefunden", pages: 2, in: self)
+        XCTAssertGreaterThan(card(user).frame.minY, user.element("im Netz nachsehen lassen").frame.minY, "Der alte Satz steht unter dem Ergebnis")
+        user.photograph("recherche-gefunden", pages: 4, from: 0.6, in: self)
 
         ask("Danke", user); user.expect("Gern geschehen", timeout: 20)
         let next = sent(user)
@@ -89,33 +102,48 @@ final class RechercheTests: XCTestCase {
         let user = proposal("rechercheNotfall")
         XCTAssertTrue(help(user).exists, "Auf der Karte fehlt die 112")
         XCTAssertTrue(button("Suchen", user).isEnabled, "Der Hinweis soll nicht sperren")
+        XCTAssertFalse(user.app.descendants(matching: .any).matching(identifier: "vorschlaege").firstMatch.exists, "Unter dem Notfall stehen noch Vorschläge")
+        XCTAssertGreaterThanOrEqual(help(user).frame.width, button("Suchen", user).frame.width - 1, "„Suchen“ ist auffälliger als der Notruf")
         user.photograph("recherche-notfall", in: self)
+    }
+
+    /// Ist die Sperre vorbei, gehen Satz und Sperre von selbst weg, bei offener Seite und beim späteren Öffnen.
+    func testKontingentEndet() {
+        var user = Bediener("recherche", options: ["-recherche", "kontingentKurz"] + server("recherche"))
+        user.expect("aufgebraucht", timeout: 20)
+        XCTAssertFalse(user.app.buttons["Suchen"].firstMatch.isEnabled, "Trotz verbrauchtem Kontingent lässt sich suchen")
+        XCTAssertTrue(user.element("aufgebraucht").waitForNonExistence(timeout: 45), "Der Satz bleibt nach dem Ende stehen")
+        XCTAssertTrue(button("Suchen", user).isEnabled); user.photograph("recherche-kontingent-vorbei", in: self)
+        // Acht Tage später.
+        user = Bediener("recherche", options: ["-recherche", "kontingent", "-uhr", "11520"] + server("recherche"))
+        user.expect("Lies sie vorher durch", timeout: 20)
+        XCTAssertFalse(user.element("aufgebraucht").exists, "Der alte Satz steht noch da"); XCTAssertTrue(button("Suchen", user).isEnabled)
     }
 
     /// Die Frage klingt harmlos, aber Claude verwies auf Hilfe, ohne eine Quelle: Der Verweis bleibt, auch nach einem Neustart.
     func testHilfeOhneQuelle() {
         var user = proposal("rechercheHilfe", more: ["-frisch"] + Self.own)
         XCTAssertFalse(help(user).exists, "Ohne Grund steht die Hilfe schon vor der Suche da")
-        search(user); user.expect("kein Ergebnis mit einer Quelle", timeout: 20); user.settle()
+        search(user); user.expect("Dazu gibt es keine Quelle", timeout: 20); user.settle()
         XCTAssertTrue(help(user).exists, "Der Verweis auf Hilfe ging verloren")
-        XCTAssertFalse(user.element("Frag anders").exists)
+        XCTAssertFalse(user.element("Stell die Frage anders").exists)
         user.photograph("recherche-hilfe", in: self); Thread.sleep(forTimeInterval: 2)
         user = Bediener("assistent", options: server("recherche") + Self.own)
-        user.tap("Gespräche"); user.tap("Hilft mir etwas beim Einschlafen?"); user.expect("kein Ergebnis mit einer Quelle"); user.settle()
+        user.tap("Gespräche"); user.tap("Hilft mir etwas beim Einschlafen?"); user.expect("Dazu gibt es keine Quelle"); user.settle()
         XCTAssertTrue(help(user).exists, "Nach dem Neustart fehlt die Hilfe")
     }
 
     /// Ein Laborwort braucht „Trotzdem suchen“, ein eigener Blutdruckwert bleibt hier, bis er aus der Frage ist. Ein Hinweis allein sperrt nicht.
     func testPersoenlich() {
         var user = proposal("recherchePersoenlich")
-        user.expect("Klingt nach einer persönlichen Angabe"); user.photograph("recherche-persoenlich", in: self)
+        user.expect("klingt nach einer persönlichen Angabe"); user.photograph("recherche-persoenlich", in: self)
         XCTAssertFalse(user.app.buttons["Suchen"].exists, "Ein Laborwort geht ohne Nachfrage hinaus")
         button("Trotzdem suchen", user).tap(); user.expect("Aus dem Netz", timeout: 20)
         user = proposal("recherche")
-        XCTAssertFalse(user.element("Klingt nach einer persönlichen Angabe").exists)
-        user.type(" Blutdruck ", into: field(user)); user.expect("Klingt nach einer persönlichen Angabe")
+        XCTAssertFalse(user.element("klingt nach einer persönlichen Angabe").exists)
+        append(" Blutdruck ", user); user.expect("klingt nach einer persönlichen Angabe")
         XCTAssertTrue(button("Suchen", user).isEnabled, "Der Hinweis soll nicht sperren")
-        user.type("150/95", into: field(user)); user.expect("Werte zu Blutzucker und Blutdruck gehen an keine KI")
+        append("150/95", user); user.expect("Werte zu Blutzucker und Blutdruck gehen an keine KI")
         XCTAssertFalse(button("Suchen", user).isEnabled, "Ein eigener Blutdruckwert ließe sich suchen")
         user.photograph("recherche-gesperrt", in: self)
     }
@@ -129,7 +157,7 @@ final class RechercheTests: XCTestCase {
             XCTAssertFalse(user.element("Aus dem Netz").exists)
             search(user); user.expect("Aus dem Netz", timeout: 20)
         }
-        for (fall, text) in [("rechercheAus", "macht gerade Pause"), ("rechercheKontingent", "aufgebraucht"), ("rechercheOhne", "kein Ergebnis mit einer Quelle")] {
+        for (fall, text) in [("rechercheAus", "macht gerade Pause"), ("rechercheKontingent", "aufgebraucht"), ("rechercheOhne", "Dazu gibt es keine Quelle")] {
             let user = proposal(fall)
             search(user); user.expect(text, timeout: 20); user.settle(); user.photograph("recherche-\(fall)", in: self)
             XCTAssertFalse(user.element("Aus dem Netz").exists)
@@ -190,7 +218,7 @@ final class RechercheTests: XCTestCase {
             let user = Bediener("recherche", options: ["-recherche", "offen"] + server("recherche") + more)
             user.expect("Im Netz suchen", timeout: 20); user.settle()
             if !field(user).isHittable { _ = user.scroll(to: field(user)) }
-            user.type(" Heuschnupfen", into: field(user)); user.settle(); user.photograph("tastatur-\(name)", in: self)
+            append(" Heuschnupfen", user); user.settle(); user.photograph("tastatur-\(name)", in: self)
             XCTAssertTrue(field(user).isHittable, "\(name): Das Feld ist beim Tippen verdeckt")
             XCTAssertTrue((field(user).value as? String ?? "").contains("Heuschnupfen"), "\(name): Getipptes fehlt")
             // Nur das Feld auf der Karte braucht jetzt Platz. Die 112 bleibt.
@@ -225,7 +253,7 @@ final class RechercheTests: XCTestCase {
     /// Endet die App während der Suche, sucht sie danach nicht von selbst weiter. Ein Ergebnis und Getipptes bleiben.
     func testNeustart() {
         var user = proposal("rechercheLangsam", more: ["-frisch"] + Self.own)
-        user.type(" Zink", into: field(user))
+        append(" Zink", user)
         let typed = field(user).value as? String
         search(user); user.expect("Sucht im Netz"); Thread.sleep(forTimeInterval: 2)      // bis gesichert ist
         user = Bediener("assistent", options: server("recherche") + Self.own)
@@ -258,13 +286,16 @@ final class RechercheTests: XCTestCase {
 
     /// Jeder gespeicherte Zustand als Bild.
     func testZustaende() {
-        for (fall, text) in [("offen", "Lies sie vorher durch"), ("wert", "Klingt nach einer persönlichen Angabe"), ("notfall", "112"), ("zuLang", "Zeichen zu viel"), ("beendet", "Die Suche wurde nicht fertig."), ("abgelehnt", "Doch suchen"),
-                             ("ohneNetz", "Keine Internetverbindung"), ("aus", "macht gerade Pause"), ("kontingent", "aufgebraucht"), ("nichts", "kein Ergebnis mit einer Quelle"), ("gefunden", "Quellen"), ("hilfe", "kein Ergebnis mit einer Quelle"), ("hilfeGefunden", "Quellen")] { show(fall, text) }
+        for fall in ["gefunden", "gekuerzt", "lang"] { show(fall, "Aus dem Netz", prefix: "ganz-", pages: 8, more: []) }
+        show("gekuerzt", "hier gekürzt"); show("zyklus", "Fragen zum Zyklus gehen an keine KI", more: ["-zyklus"]); show("blutdruck", "Werte zu Blutzucker und Blutdruck gehen an keine KI")
+        show("krise", "TelefonSeelsorge"); show("persoenlich", "Trotzdem suchen")
+        for (fall, text) in [("offen", "Lies sie vorher durch"), ("wert", "klingt nach einer persönlichen Angabe"), ("notfall", "112"), ("zuLang", "Zeichen zu viel"), ("beendet", "Die Suche wurde nicht fertig."), ("abgelehnt", "Doch suchen"),
+                             ("ohneNetz", "Keine Internetverbindung"), ("aus", "macht gerade Pause"), ("kontingent", "aufgebraucht"), ("nichts", "Dazu gibt es keine Quelle"), ("gefunden", "Quellen"), ("hilfe", "Dazu gibt es keine Quelle"), ("hilfeGefunden", "Quellen")] { show(fall, text) }
         show("abgelaufen", "Neuen Code eingeben", server: "abgelaufen")
     }
     func testGrosseSchrift() {
-        for (fall, text) in [("wert", "persönlichen"), ("notfall", "112"), ("ohneNetz", "Internetverbindung"), ("lang", "Quellen")] { show(fall, text, prefix: "gross-", pages: 3, more: Self.large) }
-        for (fall, text) in [("zuLang", "Zeichen zu viel"), ("lang", "Quellen")] { show(fall, text, prefix: "groesste-", pages: 4, more: Self.largest) }
+        for (fall, text) in [("wert", "persönlichen"), ("notfall", "112"), ("krise", "TelefonSeelsorge"), ("ohneNetz", "Internetverbindung"), ("gekuerzt", "Quellen")] { show(fall, text, prefix: "gross-", pages: 10, more: Self.large) }
+        for (fall, text) in [("zuLang", "Zeichen zu viel"), ("notfall", "112"), ("gekuerzt", "Quellen")] { show(fall, text, prefix: "groesste-", pages: 16, more: Self.largest) }
     }
     private func show(_ fall: String, _ text: String, server name: String = "recherche", prefix: String = "", pages: Int = 1, more: [String] = []) {
         let user = Bediener("recherche", options: ["-recherche", fall] + server(name) + more)
@@ -272,8 +303,13 @@ final class RechercheTests: XCTestCase {
         let small = user.smallTargets()
         XCTAssertTrue(small.isEmpty, "\(fall): zu klein \(small)")
         XCTAssertTrue(user.element("112").exists, "\(fall): Die 112 fehlt")
-        XCTAssertEqual(help(user).exists, ["notfall", "hilfe", "hilfeGefunden"].contains(fall), "\(fall): Hilfe auf der Karte")
+        XCTAssertEqual(help(user).exists, ["notfall", "krise", "hilfe", "hilfeGefunden"].contains(fall), "\(fall): Hilfe auf der Karte")
+        if ["zyklus", "blutdruck", "kontingent"].contains(fall) { XCTAssertFalse(button("Suchen", user).isEnabled, "\(fall): lässt sich suchen") }
         if fall == "zuLang" { XCTAssertFalse(button("Suchen", user).isEnabled, "Eine zu lange Frage ließe sich senden") }
-        user.photograph("\(prefix)recherche-\(fall)", pages: pages, in: self)
+        // Weiter oben ansetzen, unten läge der Finger auf der festen Leiste und nichts rollte.
+        user.photograph("\(prefix)recherche-\(fall)", pages: pages, from: 0.6, in: self)
+        guard pages > 1, ["gefunden", "gekuerzt", "lang"].contains(fall) else { return }
+        let end = user.element("Zusammengefasst von Claude"), bar = user.app.descendants(matching: .any).matching(identifier: "eingabe").firstMatch
+        XCTAssertTrue(end.exists && end.frame.maxY <= bar.frame.minY + 1, "\(prefix)\(fall): Der Schluss des Ergebnisses ist auf keinem Bild")
     }
 }

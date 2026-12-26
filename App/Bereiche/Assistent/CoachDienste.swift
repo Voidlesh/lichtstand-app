@@ -9,18 +9,22 @@ struct CoachFehler: LocalizedError, Equatable {
     let message: String, remedies: [Remedy]
     /// Bei Fehlern des Servers.
     var code: ServerProblem.Code?
+    /// Ende der Sperre bei einem aufgebrauchten Kontingent.
+    var resetsAt: Date?
     var errorDescription: String? { message }
 
     init(message: String, remedy: Remedy?) { self.init(message: message, remedies: remedy.map { [$0] } ?? []) }
     init(message: String, remedies: [Remedy]) { self.message = message; self.remedies = remedies }
     /// `effects`: was dieselbe Antwort vorher schon eingetragen oder vorgeschlagen hat.
     init(_ problem: ServerProblem, effects: [ChangeRecord] = [], hasPhoto: Bool = false) {
-        message = problem.text(hasEntry: effects.contains { $0.state == .applied }, hasEffect: !effects.isEmpty, hasPhoto: hasPhoto); remedies = problem.remedies(hasEffect: !effects.isEmpty, hasPhoto: hasPhoto); code = problem.code
+        message = problem.text(hasEntry: effects.contains { $0.state == .applied }, hasEffect: !effects.isEmpty, hasPhoto: hasPhoto); remedies = problem.remedies(hasEffect: !effects.isEmpty, hasPhoto: hasPhoto); code = problem.code; resetsAt = problem.resetsAt
     }
+
+    func pause(at now: Date) -> Date? { code.flatMap { ServerProblem($0, resetsAt: resetsAt).pause(at: now) } }
 
     func without(_ remedy: Remedy) -> CoachFehler {
         var copy = CoachFehler(message: message, remedies: remedies.filter { $0 != remedy })
-        copy.code = code
+        copy.code = code; copy.resetsAt = resetsAt
         return copy
     }
 

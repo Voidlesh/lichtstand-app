@@ -199,7 +199,7 @@ struct FinishedAnswer: Equatable {
         case .answered: "Deine Antwort ist da. Du findest sie im Gespräch mit dem Assistenten."
         case .failed: "Auf deine letzte Frage kam keine Antwort. Woran es liegt, steht im Gespräch mit dem Assistenten."
         case .found: "Das Ergebnis deiner Suche im Netz ist da. Du findest es im Gespräch mit dem Assistenten."
-        case .foundNothing: "Deine Suche im Netz ergab nichts mit einer Quelle, die sich zeigen lässt. Die Frage steht im Gespräch mit dem Assistenten."
+        case .foundNothing: "Zu deiner Suche im Netz gibt es keine Quelle, die sich zeigen lässt. Die Frage steht im Gespräch mit dem Assistenten."
         case .searchFailed: "Deine Suche im Netz hat nicht geklappt. Woran es liegt, steht im Gespräch mit dem Assistenten."
         }
     }

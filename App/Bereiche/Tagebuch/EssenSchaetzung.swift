@@ -99,6 +99,7 @@ struct EssenSchaetzungView: View {
         }
         .task(id: request) { await estimate() }
         .task(id: picked) { await loadPicked() }
+        .task(id: failure?.resetsAt) { await waitForEnd() }
         .sheet(item: $sheet) { destination($0) }
         .fullScreenCover(isPresented: $showCamera) {
             EssenFotoKamera { image in
@@ -232,11 +233,11 @@ struct EssenSchaetzungView: View {
             photoSection
             Section {
                 if isPaused {
-                    Button("Schätzen", systemImage: "sparkles") { start() }.disabled(trimmed.isEmpty && photo == nil).formularZeile()
+                    Button("Schätzen", systemImage: "sparkles") { start() }.disabled(trimmed.isEmpty && photo == nil || isLocked).formularZeile()
                 } else {
                     Button("Schätzen", systemImage: "sparkles") { start() }
                         .buttonStyle(.main(Theme.food))
-                        .disabled(trimmed.isEmpty && photo == nil)
+                        .disabled(trimmed.isEmpty && photo == nil || isLocked)
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                 }
@@ -256,6 +257,20 @@ struct EssenSchaetzungView: View {
 
     /// Kontingent leer oder Pause: Ein neuer Versuch bringt jetzt nichts, von Hand geht es weiter.
     private var isPaused: Bool { failure?.code.map { [.quotaUsed, .aiOff, .budgetUsed].contains($0) } ?? false }
+
+    /// Ein neuer Versuch brächte sicher nur denselben Satz: Kontingent leer bis zu einem bekannten Zeitpunkt, oder ein Foto, obwohl für heute alle verbraucht sind.
+    /// Klingt der Text nach einem Notfall oder etwas Geschütztem, bleibt der Knopf frei, denn das beantwortet die App selbst.
+    private var isLocked: Bool {
+        guard provider == .claude, let failure, failure.pause(at: Gespraeche.now) != nil || failure.code == .photoLimit && photo != nil else { return false }
+        return RegelCoach.mealPriority(trimmed, isCleared: cleared == trimmed, model: model) == nil && (hint != nil || QuestionTopic.mealHint(trimmed) == nil)
+    }
+
+    /// Die Sperre endet auch bei offener Seite: Satz weg, Knopf frei.
+    private func waitForEnd() async {
+        guard let end = failure?.pause(at: Gespraeche.now) else { return }
+        try? await Task.sleep(for: .seconds(end.timeIntervalSince(Gespraeche.now) + 1))
+        if !Task.isCancelled { failure = nil }
+    }
 
     @ViewBuilder private func failureSection(_ failure: CoachFehler) -> some View {
         Section {

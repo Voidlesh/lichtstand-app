@@ -64,8 +64,9 @@ struct Bediener {
     }
 
     /// Schreibt in ein Feld, sobald es die Eingabe hat.
-    func type(_ text: String, into target: XCUIElement) {
-        tap(target) { app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == 1")).firstMatch.waitForExistence(timeout: 3) }
+    /// `place`: dorthin getippt landet die Schreibmarke, sonst in der Mitte des Feldes.
+    func type(_ text: String, into target: XCUIElement, at place: XCUICoordinate? = nil) {
+        tap(target, at: place) { app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == 1")).firstMatch.waitForExistence(timeout: 3) }
         target.typeText(text)
     }
 

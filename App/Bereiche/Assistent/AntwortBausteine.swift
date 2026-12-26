@@ -6,23 +6,39 @@ import SwiftUI
 /// Hinweis und Nummern zum Antippen, immer vor der Antwort.
 struct Notrufblock: View {
     let note: String?, calls: [HelpLine]
+    /// Diese Nummern stehen als auffällige Knöpfe da, gleich groß. Für einen klaren Notfall neben etwas anderem zum Antippen.
+    var main: [HelpLine] = []
     var measured: (CGFloat) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             if let note { Text(note.withGluedNumbers).accessibilityLabel(note).font(.footnote).foregroundStyle(Theme.textSoft) }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Theme.Space.s) { buttons }
-                // Untereinander darf die Schrift eher kleiner werden als abgeschnitten.
-                VStack(alignment: .leading, spacing: Theme.Space.s) { buttons }.minimumScaleFactor(0.6)
-            }
+            if !main.isEmpty { sideBySide { loud } }
+            if main.count < calls.count { sideBySide { quiet } }
         }
         .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measured($0) }
     }
 
-    private var buttons: some View {
-        ForEach(calls, id: \.self) { line in
+    private func sideBySide(@ViewBuilder _ buttons: () -> some View) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Theme.Space.s) { buttons() }
+            // Untereinander darf die Schrift eher kleiner werden als abgeschnitten.
+            VStack(alignment: .leading, spacing: Theme.Space.s) { buttons() }.minimumScaleFactor(0.6)
+        }
+    }
+
+    private var loud: some View {
+        ForEach(main, id: \.self) { line in
+            Link(destination: line.url) {
+                HStack(spacing: Theme.Space.s) { Image(systemName: "phone.fill").accessibilityHidden(true); Text(line.title).lineLimit(1) }
+            }
+            .buttonStyle(.main).accessibilityLabel(line.spoken)
+        }
+    }
+
+    private var quiet: some View {
+        ForEach(calls.filter { !main.contains($0) }, id: \.self) { line in
             Link(destination: line.url) {
                 // Kein `Label`: In einer Formularzeile rückt es Zeichen und Text weit auseinander.
                 HStack(spacing: Theme.Space.s) { Image(systemName: "phone.fill").accessibilityHidden(true); Text(line.title) }.font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)

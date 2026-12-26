@@ -149,8 +149,9 @@ struct EinladungsCode: View {
 
 /// So groß wie der Hauptknopf daneben, nur ohne Farbe.
 struct GleicherKnopf: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.center)
+        configuration.label.font(.headline).foregroundStyle(isEnabled ? Theme.text : Theme.textSoft).multilineTextAlignment(.center)
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
             .frame(maxWidth: .infinity, minHeight: 50).background(Theme.cardStrong, in: .capsule).contentShape(.capsule).opacity(configuration.isPressed ? 0.75 : 1)
     }

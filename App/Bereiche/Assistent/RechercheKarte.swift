@@ -18,6 +18,8 @@ struct RechercheKarte: View {
     @State private var isLong = false
     /// Warnungen über dem Feld, die VoiceOver schon angesagt hat.
     @State private var heard: [String]?
+    /// Bis zum Ende einer Sperre wird nur einmal gewartet und danach neu gezeichnet.
+    @State private var now = Gespraeche.now
     @FocusState private var isTyping: Bool
     @Environment(\.scenePhase) private var scenePhase
 
@@ -49,7 +51,13 @@ struct RechercheKarte: View {
         .onChange(of: isTyping) {
             if isTyping { talk.editedResearch = id } else { endTyping(); keep() }
         }
-        .onChange(of: scenePhase) { if scenePhase != .active { keep() } }
+        .onChange(of: scenePhase) { if scenePhase == .active { now = Gespraeche.now } else { keep() } }
+        .task(id: card.problem?.resetsAt) {
+            now = Gespraeche.now
+            guard let end = card.problem?.pause(at: now) else { return }
+            try? await Task.sleep(for: .seconds(end.timeIntervalSince(now) + 1))
+            if !Task.isCancelled { now = Gespraeche.now }
+        }
         .onDisappear { endTyping(); keep() }
         .task(id: card.isSearching) {
             isLong = false
@@ -80,7 +88,7 @@ struct RechercheKarte: View {
         if isDone { isTyping = false }
     }
     private var tooMany: Int { ResearchQuestion.excess(card.question) }
-    private static let personal = "Klingt nach einer persönlichen Angabe"
+    private static let personal = "Das klingt nach einer persönlichen Angabe. Nimm sie heraus, wenn sie hierbleiben soll."
     /// Was im Gespräch bei Claude hierbliebe, bleibt auch hier.
     private var hold: ResearchQuestion.Hold? { RegelCoach.researchHold(card.question, model: model) }
     private var holdText: String? {
@@ -121,15 +129,18 @@ struct RechercheKarte: View {
             .overlay { RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous).strokeBorder(isTyping ? Theme.textSoft : Theme.line, lineWidth: 1) }
             .id(RechercheFeld(id: id))
         if tooMany > 0 { hint(tooMany == 1 ? "Ein Zeichen zu viel. Kürze die Frage." : "\(tooMany) Zeichen zu viel. Kürze die Frage.") }
-        Text.ganz("Nur diese Frage geht an die Suche, ohne deine Werte. Lies sie vorher durch.").font(.subheadline).foregroundStyle(Theme.textSoft)
+        // Eine gesperrte Frage geht nirgends hin.
+        if holdText == nil { Text.ganz(isPersonal ? "Die Frage geht genau so an die Suche, wie sie hier steht." : "Nur diese Frage geht an die Suche, ohne deine Werte. Lies sie vorher durch.").font(.subheadline).foregroundStyle(Theme.textSoft) }
         if model.isServerBlocked { hint("Mit Beispieldaten geht nichts ins Netz.") } else if !talk.maySearch(model) { hint("Dieses Gespräch geht nicht weiter, deshalb lässt sich hier nicht mehr suchen.") }
         if needsSetup {
             Button { showsSetup = true } label: { Text.ganz(card.problem?.code == .noConsent ? "Zustimmung ansehen" : ServerZugang.shared.codeTitle) }.buttonStyle(.main)
-        } else {
-            Button { isTyping = false; talk.search(id, isCleared: hold == .report, model) } label: { Text.ganz(hold == .report ? "Trotzdem suchen" : "Suchen") }
-                .buttonStyle(.main).disabled(RegelCoach.research(card.question, isCleared: hold == .report, model: model) == nil || model.isServerBlocked || !talk.maySearch(model))
-        }
+        } else if card.emergency == nil { go.buttonStyle(.main) } else { go.buttonStyle(GleicherKnopf()) }
         Button { isTyping = false; talk.decline(research: id, model) } label: { Text.ganz("Nicht suchen") }.buttonStyle(GleicherKnopf())
+    }
+
+    private var go: some View {
+        Button { isTyping = false; talk.search(id, isCleared: hold == .report, model) } label: { Text.ganz(hold == .report ? "Trotzdem suchen" : "Suchen") }
+            .disabled(RegelCoach.research(card.question, isCleared: hold == .report, model: model) == nil || model.isServerBlocked || !talk.maySearch(model) || card.problem?.pause(at: now) != nil)
     }
 
     /// Erst die Zustimmung oder der Code, vorher ginge jede Suche ins Leere. Ist beides da, steht wieder „Suchen“ da.
@@ -139,7 +150,8 @@ struct RechercheKarte: View {
     private var status: String? {
         switch card.state {
         case .cut: "Die Suche wurde nicht fertig."
-        case .nothing: "Dazu kam kein Ergebnis mit einer Quelle, die sich zeigen lässt." + (needsHelp ? "" : " Frag anders.")
+        case .nothing: "Dazu gibt es keine Quelle, die sich hier zeigen lässt." + (needsHelp ? "" : " Stell die Frage anders.")
+        case .failed where card.problem?.isOver(at: now) == true: nil
         case .failed: needsSetup || ![.unauthorized, .noConsent].contains(card.problem?.code) ? card.problem?.researchText() : nil
         default: nil
         }
@@ -147,7 +159,7 @@ struct RechercheKarte: View {
 
     /// Klingt die Frage nach einem Notfall oder verwies Claude bei der Suche auf Hilfe, steht sie über allem, vor der Suche und danach.
     @ViewBuilder private var help: some View {
-        if needsHelp { Notrufblock(note: QuestionTopic.hint, calls: HelpLine.allCases) }
+        if needsHelp { Notrufblock(note: QuestionTopic.hint, calls: HelpLine.allCases, main: card.emergency?.mainLines ?? []) }
     }
     private var needsHelp: Bool { card.needsHelp || soundsUrgent }
     private var soundsUrgent: Bool { QuestionTopic.needsHelpFirst(card.question) }
@@ -167,8 +179,9 @@ struct RechercheKarte: View {
 
     @ViewBuilder private var declined: some View {
         head("Nicht im Netz gesucht", nil)
+        help
         Button { talk.reopen(research: id, model) } label: { Text.ganz("Doch suchen").font(.subheadline.weight(.semibold)).underline().foregroundStyle(Theme.text) }
-            .buttonStyle(TextButtonStyle(alignment: .leading)).padding(.vertical, -Theme.Space.s)
+            .buttonStyle(TextButtonStyle(alignment: .leading)).padding(.vertical, -Theme.Space.s).padding(.leading, RechercheKopf.textEdge)
     }
 
     private func head(_ title: String, _ note: String?) -> some View { RechercheKopf(title: title, note: note) }
@@ -185,15 +198,19 @@ struct RechercheKarte: View {
 /// Weltkugel in Blau: So sieht im Gespräch nur aus, was mit dem Netz zu tun hat.
 private struct RechercheKopf: View {
     let title: String, note: String?
+    private static let globe: CGFloat = 40
+    /// Linker Rand des Titels, neben der Weltkugel.
+    static let textEdge = globe + Theme.Space.m
+
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
             Image(systemName: "globe").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.water)
-                .frame(width: 40, height: 40).background(Theme.water.opacity(0.16), in: .circle).accessibilityHidden(true)
+                .frame(width: Self.globe, height: Self.globe).background(Theme.water.opacity(0.16), in: .circle).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text.ganz(title).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                 if let note { Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft) }
             }
-            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: Self.globe, alignment: .leading)
         }
     }
 }
@@ -207,7 +224,7 @@ private struct RechercheErgebnis<Help: View>: View {
         RechercheKopf(title: "Aus dem Netz", note: "„\(question)“")
         help
         ForEach(findings.paragraphs.indices, id: \.self) { index in
-            Text.ganz(findings.paragraphs[index]).font(.subheadline).lineSpacing(4).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
+            paragraph(findings.paragraphs[index])
         }
         if findings.isCut { Text.ganz("Das Ergebnis war länger und ist hier gekürzt.").font(.footnote).foregroundStyle(Theme.textSoft) }
         Divider().overlay(Theme.line)
@@ -219,21 +236,32 @@ private struct RechercheErgebnis<Help: View>: View {
         Text.ganz("Zusammengefasst von Claude aus fremden Seiten, nicht aus deinen Werten. Kein Ersatz für ärztlichen Rat.").font(.footnote).foregroundStyle(Theme.textSoft)
     }
 
+    /// Aufzählungen rücken ein wie im Gespräch, der Text bleibt reiner Text.
+    private func paragraph(_ text: String) -> some View {
+        let line = AnswerLine.split(text).first
+        return HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+            if let marker = line?.marker { Text.ganz(marker).foregroundStyle(Theme.textSoft).accessibilityHidden(marker == "•") }
+            Text.ganz(line?.text ?? text).lineSpacing(4).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .font(.subheadline).accessibilityElement(children: .combine)
+    }
+
     /// Der Name der Seite steht ganz und zuerst da: An ihm erkennt man, wohin es geht.
     private func row(_ source: WebSource) -> some View {
-        Button { openURL(source.address.url) } label: {
+        let isUnnamed = source.title == source.address.host
+        return Button { openURL(source.address.url) } label: {
             HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text.ganz(source.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                    Text.ganz(source.address.host).font(.footnote.weight(.medium)).foregroundStyle(Theme.water)
-                    if !source.address.shownPath.isEmpty { Text.ganz(source.address.shownPath).font(.caption).foregroundStyle(Theme.textFaint) }
+                    Text.ganz(isUnnamed ? source.address.hostForDisplay : source.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                    if !isUnnamed { Text.ganz(source.address.hostForDisplay).font(.footnote.weight(.medium)).foregroundStyle(Theme.water) }
+                    if !source.address.shownPath.isEmpty { Text.ganz(source.address.pathForDisplay).font(.caption).foregroundStyle(Theme.textFaint) }
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
             }
             .padding(.vertical, Theme.Space.s).frame(minHeight: 44).contentShape(.rect)
         }
-        .buttonStyle(.plain).accessibilityLabel("\(source.title), \(source.address.host)")
+        .buttonStyle(.plain).accessibilityLabel(isUnnamed ? source.address.host : "\(source.title), \(source.address.host)")
         .accessibilityHint("Öffnet die Seite").accessibilityIdentifier("quelle")
     }
 }

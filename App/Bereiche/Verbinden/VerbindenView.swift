@@ -220,7 +220,8 @@ private struct Adresse: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Text.ganz(text).font(.system(.footnote, design: .monospaced)).foregroundStyle(Theme.text).textSelection(.enabled)
+            // Nicht markierbar: Kopiert wird nur mit dem Knopf, die Anzeige enthält unsichtbare Umbruchstellen.
+            Text.ganz(text.breakableAddress).accessibilityLabel(text).font(.system(.footnote, design: .monospaced)).foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             Button { UIPasteboard.general.string = text; isCopied = true } label: { Label(isCopied ? "Kopiert" : action, systemImage: isCopied ? "checkmark" : "doc.on.doc") }
                 .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
@@ -284,12 +285,14 @@ private struct ErlaubenView: View {
         }
     }
 
+    private func origin(_ host: String) -> String { who.kind == .computer ? "\(host), ein Computer, keine Webseite" : "\(who.title) · \(host)" }
+
     /// Wer es ist, die Warnung und das Feld gehören in eine Karte: Mit offener Tastatur ist auf einem kleinen iPhone nur sie zu sehen.
     private var number: some View {
         VStack(spacing: Theme.Space.s) {
             Text.ganz(who.kind == .computer ? "Welche Zahl zeigt die Seite für dieses Programm?" : "Welche Zahl zeigt die Seite für \(who.title)?").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             VStack(spacing: 2) {
-                Text.ganz(who.kind == .computer ? "\(who.host), ein Computer, keine Webseite" : "\(who.title) · \(who.host)").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(origin(who.host.breakableAddress)).accessibilityLabel(origin(who.host)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 if let name = who.calledItself { Text.ganz("nennt sich „\(name)“").font(.footnote).foregroundStyle(Theme.textSoft) }
             }
             Hinweiszeile(text: "Erlaube es nur, wenn du es gerade selbst gestartet hast.")

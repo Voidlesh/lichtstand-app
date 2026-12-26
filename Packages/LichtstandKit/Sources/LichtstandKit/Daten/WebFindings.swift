@@ -41,6 +41,10 @@ public struct WebAddress: Codable, Sendable, Hashable {
         return path.count > 60 ? path.prefix(59) + "…" : String(path)
     }
 
+    /// Nur zum Zeichnen. Link und Vorlesen nehmen `url` und `host`.
+    public var hostForDisplay: String { host.breakableAddress }
+    public var pathForDisplay: String { shownPath.breakableAddress }
+
     /// Kein Leerzeichen, nichts Unsichtbares und nichts, was Browser anders lesen als Menschen.
     private static func isMisleading(_ scalar: Unicode.Scalar) -> Bool { scalar.properties.isWhitespace || isHidden(scalar) || "\\\"<>^`{|}".unicodeScalars.contains(scalar) }
     private static func isHidden(_ scalar: Unicode.Scalar) -> Bool {
@@ -70,6 +74,21 @@ public struct WebAddress: Codable, Sendable, Hashable {
             // „xn--…“ zeigt im Browser andere Zeichen, als hier dastehen.
             return !part.dropFirst(2).hasPrefix("--")
         }
+    }
+}
+
+public extension String {
+    /// Eine Adresse nur für die Anzeige, mit unsichtbaren Umbruchstellen: nach jedem Satzzeichen und mitten in langen Teilen. Ohne sie setzt
+    /// iOS beim Umbruch einen Bindestrich, der nicht zur Adresse gehört. Nie kopieren, öffnen oder vorlesen.
+    var breakableAddress: String {
+        var shown = "", part = ""
+        func close() { shown += part.count > 8 ? part.map(String.init).joined(separator: "\u{200B}") : part; part = "" }
+        for character in self {
+            if character.isLetter || character.isNumber { part.append(character); continue }
+            close(); shown.append(character); shown += "\u{200B}"
+        }
+        close()
+        return shown
     }
 }
 

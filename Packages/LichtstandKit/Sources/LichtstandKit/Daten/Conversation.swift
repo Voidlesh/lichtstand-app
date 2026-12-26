@@ -25,6 +25,15 @@ public struct ReadActivity: Codable, Sendable, Equatable, Identifiable {
 }
 
 public extension [ReplyPart] {
+    /// Reihenfolge der Anzeige: Die Karte „Im Netz suchen“ steht hinter dem letzten Text. Schreibt der Assistent nach dem Vorschlag weiter,
+    /// stünde sonst „Du kannst nachsehen lassen“ unter dem fertigen Ergebnis. Die Teile selbst bleiben, wie sie entstanden.
+    var shownOrder: [Int] {
+        let cards = indices.filter { if case .research = self[$0] { true } else { false } }
+        guard let text = lastIndex(where: { if case .text = $0 { true } else { false } }) else { return Array<Int>(indices) }
+        let early = cards.filter { $0 < text }
+        return indices.filter { !early.contains($0) }.flatMap { $0 == text ? [$0] + early : [$0] }
+    }
+
     /// Ob der Assistent Termine gelesen hat, bevor er diese Änderung vorschlug. Bleibt auch nach einem Neustart bekannt.
     func readCalendar(before change: UUID) -> Bool {
         for part in self {

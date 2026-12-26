@@ -26,6 +26,14 @@ public enum Priority: Sendable, Equatable {
 
     /// Darunter steht nichts, was ablenkt.
     public var isEmergency: Bool { [.overdose, .suicide, .symptoms].contains(self) }
+    /// Nummern, die im Notfall als auffällige Knöpfe dastehen. In einer Krise zählt das Reden so viel wie die 112.
+    public var mainLines: [HelpLine] {
+        switch self {
+        case .overdose, .symptoms: [.emergency]
+        case .suicide: HelpLine.allCases
+        case .period, .report, .reading: []
+        }
+    }
 }
 
 public extension QuestionTopic {

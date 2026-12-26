@@ -48,6 +48,19 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         #expect(WebAddress("https://beispiel.de/" + String(repeating: "a", count: WebAddress.longest)) == nil)
     }
 
+    /// Ein Bindestrich vom Umbruch wäre eine andere Adresse. Unsichtbare Umbruchstellen machen ihn unnötig, sonst ändert sich nichts.
+    @Test(arguments: ["https://gesundheitsinformationen.beispielverlagsgesellschaft.example.com/ratgeber/nahrungsergaenzungsmittel?ansicht=lang&seite=3", "https://www.example.org/magnesium-schlaf", "https://beispiel.de/"])
+    func umbruchstellen(_ text: String) throws {
+        let address = try #require(WebAddress(text)), gap: Character = "\u{200B}"
+        for (shown, real) in [(address.hostForDisplay, address.host), (address.pathForDisplay, address.shownPath)] {
+            #expect(shown.filter { $0 != gap } == real)
+            let longest = shown.split(separator: gap).map(\.count).max() ?? 0
+            #expect(longest <= 9, "Ein Stück ohne Umbruchstelle ist zu lang: \(shown)")
+        }
+        #expect(!address.host.contains(gap) && !address.url.absoluteString.contains(gap) && !address.text.contains(gap))
+        #expect("www.example.org".breakableAddress == "www.\u{200B}example.\u{200B}org", "Kurze Namen bleiben beisammen")
+    }
+
     /// Auch aus einer gespeicherten Datei kommt keine andere Form.
     @Test func gespeichertNurErlaubtes() throws {
         #expect(throws: (any Error).self) { try JSONDecoder().decode(WebAddress.self, from: Data(#""http://beispiel.de""#.utf8)) }
@@ -185,6 +198,33 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         }
         var failed = ResearchCard("A"); start(&failed); failed.end(.init(ServerProblem(.quotaUsed, resetsAt: until)))
         #expect(failed.problem == ServerProblem(.quotaUsed, resetsAt: until))
+    }
+
+    /// Bis zum Ende der Sperre bringt „Suchen“ nur denselben Satz, danach stimmt der Satz nicht mehr.
+    @Test func sperreEndet() {
+        let end = Date(timeIntervalSinceReferenceDate: 800_000_000), problem = ServerProblem(.quotaUsed, resetsAt: end)
+        #expect(problem.pause(at: end.addingTimeInterval(-1)) == end && !problem.isOver(at: end.addingTimeInterval(-1)))
+        #expect(problem.pause(at: end) == nil && problem.isOver(at: end))
+        // Ohne bekanntes Ende und bei anderen Fehlern sperrt nichts.
+        for other in [ServerProblem(.quotaUsed), ServerProblem(.offline), ServerProblem(.researchOff)] { #expect(other.pause(at: end) == nil && !other.isOver(at: end)) }
+    }
+
+    /// Im klaren Notfall ist der Notruf der auffällige Knopf, in einer Krise daneben die TelefonSeelsorge.
+    @Test func notfallAufDerKarte() {
+        #expect(ResearchCard("Ich habe starke Schmerzen in der Brust, was kann das sein?").emergency?.mainLines == [.emergency])
+        #expect(ResearchCard("Ich will nicht mehr leben, was kann ich tun?").emergency?.mainLines == HelpLine.allCases)
+        for calm in ["Hilft Magnesium beim Einschlafen?", "Was hilft bei niedrigem Ferritin?", "Ist ein Blutdruck von 150/95 zu hoch?"] { #expect(ResearchCard(calm).emergency == nil && !ResearchCard(calm).isUrgent, "\(calm)") }
+        var card = ResearchCard("Hilft Magnesium?"); start(&card); card.end(.nothing, needsHelp: true)
+        #expect(card.isUrgent && card.emergency == nil, "Verwies Claude auf Hilfe, weicht auch, was ablenkt")
+    }
+
+    /// Schreibt der Assistent nach dem Vorschlag weiter, steht die Karte trotzdem unter dem Text.
+    @Test func karteStehtHinterDemText() {
+        let search = ReplyPart.research("A"), change = ReplyPart.change(UUID())
+        #expect([ReplyPart.text("a"), search, .text("b")].shownOrder == [0, 2, 1])
+        #expect([search, ReplyPart.text("a"), change].shownOrder == [1, 0, 2])
+        #expect([ReplyPart.text("a"), change, .text("b"), search].shownOrder == [0, 1, 2, 3])
+        #expect([search, change].shownOrder == [0, 1] && [ReplyPart]().shownOrder.isEmpty)
     }
 
     /// Eine Karte, die diese Fassung nicht lesen kann, kostet nur die Karte.
