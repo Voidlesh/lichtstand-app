@@ -62,4 +62,19 @@ import Testing
         }
         #expect(LineBreaks.marked("ungewöhnlich") == "un\(Self.hyphen)gewöhn\(Self.hyphen)lich" && LineBreaks.marked("anvertraust") == "an\(Self.hyphen)vertraust")
     }
+
+    /// „heute“ stand auf der Uhr allein in einer Zeile: Vom zusammengeklebten „klingelt“ zählte nur das „k“, das galt als Einheit.
+    @Test func uhrzeitVorKlingelt() {
+        let shown = LineBreaks.marked(LineBreaks.wake("Unklar, ob das iPhone heute um 07:00 klingelt. Sieh dort nach.")), word = "klingelt".map(String.init).joined(separator: Self.glue)
+        #expect(shown == "Unklar, ob das iPhone heute um\u{A0}07:00 \(word). Sieh dort nach.")
+        #expect(LineBreaks.marked(LineBreaks.wake("noch 30 Min. bis 07:00")) == "noch 30\u{A0}Min. bis 07:00")
+    }
+
+    /// In normaler Schrift bleibt ein Wort ganz, das in die nächste Zeile passt.
+    @Test func trennstellenErstAbLaenge() {
+        #expect(LineBreaks.marked("in Gramm umgerechnet", from: 17) == "in Gramm umgerechnet" && LineBreaks.marked("Gesundheitswerte", from: 17) == "Gesundheitswerte")
+        #expect(LineBreaks.marked("Herzfrequenzvariabilität", from: 17) == "Herz\(Self.hyphen)frequenz\(Self.hyphen)varia\(Self.hyphen)bilität")
+        #expect(LineBreaks.marked("„Hinzufügen“ oder 30 Tage", from: 17) == "„Hinzufügen“\(Self.gap) oder 30\u{A0}Tage")
+        #expect(LineBreaks.marked("umgerechnet", from: 11) == LineBreaks.marked("umgerechnet"))
+    }
 }

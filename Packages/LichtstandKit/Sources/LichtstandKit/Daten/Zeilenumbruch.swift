@@ -18,7 +18,7 @@ public enum LineBreaks {
     }()
 
     /// So viele Zeichen passen in größter Schrift sicher in eine Zeile. Hält mehr zusammen, bräche ein Wort mittendurch.
-    private static let longest = 10
+    public static let longest = 10
     private static let months: Set<String> = ["Jan", "Feb", "März", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez", "Januar", "Februar", "April", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
 
     /// Eine Zahl bleibt bei ihrer Einheit („30 Tagen“, „90 %“), ein Tag bei seinem Monat („28. Dez.“), und „4 von 5“ und „6 × 2“ bleiben ganz.
@@ -36,15 +36,17 @@ public enum LineBreaks {
         if isRatio(left, space) || isRatio(space + 1, right) { return true }
         // Das Ende von „3 von 14“ hält nicht auch noch „Tagen“, das wäre zu lang.
         if left > 1, all[left - 1] == " ", isRatio(start(before: left - 1), left - 1) { return false }
-        let unit = all[(space + 1)..<right].prefix { $0.isLetter || $0 == "%" || $0 == "°" }
+        // `WeckerText` klebt Wörter mit unsichtbaren Zeichen zusammen, „klingelt“ hieße sonst nur „k“ und gälte als Einheit.
+        let unit = all[(space + 1)..<right].filter { String($0) != keepTogether }.prefix { $0.isLetter || $0 == "%" || $0 == "°" }
         guard !unit.isEmpty, space - left + 1 + unit.count <= longest else { return false }
         return all[space - 1].isNumber || all[space - 1] == "." && (2...3).contains(space - left) && all[space - 2].isNumber && months.contains(String(unit))
     }
 
-    public static func marked(_ text: String) -> String {
+    /// `letters`: Erst Wörter ab dieser Länge bekommen ihre Trennstellen. iOS trennt an jeder, sobald der Teil davor noch in die Zeile passt, auch wenn das Wort ganz in die nächste passte („umgerech-/net“).
+    public static func marked(_ text: String, from letters: Int = longest) -> String {
         var shown = "", word = "", before: Character?
         let all = Array(text)
-        func close() { shown += word.count > 9 ? breaks[word] ?? word : word; word = "" }
+        func close() { shown += word.count >= letters ? breaks[word] ?? word : word; word = "" }
         for (index, character) in all.enumerated() {
             defer { before = character }
             if character.isLetter { word.append(character); continue }
@@ -58,5 +60,12 @@ public enum LineBreaks {
         }
         close()
         return shown
+    }
+
+    /// Texte zum Wecker: Diese kurzen Wörter, Uhrzeiten und Dauern trennt nichts.
+    public static func wake(_ text: String) -> String {
+        ["Lichtstand", "Allgemein", "klingelt", "öffnen"].reduce(text) { $0.replacingOccurrences(of: $1, with: $1.map(String.init).joined(separator: keepTogether)) }
+            .replacingOccurrences(of: #"\b(um|ab|für) (\d\d:\d\d)"#, with: "$1\u{00A0}$2", options: .regularExpression)
+            .replacingOccurrences(of: #"(\d) (Std\.|Min\.|Stunden|Minuten|Tage?n?)"#, with: "$1\u{00A0}$2", options: .regularExpression)
     }
 }

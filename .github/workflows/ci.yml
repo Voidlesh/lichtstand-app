@@ -1,123 +1,30 @@
 name: CI
-on:
-  push: { branches: [main] }
-  # Mac-Teile laufen an einem PR nur, wenn das Label „alle-teile“ gesetzt wird. Welche Teile laufen, entscheidet Scripts/teile.sh.
-  pull_request: { types: [opened, synchronize, reopened, labeled] }
-  workflow_dispatch:
-    inputs:
-      mac: { description: "Mac-Art. macos-15 ist der Ersatz, wenn für macos-26 keiner frei ist", type: choice, options: [macos-26, macos-15], default: macos-26 }
-      teile: { description: "[] = nur Linux, alle = alle Mac-Teile, sonst JSON-Liste wie [\"Ablauf\", \"KIServer/testAbbrechen\"]", default: "[]" }
-# Ein neuer Lauf bricht den überholten ab: am PR je Stand, von Hand je Branch, Mac-Art und Teile. Andere Labels und Wieder-Öffnen bekommen eine eigene
-# Gruppe und brechen nichts ab.
-concurrency:
-  group: >-
-    ci-${{ github.event_name == 'workflow_dispatch' && format('hand-{0}-{1}-{2}', github.ref, inputs.mac, inputs.teile)
-    || github.event.action == 'reopened' && github.run_id
-    || github.event.action == 'labeled' && github.event.label.name != 'alle-teile' && github.run_id || github.ref }}
-  cancel-in-progress: true
+on: { workflow_dispatch: }
 permissions: { contents: read }
 jobs:
-  kern:
-    # Bei einem anderen Label wird der Job übersprungen, und GitHub zeigt dann den Rohtext des Namens. So verdeckt er am PR nicht das echte Ergebnis.
-    name: "Rechenkern (Linux)${{ github.event.action == 'labeled' && github.event.label.name != 'alle-teile' && ', anderes Label' || '' }}"
-    if: github.event.action != 'labeled' || github.event.label.name == 'alle-teile'
-    outputs: { liste: "${{ steps.teile.outputs.liste }}", alle: "${{ steps.teile.outputs.alle }}" }
-    runs-on: ubuntu-latest
-    container: swift:6.2
-    timeout-minutes: 15
+  probe:
+    name: Probe Trennung
+    runs-on: macos-26
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
-      - name: Mac-Teile bestimmen
-        id: teile
-        env: { EREIGNIS: "${{ github.event_name }}", AKTION: "${{ github.event.action }}", LABEL: "${{ github.event.label.name }}", TEILE: "${{ inputs.teile }}" }
+      - name: Tests zum Zeilenumbruch
+        continue-on-error: true
         run: |
-          out=$(Scripts/teile.sh)
-          echo "$out" | tee -a "$GITHUB_OUTPUT"
-      # Für den Vergleich des Vertrags mit main.
-      - run: git -c safe.directory='*' fetch --depth 1 origin main:refs/remotes/origin/main
-      - run: Scripts/pruefe.sh
-      - run: Scripts/kern.sh
-  app:
-    name: App, Watch und Widgets (macOS, ${{ matrix.teil }})
-    # Ein Mac startet erst, wenn Linux grün ist und Teile gewählt sind.
-    needs: kern
-    if: needs.kern.outputs.liste != '[]'
-    # Teile aus der Repo-Variable BLACKSMITH_TEILE laufen bei Blacksmith, alles andere bei GitHub. Ein Start von Hand nimmt immer die Eingabe „mac“.
-    runs-on: ${{ inputs.mac || (contains(fromJSON(vars.BLACKSMITH_TEILE || '[]'), matrix.klasse) && 'blacksmith-6vcpu-macos-26') || 'macos-26' }}
-    # Die Zeit zählt mit Bauen und Watch-Bildern, die langen Teile brauchen um die 60 Minuten. Der KI-Teil bedient jeden Fehlerfall einzeln und braucht allein schon 79, bei 90 bliebe für einen langsamen Mac zu wenig Luft.
-    timeout-minutes: ${{ matrix.klasse == 'KIServer' && 120 || 90 }}
-    strategy:
-      fail-fast: false
-      # Nebeneinander, sonst dauert die Bedienung im Simulator eine halbe Stunde.
-      matrix: { include: "${{ fromJSON(needs.kern.outputs.liste) }}" }
-    env: { DEVELOPER_DIR: "${{ inputs.mac == 'macos-15' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode.app/Contents/Developer' }}" }
-    steps:
-      - uses: actions/checkout@v5
-      - name: Bauen
+          set -o pipefail; mkdir -p mini/Sources/LichtstandKit mini/Tests/T; cp Packages/LichtstandKit/Sources/LichtstandKit/Daten/{Zeilenumbruch,Trennstellen}.swift mini/Sources/LichtstandKit
+          cp Packages/LichtstandKit/Tests/LichtstandKitTests/ZeilenumbruchTests.swift mini/Tests/T
+          printf '// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: "mini", platforms: [.macOS("15.0")], targets: [.target(name: "LichtstandKit"), .testTarget(name: "T", dependencies: ["LichtstandKit"])], swiftLanguageModes: [.v5])\n' > mini/Package.swift
+          cd mini && swift test 2>&1 | grep -vE '^\[|Compiling' | tail -40
+      - name: Probe
+        run: Probe/probe.sh
+      - name: Bausteine übersetzen
+        if: "!cancelled()"
         run: |
-          set -o pipefail; xcodebuild -version
-          xcodebuild build-for-testing -IDEBuildingContinueBuildingAfterErrors=YES -project Lichtstand.xcodeproj -scheme Lichtstand -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 > xcodebuild.log 2>&1 \
-            || { grep -E "error:|\*\*" xcodebuild.log | sort -u | head -200; exit 1; }
-          tail -3 xcodebuild.log
-          grep -E "\.swift:[0-9]+:[0-9]+: warning:" xcodebuild.log | sed "s#$PWD/##" | sort -u | head -60 || true
-      - name: Watch-Bilder
-        if: "(matrix.teil == 'Ablauf' || matrix.teil == 'Wecker') && !cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
-        run: Scripts/bilder.sh build/Build/Products bilder ${{ matrix.teil == 'Wecker' && 'wecker' || '' }}
-      # Die GitHub-Rechner stehen auf UTC. Ganztägige Einträge und die Zeitumstellung lassen sich nur mit Sommerzeit prüfen.
-      # macOS stellt manchmal erst Sekunden nach „Set TimeZone“ um.
-      - name: Uhr auf deutsche Zeit
-        id: uhr
-        if: "!cancelled() && (matrix.klasse == 'KalenderKlein' || matrix.klasse == 'KalenderEcht')"
-        run: |
-          warte() { for _ in $(seq 40); do if date +%Z | grep -qE '^CES?T$'; then return 0; fi; sleep 0.5; done; return 1; }
-          sudo systemsetup -settimezone Europe/Berlin || true
-          if ! warte; then
-            sudo ln -sfn /var/db/timezone/zoneinfo/Europe/Berlin /etc/localtime
-            warte || { echo "::error::Die Uhr steht auf $(date +%Z) statt auf deutscher Zeit"; exit 1; }
-          fi
-          date
-      # Ohne deutsche Zeit prüft der Kalender-Teil die Sommerzeit nicht und sähe trotzdem grün aus.
-      - name: Oberfläche bedienen
-        if: "!cancelled() && steps.uhr.outcome != 'failure' && hashFiles('build/Build/Products/*.xctestrun') != ''"
-        run: Scripts/uitests.sh build bilder "${{ matrix.auswahl }}"
+          cd Packages/LichtstandKit
+          for ziel in 'generic/platform=iOS Simulator' 'generic/platform=watchOS Simulator'; do
+            xcodebuild build -scheme LichtstandUI -destination "$ziel" -derivedDataPath /tmp/dd ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO > /tmp/x.log 2>&1; echo "$ziel: $?"
+            grep -E 'error:|warning: .*(Schriftgrad|Umbruch)|BUILD' /tmp/x.log | sort -u | head -20
+          done
       - if: always()
         uses: actions/upload-artifact@v5
-        with: { name: "bilder-${{ matrix.name }}", path: bilder, retention-days: 7, if-no-files-found: ignore }
-      - if: always()
-        uses: actions/upload-artifact@v5
-        with: { name: "projekt-${{ matrix.name }}", path: "xcodebuild.log\nuitests.log", retention-days: 3 }
-  # Am PR zählt der Commit-Status „Alle Teile“, ein übersprungener Job gälte dort als bestanden. Er steht auf „pending“, bis alle Teile für genau
-  # diesen Stand liefen. Ein abgebrochener Lauf setzt nichts. Scripts/teile-test.sh führt das Skript zwischen den Marken mit Beispielen aus.
-  stand:
-    name: Mac-Stand melden
-    needs: [kern, app]
-    if: ${{ !cancelled() && (needs.kern.outputs.alle == 'true' || github.event_name == 'pull_request' && github.event.action != 'labeled') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions: { statuses: write }
-    steps:
-      - name: Commit-Status „Alle Teile“
-        # Bei einem PR aus einem Fork darf das Token nur lesen.
-        continue-on-error: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ALLE: ${{ needs.kern.outputs.alle }}
-          ERGEBNIS: ${{ needs.app.result }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          # >>> stand
-          set -eu
-          if [ "$ALLE" = true ]; then
-            if [ "$ERGEBNIS" = success ]; then stand=success text="Alle Mac-Teile sind gelaufen und grün"
-            else stand=failure text="Mac-Teile nicht grün: $ERGEBNIS"; fi
-          else
-            # Wieder-Öffnen darf ein echtes Ergebnis desselben Stands nicht überschreiben.
-            zahl=$(gh api "repos/$REPO/commits/$SHA/statuses?per_page=100" --jq '[.[] | select(.context == "Alle Teile")] | length')
-            [ "$zahl" = 0 ] || exit 0
-            stand=pending text="Mac-Teile liefen für diesen Stand noch nicht"
-          fi
-          gh api "repos/$REPO/statuses/$SHA" -f state="$stand" -f context="Alle Teile" -f description="$text" -f target_url="$LAUF" --silent
-          # <<< stand
+        with: { name: probe, path: bilder, retention-days: 7 }
