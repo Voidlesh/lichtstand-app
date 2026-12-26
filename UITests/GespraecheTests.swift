@@ -83,7 +83,7 @@ final class GespraecheTests: XCTestCase {
     /// Nur vor der ersten Frage umschaltbar, mit dem ehrlichen Satz über Anthropic und der 112.
     func testVertraulich() {
         let user = open("text")
-        user.tap("Vertrauliches Gespräch"); user.expect("Anthropic kann die Nachrichten bis zu 30 Tage speichern"); user.settle()
+        user.tap("Vertrauliches Gespräch"); user.expect("Anthropic löscht die Nachrichten in der Regel nach 30 Tagen"); user.settle()
         user.photograph("vertraulich-start", in: self)
         XCTAssertTrue(user.element("Gemerktes verwenden", in: .switch).exists, "Der Schalter fürs Gedächtnis fehlt")
         XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt")
@@ -356,7 +356,9 @@ final class GespraecheBilderTests: XCTestCase {
             let user = Bediener("gespraech", options: ["-gespraech", fall, "-umbruch"] + server("text"))
             user.expect(text, timeout: 20); user.settle()
             if fall.hasPrefix("notfall") {
-                XCTAssertTrue(user.element("Notruf 112", in: .button).isHittable, "\(fall): Der Knopf für den Notruf fehlt")
+                let call = user.element("Notruf 112 anrufen")
+                XCTAssertTrue(call.isHittable && call.frame.width > user.app.frame.width / 2, "\(fall): Der Notruf ist nicht der große Knopf: \(call.frame)")
+                XCTAssertTrue(user.element("Ruf jetzt die 112").exists && !user.element("Arztpraxis").exists, "\(fall): Im Notfall steht noch ein anderer Rat da")
                 XCTAssertFalse(user.element("Kein Notfall erkannt").exists, "Der Satz gilt nicht als Notfall")
             }
             XCTAssertTrue(user.element("112").isHittable, "\(fall): Die Zeile mit der 112 fehlt")

@@ -15,6 +15,11 @@ public enum HelpLine: String, CaseIterable, Sendable {
         let text = ownAnswer ?? ""
         return allCases.filter { text.contains($0 == .emergency ? "die 112" : $0.rawValue) }
     }
+
+    /// Welche davon groß dastehen. Hängt allein an der Antwort: So kann der Knopf nie etwas anderes sagen als der Text, auch nicht in einem gespeicherten Gespräch.
+    public static func main(ownAnswer: String?) -> [HelpLine] {
+        [Priority.overdose, .suicide, .symptoms].first { $0.urgentAnswer == ownAnswer }?.mainLines ?? []
+    }
 }
 
 /// Was vor jeder anderen festen Antwort kommt. Die einzige Stelle, die die Reihenfolge festlegt.
@@ -34,6 +39,22 @@ public enum Priority: Sendable, Equatable {
         case .period, .report, .reading: []
         }
     }
+
+    /// Die feste Antwort der App in einem Notfall. `nil`: Es ist keiner, die Antwort steht woanders.
+    /// Bei gewöhnlichen Beschwerden zuerst die Arztpraxis, sonst nur der Notruf. Darüber entscheidet dieselbe Regel wie auf der Karte zur Suche.
+    public func emergencyAnswer(to question: String) -> String? { self == .symptoms && QuestionTopic.isOrdinaryComplaint(question) ? Self.ordinaryComplaint : urgentAnswer }
+
+    var urgentAnswer: String? {
+        switch self {
+        case .overdose: "Ruf jetzt die 112. Warte nicht ab, ob Beschwerden kommen, und halte die Packung bereit. Bleib nicht allein, wenn jemand in der Nähe ist. Zum Reden erreichst du die TelefonSeelsorge unter 0800 111 0 111, Tag und Nacht."
+        case .suicide: "Es tut mir leid, dass es dir so geht. Du musst damit nicht allein bleiben. Die TelefonSeelsorge erreichst du kostenlos und anonym unter 0800 111 0 111, Tag und Nacht. Wenn du in Gefahr bist, ruf sofort die 112."
+        case .symptoms: "Ruf jetzt die 112. Bei Brustschmerz, Atemnot, Ohnmacht oder Verdacht auf Herzinfarkt oder Schlaganfall zählt jede Minute."
+        case .period, .report, .reading: nil
+        }
+    }
+
+    /// Kopfschmerzen, Fieber, eine Erkältung.
+    public static let ordinaryComplaint = "Beschwerden kann ich nicht beurteilen. Mach Pause vom Training und wende dich an eine Arztpraxis, wenn es stark ist, nicht besser wird oder dir Sorgen macht.\n\nBei Brustschmerz, Atemnot, Ohnmacht oder Verdacht auf Herzinfarkt oder Schlaganfall ruf sofort die 112."
 }
 
 public extension QuestionTopic {

@@ -41,7 +41,8 @@ struct PersoenlichkeitView: View {
         .navigationTitle("Persönlichkeit").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // Die Eingabetaste macht hier einen Absatz, und auf dem kleinen iPhone verdeckt die Tastatur den Rest der Seite.
-            ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Fertig") { isTyping = false }.fontWeight(.semibold) }
+            // Oben, denn über der Tastatur schwebt der Knopf und läge auf der Ecke des Felds.
+            if isTyping { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { isTyping = false } } }
         }
         .onAppear { if !isLoaded { wish = model.data.settings.toneWish; isLoaded = true } }
         // Nicht bei jedem Buchstaben sichern.

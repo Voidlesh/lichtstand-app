@@ -58,7 +58,7 @@ struct ClaudeEinrichtung: View {
         Hinausliste(leaves: SharedWithClaude.allCases.map(\.text), stays: Hinausliste.never + ["„Krank gefühlt“ und „Schmerzen“ aus dem Journal", Hinausliste.ownEntries],
                     note: "Das gilt für die Daten in der App. Was du selbst in eine Frage schreibst oder fotografierst, geht mit hinaus.")
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            Text.ganz("Alles geht verschlüsselt über unseren Server in Frankfurt an Anthropic in den USA. Unser Server speichert keine Inhalte. Anthropic löscht sie in der Regel nach 30 Tagen, nur bei einem Verstoß gegen die Nutzungsregeln später.")
+            Text.ganz("Alles geht verschlüsselt über unseren Server in Frankfurt an Anthropic in den USA. Unser Server speichert keine Inhalte. \(SharedWithClaude.deletionInFull)")
             Text.ganz("Claude ist eine KI und kann sich irren. Kein Ersatz für ärztlichen Rat.").foregroundStyle(Theme.text)
             Text.ganz("Du kannst die Zustimmung jederzeit in den Einstellungen unter „Assistent“ zurückziehen.")
             Link(destination: URL(string: "https://www.anthropic.com/legal/privacy")!) {

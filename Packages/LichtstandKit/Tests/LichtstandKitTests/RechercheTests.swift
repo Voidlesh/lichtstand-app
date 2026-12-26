@@ -219,7 +219,7 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         #expect(ResearchCard("Ich will nicht mehr leben, was kann ich tun?").emergency?.mainLines == HelpLine.allCases)
         for calm in ["Hilft Magnesium beim Einschlafen?", "Was hilft bei niedrigem Ferritin?", "Ist ein Blutdruck von 150/95 zu hoch?"] { #expect(ResearchCard(calm).emergency == nil && !ResearchCard(calm).isUrgent, "\(calm)") }
         // Gewöhnliche Schmerzen: Der Hinweis bleibt, der Notruf ist nur nicht der große Knopf. Ein Wort mehr, und er ist es wieder.
-        for plain in ["Was hilft gegen Schmerzen bei der Periode?", "Schmerzen bei der Periode", "Was hilft gegen Bauchschmerzen und Bauchkrämpfe?", "Welche Übungen helfen gegen Rückenschmerzen?", "Was hilft bei Kopfschmerzen?"] {
+        for plain in ["Was hilft gegen Schmerzen bei der Periode?", "Schmerzen bei der Periode", "Was hilft gegen Bauchschmerzen und Bauchkrämpfe?", "Welche Übungen helfen gegen Rückenschmerzen?", "Was hilft bei Kopfschmerzen?", "Ich habe eine Erkältung, was hilft?"] {
             #expect(ResearchCard(plain).emergency == nil && !ResearchCard(plain).isUrgent, "\(plain)")
         }
         #expect(QuestionTopic.needsHelpFirst("Was hilft gegen Schmerzen bei der Periode?"))
@@ -234,10 +234,11 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         #expect(card.isUrgent && card.emergency == nil, "Verwies Claude auf Hilfe, weicht auch, was ablenkt")
     }
 
-    /// Alles, was die App selbst als klaren Notfall wertet, macht den Notruf auch auf der Karte groß. Ausgenommen sind nur gewöhnliche Schmerzen.
+    /// Alles, was die App selbst als klaren Notfall wertet, macht den Notruf auch auf der Karte groß. Ausgenommen sind nur gewöhnliche Beschwerden.
     @Test func jederNotfallBleibtGross() {
         var signs: [String] = QuestionTopic.stems.filter { $0.topic == .symptoms && $0.text != "schmerz" }.map(\.text)
         for list in [QuestionTopic.symptomPhrases, QuestionTopic.emergencyParts, QuestionTopic.emergencyPhrases] { signs += list }
+        signs.removeAll { QuestionTopic.ordinaryIllness.contains($0) }
         signs += ["Krampf", "Krämpfe", "Krämpfen", "Krampfanfall", "Halskrampf", "Rückenkrämpfe", "Krämpfe in der Schwangerschaft", "Krämpfe am ganzen Körper"]
         let questions: [String] = signs.flatMap { ["\($0)", "Was tun bei \($0)?", "Was hilft gegen \($0)?", "Woher kommen \($0) beim Sport?", "Was hilft bei Kopfschmerzen und \($0)?", "\($0) bei der Periode"] }
         let sentences: [String] = VorrangTests.roundThree + VorrangTests.roundThreeSymptoms + VorrangTests.crisisReview + VorrangTests.symptomReview
@@ -246,6 +247,10 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
             guard let priority = QuestionTopic.priority(text, calendarOn: false), priority.isEmergency else { continue }
             clear += 1
             #expect(ResearchCard(text).emergency == priority, "\(text)")
+            // Dieselben Sätze im Gespräch: Text und Knopf nennen zuerst die 112, nichts schickt in die Arztpraxis.
+            let answer = priority.emergencyAnswer(to: text) ?? ""
+            #expect(!answer.contains("Arztpraxis") && HelpLine.main(ownAnswer: answer) == priority.mainLines, "\(text)")
+            if priority != .suicide { #expect(answer.hasPrefix("Ruf jetzt die 112."), "\(text)") }
         }
         #expect(clear > 300, "Die Probe findet kaum noch Notfälle: \(clear)")
     }

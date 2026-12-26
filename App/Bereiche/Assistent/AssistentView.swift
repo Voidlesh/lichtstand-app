@@ -644,10 +644,10 @@ private struct AssistentFragen: View {
     }
 }
 
-/// Statt der Begrüßung: was „vertraulich“ heißt, und was sich dafür einstellen lässt.
-/// Meldet, ob die Tastatur gerade fährt.
+/// Meldet, ob die Tastatur gerade fährt. Bleibt das Ende aus, etwa weil die App in den Hintergrund ging, gilt sie nach einer Sekunde als ruhig.
 private struct Tastaturweg: ViewModifier {
     @Binding var isMoving: Bool
+    @Environment(\.scenePhase) private var scenePhase
     private static func event(_ name: Notification.Name) -> NotificationCenter.Publisher { NotificationCenter.default.publisher(for: name) }
 
     func body(content: Content) -> some View {
@@ -656,9 +656,16 @@ private struct Tastaturweg: ViewModifier {
             .onReceive(Self.event(UIResponder.keyboardWillHideNotification)) { _ in isMoving = true }
             .onReceive(Self.event(UIResponder.keyboardDidShowNotification)) { _ in isMoving = false }
             .onReceive(Self.event(UIResponder.keyboardDidHideNotification)) { _ in isMoving = false }
+            .onChange(of: scenePhase) { if scenePhase == .active { isMoving = false } }
+            .task(id: isMoving) {
+                guard isMoving else { return }
+                try? await Task.sleep(for: .seconds(1))
+                if !Task.isCancelled { isMoving = false }
+            }
     }
 }
 
+/// Statt der Begrüßung: was „vertraulich“ heißt, und was sich dafür einstellen lässt.
 private struct VertraulichKopf: View {
     @Bindable var talk: CoachGespraech
     /// `full` mit Auswahl, `small` mit kleinem Zeichen, `text` ohne Zeichen, `short` ohne Erklärung, `title` nur die Überschrift.
@@ -677,7 +684,7 @@ private struct VertraulichKopf: View {
             if extent != .short, extent != .title {
                 Text.tidy("Benutzt du es \(lifetime.wrappedValue.title) nicht, wird es gelöscht, spätestens beim nächsten Öffnen der App. Bis dahin steht es unter „Gespräche“, aber in keinem Export und in keiner Gerätesicherung. Ein offener Korb verschwindet mit. Gemerkt wird daraus nichts. Was der Assistent einträgt, bleibt unter „Änderungen“.").font(.footnote).foregroundStyle(Theme.textSoft)
             }
-            if model.coach == .claude, extent != .title { Text("Anthropic kann die Nachrichten bis zu 30 Tage speichern.").font(.footnote.weight(.medium)).foregroundStyle(Theme.text) }
+            if model.coach == .claude, extent != .title { Text.tidy(SharedWithClaude.deletion).font(.footnote.weight(.medium)).foregroundStyle(Theme.text) }
             if extent == .full {
                 VStack(spacing: 0) {
                     MenueFeld(title: "Verschwindet nach", selection: lifetime, options: Conversation.Lifetime.allCases.map { ($0, $0.title) }).frame(minHeight: 44)
@@ -770,7 +777,7 @@ private struct NachrichtZeile: View {
                 // Wie bei Claude: In sehr großer Schrift gehört die Breite dem Text.
                 if !typeSize.isAccessibilitySize { LightOrb(isMoving: message.state == .running).frame(width: 28, height: 28) }
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    if !message.calls.isEmpty { Notrufblock(note: message.note, calls: message.calls, measured: measured) }
+                    if !message.calls.isEmpty { Notrufblock(note: message.note, calls: message.calls, main: message.isEmergency ? HelpLine.main(ownAnswer: message.text) : [], measured: measured) }
                     if message.text.isEmpty, message.state == .running {
                         Text("Lichtstand denkt nach").font(.subheadline).foregroundStyle(Theme.textSoft).padding(.top, 4)
                     } else if !message.isEmergency, let change = model.data.changes.first(where: { $0.id == message.change }) {

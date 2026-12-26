@@ -322,7 +322,7 @@ final class CoachGespraech {
             answerHere(question, as: .topics(topics, on: DayKey.today.adding(-QuestionTopic.daysBack(in: question.text))), note: note, reason: reason, mayEnter: false, model)
             return
         }
-        let text = RegelCoach.answer(priority).text
+        let text = RegelCoach.answer(priority, to: question.text, model: model).text
         appendOwn(Message(role: .coach, text: text, note: note, calls: HelpLine.offered(note: note, ownAnswer: text), isOwn: true, isEmergency: priority.isEmergency))
     }
 

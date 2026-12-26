@@ -9,6 +9,9 @@ struct GespraechsDiagramm: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var touched: Date?
+    /// Gemessene Größe der Zeichenfläche und der Kapsel, danach richtet sich ihr Platz.
+    @State private var plot = CGSize.zero
+    @State private var capsule = CGSize.zero
 
     /// `touched`: Beispiel mit schon gewähltem Tag. Beim echten Antippen steht er nur da, solange der Finger liegt.
     init(request: ChartRequest, touched: Date? = nil) { self.request = request; _touched = State(initialValue: touched) }
@@ -19,16 +22,16 @@ struct GespraechsDiagramm: View {
     private var days: Int { max(1, last.days(since: request.from) + 1) }
 
     var body: some View {
-        let series = TrendSeries(metric, days: days, until: last, model: model)
+        let series = TrendSeries(metric, days: days, until: last, model: model), place = meanPlace(series)
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(metric.name).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                Text.tidy(caption(series)).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
+                Text.tidy(caption(series, place)).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
             }
             .fixedSize(horizontal: false, vertical: true)
             if series.points.count < ChartMetric.fewestDays {
                 Text("Aus diesem Zeitraum gibt es zu wenige Werte für ein Diagramm.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
-            } else { chart(series).frame(height: 170) }
+            } else { chart(series, place).frame(height: 170) }
         }
         .frame(maxWidth: .infinity, alignment: .leading).glassCard().accessibilityElement(children: .contain).accessibilityIdentifier("diagramm")
     }
@@ -37,13 +40,37 @@ struct GespraechsDiagramm: View {
         touched.flatMap { touched in series.points.min { abs($0.date.timeIntervalSince(touched)) < abs($1.date.timeIntervalSince(touched)) } }
     }
 
-    /// Zeitraum, beim Antippen der gewählte Tag. Den Durchschnitt nennt die Kapsel im Diagramm. In sehr großer Schrift verdeckte sie die
-    /// Kurve, dann steht er hier, und jede Angabe hat ihre eigene Zeile.
-    private func caption(_ series: TrendSeries) -> String {
+    private enum MeanPlace: Equatable {
+        /// `unknown`: noch nicht gemessen oder zu wenige Werte.
+        case unknown, capsule(LabelSpot), caption
+        var spot: LabelSpot? { if case .capsule(let spot) = self { spot } else { nil } }
+    }
+
+    /// Die Kapsel steht nur, wo sie nichts verdeckt. Sonst nennt die Zeile über dem Diagramm den Durchschnitt, in sehr großer Schrift immer.
+    private func meanPlace(_ series: TrendSeries) -> MeanPlace {
+        guard series.points.count >= ChartMetric.fewestDays, let mean = series.mean else { return .unknown }
+        if typeSize.isAccessibilitySize { return .caption }
+        guard plot.width > 0, plot.height > 0, capsule.width > 0 else { return .unknown }
+        let period = self.period, bounds = self.bounds(series), width = Double(plot.width), height = Double(plot.height)
+        let length: Double = period.upperBound.timeIntervalSince(period.lowerBound), span: Double = bounds.upperBound - bounds.lowerBound
+        func point(_ date: Date, _ value: Double) -> CGPoint {
+            let x: Double = date.timeIntervalSince(period.lowerBound) / length, y: Double = (bounds.upperBound - value) / span
+            return CGPoint(x: x * width, y: y * height)
+        }
+        let points: [CGPoint] = series.points.map { point($0.date, $0.value) }
+        let parts: [Int: [Mark]] = Dictionary(grouping: marks(series), by: \.part)
+        let curves: [[CGPoint]] = parts.values.map { part in part.map { point($0.date, $0.value) } }
+        let line = Double(point(period.lowerBound, mean).y)
+        guard let spot = LabelSpot.first(label: capsule, width: width, height: line, points: points, curves: curves) else { return .caption }
+        return .capsule(spot)
+    }
+
+    /// Zeitraum, beim Antippen der gewählte Tag. In sehr großer Schrift hat jede Angabe ihre eigene Zeile.
+    private func caption(_ series: TrendSeries, _ place: MeanPlace) -> String {
         if let point = selected(series) { return "\(KoerperText.date(point.day)): \(metric.text(point.value))" }
         let period = "\(KoerperText.shortDate(request.from)) bis \(KoerperText.shortDate(last))"
         let count = series.points.count < days ? "Werte von \(series.points.count) der \(days) Tage" : nil
-        let mean = typeSize.isAccessibilitySize ? series.mean.map { "Ø \(metric.text($0))" } : nil
+        let mean = place == .caption ? series.mean.map { "Ø \(metric.text($0))" } : nil
         return [period, count, mean].compactMap { $0 }.joined(separator: typeSize.isAccessibilitySize ? "\n" : " · ")
     }
 
@@ -65,17 +92,25 @@ struct GespraechsDiagramm: View {
         }
     }
 
-    private func chart(_ series: TrendSeries) -> some View {
+    private var period: ClosedRange<Date> {
         let noon: TimeInterval = 43_200
-        let period: ClosedRange<Date> = request.from.start().addingTimeInterval(noon)...max(last, request.from.adding(1)).start().addingTimeInterval(noon)
+        return request.from.start().addingTimeInterval(noon)...max(last, request.from.adding(1)).start().addingTimeInterval(noon)
+    }
+
+    private func bounds(_ series: TrendSeries) -> ClosedRange<Double> {
         let low: Double = series.lowest?.value ?? 0, high: Double = series.highest?.value ?? 1
         let room: Double = max((high - low) * 0.12, metric.noticeableDifference)
-        let bounds: ClosedRange<Double> = (low >= 0 ? max(0, low - room) : low - room)...(high + room)
-        let line = marks(series), touchedPoint = selected(series)
+        return (low >= 0 ? max(0, low - room) : low - room)...(high + room)
+    }
+
+    private func chart(_ series: TrendSeries, _ place: MeanPlace) -> some View {
+        let period = self.period, bounds = self.bounds(series), line = marks(series), touchedPoint = selected(series)
+        // Ohne Linie ist der letzte Tageswert das Ende.
+        let end = line.last ?? series.points.last.map { Mark(date: $0.date, value: $0.value, part: 0) }
         return Chart {
             curve(line, series)
-            mean(series, isHidden: touchedPoint != nil || typeSize.isAccessibilitySize)
-            if let end = line.last { ending(end) }
+            mean(series, touchedPoint == nil ? place.spot : nil)
+            if let end { ending(end) }
             if let touchedPoint { selection(touchedPoint) }
         }
         .chartYScale(domain: bounds).chartXSelection(value: $touched).dateAxis(period)
@@ -86,6 +121,9 @@ struct GespraechsDiagramm: View {
                 AxisValueLabel(horizontalSpacing: 10) { if let number = value.as(Double.self) { Text(metric.axisText(number, span: bounds.upperBound - bounds.lowerBound)).foregroundStyle(Theme.textFaint) } }
             }
         }
+        .chartPlotStyle { area in area.onGeometryChange(for: CGSize.self) { $0.size } action: { plot = $0 } }
+        // Gemessen wird eine unsichtbare Kopie: Die Kapsel selbst steht erst da, wenn ihr Platz feststeht.
+        .background { if let mean = series.mean { meanCapsule(mean).onGeometryChange(for: CGSize.self) { $0.size } action: { capsule = $0 }.hidden() } }
         .chartLegend(.hidden).sensoryFeedback(.selection, trigger: touchedPoint?.day)
         .accessibilityLabel("Diagramm \(metric.name)").accessibilityValue(spoken(series))
     }
@@ -105,13 +143,17 @@ struct GespraechsDiagramm: View {
         if showsDays { ForEach(line) { mark in PointMark(x: .value("Tag", mark.date), y: .value("Wert", mark.value)).symbol { HohlerPunkt(color: tone(mark.value)) } } }
     }
 
-    @ChartContentBuilder private func mean(_ series: TrendSeries, isHidden: Bool) -> some ChartContent {
+    private func alignment(_ spot: LabelSpot?) -> Alignment { switch spot { case .left: .leading; case .right: .trailing; case .middle, nil: .center } }
+
+    private func meanCapsule(_ mean: Double) -> some View {
+        Text("Ø \(metric.text(mean))").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.onAccent)
+            .padding(.horizontal, 9).padding(.vertical, 2).background(tone(mean), in: .capsule).fixedSize()
+    }
+
+    @ChartContentBuilder private func mean(_ series: TrendSeries, _ spot: LabelSpot?) -> some ChartContent {
         if let mean = series.mean {
             RuleMark(y: .value("Durchschnitt", mean)).lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3])).foregroundStyle(tone(mean))
-                .annotation(position: .overlay, alignment: .center) {
-                    Text("Ø \(metric.text(mean))").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.onAccent)
-                        .padding(.horizontal, 9).padding(.vertical, 2).background(tone(mean), in: .capsule).fixedSize().opacity(isHidden ? 0 : 1)
-                }
+                .annotation(position: .overlay, alignment: alignment(spot)) { if spot != nil { meanCapsule(mean) } }
         }
     }
 

@@ -19,8 +19,13 @@ struct GedaechtnisView: View {
             Section {
                 Toggle("Gedächtnis nutzen", isOn: Binding(get: { isOn }, set: { on in model.update(\.settings, recompute: false) { $0.usesMemory = on } })).foregroundStyle(Theme.text)
             } footer: {
-                Text(isOn ? "Claude kennt diese Zeilen in jedem neuen Gespräch und kann sich Neues merken. Erkennt Lichtstand darin etwas zu Labor, Zyklus, Blutzucker, Blutdruck oder Wecker, geht die Zeile nicht mit. Alles erkennt es nicht, lies deine Zeilen also durch."
-                          : "Ausgeschaltet merkt sich der Assistent nichts Neues, und nichts davon geht mehr an Claude. Die Zeilen bleiben gespeichert. Gespräche, die sie schon kennen, kannst du nur noch lesen.")
+                if book.lines.isEmpty {
+                    Text(isOn ? "Was sich der Assistent merkt oder du hier aufschreibst, kennt Claude in jedem neuen Gespräch. Zeilen zu Labor, Zyklus, Blutzucker, Blutdruck oder Wecker bleiben hier, wenn Lichtstand sie erkennt."
+                              : "Ausgeschaltet merkt sich der Assistent nichts Neues.")
+                } else {
+                    Text(isOn ? "Claude kennt diese Zeilen in jedem neuen Gespräch und kann sich Neues merken. Erkennt Lichtstand darin etwas zu Labor, Zyklus, Blutzucker, Blutdruck oder Wecker, geht die Zeile nicht mit. Alles erkennt es nicht, lies deine Zeilen also durch."
+                              : "Ausgeschaltet merkt sich der Assistent nichts Neues, und nichts davon geht mehr an Claude. Die Zeilen bleiben gespeichert. Gespräche, die sie schon kennen, kannst du nur noch lesen.")
+                }
             }
             .listRowBackground(Theme.card)
             lines
@@ -200,9 +205,9 @@ struct GedaechtnisImport: View {
     /// Genau der Text, der hinausgeht. Eine Wortliste findet nie alles, deshalb liest der Mensch ihn vorher.
     private func sent(_ found: MemoryImport) -> some View {
         Section {
-            Text(found.kept).font(.subheadline).foregroundStyle(Theme.text).lineLimit(showsAll ? nil : 12).frame(maxWidth: .infinity, alignment: .leading)
+            Text(showsAll ? found.kept : found.preview ?? found.kept).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("import-bereinigt")
-            if found.kept.count > 400 || found.kept.count(where: { $0 == "\n" }) > 8 {
+            if found.preview != nil {
                 Button(showsAll ? "Weniger zeigen" : "Ganzen Text zeigen") { showsAll.toggle() }.foregroundStyle(Theme.accent).formularZeile()
             }
         } header: { Text("Das geht an Claude") } footer: {

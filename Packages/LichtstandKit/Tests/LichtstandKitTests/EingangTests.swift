@@ -459,9 +459,12 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
             #expect(done.reply == nil, "Was eine verbundene KI ändert, bekommt keine gespeicherte Antwort")
             let saved = try JSONEncoder().encode(done)
             #expect(String(decoding: saved, as: UTF8.self).contains("ranUnasked") == isSilent, "Sonst sucht die Probe darunter das falsche Wort")
-            // Was wirklich hinausging: die Meldungen und die Kopie danach.
-            await phone.engine.run()
-            #expect(phone.server.count(.reportChange) >= 2 && phone.server.count(.putArea) > 0)
+            // Was wirklich hinausging: die Meldungen und die Kopie danach. Ohne `lastRefresh` wären es feste Testdaten statt der geänderten.
+            phone.lastRefresh = phone.clock.now
+            await phone.share(ShareArea.changeable)
+            let changed = try #require(phone.app.world.own.plans.flatMap(\.trainingUnits).first { $0.targetMinutes == 45 })
+            #expect(phone.server.count(.reportChange) >= 2 && Set(phone.server.areas.keys) == ["training", "nutrition", "journal"])
+            #expect(phone.server.areas["training"]?.string.contains(changed.revision(week: 3)) == true, "Die Kopie enthält die Änderung nicht")
             #expect(!phone.server.calls.contains { $0.path.contains("nasked") || $0.content?.string.contains("nasked") == true }, "Der Server erfährt es")
             #expect(try JSONDecoder().decode(ChangeRecord.self, from: saved) == done)
             var fields = try #require(try JSONDecoder().decode(JSONValue.self, from: saved).fields)

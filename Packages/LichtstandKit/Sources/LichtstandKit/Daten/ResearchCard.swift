@@ -26,8 +26,8 @@ public struct ResearchCard: Codable, Sendable, Equatable {
     /// Die Frage klingt klar nach einem Notfall. Dann ist der Notruf der auffällige Knopf, nicht „Suchen“.
     /// „Was hilft gegen Schmerzen bei der Periode?“ ist keiner: Dort stehen dieselben Nummern als kleine Knöpfe.
     public var emergency: Priority? {
-        guard !QuestionTopic.asksAboutOrdinaryPain(question) else { return nil }
-        return QuestionTopic.priority(question, calendarOn: false).flatMap { $0.isEmergency ? $0 : nil }
+        guard let first = QuestionTopic.priority(question, calendarOn: false), first.isEmergency else { return nil }
+        return first == .symptoms && QuestionTopic.isOrdinaryComplaint(question) ? nil : first
     }
     /// Darunter steht nichts, was ablenkt.
     public var isUrgent: Bool { needsHelp || emergency != nil }

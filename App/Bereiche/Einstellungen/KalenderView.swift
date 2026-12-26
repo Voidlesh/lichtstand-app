@@ -132,8 +132,8 @@ struct KalenderView: View {
         .listRowBackground(Theme.card)
     }
 
-    private static let lostText = "Vielleicht sind nur die iCloud-Kalender ausgeschaltet. Schaltest du sie ein, steht der alte neben dem neuen. Den alten kannst du dann in der Kalender-App löschen."
-    private static let namesakeText = "Es gibt schon einen Kalender „Lichtstand“, den diese App nicht wiedererkennt. Deine Trainings stehen dann in beiden. Den alten kannst du in der Kalender-App löschen."
+    private static let lostText = "Vielleicht sind nur die iCloud-Kalender ausgeschaltet. Schaltest du sie ein, ist der alte wieder da. Legst du trotzdem einen neuen an, kannst du den alten später in der Kalender-App löschen."
+    private static let namesakeText = "Es gibt schon einen Kalender „Lichtstand“, den diese App nicht wiedererkennt. Deine Trainings stehen dann in beiden. Den alten kannst du in der Kalender-App löschen, wenn ihn kein anderes Gerät mehr braucht."
 
     private var entering: some View {
         Toggle(isOn: Binding(get: { isOn }, set: { $0 ? begin() : end() })) { FarbLabel("Geplante Trainings eintragen", "calendar.badge.plus", Theme.strength) }
@@ -238,7 +238,7 @@ struct KalenderZustimmung: View {
                     VStack(alignment: .leading, spacing: Theme.Space.m) {
                         Text.ganz("Der Assistent liest höchstens 14 Tage auf einmal. Die gelesenen Termine speichert Lichtstand nicht. Nennt er einen Termin in seiner Antwort oder in einem Vorschlag, den du übernimmst, bleibt das stehen.")
                         Text.ganz("Termine schreiben oft andere. Deshalb ändert der Assistent danach in diesem Gespräch nichts mehr von selbst, sondern fragt dich jedes Mal.")
-                        Text.ganz("Der Weg ist derselbe wie bei deinen Fragen: verschlüsselt über unseren Server in Frankfurt an Anthropic in den USA. Unser Server speichert keine Inhalte. Anthropic löscht sie in der Regel nach 30 Tagen, nur bei einem Verstoß gegen die Nutzungsregeln später.")
+                        Text.ganz("Der Weg ist derselbe wie bei deinen Fragen: verschlüsselt über unseren Server in Frankfurt an Anthropic in den USA. Unser Server speichert keine Inhalte. \(SharedWithClaude.deletionInFull)")
                         Text.ganz("\(done == nil ? "" : "Danach wählst du die Kalender einzeln aus. Am Anfang ist keiner gewählt. ")Ausschalten kannst du es jederzeit hier unter „Kalender“.").foregroundStyle(Theme.text)
                     }
                     .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)

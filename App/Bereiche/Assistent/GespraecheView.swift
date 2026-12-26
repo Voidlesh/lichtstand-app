@@ -1,3 +1,4 @@
+import LichtstandAktionen
 import LichtstandKit
 import LichtstandUI
 import SwiftUI
@@ -41,7 +42,7 @@ struct GespraecheView: View {
             Button("Löschen", role: .destructive) { Gespraeche.shared.delete(talk.id, model) }
             Button("Abbrechen", role: .cancel) { doomed = nil }
         } message: { talk in
-            Text("„\(talk.shownTitle)“ wird auf diesem iPhone gelöscht. Was der Assistent eingetragen oder sich gemerkt hat, bleibt.\(talk.provider == .claude ? " Anthropic kann die Nachrichten noch bis zu 30 Tage speichern." : "")")
+            Text("„\(talk.shownTitle)“ wird auf diesem iPhone gelöscht. Was der Assistent eingetragen oder sich gemerkt hat, bleibt.\(talk.provider == .claude ? " " + SharedWithClaude.deletion : "")")
         }
     }
 

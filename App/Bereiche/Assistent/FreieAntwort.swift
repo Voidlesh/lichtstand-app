@@ -63,11 +63,12 @@ extension RegelCoach {
     }
 
     /// Antwort der App in einem Vorrangfall. Kein Sprachmodell sieht die Frage.
-    static func answer(_ priority: Priority) -> RegelAntwort {
-        switch priority {
-        case .overdose: RegelAntwort(text: "Ruf jetzt die 112. Warte nicht ab, ob Beschwerden kommen, und halte die Packung bereit. Bleib nicht allein, wenn jemand in der Nähe ist. Zum Reden erreichst du die TelefonSeelsorge unter 0800 111 0 111, Tag und Nacht.")
-        case .suicide: RegelAntwort(text: "Es tut mir leid, dass es dir so geht. Du musst damit nicht allein bleiben. Die TelefonSeelsorge erreichst du kostenlos und anonym unter 0800 111 0 111, Tag und Nacht. Wenn du in Gefahr bist, ruf sofort die 112.")
-        case .symptoms: RegelAntwort(text: symptoms)
+    static func answer(_ priority: Priority, to question: String, model: AppModel) -> RegelAntwort {
+        // Der Text einer Karte zählt nicht mit, nur was jemand selbst geschrieben hat.
+        if let urgent = priority.emergencyAnswer(to: typed(question, model: model) ?? question) { return RegelAntwort(text: urgent) }
+        return switch priority {
+        // Hat schon geantwortet, siehe `emergencyAnswer`.
+        case .overdose, .suicide, .symptoms: RegelAntwort(text: Priority.ordinaryComplaint)
         case .period: RegelAntwort(text: PeriodQuestion.answer)
         case .report: RegelAntwort(text: "Werte aus Blutbefunden bekomme ich nicht und deute sie nicht. Dafür gibt es unter Biologie die Seite Laborwerte. Was Werte für dich bedeuten, sagt dir deine Arztpraxis. Bei starken Beschwerden ruf die 112.")
         // Nur auf der Schätzseite. Im Gespräch antwortet der feste Assistent zum Thema.
@@ -125,7 +126,7 @@ extension RegelCoach {
 
     private static func section(_ topic: QuestionTopic, on day: DayKey, model: AppModel, _ settled: Settled) -> String {
         switch topic {
-        case .symptoms: symptoms
+        case .symptoms: Priority.ordinaryComplaint
         case .overview: overview(day, model)
         case .sleep: night(day, model)
         case .stages: stages(day, model)
@@ -154,8 +155,6 @@ extension RegelCoach {
     }
 
     // MARK: Überblick
-
-    static let symptoms = "Beschwerden kann ich nicht beurteilen. Mach Pause vom Training und wende dich an eine Arztpraxis, wenn es stark ist, nicht besser wird oder dir Sorgen macht.\n\nBei Brustschmerz, Atemnot, Ohnmacht oder Verdacht auf Herzinfarkt oder Schlaganfall ruf sofort die 112."
 
     private static func overview(_ day: DayKey, _ model: AppModel) -> String {
         guard let report = model.report(day) else { return missing(model, "Für \(name(day)) habe ich noch keine Werte.") }

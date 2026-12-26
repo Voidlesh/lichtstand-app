@@ -37,6 +37,22 @@ public struct MemoryImport: Sendable, Equatable {
         kept = left.joined(separator: "\n"); self.hidden = hidden; self.isCut = isCut
     }
 
+    /// Der Anfang eines langen Textes, an einer Zeile beendet. `nil`: Er ist kurz genug, um ganz dazustehen.
+    public var preview: String? {
+        let lines = kept.components(separatedBy: "\n"), most = 400
+        guard kept.count > most || lines.count > 9 else { return nil }
+        var shown: [String] = [], length = 0
+        for line in lines.prefix(8) {
+            length += line.count + 1
+            if length > most { break }
+            shown.append(line)
+        }
+        if !shown.isEmpty { return shown.joined(separator: "\n") }
+        // Schon die erste Zeile ist zu lang: am letzten ganzen Wort beenden.
+        let start = String(kept.prefix(most)), end = start.lastIndex(of: " ") ?? start.endIndex
+        return start[..<end].trimmingCharacters(in: .whitespaces.union(.punctuationCharacters)) + " …"
+    }
+
     /// Die Frage dazu, `nil` ohne Inhalt.
     public var question: CoachQuestion? { kept.isEmpty ? nil : CoachQuestion(foreign: Self.heading + kept) }
 

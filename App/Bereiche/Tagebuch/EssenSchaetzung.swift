@@ -153,10 +153,10 @@ struct EssenSchaetzungView: View {
     // MARK: Notfall
 
     private func help(_ priority: Priority) -> some View {
-        let isHeld = priority == .report, answer = isHeld ? RegelCoach.held(provider) : RegelCoach.answer(priority).text
+        let isHeld = priority == .report, answer = isHeld ? RegelCoach.held(provider) : RegelCoach.answer(priority, to: trimmed, model: model).text
         return page {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
-                if isHeld { hintBlock } else { Notrufblock(note: nil, calls: HelpLine.offered(note: nil, ownAnswer: answer)) }
+                if isHeld { hintBlock } else { Notrufblock(note: nil, calls: HelpLine.offered(note: nil, ownAnswer: answer), main: HelpLine.main(ownAnswer: answer)) }
                 AntwortText(answer)
                 if isHeld { Button("Trotzdem schätzen") { cleared = trimmed; start() }.buttonStyle(.main(Theme.food)) }
                 Knopfkarte([("Beschreibung ändern", { urgent = nil }), ("Von Hand eintragen", addByHand)])

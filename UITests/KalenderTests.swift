@@ -206,7 +206,7 @@ final class KalenderTests: XCTestCase {
     /// Ist der eigene Kalender weg, legt erst ein zweites Ja einen neuen an. Auch über Aus- und Einschalten.
     func testFehlt() {
         let user = open("kalender", "fort", more: ["-frisch"])
-        user.tap("Neu anlegen"); user.expect("Vielleicht sind nur die iCloud-Kalender"); user.expect("in der Kalender-App löschen"); user.settle(); user.photograph("kalender-neu-anlegen", in: self)
+        user.tap("Neu anlegen"); user.expect("Vielleicht sind nur die iCloud-Kalender"); user.expect("ist der alte wieder da"); user.settle(); user.photograph("kalender-neu-anlegen", in: self)
         XCTAssertFalse(listing(user).contains("neu-"), "Ungefragt angelegt")
         user.tap("Trotzdem anlegen"); waitForListing(user, "Nach dem Anlegen") { $0.contains("neu-1:") }
     }
@@ -214,7 +214,7 @@ final class KalenderTests: XCTestCase {
     /// Steht schon ein Kalender mit dem Namen da, sagt die Rückfrage das, auch wenn der eigene verschwunden ist.
     func testFehltNebenGleichemNamen() {
         let user = open("kalender", "fortDoppelt", more: ["-frisch"])
-        user.tap("Neu anlegen"); user.expect("Es gibt schon einen Kalender"); user.expect("in der Kalender-App löschen"); user.settle(); user.photograph("kalender-neu-neben-altem", in: self)
+        user.tap("Neu anlegen"); user.expect("Es gibt schon einen Kalender"); user.expect("wenn ihn kein anderes Gerät mehr braucht"); user.settle(); user.photograph("kalender-neu-neben-altem", in: self)
         XCTAssertFalse(listing(user).contains("neu-"), "Ungefragt angelegt")
     }
 

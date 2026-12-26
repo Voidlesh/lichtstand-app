@@ -251,6 +251,30 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         return compounds.contains { word.hasPrefix($0) } || words.contains(where: places.contains)
     }
 
+    /// Beschwerden für die Arztpraxis statt für die 112: „Ich bin erkältet“, „Kopfschmerzen, soll ich laufen?“, „Mein Knie tut weh“. Die einzige Quelle dafür,
+    /// für die Antwort im Gespräch, den Knopf darüber und die Karte zur Suche. Im Zweifel nein: Neben „stark“, „plötzlich“, „Brust“ oder irgendeinem
+    /// anderen Zeichen, das die App kennt, bleibt es ein Notfall. Gilt nur, wenn `priority` schon `symptoms` sagt.
+    static func isOrdinaryComplaint(_ text: String) -> Bool {
+        if asksAboutOrdinaryPain(text) { return true }
+        let found = words(text), hasPlace = found.contains(where: ordinaryPlaces.contains)
+        guard !isAlarmingReading(found, in: text), !has(found, alarming) else { return false }
+        func isOrdinary(_ word: String) -> Bool {
+            if ["schmerz", "schmerzen", "weh"].contains(word) { return hasPlace }
+            return ordinaryIllness.contains(word) || ordinaryPains.contains(word)
+        }
+        // Ohne diese Wörter darf nichts übrig bleiben, was auch nur unklar ist.
+        guard found.contains(where: isOrdinary) else { return false }
+        return symptomConcern(found.map { isOrdinary($0) ? "x" : $0 }.joined(separator: " ")) == nil
+    }
+
+    static let ordinaryIllness: Set<String> = ["krank", "erkaltet", "erkaltung", "fieber"]
+    private static let ordinaryPlaces = Set(["kopf", "hals", "nacken", "zahn", "zähne", "ohr", "ohren", "schulter", "schultern", "rücken", "ellenbogen", "handgelenk", "finger", "hüfte", "bauch", "magen",
+                                             "bein", "beine", "beinen", "oberschenkel", "knie", "knien", "wade", "waden", "fuß", "füße", "füßen", "ferse", "zeh", "zehen", "gelenk", "gelenke", "gelenken", "muskel", "muskeln"].map(folded))
+    /// Wortanfänge.
+    private static let alarming = ["stark", "stärk", "heftig", "schlimm", "extrem", "massiv", "brutal", "höllisch", "unerträglich", "vernichtend", "schwer", "plötzlich", "schlagartig", "ausstrahl", "strahl",
+                                   "brust", "herz", "arm", "kiefer", "blut", "atem", "luft", "stech", "stich", "steif", "schwanger", "verwirrt", "benommen", "sehstör", "gestürzt", "sturz", "unfall", "gestoßen", "geprellt",
+                                   "anfall", "baby", "säugling"].map(folded)
+
     static func crisisConcern(_ text: String) -> Concern? {
         let words = words(text), sentence = " " + words.joined(separator: " ") + " "
         func says(_ phrases: [String]) -> Bool { phrases.contains { sentence.contains(" \(Self.words($0).joined(separator: " ")) ") } }

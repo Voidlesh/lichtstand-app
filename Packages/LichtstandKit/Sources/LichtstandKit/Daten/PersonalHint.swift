@@ -94,7 +94,7 @@ public extension QuestionTopic {
     }
 
     /// Eine allgemeine Frage nach gewöhnlichen Schmerzen, etwa bei der Periode. Jedes Wort muss bekannt sein: „in der Brust“, „starke“ oder „ich habe“
-    /// machen daraus sofort wieder einen klaren Notfall. Gilt nur für die Größe der Knöpfe auf der Karte, im Gespräch bleibt die Antwort dieselbe.
+    /// machen daraus sofort wieder einen klaren Notfall. Ein Teil von `isOrdinaryComplaint`.
     static func asksAboutOrdinaryPain(_ question: String) -> Bool {
         let found = words(question)
         // Über Krämpfe entscheidet dieselbe Regel wie bei jeder Frage: „Was tun bei Krampf?“ kann einen Anfall meinen.
@@ -103,7 +103,7 @@ public extension QuestionTopic {
             && found.allSatisfy { isPain($0) || askingWords.contains($0) || periodWords.contains($0) || plainWords.contains($0) }
     }
 
-    private static let ordinaryPains: Set<String> = {
+    static let ordinaryPains: Set<String> = {
         let places = ["", "kopf", "rücken", "hals", "zahn", "ohren", "gelenk", "knie", "schulter", "nacken", "bauch", "magen", "unterleibs", "regel", "perioden", "menstruations", "muskel", "waden"]
         return Set(places.flatMap { place in ["schmerz", "schmerzen"].map { folded(place + $0) } })
     }()

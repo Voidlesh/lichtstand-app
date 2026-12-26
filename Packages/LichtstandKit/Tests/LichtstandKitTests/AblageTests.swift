@@ -363,6 +363,15 @@ import Testing
         "Training/Laufen am Abend", "Ich trinke 500 ml/Tag", "Kreatin 5 g am Tag",
     ]) func harmlos(_ text: String) { #expect(!PrivateWords.hide(memory: text)) }
 
+    /// Die Vorschau endet an einer Zeile oder nach einem Wort, nie mit „entlang.…“.
+    @Test func vorschauEndetSauber() {
+        let line = "Du läufst gern am See entlang."
+        #expect(MemoryImport("\(line)\n\(line)").preview == nil)
+        #expect(MemoryImport(String(repeating: line + "\n", count: 20)).preview == Array(repeating: line, count: 8).joined(separator: "\n"))
+        let long = MemoryImport(String(repeating: "laufen ", count: 100)).preview ?? ""
+        #expect(long.hasSuffix("laufen …") && long.count <= 402)
+    }
+
     @Test func restDesAbsatzesBleibtHier() {
         let cycle = MemoryImport("Du läufst gern. Dein Zyklus ist regelmäßig. Er dauert 28 Tage. Letzter Beginn am 3. März.\n\nDu magst Suppe.")
         #expect(cycle.kept == "Du läufst gern.\nDu magst Suppe." && cycle.hidden == 3)
