@@ -214,7 +214,7 @@ final class KraftSteuerung {
     private func waitForRest(_ pause: KraftPause) {
         restTask?.cancel()
         restTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(pause.remaining()))
+            await Kurzmeldung.wait(.seconds(pause.remaining()))
             guard !Task.isCancelled, let self, self.rest == pause else { return }
             self.rest = nil; self.memo.rest = nil; self.memo.save()
             self.restEndedCount += 1

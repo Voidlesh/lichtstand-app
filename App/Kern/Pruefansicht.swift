@@ -56,6 +56,9 @@ enum Pruefansicht: String, CaseIterable {
     /// `-zugriffgefragt`: Der Dialog von Apple Health gilt als beantwortet.
     static let hasAskedForHealth = arguments.contains("-zugriffgefragt")
 
+    /// `-meldung-steht`: Was sonst nach Sekunden verschwindet, bleibt bis zum Ruf, siehe `Kurzmeldung`.
+    static let holdsNotices = arguments.contains("-meldung-steht")
+
     /// `-rollzaehler`: zählt mit, wie oft das Gespräch neu entscheidet, wohin es rollt.
     static let countsScrolling = arguments.contains("-rollzaehler")
 

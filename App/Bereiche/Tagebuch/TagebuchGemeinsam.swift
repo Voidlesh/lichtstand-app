@@ -175,7 +175,7 @@ private struct TagebuchHinweisModifier: ViewModifier {
             .task(id: hint) {
                 guard let current = hint else { return }
                 AccessibilityNotification.Announcement(current.text).post()
-                try? await Task.sleep(for: .seconds(current.isError ? 6 : 4))
+                await Kurzmeldung.wait(.seconds(current.isError ? 6 : 4))
                 if !Task.isCancelled { hint = nil }
             }
     }

@@ -47,11 +47,13 @@ final class AblaufTests: XCTestCase {
     }
 
     func testWasserEintragenUndZuruecknehmen() {
-        let user = Bediener("heute")
+        let user = Bediener("heute", options: ["-meldung-steht"])
         user.open(tab: "Eintragen")
         user.tap("250 ml")
         user.expect("250 ml Wasser eingetragen")
         user.photograph("ablauf-wasser", in: self)
+        Bediener.release(.meldung)
+        XCTAssertTrue(user.element("250 ml Wasser eingetragen").waitForNonExistence(timeout: 10), "Der Hinweis bleibt stehen")
         user.tap("Letzten Eintrag löschen")
         user.expect("250 ml Wasser gelöscht")
     }
@@ -81,7 +83,7 @@ final class AblaufTests: XCTestCase {
     }
 
     func testMahlzeitEintragen() {
-        let user = Bediener("essen")
+        let user = Bediener("essen", options: ["-meldung-steht"])
         let search = user.app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 15))
         search.tap(); search.typeText("Banane")
@@ -93,7 +95,7 @@ final class AblaufTests: XCTestCase {
     }
 
     func testKrafttrainingVonAnfangBisEnde() {
-        let user = Bediener("training")
+        let user = Bediener("training", options: ["-meldung-steht"])
         user.tap("Ganzkörper A starten")
         user.expect("Beenden")
         user.photograph("ablauf-kraft-start", pages: 2, in: self)
