@@ -183,7 +183,7 @@ import Testing
         var world = planWorld(), record = DayRecord(day: lastDay)
         let session = StrengthSession(title: "Mein Rumpf", start: at(lastDay, 10), end: at(lastDay, 11))
         world.own.sessions = [session]
-        func workout(_ hour: Int, _ title: String, session: UUID? = nil, isManual: Bool = false) -> Workout {
+        func workout(_ hour: Double, _ title: String, session: UUID? = nil, isManual: Bool = false) -> Workout {
             Workout(kind: .running, start: at(lastDay, hour), end: at(lastDay, hour + 1), title: title, strengthSessionID: session, isManual: isManual)
         }
         record.workouts = [workout(6, "Zwirbel Fremd"), workout(8, "Mein Lauf", isManual: true), workout(10, "Mein Rumpf", session: session.id), workout(12, "Laufen"), workout(14, "Zwirbel Kennung", session: session.id)]
