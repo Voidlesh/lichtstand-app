@@ -1,11 +1,8 @@
 import Foundation
 
-/// Unsichtbare Umbruchstellen für Text, den iOS nach englischen Regeln umbricht (`Text.ganz`). Nur für die Anzeige, nie zum Kopieren, Senden oder Vorlesen.
-///
-/// Englisch hält „“ für ein Zeichen am Anfang. In größter Schrift brach deshalb „„Hinzufügen“ o/der“ mitten im Wort, denn danach galt der
-/// Abstand nicht als Umbruchstelle, und in „„+“, dann“ stand das Schlusszeichen allein in der nächsten Zeile.
+/// Unsichtbare Umbruchstellen für Text, den iOS selbst nie trennt (`Text.ganz`). Nur für die Anzeige, nie zum Kopieren, Senden oder Vorlesen.
 public enum LineBreaks {
-    private static let softHyphen = "\u{AD}", breakHere = "\u{200B}", keepTogether = "\u{2060}"
+    private static let softHyphen = "\u{AD}", keepTogether = "\u{2060}"
 
     private static let breaks: [String: String] = {
         var all: [String: String] = [:]
@@ -44,19 +41,14 @@ public enum LineBreaks {
 
     /// `letters`: Erst Wörter ab dieser Länge bekommen ihre Trennstellen. iOS trennt an jeder, sobald der Teil davor noch in die Zeile passt, auch wenn das Wort ganz in die nächste passte („umgerech-/net“).
     public static func marked(_ text: String, from letters: Int = longest) -> String {
-        var shown = "", word = "", before: Character?
+        var shown = "", word = ""
         let all = Array(text)
         func close() { shown += word.count >= letters ? breaks[word] ?? word : word; word = "" }
         for (index, character) in all.enumerated() {
-            defer { before = character }
             if character.isLetter { word.append(character); continue }
             close()
             if character == " ", staysTogether(all, at: index) { shown += "\u{A0}"; continue }
-            guard character == "“" else { shown.append(character); continue }
-            // Nach Buchstaben und Ziffern hält das Zeichen von selbst, nach einem Leerzeichen beginnt es etwas Englisches.
-            if let before, !before.isLetter, !before.isNumber, !before.isWhitespace { shown += keepTogether }
             shown.append(character)
-            if all.indices.contains(index + 1), all[index + 1] == " " { shown += breakHere }
         }
         close()
         return shown

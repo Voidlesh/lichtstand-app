@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 import UIKit
 
@@ -99,12 +100,12 @@ func fehler(_ zeilen: [String]) -> [String] {
 @MainActor func tabelle() {
     melde("Trennwörterbuch: " + alleSprachen.map { "\($0)=\(CFStringIsHyphenationAvailableForLocale(CFLocaleCreate(nil, CFLocaleIdentifier($0 as CFString))) ? 1 : 0)" }.joined(separator: " "))
     let woerter = ["Gesundheitswerte", "Wiederholung", "Herzfrequenzvariabilität", "umgerechnet", "verschwinden", "eingetragen", "Schlafdefizit", "eingestellten", "Hintergrundaktualisierung", "nachgetragen", "Wert Gesundheitswerte sind nicht dabei", "für eine Wiederholung"]
-    let saetze = ["Tippe auf „Hinzufügen“ oder „Add“, dann", "Tippe auf „+“, dann weiter", "am 28. Dez. 2026", "nach 30 Tagen, nur dann", "„Wie geht es?“ steht da", "ein kurzer Text ohne lange Worte (Klammer) und 7 Std. 8 Min."]
+    let saetze = ["Tippe auf „Hinzufügen“ oder „Add“, dann", "Tippe auf „+“, dann weiter", "am 28. Dez. 2026", "nach 30 Tagen, nur dann", "„Wie geht es?“ steht da", "Wähle „Gerätename“ (oben) und „Neu“: fertig", "Sag „Ja!“ – oder „nein“. Dann „50 %“ dazu", "ein kurzer Text ohne lange Worte (Klammer) und 7 Std. 8 Min."]
     for groesse in [DynamicTypeSize.large, .accessibility5] {
         for sprache in sprachen { for weise in Schreibweise.allCases {
             var schlecht: [String: Int] = [:], gelesen = 0, abweichend = 0, hoehen = 0, mehr: Set<String> = []
             for text in woerter + saetze {
-                let shown = weise.setze(text), isWord = !text.contains("„") && !text.contains("30") && !text.contains("28") && !text.contains("kurzer")
+                let shown = weise.setze(text), isWord = !text.contains("„") && !text.contains("30") && !text.contains("28") && !text.contains("kurzer") && !text.contains("Dez")
                 if weise == .ohne, isWord { continue }
                 // Schmaler als das breiteste Stück darf es nicht werden, dann wäre ein harter Bruch richtig.
                 let teile = shown.split(whereSeparator: { ($0.isWhitespace && $0 != "\u{A0}") || $0 == shy || $0 == "\u{200B}" }).map { String($0) + (shown.contains(shy) ? "-" : "") }
@@ -182,7 +183,78 @@ struct Echt: View {
 }
 struct WeckerProbetext: View { var body: some View { Text.ganz(LineBreaks.wake("Unklar, ob das iPhone heute um 07:00 klingelt. Sieh dort nach.")).font(.footnote).frame(width: 150, alignment: .leading).border(.purple) } }
 
-struct Tabelle: View { var body: some View { Text(verbatim: "Tabelle").task { try? await Task.sleep(for: .seconds(1)); tabelle(); exit(0) } } }
+/// Die Zeile einer Zutat, alt und neu. Ein Formular gibt ihr genau die gemessene Höhe.
+struct Zutat: View {
+    let isNew: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) { Text.ganz("Quarkbrot mit Radieschen"); Text.ganz("Nährwerte geschätzt").font(.footnote) }.fixedSize(horizontal: false, vertical: isNew)
+                Spacer(minLength: 0)
+                Image(systemName: "ellipsis").frame(width: 44, height: 44)
+            }
+            HStack { Text(verbatim: "Menge"); Spacer(); Text(verbatim: "80 g") }.lineLimit(1)
+            Text.ganz("144\u{A0}kcal, Protein\u{A0}7,2\u{A0}g, Kohlenhydrate\u{A0}20,8\u{A0}g, Fett\u{A0}3,2\u{A0}g").font(.footnote).fixedSize(horizontal: false, vertical: isNew)
+        }
+    }
+}
+struct Zutaten: View {
+    let isNew: Bool
+    var body: some View { Form { Zutat(isNew: isNew).kuerzungswache(); ForEach([300, 320, 335, 350], id: \.self) { Zutat(isNew: isNew).kuerzungswache().frame(width: CGFloat($0)) }; if isNew { Button(ganz: "Eigenes Lebensmittel anlegen", systemImage: "square.and.pencil") {} } } }
+}
+@MainActor func zutaten() {
+    for isNew in [false, true] {
+        var gekuerzt: [Int] = [], anders: [Int] = []
+        for width in stride(from: 260, through: 400, by: 5) {
+            let row = Zutat(isNew: isNew).frame(width: CGFloat(width)).background(.white).environment(\.dynamicTypeSize, .accessibility5)
+            guard let free = bild(row) else { continue }
+            let box = Kasten()
+            let fixed = row.frame(height: CGFloat(free.height) / 2)
+            _ = bild(fixed.overlayPreferenceValue(Text.LayoutKey.self) { value in let _ = (box.zeilen = value.contains { $0.layout.isTruncated } ? ["ja"] : []); Color.clear })
+            if !box.zeilen.isEmpty { gekuerzt.append(width) }
+            if let b = bild(fixed), b.height != free.height || punkte(b) != punkte(free) { anders.append(width) }
+        }
+        melde("Zutat \(isNew ? "neu" : "alt"): gekürzt bei \(gekuerzt), Bild anders bei \(anders)")
+    }
+}
+
+/// Nur damit die Bausteine der App hier übersetzen.
+public enum Theme { public static let onAccent = Color.white; public enum Space { public static let xs = 4.0, m = 12.0 } }
+struct Diagramm: View {
+    let values: [Double]
+    @State private var measure = MeanMeasure()
+    var body: some View {
+        let start = Date(timeIntervalSince1970: 0), day = 86_400.0, samples = values.enumerated().map { MeanMeasure.Sample(date: start.addingTimeInterval(Double($0.offset) * day), value: $0.element) }
+        let mean = values.reduce(0, +) / Double(values.count), period = start...start.addingTimeInterval(Double(values.count - 1) * day)
+        let place = measure.place(mean, in: period, 0...100, isLarge: false, points: samples, curves: [samples])
+        Chart {
+            ForEach(samples, id: \.date) { LineMark(x: .value("Tag", $0.date), y: .value("Wert", $0.value)) }
+            RuleMark(y: .value("Durchschnitt", mean)).foregroundStyle(.gray).meanCapsule(place.spot, "\(Int(mean)) %", .teal)
+        }
+        .chartXScale(domain: period).chartYScale(domain: 0...100).measuresMean("\(Int(mean)) %", $measure).frame(height: 130)
+        .overlay(alignment: .topLeading) { Text(verbatim: "\(place)").font(.caption2) }
+    }
+}
+struct Leiste: View {
+    let isEmpty: Bool
+    var body: some View {
+        Text(verbatim: isEmpty ? "ohne Handlung" : "mit Handlung").frame(maxWidth: .infinity, maxHeight: .infinity).background(.yellow)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 0) { Group(subviews: Group { if !isEmpty { Button("Weiter") {} } }) { parts in if !parts.isEmpty { VStack { ForEach(parts) { $0 } }.padding(20).frame(maxWidth: .infinity).background(.black) } } }
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { melde("Leiste \(isEmpty ? "leer" : "voll"): \($0)") })
+            }.frame(height: 130)
+    }
+}
+struct Bausteine: View {
+    var body: some View {
+        VStack(spacing: 12) {
+            Diagramm(values: [90, 85, 88, 30, 25, 20, 22, 90, 92, 95]); Diagramm(values: [50, 52, 49, 51, 90, 90, 10, 10, 90, 10]); Diagramm(values: [50, 60, 40, 60, 40, 60, 40, 60, 40, 50])
+            Leiste(isEmpty: true); Leiste(isEmpty: false)
+        }.padding(16).background(.white)
+    }
+}
+
+struct Tabelle: View { var body: some View { Text(verbatim: "Tabelle").task { try? await Task.sleep(for: .seconds(1)); zutaten(); tabelle(); exit(0) } } }
 
 @main struct ProbeApp: App {
     init() {
@@ -194,6 +266,8 @@ struct Tabelle: View { var body: some View { Text(verbatim: "Tabelle").task { tr
             switch wert("-modus") {
             case "bild": Galerie(groesse: argumente.contains("-gross") ? .accessibility5 : .large, weise: Schreibweise(rawValue: wert("-weise") ?? "weich") ?? .weich)
             case "echt": Echt().schriftgradMelden()
+            case "zutat": Zutaten(isNew: argumente.contains("-neu"))
+            case "bausteine": Bausteine()
             default: Tabelle()
             }
         }

@@ -25,9 +25,27 @@ public extension View {
     }
 }
 
+public extension View {
+    /// Um eine Zeile mit mehreren langen Texten: Meldet im Bedientest (`-umbruch`), wenn einer davon gekürzt gezeichnet ist. Die Umbruchwache der Seite misst nur Beispieltext und sieht das nicht.
+    /// Kürzt ein Stapel, obwohl Platz ist, hilft `fixedSize(horizontal: false, vertical: true)` am Text.
+    @ViewBuilder func kuerzungswache() -> some View {
+        #if DEBUG
+        if Umbruchwache.watchesText {
+            overlayPreferenceValue(Text.LayoutKey.self, alignment: .topLeading) { texts in
+                if texts.contains(where: { $0.layout.isTruncated }) {
+                    Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityIdentifier("umbruch-gekuerzt").accessibilityLabel("Ein Text dieser Zeile endet mit „…“")
+                }
+            }
+        } else { self }
+        #else
+        self
+        #endif
+    }
+}
+
 public extension Text {
     /// Der Weg zu jedem Text, der nicht sicher einzeilig ist, `Scripts/pruefe.sh` verlangt ihn. Gilt auch auf der Uhr und in Widgets. Ohne Silbentrennung, gemessen und gezeichnet.
-    /// Die Einstellung der umgebenden Ansicht gilt nur fürs Messen: Mit ihr allein stand „Herz-/frequenz“ da, oder ein Satz endete mit „Kalor…“, obwohl er passt. Wo Englisch falsch umbricht, helfen unsichtbare Zeichen
+    /// Die Einstellung der umgebenden Ansicht gilt nur fürs Messen: Mit ihr allein stand „Herz-/frequenz“ da, oder ein Satz endete mit „Kalor…“, obwohl er passt. Lange Wörter bekommen unsichtbare Trennstellen
     /// (`LineBreaks`), vorgelesen und gefunden wird der Text selbst oder `spoken`.
     /// Nie `accessibilityLabel` dahinter: Welcher von zwei Namen gilt, sagt SwiftUI nicht. `Scripts/pruefe.sh` meldet es.
     /// `isNarrow`: in schmalen Spalten. Dort passt ein langes Wort auch in normaler Schrift nicht in die Zeile und braucht seine Trennstelle.
@@ -47,9 +65,9 @@ public extension Button where Label == Text {
     init(ganz title: String, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { Text.ganz(title) } }
 }
 
-public extension Button where Label == SwiftUI.Label<Text, Image> {
+public extension Button where Label == Knopfzeichen {
     init(ganz title: String, systemImage: String, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) {
-        self.init(role: role, action: action) { SwiftUI.Label(ganz: title, systemImage: systemImage) }
+        self.init(role: role, action: action) { Knopfzeichen(title: title, systemImage: systemImage) }
     }
 }
 
@@ -66,8 +84,14 @@ public extension ProgressView where Label == Text, CurrentValueLabel == EmptyVie
 }
 
 public enum Umbruchwache {
-    /// Englisch trennt SwiftUI nicht. Betrifft nur den Umbruch, nicht Sprache oder Vorlesen.
-    public static let language = Locale.Language(identifier: "en")
+    /// Slowenisch: Dafür hat iOS kein Trennwörterbuch, und „…“ ist dort dasselbe Zeichenpaar wie im Deutschen. Betrifft nur den Umbruch, nicht Sprache oder Vorlesen.
+    /// Mit Englisch trennte iOS jedes Wort, das eine Trennstelle hat, zusätzlich nach englischen Regeln („Gesundheitsw-/erte“) und brach nach „“ mitten im nächsten Wort um.
+    public static let language: Locale.Language = {
+        #if DEBUG
+        if marksAlways || keepsHyphens { return Locale.Language(identifier: "en") }
+        #endif
+        return Locale.Language(identifier: "sl")
+    }()
 
     static func marked(_ text: String, isNarrow: Bool) -> String {
         #if DEBUG
@@ -80,7 +104,7 @@ public enum Umbruchwache {
     #if DEBUG
     /// `-umbruch`: meldet Seiten, auf denen Texte mit „…“ enden könnten.
     fileprivate static let watchesText = ProcessInfo.processInfo.arguments.contains("-umbruch")
-    /// `-trennzeichen`: setzt die Trennstellen in jeder Schriftgröße, als Gegenprobe zu „umgerech-/net“.
+    /// `-trennzeichen`: der alte Stand als Gegenprobe, Englisch und Trennstellen in jeder Schriftgröße („Gesundheitsw-/erte“, „umgerech-/net“).
     fileprivate static let marksAlways = ProcessInfo.processInfo.arguments.contains("-trennzeichen")
     /// `-silbentrennung`: lässt den Schutz dagegen weg, als Gegenprobe.
     fileprivate static let keepsHyphens = ProcessInfo.processInfo.arguments.contains("-silbentrennung")
