@@ -257,6 +257,15 @@ final class GespraecheTests: XCTestCase {
         user.expect("Noch nichts gemerkt")
     }
 
+    /// Das Feld wächst beim Tippen, die letzte Zeile bleibt über der Tastatur.
+    func testLangeZeileBeimTippen() {
+        let user = Bediener("gedaechtnisLeer", options: ["-umbruch"] + server("text") + GespraecheBilderTests.large)
+        user.tap("Zeile hinzufügen"); type("Ich trainiere am liebsten morgens vor der Arbeit und am Wochenende gern etwas länger draußen im Wald", user); user.settle()
+        user.photograph("gedaechtnis-lange-zeile", in: self)
+        let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Zeile' AND elementType IN {49, 52}")).firstMatch.frame, keyboard = user.app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.exists && field.height > 100 && field.maxY <= keyboard.frame.minY, "Die Tastatur verdeckt die letzte Zeile, Feld \(field)")
+    }
+
     /// Der eingefügte Text öffnet ein neues Gespräch, private Sätze bleiben hier.
     func testTextAusAndererKI() {
         let user = open("vorschlagen")
@@ -339,7 +348,7 @@ final class GespraecheTests: XCTestCase {
 /// Jede Seite und jeder gespeicherte Zustand als Bild, auch in großer Schrift. Eigener Teil, zusammen dauerte es zu lange.
 @MainActor
 final class GespraecheBilderTests: XCTestCase {
-    private static let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+    fileprivate static let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
     private static let pages = ["gespraeche", "gespraecheLeer", "gedaechtnis", "gedaechtnisLeer", "persoenlichkeit", "coach", "assistent", "diagramme", "textLeer"]
 
     override func setUp() { continueAfterFailure = true }
