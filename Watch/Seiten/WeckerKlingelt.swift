@@ -16,10 +16,7 @@ struct WeckerKlingelt: View {
                         ViewThatFits(in: .vertical) {
                             inset(VStack(spacing: Theme.Space.m) { message(note); doneButton })
                             inset(VStack(spacing: Theme.Space.m) { message(note, showsSymbol: false); doneButton })
-                            ScrollView { inset(message(note, showsSymbol: false)) }
-                                #if DEBUG
-                                .defaultScrollAnchor(Pruefansicht.startsAtBottom ? .bottom : nil)
-                                #endif
+                            UhrRollseite { inset(message(note, showsSymbol: false)) }
                                 .safeAreaInset(edge: .bottom, spacing: 0) { inset(doneButton).padding(.top, Theme.Space.m).background { bottomFade } }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -27,10 +24,7 @@ struct WeckerKlingelt: View {
                 }
                 .ignoresSafeArea(.container, edges: .bottom)
             } else if case .ringing(let ticket) = wake.phase {
-                ScrollView { inset(ringing(ticket)) }
-                    #if DEBUG
-                    .defaultScrollAnchor(Pruefansicht.startsAtBottom ? .bottom : nil)
-                    #endif
+                UhrRollseite { inset(ringing(ticket)) }
             }
         }
         .background { NightGlow(color: Theme.sleep) }

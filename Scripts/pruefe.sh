@@ -85,6 +85,10 @@ hits=$(grep -rnE 'safeAreaInset\(edge: *\.bottom' App --include='*.swift' | grep
 hits=$(perl -0777 -ne 'while (/\.untenFest(?:\([^\n]*\))? \{\s*(?:[A-Z]\w*\([^\n]*content: \w+\)|[A-Z]\w*(?:\([^\n]*\))? \{\s*\w+\(\)|\w+\(\))/g) { my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); print "$ARGV:$n\n" }' $(find App -name '*.swift'))
 [ -n "$hits" ] && report "Leiste am unteren Rand mit übergebenen Handlungen, ohne Handlung bleibt ein dunkler Block stehen. Lösung: .untenFest(actions(), margins: …) { … } benutzen, dort steht dann gar nichts." "$hits"
 
+# Auf der Uhr liefe Text sonst unter die Uhrzeit. Eine Liste mit eigenem Titel blendet watchOS selbst aus.
+hits=$(grep -rnE '\bScrollView\b' Watch --include='*.swift' | grep -vE '^Watch/Seiten/WatchBausteine\.swift:')
+[ -n "$hits" ] && report "Rollende Seite auf der Uhr, ihr Text läuft unter die Uhrzeit. Lösung: UhrRollseite { … } benutzen." "$hits"
+
 # Die Maske schnitte sonst auch den Seitengrund ab, und hinter der Kopfleiste würde es schwarz.
 hits=$(grep -rnE '(lichtForm|pageBackground)\(.*unterLeisteAusblenden\(' App --include='*.swift')
 [ -n "$hits" ] && report "Maske nach dem Seitengrund. Lösung: unterLeisteAusblenden() vor lichtForm(…) und pageBackground(…) schreiben." "$hits"

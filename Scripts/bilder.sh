@@ -29,6 +29,8 @@ fotografiere() {
     xcrun simctl launch "$watch" "$id" -pruefansicht "${page%%+*}" -AppleLanguages '(de)' -AppleLocale de_DE ${options[@]+"${options[@]}"} >/dev/null || { echo "START FEHLGESCHLAGEN: $page"; fail=1; }
     sleep 5
     xcrun simctl io "$watch" screenshot "$out/$prefix-${page//+/-}.png" >/dev/null 2>&1
+    # Ganz nach unten gerollt darf neben der Uhrzeit nichts durchscheinen.
+    [[ $page != *+unten* ]] || python3 "$(dirname "$0")/uhrkopf.py" "$out/$prefix-${page//+/-}.png" || fail=1
     running=$(xcrun simctl spawn "$watch" launchctl list)      # erst sammeln: grep -q schließt die Leitung zu früh, das zählte als Absturz
     [[ $running == *"$id"* ]] || { echo "ABGESTÜRZT: $page"; fail=1; }
   done

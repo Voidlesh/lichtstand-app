@@ -17,7 +17,7 @@ struct WeckerPage: View {
 
     private func page(now: Date) -> some View {
         let display = wake.display, phone = display.phone(now: now)
-        return ScrollView {
+        return UhrRollseite {
             VStack(alignment: .leading, spacing: 6) {
                 WatchTitle("Wecker", detail: display.wake.flatMap { $0.alarm.isOn ? WakeText.days($0.alarm.weekdays) : nil })
                 if display.hasAlarm(now: now) {
@@ -43,9 +43,6 @@ struct WeckerPage: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .pageInset()
         }
-        #if DEBUG
-        .defaultScrollAnchor(Pruefansicht.startsAtBottom ? .bottom : nil)
-        #endif
     }
 
     private func lowLevel(_ display: WatchWakeDisplay, now: Date) -> Int? {

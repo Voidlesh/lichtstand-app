@@ -18,7 +18,7 @@ struct SummaryView: View {
     }
 
     private var overview: some View {
-        ScrollView {
+        UhrRollseite {
             VStack(spacing: 6) {
                 SportIcon(summary.kind.symbol, color: summary.kind.color, size: 40)
                 Text.ganz(summary.title).font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(2).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
@@ -115,7 +115,7 @@ struct UnsavedView: View {
     @State private var isAsking = false
 
     var body: some View {
-        ScrollView {
+        UhrRollseite {
             VStack(spacing: Theme.Space.s) {
                 WatchNote(symbol: "exclamationmark.triangle.fill", title: "Noch nicht gesichert", text: "Apple Health hat das Training nicht angenommen: \(reason)", color: Theme.attention)
                 Button { Task { await runner.retrySaving() } } label: { Text.ganz("Erneut sichern").frame(maxWidth: .infinity) }

@@ -171,7 +171,7 @@ struct ExerciseList: View {
     @Environment(WatchModel.self) private var model
 
     var body: some View {
-        ScrollView {
+        UhrRollseite {
             VStack(spacing: 6) {
                 if let flow = runner.flow {
                     Text.ganz("\(flow.doneCount) von \(flow.totalCount) Sätzen").font(.footnote).foregroundStyle(Theme.textSoft)

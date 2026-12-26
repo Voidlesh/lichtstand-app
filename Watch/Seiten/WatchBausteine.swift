@@ -31,6 +31,25 @@ extension View {
     func softButton() -> some View { buttonStyle(.glass).tint(Theme.text) }
 }
 
+/// Einziger Weg zu einer rollenden Seite auf der Uhr (`Scripts/pruefe.sh`). Der Inhalt endet weich unter der Uhrzeit, sonst stünden dort zwei Texte übereinander.
+/// Ausgeblendet statt zugedeckt: So bleibt der farbige Grund, wie er ist. Der Übergang liegt in der Lücke darüber und nimmt der Seite keine Höhe.
+struct UhrRollseite<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+        ScrollView { content() }
+            #if DEBUG
+            .defaultScrollAnchor(Pruefansicht.startsAtBottom ? .bottom : nil)
+            #endif
+            .mask {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Theme.Space.s)
+                    Color.black
+                }
+                .padding(.top, -Theme.Space.s).padding(.bottom, -500).padding(.horizontal, -100)
+            }
+    }
+}
+
 /// Ring ohne eigene Bewegung, für Werte, die sich beim Drehen der Krone sofort ändern.
 struct RingMeter<Label: View>: View {
     let fraction: Double, ramp: Ramp, target: ClosedRange<Double>?, label: Label
