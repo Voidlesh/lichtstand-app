@@ -43,7 +43,7 @@ struct EssenBarcodeView: View {
     @ViewBuilder private var stage: some View {
         switch state {
         case .checking:
-            ProgressView("Kamera wird vorbereitet")
+            ProgressView(ganz: "Kamera wird vorbereitet")
         case .scanning:
             EssenKamera(found: { value in
                 if state == .scanning { start(value) }
@@ -51,7 +51,7 @@ struct EssenBarcodeView: View {
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card))
             .accessibilityLabel("Kamerabild. Halte den Barcode ins Bild.")
         case .looking(let value):
-            ProgressView("Suche \(value)")
+            ProgressView(ganz: "Suche \(value)")
         case .notFound(let value):
             EmptyNote(symbol: "questionmark.circle", title: "Unbekannter Barcode",
                       text: "Zu \(value) gibt es keinen Eintrag. Du kannst das Lebensmittel selbst anlegen.",

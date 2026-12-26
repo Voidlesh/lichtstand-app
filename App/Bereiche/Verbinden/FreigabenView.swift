@@ -40,7 +40,7 @@ private struct GanzePunkte: Layout {
 struct EigeneEintraege: View {
     @State private var isShown = false
     var body: some View {
-        Button("Eigene Journal-Einträge auswählen") { isShown = true }.formularZeile().sheet(isPresented: $isShown) { TagebuchFreigabeView() }
+        Button(ganz: "Eigene Journal-Einträge auswählen") { isShown = true }.formularZeile().sheet(isPresented: $isShown) { TagebuchFreigabeView() }
     }
 }
 
@@ -62,7 +62,7 @@ struct FreigabenView: View {
             if let problem = engine.problem, !engine.isWorking {
                 Section {
                     Hinweiszeile(text: problem.copyText())
-                    Button("Nochmal versuchen") { Task { await engine.run() } }.formularZeile()
+                    Button(ganz: "Nochmal versuchen") { Task { await engine.run() } }.formularZeile()
                 }
                 .listRowBackground(Theme.card)
             }
@@ -132,7 +132,7 @@ struct EigeneKIEinrichtung: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text.ganz("Was darf deine KI sehen?")
                     Spacer(minLength: Theme.Space.s)
-                    Button(chosen.count == ShareArea.allCases.count ? "Alle abwählen" : "Alle auswählen") { chosen = chosen.count == ShareArea.allCases.count ? [] : Set(ShareArea.allCases) }
+                    Button(ganz: chosen.count == ShareArea.allCases.count ? "Alle abwählen" : "Alle auswählen") { chosen = chosen.count == ShareArea.allCases.count ? [] : Set(ShareArea.allCases) }
                         .buttonStyle(TextButtonStyle(alignment: .trailing)).foregroundStyle(Theme.accent)
                 }
             } footer: { Text.ganz(SyncText.neverShared) }
@@ -163,7 +163,7 @@ struct EigeneKIEinrichtung: View {
                 if let problem { Hinweiszeile(text: "Nicht eingerichtet. \(problem.copyText())") }
                 VStack(spacing: Theme.Space.m) {
                     Button("Zustimmen") { engine.agree(); if server.access == .ready { finish() } else { step = .code } }.buttonStyle(.main).disabled(isFinishing)
-                    Button("Nicht jetzt") { dismiss() }.buttonStyle(GleicherKnopf())
+                    Button(ganz: "Nicht jetzt") { dismiss() }.buttonStyle(GleicherKnopf())
                 }
             }
             .padding(Theme.Space.l)

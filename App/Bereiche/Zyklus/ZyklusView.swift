@@ -37,8 +37,8 @@ struct ZyklusView: View {
     }
 
     @ViewBuilder private var pageActions: some View {
-        Button("Zyklus einstellen", systemImage: "slider.horizontal.3") { showsSettings = true }
-        Button("Wie wird geschätzt?", systemImage: "function") { showsMath = true }
+        Button(ganz: "Zyklus einstellen", systemImage: "slider.horizontal.3") { showsSettings = true }
+        Button(ganz: "Wie wird geschätzt?", systemImage: "function") { showsMath = true }
     }
 
     @ViewBuilder private func content(_ report: CycleReport) -> some View {
@@ -47,7 +47,7 @@ struct ZyklusView: View {
                 Task { await model.refresh() }
             }
         } else if !model.cycle.isLoaded {
-            ProgressView("Einträge werden geladen").frame(maxWidth: .infinity).padding(Theme.Space.l)
+            ProgressView(ganz: "Einträge werden geladen").frame(maxWidth: .infinity).padding(Theme.Space.l)
         }
         // Zum Anfang steht die Anleitung oben, sonst sähe man sie beim Öffnen nicht.
         if report.state == .empty { ZyklusStandKarte(report: report, needsAccess: model.cycle.needsAccess) }
@@ -68,7 +68,7 @@ struct ZyklusView: View {
                 Text.ganz(model.cycle.needsAccess ? (waiting ? ZyklusText.localOnly : ZyklusText.notAsked) : ZyklusText.denied)
                     .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 if model.cycle.needsAccess {
-                    Button("Zugriff anfragen") { Task { await model.requestCycleAccess() } }.buttonStyle(.main)
+                    Button(ganz: "Zugriff anfragen") { Task { await model.requestCycleAccess() } }.buttonStyle(.main)
                 }
             }
             .glassCard()

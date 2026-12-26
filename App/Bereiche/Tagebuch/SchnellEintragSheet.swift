@@ -89,7 +89,7 @@ struct SchnellEintragSheet: View {
     }
 
     private func total(_ drink: Drink, _ amount: Double) -> some View {
-        Text(amount > 0 ? "Heute \(Format.number(amount)) \(TagebuchGetraenk.unit(drink))" : "Heute noch nichts")
+        Text.ganz(amount > 0 ? "Heute \(Format.number(amount)) \(TagebuchGetraenk.unit(drink))" : "Heute noch nichts")
             .font(.footnote.weight(.medium).monospacedDigit()).foregroundStyle(Theme.textSoft)
     }
 
@@ -151,7 +151,7 @@ struct SchnellGewichtView: View {
 
     var body: some View {
         TagebuchBlatt(title: "Gewicht") {
-            Text(TagebuchDatum.title(day, today: model.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).padding(.top, Theme.Space.l)
+            Text.ganz(TagebuchDatum.title(day, today: model.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).padding(.top, Theme.Space.l)
             HStack(spacing: Theme.Space.m) {
                 TagebuchRundknopf(label: "Weniger", symbol: "minus") { change(-0.1) }.disabled(weight == nil)
                 VStack(spacing: 0) {

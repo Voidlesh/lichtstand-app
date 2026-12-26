@@ -24,7 +24,7 @@ struct EssenZutatZeile<Actions: View>: View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             HStack(spacing: Theme.Space.s) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(food.name).foregroundStyle(Theme.text)
+                    Text.ganz(food.name).foregroundStyle(Theme.text)
                     if let note { Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft) }
                 }
                 .accessibilityElement(children: .combine)
@@ -35,7 +35,7 @@ struct EssenZutatZeile<Actions: View>: View {
                 .accessibilityLabel("\(food.name): Aktionen")
             }
             TagebuchZahlFeld(title: "Menge", unit: "g", text: $text)
-            Text(values).font(.footnote.monospacedDigit()).foregroundStyle(grams > 0 ? Theme.textSoft : Theme.attention)
+            Text.ganz(values).font(.footnote.monospacedDigit()).foregroundStyle(grams > 0 ? Theme.textSoft : Theme.attention)
         }
         .onChange(of: text) { grams = TagebuchZahl.grams(text) ?? 0 }
     }
@@ -73,7 +73,7 @@ struct EssenWerteListe: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.s)) : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Space.s))
         return VStack(alignment: .leading, spacing: Theme.Space.m) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(Format.number(values.kcal)).scaledFigure(32).foregroundStyle(Theme.text).contentTransition(.numericText())
+                Text.ganz(Format.number(values.kcal)).scaledFigure(32).foregroundStyle(Theme.text).contentTransition(.numericText())
                 Text("kcal").font(.body.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
             .accessibilityElement(children: .combine)
@@ -88,8 +88,8 @@ struct EssenWerteListe: View {
 
     private func macro(_ name: String, _ value: Double, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(EssenWerte.gram(value)).font(.headline.monospacedDigit()).foregroundStyle(Theme.text)
-            Text(name).font(.footnote.weight(.semibold)).foregroundStyle(color)
+            Text.ganz(EssenWerte.gram(value)).font(.headline.monospacedDigit()).foregroundStyle(Theme.text)
+            Text.ganz(name).font(.footnote.weight(.semibold)).foregroundStyle(color)
         }
         .lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }

@@ -44,7 +44,7 @@ struct TagebuchSkalaBlatt: View {
     var body: some View {
         TagebuchBlatt(title: name) {
             VStack(spacing: Theme.Space.xs) {
-                Text(isMood ? "Wie geht es dir?" : "Wie viel war es?").font(.title3.weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
+                Text.ganz(isMood ? "Wie geht es dir?" : "Wie viel war es?").font(.title3.weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
                 TagebuchTagHinweis(day: day)
             }
             .padding(.top, Theme.Space.l)
@@ -87,9 +87,9 @@ struct TagebuchSkalaWahl: View {
 
     private var ends: some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
-            Text(TagebuchSkala.word(1, isMood: isMood))
+            Text.ganz(TagebuchSkala.word(1, isMood: isMood))
             Spacer(minLength: 0)
-            Text(TagebuchSkala.word(5, isMood: isMood)).multilineTextAlignment(.trailing)
+            Text.ganz(TagebuchSkala.word(5, isMood: isMood)).multilineTextAlignment(.trailing)
         }
         .font(.footnote)
         .foregroundStyle(Theme.textSoft)
@@ -102,7 +102,7 @@ struct TagebuchSkalaWahl: View {
             VStack(spacing: Theme.Space.xs) {
                 Text(isMood ? TagebuchSkala.faces[step - 1] : "\(step)").font(.title2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.5)
                 if showsWords {
-                    Text(TagebuchSkala.word(step, isMood: isMood)).font(.caption2.weight(.medium))
+                    Text.ganz(TagebuchSkala.word(step, isMood: isMood)).font(.caption2.weight(.medium))
                         .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
                 }
             }
@@ -138,10 +138,10 @@ struct TagebuchMengeSheet: View {
 
     var body: some View {
         TagebuchBlatt(title: tag.name) {
-            Text(TagebuchEmoji.of(tag)).font(.system(size: 44)).padding(.top, Theme.Space.s).accessibilityHidden(true)
+            Text.ganz(TagebuchEmoji.of(tag)).font(.system(size: 44)).padding(.top, Theme.Space.s).accessibilityHidden(true)
             TagebuchTagHinweis(day: day)
             TagebuchMengenwahl(unit: unit, range: 0...100_000, step: step, value: $amount)
-            Text("0 zählt als Tag ohne „\(tag.name)“.").font(.footnote).foregroundStyle(Theme.textFaint).multilineTextAlignment(.center)
+            Text.ganz("0 zählt als Tag ohne „\(tag.name)“.").font(.footnote).foregroundStyle(Theme.textFaint).multilineTextAlignment(.center)
         } actions: {
             if model.entry(tag.id, on: day) != nil {
                 Button("Antwort löschen", systemImage: "trash") {

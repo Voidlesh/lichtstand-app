@@ -87,7 +87,7 @@ struct CheckInBearbeiten: View {
     private var task: some View {
         Section {
             TextField(leise: "Zum Beispiel: Sag mir, wie erholt ich bin.", text: $draft.task, axis: .vertical).lineLimit(3...8).focused($isTyping).accessibilityLabel("Aufgabe").tippZeile($isTyping)
-        } header: { Text("Aufgabe für den Assistenten") } footer: {
+        } header: { Text.ganz("Aufgabe für den Assistenten") } footer: {
             Text.ganz("Dieser Text geht Wort für Wort an Claude, jedes Mal, wenn du den Check-in öffnest. Lies ihn vor dem Sichern durch. \(draft.task.contains(where: \.isNewline) ? "Zeilenumbrüche werden dabei zu Leerzeichen. " : "")\(draft.task.unicodeScalars.count) von \(CheckIn.longestTask) Zeichen.")
         }
         .listRowBackground(Theme.card)
@@ -110,7 +110,7 @@ struct CheckInBearbeiten: View {
             if kind != .once {
                 Toggle("Enddatum", isOn: Binding(get: { draft.end != nil }, set: { draft.end = $0 ? DayKey(Gespraeche.now).adding(30) : nil })).toggleStyle(SchalterStil(isShort: true)).foregroundStyle(Theme.text)
                 if let end = draft.end {
-                    DatePicker("Letzter Tag", selection: date(Binding(get: { end }, set: { draft.end = $0 })), in: min(end, DayKey(Gespraeche.now)).start()..., displayedComponents: .date)
+                    DatePicker(selection: date(Binding(get: { end }, set: { draft.end = $0 })), in: min(end, DayKey(Gespraeche.now)).start()..., displayedComponents: .date) { Text.ganz("Letzter Tag") }
                         .foregroundStyle(Theme.text).tint(Theme.accent).formularZeile()
                 }
             }

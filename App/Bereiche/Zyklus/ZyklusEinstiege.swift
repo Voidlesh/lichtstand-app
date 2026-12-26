@@ -30,7 +30,7 @@ struct ZyklusKapsel: View {
             IconRing("calendar", color: Theme.food, fraction: fraction).frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Zyklus").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text(ZyklusText.capsule(report)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+                Text.ganz(ZyklusText.capsule(report)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.right").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textFaint).accessibilityHidden(true)
@@ -68,7 +68,7 @@ struct ZyklusEintragBlatt: View {
         TagebuchBlatt(title: "Periode und Blutung", detents: [.large], fitsContent: !showsCalendar) {
             ZyklusAuswahl(day: day)
             Button { showsCalendar = true } label: {
-                HStack { Text("Zum Kalender").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text); Spacer(); ArrowBox() }.rowCard()
+                HStack { Text.ganz("Zum Kalender").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text); Spacer(); ArrowBox() }.rowCard()
             }
             .buttonStyle(.card)
             .navigationDestination(isPresented: $showsCalendar) { ZyklusView(isInSheet: true) }
@@ -110,7 +110,7 @@ struct ZyklusErklaerung: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             Label {
-                Text("Zweite Zyklushälfte").font(.headline).foregroundStyle(Theme.text)
+                Text.ganz("Zweite Zyklushälfte").font(.headline).foregroundStyle(Theme.text)
             } icon: { Image(systemName: "calendar").foregroundStyle(Theme.food) }
             paragraph(isToday ? "Heute bist du wahrscheinlich in der zweiten Zyklushälfte." : "An diesem Tag warst du wahrscheinlich in der zweiten Zyklushälfte.")
             ForEach(kinds, id: \.self) { kind in paragraph(line(kind)) }

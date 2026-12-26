@@ -34,11 +34,11 @@ struct EinstellungenView: View {
                 HStack(spacing: Theme.Space.l) {
                     ZStack {
                         Circle().fill(LinearGradient(colors: Ramp.accent.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                        if initials.isEmpty { Image(systemName: "person.fill").font(.system(size: 26)) } else { Text(initials).font(.system(size: 23, weight: .semibold)) }
+                        if initials.isEmpty { Image(systemName: "person.fill").font(.system(size: 26)) } else { Text.ganz(initials).font(.system(size: 23, weight: .semibold)) }
                     }
                     .foregroundStyle(Theme.onAccent).frame(width: 62, height: 62)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(model.data.profile.name.isEmpty ? "Dein Profil" : model.data.profile.name).font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
+                        Text.ganz(model.data.profile.name.isEmpty ? "Dein Profil" : model.data.profile.name).font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
                         Text.ganz(profileText).font(.subheadline).foregroundStyle(Theme.textSoft)
                     }
                 }
@@ -71,8 +71,8 @@ struct EinstellungenView: View {
         Section {
             NavigationLink { RechnungView() } label: { FarbLabel("Wie wird gerechnet?", "function", Theme.accent) }
             NavigationLink { QuellenView() } label: { FarbLabel("Datenquellen und Lizenzen", "doc.text.fill", Theme.textSoft) }
-            LabeledContent { Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–") } label: { FarbLabel("Version", "info", Theme.textFaint) }
-        } header: { Text("Über Lichtstand") } footer: {
+            LabeledContent { Text.ganz(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–") } label: { FarbLabel("Version", "info", Theme.textFaint) }
+        } header: { Text.ganz("Über Lichtstand") } footer: {
             Text.ganz("Lichtstand ist kein Medizinprodukt. Die Werte ersetzen keine ärztliche Untersuchung.")
         }
         .listRowBackground(Theme.card)
@@ -188,11 +188,11 @@ private struct NachrichtenAbschnitt: View {
             Toggle(isOn: binding(\.notifyBedtime)) { FarbLabel("Zeit fürs Bett", "bed.double.fill", Theme.sleep) }
             if isDenied {
                 Text.ganz("iOS zeigt keine Mitteilungen von Lichtstand. Schalte sie in den iPhone-Einstellungen ein.").font(.footnote).foregroundStyle(Theme.attention)
-                Button("iPhone-Einstellungen öffnen") {
+                Button(ganz: "iPhone-Einstellungen öffnen") {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                 }
             }
-        } header: { Text("Mitteilungen") } footer: { if let note { Text.ganz(note) } }
+        } header: { Text.ganz("Mitteilungen") } footer: { if let note { Text.ganz(note) } }
         .listRowBackground(Theme.card)
         .task { isDenied = await Reminders.isDenied() }
         // Zurück aus den iPhone-Einstellungen kann es sich geändert haben.

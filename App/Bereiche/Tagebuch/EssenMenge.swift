@@ -31,10 +31,10 @@ struct EssenMengeView: View {
                 TagebuchZahlFeld(title: "Menge", unit: unit, text: $text)
                 if let slot { MenueFeld(title: "Mahlzeit", selection: slot, options: MealSlot.allCases.map { ($0, $0.name) }) }
             } header: {
-                Text([food.name, food.brand].compactMap { $0 }.joined(separator: " · "))
+                Text.ganz([food.name, food.brand].compactMap { $0 }.joined(separator: " · "))
             }
             .listRowBackground(Theme.card)
-            Section("Nährwerte für diese Menge") {
+            Section(ganz: "Nährwerte für diese Menge") {
                 if let grams {
                     EssenWerteListe(values: food.per100g * (grams / 100))
                 } else {
@@ -129,7 +129,7 @@ struct EssenEigenesView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Lebensmittel") {
+                Section(ganz: "Lebensmittel") {
                     TextField(leise: "Name", text: $name)
                     TextField(leise: "Marke (freiwillig)", text: $brand)
                 }
@@ -149,7 +149,7 @@ struct EssenEigenesView: View {
                     Text.ganz("Name und Energie (bis 900 kcal) sind nötig, die übrigen Werte gehen bis 100 g. Leere Felder gelten als nicht angegeben.")
                 }
                 .listRowBackground(Theme.card)
-                Section("Portion (freiwillig)") {
+                Section(ganz: "Portion (freiwillig)") {
                     TagebuchZahlFeld(title: "Gewicht", unit: "g", text: $serving)
                 }
                 .listRowBackground(Theme.card)

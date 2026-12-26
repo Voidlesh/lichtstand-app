@@ -17,7 +17,7 @@ struct GedaechtnisView: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Gedächtnis nutzen", isOn: Binding(get: { isOn }, set: { on in model.update(\.settings, recompute: false) { $0.usesMemory = on } })).foregroundStyle(Theme.text)
+                Toggle(ganz: "Gedächtnis nutzen", isOn: Binding(get: { isOn }, set: { on in model.update(\.settings, recompute: false) { $0.usesMemory = on } })).foregroundStyle(Theme.text)
             } footer: {
                 if book.lines.isEmpty {
                     Text.ganz(isOn ? "Was sich der Assistent merkt oder du hier aufschreibst, kennt Claude in jedem neuen Gespräch. Zu Labor, Zyklus, Blutzucker, Blutdruck und Wecker merkt sich Lichtstand nichts, wenn es das erkennt."
@@ -68,7 +68,7 @@ struct GedaechtnisView: View {
                             Button("Löschen", systemImage: "trash") { doomed = memory }.tint(Theme.alert)
                         }
                 }
-            } header: { Text(book.lines.count == 1 ? "1 Zeile" : "\(book.lines.count) Zeilen") } footer: {
+            } header: { Text.ganz(book.lines.count == 1 ? "1 Zeile" : "\(book.lines.count) Zeilen") } footer: {
                 if book.lines.count >= Memory.most { Text.ganz(Memory.Problem.full.text) }
             }
             .listRowBackground(Theme.card)
@@ -127,7 +127,7 @@ private struct ZeileBearbeiten: View {
                 } footer: {
                     if let problem {
                         Label { Text.ganz(problem.text).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }.labelStyle(ZeichenUeberText())
-                    } else { Text("\(text.unicodeScalars.count) von \(Memory.longest) Zeichen") }
+                    } else { Text.ganz("\(text.unicodeScalars.count) von \(Memory.longest) Zeichen") }
                 }
                 .listRowBackground(Theme.card)
                 if let memory {
@@ -185,11 +185,11 @@ struct GedaechtnisImport: View {
             } else {
                 Section {
                     TextField(leise: "Text hier einfügen", text: $text, axis: .vertical).lineLimit(6...12).focused($isTyping).accessibilityLabel("Text aus einer anderen KI").tippZeile($isTyping)
-                } header: { Text("Was weiß die andere KI über dich?") } footer: { Text.ganz(note(found)) }
+                } header: { Text.ganz("Was weiß die andere KI über dich?") } footer: { Text.ganz(note(found)) }
                 .listRowBackground(Theme.card)
                 if !found.kept.isEmpty { sent(found) }
                 Section {
-                    Button("Vorschläge holen") { if let question = found.question { router.ask(question, inNewTalk: true) } }
+                    Button(ganz: "Vorschläge holen") { if let question = found.question { router.ask(question, inNewTalk: true) } }
                         .buttonStyle(.main).disabled(found.question == nil).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 } footer: { Text.ganz("Der Text geht in einem neuen Gespräch an Claude. Gemerkt wird erst, was du dort übernimmst.") }
             }
@@ -208,9 +208,9 @@ struct GedaechtnisImport: View {
             Text.ganz(showsAll ? found.kept : found.preview ?? found.kept).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("import-bereinigt")
             if found.preview != nil {
-                Button(showsAll ? "Weniger zeigen" : "Ganzen Text zeigen") { showsAll.toggle() }.foregroundStyle(Theme.accent).formularZeile()
+                Button(ganz: showsAll ? "Weniger zeigen" : "Ganzen Text zeigen") { showsAll.toggle() }.foregroundStyle(Theme.accent).formularZeile()
             }
-        } header: { Text("Das geht an Claude") } footer: {
+        } header: { Text.ganz("Das geht an Claude") } footer: {
             Text.ganz("Erkennt Lichtstand etwas zu Labor, Zyklus, Blutzucker, Blutdruck oder Wecker, lässt es das und den Rest des Absatzes weg. Alles erkennt es nicht. Lies den Text durch und lösche oben, was nicht mitgehen soll.")
         }
         .listRowBackground(Theme.card)

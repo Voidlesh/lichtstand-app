@@ -54,18 +54,18 @@ struct KomplikationView: View {
     var body: some View {
         switch family {
         case .accessoryCorner: corner
-        case .accessoryInline: Label(inlineText, systemImage: metric.symbol).accessibilityLabel("\(metric.label(snapshot)), \(metric.spoken(snapshot))\(targetText.map { ", \($0)" } ?? "")")
+        case .accessoryInline: Label(inlineText, systemImage: metric.symbol).lineLimit(1).accessibilityLabel("\(metric.label(snapshot)), \(metric.spoken(snapshot))\(targetText.map { ", \($0)" } ?? "")")
         case .accessoryRectangular: KomplikationRechteck(metric: metric, snapshot: snapshot)
         default: KomplikationRund(metric: metric, snapshot: snapshot)
         }
     }
 
     private var corner: some View {
-        Text(metric.text(snapshot))
+        Text.ganz(metric.text(snapshot))
             .font(.figure(24)).foregroundStyle(Theme.text)
             .widgetCurvesContent()
             .widgetLabel {
-                Gauge(value: min(max(metric.value(snapshot) ?? 0, 0), 100), in: 0...100) { Text(metric.title(snapshot)) }
+                Gauge(value: min(max(metric.value(snapshot) ?? 0, 0), 100), in: 0...100) { Text.ganz(metric.title(snapshot)) }
                     .gaugeStyle(.accessoryLinearCapacity).tint(metric.color)
             }
             .accessibilityLabel(metric.label(snapshot))

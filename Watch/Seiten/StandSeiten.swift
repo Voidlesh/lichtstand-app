@@ -39,7 +39,7 @@ struct StandPage: View {
             Spacer(minLength: 0)
             HStack(spacing: Theme.Space.s) {
                 LightOrb().frame(width: 24, height: 24)
-                Text(footer).font(.footnote).foregroundStyle(Theme.text).lineLimit(2).minimumScaleFactor(0.75)
+                Text.ganz(footer).font(.footnote).foregroundStyle(Theme.text).lineLimit(2).minimumScaleFactor(0.75)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -84,7 +84,7 @@ private struct CurveOrNote: View {
         if samples.count > 1 {
             DayCurve(name: name, samples: samples, color: color).frame(maxHeight: .infinity)
         } else {
-            Text("Noch zu wenige Messungen für eine Kurve.").font(.caption2).foregroundStyle(Theme.textFaint).lineLimit(2).minimumScaleFactor(0.8)
+            Text.ganz("Noch zu wenige Messungen für eine Kurve.").font(.caption2).foregroundStyle(Theme.textFaint).lineLimit(2).minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
@@ -100,7 +100,7 @@ struct EnergiePage: View {
             Group {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Text(WatchText.score(snapshot.energy)).font(.figure(42)).foregroundStyle(Theme.text)
+                        Text.ganz(WatchText.score(snapshot.energy)).font(.figure(42)).foregroundStyle(Theme.text)
                         Text("von 100").font(.footnote).foregroundStyle(Theme.textSoft)
                         Spacer(minLength: 0)
                         Image(systemName: "bolt.fill").font(.title3).foregroundStyle(Theme.energy).accessibilityHidden(true)
@@ -145,8 +145,8 @@ struct StressPage: View {
 
     private func stat(_ name: String, _ value: Double?) -> some View {
         VStack(alignment: .leading, spacing: -2) {
-            Text(WatchText.score(value)).font(.figure(17)).foregroundStyle(value.map { Ramp.stress.color(at: $0 / 100) } ?? Theme.textFaint)
-            Text(name).font(.system(size: 10)).foregroundStyle(Theme.textSoft)
+            Text.ganz(WatchText.score(value)).font(.figure(17)).foregroundStyle(value.map { Ramp.stress.color(at: $0 / 100) } ?? Theme.textFaint)
+            Text.ganz(name).font(.system(size: 10)).foregroundStyle(Theme.textSoft)
         }
         .lineLimit(1).minimumScaleFactor(0.8).accessibilityElement(children: .combine)
     }
@@ -161,7 +161,7 @@ struct NachtPage: View {
             WatchTitle("Heute Nacht", detail: snapshot.isDemo ? "Beispiel" : nil)
             if let bedtime = model.bedtime {
                 VStack(alignment: .leading, spacing: -2) {
-                    Text("Ins Bett um").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz("Ins Bett um").font(.footnote).foregroundStyle(Theme.textSoft)
                     HStack(spacing: 6) {
                         Text(Format.time(bedtime)).font(.figure(42)).foregroundStyle(Theme.sleep).minimumScaleFactor(0.7).lineLimit(1)
                         Spacer(minLength: 0)
@@ -195,9 +195,9 @@ struct NachtPage: View {
 
     private func line(_ name: String, _ value: String) -> some View {
         HStack {
-            Text(name).foregroundStyle(Theme.textSoft)
+            Text.ganz(name).foregroundStyle(Theme.textSoft)
             Spacer(minLength: 6)
-            Text(value).monospacedDigit().foregroundStyle(Theme.text)
+            Text.ganz(value).monospacedDigit().foregroundStyle(Theme.text)
         }
         .lineLimit(1).accessibilityElement(children: .combine)
     }

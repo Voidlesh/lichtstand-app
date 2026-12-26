@@ -22,7 +22,7 @@ struct LaborFeld: View {
             line
             if !draft.isEmpty {
                 if let replaces {
-                    Text("Ersetzt \(LabText.value(replaces)) \(replaces.unit)").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz("Ersetzt \(LabText.value(replaces)) \(replaces.unit)").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 range
                 if let issue = Self.visibleIssue(draft, last: last, focus: focus.wrappedValue) { problem(issue) }
@@ -45,7 +45,7 @@ struct LaborFeld: View {
     private var line: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
         return layout {
-            Text("\(draft.marker.name)\(Text(draft.marker.printedCode.map { " \($0)" } ?? "").font(.footnote).foregroundStyle(Theme.textSoft))")
+            Text("\(draft.marker.name)\(Text(draft.marker.printedCode.map { " \($0)" } ?? "").font(.footnote).foregroundStyle(Theme.textSoft))").typesettingLanguage(Umbruchwache.language)
                 .foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 .tapArea(maxWidth: .infinity, alignment: .leading)
                 .onTapGesture { focus.wrappedValue = LaborFocus(id: draft.id, part: .value) }
@@ -83,7 +83,7 @@ struct LaborFeld: View {
 
     private var range: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("Bereich laut Befund").font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz("Bereich laut Befund").font(.footnote).foregroundStyle(Theme.textSoft)
             HStack(spacing: Theme.Space.s) {
                 limit("von", text: $draft.lowText, part: .low)
                 limit("bis", text: $draft.highText, part: .high)
@@ -97,7 +97,7 @@ struct LaborFeld: View {
 
     private func limit(_ title: String, text: Binding<String>, part: LabPart) -> some View {
         HStack(spacing: 6) {
-            Text(title).font(.subheadline).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
+            Text.ganz(title).font(.subheadline).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
             TextField(leise: "–", text: text)
                 .keyboardType(.decimalPad).font(.body.monospacedDigit())
                 .focused(focus, equals: LaborFocus(id: draft.id, part: part))
@@ -117,7 +117,7 @@ struct LaborFeld: View {
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: Theme.Space.l))
                 layout {
                     ForEach(choices, id: \.title) { choice in
-                        Button(action: choice.action) { Text(choice.title).tapArea(isWide: true) }
+                        Button(action: choice.action) { Text.ganz(choice.title).tapArea(isWide: true) }
                     }
                 }
                 .font(.footnote.weight(.semibold)).buttonStyle(.borderless)
@@ -207,7 +207,7 @@ private struct LaborDatum: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        DatePicker("Blutabnahme", selection: $date, in: firstDraw...Date(), displayedComponents: .date)
+        DatePicker(selection: $date, in: firstDraw...Date(), displayedComponents: .date) { Text.ganz("Blutabnahme") }
             .environment(\.locale, KoerperText.german)
             // In großer Schrift steht die Pille unter dem Wort und braucht darunter dieselbe Luft wie oben.
             .padding(.vertical, typeSize.isAccessibilitySize ? Theme.Space.s : 0).formularZeile()
@@ -352,7 +352,7 @@ struct LaborEintragView: View {
         VStack(alignment: .leading, spacing: 0) {
             PillPicker(filters, selection: Binding(get: { chosen }, set: { filter = $0 })) { $0.name }
             if problems.contains(where: { draft in !visible.contains { $0.id == draft.id } }) {
-                Button("\(LaborFormat.count(problems.count)) prüfen", systemImage: "exclamationmark.circle") {
+                Button(ganz: "\(LaborFormat.count(problems.count)) prüfen", systemImage: "exclamationmark.circle") {
                     shownFilled = Set(filled.map(\.id)); filter = .filled
                 }
                 .font(.footnote.weight(.semibold)).foregroundStyle(Theme.attention).frame(minHeight: 44)
@@ -370,7 +370,7 @@ struct LaborEintragView: View {
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
                     Text.ganz("Der Tag, an dem Blut abgenommen wurde, nicht der des Befunds.")
                     if count > 0 { Text.ganz("Für diesen Tag gibt es schon \(LaborFormat.count(count)). Neue kommen dazu, gleiche werden ersetzt.") }
-                    if restored { Text("Dein angefangener Befund ist wieder da.") }
+                    if restored { Text.ganz("Dein angefangener Befund ist wieder da.") }
                 }
             }
             .listRowBackground(Theme.card)
@@ -531,7 +531,7 @@ private struct LaborNeuerWert: View {
 
     private func field(_ title: String, @ViewBuilder input: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.footnote).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
+            Text.ganz(title).font(.footnote).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
             input().accessibilityLabel(title).frame(minHeight: 36)
         }
         .padding(.vertical, Theme.Space.xs).formularZeile()
@@ -548,7 +548,7 @@ private struct LaborNeuerWert: View {
                     // „µ“ ist auf der Tastatur schwer zu finden.
                     HStack(spacing: Theme.Space.l) {
                         ForEach(["µg/dl", "µg/l"], id: \.self) { choice in
-                            Button { unit = choice } label: { Text(choice).tapArea(isWide: true) }
+                            Button { unit = choice } label: { Text.ganz(choice).tapArea(isWide: true) }
                                 .accessibilityLabel("Einheit \(choice)")
                         }
                     }
@@ -559,7 +559,7 @@ private struct LaborNeuerWert: View {
                 .listRowBackground(Theme.card)
                 if let same {
                     Section {
-                        Text("Den Wert gibt es schon.").foregroundStyle(Theme.attention)
+                        Text.ganz("Den Wert gibt es schon.").foregroundStyle(Theme.attention)
                         Button("Anzeigen") { show(same); dismiss() }.frame(minHeight: 44)
                     }
                     .listRowBackground(Theme.card)
@@ -623,7 +623,7 @@ struct LaborAendern: View {
                 }
                 .listRowBackground(Theme.card)
                 Section {
-                    Button("Eintrag löschen", systemImage: "trash", role: .destructive) { focus = nil; asksDelete = true }
+                    Button(ganz: "Eintrag löschen", systemImage: "trash", role: .destructive) { focus = nil; asksDelete = true }
                         .foregroundStyle(Theme.alert).frame(minHeight: 44)
                         .confirmationDialog("Eintrag löschen?", isPresented: $asksDelete, titleVisibility: .visible) {
                             Button("Löschen", role: .destructive) { model.deleteLab(result.id); dismiss() }

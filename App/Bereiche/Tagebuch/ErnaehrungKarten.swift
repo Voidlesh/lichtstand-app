@@ -50,12 +50,12 @@ struct ErnaehrungUebersicht: View {
         VStack(alignment: .leading, spacing: 2) {
             Text("Kalorien").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(eaten <= goal ? "noch" : "über Ziel").font(.body.weight(.medium)).foregroundStyle(Theme.textSoft)
-                Text(Format.number(abs(goal - eaten))).scaledFigure(32).foregroundStyle(Theme.text)
+                Text.ganz(eaten <= goal ? "noch" : "über Ziel").font(.body.weight(.medium)).foregroundStyle(Theme.textSoft)
+                Text.ganz(Format.number(abs(goal - eaten))).scaledFigure(32).foregroundStyle(Theme.text)
                 Text("kcal").font(.body.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
             .lineLimit(1).minimumScaleFactor(0.5)
-            Text("\(Format.number(eaten)) von \(Format.number(goal)) kcal gegessen").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
+            Text.ganz("\(Format.number(eaten)) von \(Format.number(goal)) kcal gegessen").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
         }
         .accessibilityElement(children: .combine)
     }
@@ -74,7 +74,7 @@ struct ErnaehrungUebersicht: View {
                 Spacer(minLength: 0)
                 MiniRing(macro.progress, color: macro.color, lineWidth: 4).frame(width: 20, height: 20)
             }
-            Text(left >= 0 ? "übrig" : "über Ziel").font(.caption).foregroundStyle(Theme.textSoft)
+            Text.ganz(left >= 0 ? "übrig" : "über Ziel").font(.caption).foregroundStyle(Theme.textSoft)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -133,9 +133,9 @@ struct ErnaehrungNaehrwerte: View {
         VStack(alignment: .leading, spacing: 1) {
             Punktmatrix(fraction: unit == .percent ? macro.share ?? 0 : macro.progress, color: macro.color)
                 .frame(maxWidth: 130).padding(.bottom, Theme.Space.s)
-            Text(value(macro)).font(.headline.monospacedDigit()).foregroundStyle(Theme.text)
-            if unit == .gram { Text("von \(Format.number(macro.goal)) g").font(.caption.monospacedDigit()).foregroundStyle(Theme.textSoft) }
-            Text(macro.name).font(.footnote.weight(.semibold)).foregroundStyle(macro.color)
+            Text.ganz(value(macro)).font(.headline.monospacedDigit()).foregroundStyle(Theme.text)
+            if unit == .gram { Text.ganz("von \(Format.number(macro.goal)) g").font(.caption.monospacedDigit()).foregroundStyle(Theme.textSoft) }
+            Text.ganz(macro.name).font(.footnote.weight(.semibold)).foregroundStyle(macro.color)
         }
         .lineLimit(1).minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -189,10 +189,10 @@ struct ErnaehrungBilanz: View {
     private var balance: some View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(Format.signed(net, digits: 0)).scaledFigure(23).foregroundStyle(Theme.text)
+                Text.ganz(Format.signed(net, digits: 0)).scaledFigure(23).foregroundStyle(Theme.text)
                 Text("kcal").font(.body.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
-            Text("\(word)\(isToday ? " bisher" : "")").font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz("\(word)\(isToday ? " bisher" : "")").font(.footnote).foregroundStyle(Theme.textSoft)
         }
     }
 
@@ -203,7 +203,7 @@ struct ErnaehrungBilanz: View {
         }
     }
     private func source(_ symbol: String, _ value: Double, _ color: Color) -> some View {
-        HStack(spacing: 4) { Image(systemName: symbol).imageScale(.small); Text(Format.number(value)).monospacedDigit() }
+        HStack(spacing: 4) { Image(systemName: symbol).imageScale(.small); Text.ganz(Format.number(value)).monospacedDigit() }
             .font(.subheadline.weight(.semibold)).foregroundStyle(color).fixedSize()
     }
 
@@ -225,7 +225,7 @@ struct ErnaehrungBeitrag: View {
         TagebuchReihe(emoji: Self.emoji(part.id), title: part.name) {
             HStack(spacing: Theme.Space.s) {
                 bar.frame(width: 60)
-                Text("+\(points)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.good)
+                Text.ganz("+\(points)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.good)
                     .frame(minWidth: 32, alignment: .trailing)
             }
         }

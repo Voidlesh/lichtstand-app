@@ -15,7 +15,7 @@ struct TrainingHauptknopf: View {
         Button(action: action) {
             HStack(spacing: Theme.Space.s) {
                 if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
-                Text(title)
+                Text.ganz(title)
             }
         }
         .buttonStyle(.main)
@@ -123,7 +123,7 @@ struct TrainingZeile<Trailing: View>: View {
         HStack(spacing: 14) {
             TrainingSymbol(symbol, color: color)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 if !detail.isEmpty { Text.ganz(detail).font(.footnote).foregroundStyle(Theme.textSoft) }
             }
             .multilineTextAlignment(.leading)
@@ -166,8 +166,8 @@ struct TrainingWerte: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(item.label).font(.footnote).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.8)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(item.value).scaledFigure(19, relativeTo: .headline).foregroundStyle(Theme.text)
-                if let unit = item.unit { Text(unit).font(.footnote).foregroundStyle(Theme.textFaint) }
+                Text.ganz(item.value).scaledFigure(19, relativeTo: .headline).foregroundStyle(Theme.text)
+                if let unit = item.unit { Text.ganz(unit).font(.footnote).foregroundStyle(Theme.textFaint) }
             }
             .lineLimit(1).minimumScaleFactor(0.6)
         }
@@ -195,7 +195,7 @@ struct TrainingAnstrengung: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(value.map { TrainingEffort.word($0) } ?? "Noch nicht eingeschätzt").font(.headline).foregroundStyle(value == nil ? Theme.textSoft : Theme.text)
+                Text.ganz(value.map { TrainingEffort.word($0) } ?? "Noch nicht eingeschätzt").font(.headline).foregroundStyle(value == nil ? Theme.textSoft : Theme.text)
                 Text.ganz(value.map { TrainingEffort.detail($0) } ?? "Wie hart hat es sich insgesamt angefühlt?").font(.subheadline).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -213,7 +213,7 @@ struct TrainingAnstrengung: View {
     private func button(_ step: Int) -> some View {
         let isOn = selected == step
         return Button { value = Double(step) } label: {
-            Text("\(step)").font(.figure(19)).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
+            Text.ganz("\(step)").font(.figure(19)).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
                 .frame(maxWidth: .infinity, minHeight: 46)
                 .background(isOn ? Ramp.load.color(at: Double(step - 1) / 9) : Theme.cardStrong, in: .capsule)
         }
@@ -230,7 +230,7 @@ struct TrainingWahl: View {
     init(_ title: String, isOn: Bool, action: @escaping () -> Void) { self.title = title; self.isOn = isOn; self.action = action }
     var body: some View {
         Button(action: action) {
-            Text(title).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
+            Text.ganz(title).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
                 .padding(.horizontal, Theme.Space.s).tapArea(maxWidth: .infinity)
                 .background(isOn ? Theme.selected : Theme.cardStrong, in: .capsule).contentShape(.capsule)
         }
@@ -317,8 +317,8 @@ struct TrainingReihenfolge: View {
             List {
                 ForEach(blocks) { block in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(model.exerciseName(block.exerciseID)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                        Text(detail(block)).font(.footnote).foregroundStyle(Theme.textSoft)
+                        Text.ganz(model.exerciseName(block.exerciseID)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                        Text.ganz(detail(block)).font(.footnote).foregroundStyle(Theme.textSoft)
                     }
                     .listRowBackground(Theme.card)
                 }

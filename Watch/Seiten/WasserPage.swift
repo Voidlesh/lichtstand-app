@@ -16,7 +16,7 @@ struct WasserPage: View {
                 }.frame(width: Self.ringSize, height: Self.ringSize).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(model.waterMl.map(WatchText.liters) ?? "–").font(.figure(36)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(model.waterMl == nil ? "Liter, heute noch unbekannt" : "Liter heute").font(.caption2).foregroundStyle(Theme.textSoft).minimumScaleFactor(0.75)
+                    Text.ganz(model.waterMl == nil ? "Liter, heute noch unbekannt" : "Liter heute").font(.caption2).foregroundStyle(Theme.textSoft).minimumScaleFactor(0.75)
                 }.accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
             }
@@ -60,11 +60,11 @@ private struct WaterEntry: View {
                 amount = min(max(amount + (direction == .increment ? 50 : -50), 50), 1000)
             }
             if model.isDemo {
-                Text("Demo-Modus: kommt nicht in Apple Health").font(.caption2).foregroundStyle(Theme.textSoft)
+                Text.ganz("Demo-Modus: kommt nicht in Apple Health").font(.caption2).foregroundStyle(Theme.textSoft)
                     .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
             }
             Button { Task { await save() } } label: {
-                Text(isDone ? (model.isDemo ? "Im Beispiel" : "Gesichert") : model.isSavingWater ? "Sichert …" : "Sichern").frame(maxWidth: .infinity)
+                Text.ganz(isDone ? (model.isDemo ? "Im Beispiel" : "Gesichert") : model.isSavingWater ? "Sichert …" : "Sichern").frame(maxWidth: .infinity)
             }
             .mainButton(Theme.water)
             .disabled(model.isSavingWater || isDone)

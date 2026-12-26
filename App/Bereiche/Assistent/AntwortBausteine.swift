@@ -12,7 +12,7 @@ struct Notrufblock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            if let note { Text(note.withGluedNumbers).accessibilityLabel(note).font(.footnote).foregroundStyle(Theme.textSoft) }
+            if let note { Text.ganz(note.withGluedNumbers).accessibilityLabel(note).font(.footnote).foregroundStyle(Theme.textSoft) }
             if !main.isEmpty { sideBySide { loud } }
             if main.count < calls.count { sideBySide { quiet } }
         }
@@ -29,7 +29,7 @@ struct Notrufblock: View {
     }
 
     /// Hörer und Name sind ein Text: Muss er schrumpfen, werden beide zusammen kleiner.
-    private static func title(_ line: HelpLine) -> Text { Text("\(Image(systemName: "phone.fill"))\u{A0}\u{A0}\(line.title)") }
+    private static func title(_ line: HelpLine) -> Text { Text("\(Image(systemName: "phone.fill"))\u{A0}\u{A0}\(line.title)").typesettingLanguage(Umbruchwache.language) }
 
     private var loud: some View {
         ForEach(main, id: \.self) { line in
@@ -75,8 +75,8 @@ struct Notrufzeile: View {
     private var call: some View {
         Link(destination: HelpLine.emergency.url) {
             HStack(spacing: Theme.Space.xs) {
-                if !lead.isEmpty { Text(lead).foregroundStyle(Theme.textSoft) }
-                Text(action).fontWeight(.semibold).underline().foregroundStyle(Theme.text)
+                if !lead.isEmpty { Text.ganz(lead).foregroundStyle(Theme.textSoft) }
+                Text.ganz(action).fontWeight(.semibold).underline().foregroundStyle(Theme.text)
             }
             .fixedSize().tapArea(isWide: true)
         }
@@ -173,7 +173,7 @@ struct AntwortText: View {
                             // Der Einzug nähme hier zu viel Breite.
                             styled("\(marker) \(lines[index].text)")
                         } else if let marker = lines[index].marker {
-                            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) { Text(marker).foregroundStyle(Theme.textSoft); styled(lines[index].text) }
+                            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) { Text.ganz(marker).foregroundStyle(Theme.textSoft); styled(lines[index].text) }
                         } else { styled(lines[index].text) }
                     }
                 }

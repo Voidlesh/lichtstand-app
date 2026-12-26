@@ -30,17 +30,17 @@ struct TagebuchVerwaltenView: View {
                 }
                 .listRowBackground(Theme.card)
                 Section {
-                    Button("Eigenen Eintrag anlegen", systemImage: "plus") { showNew = true }
+                    Button(ganz: "Eigenen Eintrag anlegen", systemImage: "plus") { showNew = true }
                 }
                 .listRowBackground(Theme.card)
                 if !own.isEmpty {
                     Section {
                         FreigabeSchalter()
-                    } header: { Text("Für KI freigeben") } footer: { Text.ganz(FreigabeSchalter.note) }
+                    } header: { Text.ganz("Für KI freigeben") } footer: { Text.ganz(FreigabeSchalter.note) }
                     .listRowBackground(Theme.card)
                 }
                 Section {
-                    Button("Zykluskalender", systemImage: "calendar") { showsPeriods = true }
+                    Button(ganz: "Zykluskalender", systemImage: "calendar") { showsPeriods = true }
                 }
                 .listRowBackground(Theme.card)
             }
@@ -65,8 +65,8 @@ struct TagebuchVerwaltenView: View {
 
     private func row(_ tag: JournalTag) -> some View {
         HStack(spacing: Theme.Space.m) {
-            Text(TagebuchEmoji.of(tag)).opacity(tag.isActive ? 1 : 0.45).accessibilityHidden(true)
-            Text(tag.name).foregroundStyle(tag.isActive ? Theme.text : Theme.textFaint)
+            Text.ganz(TagebuchEmoji.of(tag)).opacity(tag.isActive ? 1 : 0.45).accessibilityHidden(true)
+            Text.ganz(tag.name).foregroundStyle(tag.isActive ? Theme.text : Theme.textFaint)
             Spacer(minLength: 0)
             Button {
                 change(tag.id) { $0.isPinned.toggle() }
@@ -77,7 +77,7 @@ struct TagebuchVerwaltenView: View {
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(tag.isPinned ? "\(tag.name) lösen" : "\(tag.name) anheften")
-            Toggle("\(tag.name) anzeigen", isOn: active(tag)).labelsHidden()
+            Toggle(ganz: "\(tag.name) anzeigen", isOn: active(tag)).labelsHidden()
         }
     }
 
@@ -141,7 +141,7 @@ struct TagebuchNeuView: View {
                 }
                 .listRowBackground(Theme.card)
                 Section {
-                    if isPrivate { Text(FreigabeSchalter.never).foregroundStyle(Theme.textSoft) } else { Toggle("Für KI freigeben", isOn: $isShared) }
+                    if isPrivate { Text.ganz(FreigabeSchalter.never).foregroundStyle(Theme.textSoft) } else { Toggle(ganz: "Für KI freigeben", isOn: $isShared) }
                 } footer: { if !isPrivate { Text.ganz(FreigabeSchalter.note) } }
                 .listRowBackground(Theme.card)
             }
@@ -162,7 +162,7 @@ struct TagebuchNeuView: View {
                 Button {
                     symbol = item.symbol
                 } label: {
-                    Text(item.emoji).font(.title3)
+                    Text.ganz(item.emoji).font(.title3)
                         .frame(width: 46, height: 46)
                         .background(isOn ? Theme.accent.opacity(0.35) : Theme.cardStrong, in: Circle())
                         .overlay { if isOn { Circle().strokeBorder(Theme.accent, lineWidth: 2) } }

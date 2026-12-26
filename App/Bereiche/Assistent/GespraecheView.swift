@@ -72,7 +72,7 @@ struct GespraecheView: View {
                             case .runs(let runs): group(found.id, runs)
                             }
                         }
-                    } header: { Text(section.title) }
+                    } header: { Text.ganz(section.title) }
                 }
             }
         }
@@ -184,8 +184,8 @@ private struct GespraechZeile: View {
             // Eingerückt bis zum Namen der Gruppe, in sehr großer Schrift zählt jeder Punkt Breite.
             if group == nil { FarbSymbol(symbol: symbol, color: talk.isConfidential ? Theme.textFaint : Theme.sleep) } else { Color.clear.frame(width: typeSize.isAccessibilitySize ? Theme.Space.xs : 30, height: 1).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(group == nil ? talk.shownTitle : moment).font(.body.weight(talk.isUnread ? .semibold : .regular)).foregroundStyle(Theme.text)
-                if let hit { Text(hit).font(.footnote).foregroundStyle(Theme.text) }
+                Text.ganz(group == nil ? talk.shownTitle : moment).font(.body.weight(talk.isUnread ? .semibold : .regular)).foregroundStyle(Theme.text)
+                if let hit { Text.ganz(hit).font(.footnote).foregroundStyle(Theme.text) }
                 if let second = group == nil ? detail : talk.shownTitle == group ? nil : talk.shownTitle { Text.ganz(second).font(.footnote).foregroundStyle(Theme.textSoft) }
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)

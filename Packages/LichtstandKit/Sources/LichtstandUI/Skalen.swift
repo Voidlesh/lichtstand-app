@@ -15,7 +15,7 @@ public struct TickGauge: View {
                 Circle().fill(Theme.cardStrong)
                 TickCircle(place: value == nil ? -1 : place, ramp: ramp).padding(size * 0.045)
                 VStack(spacing: 0) {
-                    Text(value.map { "\(Int($0.rounded()))" } ?? "–").font(.figure(size * 0.23)).foregroundStyle(Theme.text)
+                    Text.ganz(value.map { "\(Int($0.rounded()))" } ?? "–").font(.figure(size * 0.23)).foregroundStyle(Theme.text)
                     Text(word).font(.system(size: size * 0.13, weight: .medium)).foregroundStyle(value == nil ? Theme.textSoft : ramp.textColor(at: place))
                         .lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, size * 0.16)
                 }

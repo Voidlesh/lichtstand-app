@@ -36,7 +36,7 @@ struct VerlaufView: View {
                 Task { await model.refresh() }
             }
         } else if series.points.isEmpty, model.isRefreshing {
-            ProgressView("Daten werden geladen").foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 240)
+            ProgressView(ganz: "Daten werden geladen").foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 240)
         } else if let last = series.points.last {
             LoadFailureNote()
             VerlaufDiagramm(metric: metric, series: series, last: last, range: metric.usualRange(on: last.day, model: model), span: $span)
@@ -52,7 +52,7 @@ struct VerlaufView: View {
         let isShort = span.rawValue > model.data.settings.historyDays && !model.data.settings.demoMode
         if metric.medicalNote != nil || metric.needsFullDay || isShort {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                if let medical = metric.medicalNote { Text(medical) }
+                if let medical = metric.medicalNote { Text.ganz(medical) }
                 if metric.needsFullDay { Text.ganz("Der heutige Tag läuft noch und zählt erst ab morgen mit.") }
                 if isShort { Text.ganz("Lichtstand liest zurzeit \(model.data.settings.historyDays) Tage aus Apple Health. Mehr kannst du in den Einstellungen wählen.") }
             }
@@ -78,7 +78,7 @@ private struct VerlaufErklaerung: View {
 
     private func part(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Text(title).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            Text.ganz(title).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             Text.ganz(text).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.textSoft)
         }
     }
@@ -121,11 +121,11 @@ private struct VerlaufDiagramm: View {
         let shown = metric.parts(point.value, lower: point.lower)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(shown.figure).scaledFigure(32, relativeTo: .largeTitle).foregroundStyle(Theme.text)
-                if let unit = shown.unit { Text(unit).font(.title3.weight(.semibold)).foregroundStyle(Theme.textSoft) }
+                Text.ganz(shown.figure).scaledFigure(32, relativeTo: .largeTitle).foregroundStyle(Theme.text)
+                if let unit = shown.unit { Text.ganz(unit).font(.title3.weight(.semibold)).foregroundStyle(Theme.textSoft) }
             }
             .lineLimit(1).minimumScaleFactor(0.6)
-            Text(dayText(point.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+            Text.ganz(dayText(point.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
         }
         .accessibilityElement(children: .combine)
     }
@@ -138,7 +138,7 @@ private struct VerlaufDiagramm: View {
             let place = metric.standing(point.value, in: range)
             VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                 StandingLabel(place.text, place.standing)
-                Text("\(metric.parts(range.lowerBound, lower: nil).figure) bis \(metric.text(range.upperBound))").font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
+                Text.ganz("\(metric.parts(range.lowerBound, lower: nil).figure) bis \(metric.text(range.upperBound))").font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
             .accessibilityElement(children: .combine)
         }
@@ -146,8 +146,8 @@ private struct VerlaufDiagramm: View {
 
     private func sideText(_ title: String, _ value: String) -> some View {
         VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
-            Text(value).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text)
-            Text(title).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
+            Text.ganz(value).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text)
+            Text.ganz(title).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
         }
         .accessibilityElement(children: .combine)
     }
@@ -193,7 +193,7 @@ private struct VerlaufDiagramm: View {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
                 AxisGridLine().foregroundStyle(Theme.line)
                 AxisValueLabel {
-                    if let number = value.as(Double.self) { Text(metric.axisText(number)).foregroundStyle(Theme.textFaint) }
+                    if let number = value.as(Double.self) { Text.ganz(metric.axisText(number)).foregroundStyle(Theme.textFaint) }
                 }
             }
         }
@@ -280,7 +280,7 @@ private struct VerlaufDiagramm: View {
         let kind = showsDays ? "Tageswert" : "7-Tage-Mittel"
         key(metric.color, hasPair ? "Systolisch, \(kind)" : kind)
         if hasPair { key(Theme.sleep, "Diastolisch, \(kind)") }
-        if range != nil { HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(metric.color.opacity(0.25)).frame(width: 16, height: 10); Text("Üblicher Bereich") } }
+        if range != nil { HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(metric.color.opacity(0.25)).frame(width: 16, height: 10); Text.ganz("Üblicher Bereich") } }
     }
     private func key(_ color: Color, _ text: String) -> some View { HStack(spacing: 6) { Capsule().fill(color).frame(width: 16, height: 3); Text.ganz(text) } }
 }

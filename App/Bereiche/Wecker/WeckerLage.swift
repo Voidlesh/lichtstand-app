@@ -60,7 +60,7 @@ struct WeckerLoesung: View {
     @State private var isBusy = false
 
     var body: some View {
-        Button(action: act) { if isBusy { ProgressView().tint(Theme.onAccent) } else { Text(fix == .settings ? "Einstellungen öffnen" : "Noch einmal stellen") } }
+        Button(action: act) { if isBusy { ProgressView().tint(Theme.onAccent) } else { Text.ganz(fix == .settings ? "Einstellungen öffnen" : "Noch einmal stellen") } }
             .buttonStyle(.main).disabled(isBusy)
     }
 

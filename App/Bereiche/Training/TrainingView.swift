@@ -106,9 +106,9 @@ private struct TrainingWeitermachen: View {
                 MiniRing(sets.isEmpty ? 0 : Double(done) / Double(sets.count), color: Theme.strength).frame(width: 44, height: 44)
                     .overlay { Image(systemName: "figure.strengthtraining.traditional").foregroundStyle(Theme.strength).font(.system(size: 18)).accessibilityHidden(true) }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Läuft gerade").font(.footnote.weight(.semibold)).foregroundStyle(Theme.strength)
-                    Text(session.title).font(.headline).foregroundStyle(Theme.text)
-                    Text("\(done) von \(TrainingText.count(sets.count, "Satz", "Sätzen")) erledigt").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz("Läuft gerade").font(.footnote.weight(.semibold)).foregroundStyle(Theme.strength)
+                    Text.ganz(session.title).font(.headline).foregroundStyle(Theme.text)
+                    Text.ganz("\(done) von \(TrainingText.count(sets.count, "Satz", "Sätzen")) erledigt").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Text(session.start, style: .timer).scaledFigure(20, relativeTo: .headline).foregroundStyle(Theme.text).multilineTextAlignment(.trailing).frame(maxWidth: 96, alignment: .trailing)
@@ -198,8 +198,8 @@ private struct TrainingTagKapsel: View {
     private func capsule(_ mark: Mark) -> some View {
         let scale = typeSize.frameScale
         return VStack(spacing: 3 * scale) {
-            Text(TrainingText.weekdaysShort[day.trainingWeekday - 1].prefix(1)).font(.system(size: 13 * scale, weight: .semibold)).foregroundStyle(Theme.textSoft)
-            Text("\(day.day)").font(.system(size: 15.5 * scale, weight: .semibold).monospacedDigit()).foregroundStyle(numberColor).padding(.bottom, 3)
+            Text.ganz(String(TrainingText.weekdaysShort[day.trainingWeekday - 1].prefix(1))).font(.system(size: 13 * scale, weight: .semibold)).foregroundStyle(Theme.textSoft)
+            Text.ganz("\(day.day)").font(.system(size: 15.5 * scale, weight: .semibold).monospacedDigit()).foregroundStyle(numberColor).padding(.bottom, 3)
             ActivityDot(dot(mark), size: 32 * scale)
         }
         .frame(width: Self.width * scale, height: 89 * scale)
@@ -288,8 +288,8 @@ private struct TrainingPlanAbschnitt: View {
         HStack(spacing: 15) {
             SegmentRing(done: 0, total: 3, symbol: "calendar", color: Theme.accent).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Plan wählen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text("Er sagt dir, was wann dran ist.").font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz("Plan wählen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz("Er sagt dir, was wann dran ist.").font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             TrainingPfeil()
@@ -341,7 +341,7 @@ private struct TrainingTag: View {
         HStack(spacing: 14) {
             ActivityDot(day > .today ? .plannedRest : .rest, size: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(restTitle).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
+                Text.ganz(restTitle).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
                 if day <= .today { Text.ganz("Ohne Uhr trainiert? Trag es über das Plus ein.").font(.footnote).foregroundStyle(Theme.textFaint) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -364,9 +364,9 @@ private struct TrainingTag: View {
             HStack(spacing: 14) {
                 ActivityDot(look.dot, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(look.word).font(.footnote.weight(.semibold)).foregroundStyle(look.color)
-                    Text(unit.title).font(.headline).foregroundStyle(Theme.text)
-                    Text(Format.duration(Double(unit.targetMinutes))).font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz(look.word).font(.footnote.weight(.semibold)).foregroundStyle(look.color)
+                    Text.ganz(unit.title).font(.headline).foregroundStyle(Theme.text)
+                    Text.ganz(Format.duration(Double(unit.targetMinutes))).font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 PlanHaken(unit: unit, planID: plan.id, isCompleted: isCompleted)
@@ -388,8 +388,8 @@ private struct TrainingAktivitaet: View {
             HStack(spacing: 14) {
                 TrainingSymbol(workout.kind.trainingSymbol, color: workout.kind.trainingColor, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(workout.title ?? workout.kind.name).font(.headline).foregroundStyle(Theme.text)
-                    Text("\(Format.time(workout.start)) bis \(Format.clock(workout.end))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
+                    Text.ganz(workout.title ?? workout.kind.name).font(.headline).foregroundStyle(Theme.text)
+                    Text.ganz("\(Format.time(workout.start)) bis \(Format.clock(workout.end))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
                 }
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 TrainingPfeil()
@@ -463,6 +463,6 @@ private struct RoutineKachel: View {
 
     /// Immer zwei Zeilen hoch, damit alle Kacheln gleich groß sind.
     @ViewBuilder private var name: some View {
-        if typeSize.isAccessibilitySize { Text(title) } else { Text(title).lineLimit(2, reservesSpace: true) }
+        if typeSize.isAccessibilitySize { Text.ganz(title) } else { Text.ganz(title).lineLimit(2, reservesSpace: true) }
     }
 }

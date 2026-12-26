@@ -63,7 +63,7 @@ struct TagebuchTagHinweis: View {
 
     var body: some View {
         if day != model.day {
-            Text("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
+            Text.ganz("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
         }
     }
 }
@@ -204,14 +204,14 @@ struct TagebuchZahlFeld: View {
 
     var body: some View {
         HStack {
-            Text(title)
+            Text.ganz(title)
             Spacer()
             TextField(leise: "0", text: $text)
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .frame(minWidth: 60, maxWidth: 110)
                 .accessibilityLabel("\(title) in \(unit)")
-            Text(unit).foregroundStyle(Theme.textFaint)
+            Text.ganz(unit).foregroundStyle(Theme.textFaint)
         }
         .formularZeile()
     }

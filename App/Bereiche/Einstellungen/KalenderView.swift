@@ -23,7 +23,7 @@ struct KalenderView: View {
             if model.data.settings.demoMode {
                 Section {
                     Hinweiszeile(text: "Im Demo-Modus liest und schreibt Lichtstand nichts in deinem Kalender.", symbol: "theatermasks.fill", color: Theme.strength)
-                    Button("Demo-Modus ausschalten") { model.switchDemo(false, router) }.formularZeile()
+                    Button(ganz: "Demo-Modus ausschalten") { model.switchDemo(false, router) }.formularZeile()
                 }
                 .listRowBackground(Theme.card)
             } else {
@@ -46,7 +46,7 @@ struct KalenderView: View {
     private var permission: some View {
         Section {
             Hinweiszeile(text: "iOS erlaubt Lichtstand keinen vollen Zugriff auf deinen Kalender. Ändern kannst du das in den iPhone-Einstellungen unter „Kalender“.")
-            Button("iPhone-Einstellungen öffnen") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }.formularZeile()
+            Button(ganz: "iPhone-Einstellungen öffnen") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }.formularZeile()
         }
         .listRowBackground(Theme.card)
     }
@@ -55,7 +55,7 @@ struct KalenderView: View {
     private var question: some View {
         Section {
             Hinweiszeile(text: "iOS hat dich noch nicht gefragt, ob Lichtstand deinen Kalender öffnen darf. Bis dahin liest und schreibt Lichtstand dort nichts.")
-            Button("Zugriff erlauben") { Task { await zugang.requestAccess() } }.formularZeile()
+            Button(ganz: "Zugriff erlauben") { Task { await zugang.requestAccess() } }.formularZeile()
         }
         .listRowBackground(Theme.card)
     }
@@ -96,7 +96,7 @@ struct KalenderView: View {
             if missing > 0 {
                 Hinweiszeile(text: (missing == 1 ? "Einen ausgewählten Kalender gibt es auf diesem iPhone nicht mehr." : "\(missing) ausgewählte Kalender gibt es auf diesem iPhone nicht mehr.")
                     + (missing == zugang.consent.chosen.count ? " Gerade liest der Assistent nichts." : ""))
-                Button("Aus der Auswahl nehmen") { zugang.forgetMissing() }.formularZeile()
+                Button(ganz: "Aus der Auswahl nehmen") { zugang.forgetMissing() }.formularZeile()
             }
             ForEach(zugang.calendars) { calendar in
                 Toggle(isOn: Binding(get: { zugang.consent.chosen.contains(calendar.id) }, set: { zugang.choose(calendar.id, $0) })) {
@@ -124,7 +124,7 @@ struct KalenderView: View {
             }
             if let problem = zugang.problem {
                 Hinweiszeile(text: problem)
-                if zugang.state == .on { Button("Erneut versuchen") { zugang.retry() }.formularZeile() }
+                if zugang.state == .on { Button(ganz: "Erneut versuchen") { zugang.retry() }.formularZeile() }
             }
         } header: { Text.ganz("Training") } footer: {
             Text.ganz("Lichtstand legt dafür einen eigenen Kalender „Lichtstand“ an. Jede Einheit deines laufenden Plans steht dort ganztägig, mit Titel und Dauer, zum Beispiel „Lockerer Lauf, 30 Minuten“. Eine Uhrzeit hat sie nicht, andere Werte stehen dort nicht. Mit iCloud erscheint er auch auf deinen anderen Geräten und bei allen, mit denen du ihn teilst.\(zugang.state == .left ? "" : "\n\nÄnderst du den Plan, ändert sich der Kalender mit. Umgekehrt nicht: Was du im Kalender an einem Training änderst, überschreibt Lichtstand.")")
@@ -170,7 +170,7 @@ struct KalenderView: View {
         case .noPermission: Hinweiszeile(text: "Gerade trägt Lichtstand nichts ein, weil iOS es nicht erlaubt. Was schon im Kalender steht, bleibt.")
         case .missing:
             Hinweiszeile(text: "Lichtstand findet seinen Kalender auf diesem iPhone nicht mehr. Deshalb trägt es nichts ein.")
-            Button("Neu anlegen") { begin() }.formularZeile().disabled(isWorking)
+            Button(ganz: "Neu anlegen") { begin() }.formularZeile().disabled(isWorking)
         case .notAsked, .off, .unknown: EmptyView()
         }
     }
@@ -245,7 +245,7 @@ struct KalenderZustimmung: View {
                     if let done {
                         VStack(spacing: Theme.Space.m) {
                             Button("Zustimmen") { KalenderZugang.shared.giveConsent(); dismiss(); done() }.buttonStyle(.main)
-                            Button("Nicht jetzt") { dismiss() }.buttonStyle(GleicherKnopf())
+                            Button(ganz: "Nicht jetzt") { dismiss() }.buttonStyle(GleicherKnopf())
                         }
                     }
                 }

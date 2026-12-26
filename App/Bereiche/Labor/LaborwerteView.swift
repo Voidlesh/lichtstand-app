@@ -72,14 +72,14 @@ struct LaborwerteView: View {
         } else if summary.outside == 0 {
             EmptyNote(symbol: "testtube.2", title: "Nicht alles vergleichbar", text: "Kein verglichener Wert liegt außerhalb. \(missing.joined(separator: ", ")).")
         } else if !missing.isEmpty {
-            Text("Nicht verglichen: \(missing.joined(separator: ", ")).").font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz("Nicht verglichen: \(missing.joined(separator: ", ")).").font(.footnote).foregroundStyle(Theme.textSoft)
                 .padding(.horizontal, Theme.Space.xs)
         }
     }
 
     @ViewBuilder private func card(_ group: LabMarker.Group, _ entries: [LabEntry]) -> some View {
         if !entries.isEmpty {
-            Text(group.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
+            Text.ganz(group.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
                 .padding(.top, Theme.Space.s).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 ForEach(entries) { entry in

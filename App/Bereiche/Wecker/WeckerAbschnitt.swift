@@ -20,7 +20,7 @@ struct WeckerAbschnitt: View {
         return HStack(spacing: Theme.Space.m) {
             IconRing("alarm.fill", color: line.tone == .warn ? Theme.attention : Theme.sleep, fraction: display.isOn ? 1 : 0).frame(width: 52, height: 52)
             VStack(alignment: .leading, spacing: 2) {
-                Text(display.sleepTitle(now: now)).scaledFigure(23).foregroundStyle(isSafe ? Theme.text : Theme.textFaint)
+                Text.ganz(display.sleepTitle(now: now)).scaledFigure(23).foregroundStyle(isSafe ? Theme.text : Theme.textFaint)
                 WeckerText(line.text).font(.subheadline).foregroundStyle(line.tone.color)
                 if line.tone != .warn, let note = display.expiryNote(now: now) { WeckerText(note).font(.footnote).foregroundStyle(Theme.attention) }
             }

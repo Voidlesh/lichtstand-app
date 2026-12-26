@@ -143,8 +143,8 @@ struct EssenEintragenView: View {
     @ViewBuilder private var actions: some View {
         if isIngredient {
             Section {
-                Button("Barcode scannen", systemImage: "barcode.viewfinder") { sheet = .scanner }.formularZeile()
-                Button("Eigenes Lebensmittel anlegen", systemImage: "square.and.pencil") { sheet = .newFood }.formularZeile()
+                Button(ganz: "Barcode scannen", systemImage: "barcode.viewfinder") { sheet = .scanner }.formularZeile()
+                Button(ganz: "Eigenes Lebensmittel anlegen", systemImage: "square.and.pencil") { sheet = .newFood }.formularZeile()
             }
         } else {
             Section {
@@ -188,15 +188,15 @@ struct EssenEintragenView: View {
 
     @ViewBuilder private var localSections: some View {
         if trimmed.isEmpty {
-            if !recipes.isEmpty { Section("Deine Gerichte") { rows(recipes) } }
-            if !own.isEmpty { Section("Deine Lebensmittel") { rows(own) } }
-            if !recent.isEmpty { Section("Zuletzt benutzt") { rows(Array(recent.prefix(15))) } }
-            Section("Grundlebensmittel") { rows(basics) }
+            if !recipes.isEmpty { Section(ganz: "Deine Gerichte") { rows(recipes) } }
+            if !own.isEmpty { Section(ganz: "Deine Lebensmittel") { rows(own) } }
+            if !recent.isEmpty { Section(ganz: "Zuletzt benutzt") { rows(Array(recent.prefix(15))) } }
+            Section(ganz: "Grundlebensmittel") { rows(basics) }
         } else {
             let found = Array((recipes + own + recent + basics).filter(matches).prefix(30))
-            Section("Auf dem Gerät") {
+            Section(ganz: "Auf dem Gerät") {
                 if found.isEmpty {
-                    Text("Nichts Passendes gespeichert.").foregroundStyle(Theme.textSoft)
+                    Text.ganz("Nichts Passendes gespeichert.").foregroundStyle(Theme.textSoft)
                 } else {
                     rows(found)
                 }
@@ -221,11 +221,11 @@ struct EssenEintragenView: View {
         Section("Online") {
             switch online {
             case .idle:
-                Button("Online suchen", systemImage: "globe") { searchOnline() }
+                Button(ganz: "Online suchen", systemImage: "globe") { searchOnline() }
             case .loading:
                 HStack(spacing: Theme.Space.m) {
                     ProgressView()
-                    Text("Suche läuft").foregroundStyle(Theme.textSoft)
+                    Text.ganz("Suche läuft").foregroundStyle(Theme.textSoft)
                 }
             case .done(let foods):
                 if foods.isEmpty {
@@ -234,8 +234,8 @@ struct EssenEintragenView: View {
                     rows(foods)
                 }
             case .failed(let message):
-                Text("Suche fehlgeschlagen: \(message)").foregroundStyle(Theme.textSoft)
-                Button("Erneut versuchen", systemImage: "arrow.clockwise") { searchOnline() }
+                Text.ganz("Suche fehlgeschlagen: \(message)").foregroundStyle(Theme.textSoft)
+                Button(ganz: "Erneut versuchen", systemImage: "arrow.clockwise") { searchOnline() }
             }
         }
     }
@@ -247,8 +247,8 @@ struct EssenEintragenView: View {
                     picked = food
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(food.name).foregroundStyle(Theme.text)
-                        Text(subtitle(food)).font(.footnote).foregroundStyle(Theme.textSoft)
+                        Text.ganz(food.name).foregroundStyle(Theme.text)
+                        Text.ganz(subtitle(food)).font(.footnote).foregroundStyle(Theme.textSoft)
                     }
                     .tapArea(maxWidth: .infinity, alignment: .leading)
                 }

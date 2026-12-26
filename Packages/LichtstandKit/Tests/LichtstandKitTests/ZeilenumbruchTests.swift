@@ -54,4 +54,12 @@ import Testing
         }
         #expect(Set(LineBreaks.longWords).count == LineBreaks.longWords.count)
     }
+
+    /// „unge-/wöhnlich“ und „unvoll-/ständig“ lesen sich falsch: Getrennt wird zuerst nach der Vorsilbe.
+    @Test func vorsilben() {
+        for word in LineBreaks.longWords where !word.hasPrefix("unter") {
+            for prefix in ["un", "ver", "ent"] where word.hasPrefix(prefix) { #expect(word.hasPrefix(prefix + "|"), "\(word)") }
+        }
+        #expect(LineBreaks.marked("ungewöhnlich") == "un\(Self.hyphen)gewöhn\(Self.hyphen)lich" && LineBreaks.marked("anvertraust") == "an\(Self.hyphen)vertraust")
+    }
 }

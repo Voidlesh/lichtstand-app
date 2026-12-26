@@ -55,13 +55,13 @@ struct WeckerPage: View {
 
     @ViewBuilder private func state(_ display: WatchWakeDisplay, now: Date) -> some View {
         if let watch = display.watch(now: now) { line(watch) } else {
-            HStack(spacing: Theme.Space.s) { ProgressView().frame(width: 20, height: 20); Text("Wird gestellt").font(.footnote).foregroundStyle(Theme.textSoft) }
+            HStack(spacing: Theme.Space.s) { ProgressView().frame(width: 20, height: 20); Text.ganz("Wird gestellt").font(.footnote).foregroundStyle(Theme.textSoft) }
         }
         switch display.action(now: now) {
         case .confirm:
-            Button { wake.confirm() } label: { Text("Ich bin wach").frame(maxWidth: .infinity) }
+            Button { wake.confirm() } label: { Text.ganz("Ich bin wach").frame(maxWidth: .infinity) }
                 .mainButton().padding(.top, 4).accessibilityHint("Schaltet auch den Wecker am iPhone für heute aus.")
-        case .retry: Button { wake.activate() } label: { Text("Noch einmal stellen").frame(maxWidth: .infinity) }.softButton().padding(.top, 4)
+        case .retry: Button { wake.activate() } label: { Text.ganz("Noch einmal stellen").frame(maxWidth: .infinity) }.softButton().padding(.top, 4)
         case .none: EmptyView()
         }
     }

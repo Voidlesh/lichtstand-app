@@ -26,7 +26,7 @@ public extension View {
 }
 
 public extension Text {
-    /// Der einzige Weg zu mehrzeiligem Text, `Scripts/pruefe.sh` verlangt ihn. Ohne Silbentrennung, gemessen und gezeichnet.
+    /// Der Weg zu jedem Text, der nicht sicher einzeilig ist, `Scripts/pruefe.sh` verlangt ihn. Gilt auch auf der Uhr und in Widgets. Ohne Silbentrennung, gemessen und gezeichnet.
     /// Die Einstellung der umgebenden Ansicht gilt nur fürs Messen: Mit ihr allein stand „Herz-/frequenz“ da, oder ein Satz endete mit „Kalor…“, obwohl er passt. Wo Englisch falsch umbricht, helfen unsichtbare Zeichen
     /// (`LineBreaks`), vorgelesen und gefunden wird der Text selbst.
     static func ganz(_ text: String) -> Text {
@@ -38,6 +38,29 @@ public extension Text {
 public extension Label where Title == Text, Icon == Image {
     /// Zeichen und mehrzeiliger Text, siehe `Text.ganz`.
     init(ganz text: String, systemImage: String) { self.init { Text.ganz(text) } icon: { Image(systemName: systemImage) } }
+}
+
+// Dieselben Bausteine wie bei SwiftUI, nur mit `Text.ganz` als Titel.
+public extension Button where Label == Text {
+    init(ganz title: String, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { Text.ganz(title) } }
+}
+
+public extension Button where Label == SwiftUI.Label<Text, Image> {
+    init(ganz title: String, systemImage: String, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) {
+        self.init(role: role, action: action) { SwiftUI.Label(ganz: title, systemImage: systemImage) }
+    }
+}
+
+public extension Toggle where Label == Text {
+    init(ganz title: String, isOn: Binding<Bool>) { self.init(isOn: isOn) { Text.ganz(title) } }
+}
+
+public extension Section where Parent == Text, Content: View, Footer == EmptyView {
+    init(ganz title: String, @ViewBuilder content: () -> Content) { self.init(content: content, header: { Text.ganz(title) }) }
+}
+
+public extension ProgressView where Label == Text, CurrentValueLabel == EmptyView {
+    init(ganz title: String) { self.init { Text.ganz(title) } }
 }
 
 public enum Umbruchwache {

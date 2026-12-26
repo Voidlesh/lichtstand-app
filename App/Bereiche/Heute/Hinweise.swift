@@ -102,7 +102,7 @@ private struct KartenBlatt: View {
 
     var body: some View {
         Textblatt(glow: card.topic.color) {
-            Text(card.topic.emoji).font(.largeTitle).accessibilityHidden(true)
+            Text.ganz(card.topic.emoji).font(.largeTitle).accessibilityHidden(true)
             PageTitle(card.title, subtitle: "Vom Assistenten, heute um \(Format.clock(made))")
             Text.ganz(card.text).font(.body).lineSpacing(5).foregroundStyle(Theme.text).padding(.top, Theme.Space.xs)
             Text.ganz("Claude hat das aus deinen Werten geschrieben und kann sich irren.").font(.footnote).foregroundStyle(Theme.textSoft)
@@ -124,7 +124,7 @@ private struct HinweisBlatt: View {
 
     var body: some View {
         Textblatt(glow: briefing.topic.color) {
-            Text(briefing.topic.emoji).font(.largeTitle).accessibilityHidden(true)
+            Text.ganz(briefing.topic.emoji).font(.largeTitle).accessibilityHidden(true)
             PageTitle(briefing.title, subtitle: HeuteText.titledDay(day) + (briefing.stamp.map { ", \($0)\u{A0}Uhr" } ?? ""))
             Text.ganz(briefing.text).font(.body).lineSpacing(5).foregroundStyle(Theme.text).padding(.top, Theme.Space.xs)
         } actions: {
@@ -187,7 +187,7 @@ struct WetterZeile: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: now.symbol).symbolRenderingMode(.hierarchical).foregroundStyle(Theme.textSoft)
-            Text("\(Format.number(now.temperature)) °C").monospacedDigit().foregroundStyle(Theme.text)
+            Text.ganz("\(Format.number(now.temperature)) °C").monospacedDigit().foregroundStyle(Theme.text)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(now.text), \(Format.number(now.temperature)) Grad\(now.place.map { " in \($0)" } ?? "")")

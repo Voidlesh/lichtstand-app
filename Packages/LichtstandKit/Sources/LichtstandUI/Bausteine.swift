@@ -73,7 +73,7 @@ public struct SectionHeader<Trailing: View>: View {
     public init(_ title: String, @ViewBuilder trailing: () -> Trailing = { EmptyView() }) { self.title = title; self.trailing = trailing() }
     public var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            Text.ganz(title).font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             Spacer()
             // Die Trefferfläche ragt über die Zeile hinaus, damit der Abstand zur Karte gleich bleibt.
             trailing.font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
@@ -181,7 +181,7 @@ public struct PillPicker<Item: Hashable>: View {
             ForEach(items, id: \.self) { item in
                 let isSelected = item == selection
                 Button { withAnimation(.smooth(duration: 0.25)) { selection = item } } label: {
-                    Text(name(item)).font(.footnote.weight(.semibold)).foregroundStyle(isSelected ? Theme.onAccent : Theme.textSoft)
+                    Text.ganz(name(item)).font(.footnote.weight(.semibold)).foregroundStyle(isSelected ? Theme.onAccent : Theme.textSoft)
                         .padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 33).background(isSelected ? Theme.selected : Theme.card, in: .capsule)
                         .tapArea()
                 }
@@ -201,10 +201,10 @@ public struct InsightCard: View {
     @State private var shownHeight: CGFloat = 0
     public init(emoji: String, title: String, text: String, stamp: String? = nil) { self.emoji = emoji; self.title = title; self.text = text; self.stamp = stamp }
     /// „+23 %“ bleibt in einer Zeile.
-    private var glued: Text { Text(text.replacingOccurrences(of: " %", with: "\u{A0}%")) }
+    private var glued: Text { Text.ganz(text.replacingOccurrences(of: " %", with: "\u{A0}%")) }
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            HStack(spacing: 6) { Text(emoji).accessibilityHidden(true); Text(title).lineLimit(typeSize.isAccessibilitySize ? 3 : 1) }
+            HStack(spacing: 6) { Text.ganz(emoji).accessibilityHidden(true); Text.ganz(title).lineLimit(typeSize.isAccessibilitySize ? 3 : 1) }
                 .font(.headline).foregroundStyle(Theme.text)
             // Der unsichtbare Text gibt vier Zeilen Höhe vor, der sichtbare läuft darin aus, ohne „…“ am Ende.
             glued.lineLimit(4, reservesSpace: true).hidden().frame(maxWidth: .infinity, alignment: .leading)
@@ -217,7 +217,7 @@ public struct InsightCard: View {
                 .mask { LinearGradient(stops: [.init(color: .black, location: 0.62), .init(color: .black.opacity(isCut ? 0.12 : 1), location: 1)], startPoint: .top, endPoint: .bottom) }
                 .font(.system(.subheadline)).lineSpacing(4)
             HStack {
-                if let stamp { Text(stamp).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint) }
+                if let stamp { Text.ganz(stamp).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint) }
                 Spacer(minLength: 0)
                 ArrowBadge()
             }.padding(.bottom, -Theme.Space.xs)
@@ -240,15 +240,15 @@ public struct MetricCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: symbol).accessibilityHidden(true)
-                Text(title).lineLimit(2)
+                Text.ganz(title).lineLimit(2)
                 Spacer(minLength: Theme.Space.s)
                 Image(systemName: "arrow.right").accessibilityHidden(true)
             }.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
             HStack(alignment: .bottom, spacing: Theme.Space.m) {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(value).scaledFigure(23).foregroundStyle(Theme.text)
-                        if let unit { Text(unit).font(.body.weight(.medium)).foregroundStyle(Theme.textSoft) }
+                        Text.ganz(value).scaledFigure(23).foregroundStyle(Theme.text)
+                        if let unit { Text.ganz(unit).font(.body.weight(.medium)).foregroundStyle(Theme.textSoft) }
                     }.lineLimit(1).minimumScaleFactor(0.6)
                     if let status { StandingLabel(status, standing) }
                 }
@@ -272,7 +272,7 @@ public struct EmptyNote: View {
             Image(systemName: symbol).font(.system(size: 20)).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
             Text.ganz(title).font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            if let actionTitle, let action { Button(actionTitle, action: action).buttonStyle(.glass).controlSize(.large).padding(.top, Theme.Space.xs) }
+            if let actionTitle, let action { Button(ganz: actionTitle, action: action).buttonStyle(.glass).controlSize(.large).padding(.top, Theme.Space.xs) }
         }.frame(maxWidth: .infinity).glassCard(padding: Theme.Space.xl)
     }
 }
@@ -294,10 +294,10 @@ public struct ScorePartRow: View {
             }.font(.footnote).foregroundStyle(Theme.textFaint)
         }.accessibilityElement(children: .combine)
     }
-    private var name: some View { Text(part.name).foregroundStyle(Theme.text) }
+    private var name: some View { Text.ganz(part.name).foregroundStyle(Theme.text) }
     private var value: some View { Text.ganz(part.valueText).font(.body.monospacedDigit()).foregroundStyle(Theme.color(part.standing)) }
-    @ViewBuilder private var comparison: some View { if let c = part.comparison { Text(c) } }
-    private var share: some View { Text("Anteil \(Int((part.weight * 100).rounded())) %") }
+    @ViewBuilder private var comparison: some View { if let c = part.comparison { Text.ganz(c) } }
+    private var share: some View { Text.ganz("Anteil \(Int((part.weight * 100).rounded())) %") }
 }
 
 /// Kleine Kennzahl: Beschriftung, Wert, Einheit.
@@ -306,7 +306,7 @@ public struct StatTile: View {
     public init(_ label: String, value: String, unit: String? = nil, standing: Standing = .okay) { self.label = label; self.value = value; self.unit = unit; self.standing = standing }
     public var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz(label).font(.footnote).foregroundStyle(Theme.textSoft)
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 3) { figure; note.fixedSize() }
                 VStack(alignment: .leading, spacing: 0) { figure.minimumScaleFactor(0.7); note }
@@ -314,7 +314,7 @@ public struct StatTile: View {
         }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
     private var figure: some View { Text(value).scaledFigure(24).foregroundStyle(Theme.color(standing)).lineLimit(1) }
-    @ViewBuilder private var note: some View { if let unit { Text(unit).font(.footnote).foregroundStyle(Theme.textFaint) } }
+    @ViewBuilder private var note: some View { if let unit { Text.ganz(unit).font(.footnote).foregroundStyle(Theme.textFaint) } }
 }
 
 /// Beschriftung links, Wert rechts. Reicht die Breite nicht, steht der Wert darunter statt getrennt zu werden.
@@ -327,9 +327,8 @@ public struct ValueLine: View {
             VStack(alignment: .leading, spacing: 2) { name; figure }.frame(maxWidth: .infinity, alignment: .leading)
         }.accessibilityElement(children: .combine)
     }
-    private var name: some View { Text(label).foregroundStyle(Theme.textSoft) }
-    /// Englisch trennt iOS keine Wörter: In einer Adresse oder Einheit wäre ein Bindestrich falsch.
-    private var figure: some View { Text(value).typesettingLanguage(Locale.Language(identifier: "en")).monospacedDigit().foregroundStyle(color) }
+    private var name: some View { Text.ganz(label).foregroundStyle(Theme.textSoft) }
+    private var figure: some View { Text.ganz(value).monospacedDigit().foregroundStyle(color) }
 }
 
 /// Einheitliche deutsche Zahlen- und Zeitformate.
@@ -359,7 +358,7 @@ public extension WakeTone {
 public struct WeckerText: View {
     let text: String
     public init(_ text: String) { self.text = text }
-    public var body: some View { Text(unbroken).accessibilityLabel(text) }
+    public var body: some View { Text.ganz(unbroken).accessibilityLabel(text) }
 
     private var unbroken: String {
         ["Lichtstand", "Allgemein", "klingelt", "öffnen"].reduce(text) { $0.replacingOccurrences(of: $1, with: $1.map(String.init).joined(separator: "\u{2060}")) }

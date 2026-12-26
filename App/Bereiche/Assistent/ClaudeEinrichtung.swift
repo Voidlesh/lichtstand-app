@@ -68,7 +68,7 @@ struct ClaudeEinrichtung: View {
         .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         VStack(spacing: Theme.Space.m) {
             Button("Zustimmen") { server.setConsent(true); if server.isReady { finish() } }.buttonStyle(.main)
-            Button("Nicht jetzt") { dismiss() }.buttonStyle(GleicherKnopf())
+            Button(ganz: "Nicht jetzt") { dismiss() }.buttonStyle(GleicherKnopf())
         }
     }
 

@@ -87,8 +87,8 @@ struct RechnungView: View {
             Image(systemName: topic.symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(topic.color)
                 .frame(width: 42, height: 42).background(topic.color.opacity(0.16), in: .circle).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(topic.id).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text(topic.short).font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz(topic.id).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(topic.short).font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "arrow.right").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
@@ -108,12 +108,12 @@ private struct RechnungThema: View {
                 PageTitle(topic.id, subtitle: topic.short, alignment: .center)
                 if !topic.shares.isEmpty { shares }
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    ForEach(topic.text.components(separatedBy: "\n\n"), id: \.self) { Text($0) }
+                    ForEach(topic.text.components(separatedBy: "\n\n"), id: \.self) { Text.ganz($0) }
                 }
                 .font(.body).lineSpacing(5).foregroundStyle(Theme.text.opacity(0.92)).padding(.horizontal, Theme.Space.xs)
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    Label("Eigene Festlegung", systemImage: "pencil").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                    Text(topic.own).font(.subheadline).foregroundStyle(Theme.textSoft)
+                    Label(ganz: "Eigene Festlegung", systemImage: "pencil").labelStyle(ZeichenUeberText()).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                    Text.ganz(topic.own).font(.subheadline).foregroundStyle(Theme.textSoft)
                 }
                 .glassCard()
             }
@@ -125,7 +125,7 @@ private struct RechnungThema: View {
 
     private var shares: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            Text("So setzt sich der Wert zusammen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
+            Text.ganz("So setzt sich der Wert zusammen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
             ForEach(topic.shares, id: \.name) { share in
                 VStack(spacing: 6) {
                     ValueLine(share.name, "\(share.percent) %").font(.subheadline.weight(.medium))
@@ -156,10 +156,10 @@ struct QuellenView: View {
     }
 
     private func source(_ title: String, _ text: String, links: [(name: String, address: String)]) -> some View {
-        Section(title) {
+        Section(ganz: title) {
             Text.ganz(text).foregroundStyle(Theme.text)
             ForEach(links, id: \.address) { link in
-                if let url = URL(string: link.address) { Link(link.name, destination: url) }
+                if let url = URL(string: link.address) { Link(destination: url) { Text.ganz(link.name) } }
             }
         }
         .listRowBackground(Theme.card)

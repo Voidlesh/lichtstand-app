@@ -41,13 +41,13 @@ struct ProfilView: View {
         .listRowBackground(Theme.card)
 
         Section {
-            Toggle("Maximalpuls automatisch", isOn: automaticPulse)
+            Toggle(ganz: "Maximalpuls automatisch", isOn: automaticPulse)
             if let own = draft.maxHeartRateOverride {
                 Stepper(value: Binding(get: { own }, set: { draft.maxHeartRateOverride = $0 }), in: 120...230, step: 1) {
-                    Text("\(Format.number(own)) S/min").monospacedDigit()
+                    Text.ganz("\(Format.number(own)) S/min").monospacedDigit()
                 }
             } else {
-                LabeledContent(isPulseMeasured ? "Im Training gemessen" : "Geschätzt", value: "\(Format.number(automaticValue)) S/min")
+                LabeledContent { Text.ganz("\(Format.number(automaticValue)) S/min") } label: { Text.ganz(isPulseMeasured ? "Im Training gemessen" : "Geschätzt") }
             }
         } footer: {
             Text.ganz("Automatisch gilt die Formel 208 minus 0,7 mal Alter\(draft.birthDate == nil ? ", ohne Geburtsdatum mit 30 Jahren" : "") oder der höhere Puls, den du in einem Training sicher erreicht hast. S/min steht für Schläge pro Minute. Kennst du deinen gemessenen Maximalpuls, trage ihn ein. Er bestimmt deine Pulszonen.")
@@ -55,10 +55,10 @@ struct ProfilView: View {
         .listRowBackground(Theme.card)
 
         Section {
-            Toggle("Schlafbedarf automatisch", isOn: automaticSleep)
+            Toggle(ganz: "Schlafbedarf automatisch", isOn: automaticSleep)
             if let own = draft.sleepNeedOverride {
                 Stepper(value: Binding(get: { own }, set: { draft.sleepNeedOverride = $0 }), in: 300...660, step: 15) {
-                    Text(Format.duration(own)).monospacedDigit()
+                    Text.ganz(Format.duration(own)).monospacedDigit()
                 }
             }
         } footer: {

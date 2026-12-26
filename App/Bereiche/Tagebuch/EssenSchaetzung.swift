@@ -158,7 +158,7 @@ struct EssenSchaetzungView: View {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 if isHeld { hintBlock } else { Notrufblock(note: nil, calls: HelpLine.offered(note: nil, ownAnswer: answer), main: RegelCoach.mainLines(priority, for: trimmed, model: model)) }
                 AntwortText(answer)
-                if isHeld { Button("Trotzdem schätzen") { cleared = trimmed; start() }.buttonStyle(.main(Theme.food)) }
+                if isHeld { Button(ganz: "Trotzdem schätzen") { cleared = trimmed; start() }.buttonStyle(.main(Theme.food)) }
                 Knopfkarte([("Beschreibung ändern", { urgent = nil }), ("Von Hand eintragen", addByHand)])
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -195,9 +195,9 @@ struct EssenSchaetzungView: View {
             VStack(spacing: Theme.Space.l) {
                 hintBlock
                 Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                if isMain { Button(action, action: open).buttonStyle(.main(Theme.food)) }
+                if isMain { Button(ganz: action, action: open).buttonStyle(.main(Theme.food)) }
                 if !items.isEmpty {
-                    if isMain { Knopfkarte([("Zurück zu deinen Zutaten", { isReviewing = true })]) } else { Button("Zurück zu deinen Zutaten") { isReviewing = true }.buttonStyle(.main(Theme.food)) }
+                    if isMain { Knopfkarte([("Zurück zu deinen Zutaten", { isReviewing = true })]) } else { Button(ganz: "Zurück zu deinen Zutaten") { isReviewing = true }.buttonStyle(.main(Theme.food)) }
                 }
                 TagebuchRaster(columns: 2) {
                     Button { sheet = .search } label: { TagebuchKachel("Suchen", note: "Lebensmittel", symbol: "magnifyingglass", color: Theme.food) }
@@ -218,7 +218,7 @@ struct EssenSchaetzungView: View {
             hintSection
             if let failure { failureSection(failure) }
             if !items.isEmpty {
-                Section { Button("Zurück zur letzten Schätzung", systemImage: "arrow.uturn.forward") { isReviewing = true }.labelStyle(ZeichenUeberText()).formularZeile() }
+                Section { Button(ganz: "Zurück zur letzten Schätzung", systemImage: "arrow.uturn.forward") { isReviewing = true }.labelStyle(ZeichenUeberText()).formularZeile() }
                     .listRowBackground(Theme.card)
             }
             Section {
@@ -228,7 +228,7 @@ struct EssenSchaetzungView: View {
                     .accessibilityLabel("Beschreibung")
                     .tippZeile()
             } header: {
-                Text("Was hast du gegessen?")
+                Text.ganz("Was hast du gegessen?")
             } footer: {
                 Text.ganz("Mengen machen die Schätzung genauer.")
             }
@@ -280,17 +280,17 @@ struct EssenSchaetzungView: View {
             failureText(failure)
             ForEach(failure.remedies.indices, id: \.self) { index in
                 switch failure.remedies[index] {
-                case .retry: Button("Nochmal versuchen") { start() }.disabled(trimmed.isEmpty && photo == nil).formularZeile()
-                case .signIn: Button(server.codeTitle) { sheet = .setup }.formularZeile()
-                case .settings: Button("Assistent einstellen") { showSettings = true }.formularZeile()
+                case .retry: Button(ganz: "Nochmal versuchen") { start() }.disabled(trimmed.isEmpty && photo == nil).formularZeile()
+                case .signIn: Button(ganz: server.codeTitle) { sheet = .setup }.formularZeile()
+                case .settings: Button(ganz: "Assistent einstellen") { showSettings = true }.formularZeile()
                 case .newChat, .withoutClaude, .describe, .byHand: EmptyView()      // „Von Hand eintragen“ steht immer darunter, das Textfeld auch
                 }
             }
-            if !isPaused { Button("Von Hand eintragen", action: addByHand).formularZeile() }
+            if !isPaused { Button(ganz: "Von Hand eintragen", action: addByHand).formularZeile() }
         }
         .listRowBackground(Theme.card)
         if isPaused {
-            Section { Button("Von Hand eintragen", action: addByHand).buttonStyle(.main(Theme.food)).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+            Section { Button(ganz: "Von Hand eintragen", action: addByHand).buttonStyle(.main(Theme.food)).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
         }
     }
 
@@ -305,16 +305,16 @@ struct EssenSchaetzungView: View {
             Section {
                 if let photo { preview(photo) }
                 if EssenFotoKamera.isAvailable {
-                    Button("Foto aufnehmen", systemImage: "camera") { openCamera() }.labelStyle(ZeichenUeberText()).formularZeile()
+                    Button(ganz: "Foto aufnehmen", systemImage: "camera") { openCamera() }.labelStyle(ZeichenUeberText()).formularZeile()
                 }
                 if cameraDenied {
                     Text.ganz("Lichtstand darf die Kamera nicht benutzen. Erlaube sie in den iPhone-Einstellungen oder wähle ein Foto aus.").foregroundStyle(Theme.textSoft)
-                    Button("Einstellungen öffnen") {
+                    Button(ganz: "Einstellungen öffnen") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
                     .formularZeile()
                 }
-                PhotosPicker(selection: $picked, matching: .images) { Label("Foto auswählen", systemImage: "photo") }.labelStyle(ZeichenUeberText()).formularZeile()
+                PhotosPicker(selection: $picked, matching: .images) { Label(ganz: "Foto auswählen", systemImage: "photo") }.labelStyle(ZeichenUeberText()).formularZeile()
             } header: {
                 Text("Foto")
             } footer: {
@@ -331,7 +331,7 @@ struct EssenSchaetzungView: View {
             .frame(maxWidth: .infinity, maxHeight: 220)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small))
             .accessibilityLabel("Dein Foto")
-        Button("Foto entfernen", systemImage: "trash", role: .destructive) { self.photo = nil }.labelStyle(ZeichenUeberText()).foregroundStyle(Theme.alert).tint(Theme.alert).formularZeile()
+        Button(ganz: "Foto entfernen", systemImage: "trash", role: .destructive) { self.photo = nil }.labelStyle(ZeichenUeberText()).foregroundStyle(Theme.alert).tint(Theme.alert).formularZeile()
     }
 
     private func openCamera() {
@@ -362,7 +362,7 @@ struct EssenSchaetzungView: View {
     private var working: some View {
         VStack(spacing: Theme.Space.l) {
             hintBlock.padding(.horizontal, Theme.Space.l)
-            ProgressView("Schätzung läuft")
+            ProgressView(ganz: "Schätzung läuft")
             Knopfkarte([("Schätzung abbrechen", { request = nil })]).padding(.horizontal, Theme.Space.l)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -461,13 +461,13 @@ struct EssenSchaetzungView: View {
             Section {
                 ForEach($items) { $item in
                     EssenZutatZeile(food: item.food, note: Self.note(item), grams: $item.grams) {
-                        Button("Nährwerte ändern", systemImage: "pencil") { sheet = .edit(item) }
+                        Button(ganz: "Nährwerte ändern", systemImage: "pencil") { sheet = .edit(item) }
                         Button("Entfernen", systemImage: "trash", role: .destructive) { remove(item.id) }
                     }
                     .id("\(item.id)-\(item.food.id)")
                 }
-                if items.isEmpty { Text("Noch keine Zutaten.").foregroundStyle(Theme.textSoft) }
-                Button("Zutat hinzufügen", systemImage: "plus") { sheet = .search }.formularZeile()
+                if items.isEmpty { Text.ganz("Noch keine Zutaten.").foregroundStyle(Theme.textSoft) }
+                Button(ganz: "Zutat hinzufügen", systemImage: "plus") { sheet = .search }.formularZeile()
             } footer: {
                 if isEstimated || dropped > 0 { Text.ganz(reviewNote) }
             }
@@ -478,7 +478,7 @@ struct EssenSchaetzungView: View {
                 DatePicker("Uhrzeit", selection: Binding(get: { date }, set: { time = $0 }), in: day.start()...latest, displayedComponents: .hourAndMinute).foregroundStyle(Theme.text).tint(Theme.accent).formularZeile()
             } footer: {
                 // Ohne Uhrzeit, die steht direkt darüber. Am Rollende steht die Zeile über dem Übergang zur 112, nicht darin.
-                Text("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))").padding(.bottom, Theme.Space.xl)
+                Text.ganz("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))").padding(.bottom, Theme.Space.xl)
             }
             .listRowBackground(Theme.card)
         }

@@ -22,7 +22,7 @@ private struct AllDoneView: View {
     var body: some View {
         VStack(spacing: Theme.Space.s) {
             WatchNote(symbol: "checkmark.seal.fill", title: "Alle Sätze erledigt", text: "Weitere Sätze fügst du in der Übungsliste rechts hinzu.", color: Theme.good)
-            Button { runner.finish() } label: { Text("Beenden und sichern").frame(maxWidth: .infinity) }
+            Button { runner.finish() } label: { Text.ganz("Beenden und sichern").frame(maxWidth: .infinity) }
                 .mainButton()
         }.padding(.horizontal, Theme.Space.s)
     }
@@ -37,7 +37,7 @@ private struct StatusLine: View {
             Spacer()
             HStack(spacing: 3) {
                 Image(systemName: "heart.fill").foregroundStyle(Theme.alert)
-                Text(runner.reading.heartRate.map { Format.number($0) } ?? "–").foregroundStyle(Theme.text)
+                Text.ganz(runner.reading.heartRate.map { Format.number($0) } ?? "–").foregroundStyle(Theme.text)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Puls").accessibilityValue(runner.reading.heartRate.map { Format.number($0) } ?? "keine Messung")
@@ -74,7 +74,7 @@ private struct SetView: View {
         VStack(alignment: .leading, spacing: 5) {
             StatusLine()
             VStack(alignment: .leading, spacing: 0) {
-                Text(exercise?.name ?? "Unbekannte Übung").font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(2).minimumScaleFactor(0.75)
+                Text.ganz(exercise?.name ?? "Unbekannte Übung").font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(2).minimumScaleFactor(0.75)
                 Text("Satz \(number) von \(block.sets.count) · \(WatchText.set(set.kind))").font(.caption2).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
             }
             HStack(spacing: 6) {
@@ -86,7 +86,7 @@ private struct SetView: View {
                     .accessibilityAdjustableAction { amount = min(max(amount + ($0 == .increment ? 1 : -1) * (isTimed ? 5 : 1), 0), isTimed ? 900 : 100) }
             }
             if !isDimmed {
-                Button(action: complete) { Label(set.done ? "Ändern" : "Satz fertig", systemImage: "checkmark").frame(maxWidth: .infinity) }
+                Button(action: complete) { Label(ganz: set.done ? "Ändern" : "Satz fertig", systemImage: "checkmark").frame(maxWidth: .infinity) }
                     .mainButton(Theme.strength)
                     .disabled(finalAmount == 0)
                     .handGestureShortcut(.primaryAction)
@@ -104,7 +104,7 @@ private struct SetView: View {
         let isActive = focus == field && !isDimmed
         return VStack(spacing: -3) {
             Text(value).font(.figure(28)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
-            Text(unit).font(.caption2).foregroundStyle(isActive ? Theme.strength : Theme.textFaint)
+            Text.ganz(unit).font(.caption2).foregroundStyle(isActive ? Theme.strength : Theme.textFaint)
         }
         .padding(.top, 2).padding(.bottom, 5)
         .frame(maxWidth: .infinity, minHeight: 52)
@@ -142,7 +142,7 @@ private struct RestView: View {
                 }.accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
             }.frame(maxHeight: 92)
-            Text(nextText).font(.caption2).foregroundStyle(Theme.textSoft).lineLimit(2).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
+            Text.ganz(nextText).font(.caption2).foregroundStyle(Theme.textSoft).lineLimit(2).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
             if !isDimmed {
                 HStack(spacing: 6) {
                     Button { runner.extendRest(by: -15) } label: { Text("−15").frame(maxWidth: .infinity) }.accessibilityLabel("Pause 15 Sekunden kürzer")
@@ -174,7 +174,7 @@ struct ExerciseList: View {
         ScrollView {
             VStack(spacing: 6) {
                 if let flow = runner.flow {
-                    Text("\(flow.doneCount) von \(flow.totalCount) Sätzen").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz("\(flow.doneCount) von \(flow.totalCount) Sätzen").font(.footnote).foregroundStyle(Theme.textSoft)
                     ForEach(Array(flow.session.blocks.enumerated()), id: \.element.id) { index, block in
                         row(index, block, isCurrent: flow.cursor?.block == index)
                     }
@@ -189,8 +189,8 @@ struct ExerciseList: View {
         return HStack(spacing: 4) {
             Button { runner.select(block: index); onSelect() } label: {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(name).font(.footnote).foregroundStyle(isCurrent ? Theme.strength : Theme.text).lineLimit(2)
-                    Text("\(done) von \(block.sets.count) Sätzen").font(.caption2).foregroundStyle(done == block.sets.count ? Theme.good : Theme.textSoft)
+                    Text.ganz(name).font(.footnote).foregroundStyle(isCurrent ? Theme.strength : Theme.text).lineLimit(2)
+                    Text.ganz("\(done) von \(block.sets.count) Sätzen").font(.caption2).foregroundStyle(done == block.sets.count ? Theme.good : Theme.textSoft)
                     LevelBar(value: Double(done) / Double(max(block.sets.count, 1)), color: done == block.sets.count ? Theme.good : Theme.strength, height: 4).padding(.top, 3)
                 }
                 .padding(.vertical, 6).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

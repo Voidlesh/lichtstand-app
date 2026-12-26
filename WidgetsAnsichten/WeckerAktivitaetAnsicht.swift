@@ -21,7 +21,7 @@ struct WeckerAktivitaetAnsicht: View {
         HStack(spacing: Theme.Space.m) {
             IconRing("alarm.fill", color: Theme.sleep).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 2) {
-                Text(fires == nil ? "Guten Morgen" : "Schlummern").font(.headline).foregroundStyle(Theme.text)
+                Text.ganz(fires == nil ? "Guten Morgen" : "Schlummern").font(.headline).foregroundStyle(Theme.text)
                 if let fires { Text(WakeText.snooze(until: fires)).font(.subheadline).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.8) }
             }
             Spacer(minLength: Theme.Space.s)

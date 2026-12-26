@@ -12,12 +12,12 @@ struct ZyklusAuswahl: View {
         let isForeign = report?.foreignOnly.contains(day) ?? false
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(day == model.day ? "Heute" : TagebuchDatum.long(day)).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                Text.ganz(day == model.day ? "Heute" : TagebuchDatum.long(day)).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                 if let line = report.flatMap({ ZyklusText.dayLine($0, day) }) {
                     Text.ganz(line).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Text("Blutung eintragen").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textFaint)
+            Text.ganz("Blutung eintragen").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textFaint)
             TagebuchRaster(columns: 3) {
                 ForEach([CycleMark.light, .medium, .heavy, .unspecified, .spotting], id: \.self) { choice in
                     tile(ZyklusText.title(choice), symbol: ZyklusText.symbol(choice), isChosen: mark == choice) { enter(choice) }
@@ -57,7 +57,7 @@ struct ZyklusStandKarte: View {
         if report.state == .empty {
             // Ohne Zeichen und linksbündig: So ist die Anleitung schon beim Öffnen unter dem Kalender zu lesen.
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                Text(words.title).font(.headline).foregroundStyle(Theme.text)
+                Text.ganz(words.title).font(.headline).foregroundStyle(Theme.text)
                 Text.ganz(words.text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             }
             .glassCard()
@@ -128,12 +128,12 @@ struct ZyklusVerlauf: View {
         let day = report.today.days(since: cycle.start) + 1
         return VStack(alignment: .leading, spacing: 6) {
             if let length = cycle.length {
-                Text("\(ZyklusText.date(cycle.start)) bis \(ZyklusText.date(cycle.start.adding(length - 1)))").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text("\(length) Tage, Periode \(cycle.periodDays) \(cycle.periodDays == 1 ? "Tag" : "Tage")").font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz("\(ZyklusText.date(cycle.start)) bis \(ZyklusText.date(cycle.start.adding(length - 1)))").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz("\(length) Tage, Periode \(cycle.periodDays) \(cycle.periodDays == 1 ? "Tag" : "Tage")").font(.footnote).foregroundStyle(Theme.textSoft)
                 bar(length, period: cycle.periodDays, longest: longest, color: cycle.use == .counted ? Theme.food : Theme.textFaint)
             } else {
-                Text("Seit \(ZyklusText.date(cycle.start))").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text("Tag \(day)").font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz("Seit \(ZyklusText.date(cycle.start))").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz("Tag \(day)").font(.footnote).foregroundStyle(Theme.textSoft)
                 bar(day, period: cycle.periodDays, longest: longest, color: Theme.food)
             }
             if let note = note(cycle.use) { Text.ganz(note).font(.footnote).foregroundStyle(Theme.textFaint) }

@@ -149,9 +149,9 @@ struct VerbindenView: View {
         VStack(spacing: Theme.Space.m) {
             if isOver {
                 Button("Fertig") { close() }.buttonStyle(.main)
-                Button(action) { Task { await flow.requestCode() } }.buttonStyle(TextButtonStyle()).foregroundStyle(Theme.text)
+                Button(ganz: action) { Task { await flow.requestCode() } }.buttonStyle(TextButtonStyle()).foregroundStyle(Theme.text)
             } else {
-                Button(action) { Task { await flow.requestCode() } }.buttonStyle(.main)
+                Button(ganz: action) { Task { await flow.requestCode() } }.buttonStyle(.main)
             }
         }
     }
@@ -174,7 +174,7 @@ struct VerbindenView: View {
         if !old.isEmpty {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 Hinweiszeile(text: old.count == 1 ? "Es gibt noch eine ältere Verbindung mit \(who.title). Sie gilt weiter, bis du sie trennst." : "Es gibt noch \(old.count) ältere Verbindungen mit \(who.title). Sie gelten weiter, bis du sie trennst.")
-                Button(old.count == 1 ? "Ältere Verbindung trennen" : "Ältere Verbindungen trennen") { for connection in old { engine.disconnect(connection) } }.buttonStyle(GleicherKnopf())
+                Button(ganz: old.count == 1 ? "Ältere Verbindung trennen" : "Ältere Verbindungen trennen") { for connection in old { engine.disconnect(connection) } }.buttonStyle(GleicherKnopf())
             }
             .glassCard()
         }
@@ -207,7 +207,7 @@ private struct CodeKopieren: View {
     var body: some View {
         Button {
             UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: code]], options: [.localOnly: true, .expirationDate: expires]); isCopied = true
-        } label: { Label(isCopied ? "Kopiert" : "Code kopieren", systemImage: isCopied ? "checkmark" : "doc.on.doc") }
+        } label: { Label(ganz: isCopied ? "Kopiert" : "Code kopieren", systemImage: isCopied ? "checkmark" : "doc.on.doc").labelStyle(ZeichenUeberText()) }
             .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
             .task(id: isCopied) { if isCopied { try? await Task.sleep(for: .seconds(3)); isCopied = false } }
     }
@@ -224,7 +224,7 @@ private struct Adresse: View {
             // Nicht markierbar: Kopiert wird nur mit dem Knopf, die Anzeige enthält unsichtbare Umbruchstellen.
             Text.ganz(text.breakableAddress).accessibilityLabel(text).font(.system(.footnote, design: .monospaced)).foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            Button { UIPasteboard.general.string = text; isCopied = true } label: { Label(isCopied ? "Kopiert" : action, systemImage: isCopied ? "checkmark" : "doc.on.doc") }
+            Button { UIPasteboard.general.string = text; isCopied = true } label: { Label(ganz: isCopied ? "Kopiert" : action, systemImage: isCopied ? "checkmark" : "doc.on.doc").labelStyle(ZeichenUeberText()) }
                 .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
         }
         // Der Knopf bringt unten schon Luft mit, in sehr großer Schrift füllt er seine Fläche ganz.
@@ -282,7 +282,7 @@ private struct ErlaubenView: View {
             }
             .buttonStyle(.main).disabled(isSending || value == nil || areas.isEmpty)
             Button("Ablehnen") { Task { await flow.refuse() } }.buttonStyle(GleicherKnopf()).disabled(isSending)
-            Button("Ich sehe keine Zahl") { Task { await flow.refuse(isStranger: true) } }.buttonStyle(TextButtonStyle()).foregroundStyle(Theme.text).disabled(isSending)
+            Button(ganz: "Ich sehe keine Zahl") { Task { await flow.refuse(isStranger: true) } }.buttonStyle(TextButtonStyle()).foregroundStyle(Theme.text).disabled(isSending)
         }
     }
 

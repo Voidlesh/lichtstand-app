@@ -170,7 +170,7 @@ struct FotoBlatt: View {
     /// Steht bei jeder Auswahl da: Was auf einem Befund steht, soll nie zu Claude.
     private var reports: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Label { Text("Bitte keine Befunde fotografieren.").fontWeight(.semibold).foregroundStyle(Theme.text) } icon: { Image(systemName: "hand.raised.fill").foregroundStyle(Theme.attention) }
+            Label { Text.ganz("Bitte keine Befunde fotografieren.").fontWeight(.semibold).foregroundStyle(Theme.text) } icon: { Image(systemName: "hand.raised.fill").foregroundStyle(Theme.attention) }.labelStyle(ZeichenUeberText())
             Text.ganz("Lichtstand wertet keine Laborbefunde aus. Laborwerte trägst du unter Körper selbst ein, sie bleiben auf deinem iPhone.").font(.footnote).foregroundStyle(Theme.textSoft)
         }
         .font(.subheadline).fixedSize(horizontal: false, vertical: true)
@@ -180,7 +180,7 @@ struct FotoBlatt: View {
         VStack(alignment: .leading, spacing: 0) {
             note("Lichtstand darf die Kamera nicht benutzen. Erlaube sie in den iPhone-Einstellungen oder wähle ein Foto aus.")
             Button { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } } label: {
-                Text("Einstellungen öffnen").font(.subheadline.weight(.semibold)).underline().foregroundStyle(Theme.text)
+                Text.ganz("Einstellungen öffnen").font(.subheadline.weight(.semibold)).underline().foregroundStyle(Theme.text)
             }
             .buttonStyle(TextButtonStyle(alignment: .leading))
         }
@@ -192,7 +192,7 @@ struct FotoBlatt: View {
     }
 
     private func ways(_ remedies: [ServerProblem.Remedy]) -> some View {
-        VStack(spacing: Theme.Space.s) { ForEach(remedies, id: \.title) { remedy in Button(remedy.title) { leave(remedy) }.buttonStyle(GleicherKnopf()) } }
+        VStack(spacing: Theme.Space.s) { ForEach(remedies, id: \.title) { remedy in Button(ganz: remedy.title) { leave(remedy) }.buttonStyle(GleicherKnopf()) } }
     }
 }
 
@@ -226,7 +226,7 @@ struct AnhangLeiste: View {
                 HStack(spacing: Theme.Space.s) {
                     ForEach(PhotoQuestion.allCases, id: \.self) { question in
                         Button { ask(question) } label: {
-                            Label(question.rawValue, systemImage: question.symbol).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(minHeight: 32)
+                            Label(question.rawValue, systemImage: question.symbol).lineLimit(1).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(minHeight: 32)
                         }
                         .buttonStyle(.glass)
                     }

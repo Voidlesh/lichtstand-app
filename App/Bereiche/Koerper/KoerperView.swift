@@ -82,7 +82,7 @@ struct KoerperView: View {
             LaborAbschnitt()
             VerlaufListe(hidesEmpty: true)
         } else if model.output.days.isEmpty, model.isRefreshing {
-            ProgressView("Daten werden geladen").foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 300)
+            ProgressView(ganz: "Daten werden geladen").foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 300)
         } else {
             BioAlterFehlt(showProfile: { showsProfile = true })
             LaborAbschnitt()
@@ -121,7 +121,7 @@ private struct AltersKopf: View {
             VStack(spacing: 2) {
                 Text(Format.number(report.biological, digits: 1)).tracking(-1.5).scaledFigure(56, relativeTo: .largeTitle).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
                     .overlay(alignment: .topTrailing) { if isUncertain { warning } }
-                Text(AltersText.sentence(report.delta)).font(.subheadline.weight(.semibold)).foregroundStyle(AltersText.color(report.delta)).multilineTextAlignment(.center)
+                Text.ganz(AltersText.sentence(report.delta)).font(.subheadline.weight(.semibold)).foregroundStyle(AltersText.color(report.delta)).multilineTextAlignment(.center)
             }
             .padding(.top, Theme.Space.l)
             .accessibilityElement(children: .ignore)
@@ -141,7 +141,7 @@ private struct AltersKopf: View {
     private var update: some View {
         let days = report.nextUpdate.days(since: .today)
         let when = days <= 0 ? "heute" : days == 1 ? "morgen" : "in \(days) Tagen"
-        return Text("Nächstes Update \(Text(when).foregroundStyle(Theme.text).fontWeight(.semibold))")
+        return Text("Nächstes Update \(Text(when).foregroundStyle(Theme.text).fontWeight(.semibold))").typesettingLanguage(Umbruchwache.language)
             .font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
     }
 }
@@ -187,7 +187,7 @@ private struct VertrauenKarte: View {
             HStack(spacing: Theme.Space.m) {
                 Image(systemName: "checkmark.seal.fill").font(.title3).foregroundStyle(color).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("\(Format.percent(report.confidence)) Vertrauen").font(.subheadline.weight(.semibold)).foregroundStyle(color)
+                    Text.ganz("\(Format.percent(report.confidence)) Vertrauen").font(.subheadline.weight(.semibold)).foregroundStyle(color)
                     Text.ganz(report.trustNote).font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
@@ -236,7 +236,7 @@ struct RingKapsel: View {
         HStack(spacing: 15) {
             IconRing(symbol, color: color, parts: parts).frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 Text.ganz(text).font(.subheadline.weight(.medium)).foregroundStyle(textColor ?? color)
             }
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
@@ -314,7 +314,7 @@ private struct VerlaufListe: View {
 
     @ViewBuilder private func card(_ group: TrendMetric.Group, _ entries: [Entry]) -> some View {
         if !entries.isEmpty {
-            Text(group.rawValue).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
+            Text.ganz(group.rawValue).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
                 .padding(.top, Theme.Space.s).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) { rows(entries) }.padding(.vertical, 6).glassCard(padding: 0)
         }
@@ -325,7 +325,7 @@ private struct VerlaufListe: View {
         VStack(spacing: 0) {
             Button { withAnimation(.smooth(duration: 0.25)) { showsEmpty.toggle() } } label: {
                 HStack(spacing: Theme.Space.m) {
-                    Text("Ohne Werte in den letzten 30 Tagen (\(entries.count))").font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.leading)
+                    Text.ganz("Ohne Werte in den letzten 30 Tagen (\(entries.count))").font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textFaint).rotationEffect(.degrees(showsEmpty ? 180 : 0)).accessibilityHidden(true)
                 }
@@ -352,11 +352,11 @@ private struct VerlaufZeile: View {
 
     /// Jüngster Wert. Ist er nicht von heute, steht sein Tag dabei: Der laufende Tag zählt bei Belastung oder Schritten noch nicht mit.
     private var latest: Text {
-        guard let point = series.points.last else { return Text("Keine Werte") }
+        guard let point = series.points.last else { return Text.ganz("Keine Werte") }
         let value = metric.text(point.value, lower: point.lower)
-        guard point.day != .today else { return Text(value) }
+        guard point.day != .today else { return Text.ganz(value) }
         let day = point.day == DayKey.today.adding(-1) ? "gestern" : KoerperText.shortDate(point.day)
-        return Text("\(value) \(Text(day).font(.footnote).foregroundStyle(Theme.textSoft))")
+        return Text("\(value) \(Text(day).font(.footnote).foregroundStyle(Theme.textSoft))").typesettingLanguage(Umbruchwache.language)
     }
 
     var body: some View {
@@ -364,7 +364,7 @@ private struct VerlaufZeile: View {
             Image(systemName: metric.symbol).font(.system(size: 15, weight: .medium)).foregroundStyle(metric.color)
                 .frame(width: 32, height: 32).background(metric.color.opacity(0.14), in: .circle).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(metric.shortName).font(.footnote).foregroundStyle(Theme.textSoft).accessibilityLabel(metric.name)
+                Text.ganz(metric.shortName).font(.footnote).foregroundStyle(Theme.textSoft).accessibilityLabel(metric.name)
                 latest.font(.headline.monospacedDigit())
                     .foregroundStyle(series.points.isEmpty ? Theme.textFaint : Theme.text).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.7)
             }

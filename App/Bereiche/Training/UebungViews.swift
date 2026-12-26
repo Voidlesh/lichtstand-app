@@ -66,7 +66,7 @@ private struct UebungsListe<Row: View>: View {
             // Abstand nur unter „Zuletzt benutzt“, sonst springt die erste Karte beim Filtern.
             SectionHeader("Alle Übungen") { count(matches) }.padding(.top, recent ? Theme.Space.s : 0)
             ForEach(search.sections(matches)) { section in
-                Text(section.id).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft).padding(.top, Theme.Space.xs).accessibilityAddTraits(.isHeader)
+                Text.ganz(section.id).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft).padding(.top, Theme.Space.xs).accessibilityAddTraits(.isHeader)
                 ForEach(section.exercises) { exercise in row(exercise) }
             }
         } else {
@@ -83,12 +83,12 @@ private struct UebungsListe<Row: View>: View {
         }
     }
 
-    private func count(_ list: [Exercise]) -> some View { Text("\(list.count)").monospacedDigit() }
+    private func count(_ list: [Exercise]) -> some View { Text.ganz("\(list.count)").monospacedDigit() }
 
     @ViewBuilder private var noResult: some View {
         EmptyNote(symbol: "magnifyingglass", title: "Keine passende Übung", text: "Ändere die Suche oder lege die Übung selbst\u{00A0}an.", actionTitle: "Eigene Übung anlegen", action: create)
         if filter.muscle != nil || filter.equipment != nil {
-            Button("Filter zurücksetzen") { filter.muscle = nil; filter.equipment = nil }.buttonStyle(TextButtonStyle()).frame(maxWidth: .infinity)
+            Button(ganz: "Filter zurücksetzen") { filter.muscle = nil; filter.equipment = nil }.buttonStyle(TextButtonStyle()).frame(maxWidth: .infinity)
         }
     }
 
@@ -135,9 +135,9 @@ private struct UebungsName: View {
 
     private var texts: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(exercise.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+            Text.ganz(exercise.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
             // „Eigene“ unterscheidet sie von einer gleichnamigen aus dem Katalog.
-            Text(((exercise.id.hasPrefix("eigen-") ? ["Eigene"] : []) + exercise.primary.map(\.name) + [exercise.equipment.name]).joined(separator: "\u{00A0}· ")).font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz(((exercise.id.hasPrefix("eigen-") ? ["Eigene"] : []) + exercise.primary.map(\.name) + [exercise.equipment.name]).joined(separator: "\u{00A0}· ")).font(.footnote).foregroundStyle(Theme.textSoft)
         }
         .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -201,7 +201,7 @@ struct UebungsAuswahl: View {
     /// Eigener Knopf unten, auch über der Tastatur.
     @ViewBuilder private var addButton: some View {
         if allowsMany, !chosen.isEmpty {
-            Button("\(chosen.count) hinzufügen") { choose(chosen.compactMap { model.exercise($0) }); dismiss() }
+            Button(ganz: "\(chosen.count) hinzufügen") { choose(chosen.compactMap { model.exercise($0) }); dismiss() }
                 .buttonStyle(.main).padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
         }
     }
@@ -270,11 +270,11 @@ struct EigeneUebungView: View {
             Section("Name") { TextField(leise: "z. B. Rudern mit Handtuch", text: $name) }.listRowBackground(Theme.card)
             Section {
                 MenueFeld(title: "Gerät", selection: $equipment, options: Equipment.allCases.map { ($0, $0.name) })
-                Toggle("Halteübung (Sekunden statt Wiederholungen)", isOn: $isTimed)
+                Toggle(ganz: "Halteübung (Sekunden statt Wiederholungen)", isOn: $isTimed)
             }
             .listRowBackground(Theme.card)
-            Section("Hauptmuskeln") { grid($primary, excluding: secondary) }.listRowBackground(Theme.card)
-            Section("Nebenmuskeln") { grid($secondary, excluding: primary) }.listRowBackground(Theme.card)
+            Section(ganz: "Hauptmuskeln") { grid($primary, excluding: secondary) }.listRowBackground(Theme.card)
+            Section(ganz: "Nebenmuskeln") { grid($secondary, excluding: primary) }.listRowBackground(Theme.card)
             Section("Ausführung") { TextField(leise: "Worauf willst du achten?", text: $hint, axis: .vertical) }.listRowBackground(Theme.card)
             if let problem { Text.ganz(problem).font(.footnote).foregroundStyle(Theme.attention).listRowBackground(Color.clear) }
         }
@@ -359,8 +359,8 @@ struct UebungDetailView: View {
             HStack(spacing: 14) {
                 TrainingSymbol(exercise.primary.first?.symbol ?? "dumbbell.fill", color: Theme.strength, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(exercise.primary.map(\.name).joined(separator: ", ")).font(.headline).foregroundStyle(Theme.text)
-                    Text(exercise.equipment.name).font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz(exercise.primary.map(\.name).joined(separator: ", ")).font(.headline).foregroundStyle(Theme.text)
+                    Text.ganz(exercise.equipment.name).font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -393,7 +393,7 @@ struct UebungDetailView: View {
         } content: {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(Format.number(best, digits: 1)).scaledFigure(32).foregroundStyle(Theme.text)
+                    Text.ganz(Format.number(best, digits: 1)).scaledFigure(32).foregroundStyle(Theme.text)
                     Text("kg").font(.body.weight(.medium)).foregroundStyle(Theme.textSoft)
                 }
                 .accessibilityElement(children: .combine)
@@ -405,8 +405,8 @@ struct UebungDetailView: View {
 
     private func entryCard(_ entry: Entry) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(TrainingText.fullDate(entry.date)).font(.footnote).foregroundStyle(Theme.textSoft)
-            Text(entry.sets.map { TrainingText.result($0) }.joined(separator: ", ")).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text)
+            Text.ganz(TrainingText.fullDate(entry.date)).font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz(entry.sets.map { TrainingText.result($0) }.joined(separator: ", ")).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text)
         }
         .padding(.vertical, Theme.Space.xs).rowCard().accessibilityElement(children: .combine)
     }
@@ -422,7 +422,7 @@ struct UebungDetailView: View {
     }
 
     private var deleteButton: some View {
-        Button("Übung löschen", role: .destructive) { asksDelete = true }
+        Button(ganz: "Übung löschen", role: .destructive) { asksDelete = true }
             .buttonStyle(TextButtonStyle()).foregroundStyle(Theme.alert).frame(maxWidth: .infinity)
             .rueckfrage("Übung löschen?", isPresented: $asksDelete) {
                 Button("Löschen", role: .destructive) { model.update(\.customExercises) { $0.removeAll { $0.id == exerciseID } }; dismiss() }

@@ -52,7 +52,7 @@ struct MarkerDetailView: View {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 Text.ganz(reason).foregroundStyle(Theme.text)
                 if !marker.isMeasured {
-                    Label { Text(howToMeasure).foregroundStyle(Theme.text) } icon: { Image(systemName: "lightbulb.fill").foregroundStyle(Theme.accent) }
+                    Label { Text.ganz(howToMeasure).foregroundStyle(Theme.text) } icon: { Image(systemName: "lightbulb.fill").foregroundStyle(Theme.accent) }.labelStyle(ZeichenUeberText())
                 }
             }
             .font(.subheadline).lineSpacing(3).glassCard()

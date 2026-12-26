@@ -82,7 +82,7 @@ struct WatchNote: View {
     var body: some View {
         VStack(spacing: 6) {
             if let symbol { Image(systemName: symbol).font(.title2).foregroundStyle(color).accessibilityHidden(true) }
-            Text(title).font(.system(.headline)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
+            Text.ganz(title).font(.system(.headline)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
             WeckerText(text).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -127,9 +127,9 @@ struct WatchTitle: View {
     init(_ title: String, detail: String? = nil, color: Color = Theme.textFaint) { self.title = title; self.detail = detail; self.color = color }
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.system(.title3, weight: .semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            Text.ganz(title).font(.system(.title3, weight: .semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 4)
-            if let detail { Text(detail).font(.caption2).foregroundStyle(color) }
+            if let detail { Text.ganz(detail).font(.caption2).foregroundStyle(color) }
         }.lineLimit(1).minimumScaleFactor(0.7)
     }
 }

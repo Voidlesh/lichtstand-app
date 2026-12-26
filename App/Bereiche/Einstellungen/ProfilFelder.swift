@@ -13,18 +13,18 @@ struct GeburtsdatumFeld: View {
 
     var body: some View {
         if let current = date {
-            DatePicker("Geburtsdatum", selection: Binding(get: { current }, set: { date = $0 }), in: range, displayedComponents: .date)
+            DatePicker(selection: Binding(get: { current }, set: { date = $0 }), in: range, displayedComponents: .date) { Text.ganz("Geburtsdatum") }
                 .foregroundStyle(Theme.text).tint(Theme.accent)
                 .environment(\.locale, Locale(identifier: "de_DE"))
                 .formularZeile()
             Button(role: .destructive) { date = nil } label: {
-                Text("Geburtsdatum entfernen").font(.footnote).foregroundStyle(Theme.attention).tapArea()
+                Text.ganz("Geburtsdatum entfernen").font(.footnote).foregroundStyle(Theme.attention).tapArea()
             }
             .formularZeile()
         } else {
             Button { date = Self.suggestion } label: {
                 HStack {
-                    Text("Geburtsdatum").foregroundStyle(Theme.text)
+                    Text.ganz("Geburtsdatum").foregroundStyle(Theme.text)
                     Spacer()
                     Text("Eintragen").foregroundStyle(Theme.accent)
                 }
@@ -57,14 +57,14 @@ struct ZahlFeld: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(title).foregroundStyle(Theme.text)
+                Text.ganz(title).foregroundStyle(Theme.text)
                 Spacer()
                 TextField(leise: "–", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(maxWidth: 90)
                     .focused($isFocused).accessibilityLabel("\(title) in \(unit)")
-                Text(unit).foregroundStyle(Theme.textFaint)
+                Text.ganz(unit).foregroundStyle(Theme.textFaint)
             }
             if !isValid && !isFocused {
-                Text("Bitte einen Wert von \(Format.number(range.lowerBound)) bis \(Format.number(range.upperBound)) eintragen.")
+                Text.ganz("Bitte einen Wert von \(Format.number(range.lowerBound)) bis \(Format.number(range.upperBound)) eintragen.")
                     .font(.footnote).foregroundStyle(Theme.attention)
             }
         }
@@ -89,7 +89,7 @@ struct ZahlFeld: View {
 extension TextField where Label == Text {
     /// Eingabefeld mit gut lesbarem Platzhalter. Der graue Text von iOS ist auf dunklen Karten zu blass.
     init(leise title: String, text: Binding<String>, axis: Axis = .horizontal) {
-        self.init(title, text: text, prompt: Text(title).foregroundStyle(Theme.textSoft), axis: axis)
+        self.init(title, text: text, prompt: Text(verbatim: title).typesettingLanguage(Umbruchwache.language).foregroundStyle(Theme.textSoft), axis: axis)
     }
 }
 
@@ -126,7 +126,7 @@ struct MenueFeld<Value: Hashable>: View {
         .formularZeile()
     }
 
-    private var name: some View { Text(title).foregroundStyle(Theme.text).multilineTextAlignment(.leading) }
+    private var name: some View { Text.ganz(title).foregroundStyle(Theme.text).multilineTextAlignment(.leading) }
     private var row: some View { HStack(spacing: Theme.Space.s) { name; Spacer(minLength: Theme.Space.s); MenueWert(text: current).layoutPriority(typeSize.isAccessibilitySize ? 1 : 0) } }
 }
 

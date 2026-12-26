@@ -2,6 +2,7 @@
 import Foundation
 import LichtstandAktionen
 import LichtstandKit
+import LichtstandUI
 import SwiftUI
 
 /// Auffällige Werte in einer geschützten Datenart: Der Text für ein Sprachmodell darf sich dadurch nicht ändern.
@@ -104,7 +105,7 @@ struct KanarienSchaetzung: View {
 
     var body: some View {
         if isReady { EssenSchaetzungView(slot: .lunch, day: .today) { _ in } } else {
-            Text(hasData ? "Kanarie: läuft" : "Kanarie: ohne Daten").padding().task(id: model.phase == .ready) {
+            Text.ganz(hasData ? "Kanarie: läuft" : "Kanarie: ohne Daten").padding().task(id: model.phase == .ready) {
                 guard model.phase == .ready else { return }
                 for probe in Kanarienprobe.all { probe.clear(model) }
                 guard (try? await model.recomputeForProbe()) != nil else { return }
@@ -124,7 +125,7 @@ struct KanarienView: View {
     @State private var result = "läuft"
 
     var body: some View {
-        Text("Kanarie: \(result)").padding().task(id: model.phase == .ready) { try? await check() }
+        Text.ganz("Kanarie: \(result)").padding().task(id: model.phase == .ready) { try? await check() }
     }
 
     private func check() async throws {

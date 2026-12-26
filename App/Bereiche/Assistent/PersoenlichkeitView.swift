@@ -22,14 +22,14 @@ struct PersoenlichkeitView: View {
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.l)
                 cards
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    Text("So sollst du mit mir reden").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                    Text.ganz("So sollst du mit mir reden").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                     // Über dem Feld, darunter läge der Hinweis hinter der Tastatur.
                     Text.ganz(isHeld ? "Dein Wunsch geht nicht mit, weil darin ein geschützter Wert wie Labor, Zyklus oder Wecker vorkommt." : "Zum Beispiel: „Erklär Fachwörter und fass dich kurz.“")
                         .font(.footnote).foregroundStyle(isHeld ? Theme.text : Theme.textSoft)
                     TextField(leise: "Dein Wunsch", text: $wish, axis: .vertical).lineLimit(3...8).focused($isTyping).foregroundStyle(Theme.text)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading).glassCard().tippKasten($isTyping).accessibilityLabel("So sollst du mit mir reden")
                         .onChange(of: wish) { if wish.count > Persona.longestWish { wish = String(wish.prefix(Persona.longestWish)) } }
-                    Text("\(wish.count) von \(Persona.longestWish) Zeichen").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz("\(wish.count) von \(Persona.longestWish) Zeichen").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.l)
                 Label { Text.ganz("Beides gilt ab dem nächsten Gespräch mit Claude.") } icon: { Image(systemName: "info.circle") }.labelStyle(ZeichenUeberText())
@@ -84,7 +84,7 @@ private struct PersonaKarte: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             HStack(spacing: Theme.Space.m) {
                 FarbSymbol(symbol: persona.symbol, color: persona.color)
-                Text(persona.name).font(.headline).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
+                Text.ganz(persona.name).font(.headline).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(isSelected ? Theme.accent : Theme.textFaint).accessibilityHidden(true)
             }
             Text.ganz(persona.note).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)

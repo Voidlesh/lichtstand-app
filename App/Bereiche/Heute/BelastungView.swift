@@ -132,7 +132,7 @@ private struct LoadOverview: View {
                 Text.ganz("In diesen 14 Tagen gibt es dazu keine Werte.").font(.subheadline).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 120)
             }
             NavigationLink { metric.page } label: {
-                HStack(spacing: 6) { Text(metric.trend == nil ? "Verlauf des Tages öffnen" : "Längeren Verlauf öffnen"); Image(systemName: "arrow.right").accessibilityHidden(true) }
+                HStack(spacing: 6) { Text.ganz(metric.trend == nil ? "Verlauf des Tages öffnen" : "Längeren Verlauf öffnen"); Image(systemName: "arrow.right").accessibilityHidden(true) }
                     .font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
             }
             .buttonStyle(TextButtonStyle(alignment: .trailing)).frame(maxWidth: .infinity, alignment: .trailing).padding(.vertical, -Theme.Space.s)
@@ -148,10 +148,10 @@ private struct LoadOverview: View {
         let value = (picked ?? series.points.last)?.value
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(value.map { metric.number($0) } ?? "–").scaledFigure(33, relativeTo: .largeTitle).foregroundStyle(Theme.text).contentTransition(.numericText())
-                if value != nil, let unit = metric.unit { Text(unit).scaledFigure(20).foregroundStyle(Theme.text) }
+                Text.ganz(value.map { metric.number($0) } ?? "–").scaledFigure(33, relativeTo: .largeTitle).foregroundStyle(Theme.text).contentTransition(.numericText())
+                if value != nil, let unit = metric.unit { Text.ganz(unit).scaledFigure(20).foregroundStyle(Theme.text) }
             }
-            Text(stamp).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
+            Text.ganz(stamp).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
         }
         .accessibilityElement(children: .combine)
     }
@@ -168,7 +168,7 @@ private struct LoadOverview: View {
             if let position {
                 Text.ganz(position.text).font(.subheadline.weight(.semibold)).foregroundStyle(position.standing == .okay ? Theme.textSoft : Theme.color(position.standing))
             }
-            if let range { Text(range).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
+            if let range { Text.ganz(range).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -214,7 +214,7 @@ private struct WorkoutLine: View {
         HStack(spacing: Theme.Space.m) {
             ActivityDot(.done(symbol: workout.kind.symbol, color: workout.kind.isStrength ? Theme.strength : Theme.accent), size: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(workout.title ?? workout.kind.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(workout.title ?? workout.kind.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 Text.ganz(detail).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
             }
             .multilineTextAlignment(.leading)
@@ -312,11 +312,11 @@ private struct ShareSection: View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
             Circle().fill(share.color).frame(width: 8, height: 8).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(share.id).font(.subheadline).foregroundStyle(Theme.text)
+                Text.ganz(share.id).font(.subheadline).foregroundStyle(Theme.text)
                 Text.ganz(share.note).font(.footnote).foregroundStyle(Theme.textFaint)
             }
             Spacer()
-            Text(Format.percent(share.points / total)).font(.body.monospacedDigit()).foregroundStyle(Theme.text)
+            Text.ganz(Format.percent(share.points / total)).font(.body.monospacedDigit()).foregroundStyle(Theme.text)
         }
         .accessibilityElement(children: .combine)
     }
@@ -345,9 +345,9 @@ private struct ZoneSection: View {
                 ForEach(Array(minutes.prefix(5).enumerated()), id: \.offset) { (index: Int, value: Double) in
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(TrainingText.zone(index + 1)).foregroundStyle(Theme.text)
+                            Text.ganz(TrainingText.zone(index + 1)).foregroundStyle(Theme.text)
                             Spacer()
-                            Text(Format.duration(value)).foregroundStyle(Theme.textSoft)
+                            Text.ganz(Format.duration(value)).foregroundStyle(Theme.textSoft)
                         }
                         .font(.subheadline.monospacedDigit())
                         LevelBar(value: value / longest, color: Theme.zone(index))

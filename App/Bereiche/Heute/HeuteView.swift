@@ -69,9 +69,9 @@ struct HeuteView: View {
 
     private var dayLabel: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(HeuteText.dayTitle(model.selectedDay)).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
+            Text.ganz(HeuteText.dayTitle(model.selectedDay)).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
             HStack(spacing: 6) {
-                Text(HeuteText.compactDay(model.selectedDay)).font(.headline).foregroundStyle(Theme.text)
+                Text.ganz(HeuteText.compactDay(model.selectedDay)).font(.headline).foregroundStyle(Theme.text)
                 Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
             }
         }
@@ -99,7 +99,7 @@ struct HeuteView: View {
         } else if model.isRefreshing {
             HStack(spacing: Theme.Space.m) {
                 ProgressView()
-                Text("Lichtstand liest deine Werte …").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("Lichtstand liest deine Werte …").font(.subheadline).foregroundStyle(Theme.textSoft)
             }
             .glassCard()
         } else if model.phase == .ready {
@@ -123,7 +123,7 @@ struct HeuteView: View {
     @ViewBuilder private var credit: some View {
         if weather != nil, let page = URL(string: "https://open-meteo.com/") {
             Link(destination: page) {
-                Text("Wetterdaten von Open-Meteo.com").font(.caption).foregroundStyle(Theme.textFaint)
+                Text.ganz("Wetterdaten von Open-Meteo.com").font(.caption).foregroundStyle(Theme.textFaint)
                     .tapArea(maxWidth: .infinity)
             }
         }
@@ -184,7 +184,7 @@ private struct TodayHeader: View {
 
     private func place(_ now: WeatherService.Current) -> some View {
         HStack(spacing: 7) {
-            if let place = now.place { Text("\(place) ·").accessibilityHidden(true) }
+            if let place = now.place { Text.ganz("\(place) ·").accessibilityHidden(true) }
             WetterZeile(now: now)
         }
     }

@@ -67,7 +67,7 @@ struct TagebuchView: View {
     @ViewBuilder private var dayContent: some View {
         switch model.phase {
         case .loading:
-            ProgressView("Einträge werden geladen").frame(maxWidth: .infinity).padding(Theme.Space.xxl)
+            ProgressView(ganz: "Einträge werden geladen").frame(maxWidth: .infinity).padding(Theme.Space.xxl)
         case .failed(let message):
             EmptyNote(symbol: "exclamationmark.triangle", title: "Laden fehlgeschlagen", text: message, actionTitle: "Erneut versuchen") {
                 Task { await model.refresh() }
@@ -97,7 +97,7 @@ struct TagebuchView: View {
 
     private var intro: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Text(introTitle).font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            Text.ganz(introTitle).font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             if model.selectedDay == .today {
                 Text.ganz("Deine Antworten von heute fließen ab morgen in die Einblicke der letzten \(InsightProgress.window) Tage ein.")
                     .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
@@ -125,7 +125,7 @@ struct TagebuchView: View {
             ForEach(JournalTag.Daypart.allCases, id: \.self) { part in
                 group(part.title, tags.filter { !$0.isPinned && $0.daypart == part })
             }
-            Button { showManage = true } label: { Label("Einträge verwalten", systemImage: "slider.horizontal.3") }
+            Button { showManage = true } label: { Label(ganz: "Einträge verwalten", systemImage: "slider.horizontal.3").labelStyle(ZeichenUeberText()) }
                 .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
                 .frame(maxWidth: .infinity)
         }

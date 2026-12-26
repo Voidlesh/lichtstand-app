@@ -3,6 +3,7 @@ import EventKit
 import Foundation
 import LichtstandAktionen
 import LichtstandKit
+import LichtstandUI
 import SwiftUI
 
 /// Prüft `EventKitDienst` am echten Kalender von iOS, nur in einem Simulator, den die CI danach wegwirft (`Scripts/uitests.sh`).
@@ -10,7 +11,7 @@ import SwiftUI
 struct KalenderEchtprobe: View {
     @State private var lines = ["läuft"]
     var body: some View {
-        Text(lines.joined(separator: "\n")).font(.caption2).padding().accessibilityIdentifier("echtprobe").task {
+        Text.ganz(lines.joined(separator: "\n")).font(.caption2).padding().accessibilityIdentifier("echtprobe").task {
             #if targetEnvironment(simulator)
             lines = await Echtprobe().run() + ["fertig"]
             #else

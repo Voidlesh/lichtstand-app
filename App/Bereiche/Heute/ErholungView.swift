@@ -41,7 +41,7 @@ struct ErholungView: View {
 
     private func baselineNote(_ coverage: Double) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Text("Dein Vergleichswert entsteht noch").font(.headline).foregroundStyle(Theme.text)
+            Text.ganz("Dein Vergleichswert entsteht noch").font(.headline).foregroundStyle(Theme.text)
             LevelBar(value: coverage, color: Theme.recovery)
             Text.ganz("\(Format.percent(coverage)) der nötigen Nächte sind da. Bis dahin ist der Wert eine vorsichtige Schätzung.")
                 .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
@@ -85,13 +85,13 @@ private struct HeartTile: View {
             .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
             Rectangle().fill(Theme.line).frame(height: 1).padding(.horizontal, -Theme.Space.l)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(vital.value.map { Format.number($0) } ?? "–").scaledFigure(25).foregroundStyle(Theme.text)
-                Text(vital.unit).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+                Text.ganz(vital.value.map { Format.number($0) } ?? "–").scaledFigure(25).foregroundStyle(Theme.text)
+                Text.ganz(vital.unit).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
                 Spacer(minLength: 0)
                 if let change { Image(systemName: change.symbol).font(.subheadline.weight(.bold)).foregroundStyle(change.color).accessibilityLabel(change.spoken) }
             }
             .lineLimit(1).minimumScaleFactor(0.7).padding(.top, 2)
-            Text(change?.spoken ?? vital.positionWord).font(.footnote).foregroundStyle(change?.color ?? Theme.textSoft).lineLimit(2).accessibilityHidden(change != nil)
+            Text.ganz(change?.spoken ?? vital.positionWord).font(.footnote).foregroundStyle(change?.color ?? Theme.textSoft).lineLimit(2).accessibilityHidden(change != nil)
         }
         .glassCard()
         .accessibilityElement(children: .combine)

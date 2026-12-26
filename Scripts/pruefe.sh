@@ -25,17 +25,15 @@ hits=$(grep -rnE '(^|[^A-Za-z])TextField\(' App --include='*.swift' | grep -vE '
 [ -n "$hits" ] && report "Platzhalter zu blass. Lösung: TextField(leise: …) benutzen." "$hits"
 
 # Die Umbruchwache misst nur. Ob gezeichneter Text trennt oder mit „…“ endet, entscheidet allein die Einstellung direkt am Text.
-hits=$(grep -rnE '(^|[^.A-Za-z])Text\(' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung,RechercheKarte}.swift App/Bereiche/Einstellungen/KalenderView.swift --include='*.swift' | grep -vE '} message: \{ Text\(')
-[ -n "$hits" ] && report "Text mit Silbentrennung auf einer Seite zur Zustimmung, zur eigenen KI, zum Kalender oder zur Suche im Netz. Lösung: Text.ganz(…) benutzen, das hält auch Zahl und Einheit zusammen." "$hits"
-# Dasselbe überall sonst, wo ein Text mehrzeilig werden kann: „… mit 49 bis 69 % Belastung…“ stand so in einem Blatt.
-hits=$(find App Packages/LichtstandKit/Sources/LichtstandUI -name '*.swift' ! -name Umbruchwache.swift -print0 | xargs -0 perl Scripts/mehrzeilig.pl)
-[ -n "$hits" ] && report "Mehrzeiliger Text mit Silbentrennung, er kann mit „…“ enden. Lösung: Text.ganz(…) oder Label(ganz: …, systemImage: …) benutzen." "$hits"
+# Deshalb überall `Text.ganz`, außer der Text ist sicher einzeilig: „… mit 49 bis 69 % Belastung…“ stand so in einem Blatt. Uhr und Widgets zeichnen genauso.
+hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/LichtstandUI -name '*.swift' ! -name Umbruchwache.swift -print0 | xargs -0 perl Scripts/mehrzeilig.pl 2>&1)
+[ -n "$hits" ] && report "Text mit Silbentrennung, er kann mit „…“ enden. Lösung: Text.ganz(…), Label(ganz: …, systemImage: …), Button(ganz: …) oder Toggle(ganz: …) benutzen, sonst den Titel als Text.ganz in label: { … }. Ist er sicher einzeilig: .lineLimit(1) direkt anhängen." "$hits"
 # Der Grund bringt die Umbruchwache mit, ohne ihn meldet sich auf einer Seite niemand.
 grep -q '\.umbruchwache()' Packages/LichtstandKit/Sources/LichtstandUI/Flaechen.swift && grep -q '\.umbruchwache()' App/Bereiche/Assistent/AntwortBausteine.swift \
   || report "Seitengrund oder Textblatt ohne Umbruchwache. Lösung: .umbruchwache() in pageBackground, nightSkyBackground und Textblatt anhängen." "Flaechen.swift, AntwortBausteine.swift"
 # `Text.ganz` trennt nicht. Ein Wort, das in größter Schrift breiter als die Zeile ist, bricht dort ohne Trennstrich mitten durch.
 # Ausgenommen sind Listen, in denen nur gesucht wird, Anfragen an den Server und Beispiele, die nur beim Entwickeln vorkommen.
-hits=$(find App Packages/LichtstandKit/Sources/Lichtstand{Kit,Aktionen,UI} -name '*.swift' | grep -vE '/(Einnahme|Fragen|HarmloseWoerter|Uebungssuche|ServerCall|ServerClient|FoodSearch|Abgleich|CoachDienste|Probefoto|Pruefansicht|KalenderEchtprobe|Trennstellen|[A-Za-z]*Beispiel|[A-Za-z]*Kanarie|Nachgestellte[A-Za-z]*)\.swift$' | tr '\n' '\0' | xargs -0 perl -CSD -Mutf8 -ne '
+hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/Lichtstand{Kit,Aktionen,UI} -name '*.swift' | grep -vE '/(Einnahme|Fragen|HarmloseWoerter|Uebungssuche|ServerCall|ServerClient|FoodSearch|Abgleich|CoachDienste|Probefoto|Pruefansicht|KalenderEchtprobe|Trennstellen|[A-Za-z]*Beispiel|[A-Za-z]*Kanarie|Nachgestellte[A-Za-z]*)\.swift$' | tr '\n' '\0' | xargs -0 perl -CSD -Mutf8 -ne '
   BEGIN { open(my $f, "<:utf8", "Packages/LichtstandKit/Sources/LichtstandKit/Daten/Trennstellen.swift") or die; while (<$f>) { while (/(\p{L}+(?:\|\p{L}+)+)/g) { my $w = $1; $w =~ s/\|//g; $known{$w} = $known{ucfirst $w} = 1 } } }
   next if m{^\s*//} or /CFBundle|timeIntervalSince/; s/\\(\((?:[^()]++|(?1))*\))/ /g; s/\\n/ /g;
   while (/"((?:[^"\\]|\\.)*)"/g) { my $s = $1; next unless $s =~ / / or $s =~ /^\p{Lu}/; while ($s =~ /(\p{L}{11,})/g) { print "$ARGV: $1\n" unless $known{$1} } }' | sort -u)

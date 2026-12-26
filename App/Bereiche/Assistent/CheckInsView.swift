@@ -71,13 +71,13 @@ struct CheckInsView: View {
                 .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
         }
         // Eigener Abschnitt: Unter der runden Karte stünde die Zeile sonst mit eckigen Oberkanten.
-        if model.isServerBlocked { Section { Button("Demo-Modus ausschalten") { model.switchDemo(false, router) }.formularZeile() }.listRowBackground(Theme.card) }
+        if model.isServerBlocked { Section { Button(ganz: "Demo-Modus ausschalten") { model.switchDemo(false, router) }.formularZeile() }.listRowBackground(Theme.card) }
     }
 
     private var denied: some View {
         Section {
             Text.ganz("iOS zeigt keine Mitteilungen von Lichtstand. Offene Check-ins findest du trotzdem beim Assistenten, in jedem Gespräch, das nicht vertraulich ist.").foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
-            Button("iPhone-Einstellungen öffnen") { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) } }.formularZeile()
+            Button(ganz: "iPhone-Einstellungen öffnen") { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) } }.formularZeile()
         }
         .listRowBackground(Theme.card)
     }
@@ -104,7 +104,7 @@ struct CheckInsView: View {
                         }
                     }
             }
-        } header: { Text("\(checkIns.filter { $0.isActive(at: now) }.count) von \(CheckIn.most) aktiv") } footer: {
+        } header: { Text.ganz("\(checkIns.filter { $0.isActive(at: now) }.count) von \(CheckIn.most) aktiv") } footer: {
             Text.ganz("Die Mitteilung nennt keine Werte. Gefragt wird erst, wenn du sie öffnest. Lichtstand plant etwa eine Woche voraus. Öffnest du die App länger nicht, können Mitteilungen ausbleiben.")
         }
         .listRowBackground(Theme.card)
@@ -150,7 +150,7 @@ struct CheckInsView: View {
             Button {
                 edited = Bearbeitet(checkIn: CheckIn(title: "", task: "", rhythm: .daily, hour: 8, minute: 0, since: Gespraeche.now), isNew: true)
             } label: { FarbLabel("Eigener Check-in", "plus", Theme.accent) }.formularZeile()
-        } header: { Text("Neu anlegen") } footer: { Text.ganz("Du kannst jede Vorlage anpassen, bevor du sie sicherst. Oder sag dem Assistenten, was du möchtest.") }
+        } header: { Text.ganz("Neu anlegen") } footer: { Text.ganz("Du kannst jede Vorlage anpassen, bevor du sie sicherst. Oder sag dem Assistenten, was du möchtest.") }
         .disabled(checkIns.count >= CheckIn.mostKept).listRowBackground(Theme.card)
     }
 

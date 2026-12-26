@@ -143,7 +143,7 @@ extension View {
             AxisMarks(position: .trailing, values: values) { value in
                 AxisGridLine().foregroundStyle(Theme.line)
                 AxisValueLabel {
-                    if let number = value.as(Double.self) { Text(label(number)).font(.caption2).foregroundStyle(Theme.textFaint) }
+                    if let number = value.as(Double.self) { Text.ganz(label(number)).font(.caption2).foregroundStyle(Theme.textFaint) }
                 }
             }
         }

@@ -40,7 +40,7 @@ struct WeckerStellenSheet: View {
                     Toggle(isOn: bind(\.snoozes)) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Schlummern").font(.headline).foregroundStyle(Theme.text)
-                            Text("9 Minuten, nur am iPhone").font(.subheadline).foregroundStyle(Theme.textSoft)
+                            Text.ganz("9 Minuten, nur am iPhone").font(.subheadline).foregroundStyle(Theme.textSoft)
                         }
                     }
                     .tint(Theme.accent).glassCard()
@@ -84,7 +84,7 @@ struct WeckerStellenSheet: View {
     private static let fade = 28.0
 
     private var saveButton: some View {
-        Button(action: save) { if isBusy { ProgressView().tint(Theme.onAccent) } else { Text("Wecker stellen") } }.disabled(isBusy)
+        Button(action: save) { if isBusy { ProgressView().tint(Theme.onAccent) } else { Text.ganz("Wecker stellen") } }.disabled(isBusy)
     }
 
     private func daysText(now: Date) -> String {

@@ -28,7 +28,7 @@ struct PlaeneView: View {
                 }
             }
             TrainingAbschnitt("Vorlagen") {
-                if templates.isEmpty { Text("Es gibt gerade keine Vorlagen.").font(.subheadline).foregroundStyle(Theme.textSoft) }
+                if templates.isEmpty { Text.ganz("Es gibt gerade keine Vorlagen.").font(.subheadline).foregroundStyle(Theme.textSoft) }
                 ForEach(templates) { plan in
                     NavigationLink { PlanVorlageView(template: plan) } label: { row(plan, detail: "\(TrainingText.count(plan.weeks.count, "Woche", "Wochen")). \(firstSentence(plan.goal))") }.buttonStyle(.card)
                 }
@@ -78,8 +78,8 @@ struct PlanKarte: View {
                 SegmentRing(done: done, total: week.count, symbol: plan.trainingMainKind.trainingSymbol).frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 2) {
                     label
-                    Text(plan.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                    Text(detail(done: done, total: week.count)).font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz(plan.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                    Text.ganz(detail(done: done, total: week.count)).font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 TrainingPfeil()
@@ -92,11 +92,11 @@ struct PlanKarte: View {
     @ViewBuilder private var label: some View {
         let font = Font.footnote.weight(.semibold)
         if let index = plan.weekIndex(for: day) {
-            Text(TrainingText.week(index)).font(font).foregroundStyle(Theme.good)
+            Text.ganz(TrainingText.week(index)).font(font).foregroundStyle(Theme.good)
         } else if day < plan.start {
-            Text("Startet noch").font(font).foregroundStyle(Theme.textSoft)
+            Text.ganz("Startet noch").font(font).foregroundStyle(Theme.textSoft)
         } else {
-            Text("Zeitraum vorbei").font(font).foregroundStyle(Theme.attention)
+            Text.ganz("Zeitraum vorbei").font(font).foregroundStyle(Theme.attention)
         }
     }
 
@@ -131,7 +131,7 @@ struct PlanWochenbalken: View {
                 .overlay { if isCurrent { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.accent, lineWidth: 1.5) } }
                 .frame(height: 40)
             if plan.weeks.count <= 16 {
-                Text("\(index + 1)").font(.caption2.weight(isCurrent ? .bold : .medium).monospacedDigit()).foregroundStyle(isCurrent ? Theme.text : Theme.textFaint)
+                Text.ganz("\(index + 1)").font(.caption2.weight(isCurrent ? .bold : .medium).monospacedDigit()).foregroundStyle(isCurrent ? Theme.text : Theme.textFaint)
             }
         }
         .frame(maxWidth: .infinity)
@@ -150,7 +150,7 @@ private struct PlanKopf<Mark: View>: View {
         VStack(spacing: Theme.Space.m) {
             mark().frame(width: 88, height: 88)
             VStack(spacing: 4) {
-                Text(word).font(.subheadline.weight(.semibold)).foregroundStyle(color)
+                Text.ganz(word).font(.subheadline.weight(.semibold)).foregroundStyle(color)
                 PageTitle(name, alignment: .center)
                 if !goal.isEmpty { Text.ganz(goal).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
             }
@@ -227,10 +227,10 @@ struct PlanWochen: View {
         let completed = isInteractive ? model.completedUnits(in: plan) : []
         ForEach(Array(plan.weeks.enumerated()), id: \.offset) { index, week in
             TrainingAbschnitt(TrainingText.week(index)) {
-                if isInteractive { Text(dates(index)) }
+                if isInteractive { Text.ganz(dates(index)) }
             } content: {
                 VStack(alignment: .leading, spacing: Theme.Space.m) {
-                    if week.isEmpty { Text("Ruhewoche ohne Einheiten").font(.subheadline).foregroundStyle(Theme.textSoft) }
+                    if week.isEmpty { Text.ganz("Ruhewoche ohne Einheiten").font(.subheadline).foregroundStyle(Theme.textSoft) }
                     ForEach(week.sorted { $0.weekday < $1.weekday }) { unit in row(unit, isCompleted: completed.contains(unit.id)) }
                 }
                 .glassCard()
@@ -309,7 +309,7 @@ struct PlanDetailView: View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             ValueLine("Erledigt", "\(completed.count) von \(TrainingText.count(plan.trainingUnits.count, "Einheit", "Einheiten"))").font(.subheadline.weight(.semibold))
             PlanWochenbalken(plan: plan, completed: completed)
-            Text("\(TrainingText.longDate(plan.start.start())) bis \(TrainingText.longDate(plan.trainingLastDay.start()))").font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz("\(TrainingText.longDate(plan.start.start())) bis \(TrainingText.longDate(plan.trainingLastDay.start()))").font(.footnote).foregroundStyle(Theme.textSoft)
         }
         .glassCard()
         GeaendertVon(planID: plan.id)
@@ -411,8 +411,8 @@ struct PlanEditor: View {
         .foregroundStyle(Theme.text).glassCard()
         ForEach(draft.weeks.indices, id: \.self) { index in week(index) }
         VStack(spacing: Theme.Space.m) {
-            Button("Woche hinzufügen", systemImage: "plus") { draft.weeks.append([]) }.buttonStyle(.trainingNebenBreit).disabled(draft.weeks.count >= 52)
-            Text("Tage ohne Einheit sind Ruhetage.").font(.footnote).foregroundStyle(Theme.textSoft)
+            Button(ganz: "Woche hinzufügen", systemImage: "plus") { draft.weeks.append([]) }.buttonStyle(.trainingNebenBreit).disabled(draft.weeks.count >= 52)
+            Text.ganz("Tage ohne Einheit sind Ruhetage.").font(.footnote).foregroundStyle(Theme.textSoft)
         }
     }
 
@@ -434,7 +434,7 @@ struct PlanEditor: View {
     private func day(_ weekday: Int, week: Int) -> some View {
         let units = draft.weeks.indices.contains(week) ? draft.weeks[week].filter { $0.weekday == weekday } : []
         return HStack(alignment: .top, spacing: Theme.Space.m) {
-            Text(TrainingText.weekdaysShort[weekday - 1]).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).frame(width: 28, height: 44, alignment: .leading)
+            Text.ganz(TrainingText.weekdaysShort[weekday - 1]).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).frame(width: 28, height: 44, alignment: .leading)
                 .accessibilityLabel(TrainingText.weekday(weekday))
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 if units.isEmpty { Text("Ruhetag").font(.subheadline).foregroundStyle(Theme.textFaint).frame(minHeight: 44) }
@@ -443,8 +443,8 @@ struct PlanEditor: View {
                         HStack(spacing: 10) {
                             TrainingSymbol(item.kind.trainingSymbol, color: item.kind.trainingColor, size: 30)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(item.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                                Text(Format.duration(Double(item.targetMinutes))).font(.footnote).foregroundStyle(Theme.textSoft)
+                                Text.ganz(item.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                                Text.ganz(Format.duration(Double(item.targetMinutes))).font(.footnote).foregroundStyle(Theme.textSoft)
                             }
                             .multilineTextAlignment(.leading)
                         }
@@ -519,13 +519,13 @@ private struct PlanEinheitEditor: View {
                     MenueFeld(title: "Tag", selection: $unit.weekday, options: (1...7).map { ($0, TrainingText.weekday($0)) })
                     MenueFeld(title: "Art", selection: $unit.kind, options: WorkoutKind.allCases.map { ($0, $0.name) })
                     if unit.kind.isStrength { MenueFeld(title: "Routine", selection: $unit.routineID, options: routines) }
-                    Stepper("Dauer: \(Format.duration(Double(unit.targetMinutes)))", value: $unit.targetMinutes, in: 10...300, step: 5)
+                    Stepper(value: $unit.targetMinutes, in: 10...300, step: 5) { Text.ganz("Dauer: \(Format.duration(Double(unit.targetMinutes)))") }
                 }
                 .listRowBackground(Theme.card)
                 Section { TextField(leise: fallbackTitle, text: $unit.title) } header: { Text("Titel") } footer: { Text.ganz("Leer lassen, um „\(fallbackTitle)“ zu benutzen.") }
                     .listRowBackground(Theme.card)
                 if let remove {
-                    Button("Einheit löschen", role: .destructive) { remove(); dismiss() }.foregroundStyle(Theme.alert).listRowBackground(Theme.card)
+                    Button(ganz: "Einheit löschen", role: .destructive) { remove(); dismiss() }.foregroundStyle(Theme.alert).listRowBackground(Theme.card)
                 }
             }
             .scrollContentBackground(.hidden).tint(Theme.accent)

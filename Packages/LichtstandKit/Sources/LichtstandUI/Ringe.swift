@@ -93,7 +93,7 @@ public struct ScoreRing: View {
 
     private func number(_ size: CGFloat) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: size * 0.02) {
-            Text(value.map { "\(Int($0.rounded()))" } ?? "–").font(.figure(size * 0.21)).contentTransition(.numericText())
+            Text.ganz(value.map { "\(Int($0.rounded()))" } ?? "–").font(.figure(size * 0.21)).contentTransition(.numericText())
             if value != nil { Text("%").font(.system(size: size * 0.13, weight: .semibold)) }
         }
         .foregroundStyle(Theme.text).lineLimit(1)

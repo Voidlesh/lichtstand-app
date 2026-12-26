@@ -50,7 +50,7 @@ struct EssenGerichtView: View {
         Section {
             TextField(leise: "Name", text: $recipe.name).formularZeile()
             Stepper(value: $recipe.portions, in: 1...50) {
-                Text(recipe.portions == 1 ? "Ergibt 1 Portion" : "Ergibt \(recipe.portions) Portionen")
+                Text.ganz(recipe.portions == 1 ? "Ergibt 1 Portion" : "Ergibt \(recipe.portions) Portionen")
             }
         }
         .listRowBackground(Theme.card)
@@ -63,7 +63,7 @@ struct EssenGerichtView: View {
                     Button("Entfernen", systemImage: "trash", role: .destructive) { remove(item.id) }
                 }
             }
-            Button("Zutat hinzufügen", systemImage: "plus") { showSearch = true }.formularZeile()
+            Button(ganz: "Zutat hinzufügen", systemImage: "plus") { showSearch = true }.formularZeile()
         } header: {
             Text("Zutaten")
         } footer: {
@@ -77,7 +77,7 @@ struct EssenGerichtView: View {
             Section {
                 EssenWerteListe(values: recipe.perPortion)
             } header: {
-                Text("Je Portion (\(Format.number(recipe.portionGrams)) g)")
+                Text.ganz("Je Portion (\(Format.number(recipe.portionGrams)) g)")
             } footer: {
                 Text.ganz("Das Gewicht ist die Summe der Zutaten. Verkocht Wasser, trag lieber Portionen statt Gramm ein. „–“ heißt, dass keine Zutat diesen Wert angibt.")
             }
@@ -87,7 +87,7 @@ struct EssenGerichtView: View {
 
     private var deletion: some View {
         Section {
-            Button("Gericht löschen", systemImage: "trash", role: .destructive) { confirmsDelete = true }
+            Button(ganz: "Gericht löschen", systemImage: "trash", role: .destructive) { confirmsDelete = true }
                 .foregroundStyle(Theme.alert).tint(Theme.alert).formularZeile()
                 .confirmationDialog("Gericht löschen?", isPresented: $confirmsDelete, titleVisibility: .visible) {
                     Button("„\(recipe.name)“ löschen", role: .destructive) {

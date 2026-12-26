@@ -104,7 +104,7 @@ struct StartView: View {
                 StartPunkt(symbol: "arrow.up", color: Theme.water, title: "Schreiben", text: "Trainings, Wasser, Koffein, Ernährung und Gewicht aus deinen Einträgen.")
                 Text.ganz("Erlaube am besten alles. Verweigerst du das Lesen einer Datenart, sagt iOS uns das nicht. Der Wert fehlt dann einfach.")
                     .font(.footnote).foregroundStyle(Theme.textSoft)
-                if hasAsked { Label("Anfrage abgeschlossen", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.good) }
+                if hasAsked { Label(ganz: "Anfrage abgeschlossen", systemImage: "checkmark.circle.fill").labelStyle(ZeichenUeberText()).foregroundStyle(Theme.good) }
             }
             if let problem { Label(ganz: problem, systemImage: "exclamationmark.triangle").labelStyle(ZeichenUeberText()).foregroundStyle(Theme.attention) }
         }
@@ -118,7 +118,7 @@ struct StartView: View {
                     ring(72, .recovery, "Erholung")
                     ring(81, .sleep, "Schlaf")
                 }
-                Text("Beispiel für deine Übersicht").font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz("Beispiel für deine Übersicht").font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .frame(maxWidth: .infinity).accessibilityHidden(true)
         } content: {
@@ -162,7 +162,7 @@ struct StartView: View {
     private func primary(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             ZStack {
-                Text(title).opacity(isBusy ? 0 : 1)
+                Text.ganz(title).opacity(isBusy ? 0 : 1)
                 if isBusy { ProgressView().tint(Theme.onAccent) }
             }
         }
@@ -170,7 +170,7 @@ struct StartView: View {
     }
 
     private func secondary(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }.buttonStyle(TextButtonStyle()).disabled(isBusy)
+        Button(action: action) { Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }.buttonStyle(TextButtonStyle()).disabled(isBusy)
     }
 
     private func go(_ next: Step) {
@@ -207,7 +207,7 @@ private struct StartSeite<Art: View, Content: View>: View {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 art
                 VStack(spacing: Theme.Space.s) {
-                    Text(title).font(.system(.title, weight: .semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                    Text.ganz(title).font(.system(.title, weight: .semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                     Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft)
                 }
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity)
@@ -246,11 +246,11 @@ private struct StartWetter: View {
                 HStack(spacing: Theme.Space.m) {
                     Image(systemName: "cloud.sun.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.water)
                         .frame(width: 42, height: 42).background(Theme.water.opacity(0.16), in: .circle).accessibilityHidden(true)
-                    Text("Wetter anzeigen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                    Text.ganz("Wetter anzeigen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 }
             }
             .tint(Theme.accent)
-            Text(WeatherService.privacy).font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz(WeatherService.privacy).font(.footnote).foregroundStyle(Theme.textSoft)
             if isOn, let problem = WeatherService.shared.problem { Text.ganz(problem).font(.footnote).foregroundStyle(Theme.attention) }
         }
         .glassCard(padding: 14, radius: 22)
@@ -266,7 +266,7 @@ private struct StartPunkt: View {
             Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(color)
                 .frame(width: 42, height: 42).background(color.opacity(0.16), in: .circle).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 Text.ganz(text).font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -20,7 +20,7 @@ struct ZyklusEinstellungenView: View {
         Section {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 Label {
-                    Text("Zykluskalender").font(.headline).foregroundStyle(Theme.text)
+                    Text.ganz("Zykluskalender").font(.headline).foregroundStyle(Theme.text)
                 } icon: { Image(systemName: "calendar").foregroundStyle(Theme.food) }
                 Text.ganz(ZyklusText.intro).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 ForEach(ZyklusText.points, id: \.self) { point in
@@ -33,7 +33,7 @@ struct ZyklusEinstellungenView: View {
                 Button(action: turnOn) {
                     HStack(spacing: Theme.Space.s) {
                         if isWorking { ProgressView().tint(Theme.onAccent) }
-                        Text("Zyklus einschalten")
+                        Text.ganz("Zyklus einschalten")
                     }
                 }
                 .buttonStyle(.main).disabled(isWorking)
@@ -63,7 +63,7 @@ struct ZyklusEinstellungenView: View {
 
         if model.cycle.needsAccess {
             Section {
-                Button("Zugriff anfragen") { Task { await model.requestCycleAccess() } }
+                Button(ganz: "Zugriff anfragen") { Task { await model.requestCycleAccess() } }
             } header: { Text("Rechte") } footer: {
                 Text.ganz("iOS fragt jede Datenart nur einmal. Später änderst du die Rechte in der Health-App: Profilbild antippen, dann „Apps“ und „Lichtstand“. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen dann einfach.")
             }

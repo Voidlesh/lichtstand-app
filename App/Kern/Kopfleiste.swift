@@ -25,7 +25,7 @@ struct ProfilKnopf: View {
     var body: some View {
         Button { router.sheet = .einstellungen } label: {
             Group {
-                if initials.isEmpty { Image(systemName: "person.fill").font(.system(size: 14)) } else { Text(initials).font(.system(size: 13, weight: .semibold)) }
+                if initials.isEmpty { Image(systemName: "person.fill").font(.system(size: 14)) } else { Text.ganz(initials).font(.system(size: 13, weight: .semibold)) }
             }
             .foregroundStyle(Theme.text).frame(width: 33, height: 33).background(Theme.cardStrong, in: .circle)
         }

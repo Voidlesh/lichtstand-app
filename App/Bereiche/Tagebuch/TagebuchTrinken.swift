@@ -144,8 +144,8 @@ struct TagebuchTrinkBlatt: View {
                 MiniRing(goal > 0 ? amount / goal : 0, color: color, lineWidth: size * 0.08).padding(size * 0.076)
                     .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: amount)
                 VStack(spacing: 0) {
-                    Text(Format.number(amount)).font(.figure(size * 0.2)).foregroundStyle(Theme.text).contentTransition(.numericText())
-                    Text(unit).font(.system(size: size * 0.09, weight: .medium)).foregroundStyle(Theme.textSoft)
+                    Text.ganz(Format.number(amount)).font(.figure(size * 0.2)).foregroundStyle(Theme.text).contentTransition(.numericText())
+                    Text.ganz(unit).font(.system(size: size * 0.09, weight: .medium)).foregroundStyle(Theme.textSoft)
                 }
                 .lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, size * 0.2)
             }
@@ -163,17 +163,17 @@ struct TagebuchTrinkBlatt: View {
 
     private var ownAmount: some View {
         VStack(spacing: Theme.Space.m) {
-            Text("Andere Menge").font(.headline).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+            Text.ganz("Andere Menge").font(.headline).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
             TagebuchMengenwahl(unit: unit, range: range, step: step, value: $own)
             Slider(value: $own, in: range, step: step).tint(color)
                 .accessibilityLabel("\(drink.title) in \(unit)").accessibilityValue("\(Format.number(own)) \(unit)")
-            Button("Menge eintragen") { add(own) }.buttonStyle(.main(color))
+            Button(ganz: "Menge eintragen") { add(own) }.buttonStyle(.main(color))
         }
         .glassCard()
     }
 
     private var undo: some View {
-        Button("Letzten Eintrag löschen", systemImage: "arrow.uturn.backward") {
+        Button(ganz: "Letzten Eintrag löschen", systemImage: "arrow.uturn.backward") {
             Task { hint = await model.undoDrink(drink, on: day) }
         }
         .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)

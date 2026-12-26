@@ -1,5 +1,6 @@
 #if DEBUG
 import LichtstandKit
+import LichtstandUI
 import SwiftUI
 
 /// Nur im Debug-Build: öffnet eine Ansicht direkt mit Beispieldaten, damit die CI jede Seite fotografieren kann.
@@ -157,7 +158,7 @@ enum Pruefansicht: String, CaseIterable {
         case .einblicke: EinblickeView()
         case .verlauf: VerlaufView(metric: .hrv)
         case .trainingsdetail:
-            if let workout = model.allWorkouts.first(where: { !$0.heartRate.isEmpty }) { TrainingDetailView(workout: workout) } else { Text("kein Training mit Puls") }
+            if let workout = model.allWorkouts.first(where: { !$0.heartRate.isEmpty }) { TrainingDetailView(workout: workout) } else { Text.ganz("kein Training mit Puls") }
         case .plaene: PlaeneView()
         case .plan: if let plan = model.data.plans.first { PlanDetailView(planID: plan.id) }
         case .vorlage: if let plan = StarterPlans.all(start: .today).first { PlanVorlageView(template: plan) }

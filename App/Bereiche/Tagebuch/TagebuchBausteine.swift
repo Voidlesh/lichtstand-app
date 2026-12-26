@@ -32,7 +32,7 @@ struct TagebuchGruppe<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).accessibilityAddTraits(.isHeader)
+            Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).accessibilityAddTraits(.isHeader)
             content()
         }
     }
@@ -51,7 +51,7 @@ struct TagebuchReihe<Answer: View>: View {
     var body: some View {
         layout {
             HStack(spacing: 10) {
-                Text(emoji).font(.system(size: 19)).accessibilityHidden(true)
+                Text.ganz(emoji).font(.system(size: 19)).accessibilityHidden(true)
                 Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
@@ -135,7 +135,7 @@ struct TagebuchKachel: View {
             Image(systemName: symbol).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(color)
                 .frame(width: size, height: size).background(color.opacity(0.18), in: .circle).accessibilityHidden(true)
             VStack(spacing: 1) {
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 if let note { Text.ganz(note).font(.caption).foregroundStyle(Theme.textSoft) }
             }
             .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
@@ -186,8 +186,8 @@ struct TagebuchMengenwahl: View {
         HStack(spacing: Theme.Space.m) {
             TagebuchRundknopf(label: "Weniger", symbol: "minus") { change(-step) }.disabled(value <= range.lowerBound)
             VStack(spacing: 0) {
-                Text(TagebuchZahl.text(value)).scaledFigure(44, relativeTo: .largeTitle).foregroundStyle(Theme.text).contentTransition(.numericText())
-                Text(unit).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+                Text.ganz(TagebuchZahl.text(value)).scaledFigure(44, relativeTo: .largeTitle).foregroundStyle(Theme.text).contentTransition(.numericText())
+                Text.ganz(unit).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
             .lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)

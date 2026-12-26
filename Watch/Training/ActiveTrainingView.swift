@@ -46,7 +46,7 @@ struct ControlsView: View {
                 Text(runner.title).font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
             }
             Button { runner.togglePause() } label: {
-                Label(runner.isPaused ? "Weiter" : "Pause", systemImage: runner.isPaused ? "play.fill" : "pause.fill").frame(maxWidth: .infinity)
+                Label(ganz: runner.isPaused ? "Weiter" : "Pause", systemImage: runner.isPaused ? "play.fill" : "pause.fill").frame(maxWidth: .infinity)
             }.softButton()
             Button { isAsking = true } label: { Label("Beenden", systemImage: "stop.fill").frame(maxWidth: .infinity) }
                 .softButton().foregroundStyle(Theme.alert.mix(with: .white, by: 0.4))
@@ -70,7 +70,7 @@ struct ElapsedText: View {
     var body: some View {
         TimelineView(.periodic(from: runner.started ?? .now, by: isDimmed ? 60 : 1)) { context in
             let seconds = runner.elapsed(at: context.date)
-            Text(isDimmed ? "\(Int(seconds / 60)) Min." : WatchText.clock(seconds))
+            Text.ganz(isDimmed ? "\(Int(seconds / 60)) Min." : WatchText.clock(seconds))
         }
         .foregroundStyle(runner.isPaused ? Theme.textFaint : Theme.text)
     }
@@ -115,8 +115,8 @@ struct MetricsView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(name).font(.caption2).foregroundStyle(Theme.textSoft).lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(value ?? "–").font(.figure(size)).foregroundStyle(Theme.text)
-                Text(unit).font(.caption2).foregroundStyle(Theme.textFaint)
+                Text.ganz(value ?? "–").font(.figure(size)).foregroundStyle(Theme.text)
+                Text.ganz(unit).font(.caption2).foregroundStyle(Theme.textFaint)
             }.lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -134,7 +134,7 @@ struct PulseRow: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 4) {
                 Image(systemName: "heart.fill").font(.footnote).foregroundStyle(Theme.alert)
-                Text(runner.reading.heartRate.map { Format.number($0) } ?? "–").font(.figure(size)).foregroundStyle(Theme.text)
+                Text.ganz(runner.reading.heartRate.map { Format.number($0) } ?? "–").font(.figure(size)).foregroundStyle(Theme.text)
                 Spacer(minLength: 2)
                 zoneBadge
             }.lineLimit(1).minimumScaleFactor(0.7)
@@ -151,10 +151,10 @@ struct PulseRow: View {
 
     @ViewBuilder private var zoneBadge: some View {
         if let zone, zone > 0 {
-            Text(zoneText).font(.footnote.weight(.semibold)).foregroundStyle(Theme.onAccent)
+            Text.ganz(zoneText).font(.footnote.weight(.semibold)).foregroundStyle(Theme.onAccent)
                 .padding(.horizontal, 8).padding(.vertical, 2).background(Theme.zone(zone - 1), in: .capsule)
         } else {
-            Text(zoneText).font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz(zoneText).font(.footnote).foregroundStyle(Theme.textSoft)
         }
     }
 

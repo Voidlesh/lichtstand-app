@@ -107,7 +107,7 @@ struct DaySwitcher: View {
             arrow("chevron.left", label: "Vorheriger Tag", days: -1, enabled: model.selectedDay > model.firstDay)
             Button { showsCalendar = true } label: {
                 HStack(spacing: 6) {
-                    Text(HeuteText.titledDay(model.selectedDay)).multilineTextAlignment(.center)
+                    Text.ganz(HeuteText.titledDay(model.selectedDay)).multilineTextAlignment(.center)
                     Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true)
                 }
                 .font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
@@ -182,10 +182,10 @@ struct HealthAccessCard: View {
     var body: some View {
         VStack(spacing: Theme.Space.m) {
             Image(systemName: "heart.text.clipboard").font(.title).foregroundStyle(Theme.accent).accessibilityHidden(true)
-            Text("Apple Health verbinden").font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            Text.ganz("Apple Health verbinden").font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             Text.ganz("Lichtstand liest Schlaf, Puls und Bewegung und berechnet daraus deine Werte für jeden Tag.")
                 .font(.subheadline).foregroundStyle(Theme.textSoft)
-            Button("Zugriff erlauben", action: ask).buttonStyle(.main).disabled(isAsking)
+            Button(ganz: "Zugriff erlauben", action: ask).buttonStyle(.main).disabled(isAsking)
             .padding(.top, Theme.Space.xs)
         }
         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)

@@ -35,7 +35,7 @@ struct Esskorb: View {
             Image(systemName: "basket.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.food).frame(width: 32, height: 32).background(Theme.food.opacity(0.16), in: .circle).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text.ganz(basket.text).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text)
-                Text("\(meal), geschätzt").font(.caption).foregroundStyle(Theme.textSoft)
+                Text.ganz("\(meal), geschätzt").font(.caption).foregroundStyle(Theme.textSoft)
             }
             .fixedSize(horizontal: false, vertical: true)
         }

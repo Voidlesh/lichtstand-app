@@ -21,17 +21,17 @@ struct SummaryView: View {
         ScrollView {
             VStack(spacing: 6) {
                 SportIcon(summary.kind.symbol, color: summary.kind.color, size: 40)
-                Text(summary.title).font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(2).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+                Text.ganz(summary.title).font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(2).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
                 Text(WatchText.clock(summary.seconds)).font(.figure(38)).foregroundStyle(summary.kind.color).lineLimit(1).minimumScaleFactor(0.7).accessibilityLabel("Dauer")
                     .accessibilityValue(WatchText.clock(summary.seconds))
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible())], spacing: 6) {
                     ForEach(tiles, id: \.name) { $0 }
                 }
                 if summary.workoutID == nil {
-                    Text("Apple Health legt das Training ab, sobald die Uhr entsperrt ist.").font(.caption2).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
+                    Text.ganz("Apple Health legt das Training ab, sobald die Uhr entsperrt ist.").font(.caption2).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
                 }
                 Button { if summary.canRate { isRating = true } else { runner.close(effort: nil) } } label: {
-                    Text(summary.canRate ? "Weiter" : "Fertig").frame(maxWidth: .infinity)
+                    Text.ganz(summary.canRate ? "Weiter" : "Fertig").frame(maxWidth: .infinity)
                 }
                 .mainButton().padding(.top, 4)
             }.padding(.horizontal, Theme.Space.s)
@@ -60,10 +60,10 @@ private struct SummaryTile: View {
     let name: String, value: String, unit: String
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(name).font(.caption2).foregroundStyle(Theme.textSoft)
+            Text.ganz(name).font(.caption2).foregroundStyle(Theme.textSoft)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(value).font(.figure(21)).foregroundStyle(Theme.text)
-                Text(unit).font(.caption2).foregroundStyle(Theme.textFaint)
+                Text.ganz(value).font(.figure(21)).foregroundStyle(Theme.text)
+                Text.ganz(unit).font(.caption2).foregroundStyle(Theme.textFaint)
             }
         }
         .lineLimit(1).minimumScaleFactor(0.6)
@@ -86,9 +86,9 @@ private struct EffortView: View {
             Text("Wie anstrengend?").font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
             HStack(spacing: Theme.Space.m) {
                 RingMeter(fraction: Double(level) / 10, ramp: .load) {
-                    Text("\(level)").font(.figure(32)).foregroundStyle(Theme.text)
+                    Text.ganz("\(level)").font(.figure(32)).foregroundStyle(Theme.text)
                 }.frame(width: 78, height: 78)
-                Text(WatchText.effort(level)).font(.headline).foregroundStyle(Ramp.load.color(at: Double(level) / 10)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                Text.ganz(WatchText.effort(level)).font(.headline).foregroundStyle(Ramp.load.color(at: Double(level) / 10)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
             }
             .focusable()
             .focused($hasCrown)
@@ -118,7 +118,7 @@ struct UnsavedView: View {
         ScrollView {
             VStack(spacing: Theme.Space.s) {
                 WatchNote(symbol: "exclamationmark.triangle.fill", title: "Noch nicht gesichert", text: "Apple Health hat das Training nicht angenommen: \(reason)", color: Theme.attention)
-                Button { Task { await runner.retrySaving() } } label: { Text("Erneut sichern").frame(maxWidth: .infinity) }
+                Button { Task { await runner.retrySaving() } } label: { Text.ganz("Erneut sichern").frame(maxWidth: .infinity) }
                     .mainButton()
                 Button { isAsking = true } label: { Text("Verwerfen").frame(maxWidth: .infinity) }.softButton()
             }.padding(.horizontal, Theme.Space.s)

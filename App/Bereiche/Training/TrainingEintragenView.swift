@@ -52,7 +52,7 @@ struct TrainingEintragenView: View {
             HStack(spacing: 14) {
                 TrainingSymbol(kind.trainingSymbol, color: kind.trainingColor, size: 44)
                 Picker(selection: $kind) {
-                    ForEach(WorkoutKind.allCases) { item in Label(item.name, systemImage: item.trainingSymbol).tag(item) }
+                    ForEach(WorkoutKind.allCases) { item in Label(ganz: item.name, systemImage: item.trainingSymbol).labelStyle(ZeichenUeberText()).tag(item) }
                 } label: { Text("Sportart").foregroundStyle(Theme.text) }
                     .pickerStyle(.navigationLink).frame(minHeight: 44)
             }
@@ -68,7 +68,7 @@ struct TrainingEintragenView: View {
                 .foregroundStyle(Theme.text).tint(Theme.accent)
             Divider().overlay(Theme.line)
             Stepper(value: Binding(get: { minutes }, set: { setMinutes($0) }), in: 5...600, step: 5) {
-                HStack { Text("Dauer"); Spacer(); Text(Format.duration(Double(minutes))).scaledFigure(20, relativeTo: .headline) }.foregroundStyle(Theme.text)
+                HStack { Text("Dauer"); Spacer(); Text.ganz(Format.duration(Double(minutes))).scaledFigure(20, relativeTo: .headline) }.foregroundStyle(Theme.text)
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: Theme.Space.s)], spacing: Theme.Space.s) {
                 ForEach(Self.durations, id: \.self) { value in durationButton(value) }

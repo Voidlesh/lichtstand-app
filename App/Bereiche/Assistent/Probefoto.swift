@@ -79,7 +79,7 @@ struct FotospurenView: View {
     @State private var result = "läuft"
 
     var body: some View {
-        Text("Fotospuren: \(result)").padding().task {
+        Text.ganz("Fotospuren: \(result)").padding().task {
             result = await Task.detached(priority: .userInitiated) { Self.check() }.value
         }
     }

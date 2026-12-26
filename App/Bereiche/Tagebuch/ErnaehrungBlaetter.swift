@@ -42,11 +42,11 @@ struct ErnaehrungMengeAendern: View {
                         Text.ganz("Gib eine Menge bis höchstens 5.000 g ein.").foregroundStyle(Theme.textSoft)
                     }
                 } header: {
-                    Text(meal.food.name)
+                    Text.ganz(meal.food.name)
                 }
                 .listRowBackground(Theme.card)
                 Section {
-                    Button("Eintrag löschen", systemImage: "trash", role: .destructive) {
+                    Button(ganz: "Eintrag löschen", systemImage: "trash", role: .destructive) {
                         model.deleteMeal(meal)
                         dismiss()
                     }
@@ -91,13 +91,13 @@ struct ErnaehrungZieleSheet: View {
         NavigationStack {
             Form {
                 Section("Protein") {
-                    Stepper("\(Format.number(protein, digits: 1)) g je kg Körpergewicht", value: $protein, in: 0.8...3.0, step: 0.1)
+                    Stepper(value: $protein, in: 0.8...3.0, step: 0.1) { Text.ganz("\(Format.number(protein, digits: 1)) g je kg Körpergewicht") }
                 }
                 .listRowBackground(Theme.card)
                 Section {
-                    Toggle("Automatisch aus dem Verbrauch", isOn: $automatic)
+                    Toggle(ganz: "Automatisch aus dem Verbrauch", isOn: $automatic)
                     if !automatic {
-                        Stepper("\(Format.number(kcal)) kcal", value: $kcal, in: 1200...6000, step: 50)
+                        Stepper(value: $kcal, in: 1200...6000, step: 50) { Text.ganz("\(Format.number(kcal)) kcal") }
                     }
                 } header: {
                     Text("Kalorien")
@@ -105,7 +105,7 @@ struct ErnaehrungZieleSheet: View {
                 .listRowBackground(Theme.card)
                 weightSection
                 Section("Wasser") {
-                    Stepper("\(Format.number(water)) ml am Tag", value: $water, in: 1000...6000, step: 250)
+                    Stepper(value: $water, in: 1000...6000, step: 250) { Text.ganz("\(Format.number(water)) ml am Tag") }
                 }
                 .listRowBackground(Theme.card)
             }
@@ -122,7 +122,7 @@ struct ErnaehrungZieleSheet: View {
 
     private var weightSection: some View {
         Section {
-            Toggle("Gewichtsziel", isOn: $hasWeightGoal)
+            Toggle(ganz: "Gewichtsziel", isOn: $hasWeightGoal)
             if hasWeightGoal { TagebuchZahlFeld(title: "Zielgewicht", unit: "kg", text: $weight) }
         } header: {
             Text("Gewicht")
@@ -226,7 +226,7 @@ struct ErnaehrungKoffein: View {
                     .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
                         HStack(spacing: Theme.Space.xs) {
                             Image(systemName: "bed.double.fill")
-                            Text("Bett \(Format.clock(bedtime))")
+                            Text.ganz("Bett \(Format.clock(bedtime))")
                         }
                         .font(.caption)
                         .foregroundStyle(Theme.sleep)

@@ -42,7 +42,7 @@ struct CoachEinstellungenView: View {
                     .buttonStyle(.plain).disabled(isBlocked)
                     .accessibilityAddTraits(model.coach == provider ? .isSelected : [])
             }
-        } header: { Text("Wer in Lichtstand antwortet") } footer: { Text.ganz("Beim Wechsel beginnt ein neues Gespräch.") }
+        } header: { Text.ganz("Wer in Lichtstand antwortet") } footer: { Text.ganz("Beim Wechsel beginnt ein neues Gespräch.") }
         .listRowBackground(Theme.card)
     }
 
@@ -68,7 +68,7 @@ struct CoachEinstellungenView: View {
             }
             MenueFeld(title: "Vertrauliche verschwinden nach", selection: setting(\.confidentialLifetime), options: Conversation.Lifetime.allCases.map { ($0, $0.title) })
             if model.coach == .claude, model.data.settings.usesMemory {
-                Toggle("Gemerktes in vertraulichen verwenden", isOn: setting(\.confidentialUsesMemory)).foregroundStyle(Theme.text)
+                Toggle(ganz: "Gemerktes in vertraulichen verwenden", isOn: setting(\.confidentialUsesMemory)).foregroundStyle(Theme.text)
             }
         } header: { Text("Gespräche") } footer: { Text.ganz("Ein vertrauliches Gespräch schaltest du vor der ersten Frage oben rechts ein. Benutzt du es so lange nicht, wird es gelöscht, spätestens beim nächsten Öffnen der App.") }
         .listRowBackground(Theme.card)
@@ -82,7 +82,7 @@ struct CoachEinstellungenView: View {
         if isClaude || !model.data.checkIns.isEmpty {
             Section {
                 NavigationLink { CheckInsView() } label: { Einstellwert(title: "Check-ins", value: activeCheckIns) }.formularZeile()
-                if isClaude { Toggle("Karten vom Assistenten", isOn: setting(\.assistantCards)).foregroundStyle(Theme.text) }
+                if isClaude { Toggle(ganz: "Karten vom Assistenten", isOn: setting(\.assistantCards)).foregroundStyle(Theme.text) }
             } header: { Text("Regelmäßig") } footer: {
                 if isClaude { Text.ganz("Mit Karten schreibt Claude Hinweise für Übersicht und Fitness. Dafür gehen dein heutiger Tag und Mittelwerte der letzten Wochen an Claude, höchstens einmal am Tag von selbst und einmal, wenn du eine der Seiten nach unten ziehst. Das zählt zu deinem Kontingent. Schaltest du sie aus oder wechselst zu einem anderen Sprachmodell oder zu den Beispieldaten, sind die Karten von heute weg, und neue kommen oft erst morgen. Ohne Karten stehen dort die Texte der App.") }
             }
@@ -124,21 +124,21 @@ struct CoachEinstellungenView: View {
     private var quotaSection: some View {
         Section {
             if server.access == .expired {
-                Text("Deine Anmeldung ist abgelaufen.").foregroundStyle(Theme.text)
-                Button(server.codeTitle) { showsSetup = true }.formularZeile()
+                Text.ganz("Deine Anmeldung ist abgelaufen.").foregroundStyle(Theme.text)
+                Button(ganz: server.codeTitle) { showsSetup = true }.formularZeile()
             } else if let quota = server.quota {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    Text("\(quota.percent)\u{A0}% dieser Woche genutzt").foregroundStyle(Theme.text)
+                    Text.ganz("\(quota.percent)\u{A0}% dieser Woche genutzt").foregroundStyle(Theme.text)
                     LevelBar(value: Double(quota.percent) / 100, color: quota.percent >= 90 ? Theme.attention : Theme.accent, height: 8)
-                    Text("Neu ab \(quota.resetText())").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz("Neu ab \(quota.resetText())").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .padding(.vertical, Theme.Space.xs).accessibilityElement(children: .combine)
                 if let account = server.account { Text.ganz(photos(account.photosLeft)).font(.subheadline).foregroundStyle(Theme.textSoft) }
             } else if let problem = server.problem {
-                Text(problem.text()).foregroundStyle(Theme.textSoft)
-                Button("Erneut laden") { Task { await server.loadAccount() } }.formularZeile()
+                Text.ganz(problem.text()).foregroundStyle(Theme.textSoft)
+                Button(ganz: "Erneut laden") { Task { await server.loadAccount() } }.formularZeile()
             } else {
-                HStack(spacing: Theme.Space.m) { ProgressView(); Text("Wird geladen").foregroundStyle(Theme.textSoft) }
+                HStack(spacing: Theme.Space.m) { ProgressView(); Text.ganz("Wird geladen").foregroundStyle(Theme.textSoft) }
             }
         } header: { Text("Kontingent") }
         .listRowBackground(Theme.card)
@@ -167,7 +167,7 @@ struct CoachEinstellungenView: View {
                         Text(server.access == .expired ? "Gelöscht wird nur auf diesem iPhone. \(ServerZugang.accountRemains)\(leftover)" : "Dein Zugang auf dem Server wird gelöscht\(Abgleich.shared.engine?.hasSomething == true ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : ""). Für einen neuen brauchst du wieder einen Einladungscode.")
                     }
             }
-        } header: { Text("Verbindung zu Claude") }
+        } header: { Text.ganz("Verbindung zu Claude") }
         .listRowBackground(Theme.card)
     }
 
@@ -181,7 +181,7 @@ struct CoachEinstellungenView: View {
             // Gleiche Breite für jedes Zeichen, sonst beginnen die Texte versetzt.
             Image(systemName: symbol).foregroundStyle(Theme.alert).frame(width: symbolWidth).accessibilityHidden(true)
         } content: {
-            Text(title).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
+            Text.ganz(title).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
         }
     }
 
@@ -225,8 +225,8 @@ private struct Einstellwert: View {
         }
         .accessibilityElement(children: .combine)
     }
-    private var name: some View { Text(title).foregroundStyle(Theme.text) }
-    private var detail: some View { Text(value).foregroundStyle(Theme.textSoft) }
+    private var name: some View { Text.ganz(title).foregroundStyle(Theme.text) }
+    private var detail: some View { Text.ganz(value).foregroundStyle(Theme.textSoft) }
 }
 
 private struct ProviderZeile: View {
@@ -236,7 +236,7 @@ private struct ProviderZeile: View {
         HStack(spacing: Theme.Space.m) {
             FarbSymbol(symbol: symbol, color: isSelected ? Theme.accent : Theme.textFaint)
             VStack(alignment: .leading, spacing: 2) {
-                Text(provider.coachName).foregroundStyle(Theme.text)
+                Text.ganz(provider.coachName).foregroundStyle(Theme.text)
                 Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft)
             }
             Spacer(minLength: Theme.Space.s)

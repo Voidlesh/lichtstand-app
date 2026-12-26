@@ -33,7 +33,7 @@ struct StressView: View {
                 .accessibilityLabel(stress.showsAverage ? "Stress, Tagesmittel" : "Stress, jetzt")
             VStack(spacing: Theme.Space.xs) {
                 Text.ganz(stress.headline).font(.headline).foregroundStyle(Theme.text)
-                Text(stamp(stress)).font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz(stamp(stress)).font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
@@ -66,9 +66,9 @@ struct StressView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: Theme.Space.s) {
                 Circle().fill(level.color).frame(width: 8, height: 8).accessibilityHidden(true)
-                Text(level.title).foregroundStyle(Theme.text)
+                Text.ganz(level.title).foregroundStyle(Theme.text)
                 Spacer()
-                Text(Format.duration(minutes)).foregroundStyle(Theme.textSoft)
+                Text.ganz(Format.duration(minutes)).foregroundStyle(Theme.textSoft)
             }
             .font(.subheadline.monospacedDigit())
             LevelBar(value: minutes / total, color: level.color)
@@ -117,7 +117,7 @@ private struct StressCurve: View {
         .chartYAxis {
             AxisMarks(position: .trailing, values: [20.0, 55.0, 85.0]) { value in
                 AxisValueLabel {
-                    if let number = value.as(Double.self) { Text(StressLevel(number).title).font(.caption2).foregroundStyle(Theme.textFaint) }
+                    if let number = value.as(Double.self) { Text.ganz(StressLevel(number).title).font(.caption2).foregroundStyle(Theme.textFaint) }
                 }
             }
         }

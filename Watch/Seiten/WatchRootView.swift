@@ -47,7 +47,7 @@ private struct WaitView: View {
     var body: some View {
         VStack(spacing: Theme.Space.s) {
             ProgressView().tint(Theme.accent).frame(height: 40)
-            Text(text).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
+            Text.ganz(text).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { NightGlow(color: Theme.accent) }

@@ -45,11 +45,11 @@ struct WeckerKlingelt: View {
             let now = wake.frozen ?? time.date
             VStack(spacing: Theme.Space.m) {
                 VStack(spacing: -4) {
-                    Text("Guten Morgen").font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
+                    Text.ganz("Guten Morgen").font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
                     Text(Format.time(now)).font(.figure(30)).foregroundStyle(Theme.sleep).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .padding(.bottom, -10).accessibilityElement(children: .combine)
-                Button { wake.confirm() } label: { Text("Ich bin wach").frame(maxWidth: .infinity) }
+                Button { wake.confirm() } label: { Text.ganz("Ich bin wach").frame(maxWidth: .infinity) }
                     .mainButton().accessibilityHint("Schaltet auch den Wecker am iPhone für heute aus.")
                 Button { wake.sleepOn() } label: {
                     Text(ticket.occurrence.timeIntervalSince(now) >= 120 ? "Weiterschlafen" : "Stopp")
@@ -64,7 +64,7 @@ struct WeckerKlingelt: View {
         VStack(spacing: Theme.Space.m) {
             if let text = note.text { WatchNote(symbol: showsSymbol ? symbol(note.tone) : nil, title: note.title, text: text, color: note.tone.color) } else {
                 ProgressView().tint(Theme.accent).frame(height: 40)
-                Text(note.title).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
+                Text.ganz(note.title).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
             }
         }
     }

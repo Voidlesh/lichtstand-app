@@ -44,7 +44,7 @@ struct KraftAktuell: View {
     var body: some View {
         HStack(alignment: .center, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(stand.exerciseText).font(.headline).foregroundStyle(Theme.text).lineLimit(2).minimumScaleFactor(0.7)
+                Text.ganz(stand.exerciseText).font(.headline).foregroundStyle(Theme.text).lineLimit(2).minimumScaleFactor(0.7)
                 if let text = stand.setText { Text(text).font(.subheadline.weight(.medium).monospacedDigit()).foregroundStyle(Theme.textSoft).lineLimit(1) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

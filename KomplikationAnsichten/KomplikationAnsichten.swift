@@ -26,14 +26,14 @@ struct KomplikationRechteck: View {
     private func curve(_ samples: [Sample]) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(alignment: .firstTextBaseline) {
-                Label(metric.title(snapshot), systemImage: metric.symbol).font(.caption2).foregroundStyle(metric.color).widgetAccentable().accessibilityLabel(metric.label(snapshot))
+                Label(metric.title(snapshot), systemImage: metric.symbol).lineLimit(1).font(.caption2).foregroundStyle(metric.color).widgetAccentable().accessibilityLabel(metric.label(snapshot))
                 Spacer(minLength: 2)
-                Text(metric.text(snapshot)).font(.figure(21)).foregroundStyle(Theme.text)
+                Text.ganz(metric.text(snapshot)).font(.figure(21)).foregroundStyle(Theme.text)
             }.lineLimit(1).minimumScaleFactor(0.7)
             if samples.count > 1 {
                 StillCurve(name: metric.name, samples: samples, color: metric.color)
             } else {
-                Text(snapshot == nil ? "Öffne Lichtstand am iPhone." : "Noch keine Kurve.").font(.caption2).foregroundStyle(Theme.textSoft)
+                Text.ganz(snapshot == nil ? "Öffne Lichtstand am iPhone." : "Noch keine Kurve.").font(.caption2).foregroundStyle(Theme.textSoft)
                 Spacer(minLength: 0)
             }
         }

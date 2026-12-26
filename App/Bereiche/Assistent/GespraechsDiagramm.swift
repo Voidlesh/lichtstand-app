@@ -25,7 +25,7 @@ struct GespraechsDiagramm: View {
         let series = TrendSeries(metric, days: days, until: last, model: model), place = meanPlace(series)
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(metric.name).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                Text.ganz(metric.name).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                 Text.ganz(caption(series, place)).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -118,7 +118,7 @@ struct GespraechsDiagramm: View {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
                 AxisGridLine().foregroundStyle(Theme.line)
                 // Abstand für den hervorgehobenen letzten Punkt, der sonst eine Zahl verdeckt.
-                AxisValueLabel(horizontalSpacing: 10) { if let number = value.as(Double.self) { Text(metric.axisText(number, span: bounds.upperBound - bounds.lowerBound)).foregroundStyle(Theme.textFaint) } }
+                AxisValueLabel(horizontalSpacing: 10) { if let number = value.as(Double.self) { Text.ganz(metric.axisText(number, span: bounds.upperBound - bounds.lowerBound)).foregroundStyle(Theme.textFaint) } }
             }
         }
         .chartPlotStyle { area in area.onGeometryChange(for: CGSize.self) { $0.size } action: { plot = $0 } }

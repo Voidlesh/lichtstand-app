@@ -39,7 +39,7 @@ struct WeckerView: View {
                     EmptyNote(symbol: "alarm", title: "Noch kein Wecker",
                               text: display.hasWatch ? "Die Uhr weckt dich kurz vor deiner Zeit, sobald du dich bewegst. Das iPhone ist zur eingestellten Zeit die Absicherung."
                                                      : "Stell deine Zeit. Der Wecker klingelt auch, wenn das iPhone stumm ist oder ein Fokus läuft.")
-                    Button("Wecker stellen") { isEditing = true }.buttonStyle(.main)
+                    Button(ganz: "Wecker stellen") { isEditing = true }.buttonStyle(.main)
                 }
             } else {
                 timeCard(display, now: now)
@@ -63,7 +63,7 @@ struct WeckerView: View {
                     .labelsHidden().tint(line.tone == .warn ? Theme.attention : Theme.accent).disabled(isBusy).frame(width: isBusy ? 0 : nil).opacity(isBusy ? 0 : 1)
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text(WakeText.days(display.alarm.weekdays)).font(.headline).foregroundStyle(isSafe ? Theme.text : Theme.textSoft)
+                Text.ganz(WakeText.days(display.alarm.weekdays)).font(.headline).foregroundStyle(isSafe ? Theme.text : Theme.textSoft)
                 if line.tone == .warn {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
@@ -140,7 +140,7 @@ private struct WeckerZeile: View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
             IconRing(symbol, color: line.tone.color).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.headline).foregroundStyle(Theme.text)
+                Text.ganz(title).font(.headline).foregroundStyle(Theme.text)
                 WeckerText(line.text).font(.subheadline).foregroundStyle(line.tone.color)
                 if let extra { WeckerText(extra).font(.footnote).foregroundStyle(Theme.textSoft) }
             }

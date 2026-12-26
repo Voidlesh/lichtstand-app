@@ -51,7 +51,7 @@ private struct WidgetTitle: View {
     var body: some View {
         HStack(spacing: 5) {
             Image(systemName: symbol).foregroundStyle(color).widgetAccentable().accessibilityHidden(true)
-            Text(title).foregroundStyle(Theme.text)
+            Text.ganz(title).foregroundStyle(Theme.text)
         }.font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
     }
 }
@@ -106,9 +106,9 @@ struct TagesringeView: View {
 
     private var date: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(entry.date.formatted(Date.FormatStyle(locale: Self.german).weekday(.wide))).font(.caption2.weight(.medium)).foregroundStyle(Theme.textSoft)
-            Text(entry.date.formatted(Date.FormatStyle(locale: Self.german).day())).font(.figure(24)).foregroundStyle(Theme.text)
-            Text(entry.today.map { $0.isDemo ? "Beispiel" : entry.date.formatted(Date.FormatStyle(locale: Self.german).month(.wide)) } ?? "App öffnen")
+            Text.ganz(entry.date.formatted(Date.FormatStyle(locale: Self.german).weekday(.wide))).font(.caption2.weight(.medium)).foregroundStyle(Theme.textSoft)
+            Text.ganz(entry.date.formatted(Date.FormatStyle(locale: Self.german).day())).font(.figure(24)).foregroundStyle(Theme.text)
+            Text.ganz(entry.today.map { $0.isDemo ? "Beispiel" : entry.date.formatted(Date.FormatStyle(locale: Self.german).month(.wide)) } ?? "App öffnen")
                 .font(.caption2.weight(.medium)).foregroundStyle(Theme.textSoft)
         }.lineLimit(1).minimumScaleFactor(0.6).accessibilityElement(children: .combine)
     }
@@ -162,7 +162,7 @@ struct EnergieView: View {
             }
             HStack(alignment: .bottom, spacing: Theme.Space.l) {
                 VStack(alignment: .leading, spacing: -2) {
-                    Text(Metric.energy.text(entry.today)).font(.figure(42)).foregroundStyle(Theme.text)
+                    Text.ganz(Metric.energy.text(entry.today)).font(.figure(42)).foregroundStyle(Theme.text)
                     Text("von 100").font(.caption2).foregroundStyle(Theme.textSoft)
                 }
                 .lineLimit(1).minimumScaleFactor(0.6)
@@ -178,11 +178,11 @@ struct EnergieView: View {
         if samples.count > 1, let first = samples.first, let last = samples.last {
             VStack(spacing: 1) {
                 StillCurve(name: Metric.energy.name, samples: samples, color: Theme.energy)
-                HStack { Text(Format.time(first.date)); Spacer(); Text(Format.time(last.date)) }
+                HStack { Text.ganz(Format.time(first.date)); Spacer(); Text.ganz(Format.time(last.date)) }
                     .font(.caption2.monospacedDigit()).foregroundStyle(Theme.textFaint).lineLimit(1).accessibilityHidden(true)
             }
         } else {
-            Text(entry.today == nil ? "Für heute gibt es noch keinen Stand." : "Die Kurve entsteht im Lauf des Tages.")
+            Text.ganz(entry.today == nil ? "Für heute gibt es noch keinen Stand." : "Die Kurve entsteht im Lauf des Tages.")
                 .font(.footnote).foregroundStyle(Theme.textSoft).lineLimit(3).minimumScaleFactor(0.8)
         }
     }
@@ -202,7 +202,7 @@ struct NachtView: View {
                 }
             } else {
                 Text("–").font(.figure(40)).foregroundStyle(Theme.text).accessibilityLabel("keine Empfehlung")
-                Text("Der Plan entsteht aus deiner letzten Nacht.").font(.caption2).foregroundStyle(Theme.textSoft)
+                Text.ganz("Der Plan entsteht aus deiner letzten Nacht.").font(.caption2).foregroundStyle(Theme.textSoft)
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
@@ -230,7 +230,7 @@ struct WasserView: View {
             ZStack {
                 WidgetRing(fraction: fraction, ramp: .water, lineWidth: width * 0.11)
                 VStack(spacing: -1) {
-                    Text(today.map { liters($0.waterMl) } ?? "–").font(.figure(width * 0.27)).foregroundStyle(Theme.text)
+                    Text.ganz(today.map { liters($0.waterMl) } ?? "–").font(.figure(width * 0.27)).foregroundStyle(Theme.text)
                     Text("Liter").font(.system(size: width * 0.12, weight: .medium)).foregroundStyle(Theme.textSoft)
                 }.lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, width * 0.15)
             }
@@ -253,7 +253,7 @@ struct SperrbildschirmView: View {
 
     var body: some View {
         switch family {
-        case .accessoryInline: Label("\(entry.metric.title(entry.stand.today)) \(entry.metric.inline(entry.stand.today))", systemImage: entry.metric.symbol)
+        case .accessoryInline: Label("\(entry.metric.title(entry.stand.today)) \(entry.metric.inline(entry.stand.today))", systemImage: entry.metric.symbol).lineLimit(1)
             .accessibilityLabel("\(entry.metric.label(entry.stand.today)), \(entry.metric.spoken(entry.stand.today))")
         case .accessoryRectangular: SperrRechteckView(stand: entry.stand)
         default: SperrRundView(entry: entry)

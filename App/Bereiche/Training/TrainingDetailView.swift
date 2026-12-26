@@ -53,13 +53,13 @@ struct TrainingDetailView: View {
 
     private func blockCard(_ block: ExerciseBlock) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            HStack { Text(model.exerciseName(block.exerciseID)).font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.leading); Spacer(); TrainingPfeil() }
+            HStack { Text.ganz(model.exerciseName(block.exerciseID)).font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.leading); Spacer(); TrainingPfeil() }
             VStack(spacing: Theme.Space.s) {
                 ForEach(block.sets) { set in
                     HStack {
-                        Text(set.kind.trainingName).foregroundStyle(Theme.textSoft)
+                        Text.ganz(set.kind.trainingName).foregroundStyle(Theme.textSoft)
                         Spacer()
-                        Text(TrainingText.result(set)).fontWeight(.semibold).monospacedDigit().foregroundStyle(Theme.text)
+                        Text.ganz(TrainingText.result(set)).fontWeight(.semibold).monospacedDigit().foregroundStyle(Theme.text)
                     }
                     .font(.subheadline).accessibilityElement(children: .combine)
                 }
@@ -105,14 +105,14 @@ private struct TrainingKopf: View {
         return VStack(spacing: Theme.Space.m) {
             ActivityDot(.planned(symbol: workout.kind.trainingSymbol, color: color), size: 72).background(color.opacity(0.14), in: .circle)
             VStack(spacing: 4) {
-                Text(hasTitle ? workout.kind.name : workout.isManual ? "Von dir eingetragen" : "Aufgezeichnet").font(.subheadline.weight(.semibold)).foregroundStyle(color)
+                Text.ganz(hasTitle ? workout.kind.name : workout.isManual ? "Von dir eingetragen" : "Aufgezeichnet").font(.subheadline.weight(.semibold)).foregroundStyle(color)
                 PageTitle(workout.title ?? workout.kind.name, alignment: .center)
-                Text(facts).font(.subheadline.weight(.medium).monospacedDigit()).foregroundStyle(Theme.textSoft)
+                Text.ganz(facts).font(.subheadline.weight(.medium).monospacedDigit()).foregroundStyle(Theme.textSoft)
             }
             Label(ganz: "\(TrainingText.longDate(workout.start)), \(Format.time(workout.start)) bis \(Format.time(workout.end))", systemImage: "calendar").labelStyle(ZeichenUeberText())
                 .font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text).multilineTextAlignment(.center)
                 .padding(.horizontal, 14).padding(.vertical, Theme.Space.s).background(Theme.card, in: .capsule)
-            if hasTitle, workout.isManual { Text("Von dir eingetragen").font(.footnote).foregroundStyle(Theme.textFaint) }
+            if hasTitle, workout.isManual { Text.ganz("Von dir eingetragen").font(.footnote).foregroundStyle(Theme.textFaint) }
         }
         .frame(maxWidth: .infinity)
     }
@@ -236,16 +236,16 @@ private struct TrainingPuls: View {
     private var zones: some View {
         let minutes = HeartZones.minutes(in: workout, maximum: maximum), longest = max(minutes.max() ?? 0, 1)
         return VStack(alignment: .leading, spacing: 14) {
-            Text("Zeit in den Zonen").font(.headline).foregroundStyle(Theme.text)
+            Text.ganz("Zeit in den Zonen").font(.headline).foregroundStyle(Theme.text)
             ForEach((0..<5).reversed(), id: \.self) { zone in
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(TrainingText.zone(zone + 1)).foregroundStyle(Theme.text)
-                            Text("\(range(zone + 1)) S/min").font(.footnote).foregroundStyle(Theme.textFaint)
+                            Text.ganz(TrainingText.zone(zone + 1)).foregroundStyle(Theme.text)
+                            Text.ganz("\(range(zone + 1)) S/min").font(.footnote).foregroundStyle(Theme.textFaint)
                         }
                         Spacer()
-                        Text(Format.duration(minutes[zone])).fontWeight(.semibold).monospacedDigit().foregroundStyle(Theme.text)
+                        Text.ganz(Format.duration(minutes[zone])).fontWeight(.semibold).monospacedDigit().foregroundStyle(Theme.text)
                     }
                     .font(.subheadline)
                     LevelBar(value: minutes[zone] / longest, color: Theme.zone(zone), height: 8)

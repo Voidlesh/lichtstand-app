@@ -80,7 +80,7 @@ struct AltersBogen: View {
             let spot = dial.point(place, 23)
             turned.translateBy(x: spot.x, y: spot.y)
             turned.rotate(by: .radians(-place))
-            turned.draw(Text(Format.number(Double(year), digits: 1)).font(.system(size: 13.5)).foregroundStyle(Theme.textFaint), at: .zero)
+            turned.draw(Text.ganz(Format.number(Double(year), digits: 1)).font(.system(size: 13.5)).foregroundStyle(Theme.textFaint), at: .zero)
         }
     }
 
@@ -91,7 +91,7 @@ struct AltersBogen: View {
         dot(context, dial.point(place), radius: 6, color: color)
         let calendar = dial.point(0)
         dot(context, calendar, radius: 3.8, color: Theme.text)
-        context.draw(Text(Format.number(chronological, digits: 1)).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text), at: CGPoint(x: calendar.x, y: calendar.y + 29))
+        context.draw(Text.ganz(Format.number(chronological, digits: 1)).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text), at: CGPoint(x: calendar.x, y: calendar.y + 29))
     }
 
     private func dot(_ context: GraphicsContext, _ center: CGPoint, radius: CGFloat, color: Color) {

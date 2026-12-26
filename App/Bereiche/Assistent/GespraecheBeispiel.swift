@@ -150,7 +150,7 @@ struct Gespraechsprobe: View {
     @State private var result = Ergebnis.shared
 
     var body: some View {
-        Text("Probe: \(result.text)").padding().onChange(of: model.phase == .ready, initial: true) { _, isReady in
+        Text.ganz("Probe: \(result.text)").padding().onChange(of: model.phase == .ready, initial: true) { _, isReady in
             guard isReady, !result.hasStarted else { return }
             result.hasStarted = true
             let model = model

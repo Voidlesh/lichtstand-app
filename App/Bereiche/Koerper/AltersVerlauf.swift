@@ -35,11 +35,11 @@ struct AltersVerlaufView: View {
         let delta = sample.value - calendarAge(sample.date)
         return HStack(alignment: .bottom, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(Format.number(sample.value, digits: 1)).scaledFigure(32, relativeTo: .largeTitle).foregroundStyle(Theme.text)
-                Text(KoerperText.date(DayKey(sample.date))).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+                Text.ganz(Format.number(sample.value, digits: 1)).scaledFigure(32, relativeTo: .largeTitle).foregroundStyle(Theme.text)
+                Text.ganz(KoerperText.date(DayKey(sample.date))).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
             Spacer(minLength: 0)
-            Text(AltersText.sentence(delta)).font(.subheadline.weight(.semibold)).foregroundStyle(AltersText.color(delta)).multilineTextAlignment(.trailing)
+            Text.ganz(AltersText.sentence(delta)).font(.subheadline.weight(.semibold)).foregroundStyle(AltersText.color(delta)).multilineTextAlignment(.trailing)
         }
         .accessibilityElement(children: .combine)
     }
@@ -75,7 +75,7 @@ struct AltersVerlaufView: View {
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
                 AxisGridLine().foregroundStyle(Theme.line)
-                AxisValueLabel { if let number = value.as(Double.self) { Text(Format.number(number)).foregroundStyle(Theme.textFaint) } }
+                AxisValueLabel { if let number = value.as(Double.self) { Text.ganz(Format.number(number)).foregroundStyle(Theme.textFaint) } }
             }
         }
         .chartLegend(.hidden)
@@ -92,8 +92,8 @@ struct AltersVerlaufView: View {
         .font(.caption).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
     }
     @ViewBuilder private var legendItems: some View {
-        HStack(spacing: 6) { Capsule().fill(Theme.accent).frame(width: 16, height: 3); Text("Biologisches Alter") }
-        HStack(spacing: 6) { HStack(spacing: 3) { ForEach(0..<3, id: \.self) { _ in Capsule().fill(Theme.textSoft).frame(width: 4, height: 1.5) } }; Text("Kalenderalter") }
+        HStack(spacing: 6) { Capsule().fill(Theme.accent).frame(width: 16, height: 3); Text.ganz("Biologisches Alter") }
+        HStack(spacing: 6) { HStack(spacing: 3) { ForEach(0..<3, id: \.self) { _ in Capsule().fill(Theme.textSoft).frame(width: 4, height: 1.5) } }; Text.ganz("Kalenderalter") }
     }
 }
 
@@ -120,12 +120,12 @@ private struct AltersBildKarte: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("Biologisches Alter").font(.system(size: 22, weight: .semibold)).foregroundStyle(Theme.text)
-            Text("Zum \(KoerperText.date(report.asOf))").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.textSoft)
-            Text(Format.number(report.biological, digits: 1)).font(.figure(76)).foregroundStyle(Theme.text).padding(.top, 26)
-            Text(AltersText.sentence(report.delta)).font(.system(size: 18, weight: .semibold)).foregroundStyle(AltersText.color(report.delta))
+            Text.ganz("Biologisches Alter").font(.system(size: 22, weight: .semibold)).foregroundStyle(Theme.text)
+            Text.ganz("Zum \(KoerperText.date(report.asOf))").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.textSoft)
+            Text.ganz(Format.number(report.biological, digits: 1)).font(.figure(76)).foregroundStyle(Theme.text).padding(.top, 26)
+            Text.ganz(AltersText.sentence(report.delta)).font(.system(size: 18, weight: .semibold)).foregroundStyle(AltersText.color(report.delta))
             Spacer(minLength: 0)
-            Text(isDemo ? "Lichtstand, Beispieldaten" : "Lichtstand").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.textSoft)
+            Text.ganz(isDemo ? "Lichtstand, Beispieldaten" : "Lichtstand").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.textSoft)
         }
         .padding(.vertical, 34).frame(width: 390, height: 460)
         .background(alignment: .bottom) { AltersBogen(chronological: report.chronological, biological: report.biological).padding(.bottom, 66) }

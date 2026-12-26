@@ -191,7 +191,7 @@ struct TwoWeekSection: View {
                     readout(series)
                     DayLine(name: title, series: series, ramp: ramp, surface: surface.fill, text: text, selection: $selection)
                     if series.points.last?.band != nil {
-                        Text("Das Band zeigt deinen üblichen Bereich.").font(.footnote).foregroundStyle(Theme.textFaint)
+                        Text.ganz("Das Band zeigt deinen üblichen Bereich.").font(.footnote).foregroundStyle(Theme.textFaint)
                     }
                 }
             }

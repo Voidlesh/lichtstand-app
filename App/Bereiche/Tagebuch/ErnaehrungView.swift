@@ -59,7 +59,7 @@ struct ErnaehrungView: View {
     @ViewBuilder private var content: some View {
         switch model.phase {
         case .loading:
-            ProgressView("Ernährung wird geladen").frame(maxWidth: .infinity).padding(Theme.Space.xxl)
+            ProgressView(ganz: "Ernährung wird geladen").frame(maxWidth: .infinity).padding(Theme.Space.xxl)
         case .failed(let message):
             EmptyNote(symbol: "exclamationmark.triangle", title: "Laden fehlgeschlagen", text: message, actionTitle: "Erneut versuchen") {
                 Task { await model.refresh() }
@@ -88,7 +88,7 @@ struct ErnaehrungView: View {
     @ViewBuilder private var summary: some View {
         if let report {
             ErnaehrungUebersicht(report: report)
-            Button { sheet = .add(TagebuchDatum.currentSlot(), day) } label: { Label("Essen eintragen", systemImage: "plus") }
+            Button { sheet = .add(TagebuchDatum.currentSlot(), day) } label: { Label(ganz: "Essen eintragen", systemImage: "plus").labelStyle(ZeichenUeberText()) }
                 .buttonStyle(.main(Theme.food)).padding(.vertical, 6)
             ErnaehrungNaehrwerte(report: report) { sheet = .values(report) }
             if let burned = report.burnedKcal {
@@ -116,7 +116,7 @@ struct ErnaehrungView: View {
         if let report, let score = report.qualityScore {
             SectionHeader("Qualität") {
                 HStack(spacing: Theme.Space.m) {
-                    Text("\(Format.number(score)) von 100")
+                    Text.ganz("\(Format.number(score)) von 100")
                     Button { sheet = .quality(report) } label: { LinkText("Mehr") }.accessibilityLabel("Mehr zur Qualität")
                 }
             }
@@ -164,9 +164,9 @@ private struct ErnaehrungMahlzeit: View {
 
     private var header: some View {
         HStack(spacing: Theme.Space.m) {
-            Text(TagebuchEmoji.meal(slot)).font(.system(size: 20)).frame(width: 40, height: 40).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
+            Text.ganz(TagebuchEmoji.meal(slot)).font(.system(size: 20)).frame(width: 40, height: 40).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(slot.name).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                Text.ganz(slot.name).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                 Text.ganz(note).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
             }
             Spacer(minLength: 0)
@@ -186,8 +186,8 @@ private struct ErnaehrungMahlzeit: View {
                 edit(meal)
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(meal.food.name).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
-                    Text("\(TagebuchZahl.text(meal.grams)) g · \(Format.number(meal.nutrients.kcal)) kcal\(meal.isEstimated ? ", geschätzt" : "")")
+                    Text.ganz(meal.food.name).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
+                    Text.ganz("\(TagebuchZahl.text(meal.grams)) g · \(Format.number(meal.nutrients.kcal)) kcal\(meal.isEstimated ? ", geschätzt" : "")")
                         .font(.footnote.monospacedDigit())
                         .foregroundStyle(Theme.textSoft)
                 }

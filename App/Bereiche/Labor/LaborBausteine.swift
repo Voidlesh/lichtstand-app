@@ -68,7 +68,7 @@ struct LaborLage: View {
         case .within: StandingLabel("Im Bereich", .good)
         case .above: outside("arrow.up", "Über dem Bereich")
         case .below: outside("arrow.down", "Unter dem Bereich")
-        case nil: Text(hasRange ? "Nicht eindeutig" : "Ohne Bereich").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
+        case nil: Text.ganz(hasRange ? "Nicht eindeutig" : "Ohne Bereich").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
         }
     }
 
@@ -105,7 +105,7 @@ struct LaborZeile: View {
     }
 
     private var figure: Text {
-        Text("\(LabText.value(result))\(typeSize.isAccessibilitySize ? "\u{a0}" : " ")\(result.unit) \(Text(LaborFormat.shortDay(result.day)).font(.footnote).foregroundStyle(Theme.textSoft))")
+        Text("\(LabText.value(result))\(typeSize.isAccessibilitySize ? "\u{a0}" : " ")\(result.unit) \(Text(LaborFormat.shortDay(result.day)).font(.footnote).foregroundStyle(Theme.textSoft))").typesettingLanguage(Umbruchwache.language)
     }
 }
 
@@ -124,7 +124,7 @@ struct LaborAbschnitt: View {
         if entries.isEmpty {
             NavigationLink { LaborwerteView() } label: {
                 HStack(spacing: Theme.Space.m) {
-                    Text("Blutwerte aus deinem Befund").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                    Text.ganz("Blutwerte aus deinem Befund").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                         .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                     ArrowBox()
                 }

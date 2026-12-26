@@ -42,7 +42,7 @@ struct BlutalterKarte: View {
             if let newest = reports.first { BlutalterKapsel(report: newest) }
         case .missing(let day, let names, let inexact):
             card(missing(day, names, inexact)) {
-                Button("Fehlende eintragen") {
+                Button(ganz: "Fehlende eintragen") {
                     let wanted = PhenoAge.markerIDs.filter { id in LabCatalog.find(id).map { (names + inexact).contains($0.name) } ?? false }
                     entry = Missing(day: day, markers: wanted)
                 }
@@ -53,7 +53,7 @@ struct BlutalterKarte: View {
             card(check(day, names)) { EmptyView() }
         case .noBirthDate:
             card("Dafür braucht Lichtstand dein Geburtsdatum.") {
-                NavigationLink("Profil öffnen") { ProfilView() }.buttonStyle(.glass).controlSize(.large)
+                NavigationLink { ProfilView() } label: { Text.ganz("Profil öffnen") }.buttonStyle(.glass).controlSize(.large)
             }
         case .outOfAge:
             card("Die Formel ist für 20 bis 84 Jahre geprüft.") { EmptyView() }
@@ -66,7 +66,7 @@ struct BlutalterKarte: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.s) {
                 Image(systemName: "testtube.2").foregroundStyle(Theme.accent).accessibilityHidden(true)
-                Text("Alter aus Blutwerten").foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                Text.ganz("Alter aus Blutwerten").foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             }
             .font(.headline)
             Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
@@ -154,8 +154,8 @@ struct BlutalterView: View {
         nine(on: report.day)
         SectionHeader("Was dahintersteckt")
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            Text(Blutalter.formula).font(.subheadline)
-            Text(Blutalter.source).font(.footnote)
+            Text.ganz(Blutalter.formula).font(.subheadline)
+            Text.ganz(Blutalter.source).font(.footnote)
         }
         .foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).glassCard()
     }

@@ -89,7 +89,7 @@ private struct ChoiceSheet: View {
         }
         row(.freeStrength, detail: "Nur Puls und Zeit")
         if routines.isEmpty {
-            Text("Routinen legst du am iPhone unter Fitness an. Sie erscheinen danach hier.")
+            Text.ganz("Routinen legst du am iPhone unter Fitness an. Sie erscheinen danach hier.")
                 .font(.footnote).foregroundStyle(Theme.textSoft).listRowBackground(Color.clear)
         }
     }
@@ -101,8 +101,8 @@ private struct ChoiceSheet: View {
             HStack(spacing: Theme.Space.s) {
                 SportIcon(choice.symbol, color: choice.kind.color)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(choice.title).foregroundStyle(Theme.text)
-                    if let detail { Text(detail).font(.caption2).foregroundStyle(Theme.textSoft) }
+                    Text.ganz(choice.title).foregroundStyle(Theme.text)
+                    if let detail { Text.ganz(detail).font(.caption2).foregroundStyle(Theme.textSoft) }
                 }
             }.frame(minHeight: 44)
         }

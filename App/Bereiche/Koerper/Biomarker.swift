@@ -78,7 +78,7 @@ struct BiomarkerKopf: View {
     var body: some View {
         VStack(spacing: 2) {
             IconRing(symbol, color: color, parts: ring).frame(width: 116, height: 116).padding(.bottom, Theme.Space.m)
-            Text(title).scaledFigure(26, relativeTo: .title).foregroundStyle(color)
+            Text.ganz(title).scaledFigure(26, relativeTo: .title).foregroundStyle(color)
             Text.ganz(note).font(.subheadline).foregroundStyle(Theme.textSoft)
         }
         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity).accessibilityElement(children: .combine)
@@ -92,9 +92,9 @@ struct MarkerKarte: View {
     var body: some View {
         HStack(spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(marker.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
-                Text(marker.isMeasured ? marker.valueText : "Keine Messwerte").scaledFigure(19, relativeTo: .headline).foregroundStyle(marker.isMeasured ? Theme.text : Theme.textFaint)
-                if marker.isMeasured { Text(marker.koerperEffect).font(.footnote.weight(.semibold)).foregroundStyle(marker.koerperColor) }
+                Text.ganz(marker.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
+                Text.ganz(marker.isMeasured ? marker.valueText : "Keine Messwerte").scaledFigure(19, relativeTo: .headline).foregroundStyle(marker.isMeasured ? Theme.text : Theme.textFaint)
+                if marker.isMeasured { Text.ganz(marker.koerperEffect).font(.footnote.weight(.semibold)).foregroundStyle(marker.koerperColor) }
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "arrow.right").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
@@ -118,7 +118,7 @@ struct VertrauenBlatt: View {
                 VStack(spacing: Theme.Space.s) {
                     ForEach(missing) { marker in
                         NavigationLink { MarkerDetailView(marker: marker) } label: {
-                            HStack { Text(marker.name).foregroundStyle(Theme.text).multilineTextAlignment(.leading); Spacer(minLength: Theme.Space.s); ArrowBox() }.rowCard()
+                            HStack { Text.ganz(marker.name).foregroundStyle(Theme.text).multilineTextAlignment(.leading); Spacer(minLength: Theme.Space.s); ArrowBox() }.rowCard()
                         }
                         .buttonStyle(.card)
                     }
@@ -128,7 +128,7 @@ struct VertrauenBlatt: View {
                 SectionHeader("Gemessen")
                 VStack(alignment: .leading, spacing: Theme.Space.m) {
                     ForEach(measured) { marker in
-                        Label { Text(marker.name).foregroundStyle(Theme.text) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.font(.subheadline)
+                        Label { Text.ganz(marker.name).foregroundStyle(Theme.text) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.labelStyle(ZeichenUeberText()).font(.subheadline)
                     }
                 }
                 .glassCard()

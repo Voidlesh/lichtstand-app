@@ -50,10 +50,10 @@ struct SchlafView: View {
         Button { showsNeed = true } label: {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Theme.Space.s) {
-                    Text(needTitle); Spacer(minLength: Theme.Space.s); Text(Format.duration(sleep.needMinutes)); arrow
+                    Text.ganz(needTitle); Spacer(minLength: Theme.Space.s); Text.ganz(Format.duration(sleep.needMinutes)); arrow
                 }
                 .fixedSize(horizontal: false, vertical: true).lineLimit(1)
-                VStack(alignment: .leading, spacing: 2) { Text(needTitle); HStack { Text(Format.duration(sleep.needMinutes)); arrow } }
+                VStack(alignment: .leading, spacing: 2) { Text.ganz(needTitle); HStack { Text.ganz(Format.duration(sleep.needMinutes)); arrow } }
             }
             .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(minHeight: 22).glassCard(padding: 14, radius: 22)
         }
@@ -149,7 +149,7 @@ private struct Hypnogram: View {
     var body: some View {
         let pick = picked
         VStack(alignment: .leading, spacing: Abstand.header) {
-            SectionHeader("Schlafphasen") { Text(readout(pick)).monospacedDigit().contentTransition(.numericText()) }
+            SectionHeader("Schlafphasen") { Text.ganz(readout(pick)).monospacedDigit().contentTransition(.numericText()) }
             VStack(spacing: Theme.Space.s) {
                 chart(pick)
                 HStack {
@@ -170,7 +170,7 @@ private struct Hypnogram: View {
     }
 
     private func edge(_ symbol: String, _ date: Date, _ spoken: String) -> some View {
-        HStack(spacing: 4) { Image(systemName: symbol).imageScale(.small); Text(Format.time(date)).monospacedDigit() }
+        HStack(spacing: 4) { Image(systemName: symbol).imageScale(.small); Text.ganz(Format.time(date)).monospacedDigit() }
             .font(.caption).foregroundStyle(Theme.textSoft)
             .accessibilityElement(children: .ignore).accessibilityLabel("\(spoken) \(Format.clock(date))")
     }
@@ -221,9 +221,9 @@ private struct StageTiles: View {
         let share = Double(report.stageShares[stage] ?? 0) / 100
         return HStack(alignment: .bottom, spacing: Theme.Space.xs) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(name(stage)).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
-                Text(HeuteText.compactDuration(minutes)).scaledFigure(19).foregroundStyle(Theme.text)
-                Text(Format.percent(share)).font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.color(stage))
+                Text.ganz(name(stage)).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
+                Text.ganz(HeuteText.compactDuration(minutes)).scaledFigure(19).foregroundStyle(Theme.text)
+                Text.ganz(Format.percent(share)).font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.color(stage))
             }
             .lineLimit(1).minimumScaleFactor(0.7)
             Spacer(minLength: 0)
@@ -252,7 +252,7 @@ private struct SleepBalanceSection: View {
                 } else {
                     readout(nights, needs)
                     chart(nights, needs)
-                    Text("Die gestrichelte Linie ist dein Bedarf.").font(.footnote).foregroundStyle(Theme.textFaint)
+                    Text.ganz("Die gestrichelte Linie ist dein Bedarf.").font(.footnote).foregroundStyle(Theme.textFaint)
                 }
             }
             .glassCard()

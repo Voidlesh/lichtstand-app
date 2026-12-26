@@ -27,7 +27,7 @@ struct PlanVorschlag: View {
             } content: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text.ganz(title(review, preview)).font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                    Text("Vorschlag: \(record.authorName), \(TagebuchDatum.inSentence(DayKey(record.date), today: model.day)), \(Format.clock(record.date))").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz("Vorschlag: \(record.authorName), \(TagebuchDatum.inSentence(DayKey(record.date), today: model.day)), \(Format.clock(record.date))").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -54,7 +54,7 @@ struct PlanVorschlag: View {
             } else {
                 Button { accept(left) } label: {
                     // Vor dem Übernehmen fragt Lichtstand den Server, das kann dauern.
-                    if isBusy, record.outside != nil { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird geprüft") } else { Text(memory.map { memoryTitle($0, left) } ?? acceptTitle(review, left)) }
+                    if isBusy, record.outside != nil { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird geprüft") } else { Text.ganz(memory.map { memoryTitle($0, left) } ?? acceptTitle(review, left)) }
                 }
                 .buttonStyle(.main).disabled(isBusy || preview.isFailure)
                 if startsNewPlan { second("Als Entwurf sichern") { accept(left, asDraft: true) }.disabled(isBusy || preview.isFailure) }
@@ -87,7 +87,7 @@ struct PlanVorschlag: View {
     }
 
     private func second(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }
+        Button(action: action) { Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }
             .buttonStyle(TextButtonStyle()).padding(.vertical, -Theme.Space.xs)
     }
 
@@ -237,7 +237,7 @@ private struct Planinhalt: View {
             if plan.weeks.count > 1 { weeks }
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 Text.ganz(TrainingText.week(shown, of: plan)).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
-                if week.isEmpty { Text("Ruhewoche ohne Einheiten").font(.subheadline).foregroundStyle(Theme.textSoft) }
+                if week.isEmpty { Text.ganz("Ruhewoche ohne Einheiten").font(.subheadline).foregroundStyle(Theme.textSoft) }
                 ForEach(week.sorted { $0.weekday < $1.weekday }) { unit in
                     TrainingZeile(symbol: unit.kind.trainingSymbol, title: unit.title.tidyUnits, detail: detail(unit).tidyUnits, color: unit.kind.trainingColor).accessibilityElement(children: .combine)
                 }
@@ -251,7 +251,7 @@ private struct Planinhalt: View {
                 ForEach(plan.weeks.indices, id: \.self) { index in
                     let isOn = index == shown
                     Button { shown = index } label: {
-                        Text("\(index + 1)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
+                        Text.ganz("\(index + 1)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
                             .tapSquare().background(isOn ? Theme.selected : Theme.cardStrong, in: .circle)
                     }
                     .buttonStyle(.plain).accessibilityLabel("Woche \(index + 1)").accessibilityAddTraits(isOn ? .isSelected : [])
@@ -276,7 +276,7 @@ private struct Routineninhalt: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             ForEach(routine.blocks) { block in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(model.exercise(block.exerciseID)?.name ?? TrainingText.unknownExercise).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
+                    Text.ganz(model.exercise(block.exerciseID)?.name ?? TrainingText.unknownExercise).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
                     let parts = details(block)
                     // Passt nicht alles in eine Zeile, bekommt jede Angabe ihre eigene. Sonst stünde ein Punkt allein am Zeilenende.
                     ViewThatFits(in: .horizontal) {

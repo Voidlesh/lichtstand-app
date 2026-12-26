@@ -148,7 +148,7 @@ struct MetricRing: View {
                 WidgetRing(fraction: (metric.value(snapshot) ?? 0) / 100, ramp: metric.ramp, lineWidth: width * 0.11, target: metric.target(snapshot)?.range)
                 VStack(spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 1) {
-                        Text(metric.text(snapshot)).font(.figure(size))
+                        Text.ganz(metric.text(snapshot)).font(.figure(size))
                         if showsUnit, metric.isPercent, metric.value(snapshot) != nil { Text("%").font(.system(size: size * 0.6, weight: .semibold)) }
                     }.lineLimit(1).minimumScaleFactor(0.5)
                     // Rund ist nur Platz für eines von beiden, und Beispieldaten müssen erkennbar sein.

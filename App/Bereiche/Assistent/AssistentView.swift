@@ -254,7 +254,7 @@ struct AssistentView: View {
                 AssistentKopf(size: 92)
                 EmptyNote(symbol: "iphone.slash", title: "Sprachmodell nicht verfügbar", text: reason)
                 // Kein Glas: Unter `unterLeisteAusblenden()` sähe es seinen Hintergrund nicht.
-                Button("Anderes Sprachmodell wählen") { showsSettings = true }.buttonStyle(GleicherKnopf())
+                Button(ganz: "Anderes Sprachmodell wählen") { showsSettings = true }.buttonStyle(GleicherKnopf())
             }
             .padding(Theme.Space.l)
         }
@@ -463,8 +463,8 @@ struct AssistentView: View {
     /// mit „Senden“ und neu geprüft.
     private var heldWays: some View {
         VStack(spacing: Theme.Space.m) {
-            Button("Trotzdem schätzen") { talks.askAnyway(model) }.buttonStyle(.main)
-            Button { if let held = talk.held { talk.entry.put(held); isTyping = true } } label: { Text("Beschreibung ändern").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }
+            Button(ganz: "Trotzdem schätzen") { talks.askAnyway(model) }.buttonStyle(.main)
+            Button { if let held = talk.held { talk.entry.put(held); isTyping = true } } label: { Text.ganz("Beschreibung ändern").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }
                 .buttonStyle(TextButtonStyle()).padding(.vertical, -Theme.Space.xs)
         }
     }
@@ -628,7 +628,7 @@ private struct AssistentKopf: View {
                 LightOrb(isMoving: true).frame(width: size, height: size).shadow(color: Theme.load.opacity(0.28), radius: size * 0.22, y: size * 0.1).padding(.bottom, Theme.Space.l)
             }
             if showsDate { Text.ganz(KoerperText.weekdayDate(model.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft) }
-            Text(greeting).font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            Text.ganz(greeting).font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             if let note { Text.ganz(note).font(.footnote).foregroundStyle(Theme.textFaint).padding(.top, Theme.Space.xs) }
         }
         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
@@ -659,7 +659,7 @@ private struct AssistentFragen: View {
             Image(systemName: question.symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(question.color)
                 .frame(width: 42, height: 42).background(question.color.opacity(0.16), in: .circle).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(question.title(model)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(question.title(model)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 Text.ganz(question.hint).font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
@@ -707,7 +707,7 @@ private struct VertraulichKopf: View {
                 Image(systemName: "eye.slash.fill").font(.system(size: size * 0.4, weight: .semibold)).foregroundStyle(Theme.text)
                     .frame(width: size, height: size).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
             }
-            Text("Vertrauliches Gespräch").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            Text.ganz("Vertrauliches Gespräch").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             if extent != .short, extent != .title {
                 Text.ganz("Benutzt du es \(lifetime.wrappedValue.title) nicht, wird es gelöscht, spätestens beim nächsten Öffnen der App. Bis dahin steht es unter „Gespräche“, aber in keinem Export und in keiner Gerätesicherung. Ein offener Korb verschwindet mit. Gemerkt wird daraus nichts. Was der Assistent einträgt, bleibt unter „Änderungen“.").font(.footnote).foregroundStyle(Theme.textSoft)
             }
@@ -717,7 +717,7 @@ private struct VertraulichKopf: View {
                     MenueFeld(title: "Verschwindet nach", selection: lifetime, options: Conversation.Lifetime.allCases.map { ($0, $0.title) }).frame(minHeight: 44)
                     if model.coach == .claude, model.data.settings.usesMemory {
                         Divider().overlay(Theme.line)
-                        Toggle("Gemerktes verwenden", isOn: $talk.usesMemory).toggleStyle(SchalterStil()).foregroundStyle(Theme.text).frame(minHeight: 44)
+                        Toggle(ganz: "Gemerktes verwenden", isOn: $talk.usesMemory).toggleStyle(SchalterStil()).foregroundStyle(Theme.text).frame(minHeight: 44)
                     }
                 }
                 .padding(.vertical, Theme.Space.xs).glassCard().tint(Theme.accent)
@@ -748,13 +748,13 @@ private struct AssistentVorschlaege: View {
                     }
                     ForEach(following, id: \.self) { question in
                         Button { follow(question) } label: {
-                            Label(question, systemImage: "arrow.turn.down.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(minHeight: 32)
+                            Label(question, systemImage: "arrow.turn.down.right").lineLimit(1).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(minHeight: 32)
                         }
                         .buttonStyle(.glass)
                     }
                     ForEach(following.isEmpty ? CoachFrage.allCases : []) { question in
                         Button { ask(question) } label: {
-                            Label(question.title(model), systemImage: question.symbol).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(minHeight: 32)
+                            Label(question.title(model), systemImage: question.symbol).lineLimit(1).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(minHeight: 32)
                         }
                         .buttonStyle(.glass)
                     }
@@ -767,7 +767,7 @@ private struct AssistentVorschlaege: View {
 
     private func way(_ remedy: ServerProblem.Remedy, _ symbol: String, _ open: @escaping (ServerProblem.Remedy) -> Void) -> some View {
         Button { open(remedy) } label: {
-            Label(remedy.title, systemImage: symbol).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(minHeight: 32)
+            Label(remedy.title, systemImage: symbol).lineLimit(1).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(minHeight: 32)
         }
         .buttonStyle(.glass)
     }
@@ -789,7 +789,7 @@ private struct NachrichtZeile: View {
                 Spacer(minLength: typeSize.isAccessibilitySize ? Theme.Space.l : 56)
                 VStack(alignment: .trailing, spacing: Theme.Space.s) {
                     if hasPhoto { FotoImGespraech(photo: message.question?.photo) }
-                    Text(message.text.withGluedNumbers).font(.subheadline.weight(.medium)).foregroundStyle(Theme.onAccent)
+                    Text.ganz(message.text.withGluedNumbers).font(.subheadline.weight(.medium)).foregroundStyle(Theme.onAccent)
                         .padding(.horizontal, Theme.Space.l).padding(.vertical, 11)
                         .background(Theme.selected, in: .rect(cornerRadius: 22, style: .continuous))
                 }
@@ -806,14 +806,14 @@ private struct NachrichtZeile: View {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     if !message.calls.isEmpty { Notrufblock(note: message.note, calls: message.calls, main: message.mainCalls, measured: measured) }
                     if message.text.isEmpty, message.state == .running {
-                        Text("Lichtstand denkt nach").font(.subheadline).foregroundStyle(Theme.textSoft).padding(.top, 4)
+                        Text.ganz("Lichtstand denkt nach").font(.subheadline).foregroundStyle(Theme.textSoft).padding(.top, 4)
                     } else if !message.isEmergency, let change = model.data.changes.first(where: { $0.id == message.change }) {
                         Aktionszeile(record: change).padding(Theme.Space.m).glassCard(padding: 0, radius: 22)
                     } else if !message.text.isEmpty {
                         AntwortText(message.text)
                     }
                     if let reason = message.reason { Text.ganz(reason).font(.caption).foregroundStyle(Theme.textSoft) }
-                    if message.state == .stopped { Text("Abgebrochen").font(.footnote).foregroundStyle(Theme.textFaint) }
+                    if message.state == .stopped { Text.ganz("Abgebrochen").font(.footnote).foregroundStyle(Theme.textFaint) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -901,9 +901,9 @@ private struct ClaudeAntwort: View {
 
     private func footer(_ parts: [ChatReply.Part]) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            if isThinking { Text("Lichtstand denkt nach").font(.subheadline).foregroundStyle(Theme.textSoft).padding(.top, 4) }
-            if isTorn { Text("Unterbrochen").font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
-            if message.state == .stopped { Text("Abgebrochen").font(.footnote).foregroundStyle(Theme.textFaint) }
+            if isThinking { Text.ganz("Lichtstand denkt nach").font(.subheadline).foregroundStyle(Theme.textSoft).padding(.top, 4) }
+            if isTorn { Text.ganz("Unterbrochen").font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
+            if message.state == .stopped { Text.ganz("Abgebrochen").font(.footnote).foregroundStyle(Theme.textFaint) }
         }
     }
 }
@@ -948,7 +948,7 @@ private struct Lesezeile: View {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     ForEach(activity.lines.indices, id: \.self) { index in
                         VStack(alignment: .leading, spacing: 1) {
-                            if let title = activity.lines[index].title { Text(title).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text) }
+                            if let title = activity.lines[index].title { Text.ganz(title).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text) }
                             Text.ganz(activity.lines[index].text).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .accessibilityElement(children: .combine)
@@ -971,9 +971,9 @@ private struct FehlerKarte: View {
         return VStack(alignment: .leading, spacing: Theme.Space.m) {
             Label { Text.ganz(failure.message).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }.labelStyle(ZeichenUeberText())
                 .fixedSize(horizontal: false, vertical: true)
-            if let first = failure.remedies.first { Button(first.title) { help(first) }.buttonStyle(.main) }
+            if let first = failure.remedies.first { Button(ganz: first.title) { help(first) }.buttonStyle(.main) }
             ForEach(failure.remedies.dropFirst(), id: \.self) { remedy in
-                Button { help(remedy) } label: { Text(remedy.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }
+                Button { help(remedy) } label: { Text.ganz(remedy.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }
                     .buttonStyle(TextButtonStyle()).padding(.vertical, -Theme.Space.xs)
             }
         }

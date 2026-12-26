@@ -158,14 +158,14 @@ private struct EigeneKIInhalt: View {
             if engine.isUnchecked {
                 if let problem = engine.connectionProblem {
                     Hinweiszeile(text: "Lichtstand weiß noch nicht, ob von früher eine KI verbunden ist. \(problem.copyText())")
-                    Button("Erneut prüfen") { Task { await engine.loadConnections() } }.formularZeile()
+                    Button(ganz: "Erneut prüfen") { Task { await engine.loadConnections() } }.formularZeile()
                 } else {
                     Wartezeile(text: "Wird geprüft, ob von früher eine KI verbunden ist")
                 }
             } else {
                 let count = state.connections?.count ?? 0
                 Hinweiszeile(text: count > 1 ? "Von früher bestehen noch \(count)\u{A0}Verbindungen. Darüber lässt sich deine alte Kopie auf dem Server lesen." : "Von früher ist noch eine KI verbunden. Sie kann deine alte Kopie auf dem Server lesen.")
-                if flow.canConnect { Button("Neu einrichten") { showsSetup = true }.formularZeile() }
+                if flow.canConnect { Button(ganz: "Neu einrichten") { showsSetup = true }.formularZeile() }
             }
         } footer: { if !engine.isUnchecked { Text.ganz("Beim Einrichten wählst du neu aus, was deine KI sehen darf. Was du nicht auswählst, löscht Lichtstand aus der alten Kopie. \(SyncText.expiry)") } }
         .listRowBackground(Theme.card)
@@ -175,7 +175,7 @@ private struct EigeneKIInhalt: View {
         Section {
             if let problem = engine.problem, !engine.isWorking {
                 Hinweiszeile(text: problem.code == .offline ? "Deine Kopie ist noch nicht gelöscht. Lichtstand löscht sie, sobald Internet da ist." : "Deine Kopie ist noch nicht gelöscht. \(problem.copyText())")
-                Button("Nochmal versuchen") { Task { await engine.run() } }.formularZeile()
+                Button(ganz: "Nochmal versuchen") { Task { await engine.run() } }.formularZeile()
             } else {
                 Wartezeile(text: "Kopie wird gelöscht, alle Verbindungen werden getrennt")
             }
@@ -186,7 +186,7 @@ private struct EigeneKIInhalt: View {
     private var expired: some View {
         Section {
             Hinweiszeile(text: "Deine Anmeldung ist abgelaufen. Lichtstand überträgt nichts mehr.")
-            if flow.canConnect { Button("Neu einrichten") { showsSetup = true }.formularZeile() }
+            if flow.canConnect { Button(ganz: "Neu einrichten") { showsSetup = true }.formularZeile() }
         } footer: { Text.ganz("\(SyncText.expired(state, now: Date()))\n\nMit einem neuen Einladungscode beginnst du neu und verbindest deine KI noch einmal.") }
         .listRowBackground(Theme.card)
     }
@@ -209,7 +209,7 @@ private struct EigeneKIInhalt: View {
                     let isPaused = [.syncOff, .mcpOff].contains(problem.code), refused = state.shared.filter { state[$0]?.problem != nil }
                     Hinweiszeile(text: isPaused ? "\(problem.copyText()) Trennen und Löschen gehen trotzdem." : refused.isEmpty ? problem.copyText() : "Nicht übertragen: \(refused.map(\.title).joined(separator: ", ")). \(problem.copyText())")
                 }
-                if !state.shared.isEmpty { Button("Jetzt übertragen") { Task { await engine.uploadNow() } }.formularZeile() } else if engine.deleting.isEmpty {
+                if !state.shared.isEmpty { Button(ganz: "Jetzt übertragen") { Task { await engine.uploadNow() } }.formularZeile() } else if engine.deleting.isEmpty {
                     Text.ganz("Es ist kein Bereich freigegeben. Deine KI bekommt keine Werte.").foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -241,7 +241,7 @@ private struct EigeneKIInhalt: View {
             if !isDemo, !isExpired {
                 if let problem = engine.connectionProblem {
                     Hinweiszeile(text: state.connections?.isEmpty != false ? problem.copyText() : "Stand von vorhin. \(problem.copyText())")
-                    Button("Erneut laden") { Task { await engine.loadConnections() } }.formularZeile()
+                    Button(ganz: "Erneut laden") { Task { await engine.loadConnections() } }.formularZeile()
                 }
                 if flow.canConnect, state.hasConsent { Button { showsConnect = true } label: { Text.ganz("KI verbinden") }.disabled(state.shared.isEmpty).formularZeile() }
                 if flow.canConnect, state.hasConsent, state.shared.isEmpty {

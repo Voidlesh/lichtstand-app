@@ -50,7 +50,7 @@ struct Aktionszeile: View {
                 if showsContent, record.state == .applied, record.actionID == "save_routine" { Vorschlagsinhalt(edits: record.edits).padding(.vertical, Theme.Space.xs) }
                 if showsContent, record.state == .applied, record.actionID == "save_check_in" { Vorschlagsinhalt(edits: record.edits).padding(.vertical, Theme.Space.xs) }
                 if showsContent, record.state == .applied, remembered.count > 1 {
-                    ForEach(remembered) { Text($0.text).font(.footnote).foregroundStyle(Theme.textSoft).padding(.vertical, 1) }
+                    ForEach(remembered) { Text.ganz($0.text).font(.footnote).foregroundStyle(Theme.textSoft).padding(.vertical, 1) }
                 }
                 if let done = record.doneText {
                     // Ein einzelnes Wort wird in den größten Schriften eher kleiner als getrennt.
@@ -94,8 +94,8 @@ struct Aktionszeile: View {
             let shows = isOpen ?? unfolds ?? true
             if unfolds != nil {
                 Button { isOpen = !shows } label: {
-                    Label { Text("Einzelheiten").font(.footnote.weight(.semibold)).underline() } icon: { Image(systemName: shows ? "chevron.up" : "chevron.down").font(.caption2.weight(.semibold)) }
-                        .foregroundStyle(Theme.text)
+                    Label { Text.ganz("Einzelheiten").font(.footnote.weight(.semibold)).underline() } icon: { Image(systemName: shows ? "chevron.up" : "chevron.down").font(.caption2.weight(.semibold)) }
+                        .labelStyle(ZeichenUeberText()).foregroundStyle(Theme.text)
                 }
                 .buttonStyle(TextButtonStyle(alignment: .leading)).accessibilityLabel("Einzelheiten: \(record.summary)").accessibilityValue(shows ? "Offen" : "Zu")
             }
@@ -110,7 +110,7 @@ struct Aktionszeile: View {
     }
 
     private var origin: some View {
-        Text("\(record.authorName) · \(Format.clock(record.date))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint)
+        Text.ganz("\(record.authorName) · \(Format.clock(record.date))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint)
     }
 
     /// Führt zum Plan oder zur Routine, solange es sie gibt.

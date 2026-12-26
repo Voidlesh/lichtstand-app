@@ -33,7 +33,7 @@ struct RoutinenView: View {
             HStack(alignment: .top, spacing: 14) {
                 TrainingSymbol("figure.strengthtraining.traditional", color: Theme.strength, size: 44)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(routine.name).font(.headline).foregroundStyle(Theme.text)
+                    Text.ganz(routine.name).font(.headline).foregroundStyle(Theme.text)
                     Text.ganz(model.summary(of: routine)).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                     if !routine.note.isEmpty { Text.ganz(routine.note).font(.footnote).foregroundStyle(Theme.textFaint) }
                 }
@@ -119,7 +119,7 @@ struct RoutineEditor: View {
                 EmptyNote(symbol: "dumbbell", title: "Noch keine Übung", text: "Wähle die Übungen aus. Sätze, Gewicht und Pause stellst du danach ein.",
                           actionTitle: "Übungen hinzufügen") { sheet = .add }
             } else {
-                Button("Übung hinzufügen", systemImage: "plus") { sheet = .add }.buttonStyle(.trainingNebenBreit)
+                Button(ganz: "Übung hinzufügen", systemImage: "plus") { sheet = .add }.buttonStyle(.trainingNebenBreit)
                 Text.ganz("Beim Start stehen deine Werte vom letzten Mal drin. Die Zahlen hier gelten, solange es noch keine gibt.").font(.footnote).foregroundStyle(Theme.textSoft)
             }
         }

@@ -23,7 +23,7 @@ struct KraftBlockKarte: View {
             header
             if showsNote || !block.note.isEmpty { note }
             if block.sets.isEmpty {
-                Text("Noch keine Sätze.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("Noch keine Sätze.").font(.subheadline).foregroundStyle(Theme.textSoft)
             } else {
                 columns
                 ForEach(block.sets) { set in row(set) }
@@ -37,9 +37,9 @@ struct KraftBlockKarte: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 if block.supersetGroup != nil {
-                    Label("Supersatz \(block.supersetGroup ?? 1)", systemImage: "link").font(.footnote.weight(.semibold)).foregroundStyle(Theme.strength)
+                    Label(ganz: "Supersatz \(block.supersetGroup ?? 1)", systemImage: "link").labelStyle(ZeichenUeberText()).font(.footnote.weight(.semibold)).foregroundStyle(Theme.strength)
                 }
-                Text(exercise?.name ?? TrainingText.unknownExercise).font(.headline).foregroundStyle(Theme.text)
+                Text.ganz(exercise?.name ?? TrainingText.unknownExercise).font(.headline).foregroundStyle(Theme.text)
                 Text.ganz(subtitle).font(.footnote).foregroundStyle(Theme.textSoft)
             }
             Spacer()
@@ -85,8 +85,8 @@ struct KraftBlockKarte: View {
     private var columns: some View {
         HStack(spacing: Theme.Space.s) {
             Text("Satz").frame(width: 44)
-            Text(weightTitle).frame(maxWidth: .infinity)
-            Text(isTimed ? "Sekunden" : "Wdh.").frame(maxWidth: .infinity)
+            Text.ganz(weightTitle).frame(maxWidth: .infinity)
+            Text.ganz(isTimed ? "Sekunden" : "Wdh.").frame(maxWidth: .infinity)
             if isLive { Color.clear.frame(width: 44, height: 1) }
         }
         .font(.caption.weight(.medium)).foregroundStyle(Theme.textFaint).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, Theme.Space.xs).padding(.bottom, -Theme.Space.xs).accessibilityHidden(true)
@@ -135,7 +135,7 @@ struct KraftBlockKarte: View {
                 ForEach(choices, id: \.self) { seconds in Text(TrainingText.rest(seconds)).tag(seconds) }
             }
         } label: {
-            Label(block.restSeconds == 0 ? "Aus" : TrainingText.clock(block.restSeconds), systemImage: "timer").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.textSoft).tapArea(isWide: true)
+            Label(block.restSeconds == 0 ? "Aus" : TrainingText.clock(block.restSeconds), systemImage: "timer").lineLimit(1).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.textSoft).tapArea(isWide: true)
         }
         .buttonStyle(.plain).accessibilityLabel("Pause nach dem Satz").accessibilityValue(TrainingText.rest(block.restSeconds))
     }
@@ -158,7 +158,7 @@ struct KraftSatzZeile: View {
                 if isLive { check }
             }
             if isLive, let previous {
-                Text("Letztes Mal \(TrainingText.result(previous))").font(.caption.monospacedDigit()).foregroundStyle(set.done ? Theme.textSoft : Theme.textFaint).padding(.leading, 52).padding(.bottom, 3)
+                Text.ganz("Letztes Mal \(TrainingText.result(previous))").font(.caption.monospacedDigit()).foregroundStyle(set.done ? Theme.textSoft : Theme.textFaint).padding(.leading, 52).padding(.bottom, 3)
             }
         }
         .padding(Theme.Space.xs)
@@ -176,7 +176,7 @@ struct KraftSatzZeile: View {
             Picker("Satzart", selection: $set.kind) { ForEach(SetKind.allCases, id: \.self) { kind in Text(kind.trainingName).tag(kind) } }
             Button("Satz löschen", systemImage: "trash", role: .destructive, action: remove)
         } label: {
-            Text(set.kind.trainingMark ?? "\(number)").font(.figure(18)).foregroundStyle(set.kind == .work ? Theme.text : Theme.strength)
+            Text.ganz(set.kind.trainingMark ?? "\(number)").font(.figure(18)).foregroundStyle(set.kind == .work ? Theme.text : Theme.strength)
                 .tapSquare()
         }
         .accessibilityLabel("Satz \(number), \(set.kind.trainingName)").accessibilityHint("Satzart ändern oder Satz löschen")

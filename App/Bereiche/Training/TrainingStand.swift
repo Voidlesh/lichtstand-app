@@ -26,7 +26,7 @@ struct TrainingStandKarte: View {
             HStack(spacing: 14) {
                 TrainingSymbol(report.phase.trainingSymbol, color: isTooMuch ? Theme.attention : Theme.accent)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(report.phase.trainingName).font(.headline).foregroundStyle(isTooMuch ? Theme.attention : Theme.text)
+                    Text.ganz(report.phase.trainingName).font(.headline).foregroundStyle(isTooMuch ? Theme.attention : Theme.text)
                     Text.ganz(report.headline).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -70,8 +70,8 @@ struct TrainingStandKarte: View {
                       Share(name: "Maximal", note: "Zone 5", value: report.focusAnaerobic, color: Theme.zone(4))]
         return VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Ausdauer nach Intensität").font(.headline).foregroundStyle(Theme.text)
-                Text("Letzte 28 Tage").font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz("Ausdauer nach Intensität").font(.headline).foregroundStyle(Theme.text)
+                Text.ganz("Letzte 28 Tage").font(.footnote).foregroundStyle(Theme.textSoft)
             }
             GeometryReader { geo in
                 HStack(spacing: 3) {
@@ -82,10 +82,10 @@ struct TrainingStandKarte: View {
             ForEach(shares) { share in
                 HStack(spacing: Theme.Space.s) {
                     Circle().fill(share.color).frame(width: 9, height: 9).accessibilityHidden(true)
-                    Text(share.name).foregroundStyle(Theme.text)
+                    Text.ganz(share.name).foregroundStyle(Theme.text)
                     Text.ganz(share.note).font(.footnote).foregroundStyle(Theme.textFaint)
                     Spacer(minLength: Theme.Space.s)
-                    Text(Format.percent(share.value)).fontWeight(.semibold).monospacedDigit().foregroundStyle(Theme.text)
+                    Text.ganz(Format.percent(share.value)).fontWeight(.semibold).monospacedDigit().foregroundStyle(Theme.text)
                 }
                 .font(.subheadline).accessibilityElement(children: .combine)
             }
@@ -152,13 +152,13 @@ private struct TrainingMuskelTafel: View {
         let sets = report.weeklySets[muscle] ?? 0, most = max(report.weeklySets.values.max() ?? 0, 10), freshness = report.muscleFreshness[muscle]
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 10))
         return layout {
-            Text(muscle.name).font(.subheadline).foregroundStyle(Theme.text).lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.85)
+            Text.ganz(muscle.name).font(.subheadline).foregroundStyle(Theme.text).lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.85)
                 .frame(width: typeSize.isAccessibilitySize ? nil : 138, alignment: .leading)
             HStack(spacing: 10) {
                 LevelBar(value: sets / most, color: Theme.strength, height: 8)
-                Text(TrainingText.sets(sets)).frame(minWidth: 26, alignment: .trailing).foregroundStyle(Theme.text)
+                Text.ganz(TrainingText.sets(sets)).frame(minWidth: 26, alignment: .trailing).foregroundStyle(Theme.text)
                 MiniRing(freshness ?? 0, color: Theme.recovery, lineWidth: 4).frame(width: 20, height: 20)
-                Text(freshness.map { Format.percent($0) } ?? "–").frame(minWidth: 44, alignment: .trailing).foregroundStyle(Theme.textSoft)
+                Text.ganz(freshness.map { Format.percent($0) } ?? "–").frame(minWidth: 44, alignment: .trailing).foregroundStyle(Theme.textSoft)
             }
             .font(.footnote.weight(.semibold).monospacedDigit())
         }
@@ -196,9 +196,9 @@ struct TrainingVolumenKarte: View {
     private func card(_ weeks: [Sample]) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Diese Woche").font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz("Diese Woche").font(.footnote).foregroundStyle(Theme.textSoft)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(Format.number(weeks.last?.value ?? 0)).scaledFigure(28).foregroundStyle(Theme.text)
+                    Text.ganz(Format.number(weeks.last?.value ?? 0)).scaledFigure(28).foregroundStyle(Theme.text)
                     Text("kg").font(.body.weight(.medium)).foregroundStyle(Theme.textSoft)
                 }
             }
