@@ -8,7 +8,7 @@ struct LichtstandWatchApp: App {
 
     var body: some Scene {
         WindowGroup {
-            WatchRootView()
+            WatchRootView().schriftgradMelden()
                 .environment(delegate.model)
                 .environment(delegate.runner)
                 .environment(delegate.wake)

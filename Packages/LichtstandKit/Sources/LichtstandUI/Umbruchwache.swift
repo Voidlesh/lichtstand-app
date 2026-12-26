@@ -45,11 +45,12 @@ public extension View {
 
 public extension Text {
     /// Der Weg zu jedem Text, der nicht sicher einzeilig ist, `Scripts/pruefe.sh` verlangt ihn. Gilt auch auf der Uhr und in Widgets. Ohne Silbentrennung, gemessen und gezeichnet.
-    /// Die Einstellung der umgebenden Ansicht gilt nur fürs Messen: Mit ihr allein stand „Herz-/frequenz“ da, oder ein Satz endete mit „Kalor…“, obwohl er passt. Wo Englisch falsch umbricht, helfen unsichtbare Zeichen
+    /// Die Einstellung der umgebenden Ansicht gilt nur fürs Messen: Mit ihr allein stand „Herz-/frequenz“ da, oder ein Satz endete mit „Kalor…“, obwohl er passt. Lange Wörter bekommen unsichtbare Trennstellen
     /// (`LineBreaks`), vorgelesen und gefunden wird der Text selbst oder `spoken`.
     /// Nie `accessibilityLabel` dahinter: Welcher von zwei Namen gilt, sagt SwiftUI nicht. `Scripts/pruefe.sh` meldet es.
-    static func ganz(_ text: String, spoken: String? = nil) -> Text {
-        let shown = Umbruchwache.marked(text), name = spoken ?? text, drawn = Text(shown).typesettingLanguage(Umbruchwache.language)
+    /// `isNarrow`: in schmalen Spalten. Dort passt ein langes Wort auch in normaler Schrift nicht in die Zeile und braucht seine Trennstelle.
+    static func ganz(_ text: String, spoken: String? = nil, isNarrow: Bool = false) -> Text {
+        let shown = Umbruchwache.marked(text, isNarrow: isNarrow), name = spoken ?? text, drawn = Text(shown).typesettingLanguage(Umbruchwache.language)
         return shown == name ? drawn : drawn.accessibilityLabel(name)
     }
 }
@@ -83,19 +84,28 @@ public extension ProgressView where Label == Text, CurrentValueLabel == EmptyVie
 }
 
 public enum Umbruchwache {
-    /// Englisch trennt SwiftUI nicht. Betrifft nur den Umbruch, nicht Sprache oder Vorlesen.
-    public static let language = Locale.Language(identifier: "en")
+    /// Slowenisch: Dafür hat iOS kein Trennwörterbuch, und „…“ ist dort dasselbe Zeichenpaar wie im Deutschen. Betrifft nur den Umbruch, nicht Sprache oder Vorlesen.
+    /// Mit Englisch trennte iOS jedes Wort, das eine Trennstelle hat, zusätzlich nach englischen Regeln („Gesundheitsw-/erte“) und brach nach „“ mitten im nächsten Wort um.
+    public static let language: Locale.Language = {
+        #if DEBUG
+        if marksAlways || keepsHyphens { return Locale.Language(identifier: "en") }
+        #endif
+        return Locale.Language(identifier: "sl")
+    }()
 
-    static func marked(_ text: String) -> String {
+    static func marked(_ text: String, isNarrow: Bool) -> String {
         #if DEBUG
         if keepsHyphens { return text }
+        if marksAlways { return LineBreaks.marked(text) }
         #endif
-        return LineBreaks.marked(text)
+        return LineBreaks.marked(text, from: isNarrow ? LineBreaks.longest : Schriftgrad.shared.letters)
     }
 
     #if DEBUG
     /// `-umbruch`: meldet Seiten, auf denen Texte mit „…“ enden könnten.
     fileprivate static let watchesText = ProcessInfo.processInfo.arguments.contains("-umbruch")
+    /// `-trennzeichen`: der alte Stand als Gegenprobe, Englisch und Trennstellen in jeder Schriftgröße („Gesundheitsw-/erte“, „umgerech-/net“).
+    fileprivate static let marksAlways = ProcessInfo.processInfo.arguments.contains("-trennzeichen")
     /// `-silbentrennung`: lässt den Schutz dagegen weg, als Gegenprobe.
     fileprivate static let keepsHyphens = ProcessInfo.processInfo.arguments.contains("-silbentrennung")
 
@@ -110,6 +120,18 @@ public enum Umbruchwache {
         @State private var quoteHeight: CGFloat?
         @State private var wantedHeight: CGFloat?
         private static let quote = "„Hinzufügen“"
+        /// Wo ein Wort bricht, verrät die Breite des Textes: Sie ist so groß wie seine längste Zeile. `tempting` passt gerade noch, dort trennte iOS falsch.
+        private struct Word { let text: String, tempting: String, widest: String, isNarrow: Bool }
+        private static var words: [Word] {
+            // Nach englischen Regeln standen hier „Gesundheitsw-/erte“, „Wiederhol-/ung“ und „Herzfrequenzvariabil-/ität“.
+            [Word(text: "Gesundheitswerte", tempting: "Gesundheitsw-", widest: "Gesundheits-", isNarrow: true),
+             Word(text: "Wiederholung", tempting: "Wiederhol-", widest: "Wieder-", isNarrow: true),
+             Word(text: "Herzfrequenzvariabilität", tempting: "Herzfrequenzvariabil-", widest: "Herzfrequenzvaria-", isNarrow: true)]
+            // In normaler Schrift geht das ganze Wort in die nächste Zeile, in den großen darf es brechen.
+            + (Schriftgrad.shared.letters > 11 ? [Word(text: "Wert umgerechnet", tempting: "Wert umgerech-", widest: "umgerechnet", isNarrow: false)] : [])
+        }
+        @State private var natural: [String: CGFloat] = [:]
+        @State private var widest: [String: CGFloat] = [:]
         private static let sample = "Schlafwert 77 · geschlafen 7 Std. 8 Min. · eingeschlafen 00:20 · aufgewacht 08:16 · 10 weitere"
 
         var body: some View {
@@ -118,6 +140,13 @@ public enum Umbruchwache {
                 if let quoteWidth {
                     quotes("\(Self.quote) \(Self.quote)", quoteWidth).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { quoteHeight = $0 }
                     quotes("\(Self.quote)\n\(Self.quote)", quoteWidth).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wantedHeight = $0 }
+                }
+                ForEach(Self.words, id: \.text) { word in
+                    plain(word.tempting); plain(word.widest)
+                    if let width = natural[word.tempting] {
+                        Text.ganz(word.text, isNarrow: word.isNarrow).font(.footnote).fixedSize(horizontal: false, vertical: true)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { widest[word.text] = $0 }.frame(width: width + 1)
+                    }
                 }
                 ForEach(Self.widths, id: \.self) { width in
                     text(width).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { here[width] = $0 }
@@ -131,12 +160,19 @@ public enum Umbruchwache {
                     Color.clear.accessibilityElement().accessibilityIdentifier("umbruch")
                         .accessibilityLabel("Text wird mit Silbentrennung gemessen und endet sonst mit „…“, Breiten \(wrong)")
                 }
+                let broken = Self.words.filter { word in widest[word.text].map { abs($0 - (natural[word.widest] ?? $0)) > 2 } ?? false }.map(\.text)
+                if !broken.isEmpty {
+                    Color.clear.accessibilityElement().accessibilityIdentifier("umbruch-woerter").accessibilityLabel("Falsch oder unnötig getrennt: \(broken.joined(separator: ", "))")
+                }
                 if quoteHeight != wantedHeight {
                     Color.clear.accessibilityElement().accessibilityIdentifier("umbruch-zeichen").accessibilityLabel("Nach einem Schlusszeichen bricht der Text mitten im Wort um")
                 }
             }
         }
 
+        private func plain(_ text: String) -> some View {
+            Text(verbatim: text).font(.footnote).fixedSize().onGeometryChange(for: CGFloat.self) { $0.size.width } action: { natural[text] = $0 }
+        }
         private func quotes(_ text: String, _ width: CGFloat) -> some View { Text.ganz(text).font(.footnote).fixedSize(horizontal: false, vertical: true).frame(width: width) }
         private func text(_ width: Int) -> some View { Text(Self.sample).font(.footnote).fixedSize(horizontal: false, vertical: true).frame(width: CGFloat(width)) }
     }

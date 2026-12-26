@@ -135,6 +135,21 @@ final class KIServerTests: XCTestCase {
         }
     }
 
+    /// Gegenprobe zu den Wörtern in `umbruchwache()`: So trennte die App in Version 1.1 zuerst, „Gesundheitsw-/erte“ und „umgerech-/net“ standen in normaler Schrift da.
+    func testTrennstellen() {
+        for isOld in [true, false] {
+            let user = open("assistent", "text", more: isOld ? ["-trennzeichen"] : [])
+            let mark = user.app.descendants(matching: .any).matching(identifier: "umbruch-woerter").firstMatch
+            user.settle()
+            XCTAssertEqual(mark.waitForExistence(timeout: isOld ? 5 : 1), isOld, isOld ? "Die Wache erkennt falsch getrennte Wörter nicht" : mark.label)
+            guard isOld, mark.exists else { continue }
+            for word in ["Gesundheitswerte", "Wiederholung", "Herzfrequenzvariabilität", "umgerechnet"] { XCTAssertTrue(mark.label.contains(word), "„\(word)“ fehlt: \(mark.label)") }
+        }
+        // In größter Schrift stehen die Trennstellen da, und iOS hält sich daran.
+        let user = open("assistent", "text", more: Self.largest); user.settle()
+        XCTAssertFalse(user.app.descendants(matching: .any).matching(identifier: "umbruch-woerter").firstMatch.exists)
+    }
+
     // MARK: Karten
 
     func testKarten() {

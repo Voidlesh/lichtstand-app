@@ -4,20 +4,18 @@ import Testing
 
 /// Unsichtbare Umbruchstellen in `Text.ganz`. Dass iOS sie befolgt, misst `umbruchwache()` im Bedientest.
 @Suite struct ZeilenumbruchTests {
-    private static let gap = "\u{200B}", glue = "\u{2060}", hyphen = "\u{AD}"
+    private static let glue = "\u{2060}", hyphen = "\u{AD}"
 
-    /// Die Sätze, die in größter Schrift mitten im Wort brachen.
-    @Test func schlusszeichen() {
-        #expect(LineBreaks.marked("Tippe auf „Hinzufügen“ oder „Add“, dann") == "Tippe auf „Hinzufügen“\(Self.gap) oder „Add“, dann")
-        #expect(LineBreaks.marked("Tippe auf „+“, dann") == "Tippe auf „+\(Self.glue)“, dann")
-        #expect(LineBreaks.marked("„Wie geht es?“ steht da") == "„Wie geht es?\(Self.glue)“\(Self.gap) steht da")
+    /// Um „“ braucht es keine Zeichen, dafür sorgt die Sprache in `Umbruchwache`.
+    @Test func anfuehrungszeichen() {
+        for text in ["Tippe auf „Hinzufügen“ oder „Add“, dann", "Tippe auf „+“, dann", "„Wie geht es?“ steht da"] { #expect(LineBreaks.marked(text) == text) }
         #expect(LineBreaks.marked("„Benutzerdefinierten Connector“") == "„Benutzer\(Self.hyphen)definierten Connector“")
     }
 
     /// Ohne die Zeichen bleibt genau der alte Text, und was keine braucht, ändert sich nicht.
     @Test func amWortlautAendertSichNichts() {
         for text in ["", "“", "a", "Heute 7 Std. 8 Min. · eingeschlafen 00:20", "Say “hello” to it", "„90“ %", "Zeile\n„zwei“ Ende", "Deine Einstellungen, zurückgenommen."] {
-            let shown = LineBreaks.marked(text).filter { !"\(Self.gap)\(Self.glue)\(Self.hyphen)".contains($0) }
+            let shown = LineBreaks.marked(text).filter { !"\(Self.glue)\(Self.hyphen)".contains($0) }
             #expect(shown.replacingOccurrences(of: "\u{A0}", with: " ") == text)
         }
         #expect(LineBreaks.marked("Say “hello” to it") == "Say “hello” to it" && LineBreaks.marked("Ohne Zeichen.") == "Ohne Zeichen.")
@@ -68,5 +66,13 @@ import Testing
         let shown = LineBreaks.marked(LineBreaks.wake("Unklar, ob das iPhone heute um 07:00 klingelt. Sieh dort nach.")), word = "klingelt".map(String.init).joined(separator: Self.glue)
         #expect(shown == "Unklar, ob das iPhone heute um\u{A0}07:00 \(word). Sieh dort nach.")
         #expect(LineBreaks.marked(LineBreaks.wake("noch 30 Min. bis 07:00")) == "noch 30\u{A0}Min. bis 07:00")
+    }
+
+    /// In normaler Schrift bleibt ein Wort ganz, das in die nächste Zeile passt.
+    @Test func trennstellenErstAbLaenge() {
+        #expect(LineBreaks.marked("in Gramm umgerechnet", from: 17) == "in Gramm umgerechnet" && LineBreaks.marked("Gesundheitswerte", from: 17) == "Gesundheitswerte")
+        #expect(LineBreaks.marked("Herzfrequenzvariabilität", from: 17) == "Herz\(Self.hyphen)frequenz\(Self.hyphen)varia\(Self.hyphen)bilität")
+        #expect(LineBreaks.marked("„Hinzufügen“ oder 30 Tage", from: 17) == "„Hinzufügen“ oder 30\u{A0}Tage")
+        #expect(LineBreaks.marked("umgerechnet", from: 11) == LineBreaks.marked("umgerechnet"))
     }
 }

@@ -1,11 +1,8 @@
 import Foundation
 
-/// Unsichtbare Umbruchstellen für Text, den iOS nach englischen Regeln umbricht (`Text.ganz`). Nur für die Anzeige, nie zum Kopieren, Senden oder Vorlesen.
-///
-/// Englisch hält „“ für ein Zeichen am Anfang. In größter Schrift brach deshalb „„Hinzufügen“ o/der“ mitten im Wort, denn danach galt der
-/// Abstand nicht als Umbruchstelle, und in „„+“, dann“ stand das Schlusszeichen allein in der nächsten Zeile.
+/// Unsichtbare Umbruchstellen für Text, den iOS selbst nie trennt (`Text.ganz`). Nur für die Anzeige, nie zum Kopieren, Senden oder Vorlesen.
 public enum LineBreaks {
-    private static let softHyphen = "\u{AD}", breakHere = "\u{200B}", keepTogether = "\u{2060}"
+    private static let softHyphen = "\u{AD}", keepTogether = "\u{2060}"
 
     private static let breaks: [String: String] = {
         var all: [String: String] = [:]
@@ -18,7 +15,7 @@ public enum LineBreaks {
     }()
 
     /// So viele Zeichen passen in größter Schrift sicher in eine Zeile. Hält mehr zusammen, bräche ein Wort mittendurch.
-    private static let longest = 10
+    public static let longest = 10
     private static let months: Set<String> = ["Jan", "Feb", "März", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez", "Januar", "Februar", "April", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
 
     /// Eine Zahl bleibt bei ihrer Einheit („30 Tagen“, „90 %“), ein Tag bei seinem Monat („28. Dez.“), und „4 von 5“ und „6 × 2“ bleiben ganz.
@@ -42,25 +39,20 @@ public enum LineBreaks {
         return all[space - 1].isNumber || all[space - 1] == "." && (2...3).contains(space - left) && all[space - 2].isNumber && months.contains(String(unit))
     }
 
-    public static func marked(_ text: String) -> String {
-        var shown = "", word = "", before: Character?
+    /// `letters`: Erst Wörter ab dieser Länge bekommen ihre Trennstellen. iOS trennt an jeder, sobald der Teil davor noch in die Zeile passt, auch wenn das Wort ganz in die nächste passte („umgerech-/net“).
+    public static func marked(_ text: String, from letters: Int = longest) -> String {
+        var shown = "", word = ""
         let all = Array(text)
-        func close() { shown += word.count > 9 ? breaks[word] ?? word : word; word = "" }
+        func close() { shown += word.count >= letters ? breaks[word] ?? word : word; word = "" }
         for (index, character) in all.enumerated() {
-            defer { before = character }
             if character.isLetter { word.append(character); continue }
             close()
             if character == " ", staysTogether(all, at: index) { shown += "\u{A0}"; continue }
-            guard character == "“" else { shown.append(character); continue }
-            // Nach Buchstaben und Ziffern hält das Zeichen von selbst, nach einem Leerzeichen beginnt es etwas Englisches.
-            if let before, !before.isLetter, !before.isNumber, !before.isWhitespace { shown += keepTogether }
             shown.append(character)
-            if all.indices.contains(index + 1), all[index + 1] == " " { shown += breakHere }
         }
         close()
         return shown
     }
-}
 
     /// Texte zum Wecker: Diese kurzen Wörter, Uhrzeiten und Dauern trennt nichts.
     public static func wake(_ text: String) -> String {
@@ -68,3 +60,4 @@ public enum LineBreaks {
             .replacingOccurrences(of: #"\b(um|ab|für) (\d\d:\d\d)"#, with: "$1\u{00A0}$2", options: .regularExpression)
             .replacingOccurrences(of: #"(\d) (Std\.|Min\.|Stunden|Minuten|Tage?n?)"#, with: "$1\u{00A0}$2", options: .regularExpression)
     }
+}

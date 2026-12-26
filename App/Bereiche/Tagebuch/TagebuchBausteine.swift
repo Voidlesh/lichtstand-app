@@ -135,8 +135,8 @@ struct TagebuchKachel: View {
             Image(systemName: symbol).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(color)
                 .frame(width: size, height: size).background(color.opacity(0.18), in: .circle).accessibilityHidden(true)
             VStack(spacing: 1) {
-                Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                if let note { Text.ganz(note).font(.caption).foregroundStyle(Theme.textSoft) }
+                Text.ganz(title, isNarrow: true).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                if let note { Text.ganz(note, isNarrow: true).font(.caption).foregroundStyle(Theme.textSoft) }
             }
             .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
         }

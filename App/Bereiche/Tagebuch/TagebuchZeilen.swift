@@ -102,7 +102,7 @@ struct TagebuchSkalaWahl: View {
             VStack(spacing: Theme.Space.xs) {
                 Text(isMood ? TagebuchSkala.faces[step - 1] : "\(step)").font(.title2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.5)
                 if showsWords {
-                    Text.ganz(TagebuchSkala.word(step, isMood: isMood)).font(.caption2.weight(.medium))
+                    Text.ganz(TagebuchSkala.word(step, isMood: isMood), isNarrow: true).font(.caption2.weight(.medium))
                         .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
                 }
             }

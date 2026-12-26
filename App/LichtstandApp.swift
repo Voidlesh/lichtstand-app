@@ -1,3 +1,4 @@
+import LichtstandUI
 import SwiftUI
 import UserNotifications
 
@@ -15,7 +16,7 @@ struct LichtstandApp: App {
     }
 
     var body: some Scene {
-        WindowGroup { RootView().environment(model).environment(router) }
+        WindowGroup { RootView().schriftgradMelden().environment(model).environment(router) }
             .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) { await BackgroundRefresh.run(model) }
     }
 }
