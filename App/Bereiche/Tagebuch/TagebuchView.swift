@@ -99,7 +99,7 @@ struct TagebuchView: View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             Text(introTitle).font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             if model.selectedDay == .today {
-                Text("Deine Antworten von heute fließen ab morgen in die Einblicke der letzten \(InsightProgress.window) Tage ein.")
+                Text.ganz("Deine Antworten von heute fließen ab morgen in die Einblicke der letzten \(InsightProgress.window) Tage ein.")
                     .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             }
         }

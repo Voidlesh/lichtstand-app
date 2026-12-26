@@ -121,7 +121,7 @@ struct ZyklusErklaerung: View {
     }
 
     private func paragraph(_ text: String) -> some View {
-        Text(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+        Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
     }
 
     /// Verglichen wird nur, wenn der eigene Schnitt zur Aussage passt. Sonst steht dort nur der eigene Wert.

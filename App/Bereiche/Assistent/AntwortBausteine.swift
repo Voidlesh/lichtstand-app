@@ -70,7 +70,7 @@ struct Notrufzeile: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
-    private var sentence: some View { Text(text).foregroundStyle(Theme.textSoft) }
+    private var sentence: some View { Text.ganz(text).foregroundStyle(Theme.textSoft) }
 
     private var call: some View {
         Link(destination: HelpLine.emergency.url) {
@@ -139,6 +139,7 @@ struct Textblatt<Content: View, Actions: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.m, content: content)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    .umbruchwache()     // am Text selbst, damit der Bedientest sie im Blatt findet und nicht auf der Seite dahinter
                     .accessibilityElement(children: .contain).accessibilityIdentifier("blatttext")
                     .padding(.horizontal, Theme.Space.xl).padding(.bottom, Theme.Space.xl)
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = $0 }
@@ -210,9 +211,4 @@ extension String {
             .replacing(#/(\d\.) (Jan|Feb|März|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez)/#) { "\($0.1)\u{A0}\($0.2)" }
             .replacing(#/(\d) (%|°|\p{L}{1,10}(?!\p{L}))/#) { "\($0.1)\u{A0}\($0.2)" }
     }
-}
-
-extension Text {
-    /// Mit geschützten Leerzeichen gezeichnet, vorgelesen und gefunden wird der Text selbst. Ein Schlusszeichen bleibt beim Wort davor.
-    static func tidy(_ text: String) -> Text { Text(text.tidyUnits.replacingOccurrences(of: "“", with: "\u{2060}“")).accessibilityLabel(text) }
 }

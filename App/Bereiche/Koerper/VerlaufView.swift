@@ -53,8 +53,8 @@ struct VerlaufView: View {
         if metric.medicalNote != nil || metric.needsFullDay || isShort {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 if let medical = metric.medicalNote { Text(medical) }
-                if metric.needsFullDay { Text("Der heutige Tag läuft noch und zählt erst ab morgen mit.") }
-                if isShort { Text("Lichtstand liest zurzeit \(model.data.settings.historyDays) Tage aus Apple Health. Mehr kannst du in den Einstellungen wählen.") }
+                if metric.needsFullDay { Text.ganz("Der heutige Tag läuft noch und zählt erst ab morgen mit.") }
+                if isShort { Text.ganz("Lichtstand liest zurzeit \(model.data.settings.historyDays) Tage aus Apple Health. Mehr kannst du in den Einstellungen wählen.") }
             }
             .font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Theme.Space.xs)
@@ -79,7 +79,7 @@ private struct VerlaufErklaerung: View {
     private func part(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             Text(title).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            Text(text).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.textSoft)
+            Text.ganz(text).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.textSoft)
         }
     }
 }
@@ -282,7 +282,7 @@ private struct VerlaufDiagramm: View {
         if hasPair { key(Theme.sleep, "Diastolisch, \(kind)") }
         if range != nil { HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(metric.color.opacity(0.25)).frame(width: 16, height: 10); Text("Üblicher Bereich") } }
     }
-    private func key(_ color: Color, _ text: String) -> some View { HStack(spacing: 6) { Capsule().fill(color).frame(width: 16, height: 3); Text(text) } }
+    private func key(_ color: Color, _ text: String) -> some View { HStack(spacing: 6) { Capsule().fill(color).frame(width: 16, height: 3); Text.ganz(text) } }
 }
 
 private extension TrendPoint {
@@ -314,7 +314,7 @@ private struct VerlaufKennzahlen: View {
     private func row(_ label: String, _ value: String, detail: String? = nil, color: Color = Theme.text) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             ValueLine(label, value, color: color).font(.subheadline.weight(.medium))
-            if let detail { Text(detail).font(.footnote).foregroundStyle(Theme.textFaint) }
+            if let detail { Text.ganz(detail).font(.footnote).foregroundStyle(Theme.textFaint) }
         }
         .accessibilityElement(children: .combine)
     }

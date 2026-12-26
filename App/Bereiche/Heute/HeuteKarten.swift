@@ -95,7 +95,7 @@ private struct EnergyCard: View {
                 Text("von 100").font(.footnote).foregroundStyle(Theme.textSoft)
             }
             TickBar((energy?.current ?? 0) / 100)
-            Text(note).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         }
         .glassCard()
         .accessibilityElement(children: .combine)
@@ -202,8 +202,8 @@ struct TodayNutrition: View {
         }
         .accessibilityElement(children: .combine)
     }
-    private func label(_ text: String) -> some View { Text(text).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text) }
-    private func amount(_ text: String) -> some View { Text(text).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft) }
+    private func label(_ text: String) -> some View { Text.ganz(text).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text) }
+    private func amount(_ text: String) -> some View { Text.ganz(text).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft) }
 }
 
 // MARK: Vitalwerte

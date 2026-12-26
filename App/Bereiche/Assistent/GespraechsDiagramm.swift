@@ -26,11 +26,11 @@ struct GespraechsDiagramm: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(metric.name).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                Text.tidy(caption(series, place)).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
+                Text.ganz(caption(series, place)).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
             }
             .fixedSize(horizontal: false, vertical: true)
             if series.points.count < ChartMetric.fewestDays {
-                Text("Aus diesem Zeitraum gibt es zu wenige Werte für ein Diagramm.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                Text.ganz("Aus diesem Zeitraum gibt es zu wenige Werte für ein Diagramm.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             } else { chart(series, place).frame(height: 170) }
         }
         .frame(maxWidth: .infinity, alignment: .leading).glassCard().accessibilityElement(children: .contain).accessibilityIdentifier("diagramm")

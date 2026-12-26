@@ -53,7 +53,7 @@ struct ZyklusView: View {
         if report.state == .empty { ZyklusStandKarte(report: report, needsAccess: model.cycle.needsAccess) }
         ZyklusAuswahl(day: selected)
         if report.state != .empty { ZyklusStandKarte(report: report) }
-        Text(ZyklusText.footnote).font(.footnote).foregroundStyle(Theme.textFaint)
+        Text.ganz(ZyklusText.footnote).font(.footnote).foregroundStyle(Theme.textFaint)
             .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs)
         access
         if !report.comparison.isEmpty { ZyklusVergleich(comparison: report.comparison) }
@@ -65,7 +65,7 @@ struct ZyklusView: View {
         let waiting = !model.userData.isDemo && !model.userData.own.cycle.isEmpty
         if model.cycle.needsAccess || (waiting && model.cycle.writeDenied) {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                Text(model.cycle.needsAccess ? (waiting ? ZyklusText.localOnly : ZyklusText.notAsked) : ZyklusText.denied)
+                Text.ganz(model.cycle.needsAccess ? (waiting ? ZyklusText.localOnly : ZyklusText.notAsked) : ZyklusText.denied)
                     .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 if model.cycle.needsAccess {
                     Button("Zugriff anfragen") { Task { await model.requestCycleAccess() } }.buttonStyle(.main)

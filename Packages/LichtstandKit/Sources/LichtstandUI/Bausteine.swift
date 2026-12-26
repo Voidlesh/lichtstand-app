@@ -52,8 +52,8 @@ public struct PageTitle: View {
     public init(_ title: String, subtitle: String? = nil, alignment: HorizontalAlignment = .leading) { self.title = title; self.subtitle = subtitle; self.alignment = alignment }
     public var body: some View {
         VStack(alignment: alignment, spacing: alignment == .center ? Theme.Space.s : 2) {
-            Text(title).scaledTitle().foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            if let subtitle { Text(subtitle).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft) }
+            Text.ganz(title).scaledTitle().foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            if let subtitle { Text.ganz(subtitle).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft) }
         }
         .multilineTextAlignment(alignment == .center ? .center : .leading).fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
@@ -86,7 +86,7 @@ public struct SectionHeader<Trailing: View>: View {
 public struct LinkText: View {
     let text: String
     public init(_ text: String) { self.text = text }
-    public var body: some View { Text(text).underline() }
+    public var body: some View { Text.ganz(text).underline() }
 }
 
 // MARK: Zeichen
@@ -141,7 +141,7 @@ public struct StandingLabel: View {
     public var body: some View {
         HStack(spacing: 4) {
             if let symbol { Image(systemName: symbol).imageScale(.small).accessibilityHidden(true) }
-            Text(text)
+            Text.ganz(text)
         }.font(.footnote.weight(.semibold)).foregroundStyle(standing == .okay ? Theme.textSoft : Theme.color(standing))
     }
     private var symbol: String? {
@@ -270,8 +270,8 @@ public struct EmptyNote: View {
     public var body: some View {
         VStack(spacing: Theme.Space.s) {
             Image(systemName: symbol).font(.system(size: 20)).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
-            Text(title).font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            Text(text).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Text.ganz(title).font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             if let actionTitle, let action { Button(actionTitle, action: action).buttonStyle(.glass).controlSize(.large).padding(.top, Theme.Space.xs) }
         }.frame(maxWidth: .infinity).glassCard(padding: Theme.Space.xl)
     }
@@ -295,7 +295,7 @@ public struct ScorePartRow: View {
         }.accessibilityElement(children: .combine)
     }
     private var name: some View { Text(part.name).foregroundStyle(Theme.text) }
-    private var value: some View { Text(part.valueText).font(.body.monospacedDigit()).foregroundStyle(Theme.color(part.standing)) }
+    private var value: some View { Text.ganz(part.valueText).font(.body.monospacedDigit()).foregroundStyle(Theme.color(part.standing)) }
     @ViewBuilder private var comparison: some View { if let c = part.comparison { Text(c) } }
     private var share: some View { Text("Anteil \(Int((part.weight * 100).rounded())) %") }
 }

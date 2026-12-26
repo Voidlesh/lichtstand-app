@@ -165,9 +165,15 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
     /// Gilt nur, wenn `priority` schon `symptoms` sagt.
     static func isClearEmergency(_ text: String) -> Bool {
         let words = words(text)
-        if has(words, ["risik", "vorbeug", "funktionier"]) || words.contains("nie") { return false }
+        if has(words, ["risik", "vorbeug", "funktionier"]) || words.indices.contains(where: { words[$0] == "nie" && !isWorstEver(at: $0, in: words) }) { return false }
         if let bend = words.firstIndex(where: { $0.hasPrefix("beug") }), words[bend...].contains("vor") { return false }
         return symptomConcern(text, onlyUrgent: true) == .clear
+    }
+
+    /// „Kopfschmerzen wie noch nie“, „so stark wie nie“. „Ich hatte noch nie Atemnot“ sagt dagegen, dass es das nicht gab.
+    private static func isWorstEver(at index: Int, in words: [String]) -> Bool {
+        let before = words[..<index].last == "noch" ? index - 1 : index
+        return before > 0 && words[before - 1] == "wie"
     }
 
     /// `onlyUrgent`: `clear` nur für einen klaren Notfall, siehe `isClearEmergency`.
@@ -178,6 +184,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         var unclear = false
 
         if isAlarmingReading(words, in: text) { return .clear }
+        let isWorst = words.indices.contains { words[$0] == "nie" && isWorstEver(at: $0, in: words) }
         let dropped = has("hantel", "flasche", "glas", "stange", "fahrrad", "baum")
 
         for index in words.indices {
@@ -186,7 +193,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
             if word.hasPrefix("stolperfalle") || word.hasPrefix("schmerzfrei") || (word == "notruf" && words.contains("armband")) { continue }
             if word == "umgefallen", dropped { continue }
             let isPain = word.contains("schmerz") || word == "weh"
-            let isKnown = (onlyUrgent ? best(word, in: urgentStems) != nil || isPain && Self.has(words, alarming) : best(word, in: stems) == .symptoms) || word == "taub" || emergencyParts.contains { word.contains($0) }
+            let isKnown = (onlyUrgent ? best(word, in: urgentStems) != nil || isPain && (isWorst || Self.has(words, alarming)) : best(word, in: stems) == .symptoms) || word == "taub" || emergencyParts.contains { word.contains($0) }
                 || ["lalle", "lallt", "lallen"].contains(word)
             guard isKnown else { continue }
             if !isWeak(at: index, in: words) { return .clear }

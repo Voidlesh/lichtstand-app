@@ -31,6 +31,21 @@ import Testing
         for text in ["1500 Kilometer", "10 Kalendertage", "Tag 3 ", "um 3 ", "3 „a“", "14\nTage"] { #expect(!LineBreaks.marked(text).contains("\u{A0}"), "\(text)") }
     }
 
+    /// „4 von 5“, „6 × 2“ und „28. Dez.“ bleiben ganz. „Tagen“ dahinter wäre zu viel für eine Zeile.
+    @Test func verhaeltnisUndDatum() {
+        #expect(LineBreaks.marked("an 4 von 5 Abenden") == "an 4\u{A0}von\u{A0}5 Abenden")
+        #expect(LineBreaks.marked("3 von 14 Tagen") == "3\u{A0}von\u{A0}14 Tagen" && LineBreaks.marked("6 × 2 Minuten") == "6\u{A0}×\u{A0}2 Minuten")
+        #expect(LineBreaks.marked("am 28. Dez. 2026") == "am 28.\u{A0}Dez. 2026" && LineBreaks.marked("ab 3. Januar") == "ab 3.\u{A0}Januar" && LineBreaks.marked("ab 14 °C") == "ab 14\u{A0}°C")
+        #expect(LineBreaks.marked("mit 49 bis 69 % Belastung passt gut.") == "mit 49\u{A0}bis 69\u{A0}% Belastung passt gut.")
+        for text in ["das war 2026. Mai", "Teil 3. Danach", "1000 von 20000", "von 5", "5 von", "× 2"] { #expect(!LineBreaks.marked(text).contains("von\u{A0}") && !LineBreaks.marked(text).contains(".\u{A0}"), "\(text)") }
+    }
+
+    /// Eingetragen wird ein Wort einmal, gelten muss es am Satzanfang und mittendrin.
+    @Test func grossUndKlein() {
+        #expect(LineBreaks.marked("nachfragen") == "nach\(Self.hyphen)fragen" && LineBreaks.marked("Nachfragen") == "Nach\(Self.hyphen)fragen")
+        #expect(LineBreaks.longWords.allSatisfy { $0.first?.isLowercase == true })
+    }
+
     /// Kein Teil ist selbst wieder zu lang für eine Zeile, und jedes Wort steht nur einmal da.
     @Test func langeWoerter() {
         for word in LineBreaks.longWords {

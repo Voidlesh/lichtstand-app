@@ -34,7 +34,7 @@ struct Esskorb: View {
         HStack(spacing: Theme.Space.s) {
             Image(systemName: "basket.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.food).frame(width: 32, height: 32).background(Theme.food.opacity(0.16), in: .circle).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(basket.text).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text)
+                Text.ganz(basket.text).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text)
                 Text("\(meal), geschätzt").font(.caption).foregroundStyle(Theme.textSoft)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -69,8 +69,8 @@ struct Korbzeile: View {
             HStack(alignment: .top, spacing: Theme.Space.m) {
                 ZeichenReihe { Aktionssymbol(record: basket.record) } content: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text.tidy(basket.record.summary).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                        Text(basket.day() == model.day ? "Geschätzt. Liegt im Korb und ist noch nicht eingetragen." : "Geschätzt für \(TagebuchDatum.inSentence(basket.day(), today: model.day)). Liegt im Korb und ist noch nicht eingetragen.").font(.footnote).foregroundStyle(Theme.textSoft)
+                        Text.ganz(basket.record.summary).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                        Text.ganz(basket.day() == model.day ? "Geschätzt. Liegt im Korb und ist noch nicht eingetragen." : "Geschätzt für \(TagebuchDatum.inSentence(basket.day(), today: model.day)). Liegt im Korb und ist noch nicht eingetragen.").font(.footnote).foregroundStyle(Theme.textSoft)
                     }
                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 }

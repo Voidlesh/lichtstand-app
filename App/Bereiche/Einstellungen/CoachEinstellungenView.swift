@@ -42,7 +42,7 @@ struct CoachEinstellungenView: View {
                     .buttonStyle(.plain).disabled(isBlocked)
                     .accessibilityAddTraits(model.coach == provider ? .isSelected : [])
             }
-        } header: { Text("Wer in Lichtstand antwortet") } footer: { Text("Beim Wechsel beginnt ein neues Gespräch.") }
+        } header: { Text("Wer in Lichtstand antwortet") } footer: { Text.ganz("Beim Wechsel beginnt ein neues Gespräch.") }
         .listRowBackground(Theme.card)
     }
 
@@ -70,7 +70,7 @@ struct CoachEinstellungenView: View {
             if model.coach == .claude, model.data.settings.usesMemory {
                 Toggle("Gemerktes in vertraulichen verwenden", isOn: setting(\.confidentialUsesMemory)).foregroundStyle(Theme.text)
             }
-        } header: { Text("Gespräche") } footer: { Text("Ein vertrauliches Gespräch schaltest du vor der ersten Frage oben rechts ein. Benutzt du es so lange nicht, wird es gelöscht, spätestens beim nächsten Öffnen der App.") }
+        } header: { Text("Gespräche") } footer: { Text.ganz("Ein vertrauliches Gespräch schaltest du vor der ersten Frage oben rechts ein. Benutzt du es so lange nicht, wird es gelöscht, spätestens beim nächsten Öffnen der App.") }
         .listRowBackground(Theme.card)
     }
 
@@ -84,7 +84,7 @@ struct CoachEinstellungenView: View {
                 NavigationLink { CheckInsView() } label: { Einstellwert(title: "Check-ins", value: activeCheckIns) }.formularZeile()
                 if isClaude { Toggle("Karten vom Assistenten", isOn: setting(\.assistantCards)).foregroundStyle(Theme.text) }
             } header: { Text("Regelmäßig") } footer: {
-                if isClaude { Text("Mit Karten schreibt Claude Hinweise für Übersicht und Fitness. Dafür gehen dein heutiger Tag und Mittelwerte der letzten Wochen an Claude, höchstens einmal am Tag von selbst und einmal, wenn du eine der Seiten nach unten ziehst. Das zählt zu deinem Kontingent. Schaltest du sie aus oder wechselst zu einem anderen Sprachmodell oder zu den Beispieldaten, sind die Karten von heute weg, und neue kommen oft erst morgen. Ohne Karten stehen dort die Texte der App.") }
+                if isClaude { Text.ganz("Mit Karten schreibt Claude Hinweise für Übersicht und Fitness. Dafür gehen dein heutiger Tag und Mittelwerte der letzten Wochen an Claude, höchstens einmal am Tag von selbst und einmal, wenn du eine der Seiten nach unten ziehst. Das zählt zu deinem Kontingent. Schaltest du sie aus oder wechselst zu einem anderen Sprachmodell oder zu den Beispieldaten, sind die Karten von heute weg, und neue kommen oft erst morgen. Ohne Karten stehen dort die Texte der App.") }
             }
             .listRowBackground(Theme.card)
         }
@@ -112,7 +112,7 @@ struct CoachEinstellungenView: View {
         if canBeThorough {
             Section {
                 MenueFeld(title: "Antworten", selection: isThorough, options: [(false, "Standard"), (true, "Gründlich")])
-            } footer: { Text("„Gründlich“ denkt länger nach und verbraucht etwa doppelt so viel.") }
+            } footer: { Text.ganz("„Gründlich“ denkt länger nach und verbraucht etwa doppelt so viel.") }
             .listRowBackground(Theme.card)
         }
     }
@@ -133,7 +133,7 @@ struct CoachEinstellungenView: View {
                     Text("Neu ab \(quota.resetText())").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .padding(.vertical, Theme.Space.xs).accessibilityElement(children: .combine)
-                if let account = server.account { Text.tidy(photos(account.photosLeft)).font(.subheadline).foregroundStyle(Theme.textSoft) }
+                if let account = server.account { Text.ganz(photos(account.photosLeft)).font(.subheadline).foregroundStyle(Theme.textSoft) }
             } else if let problem = server.problem {
                 Text(problem.text()).foregroundStyle(Theme.textSoft)
                 Button("Erneut laden") { Task { await server.loadAccount() } }.formularZeile()
@@ -237,7 +237,7 @@ private struct ProviderZeile: View {
             FarbSymbol(symbol: symbol, color: isSelected ? Theme.accent : Theme.textFaint)
             VStack(alignment: .leading, spacing: 2) {
                 Text(provider.coachName).foregroundStyle(Theme.text)
-                Text(note).font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft)
             }
             Spacer(minLength: Theme.Space.s)
             if isSelected { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Theme.accent).accessibilityHidden(true) }

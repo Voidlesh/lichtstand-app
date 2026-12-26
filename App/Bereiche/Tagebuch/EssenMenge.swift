@@ -38,7 +38,7 @@ struct EssenMengeView: View {
                 if let grams {
                     EssenWerteListe(values: food.per100g * (grams / 100))
                 } else {
-                    Text("Gib eine Menge bis höchstens 5.000 g ein.").foregroundStyle(Theme.textSoft)
+                    Text.ganz("Gib eine Menge bis höchstens 5.000 g ein.").foregroundStyle(Theme.textSoft)
                 }
             }
             .listRowBackground(Theme.card)
@@ -146,7 +146,7 @@ struct EssenEigenesView: View {
                 } header: {
                     Text("Je 100 g")
                 } footer: {
-                    Text("Name und Energie (bis 900 kcal) sind nötig, die übrigen Werte gehen bis 100 g. Leere Felder gelten als nicht angegeben.")
+                    Text.ganz("Name und Energie (bis 900 kcal) sind nötig, die übrigen Werte gehen bis 100 g. Leere Felder gelten als nicht angegeben.")
                 }
                 .listRowBackground(Theme.card)
                 Section("Portion (freiwillig)") {

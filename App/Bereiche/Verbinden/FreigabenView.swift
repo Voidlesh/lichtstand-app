@@ -67,7 +67,7 @@ struct FreigabenView: View {
                 .listRowBackground(Theme.card)
             }
         }
-        .unterLeisteAusblenden().lichtForm(Theme.sleep).umbruchwache()
+        .unterLeisteAusblenden().lichtForm(Theme.sleep)
         .navigationTitle("Freigaben").navigationBarTitleDisplayMode(.inline)
     }
 
@@ -142,7 +142,7 @@ struct EigeneKIEinrichtung: View {
             } footer: { if chosen.isEmpty { Text.ganz("Schalte mindestens einen Bereich ein.").padding(.horizontal, Theme.Space.l) } }
             .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
         }
-        .unterLeisteAusblenden().lichtForm(Theme.sleep).umbruchwache()
+        .unterLeisteAusblenden().lichtForm(Theme.sleep)
         .navigationTitle("Freigaben")
     }
 
@@ -168,7 +168,7 @@ struct EigeneKIEinrichtung: View {
             }
             .padding(Theme.Space.l)
         }
-        .unterLeisteAusblenden().umbruchwache().pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
+        .unterLeisteAusblenden().pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
     }
 
     /// Je Bereich, was darin steht. Beim Journal gehört dazu mehr als beim Assistenten.
@@ -193,7 +193,7 @@ struct EigeneKIEinrichtung: View {
                 .padding(Theme.Space.l)
             }
         }
-        .scrollDismissesKeyboard(.interactively).unterLeisteAusblenden().umbruchwache().pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
+        .scrollDismissesKeyboard(.interactively).unterLeisteAusblenden().pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
     }
 
     /// Zustimmung und Auswahl gelten ab hier, für genau diese Anmeldung.

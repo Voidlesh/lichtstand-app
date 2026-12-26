@@ -96,7 +96,7 @@ struct ErnaehrungNaehrwerte: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             header
             columns
-            Text(unit == .percent ? "Anteil an deinen Kalorien. Ein Punkt entspricht 1 %." : "Stand zum Tagesziel. Ein Punkt entspricht 1 %.")
+            Text.ganz(unit == .percent ? "Anteil an deinen Kalorien. Ein Punkt entspricht 1 %." : "Stand zum Tagesziel. Ein Punkt entspricht 1 %.")
                 .font(.footnote).foregroundStyle(Theme.textFaint)
         }
         .glassCard()
@@ -263,7 +263,7 @@ struct ErnaehrungWerteBlatt: View {
                     more("Zucker", \.sugar, Theme.carbs, isLimit: true)
                     more("Gesättigte Fette", \.saturatedFat, Theme.fat, isLimit: true)
                     more("Salz", \.salt, Theme.textSoft, isLimit: true)
-                    Text("„–“ heißt, dass keine Mahlzeit diesen Wert angibt, „mindestens“, dass er bei einer fehlt.").font(.footnote).foregroundStyle(Theme.textFaint)
+                    Text.ganz("„–“ heißt, dass keine Mahlzeit diesen Wert angibt, „mindestens“, dass er bei einer fehlt.").font(.footnote).foregroundStyle(Theme.textFaint)
                 }
                 .glassCard()
                 .padding(Theme.Space.l)
@@ -299,7 +299,7 @@ struct ErnaehrungQualitaetBlatt: View {
                         ForEach(report.parts) { part in ScorePartRow(Self.neutral(part), color: Theme.good) }
                     }
                     .glassCard()
-                    Text("Bewertet wird die Zusammensetzung im Verhältnis zu dem, was du bisher gegessen hast. Was kein Lebensmittel angibt, zählt nicht mit.")
+                    Text.ganz("Bewertet wird die Zusammensetzung im Verhältnis zu dem, was du bisher gegessen hast. Was kein Lebensmittel angibt, zählt nicht mit.")
                         .font(.footnote).foregroundStyle(Theme.textFaint).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(Theme.Space.l)

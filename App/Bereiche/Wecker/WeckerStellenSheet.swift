@@ -29,7 +29,7 @@ struct WeckerStellenSheet: View {
                         .frame(maxWidth: .infinity).frame(height: 150).mask { wheelFade }.glassCard(padding: Theme.Space.s)
                     CardSection(title: "Tage") {
                         WeckerTage(selection: bind(\.weekdays))
-                        TimelineView(.everyMinute) { time in Text(daysText(now: time.date)).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+                        TimelineView(.everyMinute) { time in Text.ganz(daysText(now: time.date)).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
                     }
                     if model.wecker.display.hasWatch {
                         CardSection(title: "Weckfenster") {

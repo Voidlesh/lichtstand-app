@@ -22,11 +22,11 @@ struct ZyklusEinstellungenView: View {
                 Label {
                     Text("Zykluskalender").font(.headline).foregroundStyle(Theme.text)
                 } icon: { Image(systemName: "calendar").foregroundStyle(Theme.food) }
-                Text(ZyklusText.intro).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                Text.ganz(ZyklusText.intro).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 ForEach(ZyklusText.points, id: \.self) { point in
                     HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                         Text("•").accessibilityHidden(true)
-                        Text(point).fixedSize(horizontal: false, vertical: true)
+                        Text.ganz(point).fixedSize(horizontal: false, vertical: true)
                     }
                     .font(.subheadline).foregroundStyle(Theme.textSoft)
                 }
@@ -48,12 +48,12 @@ struct ZyklusEinstellungenView: View {
             Toggle(isOn: Binding(get: { model.data.settings.cycle.isOn }, set: { on in Task { await model.setCycleOn(on) } })) {
                 FarbLabel("Zykluskalender", "calendar", Theme.food)
             }
-        } footer: { Text(ZyklusText.offNote) }
+        } footer: { Text.ganz(ZyklusText.offNote) }
         .listRowBackground(Theme.card)
 
         Section {
             Toggle(isOn: binding(\.estimates)) { FarbLabel("Periode schätzen", "wand.and.stars", Theme.sleep) }
-        } footer: { Text(ZyklusText.estimateNote) }
+        } footer: { Text.ganz(ZyklusText.estimateNote) }
         .listRowBackground(Theme.card)
 
         Section {
@@ -65,7 +65,7 @@ struct ZyklusEinstellungenView: View {
             Section {
                 Button("Zugriff anfragen") { Task { await model.requestCycleAccess() } }
             } header: { Text("Rechte") } footer: {
-                Text("iOS fragt jede Datenart nur einmal. Später änderst du die Rechte in der Health-App: Profilbild antippen, dann „Apps“ und „Lichtstand“. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen dann einfach.")
+                Text.ganz("iOS fragt jede Datenart nur einmal. Später änderst du die Rechte in der Health-App: Profilbild antippen, dann „Apps“ und „Lichtstand“. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen dann einfach.")
             }
             .listRowBackground(Theme.card)
         }

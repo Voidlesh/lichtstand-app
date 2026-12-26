@@ -105,7 +105,7 @@ struct VitalDetailView: View {
         DetailPage(title: kind.title, look: .glow(color)) {
             if let vital, vital.value != nil || !vital.history.isEmpty {
                 VitalCard(vital: vital, color: color)
-                Text(vital.explanation).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.textSoft)
+                Text.ganz(vital.explanation).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 ZyklusHinweis(vitals: [vital], only: kind)
             } else {
@@ -147,12 +147,12 @@ struct VitalCard: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             header
             if vital.history.count >= 2 { chart } else {
-                Text("Ab zwei gemessenen Tagen erscheint hier dein Verlauf.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("Ab zwei gemessenen Tagen erscheint hier dein Verlauf.").font(.subheadline).foregroundStyle(Theme.textSoft)
             }
             if let range = vital.rangeText {
                 Text(range).font(.footnote).foregroundStyle(Theme.textSoft)
             } else {
-                Text("Dein persönlicher Bereich entsteht, sobald genug Messungen da sind.").font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz("Dein persönlicher Bereich entsteht, sobald genug Messungen da sind.").font(.footnote).foregroundStyle(Theme.textSoft)
             }
         }
         .glassCard()

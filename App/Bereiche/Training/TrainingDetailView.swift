@@ -46,8 +46,8 @@ struct TrainingDetailView: View {
             ForEach(session.blocks) { block in
                 NavigationLink { UebungDetailView(exerciseID: block.exerciseID) } label: { blockCard(block) }.buttonStyle(.card)
             }
-            if session.blocks.isEmpty { Text("Zu dieser Einheit sind keine Sätze gespeichert.").font(.subheadline).foregroundStyle(Theme.textSoft) }
-            if !session.note.isEmpty { Text(session.note).font(.subheadline).foregroundStyle(Theme.text).glassCard() }
+            if session.blocks.isEmpty { Text.ganz("Zu dieser Einheit sind keine Sätze gespeichert.").font(.subheadline).foregroundStyle(Theme.textSoft) }
+            if !session.note.isEmpty { Text.ganz(session.note).font(.subheadline).foregroundStyle(Theme.text).glassCard() }
         }
     }
 
@@ -64,7 +64,7 @@ struct TrainingDetailView: View {
                     .font(.subheadline).accessibilityElement(children: .combine)
                 }
             }
-            if !block.note.isEmpty { Text(block.note).font(.footnote).foregroundStyle(Theme.textFaint).multilineTextAlignment(.leading) }
+            if !block.note.isEmpty { Text.ganz(block.note).font(.footnote).foregroundStyle(Theme.textFaint).multilineTextAlignment(.leading) }
         }
         .glassCard()
     }
@@ -109,7 +109,7 @@ private struct TrainingKopf: View {
                 PageTitle(workout.title ?? workout.kind.name, alignment: .center)
                 Text(facts).font(.subheadline.weight(.medium).monospacedDigit()).foregroundStyle(Theme.textSoft)
             }
-            Label("\(TrainingText.longDate(workout.start)), \(Format.time(workout.start)) bis \(Format.time(workout.end))", systemImage: "calendar")
+            Label(ganz: "\(TrainingText.longDate(workout.start)), \(Format.time(workout.start)) bis \(Format.time(workout.end))", systemImage: "calendar").labelStyle(ZeichenUeberText())
                 .font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text).multilineTextAlignment(.center)
                 .padding(.horizontal, 14).padding(.vertical, Theme.Space.s).background(Theme.card, in: .capsule)
             if hasTitle, workout.isManual { Text("Von dir eingetragen").font(.footnote).foregroundStyle(Theme.textFaint) }

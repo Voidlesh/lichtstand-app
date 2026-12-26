@@ -32,7 +32,7 @@ struct StressView: View {
             TickGauge(value: value, word: StressLevel(value).title).frame(width: 190, height: 190)
                 .accessibilityLabel(stress.showsAverage ? "Stress, Tagesmittel" : "Stress, jetzt")
             VStack(spacing: Theme.Space.xs) {
-                Text(stress.headline).font(.headline).foregroundStyle(Theme.text)
+                Text.ganz(stress.headline).font(.headline).foregroundStyle(Theme.text)
                 Text(stamp(stress)).font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
@@ -53,7 +53,7 @@ struct StressView: View {
         let total = stress.minutesLow + stress.minutesMedium + stress.minutesHigh
         return CardSection(title: "Zeit je Stufe") {
             if total <= 0 {
-                Text("Es gibt noch zu wenige Messungen für eine Aufteilung.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("Es gibt noch zu wenige Messungen für eine Aufteilung.").font(.subheadline).foregroundStyle(Theme.textSoft)
             } else {
                 level(.low, stress.minutesLow, total)
                 level(.medium, stress.minutesMedium, total)
@@ -84,7 +84,7 @@ private struct StressCurve: View {
     var body: some View {
         CardSection(title: "Verlauf des Tages") {
             if stress.curve.isEmpty {
-                Text("An diesem Tag gibt es noch keine Messpunkte.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("An diesem Tag gibt es noch keine Messpunkte.").font(.subheadline).foregroundStyle(Theme.textSoft)
             } else {
                 let pick = stress.curve.nearest(to: selection)
                 ChartReadout(caption: pick.map { "Um \(Format.clock($0.date))" } ?? "Tagesmittel",

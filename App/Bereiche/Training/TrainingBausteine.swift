@@ -65,7 +65,7 @@ private struct TrainingErklaerung: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                Text(text).foregroundStyle(Theme.text).lineSpacing(4).frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.l)
+                Text.ganz(text).foregroundStyle(Theme.text).lineSpacing(4).frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.l)
             }
             .trainingScreen()
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
@@ -124,7 +124,7 @@ struct TrainingZeile<Trailing: View>: View {
             TrainingSymbol(symbol, color: color)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Theme.textSoft) }
+                if !detail.isEmpty { Text.ganz(detail).font(.footnote).foregroundStyle(Theme.textSoft) }
             }
             .multilineTextAlignment(.leading)
             // Ein Spacer daneben nähme dem Text die halbe Breite weg.
@@ -196,7 +196,7 @@ struct TrainingAnstrengung: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(value.map { TrainingEffort.word($0) } ?? "Noch nicht eingeschätzt").font(.headline).foregroundStyle(value == nil ? Theme.textSoft : Theme.text)
-                Text(value.map { TrainingEffort.detail($0) } ?? "Wie hart hat es sich insgesamt angefühlt?").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz(value.map { TrainingEffort.detail($0) } ?? "Wie hart hat es sich insgesamt angefühlt?").font(.subheadline).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityHidden(true)

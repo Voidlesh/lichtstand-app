@@ -29,7 +29,7 @@ struct ClaudeEinrichtung: View {
                     .padding(Theme.Space.l)
                 }
             }
-            .scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden().umbruchwache()
+            .scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden()
             .pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }

@@ -183,7 +183,7 @@ struct HealthAccessCard: View {
         VStack(spacing: Theme.Space.m) {
             Image(systemName: "heart.text.clipboard").font(.title).foregroundStyle(Theme.accent).accessibilityHidden(true)
             Text("Apple Health verbinden").font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            Text("Lichtstand liest Schlaf, Puls und Bewegung und berechnet daraus deine Werte für jeden Tag.")
+            Text.ganz("Lichtstand liest Schlaf, Puls und Bewegung und berechnet daraus deine Werte für jeden Tag.")
                 .font(.subheadline).foregroundStyle(Theme.textSoft)
             Button("Zugriff erlauben", action: ask).buttonStyle(.main).disabled(isAsking)
             .padding(.top, Theme.Space.xs)
@@ -269,7 +269,7 @@ private struct AboutSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
                     ForEach(paragraphs, id: \.self) { (text: String) in
-                        Text(text).font(.body).lineSpacing(4).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                        Text.ganz(text).font(.body).lineSpacing(4).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.xl)
@@ -298,7 +298,7 @@ struct DetailHero: View {
             ScoreRing(value: value, ramp: ramp).frame(width: min(size, 240), height: min(size, 240)).accessibilityLabel(label)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if let sign { Image(systemName: sign).imageScale(.small).foregroundStyle(Theme.color(standing)).accessibilityHidden(true) }
-                Text(headline).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                Text.ganz(headline).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
             .font(.headline)
         }
@@ -348,8 +348,8 @@ struct ChartReadout: View {
     let caption: String, value: String
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(caption).font(.footnote).foregroundStyle(Theme.textSoft)
-            Text(value).scaledFigure(24).foregroundStyle(Theme.text)
+            Text.ganz(caption).font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz(value).scaledFigure(24).foregroundStyle(Theme.text)
                 .contentTransition(.numericText()).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

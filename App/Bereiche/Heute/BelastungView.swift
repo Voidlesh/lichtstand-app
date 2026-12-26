@@ -129,7 +129,7 @@ private struct LoadOverview: View {
                 DayLine(name: metric.name, series: series, ramp: .load, bounds: bounds, marks: marks, surface: Theme.page, height: 236,
                         text: { metric.text($0) }, selection: $selection)
             } else {
-                Text("In diesen 14 Tagen gibt es dazu keine Werte.").font(.subheadline).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 120)
+                Text.ganz("In diesen 14 Tagen gibt es dazu keine Werte.").font(.subheadline).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 120)
             }
             NavigationLink { metric.page } label: {
                 HStack(spacing: 6) { Text(metric.trend == nil ? "Verlauf des Tages öffnen" : "Längeren Verlauf öffnen"); Image(systemName: "arrow.right").accessibilityHidden(true) }
@@ -166,7 +166,7 @@ private struct LoadOverview: View {
         let position = metric == .load ? loadPosition : series.position(metric)
         return VStack(alignment: side, spacing: 2) {
             if let position {
-                Text(position.text).font(.subheadline.weight(.semibold)).foregroundStyle(position.standing == .okay ? Theme.textSoft : Theme.color(position.standing))
+                Text.ganz(position.text).font(.subheadline.weight(.semibold)).foregroundStyle(position.standing == .okay ? Theme.textSoft : Theme.color(position.standing))
             }
             if let range { Text(range).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
         }
@@ -215,7 +215,7 @@ private struct WorkoutLine: View {
             ActivityDot(.done(symbol: workout.kind.symbol, color: workout.kind.isStrength ? Theme.strength : Theme.accent), size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(workout.title ?? workout.kind.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text(detail).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
+                Text.ganz(detail).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
@@ -234,13 +234,13 @@ private struct LoadCurve: View {
     var body: some View {
         CardSection(title: "Verlauf des Tages") {
             if load.curve.count < 2 {
-                Text("Die Kurve erscheint, sobald der Tag ein paar Stunden Daten hat.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("Die Kurve erscheint, sobald der Tag ein paar Stunden Daten hat.").font(.subheadline).foregroundStyle(Theme.textSoft)
             } else {
                 let pick = load.curve.nearest(to: selection)
                 ChartReadout(caption: pick.map { "Um \(Format.clock($0.date))" } ?? (day == .today ? "Stand \(Format.clock(load.curve.last?.date ?? day.start()))" : "Am Tagesende"),
                              value: "\(Format.number(pick?.value ?? load.score)) %")
                 chart(pick)
-                Text(load.isLimitOnly ? "Das helle Band endet an deiner Obergrenze." : "Das helle Band ist dein Zielbereich.").font(.footnote).foregroundStyle(Theme.textFaint)
+                Text.ganz(load.isLimitOnly ? "Das helle Band endet an deiner Obergrenze." : "Das helle Band ist dein Zielbereich.").font(.footnote).foregroundStyle(Theme.textFaint)
             }
         }
     }
@@ -287,7 +287,7 @@ private struct ShareSection: View {
         let total = shares.reduce(0) { $0 + $1.points }
         CardSection(title: "So setzt sich der Wert zusammen") {
             if total <= 0 {
-                Text("Bisher ist noch keine messbare Belastung dazugekommen.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("Bisher ist noch keine messbare Belastung dazugekommen.").font(.subheadline).foregroundStyle(Theme.textSoft)
             } else {
                 bar(total)
                 ForEach(shares) { (share: Share) in row(share, total: total) }
@@ -313,7 +313,7 @@ private struct ShareSection: View {
             Circle().fill(share.color).frame(width: 8, height: 8).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(share.id).font(.subheadline).foregroundStyle(Theme.text)
-                Text(share.note).font(.footnote).foregroundStyle(Theme.textFaint)
+                Text.ganz(share.note).font(.footnote).foregroundStyle(Theme.textFaint)
             }
             Spacer()
             Text(Format.percent(share.points / total)).font(.body.monospacedDigit()).foregroundStyle(Theme.text)
@@ -340,7 +340,7 @@ private struct ZoneSection: View {
         let longest = minutes.max() ?? 0
         CardSection(title: "Zeit in Pulszonen") {
             if longest <= 0 {
-                Text(emptyText).font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz(emptyText).font(.subheadline).foregroundStyle(Theme.textSoft)
             } else {
                 ForEach(Array(minutes.prefix(5).enumerated()), id: \.offset) { (index: Int, value: Double) in
                     VStack(alignment: .leading, spacing: 6) {

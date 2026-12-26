@@ -110,11 +110,24 @@ final class KIServerTests: XCTestCase {
         user.app.buttons["Löschen"].firstMatch.tap(); user.confirmNotice("Nur hier gelöscht")
     }
 
-    /// Gegenprobe zu `umbruchwache()`: Ohne den Schutz an der Wurzel meldet sie sich auf jeder der drei Seiten, mit ihm nicht.
+    /// Gegenprobe zu `umbruchwache()`: Ohne den Schutz meldet sie sich auf jeder der drei Seiten und im Blatt eines Hinweises, mit ihm nicht.
     func testUmbruchwache() {
-        for screen in ["assistent", "einrichtung", "schaetzung"] {
+        for screen in ["assistent", "einrichtung", "schaetzung", "heute"] {
             for isOff in [true, false] {
-                let user = open(screen, "text", more: isOff ? ["-silbentrennung"] : []), mark = user.app.descendants(matching: .any)["umbruch"], quote = user.app.descendants(matching: .any)["umbruch-zeichen"]
+                let user = open(screen, "text", more: isOff ? ["-silbentrennung"] : [])
+                var place = user.app.descendants(matching: .any)
+                if screen == "heute" {
+                    let hint = place.matching(identifier: "hinweis").firstMatch
+                    guard hint.waitForExistence(timeout: 40) else { XCTFail("Kein Hinweis auf der Übersicht"); continue }
+                    user.settle()
+                    if !hint.isHittable { _ = user.scroll(to: hint) }
+                    hint.tap()
+                    let sheet = place.matching(identifier: "blatttext").firstMatch
+                    guard sheet.waitForExistence(timeout: 10) else { XCTFail("Das Blatt ist nicht offen"); continue }
+                    // Nur im Blatt suchen, die Seite dahinter meldet sich selbst.
+                    place = sheet.descendants(matching: .any)
+                }
+                let mark = place.matching(identifier: "umbruch").firstMatch, quote = place.matching(identifier: "umbruch-zeichen").firstMatch
                 user.settle()
                 XCTAssertEqual(mark.waitForExistence(timeout: isOff ? 5 : 1), isOff, "\(screen), Schutz \(isOff ? "aus" : "an")")
                 XCTAssertEqual(quote.waitForExistence(timeout: isOff ? 5 : 1), isOff, "\(screen), Schlusszeichen, Schutz \(isOff ? "aus" : "an")")

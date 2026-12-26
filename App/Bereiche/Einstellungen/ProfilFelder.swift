@@ -136,7 +136,7 @@ struct MenueWert: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(text).multilineTextAlignment(.trailing)
+            Text.ganz(text).multilineTextAlignment(.trailing)
             Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.medium)).accessibilityHidden(true)
         }
         .foregroundStyle(Theme.accent)

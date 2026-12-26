@@ -82,9 +82,9 @@ struct TrainingEintragenView: View {
     }
 
     @ViewBuilder private var notes: some View {
-        if let problem { Label(problem, systemImage: "info.circle").font(.footnote).foregroundStyle(Theme.textSoft) }
+        if let problem { Label(ganz: problem, systemImage: "info.circle").labelStyle(ZeichenUeberText()).font(.footnote).foregroundStyle(Theme.textSoft) }
         if let overlap {
-            Label("In dieser Zeit gibt es schon ein Training: \(overlap.title ?? overlap.kind.name), \(Format.time(overlap.start)). Überschneiden sie sich zum großen Teil, zählt nur eines davon.", systemImage: "square.on.square")
+            Label(ganz: "In dieser Zeit gibt es schon ein Training: \(overlap.title ?? overlap.kind.name), \(Format.time(overlap.start)). Überschneiden sie sich zum großen Teil, zählt nur eines davon.", systemImage: "square.on.square").labelStyle(ZeichenUeberText())
                 .font(.footnote).foregroundStyle(Theme.attention)
         }
     }

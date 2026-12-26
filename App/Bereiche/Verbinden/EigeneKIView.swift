@@ -27,7 +27,7 @@ struct EigeneKIView: View {
             EmptyNote(symbol: "pause.fill", title: "Im Demo-Modus ruht die Übertragung", text: "Beispieldaten gehen nie an den Server. Schalte den Demo-Modus in den Einstellungen aus, dann richtest du hier deine KI ein.")
                 .padding(Theme.Space.l)
         }
-        .unterLeisteAusblenden().umbruchwache().pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.2)
+        .unterLeisteAusblenden().pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.2)
     }
 }
 
@@ -90,7 +90,7 @@ private struct EigeneKIInhalt: View {
             }
             .padding(Theme.Space.l)
         }
-        .scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden().umbruchwache().pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
+        .scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden().pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
     }
 
     private func point(_ symbol: String, _ text: String) -> some View {
@@ -123,7 +123,7 @@ private struct EigeneKIInhalt: View {
                 if !isExpired, !engine.isUnchecked { stop }
             }
         }
-        .unterLeisteAusblenden().lichtForm(Theme.sleep).umbruchwache()
+        .unterLeisteAusblenden().lichtForm(Theme.sleep)
         .sheet(item: $opened) { VorschlaegeBlatt(group: $0) }
         .task { isDenied = await Reminders.isDenied() }
     }

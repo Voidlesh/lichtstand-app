@@ -67,7 +67,7 @@ struct FotoBlatt: View {
                         sources
                         // Ohne ein weiteres Foto gäbe es hierzu nichts zu beachten.
                         reports
-                        Text("Claude bekommt das Foto mit deiner Frage und mit jeder weiteren in diesem Gespräch. Lichtstand verkleinert es, entfernt Ort und Aufnahmedaten und speichert es nicht. Achte darauf, was sonst darauf zu sehen ist.")
+                        Text.ganz("Claude bekommt das Foto mit deiner Frage und mit jeder weiteren in diesem Gespräch. Lichtstand verkleinert es, entfernt Ort und Aufnahmedaten und speichert es nicht. Achte darauf, was sonst darauf zu sehen ist.")
                             .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -77,7 +77,7 @@ struct FotoBlatt: View {
             .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { headHeight = $0 }
             .scrollBounceBehavior(.basedOnSize)
             .unterLeisteAusblenden().untenFest { Notrufzeile.talk.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { barHeight = $0 } }
-            .umbruchwache().pageBackground(Theme.sleep)
+            .pageBackground(Theme.sleep)
             .navigationTitle("Foto anhängen").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
@@ -130,7 +130,7 @@ struct FotoBlatt: View {
     private func row(_ title: String, _ symbol: String) -> some View {
         HStack(spacing: Theme.Space.m) {
             if isReading, symbol == "photo.fill" { ProgressView().frame(width: 28) } else { Image(systemName: symbol).foregroundStyle(Theme.accent).frame(width: 28).accessibilityHidden(true) }
-            Text(title).font(.body.weight(.medium)).foregroundStyle(Theme.text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            Text.ganz(title).font(.body.weight(.medium)).foregroundStyle(Theme.text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s).frame(minHeight: 56).contentShape(.rect)
@@ -171,7 +171,7 @@ struct FotoBlatt: View {
     private var reports: some View {
         VStack(alignment: .leading, spacing: 2) {
             Label { Text("Bitte keine Befunde fotografieren.").fontWeight(.semibold).foregroundStyle(Theme.text) } icon: { Image(systemName: "hand.raised.fill").foregroundStyle(Theme.attention) }
-            Text("Lichtstand wertet keine Laborbefunde aus. Laborwerte trägst du unter Körper selbst ein, sie bleiben auf deinem iPhone.").font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz("Lichtstand wertet keine Laborbefunde aus. Laborwerte trägst du unter Körper selbst ein, sie bleiben auf deinem iPhone.").font(.footnote).foregroundStyle(Theme.textSoft)
         }
         .font(.subheadline).fixedSize(horizontal: false, vertical: true)
     }
@@ -187,7 +187,7 @@ struct FotoBlatt: View {
     }
 
     private func note(_ text: String) -> some View {
-        Label { Text(text).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
+        Label { Text.ganz(text).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }.labelStyle(ZeichenUeberText())
             .font(.subheadline).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -206,7 +206,7 @@ struct AnhangLeiste: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.m) {
                 Image(uiImage: attached.image).resizable().scaledToFill().frame(width: 52, height: 52).clipShape(.rect(cornerRadius: 14, style: .continuous)).accessibilityHidden(true)
-                Text("Foto angehängt").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                Text.ganz("Foto angehängt").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Button(action: remove) {
                     Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.textSoft).tapSquare()
@@ -256,7 +256,7 @@ struct FotoImGespraech: View {
                 .background(Theme.cardStrong).clipShape(.rect(cornerRadius: 22, style: .continuous))
                 .task { if image == nil { image = await UIImage(data: photo.jpeg)?.byPreparingThumbnail(ofSize: CGSize(width: 672, height: 672)) } }
         } else {
-            Label(Self.lost, systemImage: "photo").font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+            Label(ganz: Self.lost, systemImage: "photo").labelStyle(ZeichenUeberText()).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

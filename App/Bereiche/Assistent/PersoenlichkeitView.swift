@@ -18,13 +18,13 @@ struct PersoenlichkeitView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                Text("So antwortet Claude auf die Frage „Soll ich heute trainieren?“").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("So antwortet Claude auf die Frage „Soll ich heute trainieren?“").font(.subheadline).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.l)
                 cards
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     Text("So sollst du mit mir reden").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                     // Über dem Feld, darunter läge der Hinweis hinter der Tastatur.
-                    Text.tidy(isHeld ? "Dein Wunsch geht nicht mit, weil darin ein geschützter Wert wie Labor, Zyklus oder Wecker vorkommt." : "Zum Beispiel: „Erklär Fachwörter und fass dich kurz.“")
+                    Text.ganz(isHeld ? "Dein Wunsch geht nicht mit, weil darin ein geschützter Wert wie Labor, Zyklus oder Wecker vorkommt." : "Zum Beispiel: „Erklär Fachwörter und fass dich kurz.“")
                         .font(.footnote).foregroundStyle(isHeld ? Theme.text : Theme.textSoft)
                     TextField(leise: "Dein Wunsch", text: $wish, axis: .vertical).lineLimit(3...8).focused($isTyping).foregroundStyle(Theme.text)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading).glassCard().tippKasten($isTyping).accessibilityLabel("So sollst du mit mir reden")
@@ -32,12 +32,12 @@ struct PersoenlichkeitView: View {
                     Text("\(wish.count) von \(Persona.longestWish) Zeichen").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.l)
-                Label { Text("Beides gilt ab dem nächsten Gespräch mit Claude.") } icon: { Image(systemName: "info.circle") }
+                Label { Text.ganz("Beides gilt ab dem nächsten Gespräch mit Claude.") } icon: { Image(systemName: "info.circle") }.labelStyle(ZeichenUeberText())
                     .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.l)
             }
             .padding(.vertical, Theme.Space.l)
         }
-        .scrollDismissesKeyboard(.interactively).unterLeisteAusblenden().ohneSilbentrennung().umbruchwache().pageBackground(Theme.sleep, strength: 0.14).tint(Theme.accent)
+        .scrollDismissesKeyboard(.interactively).unterLeisteAusblenden().pageBackground(Theme.sleep, strength: 0.14).tint(Theme.accent)
         .navigationTitle("Persönlichkeit").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // Die Eingabetaste macht hier einen Absatz, und auf dem kleinen iPhone verdeckt die Tastatur den Rest der Seite.
@@ -87,8 +87,8 @@ private struct PersonaKarte: View {
                 Text(persona.name).font(.headline).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(isSelected ? Theme.accent : Theme.textFaint).accessibilityHidden(true)
             }
-            Text(persona.note).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
-            Text("„\(persona.example)“").font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+            Text.ganz(persona.note).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+            Text.ganz("„\(persona.example)“").font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(Theme.Space.m).background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.row, style: .continuous))
         }
         .multilineTextAlignment(.leading).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).glassCard()

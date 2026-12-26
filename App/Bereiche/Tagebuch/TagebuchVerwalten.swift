@@ -26,7 +26,7 @@ struct TagebuchVerwaltenView: View {
                         if let index = offsets.first, model.data.tags.indices.contains(index) { pendingDelete = model.data.tags[index] }
                     }
                 } footer: {
-                    Text("Ziehe die Griffe, um die Reihenfolge zu ändern. Löschen kannst du nur eigene Einträge.")
+                    Text.ganz("Ziehe die Griffe, um die Reihenfolge zu ändern. Löschen kannst du nur eigene Einträge.")
                 }
                 .listRowBackground(Theme.card)
                 Section {
@@ -36,7 +36,7 @@ struct TagebuchVerwaltenView: View {
                 if !own.isEmpty {
                     Section {
                         FreigabeSchalter()
-                    } header: { Text("Für KI freigeben") } footer: { Text(FreigabeSchalter.note) }
+                    } header: { Text("Für KI freigeben") } footer: { Text.ganz(FreigabeSchalter.note) }
                     .listRowBackground(Theme.card)
                 }
                 Section {
@@ -142,7 +142,7 @@ struct TagebuchNeuView: View {
                 .listRowBackground(Theme.card)
                 Section {
                     if isPrivate { Text(FreigabeSchalter.never).foregroundStyle(Theme.textSoft) } else { Toggle("Für KI freigeben", isOn: $isShared) }
-                } footer: { if !isPrivate { Text(FreigabeSchalter.note) } }
+                } footer: { if !isPrivate { Text.ganz(FreigabeSchalter.note) } }
                 .listRowBackground(Theme.card)
             }
             .lichtForm(Theme.accent)

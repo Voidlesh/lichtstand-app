@@ -39,7 +39,7 @@ struct EinstellungenView: View {
                     .foregroundStyle(Theme.onAccent).frame(width: 62, height: 62)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.data.profile.name.isEmpty ? "Dein Profil" : model.data.profile.name).font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
-                        Text(profileText).font(.subheadline).foregroundStyle(Theme.textSoft)
+                        Text.ganz(profileText).font(.subheadline).foregroundStyle(Theme.textSoft)
                     }
                 }
                 .padding(.vertical, Theme.Space.s)
@@ -73,7 +73,7 @@ struct EinstellungenView: View {
             NavigationLink { QuellenView() } label: { FarbLabel("Datenquellen und Lizenzen", "doc.text.fill", Theme.textSoft) }
             LabeledContent { Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–") } label: { FarbLabel("Version", "info", Theme.textFaint) }
         } header: { Text("Über Lichtstand") } footer: {
-            Text("Lichtstand ist kein Medizinprodukt. Die Werte ersetzen keine ärztliche Untersuchung.")
+            Text.ganz("Lichtstand ist kein Medizinprodukt. Die Werte ersetzen keine ärztliche Untersuchung.")
         }
         .listRowBackground(Theme.card)
     }
@@ -187,12 +187,12 @@ private struct NachrichtenAbschnitt: View {
             Toggle(isOn: binding(\.notifyMorning)) { FarbLabel("Morgenbericht", "sunrise.fill", Theme.load) }
             Toggle(isOn: binding(\.notifyBedtime)) { FarbLabel("Zeit fürs Bett", "bed.double.fill", Theme.sleep) }
             if isDenied {
-                Text("iOS zeigt keine Mitteilungen von Lichtstand. Schalte sie in den iPhone-Einstellungen ein.").font(.footnote).foregroundStyle(Theme.attention)
+                Text.ganz("iOS zeigt keine Mitteilungen von Lichtstand. Schalte sie in den iPhone-Einstellungen ein.").font(.footnote).foregroundStyle(Theme.attention)
                 Button("iPhone-Einstellungen öffnen") {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                 }
             }
-        } header: { Text("Mitteilungen") } footer: { if let note { Text(note) } }
+        } header: { Text("Mitteilungen") } footer: { if let note { Text.ganz(note) } }
         .listRowBackground(Theme.card)
         .task { isDenied = await Reminders.isDenied() }
         // Zurück aus den iPhone-Einstellungen kann es sich geändert haben.
@@ -238,10 +238,10 @@ private struct WetterAbschnitt: View {
                 if isOn { Task { await WeatherService.shared.refresh() } } else { WeatherService.shared.stop() }
             })) { FarbLabel("Wetter anzeigen", "cloud.sun.fill", Theme.water) }
             if model.data.settings.weatherEnabled, let problem = WeatherService.shared.problem {
-                Text(problem).font(.footnote).foregroundStyle(Theme.attention)
+                Text.ganz(problem).font(.footnote).foregroundStyle(Theme.attention)
             }
         } header: { Text("Wetter") } footer: {
-            Text(WeatherService.privacy)
+            Text.ganz(WeatherService.privacy)
         }
         .listRowBackground(Theme.card)
     }
@@ -266,14 +266,14 @@ private struct DatenAbschnitt: View {
         Section {
             Toggle(isOn: Binding(get: { model.data.settings.demoMode }, set: { model.switchDemo($0, router) })) { FarbLabel("Demo-Modus", "theatermasks.fill", Theme.strength) }
         } footer: {
-            Text("Zeigt Beispieldaten. Deine eigenen Einträge bleiben gespeichert und sind nach dem Ausschalten wieder da. Was du im Demo-Modus einträgst, wird nicht behalten.")
+            Text.ganz("Zeigt Beispieldaten. Deine eigenen Einträge bleiben gespeichert und sind nach dem Ausschalten wieder da. Was du im Demo-Modus einträgst, wird nicht behalten.")
         }
         .listRowBackground(Theme.card)
 
         Section {
             NavigationLink { AenderungenView() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: changesText) }
         } header: { Text("Daten") } footer: {
-            Text("Was der Assistent oder deine eigene KI geändert hat. Du kannst es 30\u{A0}Tage lang zurücknehmen.")
+            Text.ganz("Was der Assistent oder deine eigene KI geändert hat. Du kannst es 30\u{A0}Tage lang zurücknehmen.")
         }
         .listRowBackground(Theme.card)
 
@@ -288,9 +288,9 @@ private struct DatenAbschnitt: View {
                     case .failure(let error): message = "Sichern fehlgeschlagen: \(error.localizedDescription)"
                     }
                 }
-            if let message { Text(message).font(.footnote).foregroundStyle(Theme.textSoft) }
+            if let message { Text.ganz(message).font(.footnote).foregroundStyle(Theme.textSoft) }
         } header: { Text("Export") } footer: {
-            Text(exportNote)
+            Text.ganz(exportNote)
         }
         .listRowBackground(Theme.card)
 
@@ -310,7 +310,7 @@ private struct DatenAbschnitt: View {
                     Text(hasCopy ? "Bisher ist nichts gelöscht. Löschst du nur hier, löscht Lichtstand die Kopie und deinen Zugang auf dem Server, sobald er erreichbar ist. Bis dahin kann eine verbundene KI weiter lesen." : "Bisher ist nichts gelöscht. Löschst du nur hier, löscht Lichtstand deinen Zugang auf dem Server, sobald er erreichbar ist.")
                 }
         } footer: {
-            Text("Löscht alles, was Lichtstand gespeichert hat\(ServerZugang.shared.access == .ready ? ", auch deinen Zugang\(hasCopy ? " und die Kopie deiner Werte" : "") auf dem Server" : ""). Was in Apple Health steht, bleibt dort.\([.on, .left, .noPermission, .notAsked].contains(KalenderZugang.shared.state) ? " Der Kalender „Lichtstand“ bleibt auch stehen. Löschen kannst du ihn unter „Kalender“." : "")")
+            Text.ganz("Löscht alles, was Lichtstand gespeichert hat\(ServerZugang.shared.access == .ready ? ", auch deinen Zugang\(hasCopy ? " und die Kopie deiner Werte" : "") auf dem Server" : ""). Was in Apple Health steht, bleibt dort.\([.on, .left, .noPermission, .notAsked].contains(KalenderZugang.shared.state) ? " Der Kalender „Lichtstand“ bleibt auch stehen. Löschen kannst du ihn unter „Kalender“." : "")")
         }
         .listRowBackground(Theme.card)
     }

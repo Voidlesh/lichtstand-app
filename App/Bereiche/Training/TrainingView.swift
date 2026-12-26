@@ -342,7 +342,7 @@ private struct TrainingTag: View {
             ActivityDot(day > .today ? .plannedRest : .rest, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(restTitle).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
-                if day <= .today { Text("Ohne Uhr trainiert? Trag es über das Plus ein.").font(.footnote).foregroundStyle(Theme.textFaint) }
+                if day <= .today { Text.ganz("Ohne Uhr trainiert? Trag es über das Plus ein.").font(.footnote).foregroundStyle(Theme.textFaint) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -454,7 +454,7 @@ private struct RoutineKachel: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 name.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text(detail).font(.footnote).foregroundStyle(Theme.textSoft).lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.75)
+                Text.ganz(detail).font(.footnote).foregroundStyle(Theme.textSoft).lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.75)
             }
             .multilineTextAlignment(.leading)
         }

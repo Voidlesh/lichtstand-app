@@ -75,7 +75,7 @@ struct LaborLage: View {
     private func outside(_ symbol: String, _ text: String) -> some View {
         HStack(spacing: 4) {
             Image(systemName: symbol).imageScale(.small).accessibilityHidden(true)
-            Text(text)
+            Text.ganz(text)
         }
         .font(.footnote.weight(.semibold)).foregroundStyle(Theme.attention)
     }
@@ -91,7 +91,7 @@ struct LaborZeile: View {
     var body: some View {
         HStack(spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 1) {
-                Text([name, code].compactMap { $0 }.joined(separator: "\u{a0}· ")).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                Text.ganz([name, code].compactMap { $0 }.joined(separator: "\u{a0}· ")).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 figure.font(.headline.monospacedDigit()).foregroundStyle(Theme.text).lineLimit(typeSize.isAccessibilitySize ? 3 : 1).minimumScaleFactor(0.7)
                 LaborLage(result)
             }

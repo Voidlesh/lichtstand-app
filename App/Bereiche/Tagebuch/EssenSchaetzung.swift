@@ -194,7 +194,7 @@ struct EssenSchaetzungView: View {
         page {
             VStack(spacing: Theme.Space.l) {
                 hintBlock
-                Text(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 if isMain { Button(action, action: open).buttonStyle(.main(Theme.food)) }
                 if !items.isEmpty {
                     if isMain { Knopfkarte([("Zurück zu deinen Zutaten", { isReviewing = true })]) } else { Button("Zurück zu deinen Zutaten") { isReviewing = true }.buttonStyle(.main(Theme.food)) }
@@ -230,7 +230,7 @@ struct EssenSchaetzungView: View {
             } header: {
                 Text("Was hast du gegessen?")
             } footer: {
-                Text("Mengen machen die Schätzung genauer.")
+                Text.ganz("Mengen machen die Schätzung genauer.")
             }
             .listRowBackground(Theme.card)
             photoSection
@@ -245,7 +245,7 @@ struct EssenSchaetzungView: View {
                         .listRowBackground(Color.clear)
                 }
             } footer: {
-                Text(provider == .claude
+                Text.ganz(provider == .claude
                     ? "Text und Foto gehen über unseren Server an Claude. Du prüfst alles, erst dann steht es im Tagebuch."
                     : "Apples Sprachmodell schätzt auf deinem iPhone. Du prüfst alles, erst dann steht es im Tagebuch.")
                     .padding(.bottom, Theme.Space.xl)
@@ -296,7 +296,7 @@ struct EssenSchaetzungView: View {
 
     /// Dasselbe Zeichen wie im Gespräch.
     private func failureText(_ failure: CoachFehler) -> some View {
-        Label { Text(failure.message).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
+        Label { Text.ganz(failure.message).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }.labelStyle(ZeichenUeberText())
     }
 
     /// Fotos wertet nur Claude aus. Ist es nicht gewählt, steht davon nichts da.
@@ -308,7 +308,7 @@ struct EssenSchaetzungView: View {
                     Button("Foto aufnehmen", systemImage: "camera") { openCamera() }.labelStyle(ZeichenUeberText()).formularZeile()
                 }
                 if cameraDenied {
-                    Text("Lichtstand darf die Kamera nicht benutzen. Erlaube sie in den iPhone-Einstellungen oder wähle ein Foto aus.").foregroundStyle(Theme.textSoft)
+                    Text.ganz("Lichtstand darf die Kamera nicht benutzen. Erlaube sie in den iPhone-Einstellungen oder wähle ein Foto aus.").foregroundStyle(Theme.textSoft)
                     Button("Einstellungen öffnen") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
@@ -318,7 +318,7 @@ struct EssenSchaetzungView: View {
             } header: {
                 Text("Foto")
             } footer: {
-                Text("Lichtstand verkleinert das Foto, entfernt Ort und Datum und speichert es nicht. Achte darauf, was sonst zu sehen ist.")
+                Text.ganz("Lichtstand verkleinert das Foto, entfernt Ort und Datum und speichert es nicht. Achte darauf, was sonst zu sehen ist.")
             }
             .listRowBackground(Theme.card)
         }
@@ -469,7 +469,7 @@ struct EssenSchaetzungView: View {
                 if items.isEmpty { Text("Noch keine Zutaten.").foregroundStyle(Theme.textSoft) }
                 Button("Zutat hinzufügen", systemImage: "plus") { sheet = .search }.formularZeile()
             } footer: {
-                if isEstimated || dropped > 0 { Text(reviewNote) }
+                if isEstimated || dropped > 0 { Text.ganz(reviewNote) }
             }
             .listRowBackground(Theme.card)
             Section("Zusammen") { EssenWerteListe(values: total) }.listRowBackground(Theme.card)
@@ -486,7 +486,7 @@ struct EssenSchaetzungView: View {
     }
 
     private func notice(_ text: String, _ symbol: String) -> some View {
-        Label { Text(text).foregroundStyle(Theme.text) } icon: { Image(systemName: symbol).foregroundStyle(Theme.attention) }
+        Label { Text.ganz(text).foregroundStyle(Theme.text) } icon: { Image(systemName: symbol).foregroundStyle(Theme.attention) }.labelStyle(ZeichenUeberText())
     }
 
     private var standing: BasketStanding {
@@ -576,7 +576,7 @@ private struct Knopfkarte: View {
             ForEach(rows.indices, id: \.self) { index in
                 if index > 0 { Divider().overlay(Theme.line).padding(.horizontal, Theme.Space.l) }
                 Button(action: rows[index].action) {
-                    Text(rows[index].title).foregroundStyle(Theme.accent).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    Text.ganz(rows[index].title).foregroundStyle(Theme.accent).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         .padding(.vertical, Theme.Space.s).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading).padding(.horizontal, Theme.Space.l).contentShape(.rect)
                 }
                 .buttonStyle(.plain)

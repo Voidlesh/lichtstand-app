@@ -58,12 +58,6 @@ enum Pruefansicht: String, CaseIterable {
     /// `-rollzaehler`: zählt mit, wie oft das Gespräch neu entscheidet, wohin es rollt.
     static let countsScrolling = arguments.contains("-rollzaehler")
 
-    /// `-umbruch`: meldet Seiten, auf denen Texte mit „…“ enden könnten.
-    static let watchesText = arguments.contains("-umbruch")
-
-    /// `-silbentrennung`: lässt den Schutz dagegen weg, als Gegenprobe.
-    static let keepsHyphens = arguments.contains("-silbentrennung")
-
     /// `-uhr <Minuten>`: stellt die Uhr der Gespräche vor, damit vertrauliche ablaufen.
     static let clockShift: TimeInterval = {
         guard let i = arguments.firstIndex(of: "-uhr"), arguments.indices.contains(i + 1) else { return 0 }

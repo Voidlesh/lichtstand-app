@@ -83,6 +83,19 @@ struct HinweisStapel: View {
 
 private extension HintItem { var isFixed: Bool { if case .fixed = self { true } else { false } } }
 
+/// In den Bedienungshilfe-Größen ohne Zeichen: Daneben bräche „nachfragen“ mitten im Wort.
+private struct NachfragenKnopf: View {
+    let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Button(action: action) {
+            if typeSize.isAccessibilitySize { Text.ganz("Dazu nachfragen") } else { Label { Text.ganz("Dazu nachfragen") } icon: { Image(systemName: "bubble.left.fill") } }
+        }
+        .buttonStyle(.main)
+    }
+}
+
 /// Ganzer Text einer Karte vom Assistenten. Fremder Text: Er erscheint nur als Text, ohne Link und Markdown.
 private struct KartenBlatt: View {
     let card: AssistantCard, made: Date, ask: () -> Void
@@ -99,7 +112,7 @@ private struct KartenBlatt: View {
             }
             .padding(.top, Theme.Space.s)
         } actions: {
-            Button("Dazu nachfragen", systemImage: "bubble.left.fill", action: ask).buttonStyle(.main)
+            NachfragenKnopf(action: ask)
         }
     }
 }
@@ -113,9 +126,9 @@ private struct HinweisBlatt: View {
         Textblatt(glow: briefing.topic.color) {
             Text(briefing.topic.emoji).font(.largeTitle).accessibilityHidden(true)
             PageTitle(briefing.title, subtitle: HeuteText.titledDay(day) + (briefing.stamp.map { ", \($0)\u{A0}Uhr" } ?? ""))
-            Text.tidy(briefing.text).font(.body).lineSpacing(5).foregroundStyle(Theme.text).padding(.top, Theme.Space.xs)
+            Text.ganz(briefing.text).font(.body).lineSpacing(5).foregroundStyle(Theme.text).padding(.top, Theme.Space.xs)
         } actions: {
-            Button("Dazu nachfragen", systemImage: "bubble.left.fill") { ask(question) }.buttonStyle(.main)
+            NachfragenKnopf { ask(question) }
         }
     }
 

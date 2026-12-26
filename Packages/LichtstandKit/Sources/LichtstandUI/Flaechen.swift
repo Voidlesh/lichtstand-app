@@ -58,6 +58,7 @@ public extension View {
                 }
             }.ignoresSafeArea()
         }
+        .umbruchwache()
     }
 
     /// Nachthimmel der Schlafseite samt nachtblauer Karten.
@@ -68,6 +69,7 @@ public extension View {
                 StarField().frame(height: 420)
             }.ignoresSafeArea()
         }
+        .umbruchwache()
     }
 }
 

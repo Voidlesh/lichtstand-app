@@ -186,7 +186,7 @@ struct TwoWeekSection: View {
             SectionHeader(title) { if let metric { TrendLink(metric: metric) } }
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 if series.count < 2 {
-                    Text("Ab dem zweiten Tag mit Werten siehst du hier deinen Verlauf.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                    Text.ganz("Ab dem zweiten Tag mit Werten siehst du hier deinen Verlauf.").font(.subheadline).foregroundStyle(Theme.textSoft)
                 } else {
                     readout(series)
                     DayLine(name: title, series: series, ramp: ramp, surface: surface.fill, text: text, selection: $selection)

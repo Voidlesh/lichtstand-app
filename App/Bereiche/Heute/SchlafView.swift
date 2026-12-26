@@ -101,7 +101,7 @@ private struct SleepNeedSheet: View {
                         ValueLine("Offenes Defizit aus 14 Nächten", sleep.debtMinutes < 1 ? "keines" : Format.duration(sleep.debtMinutes))
                     }
                     .font(.subheadline).glassCard()
-                    Text("Zu deinem Grundbedarf kommen Belastung und Defizit dazu, ein Nickerchen zählt dagegen. Einen festen Grundbedarf stellst du im Profil ein.")
+                    Text.ganz("Zu deinem Grundbedarf kommen Belastung und Defizit dazu, ein Nickerchen zählt dagegen. Einen festen Grundbedarf stellst du im Profil ein.")
                         .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(Theme.Space.l)
@@ -248,7 +248,7 @@ private struct SleepBalanceSection: View {
             SectionHeader("Defizit und 14 Nächte") { TrendLink(metric: .sleepDuration) }
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 if nights.compactMap(\.value).isEmpty {
-                    Text("In diesen 14 Tagen ist keine Nacht aufgezeichnet.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                    Text.ganz("In diesen 14 Tagen ist keine Nacht aufgezeichnet.").font(.subheadline).foregroundStyle(Theme.textSoft)
                 } else {
                     readout(nights, needs)
                     chart(nights, needs)

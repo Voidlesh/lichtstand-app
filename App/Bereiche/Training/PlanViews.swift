@@ -152,7 +152,7 @@ private struct PlanKopf<Mark: View>: View {
             VStack(spacing: 4) {
                 Text(word).font(.subheadline.weight(.semibold)).foregroundStyle(color)
                 PageTitle(name, alignment: .center)
-                if !goal.isEmpty { Text(goal).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
+                if !goal.isEmpty { Text.ganz(goal).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
             }
         }
         .frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.s).padding(.bottom, Theme.Space.xs)
@@ -522,7 +522,7 @@ private struct PlanEinheitEditor: View {
                     Stepper("Dauer: \(Format.duration(Double(unit.targetMinutes)))", value: $unit.targetMinutes, in: 10...300, step: 5)
                 }
                 .listRowBackground(Theme.card)
-                Section { TextField(leise: fallbackTitle, text: $unit.title) } header: { Text("Titel") } footer: { Text("Leer lassen, um „\(fallbackTitle)“ zu benutzen.") }
+                Section { TextField(leise: fallbackTitle, text: $unit.title) } header: { Text("Titel") } footer: { Text.ganz("Leer lassen, um „\(fallbackTitle)“ zu benutzen.") }
                     .listRowBackground(Theme.card)
                 if let remove {
                     Button("Einheit löschen", role: .destructive) { remove(); dismiss() }.foregroundStyle(Theme.alert).listRowBackground(Theme.card)

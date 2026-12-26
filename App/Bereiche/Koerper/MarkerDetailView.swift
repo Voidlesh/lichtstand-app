@@ -50,13 +50,13 @@ struct MarkerDetailView: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             SectionHeader("Warum das zählt").padding(.top, Theme.Space.s)
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                Text(reason).foregroundStyle(Theme.text)
+                Text.ganz(reason).foregroundStyle(Theme.text)
                 if !marker.isMeasured {
                     Label { Text(howToMeasure).foregroundStyle(Theme.text) } icon: { Image(systemName: "lightbulb.fill").foregroundStyle(Theme.accent) }
                 }
             }
             .font(.subheadline).lineSpacing(3).glassCard()
-            Text("Der Beitrag beruht auf Beobachtungsstudien an vielen Menschen. Er beschreibt einen Zusammenhang und sagt nichts Sicheres über dich als Einzelnen.")
+            Text.ganz("Der Beitrag beruht auf Beobachtungsstudien an vielen Menschen. Er beschreibt einen Zusammenhang und sagt nichts Sicheres über dich als Einzelnen.")
                 .font(.footnote).foregroundStyle(Theme.textFaint).padding(.horizontal, Theme.Space.xs).padding(.top, Theme.Space.xs)
         }
         .fixedSize(horizontal: false, vertical: true)

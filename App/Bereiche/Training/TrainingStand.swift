@@ -27,7 +27,7 @@ struct TrainingStandKarte: View {
                 TrainingSymbol(report.phase.trainingSymbol, color: isTooMuch ? Theme.attention : Theme.accent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(report.phase.trainingName).font(.headline).foregroundStyle(isTooMuch ? Theme.attention : Theme.text)
-                    Text(report.headline).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                    Text.ganz(report.headline).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -83,7 +83,7 @@ struct TrainingStandKarte: View {
                 HStack(spacing: Theme.Space.s) {
                     Circle().fill(share.color).frame(width: 9, height: 9).accessibilityHidden(true)
                     Text(share.name).foregroundStyle(Theme.text)
-                    Text(share.note).font(.footnote).foregroundStyle(Theme.textFaint)
+                    Text.ganz(share.note).font(.footnote).foregroundStyle(Theme.textFaint)
                     Spacer(minLength: Theme.Space.s)
                     Text(Format.percent(share.value)).fontWeight(.semibold).monospacedDigit().foregroundStyle(Theme.text)
                 }

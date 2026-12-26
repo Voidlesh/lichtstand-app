@@ -164,9 +164,9 @@ struct SchnellGewichtView: View {
                 TagebuchRundknopf(label: "Mehr", symbol: "plus") { change(0.1) }.disabled(weight == nil)
             }
             if weight == nil {
-                Text("Gib ein Gewicht zwischen 20 und 350 kg ein.").font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
+                Text.ganz("Gib ein Gewicht zwischen 20 und 350 kg ein.").font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
             } else {
-                Text("Tippe auf die Zahl, um sie direkt einzugeben.").font(.footnote).foregroundStyle(Theme.textFaint).multilineTextAlignment(.center)
+                Text.ganz("Tippe auf die Zahl, um sie direkt einzugeben.").font(.footnote).foregroundStyle(Theme.textFaint).multilineTextAlignment(.center)
             }
         } actions: {
             Button("Eintragen") {

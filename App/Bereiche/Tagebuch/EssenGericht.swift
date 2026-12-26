@@ -67,7 +67,7 @@ struct EssenGerichtView: View {
         } header: {
             Text("Zutaten")
         } footer: {
-            Text("Gib die Mengen für das ganze Gericht an, nicht für eine Portion.")
+            Text.ganz("Gib die Mengen für das ganze Gericht an, nicht für eine Portion.")
         }
         .listRowBackground(Theme.card)
     }
@@ -79,7 +79,7 @@ struct EssenGerichtView: View {
             } header: {
                 Text("Je Portion (\(Format.number(recipe.portionGrams)) g)")
             } footer: {
-                Text("Das Gewicht ist die Summe der Zutaten. Verkocht Wasser, trag lieber Portionen statt Gramm ein. „–“ heißt, dass keine Zutat diesen Wert angibt.")
+                Text.ganz("Das Gewicht ist die Summe der Zutaten. Verkocht Wasser, trag lieber Portionen statt Gramm ein. „–“ heißt, dass keine Zutat diesen Wert angibt.")
             }
             .listRowBackground(Theme.card)
         }
@@ -98,7 +98,7 @@ struct EssenGerichtView: View {
                     Text("Schon eingetragene Mahlzeiten bleiben erhalten.")
                 }
         } footer: {
-            Text("Änderungen gelten für neue Einträge. Schon eingetragene Mahlzeiten behalten ihre Werte.")
+            Text.ganz("Änderungen gelten für neue Einträge. Schon eingetragene Mahlzeiten behalten ihre Werte.")
         }
         .listRowBackground(Theme.card)
     }

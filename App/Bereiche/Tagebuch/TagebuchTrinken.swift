@@ -150,7 +150,7 @@ struct TagebuchTrinkBlatt: View {
                 .lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, size * 0.2)
             }
             .frame(width: size, height: size)
-            Text(note).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
+            Text.ganz(note).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
         }
         .accessibilityElement(children: .combine)
     }

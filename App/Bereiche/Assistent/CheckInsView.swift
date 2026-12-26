@@ -58,19 +58,20 @@ struct CheckInsView: View {
             if !checkIns.isEmpty { list(at: now) } else if model.canRunCheckIns { empty }
             if model.canRunCheckIns { new }
         }
-        .unterLeisteAusblenden().lichtForm().ohneSilbentrennung().umbruchwache()
+        .unterLeisteAusblenden().lichtForm()
     }
 
     // MARK: Zustände
 
-    private var needsClaude: some View {
+    @ViewBuilder private var needsClaude: some View {
         Section {
             EmptyNote(symbol: "sparkles", title: model.isServerBlocked ? "Nicht mit Beispieldaten" : "Dafür brauchst du Claude",
                       text: model.isServerBlocked ? "Check-ins fragen Claude nach deinen eigenen Werten. Im Demo-Modus geht das nicht."
                           : "Check-ins beantwortet nur Claude. Wähle „Lichtstand mit Claude“ eine Seite zurück aus und stimme zu.\(checkIns.isEmpty ? "" : " Bis dahin kommt keine Mitteilung.")")
                 .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-            if model.isServerBlocked { Button("Demo-Modus ausschalten") { model.switchDemo(false, router) }.formularZeile().listRowBackground(Theme.card) }
         }
+        // Eigener Abschnitt: Unter der runden Karte stünde die Zeile sonst mit eckigen Oberkanten.
+        if model.isServerBlocked { Section { Button("Demo-Modus ausschalten") { model.switchDemo(false, router) }.formularZeile() }.listRowBackground(Theme.card) }
     }
 
     private var denied: some View {
@@ -104,7 +105,7 @@ struct CheckInsView: View {
                     }
             }
         } header: { Text("\(checkIns.filter { $0.isActive(at: now) }.count) von \(CheckIn.most) aktiv") } footer: {
-            Text("Die Mitteilung nennt keine Werte. Gefragt wird erst, wenn du sie öffnest. Lichtstand plant etwa eine Woche voraus. Öffnest du die App länger nicht, können Mitteilungen ausbleiben.")
+            Text.ganz("Die Mitteilung nennt keine Werte. Gefragt wird erst, wenn du sie öffnest. Lichtstand plant etwa eine Woche voraus. Öffnest du die App länger nicht, können Mitteilungen ausbleiben.")
         }
         .listRowBackground(Theme.card)
     }
@@ -149,7 +150,7 @@ struct CheckInsView: View {
             Button {
                 edited = Bearbeitet(checkIn: CheckIn(title: "", task: "", rhythm: .daily, hour: 8, minute: 0, since: Gespraeche.now), isNew: true)
             } label: { FarbLabel("Eigener Check-in", "plus", Theme.accent) }.formularZeile()
-        } header: { Text("Neu anlegen") } footer: { Text("Du kannst jede Vorlage anpassen, bevor du sie sicherst. Oder sag dem Assistenten, was du möchtest.") }
+        } header: { Text("Neu anlegen") } footer: { Text.ganz("Du kannst jede Vorlage anpassen, bevor du sie sicherst. Oder sag dem Assistenten, was du möchtest.") }
         .disabled(checkIns.count >= CheckIn.mostKept).listRowBackground(Theme.card)
     }
 

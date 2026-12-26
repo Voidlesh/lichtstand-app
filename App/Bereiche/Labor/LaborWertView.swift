@@ -85,9 +85,10 @@ struct LaborWertView: View {
     @ViewBuilder private func content(_ entry: LabEntry) -> some View {
         LaborDiagramm(entry: entry, touched: preselects ? entry.points.dropLast().last?.date : nil)
         if let position = entry.latest.position, position != .within {
-            HStack(alignment: .top, spacing: Theme.Space.m) {
+            ZeichenReihe {
                 Image(systemName: "stethoscope").font(.title3).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
-                Text("Dein letzter Wert liegt außerhalb des Bereichs aus deinem Befund. Was das für dich bedeutet, kann dir nur deine Ärztin oder dein Arzt sagen.")
+            } content: {
+                Text.ganz("Dein letzter Wert liegt außerhalb des Bereichs aus deinem Befund. Was das für dich bedeutet, kann dir nur deine Ärztin oder dein Arzt sagen.")
                     .font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
             }
             .glassCard()
@@ -100,7 +101,7 @@ struct LaborWertView: View {
         }
         if !entry.marker.note.isEmpty {
             SectionHeader("Was ist das?")
-            Text(entry.marker.note).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).glassCard()
+            Text.ganz(entry.marker.note).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).glassCard()
         }
     }
 
@@ -145,7 +146,7 @@ private struct LaborDiagramm: View {
                 chart.frame(height: 230)
                 legend
             } else {
-                Text("Ab zwei Einträgen siehst du hier den Verlauf.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("Ab zwei Einträgen siehst du hier den Verlauf.").font(.subheadline).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true).glassCard()
             }
         }

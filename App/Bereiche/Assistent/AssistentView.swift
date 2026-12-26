@@ -52,7 +52,6 @@ struct AssistentView: View {
             content.unterLeisteAusblenden()
                 // Beim Tippen auf der Karte endet die Seite schon über dem Übergang, sonst läge die Zeile mit der Schreibmarke darin.
                 .untenFest(distance: isEditingResearch ? Theme.Space.xl : 0) { input }
-                .umbruchwache()
                 #if DEBUG
                 .overlay(alignment: .topLeading) { RollZaehlerAnzeige() }
                 #endif
@@ -217,7 +216,7 @@ struct AssistentView: View {
     /// Fehlerkarte, wenn die erste Frage zurückkam.
     @ViewBuilder private var confidentialLine: some View {
         if let lifetime = talk.lifetime, !talk.messages.isEmpty || talk.failure != nil || talk.failureNote != nil {
-            Label { Text.tidy(hidesExtras ? "Vertraulich" : "Vertraulich, noch \(lifetime.title) ohne Nutzung") } icon: { Image(systemName: "eye.slash.fill") }
+            Label { Text.ganz(hidesExtras ? "Vertraulich" : "Vertraulich, noch \(lifetime.title) ohne Nutzung") } icon: { Image(systemName: "eye.slash.fill") }.labelStyle(ZeichenUeberText())
                 .font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
         }
     }
@@ -503,7 +502,7 @@ struct AssistentView: View {
             }
             if talk.restartNote != nil || talk.hasCarry(model), !hidesExtras, !isEditingResearch, !talk.isAnswering { restartLine }
             if let reason = talks.continuation(model).text, !hidesExtras, !isEditingResearch {
-                Label { Text(reason) } icon: { Image(systemName: "info.circle") }.font(.footnote).foregroundStyle(Theme.textSoft)
+                Label { Text.ganz(reason) } icon: { Image(systemName: "info.circle") }.labelStyle(ZeichenUeberText()).font(.footnote).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.l)
             }
             confidentialLine.padding(.horizontal, Theme.Space.l)
@@ -544,11 +543,11 @@ struct AssistentView: View {
     private var restartLine: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             if let note = talk.restartNote {
-                Label { Text(note).foregroundStyle(Theme.text) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent) }
+                Label { Text.ganz(note).foregroundStyle(Theme.text) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent) }.labelStyle(ZeichenUeberText())
             }
             if talk.hasCarry(model) {
                 HStack(spacing: Theme.Space.s) {
-                    Label("Das Ende der letzten Antwort geht mit deiner Frage mit.", systemImage: "text.quote").foregroundStyle(Theme.textSoft)
+                    Label(ganz: "Das Ende der letzten Antwort geht mit deiner Frage mit.", systemImage: "text.quote").labelStyle(ZeichenUeberText()).foregroundStyle(Theme.textSoft)
                     Spacer(minLength: 0)
                     Button { talk.dropCarry() } label: { Text("Weglassen").fontWeight(.semibold).underline().foregroundStyle(Theme.text) }.buttonStyle(TextButtonStyle(alignment: .trailing))
                 }
@@ -560,7 +559,7 @@ struct AssistentView: View {
     /// Nur auf der Startseite. Im Gespräch führt der Regler oben rechts dorthin.
     private var modelLine: some View {
         Button { showsSettings = true } label: {
-            Text("Ausführlicher mit Sprachmodell").font(.footnote.weight(.semibold)).underline().foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+            Text.ganz("Ausführlicher mit Sprachmodell").font(.footnote.weight(.semibold)).underline().foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
         }
         .buttonStyle(TextButtonStyle()).accessibilityHint("Öffnet die Auswahl")
     }
@@ -624,9 +623,9 @@ private struct AssistentKopf: View {
             if let size {
                 LightOrb(isMoving: true).frame(width: size, height: size).shadow(color: Theme.load.opacity(0.28), radius: size * 0.22, y: size * 0.1).padding(.bottom, Theme.Space.l)
             }
-            if showsDate { Text.tidy(KoerperText.weekdayDate(model.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft) }
+            if showsDate { Text.ganz(KoerperText.weekdayDate(model.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft) }
             Text(greeting).font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            if let note { Text(note).font(.footnote).foregroundStyle(Theme.textFaint).padding(.top, Theme.Space.xs) }
+            if let note { Text.ganz(note).font(.footnote).foregroundStyle(Theme.textFaint).padding(.top, Theme.Space.xs) }
         }
         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
     }
@@ -657,7 +656,7 @@ private struct AssistentFragen: View {
                 .frame(width: 42, height: 42).background(question.color.opacity(0.16), in: .circle).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(question.title(model)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text(question.hint).font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz(question.hint).font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -706,9 +705,9 @@ private struct VertraulichKopf: View {
             }
             Text("Vertrauliches Gespräch").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             if extent != .short, extent != .title {
-                Text.tidy("Benutzt du es \(lifetime.wrappedValue.title) nicht, wird es gelöscht, spätestens beim nächsten Öffnen der App. Bis dahin steht es unter „Gespräche“, aber in keinem Export und in keiner Gerätesicherung. Ein offener Korb verschwindet mit. Gemerkt wird daraus nichts. Was der Assistent einträgt, bleibt unter „Änderungen“.").font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz("Benutzt du es \(lifetime.wrappedValue.title) nicht, wird es gelöscht, spätestens beim nächsten Öffnen der App. Bis dahin steht es unter „Gespräche“, aber in keinem Export und in keiner Gerätesicherung. Ein offener Korb verschwindet mit. Gemerkt wird daraus nichts. Was der Assistent einträgt, bleibt unter „Änderungen“.").font(.footnote).foregroundStyle(Theme.textSoft)
             }
-            if model.coach == .claude, extent != .title { Text.tidy(SharedWithClaude.deletion).font(.footnote.weight(.medium)).foregroundStyle(Theme.text) }
+            if model.coach == .claude, extent != .title { Text.ganz(SharedWithClaude.deletion).font(.footnote.weight(.medium)).foregroundStyle(Theme.text) }
             if hasChoice {
                 VStack(spacing: 0) {
                     MenueFeld(title: "Verschwindet nach", selection: lifetime, options: Conversation.Lifetime.allCases.map { ($0, $0.title) }).frame(minHeight: 44)
@@ -809,7 +808,7 @@ private struct NachrichtZeile: View {
                     } else if !message.text.isEmpty {
                         AntwortText(message.text)
                     }
-                    if let reason = message.reason { Text(reason).font(.caption).foregroundStyle(Theme.textSoft) }
+                    if let reason = message.reason { Text.ganz(reason).font(.caption).foregroundStyle(Theme.textSoft) }
                     if message.state == .stopped { Text("Abgebrochen").font(.footnote).foregroundStyle(Theme.textFaint) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -841,7 +840,7 @@ private struct ClaudeAntwort: View {
                 case .text(let text): beside(index == first) {
                     VStack(alignment: .leading, spacing: 2) {
                         // „Prüf sie kurz“ klänge nach dem Eintragen wie ein offener Schritt. Der Text selbst bleibt, wie er ist.
-                        if let note = outdated(index, parts) { Text(note).font(.caption).foregroundStyle(Theme.textSoft) }
+                        if let note = outdated(index, parts) { Text.ganz(note).font(.caption).foregroundStyle(Theme.textSoft) }
                         AntwortText(text, isTorn: isTorn && index == parts.count - 1)
                     }
                 }
@@ -914,8 +913,8 @@ private struct Ablehnung: View {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention).accessibilityHidden(true)
         } content: {
             VStack(alignment: .leading, spacing: 2) {
-                Text.tidy(activity.title).font(.subheadline.weight(.semibold))
-                ForEach(activity.lines.indices, id: \.self) { Text.tidy(activity.lines[$0].text).font(.subheadline) }
+                Text.ganz(activity.title).font(.subheadline.weight(.semibold))
+                ForEach(activity.lines.indices, id: \.self) { Text.ganz(activity.lines[$0].text).font(.subheadline) }
             }
             .foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -934,7 +933,7 @@ private struct Lesezeile: View {
             Button { withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { isOpen.toggle() } } label: {
                 HStack(spacing: Theme.Space.s) {
                     Image(systemName: activity.isFailed ? "exclamationmark.circle" : "checkmark.circle").foregroundStyle(activity.isFailed ? Theme.attention : Theme.textFaint).accessibilityHidden(true)
-                    Text.tidy(activity.title).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).padding(.vertical, Theme.Space.s)      // sonst stoßen zweizeilige aneinander
+                    Text.ganz(activity.title).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).padding(.vertical, Theme.Space.s)      // sonst stoßen zweizeilige aneinander
                     Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(Theme.textFaint).rotationEffect(.degrees(isOpen ? 180 : 0)).accessibilityHidden(true)
                 }
                 .font(.footnote)
@@ -946,7 +945,7 @@ private struct Lesezeile: View {
                     ForEach(activity.lines.indices, id: \.self) { index in
                         VStack(alignment: .leading, spacing: 1) {
                             if let title = activity.lines[index].title { Text(title).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text) }
-                            Text(activity.lines[index].text).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                            Text.ganz(activity.lines[index].text).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -966,7 +965,7 @@ private struct FehlerKarte: View {
     var body: some View {
         let failure = fitting(original.updated(at: now))
         return VStack(alignment: .leading, spacing: Theme.Space.m) {
-            Label { Text(failure.message).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
+            Label { Text.ganz(failure.message).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }.labelStyle(ZeichenUeberText())
                 .fixedSize(horizontal: false, vertical: true)
             if let first = failure.remedies.first { Button(first.title) { help(first) }.buttonStyle(.main) }
             ForEach(failure.remedies.dropFirst(), id: \.self) { remedy in

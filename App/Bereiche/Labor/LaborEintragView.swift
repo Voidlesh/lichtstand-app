@@ -89,7 +89,7 @@ struct LaborFeld: View {
                 limit("bis", text: $draft.highText, part: .high)
             }
             if draft.rangeIsCarried, let day = draft.carriedDay {
-                Text("Übernommen vom \(LaborFormat.day(day)). Passt er noch?").font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                Text.ganz("Übernommen vom \(LaborFormat.day(day)). Passt er noch?").font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             }
             if let result = draft.result(on: .today, last: last) { LaborLage(result) }
         }
@@ -111,7 +111,7 @@ struct LaborFeld: View {
 
     @ViewBuilder private func problem(_ issue: LabIssue) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(Self.text(issue)).font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true)
+            Text.ganz(Self.text(issue)).font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true)
             let choices = choices(issue)
             if !choices.isEmpty {
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: Theme.Space.l))
@@ -368,8 +368,8 @@ struct LaborEintragView: View {
             } footer: {
                 let count = model.data.labResults.filter { $0.day == day }.count
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    Text("Der Tag, an dem Blut abgenommen wurde, nicht der des Befunds.")
-                    if count > 0 { Text("Für diesen Tag gibt es schon \(LaborFormat.count(count)). Neue kommen dazu, gleiche werden ersetzt.") }
+                    Text.ganz("Der Tag, an dem Blut abgenommen wurde, nicht der des Befunds.")
+                    if count > 0 { Text.ganz("Für diesen Tag gibt es schon \(LaborFormat.count(count)). Neue kommen dazu, gleiche werden ersetzt.") }
                     if restored { Text("Dein angefangener Befund ist wieder da.") }
                 }
             }
@@ -377,16 +377,16 @@ struct LaborEintragView: View {
             if let rangeDay, rangesFrom == nil, search.isEmpty {
                 Section {
                     Button { adopt(rangeDay) } label: {
-                        // Eigene Zeile statt Label: In großer Schrift liefen die Folgezeilen unter das Symbol.
-                        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                        ZeichenReihe(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                             Image(systemName: "arrow.down.doc").accessibilityHidden(true)
-                            Text("Bereiche vom \(LaborFormat.day(rangeDay)) übernehmen").multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        } content: {
+                            Text.ganz("Bereiche vom \(LaborFormat.day(rangeDay)) übernehmen").multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(.vertical, Theme.Space.s)
                     }
                     .formularZeile()
                 } footer: {
-                    Text("Nur, wenn dein Labor dieselben Bereiche nennt. Du siehst sie bei jedem Wert und kannst sie ändern.")
+                    Text.ganz("Nur, wenn dein Labor dieselben Bereiche nennt. Du siehst sie bei jedem Wert und kannst sie ändern.")
                 }
                 .listRowBackground(Theme.card)
             }
@@ -403,9 +403,10 @@ struct LaborEintragView: View {
             Section {
                 if !hasExactMatch {
                     Button { focus = nil; creates = true } label: {
-                        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                        ZeichenReihe(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                             Image(systemName: "plus").accessibilityHidden(true)
-                            Text(search.isEmpty ? "Eigenen Wert anlegen" : "„\(search)“ als eigenen Wert anlegen")
+                        } content: {
+                            Text.ganz(search.isEmpty ? "Eigenen Wert anlegen" : "„\(search)“ als eigenen Wert anlegen")
                                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(.vertical, Theme.Space.s)
@@ -413,7 +414,7 @@ struct LaborEintragView: View {
                     .formularZeile()
                 }
             } footer: {
-                Text("Schreib die Zahlen und den Bereich so ab, wie sie im Befund stehen. Bereiche sind von Labor zu Labor verschieden.")
+                Text.ganz("Schreib die Zahlen und den Bereich so ab, wie sie im Befund stehen. Bereiche sind von Labor zu Labor verschieden.")
             }
             .listRowBackground(Theme.card)
         }
@@ -553,7 +554,7 @@ private struct LaborNeuerWert: View {
                     }
                     .font(.footnote.weight(.semibold)).buttonStyle(.borderless).formularZeile()
                 } footer: {
-                    Text("Name bis 40 Zeichen, Einheit bis 20. Schreib die Einheit so wie im Befund.")
+                    Text.ganz("Name bis 40 Zeichen, Einheit bis 20. Schreib die Einheit so wie im Befund.")
                 }
                 .listRowBackground(Theme.card)
                 if let same {
@@ -613,7 +614,7 @@ struct LaborAendern: View {
                     LaborDatum(date: $date)
                 } footer: {
                     if model.data.labResults.contains(where: { $0.id != result.id && $0.markerID == result.markerID && $0.day == day }) {
-                        Text("An diesem Tag gibt es schon einen Eintrag. Er wird ersetzt.")
+                        Text.ganz("An diesem Tag gibt es schon einen Eintrag. Er wird ersetzt.")
                     }
                 }
                 .listRowBackground(Theme.card)

@@ -181,7 +181,7 @@ private struct TagebuchHinweisModifier: ViewModifier {
     }
 
     private func capsule(_ hint: TagebuchHinweis) -> some View {
-        Label(hint.text, systemImage: hint.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+        Label(ganz: hint.text, systemImage: hint.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").labelStyle(ZeichenUeberText())
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(hint.isError ? Theme.attention : Theme.text)
             .padding(.horizontal, Theme.Space.l)

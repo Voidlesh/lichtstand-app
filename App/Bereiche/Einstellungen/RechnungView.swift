@@ -70,7 +70,7 @@ struct RechnungView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 PageTitle("Wie wird gerechnet?")
-                Text("Alles entsteht auf deinem iPhone. Wo die Forschung eine Formel hergibt, benutzt Lichtstand sie. Was wir selbst festgelegt haben, steht bei jedem Thema dabei.")
+                Text.ganz("Alles entsteht auf deinem iPhone. Wo die Forschung eine Formel hergibt, benutzt Lichtstand sie. Was wir selbst festgelegt haben, steht bei jedem Thema dabei.")
                     .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).padding(.bottom, Theme.Space.m)
                 ForEach(Self.topics) { topic in
                     NavigationLink { RechnungThema(topic: topic) } label: { row(topic) }.buttonStyle(.card)
@@ -157,7 +157,7 @@ struct QuellenView: View {
 
     private func source(_ title: String, _ text: String, links: [(name: String, address: String)]) -> some View {
         Section(title) {
-            Text(text).foregroundStyle(Theme.text)
+            Text.ganz(text).foregroundStyle(Theme.text)
             ForEach(links, id: \.address) { link in
                 if let url = URL(string: link.address) { Link(link.name, destination: url) }
             }

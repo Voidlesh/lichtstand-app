@@ -33,7 +33,7 @@ struct KalenderView: View {
                 training
             }
         }
-        .unterLeisteAusblenden().lichtForm(Theme.water).umbruchwache()
+        .unterLeisteAusblenden().lichtForm(Theme.water)
         .navigationTitle("Kalender").navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $asksForConsent) { KalenderZustimmung { Task { await zugang.requestAccess() } } }
         .sheet(isPresented: $showsShared) { KalenderZustimmung() }
@@ -251,7 +251,7 @@ struct KalenderZustimmung: View {
                 }
                 .padding(Theme.Space.l)
             }
-            .scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden().umbruchwache()
+            .scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden()
             .pageBackground(Theme.water, trailing: Theme.sleep, strength: 0.26)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }

@@ -55,7 +55,7 @@ struct TagebuchFreigabeView: View {
                 } header: { Text.ganz("Was zum Bereich Journal gehört") }
                 .listRowBackground(Theme.card)
             }
-            .unterLeisteAusblenden().lichtForm(Theme.sleep).umbruchwache()
+            .unterLeisteAusblenden().lichtForm(Theme.sleep)
             .navigationTitle("Für KI freigeben").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
             .sheet(isPresented: $showsNew) { TagebuchNeuView() }

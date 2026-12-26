@@ -69,7 +69,7 @@ struct BlutalterKarte: View {
                 Text("Alter aus Blutwerten").foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             }
             .font(.headline)
-            Text(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+            Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             action()
         }
         .glassCard()
@@ -116,7 +116,7 @@ struct BlutalterView: View {
                         EmptyNote(symbol: "testtube.2", title: "Noch kein Ergebnis", text: "Dafür braucht es neun Werte von derselben Blutabnahme. Trag sie aus deinem Befund ein.")
                     }
                 }
-                Text("Keine Diagnose. Fragen zu deinen Werten beantwortet deine Ärztin oder dein Arzt.")
+                Text.ganz("Keine Diagnose. Fragen zu deinen Werten beantwortet deine Ärztin oder dein Arzt.")
                     .font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs)
             }
             .padding(Theme.Space.l)
@@ -138,9 +138,9 @@ struct BlutalterView: View {
         }
         .font(.subheadline.weight(.medium)).glassCard()
         if let note = note(report) {
-            Text(note).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).glassCard()
+            Text.ganz(note).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).glassCard()
         }
-        Text("Der Wert liegt bei den meisten Menschen unter ihrem Kalenderalter. Aussagekräftiger als eine einzelne Zahl ist, wie sie sich über mehrere Blutabnahmen entwickelt.")
+        Text.ganz("Der Wert liegt bei den meisten Menschen unter ihrem Kalenderalter. Aussagekräftiger als eine einzelne Zahl ist, wie sie sich über mehrere Blutabnahmen entwickelt.")
             .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
         if !earlier.isEmpty {
             SectionHeader("Frühere Ergebnisse")

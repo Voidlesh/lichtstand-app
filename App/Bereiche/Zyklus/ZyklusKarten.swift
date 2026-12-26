@@ -14,7 +14,7 @@ struct ZyklusAuswahl: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(day == model.day ? "Heute" : TagebuchDatum.long(day)).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                 if let line = report.flatMap({ ZyklusText.dayLine($0, day) }) {
-                    Text(line).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                    Text.ganz(line).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
             }
             Text("Blutung eintragen").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textFaint)
@@ -26,7 +26,7 @@ struct ZyklusAuswahl: View {
                     .disabled(mark == nil || isForeign).opacity(mark == nil || isForeign ? 0.45 : 1)
             }
             if isForeign {
-                Text(ZyklusText.foreign).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                Text.ganz(ZyklusText.foreign).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             }
         }
         .glassCard()
@@ -58,7 +58,7 @@ struct ZyklusStandKarte: View {
             // Ohne Zeichen und linksbündig: So ist die Anleitung schon beim Öffnen unter dem Kalender zu lesen.
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 Text(words.title).font(.headline).foregroundStyle(Theme.text)
-                Text(words.text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                Text.ganz(words.text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             }
             .glassCard()
             .accessibilityElement(children: .combine)
@@ -69,9 +69,9 @@ struct ZyklusStandKarte: View {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 header {
                     IconRing("calendar", color: Theme.food, fraction: fraction).frame(width: 56, height: 56)
-                    Text(words.title).font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                    Text.ganz(words.title).font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 }
-                Text(words.text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                Text.ganz(words.text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             }
             .glassCard()
             .accessibilityElement(children: .combine)
@@ -95,7 +95,7 @@ struct ZyklusVergleich: View {
             ForEach(comparison) { item in
                 ValueLine(ZyklusText.name(item.kind), ZyklusText.difference(item.difference, item.kind))
             }
-            Text(footer).font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
+            Text.ganz(footer).font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
         }
         .font(.subheadline)
         .glassCard()
@@ -136,7 +136,7 @@ struct ZyklusVerlauf: View {
                 Text("Tag \(day)").font(.footnote).foregroundStyle(Theme.textSoft)
                 bar(day, period: cycle.periodDays, longest: longest, color: Theme.food)
             }
-            if let note = note(cycle.use) { Text(note).font(.footnote).foregroundStyle(Theme.textFaint) }
+            if let note = note(cycle.use) { Text.ganz(note).font(.footnote).foregroundStyle(Theme.textFaint) }
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)

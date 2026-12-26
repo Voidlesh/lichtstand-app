@@ -83,6 +83,6 @@ struct AenderungenView: View {
     }
 
     private func heading(_ text: String) -> some View {
-        Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).padding(.top, Theme.Space.m).accessibilityAddTraits(.isHeader)
+        Text.ganz(text).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).padding(.top, Theme.Space.m).accessibilityAddTraits(.isHeader)
     }
 }

@@ -26,7 +26,7 @@ struct PlanVorschlag: View {
                 Aktionssymbol(record: record)
             } content: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text.tidy(title(review, preview)).font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    Text.ganz(title(review, preview)).font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     Text("Vorschlag: \(record.authorName), \(TagebuchDatum.inSentence(DayKey(record.date), today: model.day)), \(Format.clock(record.date))").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -36,7 +36,7 @@ struct PlanVorschlag: View {
             if hasReadCalendar { hint("Der Assistent hat vorher Termine gelesen. Prüfe, ob du das willst.") }
             if let review { VStack(alignment: .leading, spacing: 0) { ForEach(review.changes) { row($0, isOn: !left.contains($0.id)) } } }
             if let memory {
-                Text(memory.rows.allSatisfy { left.contains($0.id) } ? "Noch nichts gemerkt. Alles ist abgewählt." : memory.rows.count > 1 ? "Noch nichts gemerkt. Tippe an, was ich weglassen soll." : "Noch nichts gemerkt.").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
+                Text.ganz(memory.rows.allSatisfy { left.contains($0.id) } ? "Noch nichts gemerkt. Alles ist abgewählt." : memory.rows.count > 1 ? "Noch nichts gemerkt. Tippe an, was ich weglassen soll." : "Noch nichts gemerkt.").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
                 VStack(alignment: .leading, spacing: 0) { ForEach(memory.rows) { row in memoryRow(row, isOn: !left.contains(row.id)) } }
             }
             switch preview {
@@ -105,7 +105,7 @@ struct PlanVorschlag: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text.ganz(change.shown.planLine).accessibilityLabel(change.shown).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     if isBlocked { Text.ganz("Inzwischen geändert. Die jetzige Fassung bleibt.").font(.footnote.weight(.medium)).foregroundStyle(Theme.attention) }
-                    else if isOn, let issue = change.issue { Text(issue.userText).font(.footnote).foregroundStyle(Theme.attention) }
+                    else if isOn, let issue = change.issue { Text.ganz(issue.userText).font(.footnote).foregroundStyle(Theme.attention) }
                 }
                 .multilineTextAlignment(.leading).padding(.top, 2)
             }
@@ -133,8 +133,8 @@ struct PlanVorschlag: View {
                 choice(isOn: isOn, isBlocked: problem != nil)
             } content: {
                 VStack(alignment: .leading, spacing: 2) {
-                    if !row.text.isEmpty { Text(row.text).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
-                    if let problem { Text(problem.text).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+                    if !row.text.isEmpty { Text.ganz(row.text).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+                    if let problem { Text.ganz(problem.text).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
                 }
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
             }
@@ -202,8 +202,8 @@ struct Vorschlagsinhalt: View {
             case .workout(nil, let workout?): when(DayKey(workout.start), workout.start)
             case .journal(let day, _, let before, _):
                 when(day, nil)
-                if before != nil { Text("Dafür gibt es schon eine Antwort. Sie wird dabei ersetzt oder geleert.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
-            case .memory(let before?, nil): Text(before.text).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                if before != nil { Text.ganz("Dafür gibt es schon eine Antwort. Sie wird dabei ersetzt oder geleert.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+            case .memory(let before?, nil): Text.ganz(before.text).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
             case .checkIn(_, let checkIn?), .checkIn(let checkIn?, nil): CheckInInhalt(checkIn: checkIn)
             default: EmptyView()
             }
@@ -217,7 +217,7 @@ struct Vorschlagsinhalt: View {
 
     private func note(_ text: String) -> some View { Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
     private func when(_ day: DayKey, _ time: Date?) -> some View {
-        Label("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))\(time.map { ", \(Format.clock($0))" } ?? "")", systemImage: "calendar").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
+        Label(ganz: "Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))\(time.map { ", \(Format.clock($0))" } ?? "")", systemImage: "calendar").labelStyle(ZeichenUeberText()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
     }
 }
 
@@ -231,12 +231,12 @@ private struct Planinhalt: View {
         let week = plan.weeks.indices.contains(shown) ? plan.weeks[shown] : []
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 2) {
-                if !plan.goal.isEmpty { Text.tidy(plan.goal).font(.subheadline).foregroundStyle(Theme.text) }
-                Text.tidy("\(TrainingText.count(plan.weeks.count, "Woche", "Wochen")) ab \(TrainingText.shortDay(plan.start))").font(.footnote).foregroundStyle(Theme.textSoft)
+                if !plan.goal.isEmpty { Text.ganz(plan.goal).font(.subheadline).foregroundStyle(Theme.text) }
+                Text.ganz("\(TrainingText.count(plan.weeks.count, "Woche", "Wochen")) ab \(TrainingText.shortDay(plan.start))").font(.footnote).foregroundStyle(Theme.textSoft)
             }
             if plan.weeks.count > 1 { weeks }
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                Text.tidy(TrainingText.week(shown, of: plan)).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
+                Text.ganz(TrainingText.week(shown, of: plan)).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
                 if week.isEmpty { Text("Ruhewoche ohne Einheiten").font(.subheadline).foregroundStyle(Theme.textSoft) }
                 ForEach(week.sorted { $0.weekday < $1.weekday }) { unit in
                     TrainingZeile(symbol: unit.kind.trainingSymbol, title: unit.title.tidyUnits, detail: detail(unit).tidyUnits, color: unit.kind.trainingColor).accessibilityElement(children: .combine)
@@ -280,8 +280,8 @@ private struct Routineninhalt: View {
                     let parts = details(block)
                     // Passt nicht alles in eine Zeile, bekommt jede Angabe ihre eigene. Sonst stünde ein Punkt allein am Zeilenende.
                     ViewThatFits(in: .horizontal) {
-                        Text.tidy(TrainingText.joined(parts)).lineLimit(1)
-                        VStack(alignment: .leading, spacing: 0) { ForEach(parts, id: \.self) { Text.tidy($0) } }
+                        Text.ganz(TrainingText.joined(parts)).lineLimit(1)
+                        VStack(alignment: .leading, spacing: 0) { ForEach(parts, id: \.self) { Text.ganz($0) } }
                     }
                     .font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
                 }
@@ -314,7 +314,7 @@ private struct Mahlzeitinhalt: View {
                 Divider().overlay(Theme.line)
                 row("Zusammen", "\(Format.number(total.kcal))\u{A0}kcal", isStrong: true)
             }
-            Text("Protein \(Format.number(total.protein))\u{A0}g, Kohlenhydrate \(Format.number(total.carbs))\u{A0}g, Fett \(Format.number(total.fat))\u{A0}g. Alle Werte sind geschätzt.")
+            Text.ganz("Protein \(Format.number(total.protein))\u{A0}g, Kohlenhydrate \(Format.number(total.carbs))\u{A0}g, Fett \(Format.number(total.fat))\u{A0}g. Alle Werte sind geschätzt.")
                 .font(.footnote).foregroundStyle(Theme.textSoft)
         }
     }
@@ -326,6 +326,6 @@ private struct Mahlzeitinhalt: View {
         }
         .accessibilityElement(children: .combine)
     }
-    private func label(_ text: String, _ isStrong: Bool) -> some View { Text(text).font(.subheadline.weight(isStrong ? .semibold : .regular)).foregroundStyle(Theme.text) }
-    private func amount(_ text: String) -> some View { Text(text).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.textSoft) }
+    private func label(_ text: String, _ isStrong: Bool) -> some View { Text.ganz(text).font(.subheadline.weight(isStrong ? .semibold : .regular)).foregroundStyle(Theme.text) }
+    private func amount(_ text: String) -> some View { Text.ganz(text).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.textSoft) }
 }

@@ -27,9 +27,9 @@ struct Aktionszeile: View {
             Aktionssymbol(record: record)
         } content: {
             VStack(alignment: .leading, spacing: 2) {
-                Text.tidy(memory?.title ?? record.summary).font(.subheadline.weight(.semibold)).foregroundStyle(isPast ? Theme.textSoft : Theme.text)
+                Text.ganz(memory?.title ?? record.summary).font(.subheadline.weight(.semibold)).foregroundStyle(isPast ? Theme.textSoft : Theme.text)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
-                if let memory { Text(memory.text).font(.subheadline).foregroundStyle(isPast ? Theme.textSoft : Theme.text) }
+                if let memory { Text.ganz(memory.text).font(.subheadline).foregroundStyle(isPast ? Theme.textSoft : Theme.text) }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Theme.Space.m) {
                         origin; Spacer(minLength: 0)
@@ -54,11 +54,11 @@ struct Aktionszeile: View {
                 }
                 if let done = record.doneText {
                     // Ein einzelnes Wort wird in den größten Schriften eher kleiner als getrennt.
-                    Label { Text(done).foregroundStyle(Theme.text).lineLimit(done.contains(" ") ? nil : 1).minimumScaleFactor(0.6) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.labelStyle(ZeichenUeberText()).font(.footnote.weight(.medium))
+                    Label { Text.ganz(done).foregroundStyle(Theme.text).lineLimit(done.contains(" ") ? nil : 1).minimumScaleFactor(0.6) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.labelStyle(ZeichenUeberText()).font(.footnote.weight(.medium))
                 }
-                if let state = record.stateText { Text(state).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
+                if let state = record.stateText { Text.ganz(state).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
                 if let note = record.note {
-                    Label { Text(note).foregroundStyle(Theme.textSoft) } icon: {
+                    Label { Text.ganz(note).foregroundStyle(Theme.textSoft) } icon: {
                         Image(systemName: record.isReplaced ? "arrow.triangle.2.circlepath" : "exclamationmark.triangle.fill").foregroundStyle(record.isReplaced ? Theme.textFaint : Theme.attention)
                     }
                     .labelStyle(ZeichenUeberText()).font(.footnote).padding(.top, 2)

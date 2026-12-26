@@ -12,7 +12,7 @@ struct EinblickeView: View {
             VStack(alignment: .leading, spacing: 26) {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     PageTitle("Einblicke", subtitle: "Letzte \(InsightProgress.window) Tage")
-                    Text("Das tritt bei dir zusammen auf. Ob es die Ursache ist, zeigen die Zahlen nicht.")
+                    Text.ganz("Das tritt bei dir zusammen auf. Ob es die Ursache ist, zeigen die Zahlen nicht.")
                         .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
                 content
@@ -65,7 +65,7 @@ struct EinblickeView: View {
         } else {
             section("Gute Einflüsse", helpful, color: Theme.good)
             section("Schlechte Einflüsse", harmful, color: Theme.attention)
-            Text("Balken nach rechts heißt besser, nach links schlechter. Je länger, desto größer der Unterschied.")
+            Text.ganz("Balken nach rechts heißt besser, nach links schlechter. Je länger, desto größer der Unterschied.")
                 .font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -125,7 +125,7 @@ private struct EinblickZahl: View {
                 Image(systemName: symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(color)
                     .frame(width: 33, height: 33).background(color.opacity(0.18), in: .circle).accessibilityHidden(true)
             }
-            Text(text).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+            Text.ganz(text).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .glassCard()

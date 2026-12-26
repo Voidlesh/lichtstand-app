@@ -102,11 +102,11 @@ struct StartView: View {
             if HealthGateway.isAvailable {
                 StartPunkt(symbol: "arrow.down", color: Theme.accent, title: "Lesen", text: "Schlaf, Puls, Herzfrequenzvariabilität, Atmung, Trainings, Aktivität, Körperwerte, Blutdruck, Blutzucker, Wasser und Koffein.")
                 StartPunkt(symbol: "arrow.up", color: Theme.water, title: "Schreiben", text: "Trainings, Wasser, Koffein, Ernährung und Gewicht aus deinen Einträgen.")
-                Text("Erlaube am besten alles. Verweigerst du das Lesen einer Datenart, sagt iOS uns das nicht. Der Wert fehlt dann einfach.")
+                Text.ganz("Erlaube am besten alles. Verweigerst du das Lesen einer Datenart, sagt iOS uns das nicht. Der Wert fehlt dann einfach.")
                     .font(.footnote).foregroundStyle(Theme.textSoft)
                 if hasAsked { Label("Anfrage abgeschlossen", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.good) }
             }
-            if let problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.attention) }
+            if let problem { Label(ganz: problem, systemImage: "exclamationmark.triangle").labelStyle(ZeichenUeberText()).foregroundStyle(Theme.attention) }
         }
     }
 
@@ -208,7 +208,7 @@ private struct StartSeite<Art: View, Content: View>: View {
                 art
                 VStack(spacing: Theme.Space.s) {
                     Text(title).font(.system(.title, weight: .semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                    Text(text).font(.subheadline).foregroundStyle(Theme.textSoft)
+                    Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft)
                 }
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: 10) { content }
@@ -231,7 +231,7 @@ private struct StartFeld<Field: View>: View {
             VStack(alignment: .leading, spacing: 0) { field }
                 .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.xs)
                 .glassCard(padding: 0)
-            Text(note).font(.footnote).foregroundStyle(Theme.textSoft).padding(.horizontal, Theme.Space.l)
+            Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft).padding(.horizontal, Theme.Space.l)
         }
     }
 }
@@ -251,7 +251,7 @@ private struct StartWetter: View {
             }
             .tint(Theme.accent)
             Text(WeatherService.privacy).font(.footnote).foregroundStyle(Theme.textSoft)
-            if isOn, let problem = WeatherService.shared.problem { Text(problem).font(.footnote).foregroundStyle(Theme.attention) }
+            if isOn, let problem = WeatherService.shared.problem { Text.ganz(problem).font(.footnote).foregroundStyle(Theme.attention) }
         }
         .glassCard(padding: 14, radius: 22)
         .onChange(of: isOn) { _, isOn in if isOn { Task { await WeatherService.shared.refresh() } } else { WeatherService.shared.stop() } }
@@ -267,7 +267,7 @@ private struct StartPunkt: View {
                 .frame(width: 42, height: 42).background(color.opacity(0.16), in: .circle).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text(text).font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz(text).font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

@@ -27,19 +27,27 @@ hits=$(grep -rnE '(^|[^A-Za-z])TextField\(' App --include='*.swift' | grep -vE '
 # Die Umbruchwache misst nur. Ob gezeichneter Text trennt oder mit „…“ endet, entscheidet allein die Einstellung direkt am Text.
 hits=$(grep -rnE '(^|[^.A-Za-z])Text\(' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung,RechercheKarte}.swift App/Bereiche/Einstellungen/KalenderView.swift --include='*.swift' | grep -vE '} message: \{ Text\(')
 [ -n "$hits" ] && report "Text mit Silbentrennung auf einer Seite zur Zustimmung, zur eigenen KI, zum Kalender oder zur Suche im Netz. Lösung: Text.ganz(…) benutzen, das hält auch Zahl und Einheit zusammen." "$hits"
+# Dasselbe überall sonst, wo ein Text mehrzeilig werden kann: „… mit 49 bis 69 % Belastung…“ stand so in einem Blatt.
+hits=$(find App Packages/LichtstandKit/Sources/LichtstandUI -name '*.swift' ! -name Umbruchwache.swift -print0 | xargs -0 perl Scripts/mehrzeilig.pl)
+[ -n "$hits" ] && report "Mehrzeiliger Text mit Silbentrennung, er kann mit „…“ enden. Lösung: Text.ganz(…) oder Label(ganz: …, systemImage: …) benutzen." "$hits"
+# Der Grund bringt die Umbruchwache mit, ohne ihn meldet sich auf einer Seite niemand.
+grep -q '\.umbruchwache()' Packages/LichtstandKit/Sources/LichtstandUI/Flaechen.swift && grep -q '\.umbruchwache()' App/Bereiche/Assistent/AntwortBausteine.swift \
+  || report "Seitengrund oder Textblatt ohne Umbruchwache. Lösung: .umbruchwache() in pageBackground, nightSkyBackground und Textblatt anhängen." "Flaechen.swift, AntwortBausteine.swift"
 # `Text.ganz` trennt nicht. Ein Wort, das in größter Schrift breiter als die Zeile ist, bricht dort ohne Trennstrich mitten durch.
-hits=$(perl -CSD -Mutf8 -ne '
-  BEGIN { open(my $f, "<:utf8", "Packages/LichtstandKit/Sources/LichtstandKit/Daten/Zeilenumbruch.swift") or die; while (<$f>) { while (/"([^"]*\|[^"]*)"/g) { my $w = $1; $w =~ s/\|//g; $known{$w} = 1 } } }
-  next if m{^\s*//}; s/\\(\((?:[^()]++|(?1))*\))/ /g; s/\\n/ /g;
-  while (/"((?:[^"\\]|\\.)*)"/g) { my $s = $1; next unless $s =~ / / or $s =~ /^\p{Lu}/; while ($s =~ /(\p{L}{11,})/g) { print "$ARGV: $1\n" unless $known{$1} } }' \
-  App/Bereiche/Verbinden/*.swift App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung,RechercheKarte,PlanVorschlag,Aktionszeile}.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Abgleich/*.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Gespraech/ServerProblem.swift | sort -u)
-[ -n "$hits" ] && report "Langes Wort ohne Trennstelle, in größter Schrift bricht es mitten durch. Lösung: in LineBreaks.longWords mit „|“ an der Trennstelle eintragen." "$hits"
+# Ausgenommen sind Listen, in denen nur gesucht wird, Anfragen an den Server und Beispiele, die nur beim Entwickeln vorkommen.
+hits=$(find App Packages/LichtstandKit/Sources/Lichtstand{Kit,Aktionen,UI} -name '*.swift' | grep -vE '/(Einnahme|Fragen|HarmloseWoerter|Uebungssuche|ServerCall|ServerClient|FoodSearch|Abgleich|CoachDienste|Probefoto|Pruefansicht|KalenderEchtprobe|Trennstellen|[A-Za-z]*Beispiel|[A-Za-z]*Kanarie|Nachgestellte[A-Za-z]*)\.swift$' | tr '\n' '\0' | xargs -0 perl -CSD -Mutf8 -ne '
+  BEGIN { open(my $f, "<:utf8", "Packages/LichtstandKit/Sources/LichtstandKit/Daten/Trennstellen.swift") or die; while (<$f>) { while (/(\p{L}+(?:\|\p{L}+)+)/g) { my $w = $1; $w =~ s/\|//g; $known{$w} = $known{ucfirst $w} = 1 } } }
+  next if m{^\s*//} or /CFBundle|timeIntervalSince/; s/\\(\((?:[^()]++|(?1))*\))/ /g; s/\\n/ /g;
+  while (/"((?:[^"\\]|\\.)*)"/g) { my $s = $1; next unless $s =~ / / or $s =~ /^\p{Lu}/; while ($s =~ /(\p{L}{11,})/g) { print "$ARGV: $1\n" unless $known{$1} } }' | sort -u)
+[ -n "$hits" ] && report "Langes Wort ohne Trennstelle, in größter Schrift bricht es mitten durch. Lösung: in LineBreaks.longWords (Trennstellen.swift) mit „|“ an der Trennstelle eintragen." "$hits"
 
 # Neben einem Zeichen passen in größter Schrift auf dem kleinen iPhone nur acht Buchstaben in eine Zeile.
 hits=$(perl -0777 -ne '
-  while (/HStack(?:\([^\n{]*\))? \{\s*Image\(systemName/g) { my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); print "$ARGV:$n: Zeichen vor dem Text\n" }
-  while (/\bLabel \{[^\n]*Text\.ganz\((?:[^\n]*\n){1,3}/g) { my $s = $&; my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); print "$ARGV:$n: Label\n" unless $s =~ /ZeichenUeberText/ }' \
-  App/Bereiche/Verbinden/*.swift App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung,RechercheKarte,PlanVorschlag,Aktionszeile}.swift)
+  if ($ARGV =~ m{/Verbinden/|/(?:Hinausliste|ClaudeEinrichtung|RechercheKarte|PlanVorschlag|Aktionszeile)\.swift}) {
+    while (/HStack(?:\([^\n{]*\))? \{\s*Image\(systemName/g) { my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); print "$ARGV:$n: Zeichen vor dem Text\n" } }
+  while (/\bLabel(?: \{[^\n]*Text\.ganz\(|\(ganz:)(?:[^\n]*\n){1,4}/g) { my $s = $&; my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); pos($_) = $-[0] + 6;
+    my $line = substr($_, rindex($_, "\n", $-[0]) + 1, 200);
+    print "$ARGV:$n: Label\n" unless "$line$s" =~ /ZeichenUeberText|isAccessibilitySize|isLarge/ }' $(find App -name '*.swift'))
 [ -n "$hits" ] && report "Zeichen neben dem Text, in größter Schrift bleibt dort zu wenig Platz. Lösung: ZeichenReihe { Image(…) } content: { … }, beim Label .labelStyle(ZeichenUeberText())." "$hits"
 # Der Titel eines Hinweises ist fett und trennt nicht, in größter Schrift passen elf Buchstaben in eine Zeile.
 hits=$(perl -CSD -Mutf8 -ne 'while (/(?:\.tell|HinweisFenster\.show)\(.*title: "([^"]*)"/g) { my $s = $1; print "$ARGV:$.: $s\n" if $s =~ /\p{L}{12,}/ } close ARGV if eof' $(find App -name '*.swift'))

@@ -43,7 +43,7 @@ struct ErholungView: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             Text("Dein Vergleichswert entsteht noch").font(.headline).foregroundStyle(Theme.text)
             LevelBar(value: coverage, color: Theme.recovery)
-            Text("\(Format.percent(coverage)) der nötigen Nächte sind da. Bis dahin ist der Wert eine vorsichtige Schätzung.")
+            Text.ganz("\(Format.percent(coverage)) der nötigen Nächte sind da. Bis dahin ist der Wert eine vorsichtige Schätzung.")
                 .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
         }
         .glassCard()

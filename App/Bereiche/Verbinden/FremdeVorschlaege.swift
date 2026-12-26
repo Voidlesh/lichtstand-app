@@ -140,7 +140,7 @@ struct VorschlaegeBlatt: View {
             }
             .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { headHeight = $0 }
             .scrollBounceBehavior(.basedOnSize)
-            .unterLeisteAusblenden().umbruchwache().pageBackground(Theme.load, trailing: Theme.sleep)
+            .unterLeisteAusblenden().pageBackground(Theme.load, trailing: Theme.sleep)
             .navigationTitle(records.count == 1 ? "Vorschlag" : "Vorschläge").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }

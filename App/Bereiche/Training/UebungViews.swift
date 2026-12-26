@@ -276,7 +276,7 @@ struct EigeneUebungView: View {
             Section("Hauptmuskeln") { grid($primary, excluding: secondary) }.listRowBackground(Theme.card)
             Section("Nebenmuskeln") { grid($secondary, excluding: primary) }.listRowBackground(Theme.card)
             Section("Ausführung") { TextField(leise: "Worauf willst du achten?", text: $hint, axis: .vertical) }.listRowBackground(Theme.card)
-            if let problem { Text(problem).font(.footnote).foregroundStyle(Theme.attention).listRowBackground(Color.clear) }
+            if let problem { Text.ganz(problem).font(.footnote).foregroundStyle(Theme.attention).listRowBackground(Color.clear) }
         }
         .scrollContentBackground(.hidden).tint(Theme.accent)
         .trainingScreen()
@@ -355,7 +355,7 @@ struct UebungDetailView: View {
 
     private func info(_ exercise: Exercise) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(exercise.name).font(.title3.weight(.semibold)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+            Text.ganz(exercise.name).font(.title3.weight(.semibold)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             HStack(spacing: 14) {
                 TrainingSymbol(exercise.primary.first?.symbol ?? "dumbbell.fill", color: Theme.strength, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
@@ -365,7 +365,7 @@ struct UebungDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .accessibilityElement(children: .combine)
-            if !exercise.hint.isEmpty { Text(exercise.hint).font(.subheadline).foregroundStyle(Theme.text).lineSpacing(3).fixedSize(horizontal: false, vertical: true) }
+            if !exercise.hint.isEmpty { Text.ganz(exercise.hint).font(.subheadline).foregroundStyle(Theme.text).lineSpacing(3).fixedSize(horizontal: false, vertical: true) }
             if !exercise.secondary.isEmpty { ValueLine("Nebenmuskeln", exercise.secondary.map(\.name).joined(separator: ", ")).font(.subheadline) }
         }
         .glassCard()

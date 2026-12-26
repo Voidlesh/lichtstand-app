@@ -155,7 +155,7 @@ private struct WochenKapsel: View {
             if let change, abs(change) >= 0.05 {
                 Image(systemName: change < 0 ? "arrowtriangle.down.fill" : "arrowtriangle.up.fill").font(.system(size: 9)).foregroundStyle(KoerperText.color(change)).accessibilityHidden(true)
             }
-            Text(text).foregroundStyle(Theme.text)
+            Text.ganz(text).foregroundStyle(Theme.text)
             Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
         }
         .font(.footnote.weight(.semibold)).padding(.horizontal, 11).padding(.vertical, Theme.Space.xs)
@@ -188,7 +188,7 @@ private struct VertrauenKarte: View {
                 Image(systemName: "checkmark.seal.fill").font(.title3).foregroundStyle(color).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("\(Format.percent(report.confidence)) Vertrauen").font(.subheadline.weight(.semibold)).foregroundStyle(color)
-                    Text(report.trustNote).font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz(report.trustNote).font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "arrow.right").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
@@ -222,7 +222,7 @@ private struct BiomarkerListe: View {
                 .buttonStyle(.card)
             }
         }
-        Text("Eine Schätzung aus deinen Alltagswerten, kein medizinischer Befund.").font(.footnote).foregroundStyle(Theme.textFaint)
+        Text.ganz("Eine Schätzung aus deinen Alltagswerten, kein medizinischer Befund.").font(.footnote).foregroundStyle(Theme.textFaint)
             .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs).padding(.top, 2)
     }
 }
@@ -237,7 +237,7 @@ struct RingKapsel: View {
             IconRing(symbol, color: color, parts: parts).frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text(text).font(.subheadline.weight(.medium)).foregroundStyle(textColor ?? color)
+                Text.ganz(text).font(.subheadline.weight(.medium)).foregroundStyle(textColor ?? color)
             }
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.right").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textFaint).accessibilityHidden(true)

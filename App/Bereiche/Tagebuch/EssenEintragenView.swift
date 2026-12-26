@@ -68,7 +68,7 @@ struct EssenEintragenView: View {
                     localSections
                     if !trimmed.isEmpty { onlineSection }
                     Section {
-                        Text("Onlinesuche und Barcodes: Open Food Facts (Open Database License).")
+                        Text.ganz("Onlinesuche und Barcodes: Open Food Facts (Open Database License).")
                             .font(.footnote)
                             .foregroundStyle(Theme.textFaint)
                     }
@@ -150,7 +150,7 @@ struct EssenEintragenView: View {
             Section {
                 MenueFeld(title: "Mahlzeit", selection: $slot, options: MealSlot.allCases.map { ($0, $0.name) })
             } footer: {
-                Text("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))")
+                Text.ganz("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))")
             }
             Section {
                 TagebuchRaster(columns: 2) {
@@ -229,7 +229,7 @@ struct EssenEintragenView: View {
                 }
             case .done(let foods):
                 if foods.isEmpty {
-                    Text("Nichts gefunden. Versuch einen anderen Begriff oder lege das Lebensmittel selbst an.").foregroundStyle(Theme.textSoft)
+                    Text.ganz("Nichts gefunden. Versuch einen anderen Begriff oder lege das Lebensmittel selbst an.").foregroundStyle(Theme.textSoft)
                 } else {
                     rows(foods)
                 }

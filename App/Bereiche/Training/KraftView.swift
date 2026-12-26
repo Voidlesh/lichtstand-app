@@ -214,7 +214,7 @@ private struct KraftPausenleiste: View {
         if let rest = control.rest {
             TimelineView(.periodic(from: .now, by: 1)) { context in timer(rest, now: context.date) }
         } else if let hint = control.hint {
-            Text(hint).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 24)
+            Text.ganz(hint).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 24)
                 .padding(Theme.Space.m).glassEffect(.regular, in: .capsule)
         }
     }
@@ -227,7 +227,7 @@ private struct KraftPausenleiste: View {
                 VStack(spacing: Theme.Space.m) { ring(rest, remaining); buttons }.frame(maxWidth: .infinity)
             }
             if control.notificationsDenied {
-                Text("Mitteilungen sind aus. Das Pausenende siehst du nur hier.").font(.caption).foregroundStyle(Theme.textSoft)
+                Text.ganz("Mitteilungen sind aus. Das Pausenende siehst du nur hier.").font(.caption).foregroundStyle(Theme.textSoft)
             }
         }
         .padding(Theme.Space.m)
@@ -316,7 +316,7 @@ struct KraftAbschluss: View {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 DatePicker("Ende", selection: $end, in: done.start...max(done.start, openedAt), displayedComponents: [.date, .hourAndMinute]).foregroundStyle(Theme.text).tint(Theme.accent)
                 if openedAt.timeIntervalSince(end) > 60 {
-                    Text("Das Ende liegt vor jetzt. Ohne eigene Änderung ist es dein letzter abgehakter Satz.").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz("Das Ende liegt vor jetzt. Ohne eigene Änderung ist es dein letzter abgehakter Satz.").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
             }
             .glassCard()
@@ -400,14 +400,14 @@ struct ScheibenRechner: View {
             if weight < bar {
                 Text("Das Ziel ist leichter als die Stange.").foregroundStyle(Theme.text)
             } else if plates.isEmpty {
-                Text(weight == bar ? "Nur die Stange, keine Scheiben." : "Mit den gewählten Scheiben geht nur die leere Stange.").foregroundStyle(Theme.text)
+                Text.ganz(weight == bar ? "Nur die Stange, keine Scheiben." : "Mit den gewählten Scheiben geht nur die leere Stange.").foregroundStyle(Theme.text)
             } else {
                 Text("Je Seite").font(.footnote).foregroundStyle(Theme.textSoft)
                 sleeve
                 Text(plates.map { TrainingText.weight($0) }.joined(separator: " + ") + " kg").scaledFigure(24).foregroundStyle(Theme.text)
             }
             if weight > bar, abs(reached - weight) > 0.001 {
-                Text("Genau geht es nicht. Damit kommst du auf \(TrainingText.weight(reached)) kg.").font(.subheadline).foregroundStyle(Theme.attention)
+                Text.ganz("Genau geht es nicht. Damit kommst du auf \(TrainingText.weight(reached)) kg.").font(.subheadline).foregroundStyle(Theme.attention)
             }
         }
         .glassCard()

@@ -7,28 +7,38 @@ import Foundation
 public enum LineBreaks {
     private static let softHyphen = "\u{AD}", breakHere = "\u{200B}", keepTogether = "\u{2060}"
 
-    /// Wörter ab 11 Buchstaben passen in größter Schrift auf dem kleinen iPhone nicht sicher in eine Zeile, mit einem Komma dahinter schon solche ab 10.
-    /// `|`: Hier darf ein Trennstrich stehen.
-    /// `Scripts/pruefe.sh` verlangt jedes ab 11 der Seiten mit `Text.ganz`.
-    public static let longWords = [
-        "Aktuali|siere", "Anmelde|verfahren", "Assis|tenten", "Atem|frequenz", "Aufwärm|satz", "Aufwärm|sätze", "Aus|geschaltet", "Aus|schalten",
-        "Beispiel|daten", "Benutzer|definierten", "Bestä|tigung", "Bio|logisches", "Connec|toren", "Daten|schutz", "Doppel|tippen", "Einladungs|code",
-        "Einzel|heiten", "Ein|getragen", "Ein|stellungen", "Erholungs|wert", "Geburts|datum", "Herz|frequenz|varia|bilität", "Hinter|grund", "Instal|liere",
-        "Internet|verbindung", "Kohlen|hydrate", "Labor|werte", "Mittei|lungen", "Nicker|chen", "Nutzungs|regeln", "Plan|änderungen", "Schlaf|wert",
-        "Schlüssel|bund", "Spazier|gang", "Tages|belastung", "Tages|verlauf", "Trainings|plan", "Unter|haltung", "Verbin|dungen", "Weck|zeiten",
-        "Zurück|genommen", "Zurück|setzen", "Zusammen|gefasst", "ab|gebrochen", "aktuali|siere", "anver|traust", "auf|gebraucht", "aus|geschaltet",
-        "beant|worten", "beant|wortet", "bio|logisches", "ein|gerichtet", "ein|getragen", "ein|richtest", "ein|schaltest", "ein|verstanden", "ent|scheidest",
-        "ent|scheidet", "foto|grafierst", "frei|gegeben", "hier|bleiben", "kosten|losen", "persön|lichen", "unter|stützt", "ver|schlüsselt", "ver|schwinden",
-        "ver|schwindet", "vor|schlagen", "weiter|fragen", "zurück|genommen", "zurück|gezogen", "zurück|holen", "zurück|nehmen", "zurück|setzen",
-        "zurück|ziehen", "Über|tragung",
-    ]
-    private static let breaks = Dictionary(uniqueKeysWithValues: longWords.map { ($0.replacingOccurrences(of: "|", with: ""), $0.replacingOccurrences(of: "|", with: softHyphen)) })
+    private static let breaks: [String: String] = {
+        var all: [String: String] = [:]
+        for word in longWords {
+            let shown = word.replacingOccurrences(of: "|", with: softHyphen), plain = word.replacingOccurrences(of: "|", with: "")
+            all[plain] = shown
+            all[plain.prefix(1).uppercased() + plain.dropFirst()] = shown.prefix(1).uppercased() + shown.dropFirst()
+        }
+        return all
+    }()
 
-    /// Eine Zahl bleibt bei ihrer Einheit: „30 Tagen“, „14 Tage“, „90 %“. Nur, wenn beides in größter Schrift in eine Zeile passt, sonst bräche das Wort mittendurch.
+    /// So viele Zeichen passen in größter Schrift sicher in eine Zeile. Hält mehr zusammen, bräche ein Wort mittendurch.
+    private static let longest = 10
+    private static let months: Set<String> = ["Jan", "Feb", "März", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez", "Januar", "Februar", "April", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
+
+    /// Eine Zahl bleibt bei ihrer Einheit („30 Tagen“, „90 %“), ein Tag bei seinem Monat („28. Dez.“), und „4 von 5“ und „6 × 2“ bleiben ganz.
     private static func staysTogether(_ all: [Character], at space: Int) -> Bool {
-        let start = all[..<space].lastIndex(where: \.isWhitespace).map { $0 + 1 } ?? 0
-        let unit = all[(space + 1)...].prefix { $0.isLetter || $0 == "%" }
-        return !unit.isEmpty && space - start + 1 + unit.count <= 10
+        func start(before end: Int) -> Int { all[..<end].lastIndex(where: \.isWhitespace).map { $0 + 1 } ?? 0 }
+        func end(after space: Int) -> Int { all[(space + 1)...].firstIndex(where: \.isWhitespace) ?? all.count }
+        /// „4 von 5“ um das Wort in der Mitte herum.
+        func isRatio(_ from: Int, _ to: Int) -> Bool {
+            guard from > 1, to < all.count, all[from - 1] == " ", all[to] == " ", ["von", "×"].contains(String(all[from..<to])) else { return false }
+            let last = end(after: to)
+            return all[from - 2].isNumber && to + 1 < last && all[to + 1].isNumber && last - start(before: from - 1) <= longest
+        }
+        let left = start(before: space), right = end(after: space)
+        guard left < space, space + 1 < right else { return false }
+        if isRatio(left, space) || isRatio(space + 1, right) { return true }
+        // Das Ende von „3 von 14“ hält nicht auch noch „Tagen“, das wäre zu lang.
+        if left > 1, all[left - 1] == " ", isRatio(start(before: left - 1), left - 1) { return false }
+        let unit = all[(space + 1)..<right].prefix { $0.isLetter || $0 == "%" || $0 == "°" }
+        guard !unit.isEmpty, space - left + 1 + unit.count <= longest else { return false }
+        return all[space - 1].isNumber || all[space - 1] == "." && (2...3).contains(space - left) && all[space - 2].isNumber && months.contains(String(unit))
     }
 
     public static func marked(_ text: String) -> String {
@@ -39,7 +49,7 @@ public enum LineBreaks {
             defer { before = character }
             if character.isLetter { word.append(character); continue }
             close()
-            if character == " ", before?.isNumber == true, staysTogether(all, at: index) { shown += "\u{A0}"; continue }
+            if character == " ", staysTogether(all, at: index) { shown += "\u{A0}"; continue }
             guard character == "“" else { shown.append(character); continue }
             // Nach Buchstaben und Ziffern hält das Zeichen von selbst, nach einem Leerzeichen beginnt es etwas Englisches.
             if let before, !before.isLetter, !before.isNumber, !before.isWhitespace { shown += keepTogether }

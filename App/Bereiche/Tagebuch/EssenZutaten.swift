@@ -25,7 +25,7 @@ struct EssenZutatZeile<Actions: View>: View {
             HStack(spacing: Theme.Space.s) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(food.name).foregroundStyle(Theme.text)
-                    if let note { Text(note).font(.footnote).foregroundStyle(Theme.textSoft) }
+                    if let note { Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft) }
                 }
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)

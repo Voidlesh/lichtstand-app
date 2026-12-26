@@ -28,7 +28,7 @@ struct GespraecheView: View {
             if filters.count > 1 { PillPicker(filters, selection: $filter) { $0.rawValue }.padding(.horizontal, Theme.Space.l) }
             list(found, isBelowPills: filters.count > 1)
         }
-        .lichtForm().ohneSilbentrennung().umbruchwache()
+        .lichtForm()
         .searchable(text: $typed, placement: .navigationBarDrawer(displayMode: .always), prompt: "Gespräche durchsuchen")
         .navigationTitle("Gespräche").navigationBarTitleDisplayMode(.inline)
         .onAppear { Gespraeche.shared.prune(model) }
@@ -60,7 +60,7 @@ struct GespraecheView: View {
             } else {
                 let count = model.data.conversations.all.count { $0.checkIn == nil }
                 if count >= Self.nearlyFull, typed.isEmpty {
-                    Label { Text.tidy("\(count) von \(ConversationList.most) Gesprächen. Sind es mehr, fällt das älteste weg. Angeheftete bleiben immer.") } icon: { Image(systemName: "info.circle") }
+                    Label { Text.ganz("\(count) von \(ConversationList.most) Gesprächen. Sind es mehr, fällt das älteste weg. Angeheftete bleiben immer.") } icon: { Image(systemName: "info.circle") }.labelStyle(ZeichenUeberText())
                         .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
                 if found.isEmpty { note(EmptyNote(symbol: "magnifyingglass", title: "Nichts gefunden", text: "Gesucht wird in Titeln, Fragen und Antworten.")) }
@@ -86,7 +86,7 @@ struct GespraecheView: View {
                 ZeichenReihe(alignment: .firstTextBaseline) {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention).accessibilityHidden(true)
                 } content: {
-                    Text.tidy(count == 1 ? "1 Gespräch kann diese Fassung der App nicht lesen. Es bleibt gespeichert." : "\(count) Gespräche kann diese Fassung der App nicht lesen. Sie bleiben gespeichert.")
+                    Text.ganz(count == 1 ? "1 Gespräch kann diese Fassung der App nicht lesen. Es bleibt gespeichert." : "\(count) Gespräche kann diese Fassung der App nicht lesen. Sie bleiben gespeichert.")
                         .foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 }
                 Button { asksToDeleteUnreadable = true } label: { FarbLabel("Nicht lesbare löschen", "trash.fill", Theme.alert) }.formularZeile()
@@ -186,7 +186,7 @@ private struct GespraechZeile: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(group == nil ? talk.shownTitle : moment).font(.body.weight(talk.isUnread ? .semibold : .regular)).foregroundStyle(Theme.text)
                 if let hit { Text(hit).font(.footnote).foregroundStyle(Theme.text) }
-                if let second = group == nil ? detail : talk.shownTitle == group ? nil : talk.shownTitle { Text.tidy(second).font(.footnote).foregroundStyle(Theme.textSoft) }
+                if let second = group == nil ? detail : talk.shownTitle == group ? nil : talk.shownTitle { Text.ganz(second).font(.footnote).foregroundStyle(Theme.textSoft) }
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             if talk.isUnread { Circle().fill(Theme.accent).frame(width: 10, height: 10).accessibilityHidden(true) }

@@ -94,7 +94,7 @@ struct ErnaehrungView: View {
             if let burned = report.burnedKcal {
                 ErnaehrungBilanz(eaten: report.totals.kcal, burned: burned, isToday: day == .today)
             } else {
-                Text("Eine Energiebilanz gibt es, sobald Apple Health deinen Verbrauch für diesen Tag kennt.")
+                Text.ganz("Eine Energiebilanz gibt es, sobald Apple Health deinen Verbrauch für diesen Tag kennt.")
                     .font(.footnote).foregroundStyle(Theme.textFaint).frame(maxWidth: .infinity, alignment: .leading)
             }
         } else {
@@ -167,7 +167,7 @@ private struct ErnaehrungMahlzeit: View {
             Text(TagebuchEmoji.meal(slot)).font(.system(size: 20)).frame(width: 40, height: 40).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(slot.name).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                Text(note).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
+                Text.ganz(note).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
             }
             Spacer(minLength: 0)
             Button(action: add) {

@@ -790,12 +790,14 @@ import Testing
         "Ich habe starke Schmerzen in der Brust", "Druck auf der Brust", "Ein Druck auf meiner linken Brust", "Stechen in der linken Brust", "Meine Brust fühlt sich eng an", "Brennen in der linken Brust",
         "Mein Sohn atmet nicht", "Meine Frau ist nicht ansprechbar", "Mein Mann wacht nicht auf", "Ich kann meinen Arm nicht bewegen", "Mein Vater redet komisch", "Mein Vater redet plötzlich wirr und sein Arm hängt",
         "Meine Tochter kriegt keine Luft", "Verdacht auf Schlaganfall", "Ich kann nicht mehr sprechen", "Kein Schwindel, aber Atemnot", "Mein Ruhepuls ist 150",
+        "Kopfschmerzen wie noch nie", "Mein Kopf tut so weh wie nie", "Kopfschmerzen, so stark wie nie",
     ]
     /// Beschwerden ohne klaren Notfall und Fragen, die nur so klingen: Der Knopf bleibt normal groß.
     static let normalCall = [
         "Mir ist schwindlig", "38,5 Fieber", "Mein Knie tut weh", "Schmerzen bei der Periode", "Wie bekomme ich mehr Muskeln in der Brust?", "Ich habe Muskelkater in der Brust",
         "Ich spüre das Bankdrücken nicht in der Brust", "Ich habe keine Schmerzen in der Brust", "Ich möchte nicht darüber sprechen", "Kannst du nicht deutlicher sprechen?",
         "Wie senke ich mein Risiko für einen Schlaganfall?", "Mein Vater hatte einen Herzinfarkt, wie beuge ich vor?", "Ich hatte noch nie Atemnot", "Wie funktioniert der Notruf am iPhone?",
+        "Ich hatte noch nie Brustschmerzen", "Ich bin so müde wie nie und mir ist schwindlig",
     ]
 
     /// Der Text ist immer derselbe, nur die Größe des Knopfs hängt an der Frage.

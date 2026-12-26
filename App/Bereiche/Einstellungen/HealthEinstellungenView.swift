@@ -14,7 +14,7 @@ struct HealthZugriffHinweis: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             Label {
-                Text(text).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                Text.ganz(text).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             } icon: { Image(systemName: "heart.fill").foregroundStyle(Theme.food) }
             Button(action: ask) {
                 HStack(spacing: Theme.Space.s) {
@@ -23,7 +23,7 @@ struct HealthZugriffHinweis: View {
                 }
             }
             .buttonStyle(.main).disabled(isAsking)
-            if let message { Text(message).font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true) }
+            if let message { Text.ganz(message).font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true) }
         }
         .font(.subheadline).glassCard()
     }
@@ -49,7 +49,7 @@ struct HealthEinstellungenView: View {
     var body: some View {
         Form {
             if !HealthGateway.isAvailable {
-                Section { Text("Auf diesem Gerät gibt es kein Apple Health. Du kannst Lichtstand mit Beispieldaten ansehen.").foregroundStyle(Theme.textSoft) }.listRowBackground(Theme.card)
+                Section { Text.ganz("Auf diesem Gerät gibt es kein Apple Health. Du kannst Lichtstand mit Beispieldaten ansehen.").foregroundStyle(Theme.textSoft) }.listRowBackground(Theme.card)
             } else if model.needsHealthAccess {
                 firstAccess
                 state
@@ -69,7 +69,7 @@ struct HealthEinstellungenView: View {
                 Label {
                     Text("Noch nicht verbunden").font(.headline).foregroundStyle(Theme.text)
                 } icon: { Image(systemName: "heart.fill").foregroundStyle(Theme.food) }
-                Text("Mit deiner Erlaubnis berechnet Lichtstand Schlaf, Erholung und Belastung. Journal und Mahlzeiten funktionieren auch ohne.")
+                Text.ganz("Mit deiner Erlaubnis berechnet Lichtstand Schlaf, Erholung und Belastung. Journal und Mahlzeiten funktionieren auch ohne.")
                     .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 Button(action: askFirst) {
                     HStack(spacing: Theme.Space.s) {
@@ -78,11 +78,11 @@ struct HealthEinstellungenView: View {
                     }
                 }
                 .buttonStyle(.main).disabled(isAsking)
-                if let message { Text(message).font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true) }
+                if let message { Text.ganz(message).font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true) }
             }
             .padding(.vertical, Theme.Space.s)
         } header: { Text("Rechte") } footer: {
-            Text("Erlaube am besten alles. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen dann einfach.")
+            Text.ganz("Erlaube am besten alles. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen dann einfach.")
         }
         .listRowBackground(Theme.card)
     }
@@ -102,9 +102,9 @@ struct HealthEinstellungenView: View {
                 HStack { Text("Zugriff anfragen"); Spacer(); if isAsking { ProgressView() } }
             }
             .disabled(isAsking)
-            if let message { Text(message).font(.footnote).foregroundStyle(Theme.textSoft) }
+            if let message { Text.ganz(message).font(.footnote).foregroundStyle(Theme.textSoft) }
         } header: { Text("Rechte") } footer: {
-            Text("iOS fragt jede Datenart nur einmal. Später änderst du die Rechte in der Health-App: Profilbild antippen, dann „Apps“ und „Lichtstand“. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen dann einfach.")
+            Text.ganz("iOS fragt jede Datenart nur einmal. Später änderst du die Rechte in der Health-App: Profilbild antippen, dann „Apps“ und „Lichtstand“. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen dann einfach.")
         }
         .listRowBackground(Theme.card)
     }
@@ -114,13 +114,13 @@ struct HealthEinstellungenView: View {
             MenueFeld(title: "Zeitraum", selection: span, options: Self.spans).disabled(model.isRefreshing)
             LabeledContent("Letzte Aktualisierung", value: lastRefresh)
             LabeledContent("Tage mit Werten", value: Format.number(Double(model.records.count)))
-            if case .failed(let reason) = model.phase { Text(reason).foregroundStyle(Theme.attention) }
+            if case .failed(let reason) = model.phase { Text.ganz(reason).foregroundStyle(Theme.attention) }
             Button { Task { await model.refresh() } } label: {
                 HStack { Text("Jetzt aktualisieren"); Spacer(); if model.isRefreshing { ProgressView() } }
             }
             .disabled(model.isRefreshing)
         } header: { Text("Daten") } footer: {
-            Text(model.data.settings.demoMode ? "Im Demo-Modus zeigt Lichtstand Beispieldaten und liest nichts aus Apple Health." : "Ein längerer Zeitraum macht das Laden langsamer.")
+            Text.ganz(model.data.settings.demoMode ? "Im Demo-Modus zeigt Lichtstand Beispieldaten und liest nichts aus Apple Health." : "Ein längerer Zeitraum macht das Laden langsamer.")
         }
         .listRowBackground(Theme.card)
     }

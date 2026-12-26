@@ -20,10 +20,10 @@ struct GedaechtnisView: View {
                 Toggle("Gedächtnis nutzen", isOn: Binding(get: { isOn }, set: { on in model.update(\.settings, recompute: false) { $0.usesMemory = on } })).foregroundStyle(Theme.text)
             } footer: {
                 if book.lines.isEmpty {
-                    Text(isOn ? "Was sich der Assistent merkt oder du hier aufschreibst, kennt Claude in jedem neuen Gespräch. Zu Labor, Zyklus, Blutzucker, Blutdruck und Wecker merkt sich Lichtstand nichts, wenn es das erkennt."
+                    Text.ganz(isOn ? "Was sich der Assistent merkt oder du hier aufschreibst, kennt Claude in jedem neuen Gespräch. Zu Labor, Zyklus, Blutzucker, Blutdruck und Wecker merkt sich Lichtstand nichts, wenn es das erkennt."
                               : "Ausgeschaltet merkt sich der Assistent nichts Neues.")
                 } else {
-                    Text(isOn ? "Claude kennt diese Zeilen in jedem neuen Gespräch und kann sich Neues merken. Zu Labor, Zyklus, Blutzucker, Blutdruck und Wecker merkt sich Lichtstand nichts, wenn es das erkennt. Alles erkennt es nicht, lies deine Zeilen also durch."
+                    Text.ganz(isOn ? "Claude kennt diese Zeilen in jedem neuen Gespräch und kann sich Neues merken. Zu Labor, Zyklus, Blutzucker, Blutdruck und Wecker merkt sich Lichtstand nichts, wenn es das erkennt. Alles erkennt es nicht, lies deine Zeilen also durch."
                               : "Ausgeschaltet merkt sich der Assistent nichts Neues, und nichts davon geht mehr an Claude. Die Zeilen bleiben gespeichert. Gespräche, die sie schon kennen, kannst du nur noch lesen.")
                 }
             }
@@ -40,11 +40,11 @@ struct GedaechtnisView: View {
                         } message: { Text("Das lässt sich nicht rückgängig machen. Es verschwindet auch aus „Änderungen“.") }
                 }
             } footer: {
-                if !book.lines.isEmpty { Text("Was du löschst oder änderst, geht so nicht mehr an Claude. Gespräche, die es schon kennen, kannst du danach nur noch lesen.") }
+                if !book.lines.isEmpty { Text.ganz("Was du löschst oder änderst, geht so nicht mehr an Claude. Gespräche, die es schon kennen, kannst du danach nur noch lesen.") }
             }
             .listRowBackground(Theme.card)
         }
-        .unterLeisteAusblenden().lichtForm().ohneSilbentrennung().umbruchwache()
+        .unterLeisteAusblenden().lichtForm()
         .navigationTitle("Was ich mir merke").navigationBarTitleDisplayMode(.inline)
         .sheet(item: $edited) { ZeileBearbeiten(memory: $0.memory) }
         .rueckfrage("Zeile löschen?", isPresented: Binding(get: { doomed != nil }, set: { if !$0 { doomed = nil } }), presenting: doomed) { memory in
@@ -69,7 +69,7 @@ struct GedaechtnisView: View {
                         }
                 }
             } header: { Text(book.lines.count == 1 ? "1 Zeile" : "\(book.lines.count) Zeilen") } footer: {
-                if book.lines.count >= Memory.most { Text(Memory.Problem.full.text) }
+                if book.lines.count >= Memory.most { Text.ganz(Memory.Problem.full.text) }
             }
             .listRowBackground(Theme.card)
         }
@@ -77,10 +77,10 @@ struct GedaechtnisView: View {
 
     private func row(_ memory: Memory) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(memory.text).foregroundStyle(Theme.text)
-            Text.tidy("\(memory.isOwn ? "Von dir" : "Vom Assistenten"), \(KoerperText.date(DayKey(memory.date)))").font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz(memory.text).foregroundStyle(Theme.text)
+            Text.ganz("\(memory.isOwn ? "Von dir" : "Vom Assistenten"), \(KoerperText.date(DayKey(memory.date)))").font(.footnote).foregroundStyle(Theme.textSoft)
             // Kann nur vorkommen, wenn eine neue Fassung mehr Wörter schützt.
-            if PrivateWords.hide(memory: memory.text) { Text("Bleibt auf diesem iPhone, weil es um geschützte Werte geht.").font(.footnote).foregroundStyle(Theme.textSoft) }
+            if PrivateWords.hide(memory: memory.text) { Text.ganz("Bleibt auf diesem iPhone, weil es um geschützte Werte geht.").font(.footnote).foregroundStyle(Theme.textSoft) }
         }
         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, Theme.Space.xs).contentShape(.rect).accessibilityElement(children: .combine)
@@ -126,7 +126,7 @@ private struct ZeileBearbeiten: View {
                         .tippZeile($isTyping)
                 } footer: {
                     if let problem {
-                        Label { Text(problem.text).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
+                        Label { Text.ganz(problem.text).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }.labelStyle(ZeichenUeberText())
                     } else { Text("\(text.unicodeScalars.count) von \(Memory.longest) Zeichen") }
                 }
                 .listRowBackground(Theme.card)
@@ -137,7 +137,7 @@ private struct ZeileBearbeiten: View {
                         } message: { Text("Das lässt sich nicht rückgängig machen.") }
                 }
             }
-            .unterLeisteAusblenden().lichtForm().ohneSilbentrennung().umbruchwache()
+            .unterLeisteAusblenden().lichtForm()
             .navigationTitle(memory == nil ? "Neue Zeile" : "Zeile ändern").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { dismiss() } }
@@ -185,16 +185,16 @@ struct GedaechtnisImport: View {
             } else {
                 Section {
                     TextField(leise: "Text hier einfügen", text: $text, axis: .vertical).lineLimit(6...12).focused($isTyping).accessibilityLabel("Text aus einer anderen KI").tippZeile($isTyping)
-                } header: { Text("Was weiß die andere KI über dich?") } footer: { Text.tidy(note(found)) }
+                } header: { Text("Was weiß die andere KI über dich?") } footer: { Text.ganz(note(found)) }
                 .listRowBackground(Theme.card)
                 if !found.kept.isEmpty { sent(found) }
                 Section {
                     Button("Vorschläge holen") { if let question = found.question { router.ask(question, inNewTalk: true) } }
                         .buttonStyle(.main).disabled(found.question == nil).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                } footer: { Text("Der Text geht in einem neuen Gespräch an Claude. Gemerkt wird erst, was du dort übernimmst.") }
+                } footer: { Text.ganz("Der Text geht in einem neuen Gespräch an Claude. Gemerkt wird erst, was du dort übernimmst.") }
             }
         }
-        .unterLeisteAusblenden().lichtForm().ohneSilbentrennung().umbruchwache()
+        .unterLeisteAusblenden().lichtForm()
         .navigationTitle("Text einfügen").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // Die Eingabetaste macht hier einen Absatz, und auf dem kleinen iPhone verdeckt die Tastatur „Vorschläge holen“. Oben wie in „Persönlichkeit“.
@@ -205,13 +205,13 @@ struct GedaechtnisImport: View {
     /// Genau der Text, der hinausgeht. Eine Wortliste findet nie alles, deshalb liest der Mensch ihn vorher.
     private func sent(_ found: MemoryImport) -> some View {
         Section {
-            Text(showsAll ? found.kept : found.preview ?? found.kept).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            Text.ganz(showsAll ? found.kept : found.preview ?? found.kept).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("import-bereinigt")
             if found.preview != nil {
                 Button(showsAll ? "Weniger zeigen" : "Ganzen Text zeigen") { showsAll.toggle() }.foregroundStyle(Theme.accent).formularZeile()
             }
         } header: { Text("Das geht an Claude") } footer: {
-            Text("Erkennt Lichtstand etwas zu Labor, Zyklus, Blutzucker, Blutdruck oder Wecker, lässt es das und den Rest des Absatzes weg. Alles erkennt es nicht. Lies den Text durch und lösche oben, was nicht mitgehen soll.")
+            Text.ganz("Erkennt Lichtstand etwas zu Labor, Zyklus, Blutzucker, Blutdruck oder Wecker, lässt es das und den Rest des Absatzes weg. Alles erkennt es nicht. Lies den Text durch und lösche oben, was nicht mitgehen soll.")
         }
         .listRowBackground(Theme.card)
     }

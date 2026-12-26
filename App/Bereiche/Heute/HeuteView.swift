@@ -192,7 +192,7 @@ private struct TodayHeader: View {
     /// Zeile zum Tippen. Die Trefferfläche ragt über den Text hinaus, der Abstand bleibt wie beim Wetter.
     private func link(_ text: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 6) { Text(text); Image(systemName: symbol).font(.footnote.weight(.semibold)).accessibilityHidden(true) }
+            HStack(spacing: 6) { Text.ganz(text); Image(systemName: symbol).font(.footnote.weight(.semibold)).accessibilityHidden(true) }
         }
         .buttonStyle(TextButtonStyle(alignment: .leading)).padding(.vertical, -Theme.Space.m)
     }

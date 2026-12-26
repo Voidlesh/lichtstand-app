@@ -37,9 +37,9 @@ struct ErnaehrungMengeAendern: View {
                 Section {
                     TagebuchZahlFeld(title: "Menge", unit: "g", text: $text)
                     if let grams {
-                        Text("\(Format.number((meal.food.per100g * (grams / 100)).kcal)) kcal").foregroundStyle(Theme.textSoft)
+                        Text.ganz("\(Format.number((meal.food.per100g * (grams / 100)).kcal)) kcal").foregroundStyle(Theme.textSoft)
                     } else {
-                        Text("Gib eine Menge bis höchstens 5.000 g ein.").foregroundStyle(Theme.textSoft)
+                        Text.ganz("Gib eine Menge bis höchstens 5.000 g ein.").foregroundStyle(Theme.textSoft)
                     }
                 } header: {
                     Text(meal.food.name)
@@ -127,7 +127,7 @@ struct ErnaehrungZieleSheet: View {
         } header: {
             Text("Gewicht")
         } footer: {
-            Text(weightNote)
+            Text.ganz(weightNote)
         }
         .listRowBackground(Theme.card)
     }
@@ -189,7 +189,7 @@ struct ErnaehrungKoffein: View {
         if curve.contains(where: { $0.value >= 1 }) {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 chart.frame(height: 180).padding(.top, bedtime == nil ? 0 : labelSpace)
-                Text(caption).font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz(caption).font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .glassCard()
         } else {

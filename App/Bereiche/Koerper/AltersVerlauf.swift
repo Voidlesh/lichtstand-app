@@ -22,7 +22,7 @@ struct AltersVerlaufView: View {
                 if let shown = selected ?? report.history.last { header(shown) }
                 chart.frame(height: 260)
                 legend
-                Text("Lichtstand rechnet jeden Montag neu und schaut dabei auf die vier Wochen davor. Kleine Sprünge sind normal, achte auf die Richtung über mehrere Wochen.")
+                Text.ganz("Lichtstand rechnet jeden Montag neu und schaut dabei auf die vier Wochen davor. Kleine Sprünge sind normal, achte auf die Richtung über mehrere Wochen.")
                     .font(.subheadline).lineSpacing(3).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).glassCard()
             }
             .padding(Theme.Space.l)

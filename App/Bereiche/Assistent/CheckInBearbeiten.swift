@@ -50,14 +50,14 @@ struct CheckInBearbeiten: View {
             Form {
                 if let problem {
                     Section {
-                        Label { Text(problem.text).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
+                        Label { Text.ganz(problem.text).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }.labelStyle(ZeichenUeberText())
                             .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("check-in-problem")
                     }
                     .listRowBackground(Theme.card)
                 }
                 Section {
                     TextField(leise: "Name", text: $draft.title).focused($isTyping).accessibilityLabel("Name").tippZeile($isTyping)
-                } footer: { Text("Der Name steht in der Mitteilung, auch auf dem Sperrbildschirm. Nennt er etwas Geschütztes, bleibt er weg.") }
+                } footer: { Text.ganz("Der Name steht in der Mitteilung, auch auf dem Sperrbildschirm. Nennt er etwas Geschütztes, bleibt er weg.") }
                 .listRowBackground(Theme.card)
                 task
                 time
@@ -66,7 +66,7 @@ struct CheckInBearbeiten: View {
             .unterLeisteAusblenden()
             // Auch hier schreibt jemand frei, was ihm fehlt.
             .untenFest { Notrufzeile.talk }
-            .lichtForm().ohneSilbentrennung().umbruchwache()
+            .lichtForm()
             .environment(\.locale, KoerperText.german)
             .navigationTitle(isNew ? "Neuer Check-in" : "Check-in ändern").navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -88,7 +88,7 @@ struct CheckInBearbeiten: View {
         Section {
             TextField(leise: "Zum Beispiel: Sag mir, wie erholt ich bin.", text: $draft.task, axis: .vertical).lineLimit(3...8).focused($isTyping).accessibilityLabel("Aufgabe").tippZeile($isTyping)
         } header: { Text("Aufgabe für den Assistenten") } footer: {
-            Text("Dieser Text geht Wort für Wort an Claude, jedes Mal, wenn du den Check-in öffnest. Lies ihn vor dem Sichern durch. \(draft.task.contains(where: \.isNewline) ? "Zeilenumbrüche werden dabei zu Leerzeichen. " : "")\(draft.task.unicodeScalars.count) von \(CheckIn.longestTask) Zeichen.")
+            Text.ganz("Dieser Text geht Wort für Wort an Claude, jedes Mal, wenn du den Check-in öffnest. Lies ihn vor dem Sichern durch. \(draft.task.contains(where: \.isNewline) ? "Zeilenumbrüche werden dabei zu Leerzeichen. " : "")\(draft.task.unicodeScalars.count) von \(CheckIn.longestTask) Zeichen.")
         }
         .listRowBackground(Theme.card)
     }
@@ -115,7 +115,7 @@ struct CheckInBearbeiten: View {
                 }
             }
         } header: { Text("Zeitpunkt") } footer: {
-            Text("\(kind == .monthly && (29...30).contains(monthDay) ? "In kürzeren Monaten kommt er am letzten Tag. " : "")Die Uhrzeit gilt dort, wo dein iPhone gerade ist.")
+            Text.ganz("\(kind == .monthly && (29...30).contains(monthDay) ? "In kürzeren Monaten kommt er am letzten Tag. " : "")Die Uhrzeit gilt dort, wo dein iPhone gerade ist.")
         }
         .listRowBackground(Theme.card)
     }

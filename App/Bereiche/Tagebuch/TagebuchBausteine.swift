@@ -52,7 +52,7 @@ struct TagebuchReihe<Answer: View>: View {
         layout {
             HStack(spacing: 10) {
                 Text(emoji).font(.system(size: 19)).accessibilityHidden(true)
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -136,7 +136,7 @@ struct TagebuchKachel: View {
                 .frame(width: size, height: size).background(color.opacity(0.18), in: .circle).accessibilityHidden(true)
             VStack(spacing: 1) {
                 Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                if let note { Text(note).font(.caption).foregroundStyle(Theme.textSoft) }
+                if let note { Text.ganz(note).font(.caption).foregroundStyle(Theme.textSoft) }
             }
             .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
         }

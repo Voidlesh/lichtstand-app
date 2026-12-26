@@ -40,7 +40,7 @@ struct KraftBlockKarte: View {
                     Label("Supersatz \(block.supersetGroup ?? 1)", systemImage: "link").font(.footnote.weight(.semibold)).foregroundStyle(Theme.strength)
                 }
                 Text(exercise?.name ?? TrainingText.unknownExercise).font(.headline).foregroundStyle(Theme.text)
-                Text(subtitle).font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz(subtitle).font(.footnote).foregroundStyle(Theme.textSoft)
             }
             Spacer()
             menu
