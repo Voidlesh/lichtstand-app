@@ -330,6 +330,10 @@ hits=$(find . -name '*.swift' -not -path '*/.*' -not -path './build/*' -print0 |
   END { melde() }')
 [ -n "$hits" ] && report "Typ aus Foundation ohne Import. Lösung: „import Foundation“ in die genannte Datei schreiben." "$hits"
 
+# `minX`, `maxY` und Ähnliches bringt auf dem Mac erst CoreGraphics mit, unter Linux schon Foundation. Der Rechenkern baut hier also und dort nicht.
+hits=$(grep -rnE '\bCGRect\b|\.(min|mid|max)[XY]\b' Packages/LichtstandKit/Sources/{LichtstandKit,LichtstandAktionen} --include='*.swift' || true)
+[ -n "$hits" ] && report "Rechteck aus CoreGraphics im Rechenkern, das baut nur unter Linux. Lösung: die vier Kanten als Double rechnen." "$hits"
+
 # Dasselbe für die Typen aus LichtstandAktionen.
 typen=$(grep -rhoE '^public .*(struct|enum|class|actor|protocol|typealias) [A-Z][A-Za-z]+' "$actions" | grep -oE '[A-Za-z]+$' | sort -u | paste -sd'|' -)
 hits=$(grep -rLE '^(@[a-z]+ )?import LichtstandAktionen' App --include='*.swift' | tr '\n' '\0' | xargs -0 grep -HnwE "$typen" | grep -vE '^[^:]*:[0-9]+: *//')
