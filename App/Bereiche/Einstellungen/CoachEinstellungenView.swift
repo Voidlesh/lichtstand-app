@@ -11,7 +11,6 @@ struct CoachEinstellungenView: View {
     @State private var asksToWithdraw = false
     @State private var asksToDelete = false
     @State private var isDeleting = false
-    @State private var message: String?
     @ScaledMetric private var symbolWidth = 24.0
 
     var body: some View {
@@ -48,7 +47,6 @@ struct CoachEinstellungenView: View {
     }
 
     private func choose(_ provider: AppSettings.CoachProvider) {
-        message = nil
         // Claude wird erst nach Zustimmung und Anmeldung ausgewählt.
         if provider == .claude, !server.isReady { showsSetup = true; return }
         model.update(\.settings, recompute: false) { $0.coach = provider }
@@ -157,7 +155,7 @@ struct CoachEinstellungenView: View {
                         Button("Zurückziehen", role: .destructive, action: withdraw)
                         Button("Abbrechen", role: .cancel) { asksToWithdraw = false }
                     } message: {
-                        Text("Ab sofort geht nichts mehr an Claude. Lichtstand antwortet dann ohne Sprachmodell.")
+                        Text("Ab sofort geht nichts mehr an Claude.\(model.coach == .claude ? " Lichtstand antwortet dann ohne Sprachmodell." : "")")
                     }
             }
             if server.access != .none {
@@ -169,7 +167,6 @@ struct CoachEinstellungenView: View {
                         Text(server.access == .expired ? "Gelöscht wird nur auf diesem iPhone. \(ServerZugang.accountRemains)\(leftover)" : "Dein Zugang auf dem Server wird gelöscht\(Abgleich.shared.engine?.hasSomething == true ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : ""). Für einen neuen brauchst du wieder einen Einladungscode.")
                     }
             }
-            if let message { Text(message).font(.footnote).foregroundStyle(Theme.text) }
         } header: { Text("Verbindung zu Claude") }
         .listRowBackground(Theme.card)
     }
@@ -192,23 +189,26 @@ struct CoachEinstellungenView: View {
         Gespraeche.shared.forgetAll(keepsPlan: true)
     }
 
+    /// Was geschehen ist, steht in einem Hinweis über der Seite: Hier fallen dabei Abschnitte weg, und die Seite springt nach oben.
     private func withdraw() {
         server.setConsent(false)
         useRules()
-        message = server.access == .none ? nil : "Zustimmung zurückgezogen. Dein Zugang auf dem Server besteht noch."
+        model.tell("Es geht nichts mehr an Claude.\(server.access == .none ? "" : " Dein Zugang auf dem Server besteht noch. Löschen kannst du ihn hier unter „Verbindung zu Claude“.")", title: "Zustimmung zurückgezogen")
     }
 
     private func disconnect() {
-        isDeleting = true; message = nil
+        isDeleting = true
+        let hadCopy = Abgleich.shared.engine?.hasSomething == true
         Task {
             defer { isDeleting = false }
             do {
                 let isDeleted = try await server.deleteAccount()
                 server.setConsent(false)
                 useRules()
-                if !isDeleted { model.notice = ServerZugang.accountRemains }
+                if isDeleted { model.tell("Dein Zugang auf dem Server ist gelöscht\(hadCopy ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : "").", title: "Verbindung gelöscht") }
+                else { model.tell(ServerZugang.accountRemains, title: "Nur hier gelöscht") }
             } catch {
-                message = "Die Verbindung besteht noch. \((error as? ServerProblem ?? ServerProblem(.unavailable)).text())"
+                model.tell("Die Verbindung besteht noch. \((error as? ServerProblem ?? ServerProblem(.unavailable)).text())", title: "Nicht gelöscht")
             }
         }
     }

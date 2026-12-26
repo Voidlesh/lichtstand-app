@@ -153,6 +153,16 @@ struct Bediener {
         target.tap()
     }
 
+    /// Ein Hinweis über der Seite, ohne Rollen zu sehen. `picture`: vor dem Schließen fotografieren.
+    func confirmNotice(_ title: String, picture: (name: String, test: XCTestCase)? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        let alert = app.alerts[title].firstMatch, button = alert.buttons["Verstanden"].firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 20), "Der Hinweis „\(title)“ fehlt", file: file, line: line)
+        settle()
+        if let picture { photograph(picture.name, in: picture.test) }
+        guard button.exists, button.isHittable, app.frame.contains(alert.frame) else { XCTFail("Der Hinweis „\(title)“ ist nicht ganz zu sehen", file: file, line: line); return }
+        button.tap(); settle()
+    }
+
     func expect(_ text: String, timeout: TimeInterval = 8, file: StaticString = #filePath, line: UInt = #line) {
         expect(element(text), text, timeout, file, line)
     }

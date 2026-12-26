@@ -141,7 +141,7 @@ final class GespraecheTests: XCTestCase {
         }
         check("„Gründlich“"); user.photograph("vertraulich-bleibt", in: self)
         user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt"); user.settle()
-        user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap(); user.expect("Zustimmung zurückgezogen"); user.settle()
+        user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap(); user.confirmNotice("Zustimmung zurückgezogen")
         check("„Zustimmung zurückziehen“")
         user.tap("Senden"); user.expect("ohne Nutzung", timeout: 20)
     }
@@ -372,11 +372,13 @@ final class GespraecheBilderTests: XCTestCase {
         let user = Bediener("diagramme", options: server("text")); user.settle()
         let chart = user.app.descendants(matching: .any)["diagramm"].firstMatch
         XCTAssertTrue(chart.waitForExistence(timeout: 8), "Das Diagramm fehlt")
-        XCTAssertFalse(user.element("Werte von 7 der 14 Tage").exists, "Trotz Auswahl steht der Zeitraum da")
+        // Je nach Datum sind es 7 oder 8 Tage: Die Beispieldaten haben nur an jedem zweiten ein Gewicht.
+        let period = user.app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", ".*Werte von [0-9]+ der 14 Tage.*")).firstMatch
+        XCTAssertFalse(period.exists, "Trotz Auswahl steht der Zeitraum da")
         user.photograph("diagramm-tag", in: self)
         let place = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6))
         place.press(forDuration: 0.4, thenDragTo: chart.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)), withVelocity: .slow, thenHoldForDuration: 0.2)
-        user.expect("Werte von 7 der 14 Tage")
+        XCTAssertTrue(period.waitForExistence(timeout: 8), "Nach dem Loslassen steht der Zeitraum nicht wieder da")
     }
 
     /// Die gewählte Art ist gleich zu sehen, auch wenn sie nicht vorn steht.

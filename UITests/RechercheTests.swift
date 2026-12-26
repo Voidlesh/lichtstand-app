@@ -198,7 +198,7 @@ final class RechercheTests: XCTestCase {
         let user = proposal("rechercheLangsam")
         search(user); user.expect("Sucht im Netz")
         user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt")
-        user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap(); user.expect("Zustimmung zurückgezogen")
+        user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap(); user.confirmNotice("Zustimmung zurückgezogen")
         // Erst jetzt antwortet der Server. Ankommen darf davon nichts.
         answer(); Thread.sleep(forTimeInterval: 3); user.settle()
         user.app.navigationBars.buttons.firstMatch.tap(); user.settle()

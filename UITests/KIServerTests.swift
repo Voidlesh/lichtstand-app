@@ -62,7 +62,7 @@ final class KIServerTests: XCTestCase {
         ask(question, user); user.expect("geh früher ins Bett", timeout: 15)
         user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt"); user.settle()
         user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap()
-        user.expect("Zustimmung zurückgezogen"); user.settle()
+        user.confirmNotice("Zustimmung zurückgezogen", picture: ("coach-zurueckgezogen-hinweis", self))
         user.photograph("coach-zurueckgezogen", pages: 2, in: self)
         user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
         let before = requests(user)
@@ -71,26 +71,34 @@ final class KIServerTests: XCTestCase {
         XCTAssertEqual(requests(user), before, "Nach dem Zurückziehen ging etwas hinaus")
     }
 
+    /// Auf der kürzer gewordenen Seite steht die Bestätigung auch in größter Schrift vor Augen.
+    func testZurueckgezogenGross() {
+        let user = open("coach", "text", more: Self.largest)
+        user.expect("dieser Woche genutzt", timeout: 20); user.settle()
+        XCTAssertTrue(user.scroll(to: user.element("Zustimmung zurückziehen", in: .button)), "Der Knopf fehlt")
+        user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap()
+        user.confirmNotice("Zustimmung zurückgezogen", picture: ("riesig-zurueckgezogen", self))
+    }
+
     func testVerbindungLoeschen() {
         var user = open("coach", "text")
         // Das Kontingent kommt nach und schiebt den Knopf nach unten.
         user.expect("dieser Woche genutzt"); user.settle()
         // Der Abschnitt liegt unter dem Rand. Ohne Rollen wäre auch der Nachweis danach nichts wert.
         XCTAssertTrue(user.scroll(to: user.element("Verbindung zu Claude")), "Der Abschnitt fehlt")
-        user.tap("Verbindung zum Server löschen"); user.app.buttons["Löschen"].firstMatch.tap(); user.settle()
+        user.tap("Verbindung zum Server löschen"); user.app.buttons["Löschen"].firstMatch.tap(); user.confirmNotice("Verbindung gelöscht")
         XCTAssertFalse(user.element("Verbindung zu Claude").exists, "Die Verbindung steht noch da")
         user = open("coach", "loeschenOffline")
         user.expect("dieser Woche genutzt"); user.settle()
         user.tap("Verbindung zum Server löschen"); user.app.buttons["Löschen"].firstMatch.tap()
-        user.expect("Die Verbindung besteht noch"); user.settle()
-        user.photograph("coach-loeschen-offline", pages: 2, in: self)
+        user.expect("Die Verbindung besteht noch", timeout: 20); user.confirmNotice("Nicht gelöscht", picture: ("coach-loeschen-offline", self))
+        XCTAssertTrue(user.element("Verbindung zum Server löschen", in: .button).exists, "Ein zweiter Versuch geht nicht")
         // Abgelaufen: Die App verspricht nicht, was sie nicht mehr kann.
         user = open("coach", "abgelaufen")
         user.expect("Deine Anmeldung ist abgelaufen", timeout: 20)
         user.tap("Verbindung zum Server löschen"); user.expect("besteht dein Zugang auf dem Server noch"); user.settle()
         user.photograph("coach-loeschen-abgelaufen", in: self)
-        user.app.buttons["Löschen"].firstMatch.tap(); user.settle()
-        XCTAssertTrue(user.element("besteht dein Zugang auf dem Server noch").exists, "Nach dem Löschen fehlt der Hinweis auf den Zugang")
+        user.app.buttons["Löschen"].firstMatch.tap(); user.confirmNotice("Nur hier gelöscht")
     }
 
     /// Gegenprobe zu `umbruchwache()`: Ohne den Schutz an der Wurzel meldet sie sich auf jeder der drei Seiten, mit ihm nicht.
