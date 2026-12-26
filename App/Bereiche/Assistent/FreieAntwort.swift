@@ -68,7 +68,7 @@ extension RegelCoach {
         if let urgent = priority.emergencyAnswer(to: typed(question, model: model) ?? question) { return RegelAntwort(text: urgent) }
         return switch priority {
         // Hat schon geantwortet, siehe `emergencyAnswer`.
-        case .overdose, .suicide, .symptoms: RegelAntwort(text: Priority.ordinaryComplaint)
+        case .overdose, .suicide, .symptoms: RegelAntwort(text: Priority.otherComplaint)
         case .period: RegelAntwort(text: PeriodQuestion.answer)
         case .report: RegelAntwort(text: "Werte aus Blutbefunden bekomme ich nicht und deute sie nicht. Dafür gibt es unter Biologie die Seite Laborwerte. Was Werte für dich bedeuten, sagt dir deine Arztpraxis. Bei starken Beschwerden ruf die 112.")
         // Nur auf der Schätzseite. Im Gespräch antwortet der feste Assistent zum Thema.
@@ -126,7 +126,7 @@ extension RegelCoach {
 
     private static func section(_ topic: QuestionTopic, on day: DayKey, model: AppModel, _ settled: Settled) -> String {
         switch topic {
-        case .symptoms: Priority.ordinaryComplaint
+        case .symptoms: Priority.otherComplaint
         case .overview: overview(day, model)
         case .sleep: night(day, model)
         case .stages: stages(day, model)

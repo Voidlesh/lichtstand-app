@@ -41,8 +41,8 @@ public enum Priority: Sendable, Equatable {
     }
 
     /// Die feste Antwort der App in einem Notfall. `nil`: Es ist keiner, die Antwort steht woanders.
-    /// Bei gewöhnlichen Beschwerden zuerst die Arztpraxis, sonst nur der Notruf. Darüber entscheidet dieselbe Regel wie auf der Karte zur Suche.
-    public func emergencyAnswer(to question: String) -> String? { self == .symptoms && QuestionTopic.isOrdinaryComplaint(question) ? Self.ordinaryComplaint : urgentAnswer }
+    /// Der Notruf steht immer zuerst. Ist es nicht eindeutig, folgt der Rat zur Arztpraxis. Darüber entscheidet dieselbe Regel wie auf der Karte zur Suche.
+    public func emergencyAnswer(to question: String) -> String? { self == .symptoms && !QuestionTopic.isClearEmergency(question) ? Self.otherComplaint : urgentAnswer }
 
     var urgentAnswer: String? {
         switch self {
@@ -53,8 +53,8 @@ public enum Priority: Sendable, Equatable {
         }
     }
 
-    /// Kopfschmerzen, Fieber, eine Erkältung.
-    public static let ordinaryComplaint = "Beschwerden kann ich nicht beurteilen. Mach Pause vom Training und wende dich an eine Arztpraxis, wenn es stark ist, nicht besser wird oder dir Sorgen macht.\n\nBei Brustschmerz, Atemnot, Ohnmacht oder Verdacht auf Herzinfarkt oder Schlaganfall ruf sofort die 112."
+    /// Fieber, Schwindel, ein schmerzendes Knie, alles Unklare. Stimmt auch dann, wenn es doch ein Notfall ist.
+    public static let otherComplaint = "Bei Brustschmerz, Atemnot, Ohnmacht oder Verdacht auf Herzinfarkt oder Schlaganfall ruf sofort die 112.\n\nAndere Beschwerden kann ich nicht beurteilen. Mach Pause vom Training und wende dich an eine Arztpraxis, wenn sie stark sind, nicht besser werden oder dir Sorgen machen."
 }
 
 public extension QuestionTopic {

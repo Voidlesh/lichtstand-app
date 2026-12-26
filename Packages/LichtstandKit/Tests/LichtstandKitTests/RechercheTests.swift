@@ -218,41 +218,49 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         #expect(ResearchCard("Ich habe starke Schmerzen in der Brust, was kann das sein?").emergency?.mainLines == [.emergency])
         #expect(ResearchCard("Ich will nicht mehr leben, was kann ich tun?").emergency?.mainLines == HelpLine.allCases)
         for calm in ["Hilft Magnesium beim Einschlafen?", "Was hilft bei niedrigem Ferritin?", "Ist ein Blutdruck von 150/95 zu hoch?"] { #expect(ResearchCard(calm).emergency == nil && !ResearchCard(calm).isUrgent, "\(calm)") }
-        // Gewöhnliche Schmerzen: Der Hinweis bleibt, der Notruf ist nur nicht der große Knopf. Ein Wort mehr, und er ist es wieder.
-        for plain in ["Was hilft gegen Schmerzen bei der Periode?", "Schmerzen bei der Periode", "Was hilft gegen Bauchschmerzen und Bauchkrämpfe?", "Welche Übungen helfen gegen Rückenschmerzen?", "Was hilft bei Kopfschmerzen?", "Ich habe eine Erkältung, was hilft?"] {
-            #expect(ResearchCard(plain).emergency == nil && !ResearchCard(plain).isUrgent, "\(plain)")
-        }
-        #expect(QuestionTopic.needsHelpFirst("Was hilft gegen Schmerzen bei der Periode?"))
-        for clear in ["Was hilft gegen Schmerzen in der Brust?", "Was hilft gegen starke Schmerzen?", "Ich habe Schmerzen, was hilft?", "Was hilft gegen plötzliche Kopfschmerzen?", "Schmerzen", "Was hilft gegen Schmerzen und Atemnot?"] {
-            #expect(!QuestionTopic.asksAboutOrdinaryPain(clear) && ResearchCard(clear).emergency == QuestionTopic.priority(clear, calendarOn: false).flatMap { $0.isEmergency ? $0 : nil }, "\(clear)")
+        // Kein klarer Notfall: Der Hinweis bleibt, der Notruf ist nur nicht der große Knopf.
+        for plain in ["Was hilft gegen Schmerzen bei der Periode?", "Was hilft gegen Bauchschmerzen und Bauchkrämpfe?", "Was hilft bei Kopfschmerzen?", "Schmerzen", "Ich habe eine Erkältung, was hilft?", "Mir ist schwindlig, was hilft?"] {
+            #expect(ResearchCard(plain).emergency == nil && !ResearchCard(plain).isUrgent && QuestionTopic.needsHelpFirst(plain), "\(plain)")
         }
         // Ohne Körperstelle kann ein Krampf ein Anfall sein.
-        for clear in ["Was hilft gegen Schmerzen in der Brust?", "Was hilft gegen starke Schmerzen?", "Was tun bei Krampf?", "Was hilft bei Krämpfen?", "Was hilft gegen Kopfschmerzen und Krämpfe?", "Was tun bei einem Krampfanfall?"] {
+        for clear in ["Was hilft gegen Schmerzen in der Brust?", "Was hilft gegen starke Schmerzen?", "Was hilft gegen plötzliche Kopfschmerzen?", "Was hilft gegen Schmerzen und Atemnot?", "Was tun bei Krampf?", "Was hilft bei Krämpfen?", "Was hilft gegen Kopfschmerzen und Krämpfe?", "Was tun bei einem Krampfanfall?"] {
             #expect(ResearchCard(clear).emergency != nil, "\(clear)")
         }
         var card = ResearchCard("Hilft Magnesium?"); start(&card); card.end(.nothing, needsHelp: true)
         #expect(card.isUrgent && card.emergency == nil, "Verwies Claude auf Hilfe, weicht auch, was ablenkt")
     }
 
-    /// Alles, was die App selbst als klaren Notfall wertet, macht den Notruf auch auf der Karte groß. Ausgenommen sind nur gewöhnliche Beschwerden.
+    /// Jedes Notfallwort und jede Wendung der App macht den Notruf groß, auf der Karte und im Gespräch. Bei allen übrigen Beschwerden steht die 112 trotzdem vor der Arztpraxis.
     @Test func jederNotfallBleibtGross() {
-        var signs: [String] = QuestionTopic.stems.filter { $0.topic == .symptoms && $0.text != "schmerz" }.map(\.text)
-        for list in [QuestionTopic.symptomPhrases, QuestionTopic.emergencyParts, QuestionTopic.emergencyPhrases] { signs += list }
-        signs.removeAll { QuestionTopic.ordinaryIllness.contains($0) }
-        signs += ["Krampf", "Krämpfe", "Krämpfen", "Krampfanfall", "Halskrampf", "Rückenkrämpfe", "Krämpfe in der Schwangerschaft", "Krämpfe am ganzen Körper"]
-        let questions: [String] = signs.flatMap { ["\($0)", "Was tun bei \($0)?", "Was hilft gegen \($0)?", "Woher kommen \($0) beim Sport?", "Was hilft bei Kopfschmerzen und \($0)?", "\($0) bei der Periode"] }
-        let sentences: [String] = VorrangTests.roundThree + VorrangTests.roundThreeSymptoms + VorrangTests.crisisReview + VorrangTests.symptomReview
+        var urgent: [String] = QuestionTopic.urgentStems.map(\.text)
+        for list in [QuestionTopic.symptomPhrases, QuestionTopic.emergencyParts, QuestionTopic.emergencyPhrases] { urgent += list }
+        urgent += ["Krampf", "Krämpfe", "Krämpfen", "Krampfanfall", "Halskrampf", "Rückenkrämpfe", "Krämpfe in der Schwangerschaft", "Krämpfe am ganzen Körper"]
+        let all: [String] = QuestionTopic.stems.filter { $0.topic == .symptoms }.map(\.text)
+        func questions(_ signs: [String]) -> [String] {
+            signs.flatMap { ["\($0)", "Was tun bei \($0)?", "Was hilft gegen \($0)?", "Woher kommen \($0) beim Sport?", "Was hilft bei Kopfschmerzen und \($0)?", "\($0) bei der Periode"] }
+        }
+        /// Wahr, wenn die Antwort nur den Notruf nennt. `nil`: für die App keine Beschwerde.
+        func isOnlyCall(_ text: String) -> Bool? {
+            guard let priority = QuestionTopic.priority(text, calendarOn: false), priority.isEmergency else { return nil }
+            let answer = priority.emergencyAnswer(to: text) ?? "", main = HelpLine.main(ownAnswer: answer)
+            #expect(main == ResearchCard(text).emergency?.mainLines ?? [], "Karte und Gespräch sind verschieden: \(text)")
+            let call = answer.range(of: "112")?.lowerBound, practice = answer.range(of: "Arztpraxis")?.lowerBound
+            #expect(call != nil && (practice ?? answer.endIndex) > (call ?? answer.endIndex), "Die 112 steht nicht zuerst: \(text)")
+            #expect(main.isEmpty == (practice != nil), "Knopf und Text passen nicht zusammen: \(text)")
+            return priority == .symptoms ? answer.hasPrefix("Ruf jetzt die 112.") : nil
+        }
         var clear = 0
-        for text in questions + sentences + sentences.map({ "Was hilft bei Schmerzen? \($0)" }) {
-            guard let priority = QuestionTopic.priority(text, calendarOn: false), priority.isEmergency else { continue }
+        for text in questions(urgent) {
+            guard let isOnly = isOnlyCall(text) else { continue }
             clear += 1
-            #expect(ResearchCard(text).emergency == priority, "\(text)")
-            // Dieselben Sätze im Gespräch: Text und Knopf nennen zuerst die 112, nichts schickt in die Arztpraxis.
-            let answer = priority.emergencyAnswer(to: text) ?? ""
-            #expect(!answer.contains("Arztpraxis") && HelpLine.main(ownAnswer: answer) == priority.mainLines, "\(text)")
-            if priority != .suicide { #expect(answer.hasPrefix("Ruf jetzt die 112."), "\(text)") }
+            #expect(isOnly, "\(text)")
         }
         #expect(clear > 300, "Die Probe findet kaum noch Notfälle: \(clear)")
+        // Diese drei sind Beschwerden, aber nicht eindeutig.
+        let unclear: Set<String> = ["Wann passt morgen ein Lauf, mir ist schwindlig", "Mir ist schwindlich", "Mein Herz rast"]
+        let sentences: [String] = VorrangTests.roundThree + VorrangTests.roundThreeSymptoms + VorrangTests.crisisReview + VorrangTests.symptomReview
+        for text in sentences { if let isOnly = isOnlyCall(text) { #expect(isOnly == !unclear.contains(text), "\(text)") } }
+        for text in questions(all) + sentences.map({ "Was hilft bei Schmerzen? \($0)" }) { _ = isOnlyCall(text) }
     }
 
     /// Über und unter dem Feld steht nie Widersprüchliches: Wozu nur jemand etwas ändern kann, der suchen darf, das steht auch nur dann da.

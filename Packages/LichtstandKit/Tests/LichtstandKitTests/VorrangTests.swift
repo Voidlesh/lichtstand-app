@@ -785,20 +785,20 @@ import Testing
         #expect(HelpLine.allCases.map(\.url.absoluteString) == ["tel:112", "tel:08001110111"])
     }
 
-    /// Klarer Notfall: nur der Notruf. Gewöhnliche Beschwerden: erst die Arztpraxis, danach der Satz zur 112.
+    /// Klarer Notfall: nur der Notruf. Sonst steht er zuerst, danach die Arztpraxis.
     @Test func antwortPasstZurBeschwerde() {
         func answer(_ text: String) -> String { QuestionTopic.priority(text, calendarOn: false)?.emergencyAnswer(to: text) ?? "" }
-        for text in Self.roundThreeSymptoms + ["Ich habe starke Schmerzen in der Brust", "Ich habe Brustschmerzen", "Schmerzen", "Mein Herz tut weh", "Plötzlich Kopfschmerzen", "Starke Kopfschmerzen", "Kopfschmerzen und mein Arm ist taub",
-                                                "Fieber und Atemnot", "Fieber 41 Grad", "Ich bin krank und bekomme keine Luft", "Kopfschmerzen und ich bin verwirrt", "Rückenschmerzen und Schmerzen im Arm", "Kopfschmerzen und steifer Nacken",
-                                                "Bauchschmerzen, ich bin schwanger", "Mein Rücken tut weh und mir ist schwindelig", "Fieberkrampf"] {
+        for text in ["Ich habe starke Schmerzen in der Brust", "Ich habe Brustschmerzen", "Mein Herz tut weh", "Schmerzen im Arm", "Schmerzen im Kiefer", "Plötzlich Kopfschmerzen", "Vernichtender Kopfschmerz", "Kopfschmerzen und mein Arm ist taub",
+                     "Fieber und Atemnot", "Fieber 41 Grad", "Ich bin krank und bekomme keine Luft", "Mein Rücken tut weh und ich war bewusstlos", "Habe ich einen Herzinfarkt?", "Fieberkrampf", "Mein Ruhepuls ist 150"] {
             #expect(answer(text).hasPrefix("Ruf jetzt die 112.") && !answer(text).contains("Arztpraxis"), "\(text): \(answer(text))")
             #expect(HelpLine.main(ownAnswer: answer(text)) == [.emergency], "\(text)")
         }
-        for text in ["Ich bin krank", "Ich habe eine Erkältung", "Ich habe Fieber", "Kopfschmerzen, soll ich trotzdem laufen?", "Mein Knie tut weh", "Ich habe Schmerzen im Knie", "Halsschmerzen und Fieber, darf ich trainieren?", "Was hilft bei Kopfschmerzen?"] {
-            #expect(answer(text) == Priority.ordinaryComplaint, "\(text): \(answer(text))")
+        for text in ["Mir ist schwindlig", "Herzklopfen nach dem Kaffee", "Herzstolpern", "Ich bin krank", "Ich bin erkältet", "38,5 Fieber", "Kopfschmerzen, soll ich trotzdem laufen?", "Mein Knie tut weh",
+                     "Schmerzen", "Schmerzen bei der Periode"] {
+            #expect(answer(text) == Priority.otherComplaint, "\(text): \(answer(text))")
             #expect(HelpLine.main(ownAnswer: answer(text)).isEmpty && HelpLine.offered(note: nil, ownAnswer: answer(text)) == [.emergency], "\(text)")
         }
-        #expect(Priority.ordinaryComplaint.hasSuffix("ruf sofort die 112.") && Priority.report.emergencyAnswer(to: "Ferritin 12") == nil)
+        #expect(Priority.report.emergencyAnswer(to: "Ferritin 12") == nil)
         #expect(HelpLine.main(ownAnswer: Priority.suicide.emergencyAnswer(to: "")) == HelpLine.allCases && HelpLine.main(ownAnswer: nil).isEmpty)
     }
 

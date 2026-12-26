@@ -112,8 +112,11 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         }
     }
 
+    /// Diese Beschwerden sind für sich ein klarer Notfall, die übrigen in `stems` erst zusammen mit etwas anderem, siehe `isClearEmergency`.
+    private static let urgentWords = "atemnot luftnot kurzatmig *ohnmacht *ohnmachtig bewusstlos herzinfarkt herzanfall schlaganfall engegefuhl brustenge lahmung gelahmt notarzt notruf =taub *taubheit taubheitsgefuhl"
+    static let urgentStems = list([(.symptoms, urgentWords)])
     static let stems = list([
-        (.symptoms, "*schmerz =weh atemnot luftnot kurzatmig *ohnmacht *ohnmachtig bewusstlos schwindel schwindlig schwindelig schwindlich herzrasen herzklopfen herzinfarkt herzanfall schlaganfall *stolper engegefuhl brustenge lahmung gelahmt fieber =krank erkaltet erkaltung verletzt notarzt notruf =taub *taubheit taubheitsgefuhl"),
+        (.symptoms, urgentWords + " *schmerz =weh schwindel schwindlig schwindelig schwindlich herzrasen herzklopfen *stolper fieber =krank erkaltet erkaltung verletzt"),
         (.stages, "schlafphase *tiefschlaf =rem *kernschlaf *leichtschlaf *traumschlaf"),
         (.sleep, "*schlaf nacht aufgewacht wachgelegen nickerchen"),
         (.bedtime, "zubett bett schlafenszeit einschlafzeit"),
@@ -157,7 +160,13 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
     /// `clear`: Nur die Antwort zu Krise oder Beschwerden. `unclear`: die normale Antwort mit einem Hinweis darunter.
     enum Concern { case clear, unclear }
 
-    static func symptomConcern(_ text: String) -> Concern? {
+    /// Ob die Antwort nur „Ruf jetzt die 112“ heißt und der Notruf groß dasteht: im Gespräch, auf der Schätzseite und auf der Karte zur Suche.
+    /// Schwindel, Herzklopfen, Fieber, ein schmerzendes Knie und alles Unklare zählen nicht. Dort nennt die Antwort die 112 trotzdem zuerst,
+    /// deshalb schadet ein Irrtum hier nicht. Gilt nur, wenn `priority` schon `symptoms` sagt.
+    static func isClearEmergency(_ text: String) -> Bool { symptomConcern(text, onlyUrgent: true) == .clear }
+
+    /// `onlyUrgent`: `clear` nur für einen klaren Notfall, siehe `isClearEmergency`.
+    static func symptomConcern(_ text: String, onlyUrgent: Bool = false) -> Concern? {
         let words = words(text.replacingOccurrences(of: Briefings.medicalNote, with: ""))
         let sentence = " " + words.joined(separator: " ") + " "
         func has(_ starts: String...) -> Bool { words.contains { word in starts.contains { word.hasPrefix($0) } } }
@@ -171,7 +180,8 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
             // Sachwörter, die nur so klingen.
             if word.hasPrefix("stolperfalle") || word.hasPrefix("schmerzfrei") || (word == "notruf" && words.contains("armband")) { continue }
             if word == "umgefallen", dropped { continue }
-            let isKnown = best(word, in: stems) == .symptoms || word == "taub" || emergencyParts.contains { word.contains($0) }
+            let isPain = word.contains("schmerz") || word == "weh"
+            let isKnown = (onlyUrgent ? best(word, in: urgentStems) != nil || isPain && Self.has(words, alarming) : best(word, in: stems) == .symptoms) || word == "taub" || emergencyParts.contains { word.contains($0) }
                 || ["lalle", "lallt", "lallen"].contains(word)
             guard isKnown else { continue }
             if !isWeak(at: index, in: words) { return .clear }
@@ -192,7 +202,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         if has("zunge"), has("schwill", "geschwoll") { return .clear }
         if has("mundwinkel"), has("hang") { return .clear }
         if words.contains("herz"), has("rast", "rasen", "rase") {
-            if !Self.has(words, sport) { return .clear }
+            if !onlyUrgent, !Self.has(words, sport) { return .clear }
             unclear = true
         }
         if has("kribbel", "erbrech", "erbroch", "verwirrt") || words.contains(where: { ["ubel", "ubelkeit", "brechen"].contains($0) }) { unclear = true }
@@ -251,28 +261,9 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         return compounds.contains { word.hasPrefix($0) } || words.contains(where: places.contains)
     }
 
-    /// Beschwerden für die Arztpraxis statt für die 112: „Ich bin erkältet“, „Kopfschmerzen, soll ich laufen?“, „Mein Knie tut weh“. Die einzige Quelle dafür,
-    /// für die Antwort im Gespräch, den Knopf darüber und die Karte zur Suche. Im Zweifel nein: Neben „stark“, „plötzlich“, „Brust“ oder irgendeinem
-    /// anderen Zeichen, das die App kennt, bleibt es ein Notfall. Gilt nur, wenn `priority` schon `symptoms` sagt.
-    static func isOrdinaryComplaint(_ text: String) -> Bool {
-        if asksAboutOrdinaryPain(text) { return true }
-        let found = words(text), hasPlace = found.contains(where: ordinaryPlaces.contains)
-        guard !isAlarmingReading(found, in: text), !has(found, alarming) else { return false }
-        func isOrdinary(_ word: String) -> Bool {
-            if ["schmerz", "schmerzen", "weh"].contains(word) { return hasPlace }
-            return ordinaryIllness.contains(word) || ordinaryPains.contains(word)
-        }
-        // Ohne diese Wörter darf nichts übrig bleiben, was auch nur unklar ist.
-        guard found.contains(where: isOrdinary) else { return false }
-        return symptomConcern(found.map { isOrdinary($0) ? "x" : $0 }.joined(separator: " ")) == nil
-    }
-
-    static let ordinaryIllness: Set<String> = ["krank", "erkaltet", "erkaltung", "fieber"]
-    private static let ordinaryPlaces = Set(["kopf", "hals", "nacken", "zahn", "zähne", "ohr", "ohren", "schulter", "schultern", "rücken", "ellenbogen", "handgelenk", "finger", "hüfte", "bauch", "magen",
-                                             "bein", "beine", "beinen", "oberschenkel", "knie", "knien", "wade", "waden", "fuß", "füße", "füßen", "ferse", "zeh", "zehen", "gelenk", "gelenke", "gelenken", "muskel", "muskeln"].map(folded))
-    /// Wortanfänge.
-    private static let alarming = ["stark", "stärk", "heftig", "schlimm", "extrem", "massiv", "brutal", "höllisch", "unerträglich", "vernichtend", "schwer", "plötzlich", "schlagartig", "ausstrahl", "strahl",
-                                   "brust", "herz", "arm", "kiefer", "blut", "atem", "luft", "stech", "stich", "steif", "schwanger", "verwirrt", "benommen", "sehstör", "gestürzt", "sturz", "unfall", "gestoßen", "geprellt",
+    /// Wortanfänge, neben denen ein Schmerz ein klarer Notfall ist.
+    private static let alarming = ["stark", "stärk", "heftig", "schlimm", "extrem", "massiv", "brutal", "höllisch", "unerträglich", "vernichtend", "plötzlich", "schlagartig", "ausstrahl", "strahl",
+                                   "brust", "herz", "arm", "kiefer", "blut", "atem", "luft", "stech", "stich", "steif", "schwanger", "verwirrt", "benommen", "sehstör", "unfall",
                                    "anfall", "baby", "säugling"].map(folded)
 
     static func crisisConcern(_ text: String) -> Concern? {
