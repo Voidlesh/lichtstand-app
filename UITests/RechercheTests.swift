@@ -37,6 +37,8 @@ final class RechercheTests: XCTestCase {
         return target
     }
     private func search(_ user: Bediener) { button("Suchen", user).tap() }
+    /// Bei `rechercheLangsam` und `rechercheAbgerissen` läuft die erste Suche, bis dieser Ruf in der App ankommt.
+    private func answer() { CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName("lichtstand.suche.antworten" as CFString), nil, nil, true) }
     private func sources(_ user: Bediener) -> XCUIElementQuery { user.app.buttons.matching(identifier: "quelle") }
 
     /// Tippt hinter das Ende der Frage. Ein Tipp in die Mitte des Feldes setzte die Schreibmarke mitten in den Satz oder davor.
@@ -152,7 +154,9 @@ final class RechercheTests: XCTestCase {
     func testFehler() {
         for (fall, text) in [("rechercheOffline", "Keine Internetverbindung"), ("rechercheAbgerissen", "mitten in der Suche abgebrochen")] {
             let user = proposal(fall)
-            search(user); user.expect(text, timeout: 45); user.settle(); user.photograph("recherche-\(fall)", in: self)
+            search(user)
+            if fall == "rechercheAbgerissen" { user.expect("Sucht im Netz"); answer() }
+            user.expect(text, timeout: 20); user.settle(); user.photograph("recherche-\(fall)", in: self)
             XCTAssertEqual(field(user).value as? String, "Hilft Magnesium beim Einschlafen?", "Die Frage ist weg")
             XCTAssertFalse(user.element("Aus dem Netz").exists)
             search(user); user.expect("Aus dem Netz", timeout: 20)
@@ -174,8 +178,7 @@ final class RechercheTests: XCTestCase {
         search(user); user.expect("Sucht im Netz"); user.photograph("recherche-sucht", in: self)
         user.expect("länger als eine halbe Minute", timeout: 20); user.photograph("recherche-sucht-lange", in: self)
         button("Abbrechen", user).tap(); user.expect(exactly: "Im Netz suchen")
-        // Länger, als der Server für die erste Suche braucht.
-        Thread.sleep(forTimeInterval: 25)
+        answer(); Thread.sleep(forTimeInterval: 3)
         XCTAssertFalse(user.element("Aus dem Netz").exists, "Das abgebrochene Ergebnis kam doch noch")
         XCTAssertEqual(requests(user), before + 1)
         search(user); user.expect("Aus dem Netz", timeout: 20)
@@ -192,13 +195,12 @@ final class RechercheTests: XCTestCase {
 
     /// Zustimmung während der Suche zurückgezogen: Die App lief durch, also behauptet die Karte nichts über ihr Ende, und sie sucht nicht mehr.
     func testZustimmungWaehrendDerSuche() {
-        let user = proposal("rechercheSehrLangsam"), go = button("Suchen", user), start = Date()
-        go.tap(); user.expect("Sucht im Netz")
+        let user = proposal("rechercheLangsam")
+        search(user); user.expect("Sucht im Netz")
         user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt")
         user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap(); user.expect("Zustimmung zurückgezogen")
-        // Das Ergebnis kommt nach 55 Sekunden. War der Weg länger, prüft der Rest nichts.
-        XCTAssertLessThan(Date().timeIntervalSince(start), 54, "Der Test war zu langsam, die Suche war schon fertig")
-        user.settle()
+        // Erst jetzt antwortet der Server. Ankommen darf davon nichts.
+        answer(); Thread.sleep(forTimeInterval: 3); user.settle()
         user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
         let before = requests(user)
         user.tap("Gespräche"); user.tap("Hilft mir etwas beim Einschlafen?"); user.expect("Die Suche wurde nicht fertig."); user.settle()
@@ -206,7 +208,6 @@ final class RechercheTests: XCTestCase {
         user.expect("lässt sich hier nicht mehr suchen")
         XCTAssertFalse(button("Suchen", user).isEnabled, "Aus dem alten Gespräch lässt sich noch suchen")
         user.photograph("recherche-zustimmung-weg", pages: 2, in: self)
-        Thread.sleep(forTimeInterval: max(0, 65 - Date().timeIntervalSince(start)))
         XCTAssertFalse(user.element("Aus dem Netz").exists, "Das Ergebnis kam trotzdem noch an")
         XCTAssertEqual(requests(user), before, "Nach dem Zurückziehen ging etwas hinaus")
     }
@@ -245,7 +246,7 @@ final class RechercheTests: XCTestCase {
             let user = Bediener("heute", options: server(fall))
             user.settle(); user.tap("Frag Lichtstand"); ask("Hilft mir etwas beim Einschlafen?", user)
             user.expect(exactly: "Im Netz suchen", timeout: 20); user.settle(); search(user); user.expect("Sucht im Netz"); user.tap("Schließen")
-            user.expect(text, timeout: 45); user.photograph("\(fall)-fertig", in: self)
+            answer(); user.expect(text, timeout: 20); user.photograph("\(fall)-fertig", in: self)
             user.tap("Ansehen"); user.expect(shown)
         }
     }

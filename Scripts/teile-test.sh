@@ -60,6 +60,7 @@ got=$(Scripts/teile.sh pruefen UITests "$tmp/leer.sh")
 gleich "uitests.sh ohne Zweige" "$got" "Teil ohne Klasse, für den $tmp/leer.sh keinen Zweig hat: KIServerKlein
 Teil ohne Klasse, für den $tmp/leer.sh keinen Zweig hat: EigeneKIKlein
 Teil ohne Klasse, für den $tmp/leer.sh keinen Zweig hat: KalenderKlein
+Teil ohne Klasse, für den $tmp/leer.sh keinen Zweig hat: RechercheKlein
 Zusatzklasse, die $tmp/leer.sh nicht startet: ZyklusAblehnen
 Zusatzklasse, die $tmp/leer.sh nicht startet: KalenderEcht"
 printf 'class Basis: XCTestCase {}\nfinal class NeuTests: Basis {}\n' >"$tmp/t/Neu.swift"

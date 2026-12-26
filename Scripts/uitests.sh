@@ -8,8 +8,8 @@ runs=("${3:+-only-testing:$3}")
 # Einzige Tests am echten Kalender von iOS, deshalb für sich im zurückgesetzten Simulator. Sie laufen vor den Kalenderseiten auf dem kleinen iPhone, so dauern beide Teile gleich lang.
 real=-only-testing:LichtstandUITests/KalenderEchtTests
 [ "${3:-}" = LichtstandUITests/KalenderKleinTests ] && runs=("$real")
-# „KIServerKlein“ und „EigeneKIKlein“ sind dieselben Seiten nur auf dem kleinen iPhone, beides zusammen dauert zu lange.
-[[ "${3:-}" =~ ^LichtstandUITests/(KIServer|EigeneKI)KleinTests$ ]] && runs=()
+# „KIServerKlein“, „EigeneKIKlein“ und „RechercheKlein“ sind dieselben Seiten nur auf dem kleinen iPhone, beides zusammen dauert zu lange.
+[[ "${3:-}" =~ ^LichtstandUITests/(KIServer|EigeneKI|Recherche)KleinTests$ ]] && runs=()
 phone=$(xcrun simctl list devices available -j | python3 -c "
 import json,sys
 d=[(x['name'],x['udid']) for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for x in l]
@@ -87,7 +87,7 @@ case "${3:-}" in
   LichtstandUITests/KIEssenSeitenTests) for t in KIEssenSeitenTests/testBlattGross KIEssenTests/testFotoFehler KIEssenSeitenTests/testSchaetzseite KIEssenSeitenTests/testTrotzdemSchaetzen KIEssenSeitenTests/testLaborwortGeaendert; do pages+=("-only-testing:LichtstandUITests/$t"); done ;;
   LichtstandUITests/GespraecheTests) for t in testVertraulich testVertraulichOhneNetz testVertraulichBleibt testZurueckgelegtBleibtLesbar testDiagramm testMerken testUngelesen testFremderTextAendertNichts testGedaechtnis; do pages+=("-only-testing:LichtstandUITests/GespraecheTests/$t"); done ;;
   LichtstandUITests/GespraecheBilderTests) for t in testSeiten testGrosseSchrift testEngeStellen testGespeichert testUnlesbar; do pages+=("-only-testing:LichtstandUITests/GespraecheBilderTests/$t"); done ;;
-  LichtstandUITests/RechercheTests) for t in testSuchen testNotfall testZustaende testGrosseSchrift testTastatur; do pages+=("-only-testing:LichtstandUITests/RechercheTests/$t"); done ;;
+  LichtstandUITests/RechercheKleinTests) for t in testSuchen testNotfall testZustaende testGrosseSchrift testTastatur; do pages+=("-only-testing:LichtstandUITests/RechercheTests/$t"); done ;;
   LichtstandUITests/CheckInTests) for t in testAnlegen testListe testMitteilungAngetippt testOffenerCheckIn testKarten testKnopfVerdecktNichts testGrosseSchrift testGrossImGespraech; do pages+=("-only-testing:LichtstandUITests/CheckInTests/$t"); done ;;
   LichtstandUITests/WeckerTests) pages=(-only-testing:LichtstandUITests/WeckerTests/testHauptseiten -only-testing:LichtstandUITests/WeckerTests/testAbgelehnt -only-testing:LichtstandUITests/WeckerTests/testFehler) ;;
   LichtstandUITests/KalenderKleinTests) for t in testPlanLandetImKalender testEinschaltenUndBehalten testZustimmung testAssistentLiestTermine testBefehlImTermin testZustaende testFehlt testFehltNebenGleichemNamen testPlaeneUnlesbar testGrosseSchrift; do pages+=("-only-testing:LichtstandUITests/KalenderTests/$t"); done ;;

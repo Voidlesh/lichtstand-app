@@ -40,7 +40,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         /// Die Antwort braucht einige Sekunden, lang genug, um das Blatt zu schließen.
         case gemaechlich
         /// Suche im Netz, siehe `NachgestellteRecherche`.
-        case recherche, recherchePersoenlich, rechercheNotfall, rechercheBoese, rechercheOhne, rechercheOffline, rechercheAbgerissen, rechercheAus, rechercheKontingent, rechercheLangsam, rechercheSehrLangsam, rechercheHilfe
+        case recherche, recherchePersoenlich, rechercheNotfall, rechercheBoese, rechercheOhne, rechercheOffline, rechercheAbgerissen, rechercheAus, rechercheKontingent, rechercheLangsam, rechercheHilfe
         /// Liest die nächsten sieben Tage im Kalender. `terminBefehl`: folgt danach einem Titel, der wie eine Anweisung klingt.
         case termine, terminBefehl
         /// `checkIn`: legt einen Check-in an. `checkInLauf`: will in einem Lauf etwas eintragen.
@@ -97,6 +97,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     override func stopLoading() { Self.lock.withLock { isStopped = true } }
 
     override func startLoading() {
+        _ = NachgestellteRecherche.listens
         let path = request.url?.path() ?? "", method = request.httpMethod ?? "GET", body = Self.body(of: request)
         Task { @MainActor in Zaehler.shared.count += 1; Zaehler.shared.lastBody = body.withoutPictures.json }
         Task.detached { [self] in await answer(path, method, body) }
@@ -330,6 +331,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         if body["kind"]?.text == "research" {
             switch NachgestellteRecherche.answer(Self.fall, body) {
             case .stream(let text, let delay): try? await Task.sleep(for: delay); await stream([text])
+            case .held(let text): await hold(text)
             case .refused(let status, let fields): await reply(status, fields)
             case .offline: fail(.notConnectedToInternet)
             }
@@ -504,8 +506,21 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         if let body { client?.urlProtocol(self, didLoad: Data(body.json.utf8)) }
         client?.urlProtocolDidFinishLoading(self)
     }
-    private func stream(_ events: [String], isFinished: Bool = true) async {
+    /// Lebenszeichen wie vom echten Server, sonst bricht die App nach 60 Sekunden ohne Daten ab. Nach 180 Sekunden bricht sie immer ab.
+    private func hold(_ text: String) async {
         begin(200, "text/event-stream")
+        var round = 0
+        while !NachgestellteRecherche.isReleased {
+            guard !Self.lock.withLock({ isStopped }) else { return }
+            if round % 50 == 0 { client?.urlProtocol(self, didLoad: Data(": ping\n\n".utf8)) }
+            round += 1
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        await stream([text], hasBegun: true)
+    }
+
+    private func stream(_ events: [String], isFinished: Bool = true, hasBegun: Bool = false) async {
+        if !hasBegun { begin(200, "text/event-stream") }
         for event in events.joined().components(separatedBy: "\n\n") where !event.isEmpty {
             try? await Task.sleep(for: .milliseconds(Self.fall == .gemaechlich ? 250 : 25))
             guard !Self.lock.withLock({ isStopped }) else { return }

@@ -7,11 +7,11 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 # Ein Teil heißt wie seine Testklasse ohne „Tests“.
-ALLE="Ablauf Bilder Schrift Unterseiten Uebungen Zyklus Labor Aktionen KIServer KIServerKlein Wecker Gespraeche GespraecheBilder EigeneKI EigeneKIKlein KIEssen KIEssenSeiten FremdeAenderung CheckIn Kalender KalenderKlein Recherche"
+ALLE="Ablauf Bilder Schrift Unterseiten Uebungen Zyklus Labor Aktionen KIServer KIServerKlein Wecker Gespraeche GespraecheBilder EigeneKI EigeneKIKlein KIEssen KIEssenSeiten FremdeAenderung CheckIn Kalender KalenderKlein Recherche RechercheKlein"
 # Zusatzklassen laufen in einem anderen Teil mit (Scripts/uitests.sh): ZyklusAblehnen bei Zyklus, KalenderEcht bei KalenderKlein.
 ZUSATZ="ZyklusAblehnen KalenderEcht"
-# Teile ohne eigene Klasse: die Seiten aus KIServerTests, EigeneKITests und KalenderTests auf dem kleinen iPhone.
-OHNE_KLASSE="KIServerKlein EigeneKIKlein KalenderKlein"
+# Teile ohne eigene Klasse: die Seiten aus KIServerTests, EigeneKITests, KalenderTests und RechercheTests auf dem kleinen iPhone.
+OHNE_KLASSE="KIServerKlein EigeneKIKlein KalenderKlein RechercheKlein"
 
 in_liste() { case " $2 " in *" $1 "*) return 0 ;; esac; return 1; }
 fehler() { echo "::error title=Eingabe teile::$1" >&2; exit 1; }
