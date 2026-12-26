@@ -230,10 +230,7 @@ struct TagebuchBlatt<Content: View, Actions: View>: View {
             .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { barHeight = $0 }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively).unterLeisteAusblenden()
-            .untenFest(distance: Theme.Space.s) {
-                VStack(spacing: Theme.Space.xs, content: actions).padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.s)
-                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { actionsHeight = $0 + Theme.Space.s }
-            }
+            .untenFest(actions(), margins: EdgeInsets(top: 0, leading: Theme.Space.l, bottom: Theme.Space.s, trailing: Theme.Space.l), distance: Theme.Space.s) { actionsHeight = $0 }
             .pageBackground()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)

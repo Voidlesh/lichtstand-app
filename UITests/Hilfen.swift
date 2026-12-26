@@ -378,6 +378,28 @@ extension XCTestCase {
         seeDark(user, "\(place), unter dem Knopf", in: CGRect(x: button.minX, y: button.maxY + 1, width: button.width, height: 6), file: file, line: line)
     }
 
+    /// Ganz unten in der Mitte liegt derselbe Grund wie links am Rand der Karte. Von einer leeren Leiste blieb dort ein dunkler Block stehen.
+    @MainActor
+    func seeUnbrokenCard(_ user: Bediener, _ place: String, file: StaticString = #filePath, line: UInt = #line) {
+        let screen = user.app.frame
+        guard let picture = user.app.screenshot().image.cgImage,
+              let middle = brightness(picture, screen, at: screen.midX, y: screen.height - 28), let edge = brightness(picture, screen, at: 24, y: screen.height - 28) else { XCTFail("\(place): Kein Bild", file: file, line: line); return }
+        XCTAssertGreaterThan(edge, 40, "\(place): Links unten liegt keine Karte, so prüft das Bild nichts", file: file, line: line)
+        XCTAssertLessThan(abs(middle - edge), 8, "\(place): Unten in der Mitte liegt ein Block, Helligkeit \(middle) statt \(edge)", file: file, line: line)
+    }
+
+    private func brightness(_ picture: CGImage, _ screen: CGRect, at x: CGFloat, y: CGFloat) -> Int? {
+        let scale = CGFloat(picture.width) / screen.width
+        var byte: [UInt8] = [0]
+        guard let part = picture.cropping(to: CGRect(x: (x * scale).rounded(), y: (y * scale).rounded(), width: 1, height: 1)) else { return nil }
+        let isDrawn = byte.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            context.draw(part, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return true
+        }
+        return isDrawn ? Int(byte[0]) : nil
+    }
+
     @MainActor
     private func seeDark(_ user: Bediener, _ place: String, in points: CGRect, file: StaticString, line: UInt) {
         guard let picture = user.app.screenshot().image.cgImage else { XCTFail("\(place): Kein Bild", file: file, line: line); return }

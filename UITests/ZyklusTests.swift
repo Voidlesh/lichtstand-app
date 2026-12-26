@@ -27,6 +27,8 @@ final class ZyklusTests: XCTestCase {
             entry.tap()
             user.expect("Blutung eintragen")
             user.photograph("\(prefix)zyklus-blatt", in: self)
+            // Nur in großer Schrift reicht die Karte bis zum unteren Rand.
+            if !prefix.isEmpty { user.settle(); seeUnbrokenCard(user, "\(prefix)zyklus-blatt") }
         }
     }
 

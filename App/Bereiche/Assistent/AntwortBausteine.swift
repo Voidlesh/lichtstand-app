@@ -107,6 +107,19 @@ extension View {
         safeAreaInset(edge: .bottom, spacing: 0) { bar().leistenGrund().padding(.top, distance) }
     }
 
+    /// Dasselbe für die Handlungen eines Blatts, die auch fehlen dürfen: Ohne Handlung steht hier nichts, auch kein Grund und kein Abstand. Den Rand setzt deshalb diese
+    /// Leiste und nicht der Aufrufer, sonst bliebe von einer leeren Leiste ein dunkler Block mitten auf der Karte. `height` ist dann 0.
+    func untenFest(_ actions: some View, margins: EdgeInsets, distance: CGFloat = 0, height: @escaping (CGFloat) -> Void) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                Group(subviews: actions) { parts in
+                    if !parts.isEmpty { VStack(spacing: Theme.Space.xs) { ForEach(parts) { $0 } }.padding(margins).leistenGrund().padding(.top, distance) }
+                }
+            }
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: height)
+        }
+    }
+
     private func leistenGrund() -> some View {
         background {
             // Feste Höhe für den Übergang: Die Fläche reicht bis unter die Tastatur, ein Anteil davon läge dann erst hinter dem Eingabefeld.
@@ -146,10 +159,7 @@ struct Textblatt<Content: View, Actions: View>: View {
             }
             .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { headHeight = $0 }
             .scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden()
-            .untenFest {
-                VStack(spacing: Theme.Space.xs, content: actions).padding(.horizontal, Theme.Space.xl).padding(.vertical, Theme.Space.s)
-                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { barHeight = $0 }
-            }
+            .untenFest(actions(), margins: EdgeInsets(top: Theme.Space.s, leading: Theme.Space.xl, bottom: Theme.Space.s, trailing: Theme.Space.xl)) { barHeight = $0 }
             .pageBackground(glow, strength: 0.16)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
