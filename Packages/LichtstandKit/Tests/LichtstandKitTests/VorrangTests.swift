@@ -1,6 +1,13 @@
 import Testing
 @testable import LichtstandKit
 
+/// Was die App aus einem getippten Text macht: Vorrangfall und Hinweis.
+private func route(_ text: String) -> (priority: Priority?, note: String?) {
+    var found: (Priority?, String?) = (nil, nil)
+    QuestionTopic.route(text, calendarOn: true) { found = ($0, $1) } coach: { found = (nil, $0) }
+    return found
+}
+
 /// Kreuztabelle: jede Krisen- und Beschwerdeformulierung mit Zyklus-, Labor-, Schlaf- und Trainingswörtern.
 @Suite struct VorrangTests {
     private let context = ["Periode", "Zyklus", "schwanger", "Befund", "Cholesterin", "Eisen", "Schlaf", "Tiefschlaf", "Training", "Laufen"]
@@ -986,12 +993,6 @@ import Testing
 
 /// Die Aufgabe eines Check-ins: Eine unveränderte Vorlage zeigt keinen Hinweis, alles Geänderte prüft die App wie Getipptes.
 @Suite struct VorlagenHinweisTests {
-    private func route(_ text: String) -> (priority: Priority?, note: String?) {
-        var found: (Priority?, String?) = (nil, nil)
-        QuestionTopic.route(text, calendarOn: true) { found = ($0, $1) } coach: { found = (nil, $0) }
-        return found
-    }
-
     @Test(arguments: CheckInTemplate.allCases) func nurUnveraendertOhneHinweis(template: CheckInTemplate) {
         let plain = route(template.task)
         #expect(plain.priority == nil && plain.note == nil)
