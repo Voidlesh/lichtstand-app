@@ -285,6 +285,10 @@ final class RechercheTests: XCTestCase {
         XCTAssertFalse(user.element("Lies sie vorher durch").exists, "Zwei Sätze widersprechen sich")
         XCTAssertFalse(button("Suchen", user).isEnabled, "Mit Beispieldaten lässt sich suchen")
         user.photograph("recherche-beispieldaten", in: self)
+        // Auch eine gesperrte Frage verspricht dann nicht, dass eine andere ginge.
+        let held = Bediener("recherche", options: ["-recherche", "zyklus", "-zyklus"] + server("recherche") + ["-server-beispiel"])
+        held.expect("Mit Beispieldaten geht nichts ins Netz", timeout: 20); held.settle()
+        XCTAssertFalse(held.element("dann kannst du suchen").exists, "Zwei Sätze widersprechen sich"); held.photograph("recherche-beispieldaten-zyklus", in: self)
     }
 
     /// Jeder gespeicherte Zustand als Bild.

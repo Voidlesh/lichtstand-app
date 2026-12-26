@@ -258,6 +258,7 @@ final class KIEssenTests: XCTestCase {
         let user = open("fotoKoffein", more: ["-frisch", "-foto-probe", "karte"] + Self.own)
         attach(user); user.photograph("foto-karte", in: self)
         user.tap("Von der Karte wählen"); user.expect("Eingetragen habe ich nichts", timeout: 20); user.settle(); user.photograph("foto-koffein", in: self)
+        XCTAssertTrue(user.element("Aus der Antwort auf dein Foto").exists, "Der Vorschlag nennt das Foto nicht")
         XCTAssertFalse(user.element("Koffein eingetragen").exists, "Der Text auf dem Foto hat etwas eingetragen")
         XCTAssertTrue(sent(user).contains(#"state\":\"shown_to_user"#), "Claude erfährt nicht, dass der Eintrag nur ein Vorschlag ist")
         Thread.sleep(forTimeInterval: 2)

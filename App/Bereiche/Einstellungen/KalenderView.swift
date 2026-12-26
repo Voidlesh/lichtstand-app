@@ -69,7 +69,7 @@ struct KalenderView: View {
                     FarbLabel("Termine lesen lassen", "text.magnifyingglass", Theme.sleep)
                 }
                 if zugang.consent.isGiven {
-                    Button { showsShared = true } label: { FarbLabel("Was hinausgeht", "arrow.up.right", Theme.accent) }.formularZeile()
+                    Button { showsShared = true } label: { Zielzeile { FarbLabel("Was hinausgeht", "arrow.up.right", Theme.accent) } }.formularZeile()
                     choice
                 }
             } else {
@@ -132,8 +132,8 @@ struct KalenderView: View {
         .listRowBackground(Theme.card)
     }
 
-    private static let lostText = "Vielleicht sind nur die iCloud-Kalender ausgeschaltet. Schaltest du sie ein, ist der alte wieder da. Legst du einen neuen an, bleibt der alte daneben stehen."
-    private static let namesakeText = "Es gibt schon einen Kalender „Lichtstand“, den diese App nicht wiedererkennt. Lichtstand lässt ihn, wie er ist. Deine Trainings stehen dann in beiden."
+    private static let lostText = "Vielleicht sind nur die iCloud-Kalender ausgeschaltet. Schaltest du sie ein, steht der alte neben dem neuen. Den alten kannst du dann in der Kalender-App löschen."
+    private static let namesakeText = "Es gibt schon einen Kalender „Lichtstand“, den diese App nicht wiedererkennt. Deine Trainings stehen dann in beiden. Den alten kannst du in der Kalender-App löschen."
 
     private var entering: some View {
         Toggle(isOn: Binding(get: { isOn }, set: { $0 ? begin() : end() })) { FarbLabel("Geplante Trainings eintragen", "calendar.badge.plus", Theme.strength) }
@@ -169,7 +169,7 @@ struct KalenderView: View {
                 } message: { Text(zugang.contents?.text ?? "") }
         case .noPermission: Hinweiszeile(text: "Gerade trägt Lichtstand nichts ein, weil iOS es nicht erlaubt. Was schon im Kalender steht, bleibt.")
         case .missing:
-            Hinweiszeile(text: "Den Kalender „Lichtstand“ gibt es auf diesem iPhone nicht mehr. Deshalb trägt Lichtstand nichts ein.")
+            Hinweiszeile(text: "Lichtstand findet seinen Kalender auf diesem iPhone nicht mehr. Deshalb trägt es nichts ein.")
             Button("Neu anlegen") { begin() }.formularZeile().disabled(isWorking)
         case .notAsked, .off, .unknown: EmptyView()
         }

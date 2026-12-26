@@ -21,7 +21,7 @@ final class RollZaehler {
         guard Pruefansicht.countsScrolling else { return }
         if turn != self.turn { self.turn = turn; rolled = 0; layouts = 0; steps = []; last = []; start = Date() }
         layouts += 1
-        let names = ["Runde", "sichtbar", "Fehler", "Frage", "Antwort"]
+        let names = ["Runde", "sichtbar", "Fehler", "Frage", "Antwort", "Tastatur"]
         note(last.isEmpty ? "Beginn " + layout.dropFirst().joined(separator: "/")
             : zip(names, zip(last, layout)).filter { $0.1.0 != $0.1.1 }.map { "\($0.0) \($0.1.0)→\($0.1.1)" }.joined(separator: ", "))
         last = layout

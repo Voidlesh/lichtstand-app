@@ -22,8 +22,8 @@ hits=$(grep -rnE '(^|[^A-Za-z])TextField\(' App --include='*.swift' | grep -vE '
 [ -n "$hits" ] && report "Platzhalter zu blass. Lösung: TextField(leise: …) benutzen." "$hits"
 
 # Die Umbruchwache misst nur. Ob gezeichneter Text trennt oder mit „…“ endet, entscheidet allein die Einstellung direkt am Text.
-hits=$(grep -rnE '(^|[^.A-Za-z])Text\(' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung,RechercheKarte}.swift --include='*.swift')
-[ -n "$hits" ] && report "Text mit Silbentrennung auf einer Seite zur Zustimmung, zur eigenen KI oder zur Suche im Netz. Lösung: Text.ganz(…) benutzen." "$hits"
+hits=$(grep -rnE '(^|[^.A-Za-z])Text\(' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung,RechercheKarte}.swift App/Bereiche/Einstellungen/KalenderView.swift --include='*.swift' | grep -vE '} message: \{ Text\(')
+[ -n "$hits" ] && report "Text mit Silbentrennung auf einer Seite zur Zustimmung, zur eigenen KI, zum Kalender oder zur Suche im Netz. Lösung: Text.ganz(…) benutzen, das hält auch Zahl und Einheit zusammen." "$hits"
 # `Text.ganz` trennt nicht. Ein Wort, das in größter Schrift breiter als die Zeile ist, bricht dort ohne Trennstrich mitten durch.
 hits=$(perl -CSD -Mutf8 -ne '
   BEGIN { open(my $f, "<:utf8", "Packages/LichtstandKit/Sources/LichtstandKit/Daten/Zeilenumbruch.swift") or die; while (<$f>) { while (/"([^"]*\|[^"]*)"/g) { my $w = $1; $w =~ s/\|//g; $known{$w} = 1 } } }

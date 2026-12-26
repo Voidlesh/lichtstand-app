@@ -24,6 +24,13 @@ public enum LineBreaks {
     ]
     private static let breaks = Dictionary(uniqueKeysWithValues: longWords.map { ($0.replacingOccurrences(of: "|", with: ""), $0.replacingOccurrences(of: "|", with: softHyphen)) })
 
+    /// Eine Zahl bleibt bei ihrer Einheit: „30 Tagen“, „14 Tage“, „90 %“. Nur, wenn beides in größter Schrift in eine Zeile passt, sonst bräche das Wort mittendurch.
+    private static func staysTogether(_ all: [Character], at space: Int) -> Bool {
+        let start = all[..<space].lastIndex(where: \.isWhitespace).map { $0 + 1 } ?? 0
+        let unit = all[(space + 1)...].prefix { $0.isLetter || $0 == "%" }
+        return !unit.isEmpty && space - start + 1 + unit.count <= 10
+    }
+
     public static func marked(_ text: String) -> String {
         var shown = "", word = "", before: Character?
         let all = Array(text)
@@ -32,6 +39,7 @@ public enum LineBreaks {
             defer { before = character }
             if character.isLetter { word.append(character); continue }
             close()
+            if character == " ", before?.isNumber == true, staysTogether(all, at: index) { shown += "\u{A0}"; continue }
             guard character == "“" else { shown.append(character); continue }
             // Nach Buchstaben und Ziffern hält das Zeichen von selbst, nach einem Leerzeichen beginnt es etwas Englisches.
             if let before, !before.isLetter, !before.isNumber, !before.isWhitespace { shown += keepTogether }

@@ -89,22 +89,19 @@ struct RechercheKarte: View {
         if isDone { isTyping = false }
     }
     private var tooMany: Int { ResearchQuestion.excess(card.question) }
-    private static let personal = "Das klingt nach einer persönlichen Angabe. Nimm sie heraus, wenn sie hierbleiben soll."
     /// Was im Gespräch bei Claude hierbliebe, bleibt auch hier.
     private var hold: ResearchQuestion.Hold? { RegelCoach.researchHold(card.question, model: model) }
-    private var holdText: String? {
-        switch hold {
-        case .period: "Fragen zum Zyklus gehen an keine KI. Ändere die Frage, dann kannst du suchen."
-        case .reading: "Werte zu Blutzucker und Blutdruck gehen an keine KI. Nimm sie aus der Frage, dann kannst du suchen."
-        case .report, nil: nil
-        }
+    /// Eine Quelle für jeden Satz um das Feld und dafür, ob „Suchen“ geht.
+    private var prospect: ResearchProspect {
+        ResearchProspect(isDemo: model.isServerBlocked, canContinue: talk.maySearch(model), hold: hold,
+                         soundsPersonal: PersonalHint.applies(to: card.question, values: PersonalHint.values(model.record(model.day), model.output.days[model.day])))
     }
-    private var isPersonal: Bool { hold == .report || PersonalHint.applies(to: card.question, values: PersonalHint.values(model.record(model.day), model.output.days[model.day])) }
 
     /// Was beim Tippen neben dem Feld erscheint.
     private var warnings: [String] {
         guard card.isEditable else { return [] }
-        return [soundsUrgent ? QuestionTopic.hint : nil, holdText, holdText == nil && isPersonal ? Self.personal : nil, tooMany > 0 ? "Die Frage ist zu lang." : nil].compactMap { $0 }
+        let now = prospect
+        return [soundsUrgent ? QuestionTopic.hint : nil, now.warning, now.canContinue && tooMany > 0 ? "Die Frage ist zu lang." : nil].compactMap { $0 }
     }
 
     /// Was VoiceOver sagt, sobald sich der Zustand ändert, bei einem Fehler mit dem Grund.
@@ -119,10 +116,11 @@ struct RechercheKarte: View {
     }
 
     @ViewBuilder private var editor: some View {
+        let prospect = self.prospect
         head("Im Netz suchen", "Vorschlag vom Assistenten")
         help
         if let status { hint(status) }
-        if let holdText { hint(holdText) } else if isPersonal { hint(Self.personal) }
+        if let warning = prospect.warning { hint(warning) }
         TextField(leise: "Frage für die Suche", text: question, axis: .vertical).lineLimit(1...40).font(.body).foregroundStyle(Theme.text).submitLabel(.done).focused($isTyping)
             .onChange(of: card.question) { old, new in tidy(old, new) }
             .accessibilityIdentifier("recherche-frage")
@@ -130,7 +128,7 @@ struct RechercheKarte: View {
             .overlay { RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous).strokeBorder(isTyping ? Theme.textSoft : Theme.line, lineWidth: 1) }
             .tippKasten($isTyping)
             .id(RechercheFeld(id: id))
-        if tooMany > 0 { hint(tooMany == 1 ? "Ein Zeichen zu viel. Kürze die Frage." : "\(tooMany) Zeichen zu viel. Kürze die Frage.") }
+        if tooMany > 0, prospect.canContinue { hint(tooMany == 1 ? "Ein Zeichen zu viel. Kürze die Frage." : "\(tooMany) Zeichen zu viel. Kürze die Frage.") }
         if let text = prospect.text {
             if prospect.isPossible { Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft) } else { hint(text) }
         }
@@ -140,13 +138,8 @@ struct RechercheKarte: View {
         Button { isTyping = false; talk.decline(research: id, model) } label: { Text.ganz("Nicht suchen") }.buttonStyle(GleicherKnopf())
     }
 
-    /// Eine Quelle für den Satz über dem Knopf und dafür, ob er geht.
-    private var prospect: ResearchProspect {
-        ResearchProspect(isDemo: model.isServerBlocked, canContinue: talk.maySearch(model), isHeld: holdText != nil, isPersonal: isPersonal)
-    }
-
     private var go: some View {
-        Button { isTyping = false; talk.search(id, isCleared: hold == .report, model) } label: { Text.ganz(hold == .report ? "Trotzdem suchen" : "Suchen") }
+        Button { isTyping = false; talk.search(id, isCleared: hold == .report, model) } label: { Text.ganz(hold == .report && prospect.canContinue ? "Trotzdem suchen" : "Suchen") }
             .disabled(RegelCoach.research(card.question, isCleared: hold == .report, model: model) == nil || !prospect.isPossible || card.problem?.pause(at: now) != nil)
     }
 
@@ -157,8 +150,10 @@ struct RechercheKarte: View {
     private var status: String? {
         switch card.state {
         case .cut: "Die Suche wurde nicht fertig."
-        case .nothing: "Dazu gibt es keine Quelle, die sich hier zeigen lässt." + (needsHelp ? "" : " Stell die Frage anders.")
+        case .nothing: "Dazu gibt es keine Quelle, die sich hier zeigen lässt." + (needsHelp || !prospect.canContinue ? "" : " Stell die Frage anders.")
         case .failed where card.problem?.isOver(at: now) == true: nil
+        // Der Rat, es noch einmal zu versuchen, ginge hier ins Leere.
+        case .failed where !prospect.canContinue: nil
         case .failed: needsSetup || ![.unauthorized, .noConsent].contains(card.problem?.code) ? card.problem?.researchText() : nil
         default: nil
         }

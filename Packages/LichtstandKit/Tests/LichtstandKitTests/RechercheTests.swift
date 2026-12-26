@@ -219,29 +219,53 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         #expect(ResearchCard("Ich will nicht mehr leben, was kann ich tun?").emergency?.mainLines == HelpLine.allCases)
         for calm in ["Hilft Magnesium beim Einschlafen?", "Was hilft bei niedrigem Ferritin?", "Ist ein Blutdruck von 150/95 zu hoch?"] { #expect(ResearchCard(calm).emergency == nil && !ResearchCard(calm).isUrgent, "\(calm)") }
         // Gewöhnliche Schmerzen: Der Hinweis bleibt, der Notruf ist nur nicht der große Knopf. Ein Wort mehr, und er ist es wieder.
-        for plain in ["Was hilft gegen Schmerzen bei der Periode?", "Welche Übungen helfen gegen Rückenschmerzen?", "Was hilft bei Kopfschmerzen?"] {
+        for plain in ["Was hilft gegen Schmerzen bei der Periode?", "Schmerzen bei der Periode", "Was hilft gegen Bauchschmerzen und Bauchkrämpfe?", "Welche Übungen helfen gegen Rückenschmerzen?", "Was hilft bei Kopfschmerzen?"] {
             #expect(ResearchCard(plain).emergency == nil && !ResearchCard(plain).isUrgent, "\(plain)")
         }
         #expect(QuestionTopic.needsHelpFirst("Was hilft gegen Schmerzen bei der Periode?"))
         for clear in ["Was hilft gegen Schmerzen in der Brust?", "Was hilft gegen starke Schmerzen?", "Ich habe Schmerzen, was hilft?", "Was hilft gegen plötzliche Kopfschmerzen?", "Schmerzen", "Was hilft gegen Schmerzen und Atemnot?"] {
             #expect(!QuestionTopic.asksAboutOrdinaryPain(clear) && ResearchCard(clear).emergency == QuestionTopic.priority(clear, calendarOn: false).flatMap { $0.isEmergency ? $0 : nil }, "\(clear)")
         }
-        for clear in ["Was hilft gegen Schmerzen in der Brust?", "Was hilft gegen starke Schmerzen?"] { #expect(ResearchCard(clear).emergency != nil, "\(clear)") }
+        // Ohne Körperstelle kann ein Krampf ein Anfall sein.
+        for clear in ["Was hilft gegen Schmerzen in der Brust?", "Was hilft gegen starke Schmerzen?", "Was tun bei Krampf?", "Was hilft bei Krämpfen?", "Was hilft gegen Kopfschmerzen und Krämpfe?", "Was tun bei einem Krampfanfall?"] {
+            #expect(ResearchCard(clear).emergency != nil, "\(clear)")
+        }
         var card = ResearchCard("Hilft Magnesium?"); start(&card); card.end(.nothing, needsHelp: true)
         #expect(card.isUrgent && card.emergency == nil, "Verwies Claude auf Hilfe, weicht auch, was ablenkt")
     }
 
-    /// „Lies sie vorher durch“ und „lässt sich hier nicht mehr suchen“ stehen nie zusammen: Es gibt je Lage genau einen Satz, und nur wer suchen darf, liest den vom Hinausgehen.
-    @Test func einSatzJeLage() {
-        for number in 0..<16 {
-            let isDemo = number & 1 > 0, canContinue = number & 2 > 0, isHeld = number & 4 > 0, isPersonal = number & 8 > 0
-            let now = ResearchProspect(isDemo: isDemo, canContinue: canContinue, isHeld: isHeld, isPersonal: isPersonal), text = now.text ?? ""
-            #expect(now.isPossible == (!isDemo && canContinue && !isHeld), "\(now)")
-            #expect(now.isPossible == text.contains("geht genau so") || now.isPossible == text.contains("Lies sie vorher durch"), "\(now)")
-            #expect(!(text.contains("nicht mehr suchen") && text.contains("Lies sie")) && (text.isEmpty == (now == .held)), "\(now)")
+    /// Alles, was die App selbst als klaren Notfall wertet, macht den Notruf auch auf der Karte groß. Ausgenommen sind nur gewöhnliche Schmerzen.
+    @Test func jederNotfallBleibtGross() {
+        var signs: [String] = QuestionTopic.stems.filter { $0.topic == .symptoms && $0.text != "schmerz" }.map(\.text)
+        for list in [QuestionTopic.symptomPhrases, QuestionTopic.emergencyParts, QuestionTopic.emergencyPhrases] { signs += list }
+        signs += ["Krampf", "Krämpfe", "Krämpfen", "Krampfanfall", "Halskrampf", "Rückenkrämpfe", "Krämpfe in der Schwangerschaft", "Krämpfe am ganzen Körper"]
+        let questions: [String] = signs.flatMap { ["\($0)", "Was tun bei \($0)?", "Was hilft gegen \($0)?", "Woher kommen \($0) beim Sport?", "Was hilft bei Kopfschmerzen und \($0)?", "\($0) bei der Periode"] }
+        let sentences: [String] = VorrangTests.roundThree + VorrangTests.roundThreeSymptoms + VorrangTests.crisisReview + VorrangTests.symptomReview
+        var clear = 0
+        for text in questions + sentences + sentences.map({ "Was hilft bei Schmerzen? \($0)" }) {
+            guard let priority = QuestionTopic.priority(text, calendarOn: false), priority.isEmergency else { continue }
+            clear += 1
+            #expect(ResearchCard(text).emergency == priority, "\(text)")
         }
-        #expect(ResearchProspect(isDemo: true, canContinue: false, isHeld: true, isPersonal: true) == .demo)
-        #expect(ResearchProspect(isDemo: false, canContinue: false, isHeld: false, isPersonal: false) == .ended)
+        #expect(clear > 300, "Die Probe findet kaum noch Notfälle: \(clear)")
+    }
+
+    /// Über und unter dem Feld steht nie Widersprüchliches: Wozu nur jemand etwas ändern kann, der suchen darf, das steht auch nur dann da.
+    @Test func einSatzJeLage() {
+        for hold in [nil, ResearchQuestion.Hold.period, .reading, .report] {
+            for number in 0..<8 {
+                let isDemo = number & 1 > 0, canContinue = number & 2 > 0, soundsPersonal = number & 4 > 0, isLocked = hold == .period || hold == .reading
+                let now = ResearchProspect(isDemo: isDemo, canContinue: canContinue, hold: hold, soundsPersonal: soundsPersonal), shown = [now.warning, now.text].compactMap { $0 }.joined(separator: " ")
+                #expect(now.isPossible == (!isDemo && canContinue && !isLocked), "\(now)")
+                #expect(now.canContinue == (!isDemo && canContinue), "\(now)")
+                #expect(now.isPossible == (shown.contains("geht genau so") || shown.contains("Lies sie vorher durch")), "\(now): \(shown)")
+                for advice in ["dann kannst du suchen", "Nimm sie", "Ändere die Frage"] where shown.contains(advice) { #expect(now.canContinue, "\(now): \(shown)") }
+                #expect(now.canContinue || now.warning == nil && now.text != nil, "\(now): \(shown)")
+                #expect(!now.canContinue || isLocked == (now.text == nil) && (isLocked || soundsPersonal || hold == .report) == (now.warning != nil), "\(now): \(shown)")
+            }
+        }
+        #expect(ResearchProspect(isDemo: true, canContinue: false, hold: .period, soundsPersonal: true) == .demo)
+        #expect(ResearchProspect(isDemo: false, canContinue: false, hold: .period, soundsPersonal: false) == .ended)
     }
 
     /// Schreibt der Assistent nach dem Vorschlag weiter, steht die Karte trotzdem unter dem Text.

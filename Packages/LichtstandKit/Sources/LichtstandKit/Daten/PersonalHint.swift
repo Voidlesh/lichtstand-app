@@ -97,16 +97,19 @@ public extension QuestionTopic {
     /// machen daraus sofort wieder einen klaren Notfall. Gilt nur für die Größe der Knöpfe auf der Karte, im Gespräch bleibt die Antwort dieselbe.
     static func asksAboutOrdinaryPain(_ question: String) -> Bool {
         let found = words(question)
-        return found.contains(where: ordinaryPains.contains) && found.contains(where: askingWords.contains)
-            && found.allSatisfy { ordinaryPains.contains($0) || askingWords.contains($0) || plainWords.contains($0) }
+        // Über Krämpfe entscheidet dieselbe Regel wie bei jeder Frage: „Was tun bei Krampf?“ kann einen Anfall meinen.
+        func isPain(_ word: String) -> Bool { ordinaryPains.contains(word) || crampEndings.contains(where: word.hasSuffix) && isOrdinaryCramp(word, in: found) }
+        return found.contains(where: isPain) && found.contains { askingWords.contains($0) || periodWords.contains($0) }
+            && found.allSatisfy { isPain($0) || askingWords.contains($0) || periodWords.contains($0) || plainWords.contains($0) }
     }
 
     private static let ordinaryPains: Set<String> = {
         let places = ["", "kopf", "rücken", "hals", "zahn", "ohren", "gelenk", "knie", "schulter", "nacken", "bauch", "magen", "unterleibs", "regel", "perioden", "menstruations", "muskel", "waden"]
-        let kinds = ["schmerz", "schmerzen", "krampf", "krämpfe", "krämpfen"]
-        return Set(places.flatMap { place in kinds.map { folded(place + $0) } })
+        return Set(places.flatMap { place in ["schmerz", "schmerzen"].map { folded(place + $0) } })
     }()
+    private static let crampEndings = ["krampf", "krämpfe", "krämpfen"].map(folded)
+    private static let periodWords = Set(["periode", "regel", "regelblutung", "menstruation"].map(folded))
     private static let askingWords = Set(["was", "wie", "welche", "welches", "warum", "woher", "hilft", "helfen"].map(folded))
     private static let plainWords = Set(["gegen", "bei", "beim", "nach", "von", "vom", "der", "die", "das", "den", "dem", "und", "oder", "man", "kann", "tun", "am", "besten", "gut", "kommen", "entstehen",
-                                         "periode", "regel", "regelblutung", "menstruation", "mittel", "hausmittel", "übungen", "wärme", "sport", "sitzen", "training"].map(folded))
+                                         "mittel", "hausmittel", "übungen", "wärme", "sport", "sitzen", "training"].map(folded))
 }

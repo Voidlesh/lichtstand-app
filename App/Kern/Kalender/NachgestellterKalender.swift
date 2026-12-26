@@ -36,7 +36,7 @@ final class NachgestellterKalender: KalenderDienst, PlanCalendarMemory {
         case fortDoppelt
         /// Ein anderes iPhone hat schon einen Kalender „Lichtstand“ angelegt.
         case doppelt
-        /// Eintragen scheitert.
+        /// Eintragen scheitert, bis der Test `lichtstand.kalender.geht` ruft.
         case fehler
         case gespeichert
     }
@@ -140,7 +140,7 @@ final class NachgestellterKalender: KalenderDienst, PlanCalendarMemory {
     }
 
     func apply(_ steps: CalendarSteps, in id: String) throws {
-        guard !content.isBroken, let place = place(id) else { throw Refused() }
+        guard !content.isBroken || Zuruf.fixesCalendar, let place = place(id) else { throw Refused() }
         var next = content
         for entry in steps.new {
             next.number += 1

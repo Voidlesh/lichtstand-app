@@ -10,6 +10,8 @@ struct PlanVorschlag: View {
     let record: ChangeRecord
     /// Nur im Gespräch bekannt. Termine schreiben oft andere, deshalb kann ein Vorschlag danach von dort kommen.
     var hasReadCalendar = false
+    /// Auch das weiß nur das Gespräch: An der Frage davor hing ein Foto.
+    var followsPhoto = false
     @State private var skipped: Set<Int> = []
     @State private var isBusy = false
     @State private var problem: String?
@@ -30,6 +32,7 @@ struct PlanVorschlag: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let note = record.note { hint(note) }
+            if followsPhoto { hint("Aus der Antwort auf dein Foto, bitte prüfen.") }
             if hasReadCalendar { hint("Der Assistent hat vorher Termine gelesen. Prüfe, ob du das willst.") }
             if let review { VStack(alignment: .leading, spacing: 0) { ForEach(review.changes) { row($0, isOn: !left.contains($0.id)) } } }
             if let memory {

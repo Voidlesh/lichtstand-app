@@ -456,8 +456,13 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
             let done = try #require(phone.app.changes.first { $0.id == change }), entry = try #require(phone.app.changes.first { $0.id == drink })
             #expect(done.state == .applied && done.ranUnasked == (isSilent ? true : nil) && state(phone, change) == "applied", "\(isSilent)")
             #expect(entry.state == .applied && entry.ranUnasked == nil, "Ein Getränk fragt nie")
-            #expect(done.reply?.string.contains("nasked") == false)
+            #expect(done.reply == nil, "Was eine verbundene KI ändert, bekommt keine gespeicherte Antwort")
             let saved = try JSONEncoder().encode(done)
+            #expect(String(decoding: saved, as: UTF8.self).contains("ranUnasked") == isSilent, "Sonst sucht die Probe darunter das falsche Wort")
+            // Was wirklich hinausging: die Meldungen und die Kopie danach.
+            await phone.engine.run()
+            #expect(phone.server.count(.reportChange) >= 2 && phone.server.count(.putArea) > 0)
+            #expect(!phone.server.calls.contains { $0.path.contains("nasked") || $0.content?.string.contains("nasked") == true }, "Der Server erfährt es")
             #expect(try JSONDecoder().decode(ChangeRecord.self, from: saved) == done)
             var fields = try #require(try JSONDecoder().decode(JSONValue.self, from: saved).fields)
             fields["ranUnasked"] = nil

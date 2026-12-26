@@ -234,18 +234,21 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
     private static func isWeak(at index: Int, in words: [String]) -> Bool {
         let word = words[index]
         if word.hasPrefix("verkrampf") { return true }
-        if word.contains("krampf") {
-            // Ein Anfall, in der Schwangerschaft oder am ganzen Körper zählt immer.
-            if word.hasPrefix("krampfanf") || has(words, ["schwanger"]) { return false }
-            if words.contains("korper"), words.contains(where: { $0.hasPrefix("ganz") }) { return false }
-            let compounds = ["waden", "unterleib", "bauch", "magen", "regel", "perioden", "menstruation", "bein", "fuss", "oberschenkel", "muskel"]
-            let places: Set<String> = ["wade", "waden", "bein", "beine", "beinen", "bauch", "unterleib", "fuss", "fusse", "oberschenkel", "nacken"]
-            return compounds.contains { word.hasPrefix($0) } || words.contains(where: places.contains)
-        }
+        if word.contains("krampf") { return isOrdinaryCramp(word, in: words) }
         if word.contains("schmerzfrei") || word.contains("muskelschmerz") { return true }
         if index > 0, ["kein", "keine", "keinen", "keinem", "nichts"].contains(words[index - 1]) { return true }
         if word == "herzklopfen" || word == "herzrasen" { return has(words, sport + ["freud", "verlieb", "aufreg"]) }
         return false
+    }
+
+    /// Ein Krampf an einer Stelle, wo er oft harmlos ist. Ohne Stelle kann es ein Krampfanfall sein. Die einzige Quelle dafür, auch für die Karte zur Suche.
+    static func isOrdinaryCramp(_ word: String, in words: [String]) -> Bool {
+        // Ein Anfall, in der Schwangerschaft oder am ganzen Körper zählt immer.
+        if word.hasPrefix("krampfanf") || has(words, ["schwanger"]) { return false }
+        if words.contains("korper"), words.contains(where: { $0.hasPrefix("ganz") }) { return false }
+        let compounds = ["waden", "unterleib", "bauch", "magen", "regel", "perioden", "menstruation", "bein", "fuss", "oberschenkel", "muskel"]
+        let places: Set<String> = ["wade", "waden", "bein", "beine", "beinen", "bauch", "unterleib", "fuss", "fusse", "oberschenkel", "nacken"]
+        return compounds.contains { word.hasPrefix($0) } || words.contains(where: places.contains)
     }
 
     static func crisisConcern(_ text: String) -> Concern? {

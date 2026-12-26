@@ -168,7 +168,7 @@ final class KalenderTests: XCTestCase {
 
     private static let states: [(sample: String, text: String)] = [
         ("abgelehnt", "keinen vollen Zugriff"), ("entzogen", "Was schon im Kalender steht, bleibt"), ("ungefragt", "iOS hat dich noch nicht gefragt"), ("leer", "gibt es keinen Kalender"), ("ohneWahl", "Wähle mindestens einen"),
-        ("verschwunden", "Einen ausgewählten Kalender gibt es"), ("teils", "Einen ausgewählten Kalender gibt es"), ("liegengeblieben", "aktualisiert den Kalender nicht mehr"), ("fort", "gibt es auf diesem iPhone nicht mehr"),
+        ("verschwunden", "Einen ausgewählten Kalender gibt es"), ("teils", "Einen ausgewählten Kalender gibt es"), ("liegengeblieben", "aktualisiert den Kalender nicht mehr"), ("fort", "findet seinen Kalender auf diesem iPhone nicht mehr"),
     ]
 
     func testZustaende() {
@@ -180,8 +180,11 @@ final class KalenderTests: XCTestCase {
         }
         var user = open("kalender", "teils", more: ["-frisch"])
         user.tap("Aus der Auswahl nehmen"); XCTAssertTrue(user.element("Einen ausgewählten Kalender gibt es").waitForNonExistence(timeout: 8)); XCTAssertTrue(isOn("Arbeit", user), "Der vorhandene Kalender ist mit verschwunden")
-        user = Bediener("kalender", options: ["-umbruch", "-kalender", "eingetragen"])
+        user = Bediener("kalender", options: ["-umbruch", "-zugriffgefragt", "-kalender", "eingetragen"])
         user.expect("Im Demo-Modus liest und schreibt"); XCTAssertTrue(user.app.buttons["Demo-Modus ausschalten"].isHittable, "Der Weg aus dem Demo-Modus fehlt"); XCTAssertEqual(trainings(listing(user)), 0, "Beispieldaten stehen im Kalender"); show("beispieldaten", user)
+        user.tap("Demo-Modus ausschalten"); user.expect(Self.entering, timeout: 60); user.settle()
+        XCTAssertFalse(user.element("Im Demo-Modus liest und schreibt").exists, "Der Hinweis zum Demo-Modus steht noch da"); XCTAssertTrue(isOn(Self.entering, user), "Das Eintragen ist nach dem Demo-Modus aus")
+        XCTAssertTrue(listing(user).contains("Laufschuhe abholen"), "Der eigene Eintrag ist weg"); show("demo-aus", user)
     }
 
     /// Ohne Server kommt Claude nicht vor, und es gibt nichts zu lesen. Eintragen geht trotzdem.
@@ -203,7 +206,7 @@ final class KalenderTests: XCTestCase {
     /// Ist der eigene Kalender weg, legt erst ein zweites Ja einen neuen an. Auch über Aus- und Einschalten.
     func testFehlt() {
         let user = open("kalender", "fort", more: ["-frisch"])
-        user.tap("Neu anlegen"); user.expect("Vielleicht sind nur die iCloud-Kalender"); user.settle(); user.photograph("kalender-neu-anlegen", in: self)
+        user.tap("Neu anlegen"); user.expect("Vielleicht sind nur die iCloud-Kalender"); user.expect("in der Kalender-App löschen"); user.settle(); user.photograph("kalender-neu-anlegen", in: self)
         XCTAssertFalse(listing(user).contains("neu-"), "Ungefragt angelegt")
         user.tap("Trotzdem anlegen"); waitForListing(user, "Nach dem Anlegen") { $0.contains("neu-1:") }
     }
@@ -211,7 +214,7 @@ final class KalenderTests: XCTestCase {
     /// Steht schon ein Kalender mit dem Namen da, sagt die Rückfrage das, auch wenn der eigene verschwunden ist.
     func testFehltNebenGleichemNamen() {
         let user = open("kalender", "fortDoppelt", more: ["-frisch"])
-        user.tap("Neu anlegen"); user.expect("Es gibt schon einen Kalender"); user.settle(); user.photograph("kalender-neu-neben-altem", in: self)
+        user.tap("Neu anlegen"); user.expect("Es gibt schon einen Kalender"); user.expect("in der Kalender-App löschen"); user.settle(); user.photograph("kalender-neu-neben-altem", in: self)
         XCTAssertFalse(listing(user).contains("neu-"), "Ungefragt angelegt")
     }
 
@@ -236,6 +239,12 @@ final class KalenderTests: XCTestCase {
         ask("Mach mir einen Laufplan", user); user.expect("steigert sich langsam", timeout: 20); user.settle(); user.tap("Übernehmen"); user.expect("Übernommen"); Thread.sleep(forTimeInterval: 2)
         user = open("kalender", "fehler")
         user.toggle(Self.entering, turnsOn: true); user.expect("ließen sich nicht eintragen"); user.expect("Erneut versuchen"); show("fehler", user)
+        // Scheitert es noch einmal, bleiben Satz und Knopf stehen.
+        user.tap("Erneut versuchen"); user.settle(); user.expect("ließen sich nicht eintragen"); XCTAssertEqual(trainings(listing(user)), 0, "Es steht etwas im Kalender")
+        Bediener.call("lichtstand.kalender.geht"); Thread.sleep(forTimeInterval: 1)
+        user.tap("Erneut versuchen"); XCTAssertTrue(user.element("ließen sich nicht eintragen").waitForNonExistence(timeout: 8), "Der Fehler steht nach dem Erfolg noch da")
+        waitForListing(user, "Nach „Erneut versuchen“") { trainings($0) == 12 }
+        user.expect("Trainings stehen im Kalender"); XCTAssertFalse(user.element("Erneut versuchen").exists, "Der Knopf steht nach dem Erfolg noch da"); show("fehler-behoben", user)
     }
 
     func testGrosseSchrift() {

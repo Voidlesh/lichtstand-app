@@ -61,3 +61,48 @@ public struct ResearchQuestion: Sendable, Equatable {
     public static func excess(_ typed: String) -> Int { max(0, tidied(typed).unicodeScalars.count - longest) }
     private static func tidied(_ typed: String) -> String { HiddenText.blanked(typed).trimmingCharacters(in: .whitespacesAndNewlines) }
 }
+
+/// Ob sich gerade suchen lässt, und was dazu über und unter dem Feld steht. Nur einer der Fälle gilt, deshalb widersprechen sich nie zwei Sätze.
+public enum ResearchProspect: Sendable, Equatable {
+    case demo
+    /// Das Gespräch geht nicht weiter, etwa nach dem Zurückziehen der Zustimmung.
+    case ended
+    /// Die Frage selbst bleibt hier, bis jemand sie ändert.
+    case period, reading
+    case personal, open
+
+    public init(isDemo: Bool, canContinue: Bool, hold: ResearchQuestion.Hold?, soundsPersonal: Bool) {
+        if isDemo { self = .demo; return }
+        guard canContinue else { self = .ended; return }
+        switch hold {
+        case .period: self = .period
+        case .reading: self = .reading
+        case .report: self = .personal
+        case nil: self = soundsPersonal ? .personal : .open
+        }
+    }
+
+    /// Die Frage darf hinaus.
+    public var isPossible: Bool { self == .open || self == .personal }
+    /// Es liegt höchstens an der Frage. Nur dann hilft es, sie zu ändern.
+    public var canContinue: Bool { self != .demo && self != .ended }
+    /// Über dem Feld.
+    public var warning: String? {
+        switch self {
+        case .period: "Fragen zum Zyklus gehen an keine KI. Ändere die Frage, dann kannst du suchen."
+        case .reading: "Werte zu Blutzucker und Blutdruck gehen an keine KI. Nimm sie aus der Frage, dann kannst du suchen."
+        case .personal: "Das klingt nach einer persönlichen Angabe. Nimm sie heraus, wenn sie hierbleiben soll."
+        case .demo, .ended, .open: nil
+        }
+    }
+    /// Unter dem Feld, vor dem Knopf.
+    public var text: String? {
+        switch self {
+        case .demo: "Mit Beispieldaten geht nichts ins Netz."
+        case .ended: "Dieses Gespräch geht nicht weiter, deshalb lässt sich hier nicht mehr suchen."
+        case .period, .reading: nil
+        case .personal: "Die Frage geht genau so an die Suche, wie sie hier steht."
+        case .open: "Nur diese Frage geht an die Suche, ohne deine Werte. Lies sie vorher durch."
+        }
+    }
+}

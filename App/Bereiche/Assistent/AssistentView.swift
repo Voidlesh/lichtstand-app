@@ -3,6 +3,7 @@ import LichtstandAktionen
 import LichtstandKit
 import LichtstandUI
 import SwiftUI
+import UIKit
 
 /// Gespräch mit Lichtstand.
 struct AssistentView: View {
@@ -32,6 +33,8 @@ struct AssistentView: View {
     @State private var showsField = false
     @State private var heights: [UUID: CGFloat] = [:]
     @State private var failureHeight: CGFloat = 0
+    /// Die Tastatur fährt gerade ein oder aus.
+    @State private var keyboardMoves = false
     private static let failureID = UUID()
     /// Zählt mit, wie oft in dieser Runde gerollt wurde und ob sie zur Ruhe gekommen ist.
     @State private var scrolling = ChatScroll.Round()
@@ -73,6 +76,7 @@ struct AssistentView: View {
         } message: { _ in Text("Die Schätzung wird verworfen. Eingetragen wird nichts.") }
         // Fotos versteht nur Claude.
         .onChange(of: provider) { talk.entry.removePhoto() }
+        .modifier(Tastaturweg(isMoving: $keyboardMoves))
         .onAppear { talks.isVisible = true; talks.prepare(for: model); talks.seen(model); takeQuestion(); takeOther() }
         .onDisappear { talks.isVisible = false }
         // Läuft ein vertrauliches Gespräch ab, während jemand liest, verschwindet es auch hier.
@@ -363,21 +367,21 @@ struct AssistentView: View {
             .onScrollPhaseChange { _, phase in if phase == .interacting { scrolling.settle(turn); showsField = false } }
             .onChange(of: talk.editedResearch) { showsField = talk.editedResearch != nil }
             // Beim Ändern der Frage für die Suche bleibt deren Feld über der Tastatur.
-            .task(id: "\(talk.editedResearch?.uuidString ?? "") \(Int(visibleHeight))") {
+            .task(id: "\(talk.editedResearch?.uuidString ?? "") \(Int(visibleHeight)) \(keyboardMoves)") {
                 guard let id = talk.editedResearch else { return }
                 scrolling.settle(turn)
-                try? await Task.sleep(for: .milliseconds(100))
+                try? await Task.sleep(for: calm)
                 // Wer selbst rollt, etwa um die Tastatur zu schließen, wird nicht mehr bewegt.
                 guard !Task.isCancelled, showsField else { return }
                 withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(RechercheFeld(id: id)) }
             }
-            // Solange sich Höhe oder Messwerte ändern, etwa weil die Tastatur noch geht, wird neu entschieden.
+            // Solange sich Höhe oder Messwerte ändern oder die Tastatur noch fährt, wird neu entschieden.
             .task(id: layout) {
                 #if DEBUG
                 RollZaehler.shared.moved(turn: turn, layout: layout)
                 #endif
                 guard scrolling.isOpen(turn) else { return }
-                try? await Task.sleep(for: .milliseconds(100))
+                try? await Task.sleep(for: calm)
                 // Wer in dieser Zeit selbst rollt, wird nicht mehr bewegt.
                 guard !Task.isCancelled, let target = scrollTarget, scrolling.roll(turn) else { return }
                 #if DEBUG
@@ -395,10 +399,14 @@ struct AssistentView: View {
     /// Mit der Zahl der Nummern: Kommt die Hilfe erst nach einer abgelehnten Eintragung dazu, wird auch nach der Ruhe neu gerollt.
     private var turn: String { "\(talk.messages.last?.id.uuidString ?? "") \(talk.failure != nil) \(talk.messages.last?.calls.count ?? 0)" }
 
-    /// Alles, wovon das Rollziel abhängt.
+    /// So lange muss die Lage gleich bleiben, bevor gerollt wird. Fährt die Tastatur noch, beendet erst ihre Meldung das Warten. Bliebe sie aus, geht es nach einer Sekunde weiter.
+    private var calm: Duration { keyboardMoves ? .seconds(1) : .milliseconds(100) }
+
+    /// Alles, wovon das Rollziel abhängt, und ob die Tastatur ruht.
     private var layout: [String] {
         let measured = [lastQuestion?.id, talk.messages.last?.id].map { $0.flatMap { heights[$0] } ?? 0 }
-        return [turn] + ([visibleHeight, failureHeight] + measured).map { "\(Int($0))" }
+        let sizes = ([visibleHeight, failureHeight] + measured).map { "\(Int($0))" }
+        return [turn] + sizes + [keyboardMoves ? "fährt" : "ruht"]
     }
 
     /// Nach „Antwort ohne Claude“ stehen zwei Antworten unter einer Frage.
@@ -637,6 +645,20 @@ private struct AssistentFragen: View {
 }
 
 /// Statt der Begrüßung: was „vertraulich“ heißt, und was sich dafür einstellen lässt.
+/// Meldet, ob die Tastatur gerade fährt.
+private struct Tastaturweg: ViewModifier {
+    @Binding var isMoving: Bool
+    private static func event(_ name: Notification.Name) -> NotificationCenter.Publisher { NotificationCenter.default.publisher(for: name) }
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(Self.event(UIResponder.keyboardWillShowNotification)) { _ in isMoving = true }
+            .onReceive(Self.event(UIResponder.keyboardWillHideNotification)) { _ in isMoving = true }
+            .onReceive(Self.event(UIResponder.keyboardDidShowNotification)) { _ in isMoving = false }
+            .onReceive(Self.event(UIResponder.keyboardDidHideNotification)) { _ in isMoving = false }
+    }
+}
+
 private struct VertraulichKopf: View {
     @Bindable var talk: CoachGespraech
     /// `full` mit Auswahl, `small` mit kleinem Zeichen, `text` ohne Zeichen, `short` ohne Erklärung, `title` nur die Überschrift.
@@ -832,9 +854,12 @@ private struct ClaudeAntwort: View {
 
     @ViewBuilder private func change(_ record: ChangeRecord) -> some View {
         if let chat = record.chat, let basket = model.actions.basket(in: chat), basket.id == record.id { Korbzeile(basket: basket) { check(basket) } }
-        else if record.state == .waiting { PlanVorschlag(record: record, hasReadCalendar: hasReadCalendar(before: record.id)) }
+        else if record.state == .waiting { PlanVorschlag(record: record, hasReadCalendar: hasReadCalendar(before: record.id), followsPhoto: followsPhoto) }
         else { Aktionszeile(record: record, showsContent: true).padding(Theme.Space.m).glassCard(padding: 0, radius: 22) }
     }
+
+    /// Ob der Vorschlag vom Foto oder aus dem Text daneben kommt, weiß die App nicht. Sicher ist nur, worauf Claude geantwortet hat.
+    private var followsPhoto: Bool { talk.messages.prefix { $0.id != message.id }.last { $0.role == .user }?.question?.hasPhoto == true }
 
     private func hasReadCalendar(before id: UUID) -> Bool { talk.messages.flatMap { $0.reply?.parts ?? [] }.readCalendar(before: id) }
 

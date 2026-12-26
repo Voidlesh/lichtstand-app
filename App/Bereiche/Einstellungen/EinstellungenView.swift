@@ -121,6 +121,17 @@ struct FarbLabel: View {
     }
 }
 
+/// Zeile, die ein Blatt öffnet. Der Pfeil steht wie bei einem `NavigationLink`, sonst sähe weißer Text wie eine Überschrift aus.
+struct Zielzeile<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        HStack(spacing: Theme.Space.s) {
+            content.frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textFaint).accessibilityHidden(true)
+        }
+    }
+}
+
 /// Bei sehr großer Schrift steht der Schalter unter dem Titel: Neben ihm kürzt iOS lange Titel trotz `fixedSize`.
 /// `isShort`: Der Titel ist ein einzelnes Wort. Passt es daneben, bleibt der Schalter auch dann in der Zeile.
 struct SchalterStil: ToggleStyle {
