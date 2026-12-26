@@ -631,7 +631,7 @@ final class KIServerTests: XCTestCase {
 
     /// Dieselbe Probe wie in „Zyklus“ und „Labor“. Hier steht sie, damit jeder Lauf dieses Teils ein Leck im Gespräch mit Claude bemerkt, auch am Abend.
     func testKanarie() {
-        for environment in [[:], Bediener.evening] { Bediener("kanarie", environment: environment).expectCleanCanary() }
+        for environment in [Bediener.day, Bediener.evening] { Bediener("kanarie", environment: environment).expectCleanCanary() }
     }
 
     /// Ohne Apple Intelligence sagt die Seite, warum, und der Knopf führt weiter.

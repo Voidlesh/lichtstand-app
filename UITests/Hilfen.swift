@@ -6,9 +6,10 @@ struct Bediener {
     let app = XCUIApplication()
 
     /// `screen`: Ansicht aus `Pruefansicht` mit Beispieldaten. `nil`: ganz neu, wie nach der Installation, oder mit `keepsData` wie beim nächsten Öffnen.
-    init(_ screen: String? = nil, keepsData: Bool = false, options: [String] = [], environment: [String: String] = [:]) {
-        Self.passMidnight()
-        app.launchEnvironment = environment
+    /// `environment`: ohne Angabe ist es in der App später Vormittag, siehe `day`. `systemTime` nimmt die Uhr des Rechners.
+    init(_ screen: String? = nil, keepsData: Bool = false, options: [String] = [], environment: [String: String]? = nil) {
+        if environment == Self.systemTime { Self.passMidnight() }
+        app.launchEnvironment = environment ?? Self.day
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + (screen.map { ["-pruefansicht", $0] } ?? (keepsData ? [] : ["-frisch"])) + options
         #if targetEnvironment(simulator)
         app.launch()
@@ -19,7 +20,7 @@ struct Bediener {
 
     /// Startet mit genau diesen Argumenten, z. B. ein zweites Mal mit den gesicherten Daten.
     init(launching arguments: [String]) {
-        Self.passMidnight()
+        app.launchEnvironment = Self.day
         app.launchArguments = arguments
         #if targetEnvironment(simulator)
         app.launch()
@@ -34,8 +35,23 @@ struct Bediener {
         if left > 0, left < 90 { Thread.sleep(forTimeInterval: left + 2) }
     }
 
+    private static var lastOffset: Int?
+
     /// So oft wurde in diesem Durchgang nachgetippt.
     private static var repeated = 0
+
+    /// Die Uhr der App in jedem Test, der nichts anderes sagt: beim ersten Start 11 Uhr und danach mitlaufend, egal wann der Lauf beginnt. Sonst wäre eine
+    /// Mahlzeit nachts ein Snack, und um Mitternacht wechselte mitten im Test der Tag. Einmal je Lauf bestimmt, damit sich zwischen zwei Starts nichts verschiebt.
+    static let day: [String: String] = zone(at: 11)
+    /// Die Uhr des Rechners, nur für den echten Kalender: iOS legt ganztägige Einträge nach der Zeitzone des Geräts ab.
+    static let systemTime: [String: String] = [:]
+
+    /// Ein Datum, wie die App es mit `day` schreibt. Der Rechner kann schon oder noch einen anderen Tag haben.
+    static func written(_ format: Date.FormatStyle, daysAgo: Int = 0) -> String {
+        var style = format.locale(Locale(identifier: "de_DE"))
+        style.timeZone = TimeZone(identifier: day["TZ"] ?? "GMT") ?? .gmt
+        return Date().addingTimeInterval(Double(-daysAgo) * 86_400).formatted(style)
+    }
 
     /// Ab 19 Uhr läuft die Uhr der Beispieldaten mit.
     static var evening: [String: String] { zone(at: 20) }
@@ -44,7 +60,11 @@ struct Bediener {
 
     /// Zeitzone, in der es jetzt 23:58 Uhr ist, mit dem Tag davor und dem danach, geschrieben wie „24. Dezember“.
     static var beforeMidnight: (environment: [String: String], old: String, new: String) {
-        let now = Date(), minute = Int(now.timeIntervalSince1970 / 60) % 1440, ahead = 23 * 60 + 58 - minute, offset = ahead > 14 * 60 ? ahead - 1440 : ahead
+        let now = Date(), minute = Int(now.timeIntervalSince1970 / 60) % 1440, ahead = 23 * 60 + 58 - minute
+        var offset = ahead > 14 * 60 ? ahead - 1440 : ahead
+        // Ein zweiter Aufruf Minuten später meint denselben Tag, auch wenn dazwischen die Seite der Datumsgrenze wechselte.
+        if let last = lastOffset, abs(offset - last) > 720 { offset += offset > last ? -1440 : 1440 }
+        lastOffset = offset
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "de_DE"); formatter.timeZone = TimeZone(secondsFromGMT: offset * 60); formatter.dateFormat = "d. MMMM"
         return (["TZ": String(format: "GMT%@%02d%02d", offset < 0 ? "-" : "+", abs(offset) / 60, abs(offset) % 60)], formatter.string(from: now), formatter.string(from: now.addingTimeInterval(300)))

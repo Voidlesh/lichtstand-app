@@ -31,7 +31,7 @@ final class UnterseitenTests: XCTestCase {
     /// Blätter, die sich nur über einen Knopf öffnen.
     func testBlaetterHinterKnoepfen() {
         var user = Bediener("heute")
-        let month = Date().formatted(.dateTime.month(.wide).locale(Locale(identifier: "de_DE")))
+        let month = Bediener.written(.dateTime.month(.wide))
         user.tap(month)
         user.settle(); user.photograph("kalender", in: self)
         user = Bediener("eintrag")

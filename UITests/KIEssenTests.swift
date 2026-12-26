@@ -495,7 +495,7 @@ private extension XCTestCase {
     }
 
     /// Steht das Essen auf der Seite Ernährung?
-    func diary(shows food: String, _ name: String, environment: [String: String] = [:]) -> Bool {
+    func diary(shows food: String, _ name: String, environment: [String: String]? = nil) -> Bool {
         let page = Bediener("ernaehrung", options: Self.own, environment: environment)
         page.settle()
         let line = page.element(food), isThere = line.waitForExistence(timeout: 5) || page.scroll(to: line)

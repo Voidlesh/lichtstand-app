@@ -85,6 +85,7 @@
 | Zurückgezogene Zustimmung und „Alle eigenen Daten löschen“ entfernen auch geplante Mitteilungen und Karten | `ServerZugang.setConsent`, `CheckInMitteilungen.removeAll`, `Kartenvorrat.clear` |
 | Ein auffälliger Ruhepuls bleibt ein Notfall, auch neben Schritten, Kalorien oder einem Datum, und die lösen allein keinen aus | `possiblePulses` in `Fragen.swift` streicht nur Zahlen mit ausdrücklich anderer Einheit, Tests in `RuhepulsZahlenTests` |
 | Jeder Markierwert der Kanarienprobe ist ein möglicher Wert und kommt in der Rechnung an | `CanaryValue`, `DayRecord.carriesMarks(until:)`, Test `markierwerteSindMoeglich` |
+| Kein Bedientest hängt davon ab, wann der Lauf beginnt | In der App ist es darin später Vormittag (`Bediener.day`), andere Zeiten nur mit `noon`, `evening` und `beforeMidnight`, Datum mit `Bediener.written` (`Scripts/pruefe.sh`). Die Uhr des Rechners gilt nur für `KalenderEcht` |
 | Ein Tipp, der im Bedientest nicht ankommt, wird höchstens einmal wiederholt und steht als Warnung am Lauf, ab dem dritten je Teil ist er rot | `Bediener.tap(_:until:)`, `Scripts/tipps.sh` |
 | `Vertrag/` passt zum Code | Test `vertragIstGleichDemCode`, neu erzeugen mit `Scripts/vertrag.sh` |
 | Eine Fassung von `aktionen.json` oder `bereiche.json`, die ein Server kennt, ändert sich nie mehr | Prüfsummen in `Scripts/pruefe.sh`, für andere Nummern der Vergleich mit `main` |

@@ -248,7 +248,7 @@ final class KalenderTests: XCTestCase {
 @MainActor
 final class KalenderEchtTests: XCTestCase {
     func testAmEchtenKalender() {
-        let user = Bediener("kalenderEcht", options: ["-eigene", "-frisch", "-zugriffgefragt"])
+        let user = Bediener("kalenderEcht", options: ["-eigene", "-frisch", "-zugriffgefragt"], environment: Bediener.systemTime)
         // Reicht das Recht von simctl nicht, fragt iOS. Dann antwortet der Test wie ein Mensch.
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = system.alerts.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'full access' OR label CONTAINS[c] 'vollen zugriff' OR label CONTAINS[c] 'vollzugriff'")).firstMatch

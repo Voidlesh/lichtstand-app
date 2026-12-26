@@ -68,8 +68,7 @@ final class ZyklusTests: XCTestCase {
             Thread.sleep(forTimeInterval: 1)
         }
         user.tap("Zwischenblutung")
-        let format = Date.FormatStyle(locale: Locale(identifier: "de_DE")).weekday(.wide).day().month(.wide)
-        let yesterday = user.app.buttons[Date.now.addingTimeInterval(-86_400).formatted(format)].firstMatch
+        let yesterday = user.app.buttons[Bediener.written(.dateTime.weekday(.wide).day().month(.wide), daysAgo: 1)].firstMatch
         if yesterday.exists {                                   // am Ersten liegt gestern im Vormonat
             for _ in 0..<3 where !yesterday.isHittable { user.app.swipeDown() }
             yesterday.tap()
