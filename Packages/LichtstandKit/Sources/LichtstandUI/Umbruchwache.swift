@@ -25,24 +25,6 @@ public extension View {
     }
 }
 
-public extension View {
-    /// Um eine Zeile mit mehreren langen Texten: Meldet im Bedientest (`-umbruch`), wenn einer davon gekürzt gezeichnet ist. Die Umbruchwache der Seite misst nur Beispieltext und sieht das nicht.
-    /// Kürzt ein Stapel, obwohl Platz ist, hilft `fixedSize(horizontal: false, vertical: true)` am Text.
-    @ViewBuilder func kuerzungswache() -> some View {
-        #if DEBUG
-        if Umbruchwache.watchesText {
-            overlayPreferenceValue(Text.LayoutKey.self, alignment: .topLeading) { texts in
-                if texts.contains(where: { $0.layout.isTruncated }) {
-                    Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityIdentifier("umbruch-gekuerzt").accessibilityLabel("Ein Text dieser Zeile endet mit „…“")
-                }
-            }
-        } else { self }
-        #else
-        self
-        #endif
-    }
-}
-
 public extension Text {
     /// Der Weg zu jedem Text, der nicht sicher einzeilig ist, `Scripts/pruefe.sh` verlangt ihn. Gilt auch auf der Uhr und in Widgets. Ohne Silbentrennung, gemessen und gezeichnet.
     /// Die Einstellung der umgebenden Ansicht gilt nur fürs Messen: Mit ihr allein stand „Herz-/frequenz“ da, oder ein Satz endete mit „Kalor…“, obwohl er passt. Lange Wörter bekommen unsichtbare Trennstellen
@@ -160,7 +142,7 @@ public enum Umbruchwache {
                     Color.clear.accessibilityElement().accessibilityIdentifier("umbruch")
                         .accessibilityLabel("Text wird mit Silbentrennung gemessen und endet sonst mit „…“, Breiten \(wrong)")
                 }
-                let broken = Self.words.filter { word in widest[word.text].map { abs($0 - (natural[word.widest] ?? $0)) > 2 } ?? false }.map(\.text)
+                let broken: [String] = Self.words.filter(isBroken).map(\.text)
                 if !broken.isEmpty {
                     Color.clear.accessibilityElement().accessibilityIdentifier("umbruch-woerter").accessibilityLabel("Falsch oder unnötig getrennt: \(broken.joined(separator: ", "))")
                 }
@@ -170,6 +152,11 @@ public enum Umbruchwache {
             }
         }
 
+        /// Die längste Zeile ist breiter oder schmaler, als sie mit der richtigen Trennstelle wäre.
+        private func isBroken(_ word: Word) -> Bool {
+            guard let shown = widest[word.text], let wanted = natural[word.widest] else { return false }
+            return abs(shown - wanted) > 2
+        }
         private func plain(_ text: String) -> some View {
             Text(verbatim: text).font(.footnote).fixedSize().onGeometryChange(for: CGFloat.self) { $0.size.width } action: { natural[text] = $0 }
         }

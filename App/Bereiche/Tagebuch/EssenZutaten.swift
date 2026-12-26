@@ -4,6 +4,19 @@ import SwiftUI
 
 // Bausteine für Listen aus mehreren Lebensmitteln: Gerichte und Schätzungen.
 
+/// Name und Angaben darunter, der einzige Weg dazu in einer Listenzeile (`Scripts/pruefe.sh`).
+struct LebensmittelName: View {
+    let name: String, note: String?
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text.ganz(name).foregroundStyle(Theme.text)
+            if let note { Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft) }
+        }
+        // Der Stapel teilte die Höhe der Zeile sonst zwischen Name und Werten auf, und der Name endete mit „…“, obwohl darunter Platz war.
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// Ein Lebensmittel mit änderbarer Menge. Eine ungültige Eingabe setzt die Menge auf 0, damit sie nicht gespeichert werden kann.
 struct EssenZutatZeile<Actions: View>: View {
     let food: Food
@@ -23,12 +36,7 @@ struct EssenZutatZeile<Actions: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             HStack(spacing: Theme.Space.s) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text.ganz(food.name).foregroundStyle(Theme.text)
-                    if let note { Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft) }
-                }
-                // Der Stapel teilte die Höhe der Zeile sonst zwischen Name und Werten auf, und der Name endete mit „…“, obwohl darunter Platz war.
-                .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
+                LebensmittelName(name: food.name, note: note).accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
                 Menu(content: actions) {
                     Image(systemName: "ellipsis").foregroundStyle(Theme.textSoft).tapSquare()
@@ -38,7 +46,6 @@ struct EssenZutatZeile<Actions: View>: View {
             TagebuchZahlFeld(title: "Menge", unit: "g", text: $text)
             Text.ganz(values).font(.footnote.monospacedDigit()).foregroundStyle(grams > 0 ? Theme.textSoft : Theme.attention).fixedSize(horizontal: false, vertical: true)
         }
-        .kuerzungswache()
         .onChange(of: text) { grams = TagebuchZahl.grams(text) ?? 0 }
     }
 

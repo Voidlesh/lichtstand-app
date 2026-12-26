@@ -54,6 +54,9 @@ hits=$(perl -0777 -ne '
     my $line = substr($_, rindex($_, "\n", $-[0]) + 1, 200);
     print "$ARGV:$n: Label\n" unless "$line$s" =~ /ZeichenUeberText|isAccessibilitySize|isLarge/ }' $(find App -name '*.swift'))
 [ -n "$hits" ] && report "Zeichen neben dem Text, in größter Schrift bleibt dort zu wenig Platz. Lösung: ZeichenReihe { Image(…) } content: { … }, beim Label .labelStyle(ZeichenUeberText())." "$hits"
+# Ein Stapel in einer Listenzeile teilte die Höhe falsch auf, der Name eines Lebensmittels endete mit „…“, obwohl Platz war.
+hits=$(grep -rnF 'Text.ganz(food.name)' App --include='*.swift')
+[ -n "$hits" ] && report "Name eines Lebensmittels von Hand gesetzt, in größter Schrift endet er mit „…“. Lösung: LebensmittelName(name:note:) benutzen." "$hits"
 # Der Titel eines Hinweises ist fett und trennt nicht, in größter Schrift passen elf Buchstaben in eine Zeile.
 hits=$(perl -CSD -Mutf8 -ne 'while (/(?:\.tell|HinweisFenster\.show)\(.*title: "([^"]*)"/g) { my $s = $1; print "$ARGV:$.: $s\n" if $s =~ /\p{L}{12,}/ } close ARGV if eof' $(find App -name '*.swift'))
 [ -n "$hits" ] && report "Wort im Titel eines Hinweises zu lang, es bricht in größter Schrift mitten durch. Lösung: kürzer, etwa „Claude ist aus“." "$hits"
