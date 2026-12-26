@@ -160,7 +160,8 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
 
     @Test func hilfeVorDerSuche() {
         for text in ["Ich habe starke Schmerzen in der Brust", "Ich habe 20 Tabletten geschluckt", "Ich will nicht mehr leben", "Was hilft gegen Übelkeit?", "Ist mir nach Krämpfen in der Wade übel?", "Was tun, wenn das Herz wild schlägt?"] { #expect(QuestionTopic.needsHelpFirst(text), "\(text)") }
-        for text in ["Hilft Magnesium beim Einschlafen?", "Was ist Zone 2?", "Hilft eine Atemübung beim Einschlafen?", "Welche Kopfhörer sind gut zum Laufen?"] { #expect(!QuestionTopic.needsHelpFirst(text), "\(text)") }
+        for text in ["Hilft Magnesium beim Einschlafen?", "Was ist Zone 2?", "Hilft eine Atemübung beim Einschlafen?", "Welche Kopfhörer sind gut zum Laufen?",
+                     "Ist ein Blutdruck von 150/95 zu hoch?", "Wie senke ich meinen Blutdruck?", "Welche Blutwerte sind bei Sportlern wichtig?", "Was beeinflusst den Blutzucker?"] { #expect(!QuestionTopic.needsHelpFirst(text), "\(text)") }
     }
 }
 

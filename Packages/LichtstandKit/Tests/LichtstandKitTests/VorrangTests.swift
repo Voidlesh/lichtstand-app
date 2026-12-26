@@ -954,7 +954,16 @@ private func route(_ text: String) -> (priority: Priority?, note: String?) {
         #expect(ask("Enge Liegestütze für die Brust", on: day) == QuestionTopic.complaintHint)
         #expect(ask("Ich bin verzweifelt, mein Kopf ist so voll", on: day) == QuestionTopic.bothHint)
         // Klingt daneben etwas nach einer Beschwerde, ist es keine reine Trainingsfrage.
-        for text in ["Enge Liegestütze für die Brust", "Nach dem Satz ist mir komisch, Brust und Kopf", "Mein Herz schlägt beim Bankdrücken wie wild"] { #expect(!QuestionTopic.isPlainChestTraining(text), "\(text)") }
+        for text in ["Enge Liegestütze für die Brust", "Nach dem Satz ist mir komisch, Brust und Kopf", "Mein Herz schlägt beim Bankdrücken wie wild",
+                     "Brust ist nach dem Bankdrücken wie zugeschnürt", "Beim Bankdrücken zieht meine Brust und ich kann nicht mehr", "Meine Brust pocht nach dem Workout", "Brust gerissen beim Bankdrücken",
+                     "Warum pocht meine Brust nach dem Workout?", "Ist es normal, dass seine Brust nach dem Bankdrücken pocht?"] {
+            #expect(!QuestionTopic.isPlainChestTraining(text), "\(text)")
+            // Auch wenn am selben Tag schon eine Trainingsfrage den Satz gezeigt hat.
+            memory = HintMemory()
+            _ = ask("Wie viele Sätze für die Brust?", on: day)
+            let found = route(text)
+            if found.priority?.isEmergency != true { #expect(ask(text, on: day)?.contains("ruf sofort die 112") == true, "\(text)") }
+        }
     }
 
     @Test func modellantwortBleibtUnveraendert() {

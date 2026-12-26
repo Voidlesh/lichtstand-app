@@ -89,7 +89,10 @@ public enum PersonalHint {
 
 public extension QuestionTopic {
     /// Ob über der Suche im Netz die Hilfe steht: klare und unklare Fälle und Wörter zum Körper, nicht schon jedes unbekannte Wort wie bei `needsHint`.
+    /// Fragen zu Blutdruck, Blutzucker und Blutwerten sind gewöhnlich, das „Blut“ darin zählt hier nicht.
     static func needsHelpFirst(_ question: String) -> Bool {
-        Intake.concern(question) != nil || symptomConcern(question) != nil || crisisConcern(question) != nil || priority(question, calendarOn: false)?.isEmergency == true || namesBody(question)
+        let measured = words(question).filter { word in ["blutdruck", "blutzucker", "blutwert"].contains { word.hasPrefix($0) } }
+        return Intake.concern(question) != nil || symptomConcern(question) != nil || crisisConcern(question) != nil || priority(question, calendarOn: false)?.isEmergency == true
+            || namesBody(question, besides: Set(measured))
     }
 }

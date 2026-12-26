@@ -151,10 +151,12 @@ public extension QuestionTopic {
     }
 
     /// Eine reine Frage zum Training der Brust: „Wie viele Sätze für die Brust?“ Sonst fällt darin nichts auf, auch kein anderes Wort zum Körper.
+    /// Wer etwas feststellt oder von einer bestimmten Brust spricht, beschreibt vielleicht einen Zustand: „Brust ist nach dem Bankdrücken wie zugeschnürt“.
     static func isPlainChestTraining(_ text: String) -> Bool {
-        let found = words(text)
-        guard symptomConcern(text) == nil, crisisConcern(text) == nil, Intake.concern(text) == nil, !namesBody(text, besides: ["brust"]) else { return false }
-        return isStrengthTraining(found, " " + found.joined(separator: " ") + " ", isPressed: false)
+        let found = words(text), sentence = " " + found.joined(separator: " ") + " "
+        let describesState = ["meine brust", "meiner brust", "seine brust", "seiner brust", "ihre brust", "ihrer brust", "brust ist", "brust war"].contains { sentence.contains(" \($0) ") }
+        guard text.contains("?"), !describesState, symptomConcern(text) == nil, crisisConcern(text) == nil, Intake.concern(text) == nil, !namesBody(text, besides: ["brust"]) else { return false }
+        return isStrengthTraining(found, sentence, isPressed: false)
     }
 
     /// Ein Wort zum Körper oder ein auffälliger Messwert, ohne dass schon eine Beschwerde erkannt wäre. Es ändert nur den Hinweis, nie die Antwort.
